@@ -1,5 +1,113 @@
 [
   {
+    "date": "20261129",
+    "title": "2026年11月29日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "赤ちゃん本舗・森永乳業・東急ストアの連携により、顧客データを企業横断で結びつけて生活者像をとらえる動きが出てきました。流通DXにおけるデータ連携の実装例として注目されます。 フレスタが北広島町で小型無人店舗を開店し、無人店舗の出店が地方の食品スーパーにも広がっていることが示されました。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "赤ちゃん本舗・森永乳業・東急ストアの連携により、顧客データを企業横断で結びつけて生活者像をとらえる動きが出てきました。流通DXにおけるデータ連携の実装例として注目されます。",
+      "フレスタが北広島町で小型無人店舗を開店し、無人店舗の出店が地方の食品スーパーにも広がっていることが示されました。",
+      "セルフレジの小銭投入に関するSNS上の注意喚起が広がり、生活者の利用マナーや機器トラブルへの関心が高まっています。セルフレジ運用の設計にも影響する話題です。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "赤ちゃん本舗・森永乳業・東急ストアが提携、顧客データ連携で生活者像を把握へ",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-01",
+        "summary": "赤ちゃん本舗、森永乳業、東急ストアが手を組み、顧客データを連携させる取り組みが報じられました。異なる業種の企業が持つ購買や顧客の情報を組み合わせることで、生活者の実態をより立体的に捉えようとする狙いがうかがえます。",
+        "why_it_matters": "ベビー用品、食品メーカー、スーパーという業種の異なるプレーヤーが顧客データを持ち寄る動きは、リテールメディアやCRMの高度化に直結します。自社データだけでは見えにくい家族の購買行動を把握できれば、商品開発や販促の精度は上がります。一方で、データ連携の範囲や個人情報の扱いを明確にする設計が、提携の持続性を左右します。",
+        "tags": [
+          "顧客データ",
+          "企業連携",
+          "生活者理解"
+        ],
+        "search_terms": [
+          "顧客データ連携",
+          "customer data collaboration",
+          "retail data sharing Japan",
+          "生活者インサイト"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxPTEVXVDZLb3Q3VFVnOVVtdGppYU52OWsxd0xwOHJCNFFQZFYwQ2VsRnYyN0ZMaTlaU3JFczZ4LXBXM0JDTEg0XzVWLUhCNVdmTGtkSXkyRlFPb29xX0xwbkZncmtic1RiWUVkaml3QlRScU1wZkI3NHVqUTFUSUd5YzVOM3kzclhqUlE0MzB0RVNGWkV3Ym5DX0FOOXTSAZwBQVVfeXFMT0xFV1Q2S290N1RVZzlVbXRqaWFOdjlrMXdMcDhyQjRRUGRWMENlbEZ2MjdGTGk5WlNyRXM2eC1wVzNCQ0xINF81Vi1IQjVXZkxrZEl5MkZRT29vcV9McG5GZ3JrYnNUYllFZGppd0JUUnFNcGZCNzR1alExVElHeWM1TjN5M3JYalJRNDMwdEVTRlpFd2JuQ19BTjl0?oc=5",
+        "source_pub_ts": 1795897800
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "スーパーのフレスタ、北広島町で小型無人店舗を開店",
+        "original_title": "",
+        "source": "日テレNEWS NNN",
+        "source_id": "JP-02",
+        "summary": "スーパーを展開するフレスタが、北広島町に小型の無人店舗を開店したことが報じられました。2026年11月28日に掲載された地域ニュースで、地方の生活圏における無人店舗の展開事例となります。",
+        "why_it_matters": "人手が確保しにくい地方では、小型無人店舗が日常の買い物を支える手段になり得ます。既存スーパーが小型無人店舗を展開することは、本体店舗との役割分担や商圏の補完を考える材料になります。運営の効率や利用者の受け入れ状況が、今後の横展開の判断基準になるでしょう。",
+        "tags": [
+          "無人店舗",
+          "小型店舗",
+          "地方小売"
+        ],
+        "search_terms": [
+          "小型無人店舗",
+          "unmanned small store",
+          "地方スーパー 無人化",
+          "frestа unmanned store"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQZ3ZmMDZucFNzZVdFRlM2eExqaDNtQV9vTmJEZjVIa3JwZ3JPLXQydmU4OGF1cGt4OW10SUNvaTRrbEp6YUgxeUVqYnhzMjZESU9YSlJzSVBQRERlcmltWlNkaF9Ga3JjOGxBZjBlZkxSdEkwbmwtTnZSc0JWN2F6eHJGWnIxanc?oc=5",
+        "source_pub_ts": 1795860300
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジに小銭20枚以上は危険？両替機代わりの利用がもたらす故障リスク",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-04",
+        "summary": "セルフレジに多くの小銭を投入する行為が故障につながる恐れがあるとして、注意を呼びかける記事が公開されました。20枚以上の硬貨を両替機の代わりに使う客が増えていることに対し、作者への取材をもとに故障の実態を伝えています。",
+        "why_it_matters": "セルフレジは生活者の使い方によって機器トラブルが生じやすく、運用負荷の要因になります。小銭投入の制限表示や案内の工夫、両替機の設置など、利用者の行動を前提にした店頭設計が求められます。カスハラや利用マナーをめぐる議論とあわせ、現場の負担を減らす仕組みづくりが課題です。",
+        "tags": [
+          "セルフレジ",
+          "生活者の声",
+          "利用マナー"
+        ],
+        "search_terms": [
+          "セルフレジ 小銭",
+          "self-checkout coin jam",
+          "セルフレジ 故障 注意",
+          "self-checkout customer behavior"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTFBrZk15WHpOMF9QQWZRQ3RpNDh6Y09fS094cXlsU0t1LXJ2Z19PVE9QN0o3TTFvTW8yRmljUThDbVZrZnZSZ3VSUk5RNHRPUXdoY0V2YVVrSGZ6bFNzc0tPNTJrQUgwR2t6WkZyNjJ3?oc=5",
+        "source_pub_ts": 1795824777
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "ホリデー商戦のトレンド：TikTok Shop、AI検索、セレブを起用した豪華広告",
+        "original_title": "Holiday shopping trends: TikTok Shop, AI search and glitzy celebrity ads",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "Modern Retailは、年末のホリデーシーズンにおける買い物トレンドを取り上げました。TikTok Shopのようなソーシャルcommerce、AI検索を用いた商品探索、著名人を起用した派手な広告が主要テーマとして挙げられています。購買の接点が多様化している現状を伝える内容です。",
+        "why_it_matters": "ホリデー商戦では、SNSのショッピング機能やAI検索が商品発見の入口になりつつあります。日本の小売やメーカーにとっても、検索やSNSで商品がどのように見つけられているかを把握することが重要です。リテールメディアや広告投資を検討する際は、購買導線の変化を前提に、どの接点で販促を行うかを見直す材料になります。",
+        "tags": [
+          "ホリデー商戦",
+          "ソーシャルコマース",
+          "AI検索"
+        ],
+        "search_terms": [
+          "ホリデー商戦 トレンド",
+          "holiday shopping trends",
+          "TikTok Shop social commerce",
+          "AI search shopping"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxNU2Q2cVZPSUVfQVNhZXpMRm92cGZKS1NrUUxLdG9YOWx6V0owNXZJVklQWXNTRzVsRG1kT1p2eUJuclV2SDdGNFBlZ1VxWGNEVFBqdjJidHdxdUNJQnNXcTg3VDhZLXpleVpoX3hkUlJUY0dZaS1xZWVpLTRYUEN0c3pmNUlfWUFuZUd6MDdoZVZJekpuLVJDNVFvUGM1QjdvT1pIOXh1bHR0ZHla?oc=5",
+        "source_pub_ts": 1795842283
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261128",
     "title": "2026年11月28日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "トライアル系列の西友がセルフレジ機能付きカートの小型モデルを初導入し、スマートカートの都市型店舗への展開が進んでいる ローソンがアバター接客を拡大する一方で、生成AIで代替せず人を採用する方針を示し、店舗接客の役割設計が問われている",

@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sat, 28 Nov 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sat, 28 Nov 2026 09:20:46 +0900</lastBuildDate>
+    <pubDate>Sun, 29 Nov 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sun, 29 Nov 2026 07:40:08 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年11月29日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261129/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261129/</guid>
+      <pubDate>Sun, 29 Nov 2026 08:00:00 +0900</pubDate>
+      <description>赤ちゃん本舗・森永乳業・東急ストアの連携により、顧客データを企業横断で結びつけて生活者像をとらえる動きが出てきました。流通DXにおけるデータ連携の実装例として注目されます。 フレスタが北広島町で小型無人店舗を開店し、無人店舗の出店が地方の食品スーパーにも広がっていることが示されました。</description>
+    </item>
     <item>
       <title>2026年11月28日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261128/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261115/</guid>
       <pubDate>Sun, 15 Nov 2026 08:00:00 +0900</pubDate>
       <description>セルフレジをめぐる生活者の反響が広がっている。スキャン忘れが万引と誤解される不安や、小銭の大量投入による現場の負担が、SNSで賛否を呼んでいる。 店舗オペレーションへのAI活用が総菜領域にも広がっている。東急ストアがAIカメラを導入し、ラベル貼り間違いの防止に取り組む。</description>
-    </item>
-    <item>
-      <title>2026年11月14日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261114/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261114/</guid>
-      <pubDate>Sat, 14 Nov 2026 08:00:00 +0900</pubDate>
-      <description>高千穂交易がセルフレジ不正対策「Sesame Solution」の国内独占販売代理店契約を締結し、無人化が進む店舗での不正リスク対策が国内で本格化する流れが明確になった。 PPIHの体験型リテールメディアやリアル脱出ゲームとの連動、ファミリーマートの推し活タイアップなど、リテールメディアが売場体験と結びつく方向へ広がっている。</description>
     </item>
   </channel>
 </rss>
