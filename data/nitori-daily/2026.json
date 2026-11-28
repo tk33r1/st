@@ -1,5 +1,293 @@
 [
   {
+    "date": "20261129",
+    "title": "2026年11月29日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリいわき店が移転オープンし、店舗面積は福島県内最大規模となった。大型店の拠点強化が地域の住まい需要の取り込みを狙う動きとして注目される。 期間限定1万9990円の3層座面ソファや、デコホームのスヌーピーグッズ大量入荷など、価格とキャラクター・用途訴求で購入の入口を広げる施策が目立った。",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリいわき店が移転オープンし、店舗面積は福島県内最大規模となった。大型店の拠点強化が地域の住まい需要の取り込みを狙う動きとして注目される。",
+      "期間限定1万9990円の3層座面ソファや、デコホームのスヌーピーグッズ大量入荷など、価格とキャラクター・用途訴求で購入の入口を広げる施策が目立った。",
+      "SNSでは新商品のソフトグリップブラシが約5.5万回再生を記録し、別売りタンブラー蓋の「ちょうど合う」という体験も共感を集めた。実使用の具体感が生活者の反響を生んでいる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "デジタル・EC・アプリ",
+        "title": "進化するニトリアプリと「入社時年収1300万円」の賃金体系を聞いた",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-07",
+        "summary": "ウォーカープラスの記事では、進化が指摘されるニトリアプリと、話題になった「入社時の年収1300万円」という賃金体系について取材した内容が紹介されている。アプリはデジタル接点の強化を担う施策として注目されており、会員向け機能の改善が来店や購買行動にどう結びつくかが焦点となる。賃金体系は採用競争力に関わるテーマで、同社の人事・報酬戦略を読み解く材料といえる。",
+        "why_it_matters": "アプリの進化は、店舗在庫の確認や購入履歴を通じてオムニチャネルの中核になる。ネット在庫と店舗在庫をつなぐ仕組みが整えば、SPAの在庫配置の効率化にも効く。一方、高水準の初任給は人材獲得の強いシグナルだが、待遇を支える利益構造と生産性の裏付けが問われる。読者にとっては、同社の成長投資がどこに向かうかを読む手がかりになる。",
+        "tags": [
+          "ニトリ",
+          "アプリ",
+          "DX",
+          "人事"
+        ],
+        "search_terms": [
+          "ニトリアプリ 進化",
+          "Nitori app digital",
+          "入社時年収 賃金体系 小売"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1FU3ZDMWtZWFloN1pFTV9MRFlsSkJFZ0FHWXhab0xPWGdlcjRwWlVPVWllOE16TGZPNFMxSDc0Q3VOVGNjR0lpWU1Ncm9xbExRcjhGOS0wU3gwVHdGZVc5TlNSWWoycU5uVG9nN3ZB?oc=5",
+        "source_pub_ts": 1795815690
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "ニトリいわき店が移転オープン、店舗面積は福島県内最大規模に",
+        "original_title": "",
+        "source": "福島民友新聞社",
+        "source_id": "JP-04",
+        "summary": "ニトリいわき店が移転オープンした。福島民友新聞社の地域ニュースによると、新店舗の店舗面積は福島県内最大規模となる。出店ウォッチの報道では2026年11月27日（金）の開業が伝えられており、同日から新たな拠点として営業を始めたことになる。大型店を備えることで、福島県内の住まい需要を取り込む狙いがうかがえる。",
+        "why_it_matters": "大型店は品揃えや展示の密度を高められ、家具・インテリアを実物で確かめたい来店客の体験価値を高める。移転による大型化は、店舗面積の拡大が商圏内の売上シェアにどう効くかを示す事例だ。SPAとして在庫を一括で持つ強みを、店舗の売場に還元する好例と見ることもできる。今後は周辺の既存店との役割分担や、ネット注文の受け取り拠点としての活用も注目点になる。",
+        "tags": [
+          "ニトリ",
+          "店舗展開",
+          "福島",
+          "移転"
+        ],
+        "search_terms": [
+          "ニトリ いわき店 移転",
+          "Nitori Iwaki store relocation",
+          "Fukushima large format store"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9oeEljU2lTUXZnY21kVjVybE1IY1JHT0xBb0RKNkV3QmttS3Bhdzl4emVmM2lmNXJrNzhrOFhhYnhhNVF0RDhUOGwzalhjWk1LbjItWjNoRXE0UlRsVE5EelpVQ1lrSmNx?oc=5",
+        "source_pub_ts": 1795819500
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "1人掛けコーデュロイソファが期間限定1万9990円、3層座面で座り心地を追求",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-03",
+        "summary": "ニトリの1人掛けソファが期間限定で1万9990円になった。コーデュロイ生地を使い、ウレタン・Sバネ・ポケットコイルの3層構造の座面を採用する。座面高は約43cmで全3色が展開され、組立の手間を抑えた梱包タイプとされる。LIMOの紹介記事では公式サイトのレビュー5件、平均星4.6が掲載されており、購入前の評価を後押ししている。",
+        "why_it_matters": "3層座面という構造を価格帯で打ち出すのは、SPAの素材調達と設計の標準化で原価を抑えられる強みの表れだ。期間限定価格で試買を促す施策は、ソファのような大型商品の購入ハードルを下げる。レビュー数は少ないが星評価が前面に出ている点は、オンライン購入者の安心材料として機能する。コーデュロイという素材感は、一人暮らし層の需要を想定した提案としても親和性が高い。",
+        "tags": [
+          "ニトリ",
+          "ソファ",
+          "商品開発",
+          "価格戦略"
+        ],
+        "search_terms": [
+          "1人掛けソファ 期間限定",
+          "single sofa corduroy Nitori",
+          "ニトリ 3層座面 ソファ"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9mWVdVYTdfMmk1Q25xS3pBZHFFTHo0RnhNSDFBekFieC1lMEh1ZF9VSTRieUR3Uy1mQjRTZzhoekhsblJfOGFrNzJqZlE?oc=5",
+        "source_pub_ts": 1795841100
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホームにスヌーピーグッズが大量入荷、旅行で使える6アイテム",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-06",
+        "summary": "ニトリグループのデコホームに、スヌーピーのキャラクターを用いたグッズが大量入荷した。ウォーカープラスの報道によると、スパバッグなど旅行シーンで使える6アイテムが紹介されている。キャラクターとの組み合わせにより、雑貨を季節やイベントに合わせて選ぶ楽しさを打ち出す狙いとみられる。",
+        "why_it_matters": "IPコラボ雑貨は、インテリア中心の購入動機に「持ち歩く・贈る」という新たな用途を加える。旅行用アイテムに絞った6点は、用途を明確にして小型雑貨の購入単価を押し上げる設計と読める。SPAとして企画から生産までを一貫して管理できるため、短期間での入荷・販売サイクルを回せる強みがある。ただし限定性が高い商品は在庫の読み違いがリスクになる点も押さえたい。",
+        "tags": [
+          "デコホーム",
+          "ニトリ",
+          "スヌーピー",
+          "雑貨"
+        ],
+        "search_terms": [
+          "デコホーム スヌーピー 雑貨",
+          "Snoopy character goods travel",
+          "Decohome Nitori collaboration"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE1ZRWIxMlR6NWhreWRRV2NoNFI4NUNpVU1tX1ZpQUNkR1RjcjNXUVdhTlVuZ3ZSdDdXRVFCanRhVFZEdzdET1p2Z2JwNTFxNi1SdGt6QUVn0gFbQVVfeXFMTW9FdHFFc2VsVGFCWjFRSWZ0OXZndFU1c0FaWDR4cGwtazktaVZsQ0tBU2h5TXp0U09nVDFNT19FazVwd2ZNN0gyLVNDcHhwODFybU4tcUZQVE9TUQ?oc=5",
+        "source_pub_ts": 1795793026
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリ新商品のソフトグリップブラシ、浴室掃除で「過去一使いやすい」と5.5万回再生",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-06",
+        "summary": "浴室の床掃除を紹介する前日の投稿で、ニトリの新商品ソフトグリップブラシが取り上げられ、約5.5万回再生を記録した。投稿者は「過去一使いやすかった」と評価し、掃除の様子を音で伝える生活音ASMR系の表現も反響を広げている。掃除道具の使用感を中心とした体験談で、握りやすさや使いやすさが共感を集めた形だ。",
+        "why_it_matters": "反響の要因は、スペック説明ではなく「掃除の手間が減る」という実使用の具体感にある。ASMR的な音や手元の映像は、掃除という地味な家事を見て楽しむコンテンツに変える。浴室という高頻度の用途で、グリップ設計などの商品力を映像で訴求できる点も強い。新商品のレビュー動画を生活者が自発的に広げる循環は、次の商品企画の検証材料にもなる。",
+        "tags": [
+          "SNS",
+          "ニトリ",
+          "掃除",
+          "新商品"
+        ],
+        "search_terms": [
+          "ニトリ 掃除ブラシ 新商品",
+          "bathroom cleaning brush TikTok",
+          "Nitori soft grip brush review"
+        ],
+        "url": "https://www.tiktok.com/@honulife710/video/7711791217645833490",
+        "source_pub_ts": 1795557600.0
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "手に入れたタンブラーに別売りの蓋が「丁度いい」、互換性の満足感が共感を集める",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-01",
+        "summary": "ニトリで手に入れたタンブラーに合わせて別売りの蓋を買ったところ、「丁度ぃぃぃ」と報告する投稿が311いいねを集めた。本体と後から買い足した蓋がぴったり合う体験への満足感が、共感の中心になっている。投稿は短い写真付きのもので、商品の詳細説明はないが、別売りアクセサリーで使い方を広げる楽しさが伝わる。",
+        "why_it_matters": "反響の本質は、本体と別売りの蓋が「ちょうど合う」という小さな発見にある。買い足しで用途を広げられる設計は、アクセサリー型商品の購買動機として有効だ。メーカー側は、本体と別売り品の互換性を店頭やアプリで分かりやすく示すことで、こうした偶然の満足を再現しやすくなる。サイズや適合情報の見やすさが、次の購入を左右する。",
+        "tags": [
+          "SNS",
+          "ニトリ",
+          "タンブラー",
+          "別売りパーツ"
+        ],
+        "search_terms": [
+          "タンブラー 別売り蓋",
+          "tumbler replacement lid Nitori",
+          "ニトリ 別売りパーツ 互換"
+        ],
+        "url": "https://x.com/batapyon/status/2126635840571162739",
+        "source_pub_ts": 1795863600
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "今日ｹﾞｯﾁｭしてきたタンブラーに ニトリのタンブラー用別売り蓋 買ってきたら丁度ぃぃぃ٩(>ω<*)وﾔｯﾀｰ pic.x.com/Bsm...",
+        "platform": "x",
+        "author": "@batapyon",
+        "url": "https://x.com/batapyon/status/2126635840571162739",
+        "likes": 311,
+        "retweets": 12,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 20:14",
+        "captured_at": "",
+        "text": "今日ｹﾞｯﾁｭしてきたタンブラーに ニトリのタンブラー用別売り蓋 買ってきたら丁度ぃぃぃ٩(>ω<*)وﾔｯﾀｰ pic.x.com/BsmL0u2F5i x.com/batapyon/statu…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "#AIイラスト #aria_ai_tag SFW. No nudity, no suggestive intent 土曜日お昼ですが、、おは...",
+        "platform": "x",
+        "author": "@arialove123456",
+        "url": "https://x.com/arialove123456/status/2126523459589316715",
+        "likes": 273,
+        "retweets": 30,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 12:47",
+        "captured_at": "",
+        "text": "#AIイラスト #aria_ai_tag SFW. No nudity, no suggestive intent 土曜日お昼ですが、、おはようございます～( *´艸｀) 今日はずっと雨っぽいですね＞＜ 近くにニトリができて大渋滞なんだけどｗｗやめてｗ pic.x.com/k79kFTXjSo",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "土曜日朝🛳️30分朝活🌏おはようございます!🌊🐉🌈 #SDGs 横浜市西区🚢公園清掃⛲️🍂 ニトリのプロジェクターをDVD playerに接...",
+        "platform": "x",
+        "author": "@voyagepassion2",
+        "url": "https://x.com/voyagepassion2/status/2126438172238520619",
+        "likes": 165,
+        "retweets": 25,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 7:09",
+        "captured_at": "",
+        "text": "土曜日朝🛳️30分朝活🌏おはようございます!🌊🐉🌈 #SDGs 横浜市西区🚢公園清掃⛲️🍂 ニトリのプロジェクターをDVD playerに接続すると映画館に📽️天井に向けるのがオススメです🎞️ pic.x.com/5ZEFVUbiH3",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "おはようございます🌤🌤🌤今日、明日は休みだからゆっくり起きました😀今からカレーライスを食べます😋😋😋😋😋ニトリにチューナーレス見に行こうかな...",
+        "platform": "x",
+        "author": "@Masa62245981",
+        "url": "https://x.com/Masa62245981/status/2126534925348430145",
+        "likes": 104,
+        "retweets": 14,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 13:33",
+        "captured_at": "",
+        "text": "おはようございます🌤🌤🌤今日、明日は休みだからゆっくり起きました😀今からカレーライスを食べます😋😋😋😋😋ニトリにチューナーレス見に行こうかな🤔 pic.x.com/uPHpZBIbhj",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "廿世紀トートは持ち手が長いのでうっかり出先で購入しちゃったニトリの麒麟のぬいぐるみも容易に小脇に抱えてカッコよく運搬することが可能。私が製作...",
+        "platform": "x",
+        "author": "@Ma8k0",
+        "url": "https://x.com/Ma8k0/status/2126475248669446279",
+        "likes": 32,
+        "retweets": 6,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 9:36",
+        "captured_at": "",
+        "text": "廿世紀トートは持ち手が長いのでうっかり出先で購入しちゃったニトリの麒麟のぬいぐるみも容易に小脇に抱えてカッコよく運搬することが可能。私が製作をサボっているので現在品切れ中ですが3,000円で販売しているよ。リバーシブルで実質バッグ2個分！お得！気まぐれに納品してますんでどうぞよろしく。 pic.x.com/3ySDXyS0AN x.com/hisui_nazo/sta…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-06",
+        "title": "浴室床の掃除🧼🫧 ニトリ新商品のソフトグリップブラシを使ってみましたが、過去一使いやすかったです🫧 ぜひ、つかってみてください🫧 #生活音a...",
+        "platform": "tiktok",
+        "author": "@ホヌ",
+        "url": "https://www.tiktok.com/@honulife710/video/7711791217645833490",
+        "likes": 735,
+        "retweets": 24,
+        "views": 55500,
+        "comments": 20,
+        "posted_on": "2026-11-25 07:00",
+        "captured_at": "2026-11-28T22:53:39.416701+09:00",
+        "text": "浴室床の掃除🧼🫧 ニトリ新商品のソフトグリップブラシを使ってみましたが、過去一使いやすかったです🫧 ぜひ、つかってみてください🫧 #生活音asmr #cleantok #掃除 #ニトリ #fyp",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      },
+      {
+        "source_id": "SNS-07",
+        "title": "7人家族の冷蔵庫のリアルはこちら、、、🥶ニトリグッズで整理整頓-1",
+        "platform": "tiktok",
+        "author": "@Sniper",
+        "url": "https://www.tiktok.com/@villaipz9pg/video/7713164425246592287",
+        "likes": 79,
+        "retweets": 1,
+        "views": 12300,
+        "comments": 2,
+        "posted_on": "2026-11-28 19:17",
+        "captured_at": "2026-11-28T22:53:39.416701+09:00",
+        "text": "7人家族の冷蔵庫のリアルはこちら、、、🥶ニトリグッズで整理整頓-1",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261128",
     "title": "2026年11月28日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリが台湾に2店舗を出店し、グループ店舗数は1104店舗目に到達。海外展開が着実に進んでいることを示した。 12月の月替わりセールでは収納・水まわり・カーテン・寝具など約800アイテムを期間限定10％OFFにし、年末の住まい準備需要を取り込む。",
