@@ -1361,6 +1361,13 @@ test('出力言語は混在文を日本語に固定せず、記号や短い返�
   }
 });
 
+test('旧画面の言語の引用は、上限の位置で絵文字のサロゲート対を分断しない', () => {
+  const w = worker(), note = vm.runInContext('REPLY_LANGUAGE.note', w.ctx);
+  const head = 'What do you think ' + 'x'.repeat(101);
+  assert.equal(head.length, vm.runInContext('REPLY_LANGUAGE.sample_chars', w.ctx) - 1);
+  assert.equal(w.ctx.replyLanguageNote([{ role: 'user', content: head + '😀 and more' }]), note(head));
+});
+
 test('新契約は旧言語判定を呼ばず、短いかなの新旧判定順序を保つ', async () => {
   const w = worker(), original = w.ctx.replyLanguageNote;
   let calls = 0;

@@ -945,7 +945,7 @@ function replyLanguageNote(messages) {
     const letters = languageLetters.filter(ch => ch.codePointAt(0) > 127).length;
     if (words >= 3 || letters >= 2) {
       if (languageLetters.some(isKanaLetter) && languageLetters.every(isJapaneseLetter)) return REPLY_LANGUAGE.ja;
-      return REPLY_LANGUAGE.note(text.slice(0, REPLY_LANGUAGE.sample_chars));
+      return REPLY_LANGUAGE.note(classifySlice(text, REPLY_LANGUAGE.sample_chars));
     }
   }
   return null;
