@@ -1,63 +1,34 @@
 {
-  "captured_at": "2026-11-29T22:57:27.593253+09:00",
-  "captured_date": "20261129",
+  "captured_at": "2026-12-01T01:34:19.561069+09:00",
+  "captured_date": "20261201",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで6.6万回再生】浴室床の掃除🧼🫧 ニトリ新商品のソフトグリップブラシを使ってみましたが、過去一使いやすかったです🫧 ぜひ、つかってみてください🫧 #生活音a...",
-      "description": "TikTokで再生数66,400回を集めた動画（いいね881 / コメント24）：\n「浴室床の掃除🧼🫧 ニトリ新商品のソフトグリップブラシを使ってみましたが、過去一使いやすかったです🫧 ぜひ、つかってみてください🫧 #生活音asmr #cleantok #掃除 #ニトリ #fyp」",
-      "source": "TikTok (@ホヌ)",
-      "link": "https://www.tiktok.com/@honulife710/video/7711791217645833490",
-      "pub_date": "2026-11-25 07:00",
-      "pub_ts": 1795557600.0,
+      "title": "【TikTokで1.4万回再生】ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
+      "description": "TikTokで再生数14,300回を集めた動画（いいね468 / コメント0）：\n「ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸」",
+      "source": "TikTok (@ゆう)",
+      "link": "https://www.tiktok.com/@yuyu0624h/video/7713765097046412552",
+      "pub_date": "2026-11-30 10:08",
+      "pub_ts": 1796000908.0,
       "is_sns_raw": true,
       "platform": "tiktok",
-      "author": "@ホヌ",
-      "author_handle": "@honulife710",
+      "author": "@ゆう",
+      "author_handle": "@yuyu0624h",
       "hashtags": [
-        "生活音asmr",
-        "cleantok",
-        "掃除",
-        "ニトリ",
-        "fyp"
+        "部屋作り",
+        "ニトリ購入品紹介",
+        "インテリア",
+        "賃貸"
       ],
-      "likes": 881,
-      "retweets": 25,
-      "views": 66400,
-      "comments": 24,
-      "raw_text": "浴室床の掃除🧼🫧 ニトリ新商品のソフトグリップブラシを使ってみましたが、過去一使いやすかったです🫧 ぜひ、つかってみてください🫧 #生活音asmr #cleantok #掃除 #ニトリ #fyp",
+      "likes": 468,
+      "retweets": 8,
+      "views": 14300,
+      "comments": 0,
+      "raw_text": "ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
       "consumer_filter": {
-        "signature": "9534d01a370e5812b38d46a7a1f142502ea8d3fc131df122bfc71d7df90fc3ab",
-        "probability": 0.92
-      }
-    },
-    {
-      "title": "【TikTokで5.3万回再生】小娘のでかい買い物にまた付き合わされました… #ニトリ #style #カモミールチャンネル #こたつ #fyp",
-      "description": "TikTokで再生数53,000回を集めた動画（いいね2,316 / コメント34）：\n「小娘のでかい買い物にまた付き合わされました… #ニトリ #style #カモミールチャンネル #こたつ #fyp」",
-      "source": "TikTok (@カモミールチャンネル)",
-      "link": "https://www.tiktok.com/@camomile_inc/video/7713187195279985940",
-      "pub_date": "2026-11-29 19:30",
-      "pub_ts": 1795948200.0,
-      "is_sns_raw": true,
-      "platform": "tiktok",
-      "author": "@カモミールチャンネル",
-      "author_handle": "@camomile_inc",
-      "hashtags": [
-        "ニトリ",
-        "style",
-        "カモミールチャンネル",
-        "こたつ",
-        "fyp"
-      ],
-      "likes": 2316,
-      "retweets": 7,
-      "views": 53000,
-      "comments": 34,
-      "raw_text": "小娘のでかい買い物にまた付き合わされました… #ニトリ #style #カモミールチャンネル #こたつ #fyp",
-      "consumer_filter": {
-        "signature": "f563c3f42b07af4a4f7b2328d3a648c63d633b3602241aa56fa587957c325f5f",
-        "probability": 0.85
+        "signature": "2cb299a19bccf0dcf2cfd0fa245874b90385f2c7fb7aadba5ffd6a2a5c00f317",
+        "probability": 0.96
       }
     }
   ]
