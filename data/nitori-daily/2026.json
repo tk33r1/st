@@ -1,5 +1,326 @@
 [
   {
+    "date": "20261201",
+    "title": "2026年12月1日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "空間オーディオ対応ヘッドホンやネックピロースピーカーの発売など、寝具・家具で培った快適性を音響分野へ広げる新商品展開が進んでいる キッチンボードや折りたたみパネルヒーターなど、住空間の悩みと季節需要に応える改良品・ヒット商品が生活者の支持を集めている",
+    "count": 8,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "空間オーディオ対応ヘッドホンやネックピロースピーカーの発売など、寝具・家具で培った快適性を音響分野へ広げる新商品展開が進んでいる",
+      "キッチンボードや折りたたみパネルヒーターなど、住空間の悩みと季節需要に応える改良品・ヒット商品が生活者の支持を集めている",
+      "ユニクロや無印良品との比較で報じられた中国での苦戦は、住まいを丸ごと提案する業態の海外展開における適応課題を示している"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ、空間オーディオ対応ワイヤレスヘッドホン「HST-31」など3機種を発売",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-02",
+        "summary": "ニトリが9990円の空間オーディオ対応ワイヤレスヘッドホン「HST-31」など3機種を発売したと報じられた。新製品にはネックピロースピーカーも含まれ、楽な姿勢で音楽を楽しめる点が特徴とされている。ノイズキャンセリングや空間オーディオに対応する点も伝えられており、寝具や家具で培った快適性を音響分野へ広げる動きとして注目される。",
+        "why_it_matters": "寝具で培った姿勢や身体の快適さへの知見を、音響機器に応用している点が特徴的である。1万円前後の価格で機能を積み増すのは、企画から調達までを内製するSPAの強みを活かした価格競争力の表れといえる。くつろぎ空間を提案する新カテゴリとして、家電・オーディオ領域での顧客接点を広げる試金石になりうる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "ヘッドホン",
+          "オーディオ"
+        ],
+        "search_terms": [
+          "空間オーディオ ヘッドホン",
+          "wireless headphones spatial audio",
+          "ネックピロースピーカー neck speaker",
+          "ニトリ 新商品 音響"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE1XNkd1bXhJX2FybEY2SElPY0cyWk9tamMzVDFvU0JJSXFwZ3RQMmthd1RMeUhVeTJJT1hNR0VKaWVIZWNoTFU1b0sxMTZldFpTd180cTI3cGVlMzlOdXlwa2hyZ2lRdTlaY29NRTI2YkJ1aEtYR1E4Q2JLX0bSAYIBQVVfeXFMTndRUWNFYnpybnk2LTl0X1FzanE4bGtVenNEdG1ZazZKXzZhSVRoaUdDM0VleEQxLUJHd1VzRFpMMGtFdksyQkJkZnRfUkZzbHlNdFB2SDFsalYzREEzb3VOb0tMZUVoQmNtSElEV2RnTTZvQ2JYdEFiTG5yQWpycU9DZw?oc=5",
+        "source_pub_ts": 1796108400
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "キッチンボード「リガーレ」に背面マグネットの新タイプ 浮かせる収納で天板を広く",
+        "original_title": "",
+        "source": "えんウチ",
+        "source_id": "JP-04",
+        "summary": "ニトリのキッチンボード「リガーレ」に、背面マグネットを備えた新タイプが登場したと報じられた。収納を浮かせる設計により天板を広く使えるのが特徴で、限られたキッチンスペースを有効に使いたい生活者の悩みに応える内容となっている。既存の人気シリーズに新タイプを加えた形の改良であり、選択肢を広げる商品展開といえる。",
+        "why_it_matters": "人気シリーズに機能を加えて新タイプを展開する手法は、開発コストを抑えつつ顧客の選択肢を広げるSPAらしいアプローチである。狭小住宅が多い日本の住環境では、床や天板の空きを増やす提案が強い訴求力を持つ。マグネットなど収納アクセサリーとの組み合わせは、生活動線に合わせた関連商品の横展開にもつながる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "キッチン収納"
+        ],
+        "search_terms": [
+          "キッチンボード 収納 kitchen board",
+          "マグネット 背面収納 magnet storage",
+          "リガーレ 新タイプ Nitori kitchen"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE9kMzN3SDEtV2JhUUJiTHE2UDJfRC0xVWJrbEVNRmp6V0Z1eDFYemtRZjZ6cEtoeGtaV3BKRjgzZmJrRzhJSjlXYjRZaWJSckN5b3M0SjdMQnRPUGFqU0VYTUNfcVJtRS0yZ0tKdmtQWdIBb0FVX3lxTE9kMzN3SDEtV2JhUUJiTHE2UDJfRC0xVWJrbEVNRmp6V0Z1eDFYemtRZjZ6cEtoeGtaV3BKRjgzZmJrRzhJSjlXYjRZaWJSckN5b3M0SjdMQnRPUGFqU0VYTUNfcVJtRS0yZ0tKdmtQWQ?oc=5",
+        "source_pub_ts": 1796097600
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "なぜニトリは中国で苦戦するのか？ユニクロ・無印との比較で見る海外事業戦略の違い",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-09",
+        "summary": "ダイヤモンド・チェーンストアオンラインは、ニトリの中国事業が苦戦する背景を、ユニクロや無印良品の海外事業戦略と比較しながら分析した。同じ日本発の小売企業でも、業態や商品特性によって海外での成果が大きく異なることが示されている。海外展開における商品と市場の適合性が改めて論点となる内容である。",
+        "why_it_matters": "ユニクロは衣料の普遍性、無印良品は世界観の訴求によって海外展開してきた。一方でニトリは住まいを丸ごと提案する業態のため、住宅事情や生活様式が異なる国では商品の適合が難しい。海外展開には国ごとの商品・価格・店舗形態の再設計が必要で、マレーシアや台湾での出店とあわせて今後の展開の鍵になる。",
+        "tags": [
+          "ニトリ",
+          "海外展開",
+          "中国",
+          "比較分析"
+        ],
+        "search_terms": [
+          "中国事業 苦戦 海外展開",
+          "Nitori China overseas expansion",
+          "Uniqlo Muji global strategy comparison",
+          "海外進出 小売 業態比較"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE1ZMDZ4d3JQUUV3SV9GMXJScmFfOGdXWHlZYlZOeWFBeUh0Q0FoTDZWMnB2MjA0T3BOTS1SWjNqWUM4a1RTc0hmalVsMFJ2Zw?oc=5",
+        "source_pub_ts": 1796068860
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "1時間5.3円で使える「折りたためるパネルヒーター」 暖房費節約の関心集める",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-19",
+        "summary": "ニトリの「折りたためるパネルヒーター」が、1時間あたり5.3円で使えるとして注目を集めている。暖房費を抑えたい層から、冬の作業を快適にしてくれるといった声が上がっている。部屋全体ではなく手元を暖める用途が、節約志向の高まる季節に支持を得ている形である。",
+        "why_it_matters": "1時間あたりの電気代を明示する訴求は、価格に敏感な生活者に商品の経済性を直感的に伝える好例である。冬季の光熱費への関心の高まりを背景に、季節需要を取り込む単品ヒット商品として位置づけられる。価格設定と機能訴求を組み合わせた販促軸は、他の季節商材にも応用できる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "暖房",
+          "節約"
+        ],
+        "search_terms": [
+          "パネルヒーター 暖房 panel heater",
+          "電気代 節約 energy saving heater",
+          "折りたたみ 暖房器具 foldable heater",
+          "冬物 季節商品 winter appliance"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTFBmbTVpdWpyX2tnRUtvaEZOcnQ0YTdiS2hCbjVGTHd2T2ZrdGw5Vi1KYXMtNFZ5RmZHYXc1MUo2eXNIWEpIS2Z6bGMxS1lNakJKRUVwLUZvWEQ3Mkp6Y0xKYXN0eDJfNTJTZkpXY20ySTlaSGtBQ3BXa1Z2ZDFyaGs?oc=5",
+        "source_pub_ts": 1796031000
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "約2万円のコンパクトソファベッド、「圧迫感がない」「安価なのにしっかり」と高評価",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-07",
+        "summary": "ニトリの約2万円のコンパクトソファベッドが、ネット上で高い評価を得ていると報じられた。「圧迫感がないのがいい」「安価なのにしっかり」「柔らか過ぎず、固すぎず」といった声が寄せられ、価格と座り心地のバランスが支持されている。省スペースで使える家具として、一人暮らしや限られた居室での需要が見込まれる内容である。",
+        "why_it_matters": "2万円前後の価格で「しっかりした作り」と評価されることは、価格と品質の両立を重視する商品開発方針と合致する。省スペースと多機能性は都市部の単身・少人数世帯のニーズに合い、寝具や家具を横断する提案の起点になる。具体的なレビューの声を企画の評価指標として活用する意義も大きい。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "ソファベッド",
+          "レビュー"
+        ],
+        "search_terms": [
+          "コンパクトソファベッド sofa bed",
+          "省スペース家具 compact furniture",
+          "座り心地 レビュー sofa review",
+          "ニトリ ソファ 低価格 affordable sofa"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1WMkFZQmtDbjE4R1lxb1U0TExQX1NaQkZWRWdsVk44WHNHbEo2SFFIekRaQTRoVERINUNfWnhxRDA0MWtudU9xVFI1ZVJMYTg3MXo1NGw3Y2VTa0RQSkFCaS1wZnBYanFubUhBbmUwaV96RXA2cXVhbTlTQ1g2SWM?oc=5",
+        "source_pub_ts": 1796091360
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "2990円のコードレスLEDデスクライト、レビュー92件で支持 スマホスタンド付き",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-05",
+        "summary": "ニトリのコードレス「LEDデスクライト」（2990円）は、USB充電式でスマホスタンドも付属する商品として注目されている。レビューは92件に達しており、作業スペースで使える実用性が評価されている。折りたたんで持ち運べる点も、場所を選ばず使いたい生活者に響いている。",
+        "why_it_matters": "レビュー件数が一定数に達する売れ筋商品は、口コミを基にした改良や関連品の展開に活かせる。スマホスタンドの付属など付加機能を加えることで、単機能の照明を生活動線に寄り添う商品へと広げている。低価格帯でヒットを生む設計の典型例として、商品企画の参考になる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "照明",
+          "レビュー"
+        ],
+        "search_terms": [
+          "LEDデスクライト desk light",
+          "コードレス 充電式 cordless lamp",
+          "スマホスタンド付き phone stand light",
+          "在宅ワーク 照明 work lighting"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE9fZVpac0ZxUEUxTTBLZ2JfcmZZYjdNaEZUemlTd2M5a1pqbDdzU2RhMGZwWkVCSDBUSmRBSHpJU0Z6Q3JNSFNLdmJEbk9vTnRUaGM4c1JNbE0wM0I5cmUyQmJXYjNRaW5Ec3pMdGRDX0lQVDhRckotcXlfck4yWm8?oc=5",
+        "source_pub_ts": 1796093100
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「ニトリで購入したおすすめ商品」紹介動画が1.4万回再生、賃貸の部屋作りに共感",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-06",
+        "summary": "TikTokに投稿された「ニトリで購入したおすすめ商品」の紹介動画が、前日投稿の上位として約1.4万回再生を記録した。「部屋作り」「インテリア」「賃貸」といったハッシュタグが付けられ、賃貸住宅での部屋づくりの参考として共有されている。いいねは468件に達し、購入品をまとめて紹介する形式が生活者の共感を集めている。",
+        "why_it_matters": "賃貸でも取り入れやすいインテリアという文脈が、ニトリ商品を「完成した部屋の例」として見せる効果を生んでいる。商品単体の訴求よりも、暮らしのシーンで組み合わせた提案が拡散の起点になっている。公式発信でも賃貸や一人暮らし向けの部屋作りを軸にした情報を強化する余地がある。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "TikTok",
+          "部屋作り"
+        ],
+        "search_terms": [
+          "ニトリ購入品 紹介 haul",
+          "賃貸 部屋作り interior rental",
+          "インテリア 購入品 TikTok",
+          "room tour Nitori items"
+        ],
+        "url": "https://www.tiktok.com/@yuyu0624h/video/7713765097046412552",
+        "source_pub_ts": 1796000908.0
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「ユニクロとニトリはわざわざ出かけて買うものじゃない」 日本橋の利便性めぐりXで反響",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-03",
+        "summary": "「日本橋にはユニクロもニトリもない」という投稿を発端に、街の利便性をめぐる議論がXで広がった。「ユニクロとニトリはわざわざ出かけて買うものじゃない」「ニトリはお出かけついでに行ってなにすんのという感じ」といった投稿が445いいねを集めた。ニトリは目的来店型の店として見られていることが、生活者の声から読み取れる。",
+        "why_it_matters": "「ついで」か「目的」かという来店動機の違いは、郊外型大型店を基盤とするニトリの店舗戦略に直結する。都心の小型店や駅前立地を検討する際には、顧客が店に行く理由をどう作るかが問われる。近隣での受け取りやアプリを使った購入導線と、店舗体験の組み合わせが差別化の鍵になる。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "店舗立地",
+          "来店動機"
+        ],
+        "search_terms": [
+          "来店動機 店舗立地 store location",
+          "郊外型 大型店 suburban store",
+          "日本橋 利便性 urban convenience",
+          "Nitori store visit motivation"
+        ],
+        "url": "https://x.com/RVOLL8NdAc93855/status/2127305836934676498",
+        "source_pub_ts": 1796036400
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "日本橋はユニクロもニトリもない代わりに、天皇陛下から勲章を頂戴する際に着る服は買える。",
+        "platform": "x",
+        "author": "@uinyun",
+        "url": "https://x.com/uinyun/status/2127361850971238769",
+        "likes": 679,
+        "retweets": 69,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 20:19",
+        "captured_at": "",
+        "text": "日本橋はユニクロもニトリもない代わりに、天皇陛下から勲章を頂戴する際に着る服は買える。",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "ニトリの似鳥会長 「東アジアでやはり中国人がナンバー1」 「我々の先祖は中国人だ」 「日本人は中国人のDNAを引いている」 「僕は中国の大フ...",
+        "platform": "x",
+        "author": "@shota201907",
+        "url": "https://x.com/shota201907/status/2127321290445046213",
+        "likes": 590,
+        "retweets": 117,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 17:38",
+        "captured_at": "",
+        "text": "ニトリの似鳥会長 「東アジアでやはり中国人がナンバー1」 「我々の先祖は中国人だ」 「日本人は中国人のDNAを引いている」 「僕は中国の大ファン」 日本で稼いでる会社のトップが これ言うの、ドン引きなんだけど。 私はもうニトリでは買わない。",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "そもそも日本橋に利便性を求めるのがおかしい あと、ユニクロとニトリはわざわざ出かけて買うものじゃない 都心に住んでればユニクロは高確率で最寄...",
+        "platform": "x",
+        "author": "@RVOLL8NdAc93855",
+        "url": "https://x.com/RVOLL8NdAc93855/status/2127305836934676498",
+        "likes": 445,
+        "retweets": 22,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 16:36",
+        "captured_at": "",
+        "text": "そもそも日本橋に利便性を求めるのがおかしい あと、ユニクロとニトリはわざわざ出かけて買うものじゃない 都心に住んでればユニクロは高確率で最寄りにあるし、ニトリはお出かけついでに行ってなにすんのという感じ x.com/pktnene/status…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "関西人ですが、東京の日本橋にユニクロとニトリがあったら悲しい 茶屋町の梅田ロフト跡地がニトリになったのも悲しいというのに 梅田の駅ビルやヨド...",
+        "platform": "x",
+        "author": "@doyaco",
+        "url": "https://x.com/doyaco/status/2127307862926069879",
+        "likes": 142,
+        "retweets": 13,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 16:44",
+        "captured_at": "",
+        "text": "関西人ですが、東京の日本橋にユニクロとニトリがあったら悲しい 茶屋町の梅田ロフト跡地がニトリになったのも悲しいというのに 梅田の駅ビルやヨドバシにニトリやユニクロが入るのは便利でよい でも東京の日本橋は生活に密着してほしくない （大阪の日本橋は好きにしたらよろしい）",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "チェーン店行かない人は梅田に用無しだけど梅田不便だな〜なんて言わないのに、歴史的な街にユニクロとニトリが駅前ビルにないだけで利便性ないとか言...",
+        "platform": "x",
+        "author": "@oysterunreal",
+        "url": "https://x.com/oysterunreal/status/2127379078823161900",
+        "likes": 81,
+        "retweets": 5,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 21:27",
+        "captured_at": "",
+        "text": "チェーン店行かない人は梅田に用無しだけど梅田不便だな〜なんて言わないのに、歴史的な街にユニクロとニトリが駅前ビルにないだけで利便性ないとか言ってる、自分の生活が豊かではないだけなのに声デカい奴恥ずかしい。ユニクロとニトリとマックとダイソーをいっぺんに行かなきゃ詰む人お前だけだから",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-06",
+        "title": "ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
+        "platform": "tiktok",
+        "author": "@ゆう",
+        "url": "https://www.tiktok.com/@yuyu0624h/video/7713765097046412552",
+        "likes": 468,
+        "retweets": 8,
+        "views": 14300,
+        "comments": 0,
+        "posted_on": "2026-11-30 10:08",
+        "captured_at": "2026-12-01T01:34:19.561069+09:00",
+        "text": "ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261130",
     "title": "2026年11月30日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "東映とニトリの店頭初コラボが全国533店のテレビ売場で展開される一方、マレーシア16店目の開業やふじみ野店（2027年夏予定）の計画が示され、国内外で店舗網の拡大と売場の活用が同時に進んでいます。 累計約50万個のレンジグリルを軸に新商品10種で電子レンジ調理へ用途を広げる動きは、定番品をシリーズ化して育てるSPAならではの商品開発力を示しています。",
