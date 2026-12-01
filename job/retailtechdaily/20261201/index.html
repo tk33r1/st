@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <script>
+
+(function(w,d) {
+  var portal=false,held=false;
+  function header(e) {return e.target.closest && e.target.closest('.header-search');}
+  d.addEventListener('compositionstart',function(e) {var f=header(e);if(f) f._stComposing=true;},true);
+  d.addEventListener('compositionend',function(e) {var f=header(e);if(f) f._stComposing=false;},true);
+  d.addEventListener('keydown',function(e) {
+    var f=header(e);if(!f || (e.key!=='Enter' && e.code!=='Enter' && e.code!=='NumpadEnter')) return;
+    if(f._stComposing || e.isComposing || e.keyCode===229) {held=true;f._stImeEnterHeld=true;return;}
+    if(held || e.repeat) e.preventDefault();
+  },true);
+  d.addEventListener('keyup',function(e) {if(e.key==='Enter' || e.code==='Enter' || e.code==='NumpadEnter') {held=false;var f=d.querySelector('.header-search');if(f) f._stImeEnterHeld=false;}},true);
+  w.addEventListener('blur',function() {held=false;var f=d.querySelector('.header-search');if(f) f._stImeEnterHeld=false;});
+  d.addEventListener('submit',function(e) {
+    var f=header(e);if(!f || f.dataset.stSearchOwned) return;
+    e.preventDefault();if(f._stComposing || held) return;
+    var q=Array.from(f.querySelector('input').value.replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim()).slice(0,200).join('');
+    try {sessionStorage.removeItem('st-search-explicit');}catch(_) {}
+    if(portal) {if(f._stSearchFor) f._stSearchFor(q); else w.STDailyPendingSearch=q;return;}
+    var target=new URL(f.getAttribute('action') || './',location.href);
+    location.href=target.href.split('#')[0]+(q?'#q='+encodeURIComponent(q):'#archiveSearch');
+  },true);
+})(window,document);
+
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../../assets/analytics.js" async></script>
+  <title>2026年12月1日号：昨日のリテールテック＆流通DXまとめ — Retail Tech Daily | tk.st</title>
+  <meta name="description" content="店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。">
+  <meta name="author" content="Shinya Takeda">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#1a47d4">
+
+  <link rel="canonical" href="https://tk.st/job/retailtechdaily/20261201/">
+  <link rel="author" href="https://tk.st/">
+
+  <meta property="og:title" content="2026年12月1日号：昨日のリテールテック＆流通DXまとめ — Retail Tech Daily">
+  <meta property="og:description" content="店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://tk.st/job/retailtechdaily/20261201/">
+  <meta property="og:site_name" content="Retail Tech Daily | tk.st">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:image" content="https://tk.st/images/ogp/retailtechdaily/20261201.webp">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@retailtechdaily">
+  <meta name="twitter:title" content="2026年12月1日号：昨日のリテールテック＆流通DXまとめ — Retail Tech Daily">
+  <meta name="twitter:description" content="店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。">
+  <meta name="twitter:image" content="https://tk.st/images/ogp/retailtechdaily/20261201.webp">
+
+  <link rel="icon" href="../../../images/favicons/retail-tech-favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../../images/favicons/retail-tech-apple-touch-icon.png">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "NewsArticle",
+      "@id": "https://tk.st/job/retailtechdaily/20261201/#article",
+      "isPartOf": {
+        "@type": "Periodical",
+        "name": "Retail Tech Daily",
+        "url": "https://tk.st/job/retailtechdaily/"
+      },
+      "headline": "2026年12月1日号：昨日のリテールテック＆流通DXまとめ",
+      "description": "店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。",
+      "url": "https://tk.st/job/retailtechdaily/20261201/",
+      "image": "https://tk.st/images/ogp/retailtechdaily/20261201.webp",
+      "datePublished": "2026-12-01T08:00:00+09:00",
+      "dateModified": "2026-12-01T08:00:00+09:00",
+      "inLanguage": "ja",
+      "author": {
+        "@id": "https://tk.st/#author"
+      },
+      "publisher": {
+        "@id": "https://tk.st/#author"
+      },
+      "articleSection": [
+        "リテールメディア・広告",
+        "流通DX一般",
+        "サプライチェーン・店舗自動化",
+        "SNS話題・生活者のリアル",
+        "店舗DX・次世代決済"
+      ],
+      "keywords": [
+        "AI需要予測",
+        "BOPIS",
+        "SNS反響",
+        "SNS話題・生活者のリアル",
+        "オムニチャネル",
+        "グローバル展開",
+        "サプライチェーン・店舗自動化",
+        "サービス終了",
+        "セルフレジ",
+        "テナント支援",
+        "デジタルミラー",
+        "バーチャル試着",
+        "ホリデー商戦",
+        "リテールメディア",
+        "リテールメディア・広告",
+        "収益モデル",
+        "在庫最適化",
+        "実証",
+        "店舗DX・次世代決済",
+        "店舗型リテールメディア",
+        "店頭広告",
+        "決済インフラ",
+        "流通DX一般",
+        "百貨店",
+        "購買データ",
+        "越境決済",
+        "運用型広告",
+        "顧客の声"
+      ],
+      "hasPart": [
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-1"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-2"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-3"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-4"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-5"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-6"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-7"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261201/#art-8"
+        }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://tk.st/job/retailtechdaily/20261201/#newslist",
+      "name": "2026年12月1日号 掲載ニュース一覧",
+      "numberOfItems": 8,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-1",
+            "position": 1,
+            "headline": "「逆回転」する購買プロセス サイバーが目指す、店頭広告の“運用型”化",
+            "description": "「宣伝会議」は、サイバーが目指す店頭広告の「運用型」化を取り上げた。購買プロセスが従来と逆向きに動くという「逆回転」の見立てを軸に、店頭の広告接点を運用・改善しながら活用していく考え方を紹介している。リテールメディアが枠売り中心の段階から、データに基づく継続的な運用へ移る流れを示す内容だ。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-1",
+            "articleSection": "リテールメディア・広告",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE9xckx1UlV4STBTUmFlTEo3NTdkYjd0LXlaSTRUTEd1YXNZc3BJWHFhTkdOM2F0MGpIQWprYWp3VzdxNm1JU2czRGNxWUR4ZTBiRGlrVk9jWUJta3pVMEFmY3VaZnFNUk9LX0FWSTZVUFkwZl9l?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "宣伝会議"
+              },
+              "datePublished": "2026-12-01T10:23:48+09:00"
+            },
+            "keywords": [
+              "リテールメディア",
+              "店頭広告",
+              "運用型広告"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-2",
+            "position": 2,
+            "headline": "小売りの購買データが広告市場を変える 伊藤忠商事が描く新たな収益モデル",
+            "description": "「宣伝会議」は、伊藤忠商事が小売の購買データを活用し、広告市場に新たな収益モデルを描く構想を伝えた。購買データを広告の起点に据えることで、流通事業者が広告媒体としての価値を高め、新たな収入源を得る道筋を示している。商社ならではの事業横断的な取り組みとして注目される。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-2",
+            "articleSection": "リテールメディア・広告",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxOT2tnUHRoM293X3VrLVFlbFhRT21GVjRVcE5SY0F1UjhtZGpybG1yWlFsWVZGSUtmUUVEUm1JaV9ycWVsbzd5Y2kwRWxWMTROMUZNSVFWbF9ENFRuLUR3SjZJUWFBR202c1N1ZmVqb2Roc09XcW1aenJKaVlfWEN0VXVnT3YzWVVWeWVTNElxRk9fX2s?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "宣伝会議"
+              },
+              "datePublished": "2026-12-01T10:23:46+09:00"
+            },
+            "keywords": [
+              "購買データ",
+              "収益モデル",
+              "リテールメディア"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-3",
+            "position": 3,
+            "headline": "東急百貨店、店舗型リテールメディアを実証",
+            "description": "週刊粧業オンラインは、東急百貨店が店舗型リテールメディアの実証に取り組むことを伝えた。店舗そのものを広告媒体として活用し、ブランドのメッセージを購買の現場に届ける狙いとみられる。高単価で多様な顧客層を持つ百貨店という業態での試みとして注目される。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-3",
+            "articleSection": "リテールメディア・広告",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9sdHpaYjFRVTlqVGFyT2VDSTFlR2tucGNYdDRRTHJJUlBqU1hyaU9fZXFTc2JaWTFBZ3FaSVZRbDloeWdxT1ZnRE4zeFY5dnhTZHh0SF9HdGVhQQ?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "週刊粧業オンライン"
+              },
+              "datePublished": "2026-12-01T10:00:00+09:00"
+            },
+            "keywords": [
+              "店舗型リテールメディア",
+              "百貨店",
+              "実証"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-4",
+            "position": 4,
+            "headline": "新静岡セノバ、「次世代型デジタルミラー」でバーチャル試着、AIでテナント支援",
+            "description": "流通ニュースは、新静岡セノバが「次世代型デジタルミラー」を用いたバーチャル試着の取り組みを伝えた。あわせてAIを活用したテナント支援にも取り組むとしている。店頭での試着体験をデジタルで補うとともに、テナントの販売活動を支えるDXの動きとして注目される。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-4",
+            "articleSection": "流通DX一般",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE52YTJzNXdfWTJzWnowUXBlNjd6X2V6UW9QeVpEb0N4S21aRmxKLXpPNE9ORjhDRU5tODZ0cGlUaTF6SmxiQW9WQWIya3VQQmU5?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "流通ニュース"
+              },
+              "datePublished": "2026-11-30T14:35:00+09:00"
+            },
+            "keywords": [
+              "デジタルミラー",
+              "バーチャル試着",
+              "テナント支援"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-5",
+            "position": 5,
+            "headline": "AI需要予測サービス「サキミル」新規申し込み終了のお知らせ",
+            "description": "一般財団法人日本気象協会は、AI需要予測サービス「サキミル」について新規申し込みを終了する旨のお知らせを出した。新規受付の停止により、需要予測サービスの導入を検討していた小売事業者は、代替手段を含めた判断を迫られることになる。AI需要予測の提供体制が変わる動きとして注目される。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-5",
+            "articleSection": "サプライチェーン・店舗自動化",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1vMllEOGZQR1Bqd291Vl9BeWpDNmFUSzJXUGpYeThKQmlsNFBFaGp2TFAwd1FTeTNJbTVoMnRPNXBqd20xTE9Oa3RyQkJJcWZyWUZr?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "一般財団法人 日本気象協会"
+              },
+              "datePublished": "2026-11-30T14:00:29+09:00"
+            },
+            "keywords": [
+              "AI需要予測",
+              "サービス終了",
+              "在庫最適化"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-6",
+            "position": 6,
+            "headline": "【クレーム客】「客にやらせるのか！」セルフレジに激怒する客もいまだいる…驚きのクレームの数々",
+            "description": "ウォーカープラスは、セルフレジの導入が進んだ後も「客にやらせるのか」と不満を示す客がいまだにいるとして、寄せられたクレームの数々を紹介した。店舗のセルフ化が進む中で、利用者の受け止めに大きな差があることが浮き彫りになっている。生活者のリアルな反応として注目される。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-6",
+            "articleSection": "SNS話題・生活者のリアル",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1sWVdfZTVXYUhMQzRKRkt2aUxub04tNzZpYVdRdHRsdjhZMnhtOWRMa1dJNjg0ZXRaMm1iWUNMeTRkS3FEZ3BhalpkZVdTOGxicUJfZkpPaGV6R3I3UmtfcHZWYW1pMWdfTXVwYjEzaHBfZUJ0TU1BWmRuWF9Md2c?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "Yahoo!ニュース（ウォーカープラス）"
+              },
+              "datePublished": "2026-11-30T11:00:00+09:00"
+            },
+            "keywords": [
+              "セルフレジ",
+              "顧客の声",
+              "SNS反響"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-7",
+            "position": 7,
+            "headline": "小売業者、ホリデー商戦の利益確保をBOPISに託す",
+            "description": "Modern Retailは、オンライン注文を店舗で受け取るBOPIS（Buy Online, Pick Up In Store）が、ホリデー商戦で利益率を守る手段として小売業者に期待されていることを伝えた。店舗を起点とした受け取りや在庫の活用が、繁忙期の収益構造にどう影響するかが焦点になっている。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-7",
+            "articleSection": "流通DX一般",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPZzNxamtQN1VwS3pUSkZKOGlQNUE5SUZaZDhYMDhHaVJpQkVPNE9vb0ZHY1ZtRXlBUDJPOXZuU1RiQlB2Vnl6OW0tVG5KbFlTUjJETTJGQnQ3bm9uRFBRM1l0V3o2eHRnVmhyMEtsMzdBekFhOVhaTWplSnlqYUNYVEhsUWlyYWR5Y0lRTHZLTTUyTEQ5UmJweHNvandaNW44N3ow?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "Modern Retail"
+              },
+              "datePublished": "2026-12-01T09:07:10+09:00"
+            },
+            "keywords": [
+              "BOPIS",
+              "ホリデー商戦",
+              "オムニチャネル"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261201/#art-8",
+            "position": 8,
+            "headline": "越境対応を正しく行う：グローバル小売成長を支える決済インフラ",
+            "description": "Retail Diveは、小売業の海外展開を支える越境決済のインフラを取り上げた。国境をまたぐ販売を広げるうえで、決済基盤の整備が成長の前提になることを伝えている。決済手段や通貨への対応といった裏側の仕組みが、グローバル展開の成否に関わる点に焦点を当てた内容だ。",
+            "url": "https://tk.st/job/retailtechdaily/20261201/#art-8",
+            "articleSection": "店舗DX・次世代決済",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-01T08:00:00+09:00",
+            "dateModified": "2026-12-01T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261201/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxOWlFmb2JfTFJldVUyd1pqZTd2UmgyVTk0Ymc4Y1d4cmpMTTNMNDRxeG80MVJaaXIyRlhGajBEZkhiYVdhZ0RwMlE5OTdKeXlQbUUtZ09Da21fT0xHUDhZVUZGR2w0WW5hUGNOMHdkR3c1SnI4NU1fRFEyUVl2dDhYcTZUY3lQMkhBcFI4OTdCMkx4dzBiRFp0VTFhamIwNkdTQ04yUkJ6NUc5em5vSXdkOG5MX0ZEdw?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "Retail Dive"
+              },
+              "datePublished": "2026-11-30T19:04:21+09:00"
+            },
+            "keywords": [
+              "越境決済",
+              "グローバル展開",
+              "決済インフラ"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://tk.st/job/retailtechdaily/20261201/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Shinya Takeda",
+          "item": "https://tk.st/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Job",
+          "item": "https://tk.st/job/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Retail Tech Daily",
+          "item": "https://tk.st/job/retailtechdaily/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "2026年12月1日号",
+          "item": "https://tk.st/job/retailtechdaily/20261201/"
+        }
+      ]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://tk.st/#author",
+      "name": "Shinya Takeda",
+      "url": "https://tk.st/job/",
+      "jobTitle": "Digital Marketer / Tech Lead",
+      "sameAs": [
+        "https://tk.st/",
+        "https://github.com/tk33r1"
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="stylesheet" href="../../../job/assets/daily-base.css?v=20261030_1">
+</head>
+<body id="top" data-daily-media="retailtechdaily" data-share-prefix="【流通DX日刊速報】">
+  <div class="reading-progress" id="readingProgress" aria-hidden="true"></div>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59NWV9XK" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="../" class="brand">
+        <span class="brand-mark"><svg viewBox="0 0 64 64" width="34" height="34" style="flex-shrink:0; border-radius:7px; box-shadow:0 1px 3px rgba(15,23,42,0.12);">
+  <defs>
+    <linearGradient id="headerCartBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0e2a6d" />
+      <stop offset="60%" stop-color="#1a47d4" />
+      <stop offset="100%" stop-color="#0b1f52" />
+    </linearGradient>
+    <linearGradient id="headerCartSignal" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="7" fill="url(#headerCartBg)" />
+  <rect x="1" y="1" width="62" height="62" rx="6" fill="none" stroke="rgba(255, 255, 255, 0.15)" stroke-width="1.2" />
+  <path d="M12 26 h5 l5 16 h17 l4 -11 h-23" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="24" cy="47" r="3" fill="#ffffff" />
+  <circle cx="38" cy="47" r="3" fill="#ffffff" />
+  <circle cx="40" cy="26" r="2.2" fill="url(#headerCartSignal)" />
+  <path d="M 41.8 19.2 A 7 7 0 0 1 46.8 24.2" fill="none" stroke="url(#headerCartSignal)" stroke-width="2.8" stroke-linecap="round" />
+  <path d="M 43.1 14.4 A 12 12 0 0 1 51.6 22.9" fill="none" stroke="url(#headerCartSignal)" stroke-width="2.8" stroke-linecap="round" />
+</svg></span>
+        <span class="brand-text">
+          <span class="brand-name">Retail Tech Daily</span>
+          <span class="brand-tag">毎朝8時の流通DX・リテールテック日刊速報</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <form class="header-search" action="../#archiveSearch" method="get" role="search" data-search-assets="search-ui.css?v=20261012_16 search-analytics.js?v=20261009_1 japanese-search.js?v=20261012_16 site-search.js?v=20261011_1 search-ui.js?v=20261015_1 search-data.js?v=20261012_16">
+          <label class="header-search-label" for="headerSearchInput">記事を検索</label>
+          <input type="search" id="headerSearchInput" autocomplete="off" enterkeyhint="search" placeholder="記事を検索">
+          <button type="submit" class="header-search-submit" aria-label="検索"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.2" y1="16.2" x2="21" y2="21"></line></svg></button>
+        </form>
+        <div class="header-menu">
+          <button type="button" class="icon-btn header-menu-button" id="dailyMenuButton" aria-expanded="false" aria-controls="dailyMenuPanel" aria-label="メニューを開く" title="メニュー"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg></button>
+          <nav class="header-menu-panel" id="dailyMenuPanel" aria-label="メニュー" hidden>
+            <a href="../">メディアトップ</a>
+            <a href="../#archiveTitle">バックナンバー</a>
+            <a href="../#faq">FAQ</a>
+            <a href="../rss.xml" target="_blank" rel="noopener noreferrer">RSSを購読</a>
+            <a href="https://x.com/retailtechdaily" target="_blank" rel="noopener noreferrer">公式X</a>
+            <a href="../../nitoridaily/" class="header-menu-media-link">Nitori Daily</a>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="breadcrumbs" aria-label="パンくずリスト">
+      <a href="https://tk.st/">Shinya Takeda</a><span class="sep" aria-hidden="true">/</span>
+      <a href="../../">Job</a><span class="sep" aria-hidden="true">/</span>
+      <a href="../">Retail Tech Daily</a><span class="sep" aria-hidden="true">/</span>
+      <strong>2026年12月1日号</strong>
+    </nav>
+
+    <article class="issue">
+      <header class="issue-masthead">
+        <div class="issue-kicker">
+          <span class="kicker-tag">Daily Brief</span>
+          <span class="kicker-date">2026年12月1日 08:00 JST 配信</span>
+        </div>
+        <h1 class="issue-title">2026年12月1日号：昨日のリテールテック＆流通DXまとめ</h1>
+        <p class="issue-lede">国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</p>
+        <div class="issue-stats">
+          <span class="stat">
+            <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            読了目安 約5分 / 2,555字
+          </span>
+          <span class="stat">全 8 本</span>
+          <span class="engine-badge engine-anthropic"><span class="engine-dot"></span>Anthropic (claude-haiku-5-5)</span>
+        </div>
+      </header>
+
+      <section class="panel panel-exec" aria-labelledby="execTitle">
+          <h2 class="panel-title" id="execTitle">
+            <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span>昨日の3大重要トピック（Executive Summary）</span>
+          </h2>
+          <ol class="exec-list"><li>店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。</li><li>店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。</li><li>セルフレジへの生活者の不満は根強く、導入の目的を明確にし、有人対応や操作案内を含めた体験設計の丁寧さが店舗の評価を左右する。</li></ol>
+        </section>
+      <section class="panel panel-index" aria-labelledby="indexTitle">
+          <div class="panel-head">
+            <h2 class="panel-title" id="indexTitle">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+              <span>本日のヘッドライン目次（30秒スキャン）</span>
+            </h2>
+            <div class="panel-head-aside"><span class="panel-note">タップで各記事へジャンプ</span></div>
+          </div>
+          <ol class="qi-list">        <li class="qi-item">
+          <a href="#art-1" class="qi-link">
+            <span class="qi-num">01</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">リテールメディア・広告</span></span>
+              <span class="qi-title">「逆回転」する購買プロセス サイバーが目指す、店頭広告の“運用型”化</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-2" class="qi-link">
+            <span class="qi-num">02</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">リテールメディア・広告</span></span>
+              <span class="qi-title">小売りの購買データが広告市場を変える 伊藤忠商事が描く新たな収益モデル</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-3" class="qi-link">
+            <span class="qi-num">03</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">リテールメディア・広告</span></span>
+              <span class="qi-title">東急百貨店、店舗型リテールメディアを実証</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-4" class="qi-link">
+            <span class="qi-num">04</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">流通DX一般</span></span>
+              <span class="qi-title">新静岡セノバ、「次世代型デジタルミラー」でバーチャル試着、AIでテナント支援</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-5" class="qi-link">
+            <span class="qi-num">05</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">サプライチェーン・店舗自動化</span></span>
+              <span class="qi-title">AI需要予測サービス「サキミル」新規申し込み終了のお知らせ</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-6" class="qi-link">
+            <span class="qi-num">06</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">SNS話題・生活者のリアル</span></span>
+              <span class="qi-title">【クレーム客】「客にやらせるのか！」セルフレジに激怒する客もいまだいる…驚きのクレームの数々</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-7" class="qi-link">
+            <span class="qi-num">07</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-global">海外</span><span class="qi-cat">流通DX一般</span></span>
+              <span class="qi-title">小売業者、ホリデー商戦の利益確保をBOPISに託す</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-8" class="qi-link">
+            <span class="qi-num">08</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-global">海外</span><span class="qi-cat">店舗DX・次世代決済</span></span>
+              <span class="qi-title">越境対応を正しく行う：グローバル小売成長を支える決済インフラ</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li></ol>
+        </section>
+
+      <section class="articles-section" id="articlesSection">
+        <div class="section-head">
+          <h2 class="section-title">厳選トピックス</h2>
+          <span class="section-rule" aria-hidden="true"></span>
+          <span class="section-count">8 stories</span>
+        </div>
+
+
+        <div class="filter-wrapper">
+          <div class="filter-bar-header">
+            <div class="filter-label"><svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg><span>Filter</span></div>
+            <div class="filter-actions">
+              <span class="filter-status">表示中 <strong id="visibleArticlesCount">8</strong> / 8</span>
+              <button type="button" class="filter-reset-btn" id="filterResetBtn" style="display:none;">条件リセット &times;</button>
+              <button type="button" class="view-mode-toggle" id="viewModeToggle" aria-label="3行コンパクト表示切替" aria-pressed="false" data-current-mode="detail" title="3行コンパクト表示に切り替え"><span class="toggle-track"><span class="toggle-thumb"></span></span><span class="toggle-text">3行コンパクト</span></button>
+            </div>
+          </div>
+          <div class="filter-chips-scroll" role="toolbar" aria-label="ニュース絞り込み">
+            <button type="button" class="filter-chip active" data-filter-type="all" data-filter-val="all" aria-pressed="true">すべて <span class="chip-count">8</span></button>
+            <button type="button" class="filter-chip filter-chip-watch" id="watchFilterChip" data-filter-type="watch" data-filter-val="on" aria-pressed="false" hidden>★ ウォッチ中 <span class="chip-count">0</span></button>
+            <span class="chip-divider" aria-hidden="true"></span><button type="button" class="filter-chip" data-filter-type="region" data-filter-val="JP" aria-pressed="false">国内 <span class="chip-count">6</span></button><button type="button" class="filter-chip" data-filter-type="region" data-filter-val="GLOBAL" aria-pressed="false">海外 <span class="chip-count">2</span></button><span class="chip-divider" aria-hidden="true"></span><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="リテールメディア・広告" aria-pressed="false">リテールメディア・広告 <span class="chip-count">3</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="流通DX一般" aria-pressed="false">流通DX一般 <span class="chip-count">2</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="サプライチェーン・店舗自動化" aria-pressed="false">サプライチェーン・店舗自動化 <span class="chip-count">1</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="SNS話題・生活者のリアル" aria-pressed="false">SNS話題・生活者のリアル <span class="chip-count">1</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="店舗DX・次世代決済" aria-pressed="false">店舗DX・次世代決済 <span class="chip-count">1</span></button>
+          </div>
+        </div>
+        <div class="watch-banner" id="watchBanner" hidden>
+          <span>★ ウォッチ中のテーマに一致する記事が <strong id="watchBannerCount">0</strong> 件あります。</span>
+          <button type="button" id="watchBannerApply">この記事だけ表示</button>
+        </div>
+
+        <div class="articles-list detail-view" id="articlesList">
+
+        <article class="news-card" id="art-1" data-region="JP" data-category="リテールメディア・広告">
+          <div class="card-index" aria-hidden="true">01</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="リテールメディア・広告" title="このカテゴリで絞り込み">リテールメディア・広告</button>
+              <span class="source-tag">宣伝会議</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-01T10:23:48+09:00" title="出典の公開日時">公開 2026.12.01 10:23 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMidEFVX3lxTE9xckx1UlV4STBTUmFlTEo3NTdkYjd0LXlaSTRUTEd1YXNZc3BJWHFhTkdOM2F0MGpIQWprYWp3VzdxNm1JU2czRGNxWUR4ZTBiRGlrVk9jWUJta3pVMEFmY3VaZnFNUk9LX0FWSTZVUFkwZl9l?oc=5" target="_blank" rel="noopener noreferrer">「逆回転」する購買プロセス サイバーが目指す、店頭広告の“運用型”化<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>「宣伝会議」は、サイバーが目指す店頭広告の「運用型」化を取り上げた。購買プロセスが従来と逆向きに動くという「逆回転」の見立てを軸に、店頭の広告接点を運用・改善しながら活用していく考え方を紹介している。<strong class="kw-scan">リテールメディア</strong>が枠売り中心の段階から、データに基づく継続的な運用へ移る流れを示す内容だ。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">店頭広告を出稿して終わりにせず、効果を見ながら運用する発想は、<strong class="kw-scan">リテールメディア</strong>の収益性と広告主の信頼を高める鍵になる。</p>
+              </div>
+              <p class="wim-detail">小売側は購買データと店頭接点をどう組み合わせて改善サイクルを回すかが問われる。メーカーや広告会社にとっては、店頭施策の評価指標を見直す好機となる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%AA%E3%83%86%E3%83%BC%E3%83%AB%E3%83%A1%E3%83%87%E3%82%A3%E3%82%A2">#リテールメディア</a><button type="button" class="topic-watch-btn" data-watch-topic="リテールメディア" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%BA%97%E9%A0%AD%E5%BA%83%E5%91%8A">#店頭広告</a><button type="button" class="topic-watch-btn" data-watch-topic="店頭広告" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E9%81%8B%E7%94%A8%E5%9E%8B%E5%BA%83%E5%91%8A">#運用型広告</a><button type="button" class="topic-watch-btn" data-watch-topic="運用型広告" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMidEFVX3lxTE9xckx1UlV4STBTUmFlTEo3NTdkYjd0LXlaSTRUTEd1YXNZc3BJWHFhTkdOM2F0MGpIQWprYWp3VzdxNm1JU2czRGNxWUR4ZTBiRGlrVk9jWUJta3pVMEFmY3VaZnFNUk9LX0FWSTZVUFkwZl9l?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B1%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-2" data-region="JP" data-category="リテールメディア・広告">
+          <div class="card-index" aria-hidden="true">02</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="リテールメディア・広告" title="このカテゴリで絞り込み">リテールメディア・広告</button>
+              <span class="source-tag">宣伝会議</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-01T10:23:46+09:00" title="出典の公開日時">公開 2026.12.01 10:23 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMikwFBVV95cUxOT2tnUHRoM293X3VrLVFlbFhRT21GVjRVcE5SY0F1UjhtZGpybG1yWlFsWVZGSUtmUUVEUm1JaV9ycWVsbzd5Y2kwRWxWMTROMUZNSVFWbF9ENFRuLUR3SjZJUWFBR202c1N1ZmVqb2Roc09XcW1aenJKaVlfWEN0VXVnT3YzWVVWeWVTNElxRk9fX2s?oc=5" target="_blank" rel="noopener noreferrer">小売りの購買データが広告市場を変える 伊藤忠商事が描く新たな収益モデル<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>「宣伝会議」は、伊藤忠商事が小売の購買データを活用し、広告市場に新たな収益モデルを描く構想を伝えた。購買データを広告の起点に据えることで、流通事業者が広告媒体としての価値を高め、新たな収入源を得る道筋を示している。商社ならではの事業横断的な取り組みとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">購買データの二次活用は、小売が既存のデータ資産を収益化する現実的な選択肢になりつつある。</p>
+              </div>
+              <p class="wim-detail">一方で、データ連携の範囲や提供条件の設計が成否を分けるため、小売・メーカー・広告会社の役割分担を早期に整理する必要がある。自社データの価値評価を始める契機として捉えたい。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E8%B3%BC%E8%B2%B7%E3%83%87%E3%83%BC%E3%82%BF">#購買データ</a><button type="button" class="topic-watch-btn" data-watch-topic="購買データ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%8F%8E%E7%9B%8A%E3%83%A2%E3%83%87%E3%83%AB">#収益モデル</a><button type="button" class="topic-watch-btn" data-watch-topic="収益モデル" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%AA%E3%83%86%E3%83%BC%E3%83%AB%E3%83%A1%E3%83%87%E3%82%A3%E3%82%A2">#リテールメディア</a><button type="button" class="topic-watch-btn" data-watch-topic="リテールメディア" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMikwFBVV95cUxOT2tnUHRoM293X3VrLVFlbFhRT21GVjRVcE5SY0F1UjhtZGpybG1yWlFsWVZGSUtmUUVEUm1JaV9ycWVsbzd5Y2kwRWxWMTROMUZNSVFWbF9ENFRuLUR3SjZJUWFBR202c1N1ZmVqb2Roc09XcW1aenJKaVlfWEN0VXVnT3YzWVVWeWVTNElxRk9fX2s?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B2%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-3" data-region="JP" data-category="リテールメディア・広告">
+          <div class="card-index" aria-hidden="true">03</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="リテールメディア・広告" title="このカテゴリで絞り込み">リテールメディア・広告</button>
+              <span class="source-tag">週刊粧業オンライン</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-01T10:00:00+09:00" title="出典の公開日時">公開 2026.12.01 10:00 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiWkFVX3lxTE9sdHpaYjFRVTlqVGFyT2VDSTFlR2tucGNYdDRRTHJJUlBqU1hyaU9fZXFTc2JaWTFBZ3FaSVZRbDloeWdxT1ZnRE4zeFY5dnhTZHh0SF9HdGVhQQ?oc=5" target="_blank" rel="noopener noreferrer">東急百貨店、店舗型リテールメディアを実証<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>週刊粧業オンラインは、東急百貨店が店舗型<strong class="kw-scan">リテールメディア</strong>の実証に取り組むことを伝えた。店舗そのものを広告媒体として活用し、ブランドのメッセージを購買の現場に届ける狙いとみられる。高単価で多様な顧客層を持つ百貨店という業態での試みとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">百貨店が店舗型<strong class="kw-scan">リテールメディア</strong>を試すことで、店頭空間が新たな広告収益源になり得るかが検証される。</p>
+              </div>
+              <p class="wim-detail">ブランド側は購買直前の接点を得られるが、媒体価値を示す計測指標が不可欠になる。今後は実証結果の公表と他店舗への展開可否が焦点となる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%BA%97%E8%88%97%E5%9E%8B%E3%83%AA%E3%83%86%E3%83%BC%E3%83%AB%E3%83%A1%E3%83%87%E3%82%A3%E3%82%A2">#店舗型リテールメディア</a><button type="button" class="topic-watch-btn" data-watch-topic="店舗型リテールメディア" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%99%BE%E8%B2%A8%E5%BA%97">#百貨店</a><button type="button" class="topic-watch-btn" data-watch-topic="百貨店" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%AE%9F%E8%A8%BC">#実証</a><button type="button" class="topic-watch-btn" data-watch-topic="実証" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiWkFVX3lxTE9sdHpaYjFRVTlqVGFyT2VDSTFlR2tucGNYdDRRTHJJUlBqU1hyaU9fZXFTc2JaWTFBZ3FaSVZRbDloeWdxT1ZnRE4zeFY5dnhTZHh0SF9HdGVhQQ?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B3%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-4" data-region="JP" data-category="流通DX一般">
+          <div class="card-index" aria-hidden="true">04</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="流通DX一般" title="このカテゴリで絞り込み">流通DX一般</button>
+              <span class="source-tag">流通ニュース</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-11-30T14:35:00+09:00" title="出典の公開日時">公開 2026.11.30 14:35 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiUEFVX3lxTE52YTJzNXdfWTJzWnowUXBlNjd6X2V6UW9QeVpEb0N4S21aRmxKLXpPNE9ORjhDRU5tODZ0cGlUaTF6SmxiQW9WQWIya3VQQmU5?oc=5" target="_blank" rel="noopener noreferrer">新静岡セノバ、「次世代型デジタルミラー」でバーチャル試着、AIでテナント支援<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>流通ニュースは、新静岡セノバが「次世代型デジタルミラー」を用いたバーチャル試着の取り組みを伝えた。あわせてAIを活用したテナント支援にも取り組むとしている。店頭での試着体験をデジタルで補うとともに、テナントの販売活動を支えるDXの動きとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">試着体験のデジタル化は、施設内の売場体験と店舗の販売機会を同時に高める取り組みになる。</p>
+              </div>
+              <p class="wim-detail">AIによるテナント支援まで踏み込む点は、商業施設の運営者がデータ活用の支援者へと役割を広げる兆しといえる。他施設への横展開や効果の公表が今後の注目点だ。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E3%83%9F%E3%83%A9%E3%83%BC">#デジタルミラー</a><button type="button" class="topic-watch-btn" data-watch-topic="デジタルミラー" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%90%E3%83%BC%E3%83%81%E3%83%A3%E3%83%AB%E8%A9%A6%E7%9D%80">#バーチャル試着</a><button type="button" class="topic-watch-btn" data-watch-topic="バーチャル試着" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%86%E3%83%8A%E3%83%B3%E3%83%88%E6%94%AF%E6%8F%B4">#テナント支援</a><button type="button" class="topic-watch-btn" data-watch-topic="テナント支援" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiUEFVX3lxTE52YTJzNXdfWTJzWnowUXBlNjd6X2V6UW9QeVpEb0N4S21aRmxKLXpPNE9ORjhDRU5tODZ0cGlUaTF6SmxiQW9WQWIya3VQQmU5?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B4%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-5" data-region="JP" data-category="サプライチェーン・店舗自動化">
+          <div class="card-index" aria-hidden="true">05</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="サプライチェーン・店舗自動化" title="このカテゴリで絞り込み">サプライチェーン・店舗自動化</button>
+              <span class="source-tag">一般財団法人 日本気象協会</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-11-30T14:00:29+09:00" title="出典の公開日時">公開 2026.11.30 14:00 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiU0FVX3lxTE1vMllEOGZQR1Bqd291Vl9BeWpDNmFUSzJXUGpYeThKQmlsNFBFaGp2TFAwd1FTeTNJbTVoMnRPNXBqd20xTE9Oa3RyQkJJcWZyWUZr?oc=5" target="_blank" rel="noopener noreferrer">AI需要予測サービス「サキミル」新規申し込み終了のお知らせ<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>一般財団法人日本気象協会は、AI<strong class="kw-scan">需要予測</strong>サービス「サキミル」について新規申し込みを終了する旨のお知らせを出した。新規受付の停止により、<strong class="kw-scan">需要予測</strong>サービスの導入を検討していた小売事業者は、代替手段を含めた判断を迫られることになる。AI<strong class="kw-scan">需要予測</strong>の提供体制が変わる動きとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">AI<strong class="kw-scan">需要予測</strong>は発注精度や在庫の適正化に直結する領域で、サービスの継続性は導入企業にとって重要な判断材料だ。</p>
+              </div>
+              <p class="wim-detail">新規受付の終了は、市場の再編やサービス方針の見直しを示す可能性もある。利用中の企業は契約やサポート条件を確認し、特定ベンダーへの依存リスクを点検すべきだ。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=AI%E9%9C%80%E8%A6%81%E4%BA%88%E6%B8%AC">#AI需要予測</a><button type="button" class="topic-watch-btn" data-watch-topic="AI需要予測" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E7%B5%82%E4%BA%86">#サービス終了</a><button type="button" class="topic-watch-btn" data-watch-topic="サービス終了" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%9C%A8%E5%BA%AB%E6%9C%80%E9%81%A9%E5%8C%96">#在庫最適化</a><button type="button" class="topic-watch-btn" data-watch-topic="在庫最適化" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiU0FVX3lxTE1vMllEOGZQR1Bqd291Vl9BeWpDNmFUSzJXUGpYeThKQmlsNFBFaGp2TFAwd1FTeTNJbTVoMnRPNXBqd20xTE9Oa3RyQkJJcWZyWUZr?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B5%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-6" data-region="JP" data-category="SNS話題・生活者のリアル">
+          <div class="card-index" aria-hidden="true">06</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="SNS話題・生活者のリアル" title="このカテゴリで絞り込み">SNS話題・生活者のリアル</button>
+              <span class="source-tag">Yahoo!ニュース（ウォーカープラス）</span>
+            </div>
+            <div class="source-details"><span class="source-kind">SNS投稿</span><time datetime="2026-11-30T11:00:00+09:00" title="出典の公開日時">公開 2026.11.30 11:00 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMif0FVX3lxTE1sWVdfZTVXYUhMQzRKRkt2aUxub04tNzZpYVdRdHRsdjhZMnhtOWRMa1dJNjg0ZXRaMm1iWUNMeTRkS3FEZ3BhalpkZVdTOGxicUJfZkpPaGV6R3I3UmtfcHZWYW1pMWdfTXVwYjEzaHBfZUJ0TU1BWmRuWF9Md2c?oc=5" target="_blank" rel="noopener noreferrer">【クレーム客】「客にやらせるのか！」セルフレジに激怒する客もいまだいる…驚きのクレームの数々<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>ウォーカープラスは、<strong class="kw-scan">セルフレジ</strong>の導入が進んだ後も「客にやらせるのか」と不満を示す客がいまだにいるとして、寄せられたクレームの数々を紹介した。店舗のセルフ化が進む中で、利用者の受け止めに大きな差があることが浮き彫りになっている。生活者のリアルな反応として注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text"><strong class="kw-scan">セルフレジ</strong>は効率化の手段である一方、顧客が「働かされている」と感じると店舗への不満につながる。</p>
+              </div>
+              <p class="wim-detail">操作案内や有人対応の残し方など、体験設計の丁寧さが評価を左右する。店舗側は、セルフ化の目的と顧客にとってのメリットを明確に伝える必要がある。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%BB%E3%83%AB%E3%83%95%E3%83%AC%E3%82%B8">#セルフレジ</a><button type="button" class="topic-watch-btn" data-watch-topic="セルフレジ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E9%A1%A7%E5%AE%A2%E3%81%AE%E5%A3%B0">#顧客の声</a><button type="button" class="topic-watch-btn" data-watch-topic="顧客の声" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=SNS%E5%8F%8D%E9%9F%BF">#SNS反響</a><button type="button" class="topic-watch-btn" data-watch-topic="SNS反響" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMif0FVX3lxTE1sWVdfZTVXYUhMQzRKRkt2aUxub04tNzZpYVdRdHRsdjhZMnhtOWRMa1dJNjg0ZXRaMm1iWUNMeTRkS3FEZ3BhalpkZVdTOGxicUJfZkpPaGV6R3I3UmtfcHZWYW1pMWdfTXVwYjEzaHBfZUJ0TU1BWmRuWF9Md2c?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B6%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-7" data-region="GLOBAL" data-category="流通DX一般">
+          <div class="card-index" aria-hidden="true">07</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-global" data-filter-trigger="region" data-filter-val="GLOBAL" title="この地域のニュースで絞り込み">海外 GLOBAL</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="流通DX一般" title="このカテゴリで絞り込み">流通DX一般</button>
+              <span class="source-tag">Modern Retail</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-01T09:07:10+09:00" title="出典の公開日時">公開 2026.12.01 09:07 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiowFBVV95cUxPZzNxamtQN1VwS3pUSkZKOGlQNUE5SUZaZDhYMDhHaVJpQkVPNE9vb0ZHY1ZtRXlBUDJPOXZuU1RiQlB2Vnl6OW0tVG5KbFlTUjJETTJGQnQ3bm9uRFBRM1l0V3o2eHRnVmhyMEtsMzdBekFhOVhaTWplSnlqYUNYVEhsUWlyYWR5Y0lRTHZLTTUyTEQ5UmJweHNvandaNW44N3ow?oc=5" target="_blank" rel="noopener noreferrer">小売業者、ホリデー商戦の利益確保をBOPISに託す<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+            <p class="original-title">Retailers are counting on BOPIS to save their holiday margins</p>
+            <div class="card-summary"><p>Modern Retailは、オンライン注文を店舗で受け取るBOPIS（Buy Online, Pick Up In Store）が、ホリデー商戦で利益率を守る手段として小売業者に期待されていることを伝えた。店舗を起点とした受け取りや在庫の活用が、繁忙期の収益構造にどう影響するかが焦点になっている。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">BOPISは店舗在庫を販売と受け取りの拠点として活用する仕組みで、オンラインと店舗の在庫連携が前提となる。</p>
+              </div>
+              <p class="wim-detail">ピッキングや受け取り対応の人員負荷も増えるため、利益改善効果は運用設計に左右される。日本の小売においても、繁忙期の店舗受け取りをどう設計するかの参考になる論点だ。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=BOPIS">#BOPIS</a><button type="button" class="topic-watch-btn" data-watch-topic="BOPIS" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%9B%E3%83%AA%E3%83%87%E3%83%BC%E5%95%86%E6%88%A6">#ホリデー商戦</a><button type="button" class="topic-watch-btn" data-watch-topic="ホリデー商戦" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%AA%E3%83%A0%E3%83%8B%E3%83%81%E3%83%A3%E3%83%8D%E3%83%AB">#オムニチャネル</a><button type="button" class="topic-watch-btn" data-watch-topic="オムニチャネル" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiowFBVV95cUxPZzNxamtQN1VwS3pUSkZKOGlQNUE5SUZaZDhYMDhHaVJpQkVPNE9vb0ZHY1ZtRXlBUDJPOXZuU1RiQlB2Vnl6OW0tVG5KbFlTUjJETTJGQnQ3bm9uRFBRM1l0V3o2eHRnVmhyMEtsMzdBekFhOVhaTWplSnlqYUNYVEhsUWlyYWR5Y0lRTHZLTTUyTEQ5UmJweHNvandaNW44N3ow?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B7%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-8" data-region="GLOBAL" data-category="店舗DX・次世代決済">
+          <div class="card-index" aria-hidden="true">08</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-global" data-filter-trigger="region" data-filter-val="GLOBAL" title="この地域のニュースで絞り込み">海外 GLOBAL</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="店舗DX・次世代決済" title="このカテゴリで絞り込み">店舗DX・次世代決済</button>
+              <span class="source-tag">Retail Dive</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-11-30T19:04:21+09:00" title="出典の公開日時">公開 2026.11.30 19:04 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMitgFBVV95cUxOWlFmb2JfTFJldVUyd1pqZTd2UmgyVTk0Ymc4Y1d4cmpMTTNMNDRxeG80MVJaaXIyRlhGajBEZkhiYVdhZ0RwMlE5OTdKeXlQbUUtZ09Da21fT0xHUDhZVUZGR2w0WW5hUGNOMHdkR3c1SnI4NU1fRFEyUVl2dDhYcTZUY3lQMkhBcFI4OTdCMkx4dzBiRFp0VTFhamIwNkdTQ04yUkJ6NUc5em5vSXdkOG5MX0ZEdw?oc=5" target="_blank" rel="noopener noreferrer">越境対応を正しく行う：グローバル小売成長を支える決済インフラ<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+            <p class="original-title">Cross border done right: The payment infrastructure behind global retail growth</p>
+            <div class="card-summary"><p>Retail Diveは、小売業の海外展開を支える越境決済のインフラを取り上げた。国境をまたぐ販売を広げるうえで、決済基盤の整備が成長の前提になることを伝えている。決済手段や通貨への対応といった裏側の仕組みが、グローバル展開の成否に関わる点に焦点を当てた内容だ。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">越境ECやインバウンド需要の取り込みでは、決済手段の多様化と為替・手数料の透明性が購入完了率を左右する。</p>
+              </div>
+              <p class="wim-detail">日本の小売でも、海外顧客向けのアプリやキャッシュレス対応を検討する際の基盤設計として参考になる。決済を後回しにせず、事業計画の初期段階から組み込む視点が重要だ。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E8%B6%8A%E5%A2%83%E6%B1%BA%E6%B8%88">#越境決済</a><button type="button" class="topic-watch-btn" data-watch-topic="越境決済" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%B0%E3%83%AD%E3%83%BC%E3%83%90%E3%83%AB%E5%B1%95%E9%96%8B">#グローバル展開</a><button type="button" class="topic-watch-btn" data-watch-topic="グローバル展開" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%B1%BA%E6%B8%88%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9">#決済インフラ</a><button type="button" class="topic-watch-btn" data-watch-topic="決済インフラ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMitgFBVV95cUxOWlFmb2JfTFJldVUyd1pqZTd2UmgyVTk0Ymc4Y1d4cmpMTTNMNDRxeG80MVJaaXIyRlhGajBEZkhiYVdhZ0RwMlE5OTdKeXlQbUUtZ09Da21fT0xHUDhZVUZGR2w0WW5hUGNOMHdkR3c1SnI4NU1fRFEyUVl2dDhYcTZUY3lQMkhBcFI4OTdCMkx4dzBiRFp0VTFhamIwNkdTQ04yUkJ6NUc5em5vSXdkOG5MX0ZEdw?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%881%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B8%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        </div>
+
+        <div class="no-results-msg" id="noResultsMsg" style="display:none;">
+          <p>該当する条件のニュースは見つかりませんでした。</p>
+        </div>
+      </section>
+
+
+
+
+      <nav class="issue-nav" aria-label="前後の号への移動">
+        <a href="../20261130/" class="nav-prev">&larr; 2026.11.30 号</a>
+        <a href="../" class="nav-archive">一覧へ戻る</a>
+        <span class="nav-disabled nav-next">最新号</span>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-layout">
+        <div class="footer-left">
+          <div id="donation-button-container"></div>
+        </div>
+        <div class="footer-center">
+          <div class="footer-links">
+            <a href="../">Home</a><a href="../#faq">FAQ</a><a href="../rss.xml">RSS</a><a class="footer-x-link" href="https://x.com/retailtechdaily" target="_blank" rel="noopener noreferrer" title="公式X" aria-label="公式X @retailtechdaily"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://tk.st/contact/?to=retailtechdaily">Contact</a>
+          </div>
+          <p class="footer-copy">&copy; 2026 Shinya Takeda (tk.st). All rights reserved.</p>
+        </div>
+        <div class="footer-right-spacer" aria-hidden="true"></div>
+      </div>
+    </div>
+  </footer>
+
+  <a href="#top" class="btn-top" id="btnTop" aria-label="最上部へ戻る" title="最上部へ戻る">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </a>
+
+  <script src="../../../assets/buy-me-oil.js"></script>
+  <script src="../../../job/assets/daily-ui.js?v=20261030_2"></script>
+</body>
+</html>

@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 30 Nov 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 30 Nov 2026 07:58:36 +0900</lastBuildDate>
+    <pubDate>Tue, 01 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Tue, 01 Dec 2026 16:29:25 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月1日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261201/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261201/</guid>
+      <pubDate>Tue, 01 Dec 2026 08:00:00 +0900</pubDate>
+      <description>店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。</description>
+    </item>
     <item>
       <title>2026年11月30日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261130/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261117/</guid>
       <pubDate>Tue, 17 Nov 2026 08:00:00 +0900</pubDate>
       <description>トライアルや東急百貨店×アビームコンサルティングの事例が示すように、店内サイネージや来店接点を活用したリテールメディアの収益化が実証と本格展開の両面で進んでいます。 新宿住友ビルの無人決済直営店は、無人決済を実際に体験してもらう場を設けることで、消費者の受容性を確かめる動きを示しています。</description>
-    </item>
-    <item>
-      <title>2026年11月16日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261116/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261116/</guid>
-      <pubDate>Mon, 16 Nov 2026 08:00:00 +0900</pubDate>
-      <description>新規性の高い国内ニュースは限られ、直近掲載済みの『セルフレジ不正対策』『体験型リテールメディア』『SNS×AI×リテールメディア』関連は重複のため除外した。 アマゾンの『30分配送』と自律型AIの組み合わせが、ラストワンマイルとオンライン流通の効率化を一段と加速させる方向性を示した。</description>
     </item>
   </channel>
 </rss>

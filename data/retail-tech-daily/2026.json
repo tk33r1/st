@@ -1,5 +1,205 @@
 [
   {
+    "date": "20261201",
+    "title": "2026年12月1日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。",
+    "count": 8,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。",
+      "店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。",
+      "セルフレジへの生活者の不満は根強く、導入の目的を明確にし、有人対応や操作案内を含めた体験設計の丁寧さが店舗の評価を左右する。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "「逆回転」する購買プロセス サイバーが目指す、店頭広告の“運用型”化",
+        "original_title": "",
+        "source": "宣伝会議",
+        "source_id": "JP-02",
+        "summary": "「宣伝会議」は、サイバーが目指す店頭広告の「運用型」化を取り上げた。購買プロセスが従来と逆向きに動くという「逆回転」の見立てを軸に、店頭の広告接点を運用・改善しながら活用していく考え方を紹介している。リテールメディアが枠売り中心の段階から、データに基づく継続的な運用へ移る流れを示す内容だ。",
+        "why_it_matters": "店頭広告を出稿して終わりにせず、効果を見ながら運用する発想は、リテールメディアの収益性と広告主の信頼を高める鍵になる。小売側は購買データと店頭接点をどう組み合わせて改善サイクルを回すかが問われる。メーカーや広告会社にとっては、店頭施策の評価指標を見直す好機となる。",
+        "tags": [
+          "リテールメディア",
+          "店頭広告",
+          "運用型広告"
+        ],
+        "search_terms": [
+          "店頭広告の運用型化",
+          "in-store ads programmatic",
+          "リテールメディア 運用型",
+          "retail media optimization"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE9xckx1UlV4STBTUmFlTEo3NTdkYjd0LXlaSTRUTEd1YXNZc3BJWHFhTkdOM2F0MGpIQWprYWp3VzdxNm1JU2czRGNxWUR4ZTBiRGlrVk9jWUJta3pVMEFmY3VaZnFNUk9LX0FWSTZVUFkwZl9l?oc=5",
+        "source_pub_ts": 1796088228
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "小売りの購買データが広告市場を変える 伊藤忠商事が描く新たな収益モデル",
+        "original_title": "",
+        "source": "宣伝会議",
+        "source_id": "JP-03",
+        "summary": "「宣伝会議」は、伊藤忠商事が小売の購買データを活用し、広告市場に新たな収益モデルを描く構想を伝えた。購買データを広告の起点に据えることで、流通事業者が広告媒体としての価値を高め、新たな収入源を得る道筋を示している。商社ならではの事業横断的な取り組みとして注目される。",
+        "why_it_matters": "購買データの二次活用は、小売が既存のデータ資産を収益化する現実的な選択肢になりつつある。一方で、データ連携の範囲や提供条件の設計が成否を分けるため、小売・メーカー・広告会社の役割分担を早期に整理する必要がある。自社データの価値評価を始める契機として捉えたい。",
+        "tags": [
+          "購買データ",
+          "収益モデル",
+          "リテールメディア"
+        ],
+        "search_terms": [
+          "購買データの収益化",
+          "purchase data monetization",
+          "小売データ 広告 収益モデル",
+          "retail data business model"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxOT2tnUHRoM293X3VrLVFlbFhRT21GVjRVcE5SY0F1UjhtZGpybG1yWlFsWVZGSUtmUUVEUm1JaV9ycWVsbzd5Y2kwRWxWMTROMUZNSVFWbF9ENFRuLUR3SjZJUWFBR202c1N1ZmVqb2Roc09XcW1aenJKaVlfWEN0VXVnT3YzWVVWeWVTNElxRk9fX2s?oc=5",
+        "source_pub_ts": 1796088226
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "東急百貨店、店舗型リテールメディアを実証",
+        "original_title": "",
+        "source": "週刊粧業オンライン",
+        "source_id": "JP-05",
+        "summary": "週刊粧業オンラインは、東急百貨店が店舗型リテールメディアの実証に取り組むことを伝えた。店舗そのものを広告媒体として活用し、ブランドのメッセージを購買の現場に届ける狙いとみられる。高単価で多様な顧客層を持つ百貨店という業態での試みとして注目される。",
+        "why_it_matters": "百貨店が店舗型リテールメディアを試すことで、店頭空間が新たな広告収益源になり得るかが検証される。ブランド側は購買直前の接点を得られるが、媒体価値を示す計測指標が不可欠になる。今後は実証結果の公表と他店舗への展開可否が焦点となる。",
+        "tags": [
+          "店舗型リテールメディア",
+          "百貨店",
+          "実証"
+        ],
+        "search_terms": [
+          "店舗型リテールメディア",
+          "in-store retail media",
+          "百貨店 広告 実証",
+          "department store retail media trial"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9sdHpaYjFRVTlqVGFyT2VDSTFlR2tucGNYdDRRTHJJUlBqU1hyaU9fZXFTc2JaWTFBZ3FaSVZRbDloeWdxT1ZnRE4zeFY5dnhTZHh0SF9HdGVhQQ?oc=5",
+        "source_pub_ts": 1796086800
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "新静岡セノバ、「次世代型デジタルミラー」でバーチャル試着、AIでテナント支援",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-10",
+        "summary": "流通ニュースは、新静岡セノバが「次世代型デジタルミラー」を用いたバーチャル試着の取り組みを伝えた。あわせてAIを活用したテナント支援にも取り組むとしている。店頭での試着体験をデジタルで補うとともに、テナントの販売活動を支えるDXの動きとして注目される。",
+        "why_it_matters": "試着体験のデジタル化は、施設内の売場体験と店舗の販売機会を同時に高める取り組みになる。AIによるテナント支援まで踏み込む点は、商業施設の運営者がデータ活用の支援者へと役割を広げる兆しといえる。他施設への横展開や効果の公表が今後の注目点だ。",
+        "tags": [
+          "デジタルミラー",
+          "バーチャル試着",
+          "テナント支援"
+        ],
+        "search_terms": [
+          "デジタルミラー バーチャル試着",
+          "virtual try-on digital mirror",
+          "商業施設 AI テナント支援",
+          "shopping center AI tenant support"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE52YTJzNXdfWTJzWnowUXBlNjd6X2V6UW9QeVpEb0N4S21aRmxKLXpPNE9ORjhDRU5tODZ0cGlUaTF6SmxiQW9WQWIya3VQQmU5?oc=5",
+        "source_pub_ts": 1796016900
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "AI需要予測サービス「サキミル」新規申し込み終了のお知らせ",
+        "original_title": "",
+        "source": "一般財団法人 日本気象協会",
+        "source_id": "JP-11",
+        "summary": "一般財団法人日本気象協会は、AI需要予測サービス「サキミル」について新規申し込みを終了する旨のお知らせを出した。新規受付の停止により、需要予測サービスの導入を検討していた小売事業者は、代替手段を含めた判断を迫られることになる。AI需要予測の提供体制が変わる動きとして注目される。",
+        "why_it_matters": "AI需要予測は発注精度や在庫の適正化に直結する領域で、サービスの継続性は導入企業にとって重要な判断材料だ。新規受付の終了は、市場の再編やサービス方針の見直しを示す可能性もある。利用中の企業は契約やサポート条件を確認し、特定ベンダーへの依存リスクを点検すべきだ。",
+        "tags": [
+          "AI需要予測",
+          "サービス終了",
+          "在庫最適化"
+        ],
+        "search_terms": [
+          "AI需要予測サービス",
+          "AI demand forecasting service",
+          "需要予測 新規受付終了",
+          "demand forecasting vendor transition"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1vMllEOGZQR1Bqd291Vl9BeWpDNmFUSzJXUGpYeThKQmlsNFBFaGp2TFAwd1FTeTNJbTVoMnRPNXBqd20xTE9Oa3RyQkJJcWZyWUZr?oc=5",
+        "source_pub_ts": 1796014829
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "【クレーム客】「客にやらせるのか！」セルフレジに激怒する客もいまだいる…驚きのクレームの数々",
+        "original_title": "",
+        "source": "Yahoo!ニュース（ウォーカープラス）",
+        "source_id": "JP-13",
+        "summary": "ウォーカープラスは、セルフレジの導入が進んだ後も「客にやらせるのか」と不満を示す客がいまだにいるとして、寄せられたクレームの数々を紹介した。店舗のセルフ化が進む中で、利用者の受け止めに大きな差があることが浮き彫りになっている。生活者のリアルな反応として注目される。",
+        "why_it_matters": "セルフレジは効率化の手段である一方、顧客が「働かされている」と感じると店舗への不満につながる。操作案内や有人対応の残し方など、体験設計の丁寧さが評価を左右する。店舗側は、セルフ化の目的と顧客にとってのメリットを明確に伝える必要がある。",
+        "tags": [
+          "セルフレジ",
+          "顧客の声",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "セルフレジ クレーム",
+          "self-checkout complaints",
+          "セルフレジ 顧客の不満",
+          "customer reaction self-checkout"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1sWVdfZTVXYUhMQzRKRkt2aUxub04tNzZpYVdRdHRsdjhZMnhtOWRMa1dJNjg0ZXRaMm1iWUNMeTRkS3FEZ3BhalpkZVdTOGxicUJfZkpPaGV6R3I3UmtfcHZWYW1pMWdfTXVwYjEzaHBfZUJ0TU1BWmRuWF9Md2c?oc=5",
+        "source_pub_ts": 1796004000
+      },
+      {
+        "region": "GLOBAL",
+        "category": "流通DX一般",
+        "title": "小売業者、ホリデー商戦の利益確保をBOPISに託す",
+        "original_title": "Retailers are counting on BOPIS to save their holiday margins",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "Modern Retailは、オンライン注文を店舗で受け取るBOPIS（Buy Online, Pick Up In Store）が、ホリデー商戦で利益率を守る手段として小売業者に期待されていることを伝えた。店舗を起点とした受け取りや在庫の活用が、繁忙期の収益構造にどう影響するかが焦点になっている。",
+        "why_it_matters": "BOPISは店舗在庫を販売と受け取りの拠点として活用する仕組みで、オンラインと店舗の在庫連携が前提となる。ピッキングや受け取り対応の人員負荷も増えるため、利益改善効果は運用設計に左右される。日本の小売においても、繁忙期の店舗受け取りをどう設計するかの参考になる論点だ。",
+        "tags": [
+          "BOPIS",
+          "ホリデー商戦",
+          "オムニチャネル"
+        ],
+        "search_terms": [
+          "店舗受け取り 繁忙期",
+          "BOPIS holiday retail",
+          "オムニチャネル 在庫活用",
+          "buy online pick up in store"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPZzNxamtQN1VwS3pUSkZKOGlQNUE5SUZaZDhYMDhHaVJpQkVPNE9vb0ZHY1ZtRXlBUDJPOXZuU1RiQlB2Vnl6OW0tVG5KbFlTUjJETTJGQnQ3bm9uRFBRM1l0V3o2eHRnVmhyMEtsMzdBekFhOVhaTWplSnlqYUNYVEhsUWlyYWR5Y0lRTHZLTTUyTEQ5UmJweHNvandaNW44N3ow?oc=5",
+        "source_pub_ts": 1796083630
+      },
+      {
+        "region": "GLOBAL",
+        "category": "店舗DX・次世代決済",
+        "title": "越境対応を正しく行う：グローバル小売成長を支える決済インフラ",
+        "original_title": "Cross border done right: The payment infrastructure behind global retail growth",
+        "source": "Retail Dive",
+        "source_id": "GL-02",
+        "summary": "Retail Diveは、小売業の海外展開を支える越境決済のインフラを取り上げた。国境をまたぐ販売を広げるうえで、決済基盤の整備が成長の前提になることを伝えている。決済手段や通貨への対応といった裏側の仕組みが、グローバル展開の成否に関わる点に焦点を当てた内容だ。",
+        "why_it_matters": "越境ECやインバウンド需要の取り込みでは、決済手段の多様化と為替・手数料の透明性が購入完了率を左右する。日本の小売でも、海外顧客向けのアプリやキャッシュレス対応を検討する際の基盤設計として参考になる。決済を後回しにせず、事業計画の初期段階から組み込む視点が重要だ。",
+        "tags": [
+          "越境決済",
+          "グローバル展開",
+          "決済インフラ"
+        ],
+        "search_terms": [
+          "越境決済 インフラ",
+          "cross-border payments retail",
+          "グローバル小売 決済基盤",
+          "international retail payment infrastructure"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxOWlFmb2JfTFJldVUyd1pqZTd2UmgyVTk0Ymc4Y1d4cmpMTTNMNDRxeG80MVJaaXIyRlhGajBEZkhiYVdhZ0RwMlE5OTdKeXlQbUUtZ09Da21fT0xHUDhZVUZGR2w0WW5hUGNOMHdkR3c1SnI4NU1fRFEyUVl2dDhYcTZUY3lQMkhBcFI4OTdCMkx4dzBiRFp0VTFhamIwNkdTQ04yUkJ6NUc5em5vSXdkOG5MX0ZEdw?oc=5",
+        "source_pub_ts": 1796033061
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261130",
     "title": "2026年11月30日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "家具大手のオカムラが電子棚札分野に参入し、食品減税に伴う値札切り替えの負担軽減を打ち出した。 ゲオアミューズメントが1回1000円からのカプセル自販機の新業態を世田谷区に出店し、非対面・無人販売の新たな形が示された。",
