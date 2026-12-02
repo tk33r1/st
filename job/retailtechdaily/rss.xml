@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Tue, 01 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Tue, 01 Dec 2026 16:29:25 +0900</lastBuildDate>
+    <pubDate>Wed, 02 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 02 Dec 2026 23:17:23 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月2日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261202/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261202/</guid>
+      <pubDate>Wed, 02 Dec 2026 08:00:00 +0900</pubDate>
+      <description>店頭デジタルサイネージやアプリを軸に、リテールメディアが広告収益の枠を超えて商品開発やデータ活用へと役割を広げている スマートカートの海外展開や、セルフレジの未精算対策など、店内DXの運用課題と進化が同時に表面化している</description>
+    </item>
     <item>
       <title>2026年12月1日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261201/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261118/</guid>
       <pubDate>Wed, 18 Nov 2026 08:00:00 +0900</pubDate>
       <description>国内では、販促業務のDX実態調査で現場の4割が「情報のブラックボックス化」に直面していることが示され、店舗・本部間のデータ共有基盤の整備が課題として浮き彫りになった。 海外では、余剰食品を割引販売するアプリ「Flashfood」が新たな州へ事業を拡大し、小売の在庫情報をデジタルで活用した食品ロス対策が広がっている。</description>
-    </item>
-    <item>
-      <title>2026年11月17日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261117/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261117/</guid>
-      <pubDate>Tue, 17 Nov 2026 08:00:00 +0900</pubDate>
-      <description>トライアルや東急百貨店×アビームコンサルティングの事例が示すように、店内サイネージや来店接点を活用したリテールメディアの収益化が実証と本格展開の両面で進んでいます。 新宿住友ビルの無人決済直営店は、無人決済を実際に体験してもらう場を設けることで、消費者の受容性を確かめる動きを示しています。</description>
     </item>
   </channel>
 </rss>

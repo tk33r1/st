@@ -1,5 +1,136 @@
 [
   {
+    "date": "20261202",
+    "title": "2026年12月2日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "店頭デジタルサイネージやアプリを軸に、リテールメディアが広告収益の枠を超えて商品開発やデータ活用へと役割を広げている スマートカートの海外展開や、セルフレジの未精算対策など、店内DXの運用課題と進化が同時に表面化している",
+    "count": 5,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "店頭デジタルサイネージやアプリを軸に、リテールメディアが広告収益の枠を超えて商品開発やデータ活用へと役割を広げている",
+      "スマートカートの海外展開や、セルフレジの未精算対策など、店内DXの運用課題と進化が同時に表面化している",
+      "AI需要予測では天候データを店舗別の発注に組み込む動きが進み、欠品や廃棄の抑制に向けた精度向上が焦点になっている"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "韓国の小売各社、寒波に備え「天気で発注」 AIで店舗別の需要予測も",
+        "original_title": "",
+        "source": "KOREA WAVE",
+        "source_id": "JP-05",
+        "summary": "韓国の小売各社が寒波の到来に備え、気象データを発注に組み込む「天気で発注」の取り組みを強めている。あわせて、AIを用いて店舗ごとの需要を予測し、商品の在庫や発注量を最適化する動きも紹介されている。気温の急変や寒波といった季節要因を需要予測に反映させる点が特徴だ。日本の小売でも、天候連動の発注精度を高め、欠品や廃棄を抑える示唆のある事例といえる。",
+        "why_it_matters": "天候データを発注に直接組み込む取り組みは、需要予測の精度を店舗単位で高める実践例だ。国内でも気象予報と販売実績を組み合わせた発注支援が進んでいるが、寒波のような短期的な需要変動への対応力は差が出やすい。担当者の経験に頼る発注からの脱却が課題となる中、AI予測を現場の判断と併用する運用設計が重要になる。予測の精度だけでなく、現場が使いこなせる仕組みづくりが成果を左右するだろう。",
+        "tags": [
+          "AI需要予測",
+          "発注自動化",
+          "天候データ"
+        ],
+        "search_terms": [
+          "天候連動の発注",
+          "weather-based ordering",
+          "AI需要予測 店舗別",
+          "store-level demand forecasting"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiuAJBVV95cUxNZ3EwNkdJWS16MlZES0NtR1NVcVJ1a1otLXh4Tlh5VU96ZzR0cmVpWmNvUndnQ0ctbWhOUzl3LWtVV0dJSWlUaE5Pd2RoekZJQ1ZMNkF1bWczZ3h1QWpibUh0c2w0VXRGWi1YdzhXcXE4b3NCSjZ4R2twVzhTYkNiUmgwT3BIU0cxTUprckh0azFibDB1aUotVXFiMkZISjd6WUEyVUtma0ZQQmZaQTZaeTA1dGE3NFBNYVVEUTZKZ2sxbkN6ZG9ZT0JuUG43Qkk4cTY0aEE5RVlrcmhnYUpyWmpxM0JacWIzY283REphRHllVTJHbGsxeERqOFZOTTdyYXk0SXFzRVdGNllrUDZIYTdSNjlBOGgtcjNVU3REWlZSZW1NUnZhZ25FOU9nbnRFYVdZbjloSDc?oc=5",
+        "source_pub_ts": 1796165407
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "デリッシュキッチンがスーパーを席巻、1万台強のデジタルサイネージで展開するリテールメディア戦略",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-06",
+        "summary": "スーパーの店頭に設置されたデジタルサイネージ網「デリッシュキッチン」が、1万台強の規模で店内に広がり、リテールメディアとして収益を生み出す戦略が注目されている。店頭の映像メディアを広告枠として販売し、メーカーの商品訴求とスーパーの収益化を両立させる仕組みだ。ダイヤモンド・チェーンストアオンラインが、その展開を取り上げている。",
+        "why_it_matters": "店頭サイネージは、来店客の購買直前に接触できる点で、テレビCMやWeb広告とは異なる価値を持つ。設置台数の規模を確保できると、メーカーにとって全国的な出稿先として機能しやすくなる。一方で、スーパー側は売場の価値を広告収入に変えられる反面、映像の押し付け感や売場環境への配慮が課題となる。リテールメディアを成長させるには、台数の多さに加えて購買データとの連動と店舗運営との調和が鍵となる。",
+        "tags": [
+          "デジタルサイネージ",
+          "リテールメディア",
+          "店頭広告"
+        ],
+        "search_terms": [
+          "店頭デジタルサイネージ",
+          "in-store digital signage",
+          "リテールメディア 広告枠",
+          "retail media network signage"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1kaG53aExMcWRkRUY2MkZvbFBBMmZtdWZ2TDdZbG9hMkRjRWRxMkdqZUQ0cW5DaW1pc3hNbm1WY2dDaDlnbTB1NTE4OVBsTjZ5bmp3?oc=5",
+        "source_pub_ts": 1796155500
+      },
+      {
+        "region": "JP",
+        "category": "スマートカート",
+        "title": "2020年はスマートカート元年？九州のトライアルが米国進出",
+        "original_title": "",
+        "source": "日経クロストレンド",
+        "source_id": "JP-10",
+        "summary": "日経クロストレンドは、スマートカートの普及をめぐる記事で、九州のトライアルが米国に進出する動きを取り上げた。店内で商品を読み取り、会計を支援するスマートカートが広がるかどうかが問われている。国内の小売現場で導入が進むなか、海外展開によって技術や運用ノウハウがどこまで通用するかが注目される。",
+        "why_it_matters": "スマートカートは、レジ待ちの解消と買い物体験の向上を同時に狙える店内DXの一手として注目されてきた。独自の技術を持つ企業が海外に展開すると、国内の小売業にとっても導入判断の参考になる。ただし、導入コストや店舗レイアウトへの適合、顧客が継続して使い続ける仕組みづくりなど、普及には課題が残る。米国での反応は、日本のスマートカート展開を考えるうえでも重要な材料となる。",
+        "tags": [
+          "スマートカート",
+          "店内UX",
+          "海外展開"
+        ],
+        "search_terms": [
+          "スマートカート 店舗導入",
+          "smart cart retail",
+          "トライアル 米国展開",
+          "Trial smart shopping cart US expansion"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxPd1BQaGpmekJWS3NnRHRRYjVBMUliUVc4dEt4QjBPUTRFTHM2VzlKc3ZZeXd6bG55blJZcjZmLUlvaWNjeHlTcDdDRmNKdWdWaGlyUFc5c0R3LWhTYjRzc3VEYjh5cHFvSFYwZ3pJbjA4R0djZ0dicGYtN2EyeGNfZll6cmpjdmY3Z0s4TVVwSHk0Wk9xMlVQLQ?oc=5",
+        "source_pub_ts": 1796066774
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "高千穂交易、未精算退店を防ぐセルフレジ不正対策システムを国内展開へ",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-11",
+        "summary": "高千穂交易は、セルフレジで会計を済ませずに退店する未精算の問題を防ぐ不正対策システムを、11月16日より国内で展開すると報じられた。セルフレジの普及に伴い、精算を伴わない商品の持ち出しが店舗の課題となっており、その対策が求められていた。レジ運用の省人化を進めつつ、損失を抑える仕組みとして注目される。",
+        "why_it_matters": "セルフレジの拡大は人件費の抑制に寄与する一方、未精算による損失という新たなリスクを生む。不正対策を後付けで導入すると、店舗運用の負担が増え、顧客体験を損ねる懸念もある。レジ端末の監視やスタッフの配置、会計の動線設計を組み合わせた対策が求められる。省人化と防犯を両立させるシステム選定が、今後のセルフレジ運用の成否を左右するだろう。",
+        "tags": [
+          "セルフレジ",
+          "不正対策",
+          "無人店舗・決済"
+        ],
+        "search_terms": [
+          "セルフレジ 不正対策",
+          "self-checkout loss prevention",
+          "未精算 退店 防止",
+          "unpaid exit self-checkout"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTFBNZUZFSTBXd19Sa3JmbWtGMjlEd1FNUEllb3M1aTB4VXE2TnRCeWlVR3BzUVFoSDZFNU5WZlVrUUt1OHRnR20w?oc=5",
+        "source_pub_ts": 1796066489
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "リテールメディアはこの数年で劇的に進化、店頭アプリの反応を商品開発やブランドへ",
+        "original_title": "",
+        "source": "AdverTimes.（アドタイ） by 宣伝会議",
+        "source_id": "JP-08",
+        "summary": "アドタイ（宣伝会議）は、リテールメディアがこの数年で大きく進化したとして、店頭アプリでの反応を商品開発やブランド施策に活かす動きを紹介している。店頭に近い場所で得られる生活者の行動データは、広告の効果測定だけでなく、メーカーの商品企画にも役立つとされる。単なる広告枠の販売から、データを起点にした事業運営へと広がりつつある。",
+        "why_it_matters": "店頭アプリで得た反応を商品開発に返す流れは、リテールメディアを広告収益から経営資源へと位置づけ直す動きといえる。購買に近いデータを持つ小売と、商品を持つメーカーが連携すれば、広告の成果を企画や陳列の改善に素早く反映できる。ただし、データ連携の範囲や利用目的について、消費者の理解を得る配慮も欠かせない。データ活用の透明性が、今後の信頼の土台になるだろう。",
+        "tags": [
+          "リテールメディア",
+          "店頭アプリ",
+          "商品開発"
+        ],
+        "search_terms": [
+          "リテールメディア 店頭アプリ",
+          "retail media app",
+          "商品開発 データ活用",
+          "retail media product development"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5yemVicnVTc0VHU2kyRzZFWHJmc2J6eGwwU09mVnFTd0RxNVNKQkF5RWFxazdlT05pZ1NRNzJBNzlYN2xsVnR2czA5VnlqbGJaWlNoMmhzV2NUelRUcGRJ?oc=5",
+        "source_pub_ts": 1796086955
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261201",
     "title": "2026年12月1日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。",
