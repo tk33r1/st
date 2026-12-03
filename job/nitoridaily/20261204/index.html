@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <script>
+
+(function(w,d) {
+  var portal=false,held=false;
+  function header(e) {return e.target.closest && e.target.closest('.header-search');}
+  d.addEventListener('compositionstart',function(e) {var f=header(e);if(f) f._stComposing=true;},true);
+  d.addEventListener('compositionend',function(e) {var f=header(e);if(f) f._stComposing=false;},true);
+  d.addEventListener('keydown',function(e) {
+    var f=header(e);if(!f || (e.key!=='Enter' && e.code!=='Enter' && e.code!=='NumpadEnter')) return;
+    if(f._stComposing || e.isComposing || e.keyCode===229) {held=true;f._stImeEnterHeld=true;return;}
+    if(held || e.repeat) e.preventDefault();
+  },true);
+  d.addEventListener('keyup',function(e) {if(e.key==='Enter' || e.code==='Enter' || e.code==='NumpadEnter') {held=false;var f=d.querySelector('.header-search');if(f) f._stImeEnterHeld=false;}},true);
+  w.addEventListener('blur',function() {held=false;var f=d.querySelector('.header-search');if(f) f._stImeEnterHeld=false;});
+  d.addEventListener('submit',function(e) {
+    var f=header(e);if(!f || f.dataset.stSearchOwned) return;
+    e.preventDefault();if(f._stComposing || held) return;
+    var q=Array.from(f.querySelector('input').value.replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim()).slice(0,200).join('');
+    try {sessionStorage.removeItem('st-search-explicit');}catch(_) {}
+    if(portal) {if(f._stSearchFor) f._stSearchFor(q); else w.STDailyPendingSearch=q;return;}
+    var target=new URL(f.getAttribute('action') || './',location.href);
+    location.href=target.href.split('#')[0]+(q?'#q='+encodeURIComponent(q):'#archiveSearch');
+  },true);
+})(window,document);
+
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../../assets/analytics.js" async></script>
+  <title>2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ — Nitori Daily | tk.st</title>
+  <meta name="description" content="ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。 埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。">
+  <meta name="author" content="Shinya Takeda">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#009e96">
+
+  <link rel="canonical" href="https://tk.st/job/nitoridaily/20261204/">
+  <link rel="author" href="https://tk.st/">
+
+  <meta property="og:title" content="2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ — Nitori Daily">
+  <meta property="og:description" content="ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。 埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://tk.st/job/nitoridaily/20261204/">
+  <meta property="og:site_name" content="Nitori Daily | tk.st">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:image" content="https://tk.st/images/ogp/nitoridaily/20261204.webp">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@dailynitori">
+  <meta name="twitter:title" content="2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ — Nitori Daily">
+  <meta name="twitter:description" content="ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。 埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。">
+  <meta name="twitter:image" content="https://tk.st/images/ogp/nitoridaily/20261204.webp">
+
+  <link rel="icon" href="../../../images/favicons/nitori-favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../../images/favicons/nitori-apple-touch-icon.png">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "NewsArticle",
+      "@id": "https://tk.st/job/nitoridaily/20261204/#article",
+      "isPartOf": {
+        "@type": "Periodical",
+        "name": "Nitori Daily",
+        "url": "https://tk.st/job/nitoridaily/"
+      },
+      "headline": "2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ",
+      "description": "ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。 埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。",
+      "url": "https://tk.st/job/nitoridaily/20261204/",
+      "image": "https://tk.st/images/ogp/nitoridaily/20261204.webp",
+      "datePublished": "2026-12-04T08:00:00+09:00",
+      "dateModified": "2026-12-04T08:00:00+09:00",
+      "inLanguage": "ja",
+      "author": {
+        "@id": "https://tk.st/#author"
+      },
+      "publisher": {
+        "@id": "https://tk.st/#author"
+      },
+      "articleSection": [
+        "経営・価格戦略・PB",
+        "商品開発・ヒット商品",
+        "店舗展開・海外戦略",
+        "SNS話題・リアル反響"
+      ],
+      "keywords": [
+        "LED",
+        "SNS",
+        "SNS話題・リアル反響",
+        "キッチン",
+        "クッション",
+        "シリコンスプーン",
+        "シーリングライト",
+        "デコホーム",
+        "ニトリ",
+        "ニトリグループ",
+        "ヒット商品",
+        "ペット",
+        "リニューアル",
+        "価格戦略",
+        "口コミ",
+        "商品開発",
+        "商品開発・ヒット商品",
+        "埼玉",
+        "寝具",
+        "島忠",
+        "店舗展開",
+        "店舗展開・海外戦略",
+        "既存店",
+        "月次売上",
+        "照明",
+        "着る毛布",
+        "福袋",
+        "経営・価格戦略・PB"
+      ],
+      "hasPart": [
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-1"
+        },
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-2"
+        },
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-3"
+        },
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-4"
+        },
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-5"
+        },
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-6"
+        },
+        {
+          "@id": "https://tk.st/job/nitoridaily/20261204/#art-7"
+        }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://tk.st/job/nitoridaily/20261204/#newslist",
+      "name": "2026年12月4日号 掲載ニュース一覧",
+      "numberOfItems": 7,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-1",
+            "position": 1,
+            "headline": "ニトリの11月既存店売上高2.4%増 家具・家電・寝具寝装品が好調",
+            "description": "ニトリの11月既存店売上高は前年同月比2.4%増となり、家具・家電・寝具寝装品などが好調だったと報じられた。既存店ベースでプラスを維持したことは、冬季の需要を着実に取り込めていることを示す。価格戦略の効果が反映された月次の動きとして注目される。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-1",
+            "articleSection": "経営・価格戦略・PB",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9XOXZ5YkpRa2QtclJVSTNtMXd4YWllLUZKcXhxN05UZEdvQzBDc1VsemVudVpDcWpMclgwR09vSjZCWmJuTUFRWlVkZ0NzWHRVSkhBTHRWRlRtZw?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "流通スーパーニュース"
+              },
+              "datePublished": "2026-12-03T09:56:07+09:00"
+            },
+            "keywords": [
+              "ニトリ",
+              "既存店",
+              "月次売上",
+              "価格戦略"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-2",
+            "position": 2,
+            "headline": "ニトリの3990円「着る毛布」に猫用の大型ポケット 昨年完売のシリーズが新作で再登場",
+            "description": "ニトリの3990円「着る毛布」に、猫が入れる大きなポケットが付いた。手足を出せる穴や猫耳フードも備え、昨年即完売したシリーズの新作として紹介されている。ペットとの快適な時間を重視する層に向けた、用途を絞った提案といえる。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-2",
+            "articleSection": "商品開発・ヒット商品",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE9kdmhqcl9PQXN2Ml9RdTNzdkUwaGpVemN1Zm9LNUU1dzNSVVp4cF9yZllhOER1ZlRvR2ZBZ3NYdzlxVEE4OElYS0lhNklFcUNPZ2l0RFNMZXZvaHRmSVNfOGx5azZ4V2F4dG9FYVpoalNWRVJrejZ2R3FGc25peHc?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "LIMO（Yahoo!ニュース）"
+              },
+              "datePublished": "2026-12-03T22:45:00+09:00"
+            },
+            "keywords": [
+              "ニトリ",
+              "商品開発",
+              "ヒット商品",
+              "ペット",
+              "着る毛布"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-3",
+            "position": 3,
+            "headline": "ニトリ デコホーム、入間市のまるひろ入間SC内に2027年1月下旬オープン予定",
+            "description": "まるひろ入間SC内に「ニトリ デコホーム」が2027年1月下旬にオープンする予定だと報じられた。デコホームは雑貨やインテリア小物を中心とした業態で、ショッピングセンターへの出店を通じて生活雑貨の購買接点を広げる狙いがうかがえる。埼玉県内での店舗網拡充の一環となる。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-3",
+            "articleSection": "店舗展開・海外戦略",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBKVVJZeVFOaVdoc0VfOEY0MXd2eVRUM2xaN0g0SEM4ODk2a3NIQ3ppcDdHblpMVTBJVUFjRzVSRlYxakV1ME5idkRjN0tSY3hwLUtTNE9MYURmY3FtRTFZS1hWdnRZcEU?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "埼玉マガジン"
+              },
+              "datePublished": "2026-12-03T18:28:16+09:00"
+            },
+            "keywords": [
+              "ニトリ",
+              "デコホーム",
+              "店舗展開",
+              "埼玉"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-4",
+            "position": 4,
+            "headline": "島忠の紙製猫砂が累計52万個突破 消臭効果と固まりやすさを高めてリニューアル",
+            "description": "島忠の紙製猫砂が累計販売52万個を突破したことを受け、消臭効果と固まりやすさを高めてリニューアルされた。毎日使う消耗品であるため、機能改善が継続購入に直結しやすい。島忠ブランドのペット用品を強化する動きとして注目される。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-4",
+            "articleSection": "商品開発・ヒット商品",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9NTFdUVkZxSHF6bHI3UER2RlpqX0VEaU5za2lRSWd4eFFZOVFLS0Y4OUt4amkybVhiRG0yMjQ0bjRzbEFZZnU2Rm9GSy1EYjhRRktjcm1VQ2tnRl9FWllqN2NsNVFhWmRPZHc?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "PR TIMES"
+              },
+              "datePublished": "2026-12-03T10:00:02+09:00"
+            },
+            "keywords": [
+              "島忠",
+              "ニトリグループ",
+              "ペット",
+              "商品開発",
+              "リニューアル"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-5",
+            "position": 5,
+            "headline": "ニトリのLEDシーリングライトが「軽くて高機能」と高評価 取り付けやすさも支持",
+            "description": "ニトリのLEDシーリングライトが「お手頃価格なのに軽くて高機能」と高評価を集めている。購入者からは「軽さにびっくり」「取り付けが楽だった」といった声が上がり、設置の手軽さが支持につながっている。冬の照明需要が高まる時期の商品選びの参考として紹介された。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-5",
+            "articleSection": "商品開発・ヒット商品",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTdIBe0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTQ?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "ｄメニューニュース"
+              },
+              "datePublished": "2026-12-03T15:05:00+09:00"
+            },
+            "keywords": [
+              "ニトリ",
+              "LED",
+              "シーリングライト",
+              "口コミ",
+              "照明"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-6",
+            "position": 6,
+            "headline": "ニトリのシリコンスプーンLが「鍋肌をさらえる」と話題 調理の使い勝手に共感",
+            "description": "X上で、ニトリのシリコンスプーンLを使った料理投稿が話題になった。投稿者は、ニンニクの細かい破片や鍋肌にへばりつく具材をさらいながら炒められる点を評価し、盛り付けでも全部さらえて重宝すると紹介している。日常の調理道具の使い勝手が、生活者の口コミとして広がっている。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-6",
+            "articleSection": "SNS話題・リアル反響",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://x.com/nisshiy_night/status/2128325123153494230",
+              "publisher": {
+                "@type": "Organization",
+                "name": "X"
+              },
+              "datePublished": "2026-12-03T20:00:00+09:00"
+            },
+            "keywords": [
+              "ニトリ",
+              "シリコンスプーン",
+              "キッチン",
+              "SNS",
+              "口コミ"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/nitoridaily/20261204/#art-7",
+            "position": 7,
+            "headline": "「枕と抱き枕はニトリのもちもちクッション一択」 福袋検討の投稿で指名買いの声",
+            "description": "VTuberの投稿で、福袋サイトを眺める中で「枕と抱き枕はニトリのもちもちクッション一択」と言及された。来年はヒツジ年で睡眠グッズも多いという内容で、年末年始の購買検討に睡眠関連商品が入っていることがうかがえる。反響は小規模だが、特定商品への指名的な支持を示す。",
+            "url": "https://tk.st/job/nitoridaily/20261204/#art-7",
+            "articleSection": "SNS話題・リアル反響",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-04T08:00:00+09:00",
+            "dateModified": "2026-12-04T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/nitoridaily/20261204/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://x.com/utau_noah/status/2128258911274987691",
+              "publisher": {
+                "@type": "Organization",
+                "name": "X"
+              },
+              "datePublished": "2026-12-03T20:00:00+09:00"
+            },
+            "keywords": [
+              "ニトリ",
+              "寝具",
+              "クッション",
+              "福袋",
+              "SNS"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://tk.st/job/nitoridaily/20261204/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Shinya Takeda",
+          "item": "https://tk.st/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Job",
+          "item": "https://tk.st/job/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Nitori Daily",
+          "item": "https://tk.st/job/nitoridaily/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "2026年12月4日号",
+          "item": "https://tk.st/job/nitoridaily/20261204/"
+        }
+      ]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://tk.st/#author",
+      "name": "Shinya Takeda",
+      "url": "https://tk.st/job/",
+      "jobTitle": "Digital Marketer / Tech Lead",
+      "sameAs": [
+        "https://tk.st/",
+        "https://github.com/tk33r1"
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="stylesheet" href="../../../job/assets/daily-base.css?v=20261030_1">
+</head>
+<body id="top" data-daily-media="nitoridaily" data-share-prefix="【ニトリ日刊速報】">
+  <div class="reading-progress" id="readingProgress" aria-hidden="true"></div>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59NWV9XK" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="../" class="brand">
+        <span class="brand-mark"><svg viewBox="0 0 64 64" width="34" height="34" style="flex-shrink:0; border-radius:7px; box-shadow:0 1px 3px rgba(15,23,42,0.12);">
+  <defs>
+    <linearGradient id="headerNitoriBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#006b66" />
+      <stop offset="55%" stop-color="#009e96" />
+      <stop offset="100%" stop-color="#14b8a6" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="7" fill="url(#headerNitoriBg)" />
+  <rect x="1" y="1" width="62" height="62" rx="6" fill="none" stroke="rgba(255, 255, 255, 0.25)" stroke-width="1.2" />
+  <path d="M13 26 L32 13 L51 26" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M21 48 V27 L43 48 V27" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg></span>
+        <span class="brand-text">
+          <span class="brand-name">Nitori Daily</span>
+          <span class="brand-tag">毎朝8時のニトリ速報＆SNS話題</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <form class="header-search" action="../#archiveSearch" method="get" role="search" data-search-assets="search-ui.css?v=20261012_16 search-analytics.js?v=20261009_1 japanese-search.js?v=20261012_16 site-search.js?v=20261011_1 search-ui.js?v=20261015_1 search-data.js?v=20261012_16">
+          <label class="header-search-label" for="headerSearchInput">記事を検索</label>
+          <input type="search" id="headerSearchInput" autocomplete="off" enterkeyhint="search" placeholder="記事を検索">
+          <button type="submit" class="header-search-submit" aria-label="検索"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.2" y1="16.2" x2="21" y2="21"></line></svg></button>
+        </form>
+        <div class="header-menu">
+          <button type="button" class="icon-btn header-menu-button" id="dailyMenuButton" aria-expanded="false" aria-controls="dailyMenuPanel" aria-label="メニューを開く" title="メニュー"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg></button>
+          <nav class="header-menu-panel" id="dailyMenuPanel" aria-label="メニュー" hidden>
+            <a href="../">メディアトップ</a>
+            <a href="../#archiveTitle">バックナンバー</a>
+            <a href="../#faq">FAQ</a>
+            <a href="../rss.xml" target="_blank" rel="noopener noreferrer">RSSを購読</a>
+            <a href="https://x.com/dailynitori" target="_blank" rel="noopener noreferrer">公式X</a>
+            <a href="../../retailtechdaily/" class="header-menu-media-link">Retail Tech Daily</a>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="breadcrumbs" aria-label="パンくずリスト">
+      <a href="https://tk.st/">Shinya Takeda</a><span class="sep" aria-hidden="true">/</span>
+      <a href="../../">Job</a><span class="sep" aria-hidden="true">/</span>
+      <a href="../">Nitori Daily</a><span class="sep" aria-hidden="true">/</span>
+      <strong>2026年12月4日号</strong>
+    </nav>
+
+    <article class="issue">
+      <header class="issue-masthead">
+        <div class="issue-kicker">
+          <span class="kicker-tag">Daily Brief</span>
+          <span class="kicker-date">2026年12月4日 08:00 JST 配信</span>
+        </div>
+        <h1 class="issue-title">2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ</h1>
+        <p class="issue-lede">ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</p>
+        <div class="issue-stats">
+          <span class="stat">
+            <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            読了目安 約4分 / 2,236字
+          </span>
+          <span class="stat">全 7 本</span>
+          <span class="engine-badge engine-anthropic"><span class="engine-dot"></span>Anthropic (claude-haiku-5-5)</span>
+        </div>
+      </header>
+
+      <section class="panel panel-exec" aria-labelledby="execTitle">
+          <h2 class="panel-title" id="execTitle">
+            <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span>昨日の3大重要トピック（Executive Summary）</span>
+          </h2>
+          <ol class="exec-list"><li>ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。</li><li>埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。</li><li>11月の既存店売上高は2.4%増と堅調で、家具・家電・寝具寝装品が好調だった。島忠の猫砂のリニューアルや、X上での「もちもちクッション一択」といった支持の声も、商品力と指名買いの強さを示している。</li></ol>
+        </section>
+      <section class="panel panel-index" aria-labelledby="indexTitle">
+          <div class="panel-head">
+            <h2 class="panel-title" id="indexTitle">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+              <span>本日のヘッドライン目次（30秒スキャン）</span>
+            </h2>
+            <div class="panel-head-aside"><a href="#snsBuzzSection" class="qi-sns-link"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> <span>Xリアル反響 (3件) ↓</span></a><span class="panel-note">タップで各記事へジャンプ</span></div>
+          </div>
+          <ol class="qi-list">        <li class="qi-item">
+          <a href="#art-1" class="qi-link">
+            <span class="qi-num">01</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">経営・価格戦略・PB</span></span>
+              <span class="qi-title">ニトリの11月既存店売上高2.4%増 家具・家電・寝具寝装品が好調</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-2" class="qi-link">
+            <span class="qi-num">02</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">商品開発・ヒット商品</span></span>
+              <span class="qi-title">ニトリの3990円「着る毛布」に猫用の大型ポケット 昨年完売のシリーズが新作で再登場</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-3" class="qi-link">
+            <span class="qi-num">03</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">店舗展開・海外戦略</span></span>
+              <span class="qi-title">ニトリ デコホーム、入間市のまるひろ入間SC内に2027年1月下旬オープン予定</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-4" class="qi-link">
+            <span class="qi-num">04</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">商品開発・ヒット商品</span></span>
+              <span class="qi-title">島忠の紙製猫砂が累計52万個突破 消臭効果と固まりやすさを高めてリニューアル</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-5" class="qi-link">
+            <span class="qi-num">05</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">商品開発・ヒット商品</span></span>
+              <span class="qi-title">ニトリのLEDシーリングライトが「軽くて高機能」と高評価 取り付けやすさも支持</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-6" class="qi-link">
+            <span class="qi-num">06</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">SNS話題・リアル反響</span></span>
+              <span class="qi-title">ニトリのシリコンスプーンLが「鍋肌をさらえる」と話題 調理の使い勝手に共感</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-7" class="qi-link">
+            <span class="qi-num">07</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">SNS話題・リアル反響</span></span>
+              <span class="qi-title">「枕と抱き枕はニトリのもちもちクッション一択」 福袋検討の投稿で指名買いの声</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li></ol>
+        </section>
+
+      <section class="articles-section" id="articlesSection">
+        <div class="section-head">
+          <h2 class="section-title">厳選トピックス</h2>
+          <span class="section-rule" aria-hidden="true"></span>
+          <span class="section-count">7 stories</span>
+        </div>
+
+        <nav class="content-lane-nav" aria-label="情報種別"><a href="#lane-corporate"><span>企業・経営</span><strong>1</strong></a><a href="#lane-product"><span>商品・店舗</span><strong>4</strong></a><a href="#lane-consumer"><span>生活者SNS</span><strong>2</strong></a></nav>
+        <div class="filter-wrapper">
+          <div class="filter-bar-header">
+            <div class="filter-label"><svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg><span>Filter</span></div>
+            <div class="filter-actions">
+              <span class="filter-status">表示中 <strong id="visibleArticlesCount">7</strong> / 7</span>
+              <button type="button" class="filter-reset-btn" id="filterResetBtn" style="display:none;">条件リセット &times;</button>
+              <button type="button" class="view-mode-toggle" id="viewModeToggle" aria-label="3行コンパクト表示切替" aria-pressed="false" data-current-mode="detail" title="3行コンパクト表示に切り替え"><span class="toggle-track"><span class="toggle-thumb"></span></span><span class="toggle-text">3行コンパクト</span></button>
+            </div>
+          </div>
+          <div class="filter-chips-scroll" role="toolbar" aria-label="ニュース絞り込み">
+            <button type="button" class="filter-chip active" data-filter-type="all" data-filter-val="all" aria-pressed="true">すべて <span class="chip-count">7</span></button>
+            <button type="button" class="filter-chip filter-chip-watch" id="watchFilterChip" data-filter-type="watch" data-filter-val="on" aria-pressed="false" hidden>★ ウォッチ中 <span class="chip-count">0</span></button>
+            <span class="chip-divider" aria-hidden="true"></span><button type="button" class="filter-chip" data-filter-type="region" data-filter-val="JP" aria-pressed="false">国内 <span class="chip-count">7</span></button><span class="chip-divider" aria-hidden="true"></span><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="経営・価格戦略・PB" aria-pressed="false">経営・価格戦略・PB <span class="chip-count">1</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="商品開発・ヒット商品" aria-pressed="false">商品開発・ヒット商品 <span class="chip-count">3</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="店舗展開・海外戦略" aria-pressed="false">店舗展開・海外戦略 <span class="chip-count">1</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="SNS話題・リアル反響" aria-pressed="false">SNS話題・リアル反響 <span class="chip-count">2</span></button>
+          </div>
+        </div>
+        <div class="watch-banner" id="watchBanner" hidden>
+          <span>★ ウォッチ中のテーマに一致する記事が <strong id="watchBannerCount">0</strong> 件あります。</span>
+          <button type="button" id="watchBannerApply">この記事だけ表示</button>
+        </div>
+
+        <div class="articles-list detail-view" id="articlesList">
+<section class="content-lane" id="lane-corporate" data-lane-group="corporate"><h3 class="content-lane-title">企業・経営</h3>
+        <article class="news-card" id="art-1" data-region="JP" data-category="経営・価格戦略・PB">
+          <div class="card-index" aria-hidden="true">01</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="経営・価格戦略・PB" title="このカテゴリで絞り込み">経営・価格戦略・PB</button>
+              <span class="source-tag">流通スーパーニュース</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-03T09:56:07+09:00" title="出典の公開日時">公開 2026.12.03 09:56 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiWkFVX3lxTE9XOXZ5YkpRa2QtclJVSTNtMXd4YWllLUZKcXhxN05UZEdvQzBDc1VsemVudVpDcWpMclgwR09vSjZCWmJuTUFRWlVkZ0NzWHRVSkhBTHRWRlRtZw?oc=5" target="_blank" rel="noopener noreferrer">ニトリの11月既存店売上高2.4%増 家具・家電・寝具寝装品が好調<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p><strong class="kw-scan">ニトリ</strong>の11月既存店売上高は前年同月比2.4%増となり、家具・家電・寝具寝装品などが好調だったと報じられた。既存店ベースでプラスを維持したことは、冬季の需要を着実に取り込めていることを示す。価格戦略の効果が反映された月次の動きとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">家具・家電・寝具といった季節需要と生活必需品の組み合わせが、既存店の底堅さを支えている。</p>
+              </div>
+              <p class="wim-detail">PBを中心に価格と品質の両立を図る戦略が、物価上昇局面でも来店動機を保つ要因になる。今後は年末商戦での客単価の推移と粗利率の維持を注視したい。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA">#ニトリ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%97%A2%E5%AD%98%E5%BA%97">#既存店</a><button type="button" class="topic-watch-btn" data-watch-topic="既存店" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%9C%88%E6%AC%A1%E5%A3%B2%E4%B8%8A">#月次売上</a><button type="button" class="topic-watch-btn" data-watch-topic="月次売上" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E4%BE%A1%E6%A0%BC%E6%88%A6%E7%95%A5">#価格戦略</a><button type="button" class="topic-watch-btn" data-watch-topic="価格戦略" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiWkFVX3lxTE9XOXZ5YkpRa2QtclJVSTNtMXd4YWllLUZKcXhxN05UZEdvQzBDc1VsemVudVpDcWpMclgwR09vSjZCWmJuTUFRWlVkZ0NzWHRVSkhBTHRWRlRtZw?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B1%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article></section><section class="content-lane" id="lane-product" data-lane-group="product"><h3 class="content-lane-title">商品・店舗</h3>
+        <article class="news-card" id="art-2" data-region="JP" data-category="商品開発・ヒット商品">
+          <div class="card-index" aria-hidden="true">02</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="商品開発・ヒット商品" title="このカテゴリで絞り込み">商品開発・ヒット商品</button>
+              <span class="source-tag">LIMO（Yahoo!ニュース）</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-03T22:45:00+09:00" title="出典の公開日時">公開 2026.12.03 22:45 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMif0FVX3lxTE9kdmhqcl9PQXN2Ml9RdTNzdkUwaGpVemN1Zm9LNUU1dzNSVVp4cF9yZllhOER1ZlRvR2ZBZ3NYdzlxVEE4OElYS0lhNklFcUNPZ2l0RFNMZXZvaHRmSVNfOGx5azZ4V2F4dG9FYVpoalNWRVJrejZ2R3FGc25peHc?oc=5" target="_blank" rel="noopener noreferrer">ニトリの3990円「着る毛布」に猫用の大型ポケット 昨年完売のシリーズが新作で再登場<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p><strong class="kw-scan">ニトリ</strong>の3990円「着る毛布」に、猫が入れる大きなポケットが付いた。手足を出せる穴や猫耳フードも備え、昨年即完売したシリーズの新作として紹介されている。ペットとの快適な時間を重視する層に向けた、用途を絞った提案といえる。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">「ペットと一緒に過ごす」という生活シーンを商品の機能に落とし込んだ点が要だ。</p>
+              </div>
+              <p class="wim-detail">SPAとして企画から素材・仕様まで自社で調整できるため、ニッチなニーズを素早く製品化しやすい。昨年の完売実績を踏まえると、同シリーズの継続展開や関連アイテムへの拡張余地も大きい。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA">#ニトリ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%95%86%E5%93%81%E9%96%8B%E7%99%BA">#商品開発</a><button type="button" class="topic-watch-btn" data-watch-topic="商品開発" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%92%E3%83%83%E3%83%88%E5%95%86%E5%93%81">#ヒット商品</a><button type="button" class="topic-watch-btn" data-watch-topic="ヒット商品" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%9A%E3%83%83%E3%83%88">#ペット</a><button type="button" class="topic-watch-btn" data-watch-topic="ペット" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%9D%80%E3%82%8B%E6%AF%9B%E5%B8%83">#着る毛布</a><button type="button" class="topic-watch-btn" data-watch-topic="着る毛布" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+            <a class="product-search-link" href="https://www.nitori-net.jp/ec/search/?q=%E3%83%9A%E3%83%83%E3%83%88" target="_blank" rel="noopener noreferrer">ニトリ公式で「ペット」を探す <svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMif0FVX3lxTE9kdmhqcl9PQXN2Ml9RdTNzdkUwaGpVemN1Zm9LNUU1dzNSVVp4cF9yZllhOER1ZlRvR2ZBZ3NYdzlxVEE4OElYS0lhNklFcUNPZ2l0RFNMZXZvaHRmSVNfOGx5azZ4V2F4dG9FYVpoalNWRVJrejZ2R3FGc25peHc?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B2%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-3" data-region="JP" data-category="店舗展開・海外戦略">
+          <div class="card-index" aria-hidden="true">03</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="店舗展開・海外戦略" title="このカテゴリで絞り込み">店舗展開・海外戦略</button>
+              <span class="source-tag">埼玉マガジン</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-03T18:28:16+09:00" title="出典の公開日時">公開 2026.12.03 18:28 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBKVVJZeVFOaVdoc0VfOEY0MXd2eVRUM2xaN0g0SEM4ODk2a3NIQ3ppcDdHblpMVTBJVUFjRzVSRlYxakV1ME5idkRjN0tSY3hwLUtTNE9MYURmY3FtRTFZS1hWdnRZcEU?oc=5" target="_blank" rel="noopener noreferrer">ニトリ デコホーム、入間市のまるひろ入間SC内に2027年1月下旬オープン予定<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>まるひろ入間SC内に「<strong class="kw-scan">ニトリ</strong> <strong class="kw-scan">デコホーム</strong>」が2027年1月下旬にオープンする予定だと報じられた。<strong class="kw-scan">デコホーム</strong>は雑貨やインテリア小物を中心とした業態で、ショッピングセンターへの出店を通じて生活雑貨の購買接点を広げる狙いがうかがえる。埼玉県内での店舗網拡充の一環となる。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">ショッピングセンターの集客力を活用し、雑貨など購入頻度の高い商材を取り込む業態戦略が鮮明だ。</p>
+              </div>
+              <p class="wim-detail">大型店より小商圏で展開しやすいため、既存店の商圏の隙間を埋める効果も期待できる。開業前から情報を発信することは、地域の来店動機づくりとして有効である。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA">#ニトリ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%87%E3%82%B3%E3%83%9B%E3%83%BC%E3%83%A0">#デコホーム</a><button type="button" class="topic-watch-btn" data-watch-topic="デコホーム" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%BA%97%E8%88%97%E5%B1%95%E9%96%8B">#店舗展開</a><button type="button" class="topic-watch-btn" data-watch-topic="店舗展開" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%9F%BC%E7%8E%89">#埼玉</a><button type="button" class="topic-watch-btn" data-watch-topic="埼玉" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBKVVJZeVFOaVdoc0VfOEY0MXd2eVRUM2xaN0g0SEM4ODk2a3NIQ3ppcDdHblpMVTBJVUFjRzVSRlYxakV1ME5idkRjN0tSY3hwLUtTNE9MYURmY3FtRTFZS1hWdnRZcEU?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B3%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-4" data-region="JP" data-category="商品開発・ヒット商品">
+          <div class="card-index" aria-hidden="true">04</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="商品開発・ヒット商品" title="このカテゴリで絞り込み">商品開発・ヒット商品</button>
+              <span class="source-tag">PR TIMES</span>
+            </div>
+            <div class="source-details"><span class="source-kind">プレスリリース</span><time datetime="2026-12-03T10:00:02+09:00" title="出典の公開日時">公開 2026.12.03 10:00 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiakFVX3lxTE9NTFdUVkZxSHF6bHI3UER2RlpqX0VEaU5za2lRSWd4eFFZOVFLS0Y4OUt4amkybVhiRG0yMjQ0bjRzbEFZZnU2Rm9GSy1EYjhRRktjcm1VQ2tnRl9FWllqN2NsNVFhWmRPZHc?oc=5" target="_blank" rel="noopener noreferrer">島忠の紙製猫砂が累計52万個突破 消臭効果と固まりやすさを高めてリニューアル<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p><strong class="kw-scan">島忠</strong>の紙製猫砂が累計販売52万個を突破したことを受け、消臭効果と固まりやすさを高めてリニューアルされた。毎日使う消耗品であるため、機能改善が継続購入に直結しやすい。<strong class="kw-scan">島忠</strong>ブランドのペット用品を強化する動きとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">消耗品の機能改善は、リピート購買と顧客満足の両面に効く。</p>
+              </div>
+              <p class="wim-detail">SPAとして自社で企画・製造を担うことで、実使用の声を素早く仕様変更に反映できる点が強みだ。ペット関連は需要が拡大しており、<strong class="kw-scan">島忠</strong>の専門性を生かした拡販余地がある。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%B3%B6%E5%BF%A0">#島忠</a><button type="button" class="topic-watch-btn" data-watch-topic="島忠" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA%E3%82%B0%E3%83%AB%E3%83%BC%E3%83%97">#ニトリグループ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリグループ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%9A%E3%83%83%E3%83%88">#ペット</a><button type="button" class="topic-watch-btn" data-watch-topic="ペット" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%95%86%E5%93%81%E9%96%8B%E7%99%BA">#商品開発</a><button type="button" class="topic-watch-btn" data-watch-topic="商品開発" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%AA%E3%83%8B%E3%83%A5%E3%83%BC%E3%82%A2%E3%83%AB">#リニューアル</a><button type="button" class="topic-watch-btn" data-watch-topic="リニューアル" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+            <a class="product-search-link" href="https://www.nitori-net.jp/ec/search/?q=%E5%B3%B6%E5%BF%A0" target="_blank" rel="noopener noreferrer">ニトリ公式で「島忠」を探す <svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiakFVX3lxTE9NTFdUVkZxSHF6bHI3UER2RlpqX0VEaU5za2lRSWd4eFFZOVFLS0Y4OUt4amkybVhiRG0yMjQ0bjRzbEFZZnU2Rm9GSy1EYjhRRktjcm1VQ2tnRl9FWllqN2NsNVFhWmRPZHc?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B4%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-5" data-region="JP" data-category="商品開発・ヒット商品">
+          <div class="card-index" aria-hidden="true">05</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="商品開発・ヒット商品" title="このカテゴリで絞り込み">商品開発・ヒット商品</button>
+              <span class="source-tag">ｄメニューニュース</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-03T15:05:00+09:00" title="出典の公開日時">公開 2026.12.03 15:05 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMie0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTdIBe0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTQ?oc=5" target="_blank" rel="noopener noreferrer">ニトリのLEDシーリングライトが「軽くて高機能」と高評価 取り付けやすさも支持<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p><strong class="kw-scan">ニトリ</strong>のLEDシーリングライトが「お手頃価格なのに軽くて高機能」と高評価を集めている。購入者からは「軽さにびっくり」「取り付けが楽だった」といった声が上がり、設置の手軽さが支持につながっている。冬の照明需要が高まる時期の商品選びの参考として紹介された。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">照明は取り付けの難易度が購入の障壁になりやすいが、軽量で施工が簡単な点は初めての購入者の心理的ハードルを下げる。</p>
+              </div>
+              <p class="wim-detail">価格と機能を両立させた商品は口コミ拡散を生みやすく、PB商品の信頼形成にも寄与する。レビューで語られる軽さや施工性を次期商品の企画に生かす余地がある。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA">#ニトリ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=LED">#LED</a><button type="button" class="topic-watch-btn" data-watch-topic="LED" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%B7%E3%83%BC%E3%83%AA%E3%83%B3%E3%82%B0%E3%83%A9%E3%82%A4%E3%83%88">#シーリングライト</a><button type="button" class="topic-watch-btn" data-watch-topic="シーリングライト" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%8F%A3%E3%82%B3%E3%83%9F">#口コミ</a><button type="button" class="topic-watch-btn" data-watch-topic="口コミ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%85%A7%E6%98%8E">#照明</a><button type="button" class="topic-watch-btn" data-watch-topic="照明" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+            <a class="product-search-link" href="https://www.nitori-net.jp/ec/search/?q=LED" target="_blank" rel="noopener noreferrer">ニトリ公式で「LED」を探す <svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMie0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTdIBe0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTQ?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B5%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article></section><section class="content-lane" id="lane-consumer" data-lane-group="consumer"><h3 class="content-lane-title">生活者SNS</h3>
+        <article class="news-card" id="art-6" data-region="JP" data-category="SNS話題・リアル反響">
+          <div class="card-index" aria-hidden="true">06</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="SNS話題・リアル反響" title="このカテゴリで絞り込み">SNS話題・リアル反響</button>
+              <span class="source-tag">X</span>
+            </div>
+            <div class="source-details"><span class="source-kind">SNS投稿</span><time datetime="2026-12-03T20:00:00+09:00" title="出典の公開日時">公開 2026.12.03 20:00 JST</time></div>
+            <h3 class="card-title"><a href="https://x.com/nisshiy_night/status/2128325123153494230" target="_blank" rel="noopener noreferrer">ニトリのシリコンスプーンLが「鍋肌をさらえる」と話題 調理の使い勝手に共感<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>X上で、<strong class="kw-scan">ニトリ</strong>のシリコンスプーンLを使った料理投稿が話題になった。投稿者は、ニンニクの細かい破片や鍋肌にへばりつく具材をさらいながら炒められる点を評価し、盛り付けでも全部さらえて重宝すると紹介している。日常の調理道具の使い勝手が、生活者の口コミとして広がっている。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">「鍋肌をさらえる」「全部盛り付けられる」という具体的な使用場面の言語化が、商品の価値を分かりやすく伝えている。</p>
+              </div>
+              <p class="wim-detail">調理の動線に自然に組み込まれる道具は、リピートや関連品の購入につながりやすい。実使用シーンを商品説明や売場提案に反映することが効果的だ。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA">#ニトリ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%B7%E3%83%AA%E3%82%B3%E3%83%B3%E3%82%B9%E3%83%97%E3%83%BC%E3%83%B3">#シリコンスプーン</a><button type="button" class="topic-watch-btn" data-watch-topic="シリコンスプーン" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%AD%E3%83%83%E3%83%81%E3%83%B3">#キッチン</a><button type="button" class="topic-watch-btn" data-watch-topic="キッチン" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=SNS">#SNS</a><button type="button" class="topic-watch-btn" data-watch-topic="SNS" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%8F%A3%E3%82%B3%E3%83%9F">#口コミ</a><button type="button" class="topic-watch-btn" data-watch-topic="口コミ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://x.com/nisshiy_night/status/2128325123153494230" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B6%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-7" data-region="JP" data-category="SNS話題・リアル反響">
+          <div class="card-index" aria-hidden="true">07</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="SNS話題・リアル反響" title="このカテゴリで絞り込み">SNS話題・リアル反響</button>
+              <span class="source-tag">X</span>
+            </div>
+            <div class="source-details"><span class="source-kind">SNS投稿</span><time datetime="2026-12-03T20:00:00+09:00" title="出典の公開日時">公開 2026.12.03 20:00 JST</time></div>
+            <h3 class="card-title"><a href="https://x.com/utau_noah/status/2128258911274987691" target="_blank" rel="noopener noreferrer">「枕と抱き枕はニトリのもちもちクッション一択」 福袋検討の投稿で指名買いの声<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>VTuberの投稿で、福袋サイトを眺める中で「枕と抱き枕は<strong class="kw-scan">ニトリ</strong>のもちもちクッション一択」と言及された。来年はヒツジ年で睡眠グッズも多いという内容で、年末年始の購買検討に睡眠関連商品が入っていることがうかがえる。反響は小規模だが、特定商品への指名的な支持を示す。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">「一択」という表現は、好感を超えた指名買いの強さを示している。</p>
+              </div>
+              <p class="wim-detail">年末の福袋や寝具の検討時期に、睡眠関連のPB商品が想起される状況は重要な示唆だ。一般の生活者の口コミで名前が挙がる商品力をどう維持するかが、次の課題になる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%8B%E3%83%88%E3%83%AA">#ニトリ</a><button type="button" class="topic-watch-btn" data-watch-topic="ニトリ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%AF%9D%E5%85%B7">#寝具</a><button type="button" class="topic-watch-btn" data-watch-topic="寝具" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%AF%E3%83%83%E3%82%B7%E3%83%A7%E3%83%B3">#クッション</a><button type="button" class="topic-watch-btn" data-watch-topic="クッション" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%A6%8F%E8%A2%8B">#福袋</a><button type="button" class="topic-watch-btn" data-watch-topic="福袋" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=SNS">#SNS</a><button type="button" class="topic-watch-btn" data-watch-topic="SNS" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://x.com/utau_noah/status/2128258911274987691" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Nitori%20Daily%202026%E5%B9%B412%E6%9C%884%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B7%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article></section>
+        </div>
+
+        <div class="no-results-msg" id="noResultsMsg" style="display:none;">
+          <p>該当する条件のニュースは見つかりませんでした。</p>
+        </div>
+      </section>
+
+      <section class="buzz-metrics" aria-labelledby="buzzMetricsTitle">
+      <div class="section-head"><h2 class="section-title" id="buzzMetricsTitle">SNSバズ推移</h2><span class="section-rule" aria-hidden="true"></span></div>
+      <div class="buzz-metrics-grid"><div class="buzz-metric">
+          <span class="buzz-metric-label">X・掲載 5件</span>
+          <strong>259</strong><span>いいね合計</span>
+        </div></div><p class="buzz-captured">件数と合計は、主要トピックスに載せた投稿も含む収録分。各号発行時点のスナップショット。反応数は取得後に変動します。</p>
+    </section>
+
+    <section class="sns-section" id="snsBuzzSection">
+      <div class="section-head">
+        <h2 class="section-title">その他のX（Twitter）生活者バズ</h2>
+        <span class="section-rule" aria-hidden="true"></span>
+        <span class="section-count">3 posts</span>
+      </div>
+      <div class="sns-intro">
+        <div class="sns-badges"><span class="sns-badge-x"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> Xリアル反響</span></div>
+        <p class="sns-sub">X は昨日の投稿。生活者が注目した神アイテム・使い勝手や比較の生の声</p>
+      </div>
+      <div class="sns-grid">
+
+        <article class="sns-card" id="sns-buzz-1" data-platform="x">
+          <div class="sns-card-head">
+            <a href="https://x.com/bananamfmf/status/2128237453345710301" target="_blank" rel="noopener noreferrer" class="sns-card-author"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>@bananamfmf</span></a>
+            <div class="sns-card-stats"><span class="sns-stat-likes" title="124 いいね">❤️ 124</span><span class="sns-stat-rt" title="3 リポスト">🔁 3</span></div>
+          </div>
+          <blockquote class="sns-card-body">旗主成立済 <strong class="kw-scan">ニトリ</strong>とかIKEAとかコストコとか二人で行ってほしい。二人の生活雑貨を買って欲しい。はたのくんが全部に「いいと思います！」しか言わないからさすがにお兄さんも呆れてたけど、ベッドはそれぞれでいいよね？って言ったときに「ベッドはひとつがいいです」って言われて爆笑した。</blockquote>
+          <a href="https://x.com/bananamfmf/status/2128237453345710301" target="_blank" rel="noopener noreferrer" class="sns-card-link"><span>Xでポストを見る</span><svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>
+        </article>
+        <article class="sns-card" id="sns-buzz-2" data-platform="x">
+          <div class="sns-card-head">
+            <a href="https://x.com/ofranmama_3/status/2128446685005398394" target="_blank" rel="noopener noreferrer" class="sns-card-author"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>@ofranmama_3</span></a>
+            <div class="sns-card-stats"><span class="sns-stat-likes" title="41 いいね">❤️ 41</span><span class="sns-stat-rt" title="3 リポスト">🔁 3</span></div>
+          </div>
+          <blockquote class="sns-card-body">大変！今日はライオンが現れた🦁笑 ⁡⁡ ⁡今日は<strong class="kw-scan">ニトリ</strong>から大きな荷物が3個⁡ ⁡年末次女が組み立ててくれる予定だったけど長女が今日組み立てようって事で午後からバタバタ⁡ 何か少しづつ整って来る⁡ ⁡そんな今日この頃⁡ ⁡今週末は次女の所へお泊まりに行ってきます😊⁡ ⁡⁡ pic.x.com/vE9hhBMvRi</blockquote>
+          <a href="https://x.com/ofranmama_3/status/2128446685005398394" target="_blank" rel="noopener noreferrer" class="sns-card-link"><span>Xでポストを見る</span><svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>
+        </article>
+        <article class="sns-card" id="sns-buzz-3" data-platform="x">
+          <div class="sns-card-head">
+            <a href="https://x.com/yukino_m_doll/status/2128387837603336200" target="_blank" rel="noopener noreferrer" class="sns-card-author"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>@yukino_m_doll</span></a>
+            <div class="sns-card-stats"><span class="sns-stat-likes" title="20 いいね">❤️ 20</span><span class="sns-stat-rt" title="1 リポスト">🔁 1</span></div>
+          </div>
+          <blockquote class="sns-card-body">部屋の模様替えと掃除してて 諸々買い足しに<strong class="kw-scan">ニトリ</strong>へ行って 予想外の子を連れ帰って来てしまったw エゾクロテンだそうです 手触り良くてかわええええん♡ pic.x.com/Cyifl5LB6u</blockquote>
+          <a href="https://x.com/yukino_m_doll/status/2128387837603336200" target="_blank" rel="noopener noreferrer" class="sns-card-link"><span>Xでポストを見る</span><svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>
+        </article>
+      </div>
+    </section>
+
+
+      <nav class="issue-nav" aria-label="前後の号への移動">
+        <a href="../20261202/" class="nav-prev">&larr; 2026.12.02 号</a>
+        <a href="../" class="nav-archive">一覧へ戻る</a>
+        <span class="nav-disabled nav-next">最新号</span>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-layout">
+        <div class="footer-left">
+          <div id="donation-button-container"></div>
+        </div>
+        <div class="footer-center">
+          <div class="footer-links">
+            <a href="../">Home</a><a href="../#faq">FAQ</a><a href="../rss.xml">RSS</a><a class="footer-x-link" href="https://x.com/dailynitori" target="_blank" rel="noopener noreferrer" title="公式X" aria-label="公式X @dailynitori"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://tk.st/contact/?to=nitoridaily">Contact</a>
+          </div>
+          <p class="footer-copy">&copy; 2026 Shinya Takeda (tk.st). All rights reserved.</p>
+        </div>
+        <div class="footer-right-spacer" aria-hidden="true"></div>
+      </div>
+    </div>
+  </footer>
+
+  <a href="#top" class="btn-top" id="btnTop" aria-label="最上部へ戻る" title="最上部へ戻る">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </a>
+
+  <script src="../../../assets/buy-me-oil.js"></script>
+  <script src="../../../job/assets/daily-ui.js?v=20261030_2"></script>
+</body>
+</html>

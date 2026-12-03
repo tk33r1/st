@@ -1,5 +1,285 @@
 [
   {
+    "date": "20261204",
+    "title": "2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。 埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。",
+      "埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。",
+      "11月の既存店売上高は2.4%増と堅調で、家具・家電・寝具寝装品が好調だった。島忠の猫砂のリニューアルや、X上での「もちもちクッション一択」といった支持の声も、商品力と指名買いの強さを示している。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリの11月既存店売上高2.4%増 家具・家電・寝具寝装品が好調",
+        "original_title": "",
+        "source": "流通スーパーニュース",
+        "source_id": "JP-08",
+        "summary": "ニトリの11月既存店売上高は前年同月比2.4%増となり、家具・家電・寝具寝装品などが好調だったと報じられた。既存店ベースでプラスを維持したことは、冬季の需要を着実に取り込めていることを示す。価格戦略の効果が反映された月次の動きとして注目される。",
+        "why_it_matters": "家具・家電・寝具といった季節需要と生活必需品の組み合わせが、既存店の底堅さを支えている。PBを中心に価格と品質の両立を図る戦略が、物価上昇局面でも来店動機を保つ要因になる。今後は年末商戦での客単価の推移と粗利率の維持を注視したい。",
+        "tags": [
+          "ニトリ",
+          "既存店",
+          "月次売上",
+          "価格戦略"
+        ],
+        "search_terms": [
+          "既存店売上高 11月",
+          "Nitori same-store sales",
+          "home furnishing retail sales Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9XOXZ5YkpRa2QtclJVSTNtMXd4YWllLUZKcXhxN05UZEdvQzBDc1VsemVudVpDcWpMclgwR09vSjZCWmJuTUFRWlVkZ0NzWHRVSkhBTHRWRlRtZw?oc=5",
+        "source_pub_ts": 1796259367
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリの3990円「着る毛布」に猫用の大型ポケット 昨年完売のシリーズが新作で再登場",
+        "original_title": "",
+        "source": "LIMO（Yahoo!ニュース）",
+        "source_id": "JP-01",
+        "summary": "ニトリの3990円「着る毛布」に、猫が入れる大きなポケットが付いた。手足を出せる穴や猫耳フードも備え、昨年即完売したシリーズの新作として紹介されている。ペットとの快適な時間を重視する層に向けた、用途を絞った提案といえる。",
+        "why_it_matters": "「ペットと一緒に過ごす」という生活シーンを商品の機能に落とし込んだ点が要だ。SPAとして企画から素材・仕様まで自社で調整できるため、ニッチなニーズを素早く製品化しやすい。昨年の完売実績を踏まえると、同シリーズの継続展開や関連アイテムへの拡張余地も大きい。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "ヒット商品",
+          "ペット",
+          "着る毛布"
+        ],
+        "search_terms": [
+          "着る毛布 猫 ポケット",
+          "ペット用 ブランケット",
+          "cat pocket blanket",
+          "Nitori wearable blanket"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE9kdmhqcl9PQXN2Ml9RdTNzdkUwaGpVemN1Zm9LNUU1dzNSVVp4cF9yZllhOER1ZlRvR2ZBZ3NYdzlxVEE4OElYS0lhNklFcUNPZ2l0RFNMZXZvaHRmSVNfOGx5azZ4V2F4dG9FYVpoalNWRVJrejZ2R3FGc25peHc?oc=5",
+        "source_pub_ts": 1796305500
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "ニトリ デコホーム、入間市のまるひろ入間SC内に2027年1月下旬オープン予定",
+        "original_title": "",
+        "source": "埼玉マガジン",
+        "source_id": "JP-02",
+        "summary": "まるひろ入間SC内に「ニトリ デコホーム」が2027年1月下旬にオープンする予定だと報じられた。デコホームは雑貨やインテリア小物を中心とした業態で、ショッピングセンターへの出店を通じて生活雑貨の購買接点を広げる狙いがうかがえる。埼玉県内での店舗網拡充の一環となる。",
+        "why_it_matters": "ショッピングセンターの集客力を活用し、雑貨など購入頻度の高い商材を取り込む業態戦略が鮮明だ。大型店より小商圏で展開しやすいため、既存店の商圏の隙間を埋める効果も期待できる。開業前から情報を発信することは、地域の来店動機づくりとして有効である。",
+        "tags": [
+          "ニトリ",
+          "デコホーム",
+          "店舗展開",
+          "埼玉"
+        ],
+        "search_terms": [
+          "デコホーム 出店 入間",
+          "Nitori Decohome opening",
+          "shopping center store opening Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBKVVJZeVFOaVdoc0VfOEY0MXd2eVRUM2xaN0g0SEM4ODk2a3NIQ3ppcDdHblpMVTBJVUFjRzVSRlYxakV1ME5idkRjN0tSY3hwLUtTNE9MYURmY3FtRTFZS1hWdnRZcEU?oc=5",
+        "source_pub_ts": 1796290096
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "島忠の紙製猫砂が累計52万個突破 消臭効果と固まりやすさを高めてリニューアル",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-07",
+        "summary": "島忠の紙製猫砂が累計販売52万個を突破したことを受け、消臭効果と固まりやすさを高めてリニューアルされた。毎日使う消耗品であるため、機能改善が継続購入に直結しやすい。島忠ブランドのペット用品を強化する動きとして注目される。",
+        "why_it_matters": "消耗品の機能改善は、リピート購買と顧客満足の両面に効く。SPAとして自社で企画・製造を担うことで、実使用の声を素早く仕様変更に反映できる点が強みだ。ペット関連は需要が拡大しており、島忠の専門性を生かした拡販余地がある。",
+        "tags": [
+          "島忠",
+          "ニトリグループ",
+          "ペット",
+          "商品開発",
+          "リニューアル"
+        ],
+        "search_terms": [
+          "紙製猫砂 リニューアル",
+          "消臭 猫砂 島忠",
+          "paper cat litter renewal",
+          "pet consumables Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9NTFdUVkZxSHF6bHI3UER2RlpqX0VEaU5za2lRSWd4eFFZOVFLS0Y4OUt4amkybVhiRG0yMjQ0bjRzbEFZZnU2Rm9GSy1EYjhRRktjcm1VQ2tnRl9FWllqN2NsNVFhWmRPZHc?oc=5",
+        "source_pub_ts": 1796259602
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリのLEDシーリングライトが「軽くて高機能」と高評価 取り付けやすさも支持",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-04",
+        "summary": "ニトリのLEDシーリングライトが「お手頃価格なのに軽くて高機能」と高評価を集めている。購入者からは「軽さにびっくり」「取り付けが楽だった」といった声が上がり、設置の手軽さが支持につながっている。冬の照明需要が高まる時期の商品選びの参考として紹介された。",
+        "why_it_matters": "照明は取り付けの難易度が購入の障壁になりやすいが、軽量で施工が簡単な点は初めての購入者の心理的ハードルを下げる。価格と機能を両立させた商品は口コミ拡散を生みやすく、PB商品の信頼形成にも寄与する。レビューで語られる軽さや施工性を次期商品の企画に生かす余地がある。",
+        "tags": [
+          "ニトリ",
+          "LED",
+          "シーリングライト",
+          "口コミ",
+          "照明"
+        ],
+        "search_terms": [
+          "LEDシーリングライト 軽量",
+          "Nitori LED ceiling light",
+          "home lighting reviews Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTdIBe0FVX3lxTFBubXFwUXRRSmdtaGZhc1pIS3BNZkNFSV83X0p4SXdDcmo2SFN4MHZIUHZXVlhBTEUxYnZYVHFPNUNiMEZYUW1hbDlac05Ib0ZvNHF5OEtVOTQ1Sy1vWWNiWXJWT1BIODJxMUhVcmhZV1hJSXZsQ2JWZ01RTQ?oc=5",
+        "source_pub_ts": 1796277900
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリのシリコンスプーンLが「鍋肌をさらえる」と話題 調理の使い勝手に共感",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-04",
+        "summary": "X上で、ニトリのシリコンスプーンLを使った料理投稿が話題になった。投稿者は、ニンニクの細かい破片や鍋肌にへばりつく具材をさらいながら炒められる点を評価し、盛り付けでも全部さらえて重宝すると紹介している。日常の調理道具の使い勝手が、生活者の口コミとして広がっている。",
+        "why_it_matters": "「鍋肌をさらえる」「全部盛り付けられる」という具体的な使用場面の言語化が、商品の価値を分かりやすく伝えている。調理の動線に自然に組み込まれる道具は、リピートや関連品の購入につながりやすい。実使用シーンを商品説明や売場提案に反映することが効果的だ。",
+        "tags": [
+          "ニトリ",
+          "シリコンスプーン",
+          "キッチン",
+          "SNS",
+          "口コミ"
+        ],
+        "search_terms": [
+          "シリコンスプーン 炒め物 使いやすい",
+          "silicone spoon kitchen tool",
+          "home cooking tool reviews Japan"
+        ],
+        "url": "https://x.com/nisshiy_night/status/2128325123153494230",
+        "source_pub_ts": 1796295600
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「枕と抱き枕はニトリのもちもちクッション一択」 福袋検討の投稿で指名買いの声",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-02",
+        "summary": "VTuberの投稿で、福袋サイトを眺める中で「枕と抱き枕はニトリのもちもちクッション一択」と言及された。来年はヒツジ年で睡眠グッズも多いという内容で、年末年始の購買検討に睡眠関連商品が入っていることがうかがえる。反響は小規模だが、特定商品への指名的な支持を示す。",
+        "why_it_matters": "「一択」という表現は、好感を超えた指名買いの強さを示している。年末の福袋や寝具の検討時期に、睡眠関連のPB商品が想起される状況は重要な示唆だ。一般の生活者の口コミで名前が挙がる商品力をどう維持するかが、次の課題になる。",
+        "tags": [
+          "ニトリ",
+          "寝具",
+          "クッション",
+          "福袋",
+          "SNS"
+        ],
+        "search_terms": [
+          "もちもちクッション 抱き枕",
+          "Nitori pillow cushion",
+          "New Year lucky bag bedding Japan"
+        ],
+        "url": "https://x.com/utau_noah/status/2128258911274987691",
+        "source_pub_ts": 1796295600
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "旗主成立済 ニトリとかIKEAとかコストコとか二人で行ってほしい。二人の生活雑貨を買って欲しい。はたのくんが全部に「いいと思います！」しか言...",
+        "platform": "x",
+        "author": "@bananamfmf",
+        "url": "https://x.com/bananamfmf/status/2128237453345710301",
+        "likes": 124,
+        "retweets": 3,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 6:18",
+        "captured_at": "",
+        "text": "旗主成立済 ニトリとかIKEAとかコストコとか二人で行ってほしい。二人の生活雑貨を買って欲しい。はたのくんが全部に「いいと思います！」しか言わないからさすがにお兄さんも呆れてたけど、ベッドはそれぞれでいいよね？って言ったときに「ベッドはひとつがいいです」って言われて爆笑した。",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "#おはようVTuber おはよう〜さぎ🐇 今日は配信なしう〜さぎ🍐🐇 あんまり買わないんだけどなんとなく福袋のサイトとか眺めてたんだ！ 来年...",
+        "platform": "x",
+        "author": "@utau_noah",
+        "url": "https://x.com/utau_noah/status/2128258911274987691",
+        "likes": 45,
+        "retweets": 7,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 7:44",
+        "captured_at": "",
+        "text": "#おはようVTuber おはよう〜さぎ🐇 今日は配信なしう〜さぎ🍐🐇 あんまり買わないんだけどなんとなく福袋のサイトとか眺めてたんだ！ 来年はヒツジ年だから、睡眠グッズとかも多いみたい🐑 枕&抱き枕は、ニトリのもちもちクッション一択だなあ☺️ pic.x.com/kMIK6GI836",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "大変！今日はライオンが現れた🦁笑 ⁡⁡ ⁡今日はニトリから大きな荷物が3個⁡ ⁡年末次女が組み立ててくれる予定だったけど長女が今日組み立てよ...",
+        "platform": "x",
+        "author": "@ofranmama_3",
+        "url": "https://x.com/ofranmama_3/status/2128446685005398394",
+        "likes": 41,
+        "retweets": 3,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 20:10",
+        "captured_at": "",
+        "text": "大変！今日はライオンが現れた🦁笑 ⁡⁡ ⁡今日はニトリから大きな荷物が3個⁡ ⁡年末次女が組み立ててくれる予定だったけど長女が今日組み立てようって事で午後からバタバタ⁡ 何か少しづつ整って来る⁡ ⁡そんな今日この頃⁡ ⁡今週末は次女の所へお泊まりに行ってきます😊⁡ ⁡⁡ pic.x.com/vE9hhBMvRi",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "絶賛仕込み中〜！🍳🍲 キャベツとベーコンのアーリオオーリオ🥓🧄作ってるんだけどニトリで買ったこのシリコンスプーンLがめちゃ秀逸！！(しゅうい...",
+        "platform": "x",
+        "author": "@nisshiy_night",
+        "url": "https://x.com/nisshiy_night/status/2128325123153494230",
+        "likes": 29,
+        "retweets": 4,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 12:07",
+        "captured_at": "",
+        "text": "絶賛仕込み中〜！🍳🍲 キャベツとベーコンのアーリオオーリオ🥓🧄作ってるんだけどニトリで買ったこのシリコンスプーンLがめちゃ秀逸！！(しゅういち) このニンニクの細かいヤツとか鍋肌にへばりつくやつを浚いながら炒められる！ 仕上がりも全部さらって盛り付けできるのでこれは重宝！ pic.x.com/mQjntgQ1gj x.com/nisshiy_night/…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "部屋の模様替えと掃除してて 諸々買い足しにニトリへ行って 予想外の子を連れ帰って来てしまったw エゾクロテンだそうです 手触り良くてかわええ...",
+        "platform": "x",
+        "author": "@yukino_m_doll",
+        "url": "https://x.com/yukino_m_doll/status/2128387837603336200",
+        "likes": 20,
+        "retweets": 1,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 16:16",
+        "captured_at": "",
+        "text": "部屋の模様替えと掃除してて 諸々買い足しにニトリへ行って 予想外の子を連れ帰って来てしまったw エゾクロテンだそうです 手触り良くてかわええええん♡ pic.x.com/Cyifl5LB6u",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261202",
     "title": "2026年12月2日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "季節商品と寝具の需要が高まる中、「たい焼きクッション」の再入荷や「ホテルスタイル枕」の好評が示すように、ヒット商品の反響が販売機会につながっています。 パーソナルシネマスピーカーの発売や電気毛布の新商品投入により、オーディオや暖房関連でも生活空間を広げる商品開発が続いています。",
