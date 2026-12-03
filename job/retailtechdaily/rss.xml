@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Wed, 02 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Wed, 02 Dec 2026 23:17:23 +0900</lastBuildDate>
+    <pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 04 Dec 2026 03:36:29 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月4日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261204/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261204/</guid>
+      <pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate>
+      <description>AI需要予測が、アパレルなど個別業種の現場へ広がり始めた（両備システムズとセンシーの提携） リテールメディアは店頭サンプリングの体験をデータで結ぶ段階に入り、試験導入が進んでいる（TOKiMEKiONのイオン九州3店舗導入）</description>
+    </item>
     <item>
       <title>2026年12月2日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261202/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261119/</guid>
       <pubDate>Thu, 19 Nov 2026 08:00:00 +0900</pubDate>
       <description>ウォルマートが電子棚札の点灯を買い物体験の向上に使う新サービスを導入し、棚札が価格表示から顧客接点へと役割を広げつつあります。 リテールメディアは、アサヒ・サッポロ・フマキラーのようにメーカーごとに異なる手法で広がっており、小売と広告主の接続方法が競争軸になっています。</description>
-    </item>
-    <item>
-      <title>2026年11月18日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261118/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261118/</guid>
-      <pubDate>Wed, 18 Nov 2026 08:00:00 +0900</pubDate>
-      <description>国内では、販促業務のDX実態調査で現場の4割が「情報のブラックボックス化」に直面していることが示され、店舗・本部間のデータ共有基盤の整備が課題として浮き彫りになった。 海外では、余剰食品を割引販売するアプリ「Flashfood」が新たな州へ事業を拡大し、小売の在庫情報をデジタルで活用した食品ロス対策が広がっている。</description>
     </item>
   </channel>
 </rss>

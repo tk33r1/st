@@ -1,5 +1,175 @@
 [
   {
+    "date": "20261204",
+    "title": "2026年12月4日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "AI需要予測が、アパレルなど個別業種の現場へ広がり始めた（両備システムズとセンシーの提携） リテールメディアは店頭サンプリングの体験をデータで結ぶ段階に入り、試験導入が進んでいる（TOKiMEKiONのイオン九州3店舗導入）",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "AI需要予測が、アパレルなど個別業種の現場へ広がり始めた（両備システムズとセンシーの提携）",
+      "リテールメディアは店頭サンプリングの体験をデータで結ぶ段階に入り、試験導入が進んでいる（TOKiMEKiONのイオン九州3店舗導入）",
+      "AIを介した買い物が広がるなか、小売は商品の見つけやすさと購買体験の設計をあらためて問われている（海外2件）"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "AI需要予測",
+        "title": "両備システムズ、AIでアパレル需要予測 センシーと提携",
+        "original_title": "",
+        "source": "日本経済新聞",
+        "source_id": "JP-02",
+        "summary": "両備システムズは、AIを活用したアパレル需要予測の分野でセンシーと提携したと発表した。アパレルは季節性や流行による需要変動が大きく、在庫の過不足が収益を左右しやすい業種である。今回の提携により、両社の技術を組み合わせた予測サービスの展開が進むとみられる。",
+        "why_it_matters": "アパレルは売れ残りと欠品が同時に発生しやすく、需要予測の精度は粗利と在庫回転に直結します。地方発のシステムベンダーが専門のAIベンダーと組むことは、中堅・中小の小売でも高度な予測を導入しやすくなる流れを示しています。予測結果を発注や生産計画にどう接続するかが、今後の競争軸になるでしょう。",
+        "tags": [
+          "需要予測",
+          "アパレル",
+          "AI提携"
+        ],
+        "search_terms": [
+          "需要予測 アパレル",
+          "AI demand forecasting apparel",
+          "アパレル需要予測AI提携"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE90SVZ3bFFzajhLN29vdTM4bm9yWGx3anh0OTREMzd0cUMwckpsNENRd0lLWmotV2tIMndsUG0xUm11emF0Q2x3eVE1TE1hOWVXNE1wbWRGYnNHS1J5ekZfVzVqUHdjUjJDc0twUA?oc=5",
+        "source_pub_ts": 1796278500
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "アドインテ、スマホをかざしてサンプルと出会う「TOKiMEKiON」をイオン九州3店舗に試験導入",
+        "original_title": "",
+        "source": "毎日新聞",
+        "source_id": "JP-06",
+        "summary": "アドインテは、スマートフォンをかざして商品サンプルを受け取れるサンプリング自販機「TOKiMEKiON」を、リテールメディア施策としてイオン九州の3店舗に試験導入した。データでつながる仕組みとして示されており、来店客とブランドの接点を店頭で生み出すことを狙う。",
+        "why_it_matters": "店頭サンプリングの効果を購買データと結びつけて可視化できれば、メーカーは従来の試供品配布より効果を測定しやすくなります。リテールメディアが広告枠の販売にとどまらず、店頭の体験接点を収益化する方向へ広がっている点は注目です。今回は3店舗での試験導入のため、本格展開時の運用負荷や来店客の受け止めが次の検証ポイントになります。",
+        "tags": [
+          "リテールメディア",
+          "サンプリング",
+          "店頭体験"
+        ],
+        "search_terms": [
+          "店頭サンプリング 自販機",
+          "retail media sampling vending",
+          "リテールメディア 試験導入"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFB4SDd1Y2U1a2NPbmw4TlVMNTE0MkZES0pfS1VWMXZYWlN6WEdUdDZfTlFIUVJaRjZuamNQUUdPZU9MeUUtTmlQaUNfZF9Lc2dLMHgtcG9qRHVmclh4NWU2UzBwWmZvYVla?oc=5",
+        "source_pub_ts": 1796260997
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "アトレ、大井町トラックスにAI館内案内を導入し選び疲れを軽減",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-03",
+        "summary": "アトレは、大井町トラックスにAIによる館内案内を導入し、来館者の選び疲れを軽減する取り組みを始めた。多くの店舗が集まる施設では、目的の店舗や商品を探す負担が大きくなりやすい。AIによる案内を通じて、回遊の満足度向上につなげる狙いがあるとみられる。",
+        "why_it_matters": "商業施設は店舗数が多いほど、来館者が情報過多で回遊を諦めがちです。AIによる館内案内は、施設側にとって回遊時間の延伸や店舗への送客を把握する手段になり得ます。テナントへの誘導データを店舗評価やリテールメディアに活かせるかが、今後の差別化要素になるでしょう。",
+        "tags": [
+          "AI案内",
+          "商業施設",
+          "回遊"
+        ],
+        "search_terms": [
+          "AI館内案内 商業施設",
+          "AI wayfinding shopping center",
+          "施設内 AI案内 回遊"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5pd0p6cXlJbzMxa1lsOGJxeHI3T01BU2d0Rkx4X3I4NnhQZTdCQ3l6UnQ0U2x3T1ZQdU1aZkkweVBZanE4WlhWdFlEeGI0U21I?oc=5",
+        "source_pub_ts": 1796278500
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "台湾コンビニ、人手不足対策で新機軸 全家は「人と機械の協働」、統一超商は外国人留学生の正社員登用へ",
+        "original_title": "",
+        "source": "BigGo ファイナンス",
+        "source_id": "JP-01",
+        "summary": "台湾のコンビニ2社が、人手不足への対応策として異なる方向性を打ち出した。全家は「人と機械の協働」を掲げ、統一超商は外国人留学生の正社員登用を進める方針を示した。省人化と人材確保をどう組み合わせるかという課題が、アジアのコンビニ業界でも共通していることがうかがえる。",
+        "why_it_matters": "人手不足対策では、省人化機器の導入と人材の確保・育成は二者択一ではなく、組み合わせが焦点になりつつあります。全家の協働モデルは、機械に任せる業務と人が担う接客の切り分けを考えるうえで参考になります。日本でもセルフレジや無人化の拡大に伴い、現場の役割設計がこれまで以上に問われるでしょう。",
+        "tags": [
+          "人手不足",
+          "省人化",
+          "コンビニ"
+        ],
+        "search_terms": [
+          "人と機械の協働 コンビニ",
+          "convenience store labor shortage automation",
+          "外国人留学生 正社員登用"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE03Z1h3YVJoRGFrWmZ3LWhLcTJBWnBvY1lIaXpDMkVHd2E5d1AtYmRIVnJzcE1TakcxLVFiaGNQSHo0dkhubGpsNmotbmFQdjdsSC1KVGd1WE5QMWo3MVZlbnh1NHd6S0UtZDdxN3ZuTkNXQWZK?oc=5",
+        "source_pub_ts": 1796295300
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "「店員、暇そうにしてるじゃない！」セルフレジを見守る店員の忙しさが反響",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-07",
+        "summary": "セルフレジを見守る店員が暇そうに見えるという場面を題材にした作品が、SNSで反響を呼んでいる。作者への取材記事では、実際には見守りや対応に追われていて想像以上に忙しいことが語られ、読者に驚きを広げた。客側から見えにくい現場の業務が話題となった形だ。",
+        "why_it_matters": "セルフレジの導入後、店員の業務は会計そのものから、トラブル対応や見守りへと移っています。しかし客からは仕事が見えにくく、負担が評価されにくい課題があります。こうした反響は、セルフレジの運用設計や店員の役割を店舗が客に伝える必要性を示しています。省人化の効果を語る際は、現場の負荷も併せて見せることが欠かせません。",
+        "tags": [
+          "セルフレジ",
+          "SNS反響",
+          "店員業務"
+        ],
+        "search_terms": [
+          "セルフレジ 店員 見守り",
+          "self-checkout staff workload",
+          "セルフレジ 反響 SNS"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE82azNXQ0VoRTBlNXRZRXhZaGVEYVhPVklPZmQyRW51NlFiWG5CSUlIWVlQOW9DaURpTWVRSHRVWXN3MGZCakJHSngzRXo2Z1p0QUF4Wmx30gFbQVVfeXFMT25tOTloWFVhZVE0dlJvcDgwNTJiVVJFVTV5SUZtM2lLeHhlVEZPNTN3MHJXSGp2U0JldUNTb2c2S1BLRFR1ckRPV08yN3NFakZQOU1zV1VDLWVqQQ?oc=5",
+        "source_pub_ts": 1796245058
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "買い物客のAIシフトに伴い、デスティネーションXLがMetaの「Muse」に参加",
+        "original_title": "Destination XL joins Meta’s Muse as shoppers shift to AI",
+        "source": "Retail Dive",
+        "source_id": "GL-01",
+        "summary": "米国のビッグ＆トール向けアパレル小売Destination XLが、MetaのAI関連の取り組みである「Muse」に参加したと報じられた。買い物客が商品の検索や相談をAIへ移す動きが進むなか、小売企業がAIを通じた接点を確保しようとしていることを示す記事だ。",
+        "why_it_matters": "消費者の商品探索がAIアシスタントに移るほど、小売は自社商品がAIの提案に取り上げられるかどうかで売上が左右されます。プラットフォームのAI接点への参加は、自社サイトへの誘導を前提とした新しい販路戦略といえます。国内小売も、商品データの整備とAI経由での露出を検討する段階に入っています。",
+        "tags": [
+          "AIショッピング",
+          "Meta",
+          "アパレル小売"
+        ],
+        "search_terms": [
+          "AIショッピング 小売",
+          "AI shopping assistant retail",
+          "Meta Muse Destination XL"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxQLTBONjBTNWtvV0NvajZTSkM3U0lYRDRjcWpYamZBMU1GMlp0Z29QX1ltdXRWaHp1anMzWl9mMV9YU0J1b01ZUE1jVm5rZHNZMTdhQmNiN01tNEZObEZXTmhEWUNnei03U0JqNHdDNFJlbDMzdC1nUThfSHl3cXpDdEtyNldjZ3ZYcGRR?oc=5",
+        "source_pub_ts": 1796322312
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "ウォルマートの「Shop to Light」は商品発見を妨げる懸念もあるが、成果もある",
+        "original_title": "Walmart’s Shop to Light may hinder discovery, but it has its wins",
+        "source": "Modern Retail",
+        "source_id": "GL-02",
+        "summary": "Modern Retailは、ウォルマートの「Shop to Light」という取り組みについて、商品発見（ディスカバリー）を妨げる可能性を指摘しつつ、一定の成果も認める分析記事を掲載した。賛否両面を整理しており、顧客がどのように商品を見つけるかという観点から評価を試みている。",
+        "why_it_matters": "買い物客が欲しい商品に早く到達できる仕組みと、想定外の商品に出会う偶然性は、トレードオフになりやすい設計要素です。ウォルマートのような大規模小売の事例は、効率化と発見の機会のバランスを考える上で参考になります。国内でもAI検索や自動レコメンドを導入する際は、発見の機会を損なわない設計が求められるでしょう。",
+        "tags": [
+          "購買体験",
+          "商品発見",
+          "ウォルマート"
+        ],
+        "search_terms": [
+          "ウォルマート 購買体験",
+          "Walmart shopping experience",
+          "retail product discovery"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxQYkplM2lKc0pjRVVkallXVmd1YTQ0MzVzVmItZDVzUUdSaDF4c3RhbkJkSXNieWI0aGE3VzhRamVTQmh2UlZIclFBSHA0Zm5VUXYyRUZiX0tZZlFSSzZCbVFpb25ZRE9JYzBjN0oyZFJHOHFScFhITDdMdjZVVFJqV3h4alhObmNOMTZWSEpRM3Y4NzNrYTFlVFRTd1U2dUhidVBWZDV3?oc=5",
+        "source_pub_ts": 1796320662
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261202",
     "title": "2026年12月2日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "店頭デジタルサイネージやアプリを軸に、リテールメディアが広告収益の枠を超えて商品開発やデータ活用へと役割を広げている スマートカートの海外展開や、セルフレジの未精算対策など、店内DXの運用課題と進化が同時に表面化している",
