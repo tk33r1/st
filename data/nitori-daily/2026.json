@@ -1,5 +1,328 @@
 [
   {
+    "date": "20261205",
+    "title": "2026年12月5日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "2026年の年間ヒットランキングで家電・寝具・家具など複数部門の売れ筋1位が相次いで公表され、時短家電や快適性を重視した商品が支持を集めました。 ミッフィーはんてんの値下げや毛絡みしにくいクリーナーの発売など、価格訴求と新機能を組み合わせた季節商品・家電の展開が続いています。",
+    "count": 8,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "2026年の年間ヒットランキングで家電・寝具・家具など複数部門の売れ筋1位が相次いで公表され、時短家電や快適性を重視した商品が支持を集めました。",
+      "ミッフィーはんてんの値下げや毛絡みしにくいクリーナーの発売など、価格訴求と新機能を組み合わせた季節商品・家電の展開が続いています。",
+      "店頭での試座が購買を後押しする事例や、東映の映画予告の店舗放映、光が丘への出店情報などが、店舗を起点とした顧客接点の広がりを示しています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ミッフィーはんてんが2290円に値下げ、腰まで隠れる丈とポケットで反響",
+        "original_title": "",
+        "source": "Yahoo!ニュース（LIMO）",
+        "source_id": "JP-01",
+        "summary": "ニトリのミッフィーはんてんが2290円に値下げされ、話題を集めています。腰まで隠れる丈に、ポケットが付いた設計が特徴です。「かわいくて暖かい」と評価されており、お家時間の部屋着や冬のギフト需要にも合う商品として紹介されています。",
+        "why_it_matters": "キャラクター商品を値下げ価格で訴求することで、部屋着の購入ハードルを下げ、冬季の来店やギフト需要を取り込む動きと読めます。素材から企画、価格までを自社で管理できるSPAの強みが、季節品の値下げ判断にも生きます。かわいさと暖かさを両立させた訴求は、生活者の好感度の底上げにもつながるでしょう。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "値下げ",
+          "冬物"
+        ],
+        "search_terms": [
+          "ミッフィー はんてん 値下げ",
+          "Miffy loungewear price cut",
+          "Nitori winter sleepwear",
+          "キャラクター部屋着 冬物"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE9iMlFTazlaSHpKeVpOTGpyX2hWbW5zZ0xOclpDWUYtU2Jsa2hfaFVBV3JFcTJhbGZLVHZDcnE0bFZMV2pLWkhqOWotUWtZNFR4SGg3b2V1cHpzRGw4bDZLQnhSeTFQcTR2MDZWa0Itd1FxeDdHbVhzV29JVHpnOHc?oc=5",
+        "source_pub_ts": 1796418600
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "699円超の軽量深皿、家族分まとめ買いで「使用率No.1」の声",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-03",
+        "summary": "ニトリの699円超の軽量深皿が、レビューで高評価を集めています。家族分の5枚をまとめて購入する声や、「つい軽いお皿を選んでしまい使用率No.1」といった日常使いでの支持が紹介されました。低価格ながら扱いやすさが評価され、食器選びの基準になっている様子がうかがえます。",
+        "why_it_matters": "食器は重さや扱いやすさが買い替えの判断に直結するため、軽さという実用性を低価格で提供する企画は家族単位の複数購入を促します。自社企画の日用品を大量に調達・生産できるSPAの強みが、価格と品質の両立を支えています。使用率No.1と語られる商品は、定番化の起点になり得ます。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "キッチン",
+          "ヒット商品"
+        ],
+        "search_terms": [
+          "軽量深皿 家族 まとめ買い",
+          "lightweight deep plate Nitori",
+          "食器 軽い 使用率",
+          "kitchenware home essentials"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTFBoNHVMT1VNZEdWb1E3T05Ddkh5dkx2ZkhpLUlUdzdvU2szNC1xY3FlNVl3SG42RnFhT1dFMmU2Q2dRSVhBcWMyTUhCNjNQcDNCcU5jVFQxOUU3MEVaeG00Y2Uyb1ZOWGU3dUVqa1lQNURBVG8?oc=5",
+        "source_pub_ts": 1796385087
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホーム、スマホスタンドにもなる縦型コスメバッグが登場",
+        "original_title": "",
+        "source": "美ST ONLINE",
+        "source_id": "JP-05",
+        "summary": "デコホームから、スマホスタンドのように使える縦型のコスメバッグが新登場しました。動画を見ながらメイクを楽しめる設計が特徴で、化粧品やメイク道具をまとめて持ち運べる点が紹介されています。美容・身だしなみ用品の分野で、生活空間の使い方を広げる提案として注目されます。",
+        "why_it_matters": "スマホ視聴とメイクという行動を一つのアイテムに統合する発想は、「ながら時間」を前提とした生活提案として有効です。インテリア小売が収納や家具で培ってきた空間設計の知見を、洗面や化粧台まわりの小物へ広げる狙いが読み取れます。動画視聴の習慣を取り込んだ商品は、若年層の購買動機にもつながりやすいと考えられます。",
+        "tags": [
+          "デコホーム",
+          "商品開発",
+          "コスメ",
+          "スマホ"
+        ],
+        "search_terms": [
+          "縦型コスメバッグ スマホスタンド",
+          "vertical cosmetic bag phone stand",
+          "Decohome new product",
+          "メイクポーチ 動画視聴"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE16WWtVNnV1dGVEbkJEdURXUWZVdi03X1dicGVYWXdwVlZqRWdOeXF3cmprdWgwTnV6a094UlRTdGs1R0ROUjNkU2Exbw?oc=5",
+        "source_pub_ts": 1796377138
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "ニトリ、全国店舗で東映の新作映画予告を放映 ホームシアター需要を狙う",
+        "original_title": "",
+        "source": "流通スーパーニュース",
+        "source_id": "JP-06",
+        "summary": "ニトリは、ホームシアター需要を狙い、東映の新作映画予告を全国の店舗で放映しています。店頭で映像を見せることで、ホームシアター関連商品やリビングの提案につなげる狙いとみられます。映画・エンタメ情報を店舗体験に組み込む取り組みとして紹介されています。",
+        "why_it_matters": "店舗で映像を流すことは、ホームシアター機器やリビングの空間提案を実物と映像で同時に体験させる手法です。来店動機の少ない家電・AV領域で、エンタメ要素が店内の回遊時間を伸ばす可能性があります。外部コンテンツと組み合わせた売り場づくりは、店舗を「見る場所」から「体験する場所」へ変える試みと言えます。",
+        "tags": [
+          "ニトリ",
+          "店舗",
+          "ホームシアター",
+          "映画"
+        ],
+        "search_terms": [
+          "映画予告 店舗放映 ホームシアター",
+          "in-store movie trailer home theater",
+          "Toei trailer Nitori stores",
+          "リビング提案 店頭映像"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE9zSFA5THdTdFBlbnBZTlpTTjhlWk5zdFIycGgxQkZlZ2M3ZHRYM242YjVvRWEtRXJNd3E3bVFVNkFHcW5zelRNZWRpREM0MWpzMjI3UXl0ZVU?oc=5",
+        "source_pub_ts": 1796375308
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "毛が絡みにくい新ヘッドのクリーナー2機種、ニトリが販売開始",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-08",
+        "summary": "ニトリは、毛が絡みにくい新ヘッドを搭載したクリーナー2機種を販売しました。掃除の手間になりやすい毛絡みへの対策を特長とした家電です。日常の掃除の負担を軽くしたいという生活者のニーズに応える製品として位置づけられています。",
+        "why_it_matters": "毛絡みは掃除機ユーザーの不満として根強く、ヘッドという部品単位の改良で課題解決を図る点が実用志向です。PB家電を機能を絞って開発し、低価格で提供できる構造が活きます。時短家事を訴求する家電は、年間ヒットランキングの流れとも重なり、次の定番候補となり得ます。",
+        "tags": [
+          "ニトリ",
+          "家電",
+          "商品開発",
+          "掃除"
+        ],
+        "search_terms": [
+          "毛絡みしにくい ヘッド クリーナー",
+          "tangle-free vacuum head Nitori",
+          "cordless cleaner new model",
+          "時短家電 掃除 負担軽減"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTFB1aVQ1OWlrdV9CUWN6S2dHM25sQXdPelhuMVNmOVhjREJheUFkU2JQc0FsaFRnbWxzVFUwbmJaRnp2WlUyVE84?oc=5",
+        "source_pub_ts": 1796360402
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "2026年の家電部門売れ筋1位が決定、時短で家事負担を減らす家電が支持",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-10",
+        "summary": "ニトリは年間ヒットランキング2026で、家電カテゴリーの部門別売れ筋1位を発表しました。時短で家事の負担を減らす家電が人気を集めたとしています。家電5部門の1位が公表され、同社の年間ヒット商品の傾向が示されました。",
+        "why_it_matters": "部門別1位の公表は、売れ筋データを商品企画や販売計画に反映する同社の仕組みを示すものです。店舗、EC、自社開発の販売データを横断して判断できる体制が、ヒット商品の見極めを支えていると考えられます。時短という明確な価値を持つ家電は、次期の開発テーマとして優先度が高まるでしょう。",
+        "tags": [
+          "ニトリ",
+          "年間ヒット",
+          "家電",
+          "売れ筋"
+        ],
+        "search_terms": [
+          "年間ヒットランキング2026 家電",
+          "annual best seller ranking appliances",
+          "Nitori appliance best seller",
+          "時短家電 売れ筋 1位"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE5hY29DbV9DS3Q0M0tPSEVCWGtKaWF2Q2RtekdzdFNqaXduejVoYnJleVAwZEk4c0NRUXBndDNUNG5kT1d5eFdkX3EzOWdwbjJMSmhHT3cyMHctX3lEYUdKLUM5c1BCTndLaWc?oc=5",
+        "source_pub_ts": 1796355001
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「ソファに座って即決」 ニトリの売り場体験が購買を後押しする声",
+        "original_title": "",
+        "source": "X（Yahoo!リアルタイム検索）",
+        "source_id": "SNS-04",
+        "summary": "クリスマスプレゼントを探していた投稿者が、机を買いにニトリを訪れ、ソファに座ったことで購入を決めたと投稿しました。この投稿は281いいねを集めています。テーブルは買い忘れたという一言からも、来店目的を超えた購買が生まれた様子が伝わります。",
+        "why_it_matters": "ソファの座り心地という体験価値が、ギフトを迷う生活者の決断を後押ししたことは、店頭での試座・試用が重要な販売接点であることを示します。家具は触れて確かめる商品であるため、売り場の体験設計が購入単価や関連商品の購入に波及する可能性があります。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "ソファ",
+          "売り場体験"
+        ],
+        "search_terms": [
+          "ソファ 試座 購入 ギフト",
+          "sofa trial in-store purchase",
+          "Nitori sofa customer experience",
+          "店頭体験 家具 購買"
+        ],
+        "url": "https://x.com/honamero777/status/2128782961235603857",
+        "source_pub_ts": 1796382000
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "光が丘にニトリが2027年3月上旬オープン、開店スタッフ募集に反響",
+        "original_title": "",
+        "source": "X（Yahoo!リアルタイム検索）",
+        "source_id": "SNS-05",
+        "summary": "光が丘（練馬区）に、ニトリが2027年3月上旬に開店する予定です。オープニングスタッフの募集が始まったことがSNSで共有され、172いいねを集めています。トライアル西友やノジマに続く出店として、駅前の利便性向上を期待する声が上がっています。",
+        "why_it_matters": "駅前の商業施設が増える中、ニトリの出店は生活必需品と家具を一度に揃えられる地域拠点としての役割を示します。オープニングスタッフの募集を公開する手法は、地域の雇用と店舗への関心を同時に高める効果があります。開業情報が地域の期待と結びつく点は、出店戦略の強みです。",
+        "tags": [
+          "ニトリ",
+          "出店",
+          "光が丘",
+          "開店"
+        ],
+        "search_terms": [
+          "光が丘 ニトリ 出店 2027年3月",
+          "Hikarigaoka Nitori new store",
+          "オープニングスタッフ募集 店舗",
+          "new store opening Japan retail"
+        ],
+        "url": "https://x.com/narimasu_ch/status/2128742381679976819",
+        "source_pub_ts": 1796382000
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "ニトリ会長！ 我々は中国がなければ！生きて行けない！ ニトリは！ いらんだろって思う人！🙋‍♀️！ pic.x.com/I42auLag02",
+        "platform": "x",
+        "author": "@Tanakaseiji14",
+        "url": "https://x.com/Tanakaseiji14/status/2128675444551786496",
+        "likes": 7825,
+        "retweets": 932,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 11:19",
+        "captured_at": "",
+        "text": "ニトリ会長！ 我々は中国がなければ！生きて行けない！ ニトリは！ いらんだろって思う人！🙋‍♀️！ pic.x.com/I42auLag02",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "分かる。 ニトリの棚の組み立てすらできなかった時。 ブレーカーが落ちて、元夫がぼんやりしている間に赤ちゃん抱っこしながらブレーカーオンした時...",
+        "platform": "x",
+        "author": "@kr4GYlhsnoZCVkY",
+        "url": "https://x.com/kr4GYlhsnoZCVkY/status/2128833152022110601",
+        "likes": 1738,
+        "retweets": 118,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 21:45",
+        "captured_at": "",
+        "text": "分かる。 ニトリの棚の組み立てすらできなかった時。 ブレーカーが落ちて、元夫がぼんやりしている間に赤ちゃん抱っこしながらブレーカーオンした時。 何もできないのに逆ギレしてきた時。 こいつは居て役に立つどころか、きっと災害の時に足手まといになるタイプだなと思った。 x.com/yutuki369/stat…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "え、これニトリなの……！？ 新生児期に欲しかったよーーーー😭！！！ pic.x.com/bAlswTfFl1 x.com/erimama_i...",
+        "platform": "x",
+        "author": "@erimama_ikuji_",
+        "url": "https://x.com/erimama_ikuji_/status/2128682341581344769",
+        "likes": 357,
+        "retweets": 17,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 11:46",
+        "captured_at": "",
+        "text": "え、これニトリなの……！？ 新生児期に欲しかったよーーーー😭！！！ pic.x.com/bAlswTfFl1 x.com/erimama_ikuji_…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "自分へのクリスマスプレゼント 何がいいかなあって考えてて ずっと決められなくて たまたま机買いにニトリ行って ソファー座ったらめっちゃよくて...",
+        "platform": "x",
+        "author": "@honamero777",
+        "url": "https://x.com/honamero777/status/2128782961235603857",
+        "likes": 281,
+        "retweets": 9,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:26",
+        "captured_at": "",
+        "text": "自分へのクリスマスプレゼント 何がいいかなあって考えてて ずっと決められなくて たまたま机買いにニトリ行って ソファー座ったらめっちゃよくて 買っちゃいました♡♡♡ テーブルは買い忘れた(´・ω・｀) pic.x.com/uSjd3MJKzx",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "【開店】光が丘に「ニトリ」がオープンへ！ 2027年3月上旬の開店に向け、オープニングスタッフの募集が始まりました。 トライアル西友、ノジマ...",
+        "platform": "x",
+        "author": "@narimasu_ch",
+        "url": "https://x.com/narimasu_ch/status/2128742381679976819",
+        "likes": 172,
+        "retweets": 34,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 15:45",
+        "captured_at": "",
+        "text": "【開店】光が丘に「ニトリ」がオープンへ！ 2027年3月上旬の開店に向け、オープニングスタッフの募集が始まりました。 トライアル西友、ノジマに続き、ニトリも出店へ。光が丘駅前がますます便利になりそうですね！ narimasu.tokyo/?p=65258",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-06",
+        "title": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
+        "platform": "tiktok",
+        "author": "@sotobi555",
+        "url": "https://www.tiktok.com/@sotobi555/video/7713798279636454662",
+        "likes": 123,
+        "retweets": 2,
+        "views": 11400,
+        "comments": 0,
+        "posted_on": "2026-11-30 12:19",
+        "captured_at": "2026-12-04T14:43:21.895489+09:00",
+        "text": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261204",
     "title": "2026年12月4日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリの「着る毛布」に猫用ポケットを追加し、ペットと暮らす生活者の需要を商品機能に落とし込んだ。昨年の完売実績を踏まえ、ニッチなニーズへの素早い製品化というSPAの強みが表れた。 埼玉県入間市のショッピングセンター内に「ニトリ デコホーム」が2027年1月下旬に開業予定と報じられた。SC集客を生かした雑貨中心の小型業態で、出店網の拡充が続いている。",
