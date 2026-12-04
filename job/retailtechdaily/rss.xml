@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 04 Dec 2026 03:36:29 +0900</lastBuildDate>
+    <pubDate>Sat, 05 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 05 Dec 2026 08:38:39 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月5日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261205/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261205/</guid>
+      <pubDate>Sat, 05 Dec 2026 08:00:00 +0900</pubDate>
+      <description>需要予測AIが「導入」から「定常運用・全社展開」の段階へ移行しつつある。Deep Predictorの定期実行機能やタビオの協力工場への拡大がその例である。 無人店舗は公共施設にも広がる一方、セルフレジでは小銭投入など客側の使い方が店舗運営の負担となり、生活者の共感を集めている。</description>
+    </item>
     <item>
       <title>2026年12月4日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261204/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261120/</guid>
       <pubDate>Fri, 20 Nov 2026 08:00:00 +0900</pubDate>
       <description>国内ではファミマが飲料補充ロボットを2027年1月から本格導入すると発表し、店舗作業の自動化が実装段階に入りつつあります。 フレスタは無人店舗「よりみちフレスタ」を11月28日に開店すると発表する一方、SNSではセルフレジの是非をめぐる議論が広がっています。</description>
-    </item>
-    <item>
-      <title>2026年11月19日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261119/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261119/</guid>
-      <pubDate>Thu, 19 Nov 2026 08:00:00 +0900</pubDate>
-      <description>ウォルマートが電子棚札の点灯を買い物体験の向上に使う新サービスを導入し、棚札が価格表示から顧客接点へと役割を広げつつあります。 リテールメディアは、アサヒ・サッポロ・フマキラーのようにメーカーごとに異なる手法で広がっており、小売と広告主の接続方法が競争軸になっています。</description>
     </item>
   </channel>
 </rss>

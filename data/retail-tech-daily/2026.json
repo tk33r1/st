@@ -1,5 +1,221 @@
 [
   {
+    "date": "20261205",
+    "title": "2026年12月5日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "需要予測AIが「導入」から「定常運用・全社展開」の段階へ移行しつつある。Deep Predictorの定期実行機能やタビオの協力工場への拡大がその例である。 無人店舗は公共施設にも広がる一方、セルフレジでは小銭投入など客側の使い方が店舗運営の負担となり、生活者の共感を集めている。",
+    "count": 8,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "需要予測AIが「導入」から「定常運用・全社展開」の段階へ移行しつつある。Deep Predictorの定期実行機能やタビオの協力工場への拡大がその例である。",
+      "無人店舗は公共施設にも広がる一方、セルフレジでは小銭投入など客側の使い方が店舗運営の負担となり、生活者の共感を集めている。",
+      "海外では大手小売がAI関連企業への投資を拡大し、AIを使って買い物をする消費者の広がりに備える動きが強まっている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "AI需要予測サービス「Deep Predictor」、定期実行機能と外部ストレージ連携オプションを提供開始",
+        "original_title": "",
+        "source": "Infoseek",
+        "source_id": "JP-04",
+        "summary": "AI需要予測・運用サービス「Deep Predictor」が、予測業務を人手に頼らず継続して実行できる「定期実行機能」と、外部ストレージと連携できる「外部ストレージ連携オプション」の提供を開始した。予測の運用負荷を減らし、需要予測を日常業務として回し続ける体制づくりを支援する狙いとみられる。",
+        "why_it_matters": "需要予測は精度に加えて、担当者が変わっても回し続けられるかが課題になりつつある。定期実行の自動化は属人化の解消に直結する。既存の基幹データとの連携オプションは、社内に散在するデータを予測に活かす際のハードルを下げるため、導入を検討する小売・メーカーにとって実務的な判断材料になる。",
+        "tags": [
+          "AI需要予測",
+          "需要予測",
+          "運用自動化",
+          "データ連携"
+        ],
+        "search_terms": [
+          "AI需要予測 運用自動化",
+          "需要予測 定期実行",
+          "demand forecasting automation",
+          "Deep Predictor 外部ストレージ連携",
+          "AI demand forecast SaaS"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMickFVX3lxTFBjd3lGckx4TUR5Q3RsbExaX2ZJVkwxNXZRZEtXQWVxTXBBU1FSTVdJdEVCekRpTGI1UjVHdTl5SWVqN2V0QURZTmhiZ0c5MWI4a2k2djBxaDZSNlFNZ2xUaDgwSkx3eFE5dlI3Z0FPQVllQQ?oc=5",
+        "source_pub_ts": 1796370337
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "タビオの需要予測AI、奈良の子会社で本格稼働 2027年2月から全協力工場へ拡大",
+        "original_title": "",
+        "source": "繊研新聞",
+        "source_id": "JP-10",
+        "summary": "靴下メーカーのタビオが、需要予測AIを奈良県の子会社で本格稼働させたと報じられた。2027年2月からは全協力工場へ拡大する計画で、予測の活用範囲を生産現場を含むサプライチェーン全体へ広げる段階に入る。",
+        "why_it_matters": "アパレルや雑貨は季節性や売れ行きの変動が大きく、需要予測の精度が製造計画に直接影響する。協力工場まで予測を広げることは、在庫と生産を同期させる取り組みである。SPA型の企業や製造小売にとって、需要予測を現場へ適用する際の具体的な参考事例になる。",
+        "tags": [
+          "需要予測",
+          "アパレル",
+          "サプライチェーン",
+          "生産連携"
+        ],
+        "search_terms": [
+          "需要予測AI 本格稼働",
+          "アパレル 需要予測 工場連携",
+          "apparel demand forecasting AI",
+          "supply chain AI rollout",
+          "在庫最適化 生産計画"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE92RHZIWE1RdTVJMXlkdUF0VS1mTlgxdGxlNVY0emNmeUxlRUtOWWxoY1NCU0JSbDNkMzJWemsyS0ZLdzBTdnZoMmJFaTZtQnF4?oc=5",
+        "source_pub_ts": 1796333160
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "岡山市役所新庁舎に無人コンビニ、市街地を見渡す展望テラス隣に",
+        "original_title": "",
+        "source": "山陽新聞",
+        "source_id": "JP-07",
+        "summary": "岡山市の新庁舎に無人コンビニが設けられることが報じられた。市街地を見渡せる展望テラスの隣という立地で、公共施設の中に生活利便施設を組み込む動きである。来庁者や職員の利用が想定され、無人店舗が民間の商業地から公共空間へ広がる事例として注目される。",
+        "why_it_matters": "無人店舗は人通りの多い商業地だけでなく、来訪者の多い公共施設でも展開余地があることを示す。行政施設には営業時間や品揃えの制約があるが、無人運営の仕組みが定着すれば、施設の付加価値向上と運営コストの抑制を両立できる。自治体や施設運営者が導入を検討する際の先行事例になる。",
+        "tags": [
+          "無人店舗",
+          "公共施設",
+          "店舗DX",
+          "無人コンビニ"
+        ],
+        "search_terms": [
+          "無人コンビニ 公共施設",
+          "無人店舗 庁舎 展開",
+          "unmanned convenience store",
+          "unmanned store public facility",
+          "無人販売 店舗DX"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE5EZWd5c3JqS01ZOXlaTVBPTWhITXlKOUcwXzBzVGloNm5USDFBVGxKb0VDSVpmaVJncUdyZlJvazZzRldNNms5QUZqbVhQVGxxMGIwYnJxRHdGU3JmamlKS3U3NGkyWlBVdzF5V2FKN00xdWIycFpZ?oc=5",
+        "source_pub_ts": 1796347658
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "「セルフレジは両替機ではない」 小銭を大量投入する客が招く“レジ崩壊”の危機",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-06",
+        "summary": "セルフレジに小銭を大量に投入する客の振る舞いが、店員の負担やレジ運営の混乱を招く問題として取り上げられた。作者へのインタビュー形式の記事で、店員の立場から見た不満が生活者の間で共感を呼んでいる。セルフレジの使い勝手をめぐる現場の声が可視化された形だ。",
+        "why_it_matters": "セルフレジは省人化の柱だが、客の使い方が店舗運営に影響することが改めて浮き彫りになった。硬貨の取り扱いが負担になる場面は、機器の釣銭機能や案内表示の改善余地を示している。利用ルールの掲示や機器設計の見直しなど、顧客教育とUXの両面から対策を検討する材料になる。",
+        "tags": [
+          "セルフレジ",
+          "SNS反響",
+          "店舗運営",
+          "顧客行動"
+        ],
+        "search_terms": [
+          "セルフレジ 小銭 トラブル",
+          "セルフレジ 反響 SNS",
+          "self-checkout coin payment issue",
+          "self-checkout customer behavior",
+          "セルフレジ 利用ルール 表示"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9ydlNvbHdXS3I3SUxFQ19qNmhQS3ZEeS11akNxZGFZWkYycl80azQ5TFRYYzU5X1RISTZHV1YwWHdtd05qV2JvS1dlZ1pibUxrVU1haERVUXNmbWpLWmttQXhtamJlaDJERXZLVjFR?oc=5",
+        "source_pub_ts": 1796364539
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "ライフ、Amazon上のネットスーパーを2027年3月までに終了",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-01",
+        "summary": "スーパーのライフが、Amazon上で展開しているネットスーパーを2027年3月までに終了すると報じられた。外部モール上での販売を縮小する判断とみられ、大手小売の自社ECと外部プラットフォームの使い分けに関心が集まっている。",
+        "why_it_matters": "外部モールを通じた食品ネットスーパーは集客力がある一方、手数料や顧客データの扱い、配送網の制約など収益面の課題が残る。撤退は、チャネル戦略を自社サービスに集約するのか、リアル店舗と連動した配送モデルに注力するのかという判断を企業に迫る。自社のチャネル設計を見直す材料になる。",
+        "tags": [
+          "ネットスーパー",
+          "EC戦略",
+          "チャネル",
+          "食品小売"
+        ],
+        "search_terms": [
+          "ネットスーパー 終了 Amazon",
+          "食品EC チャネル戦略",
+          "online grocery channel exit",
+          "grocery e-commerce marketplace",
+          "ネットスーパー 撤退 2027年3月"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE5YTWVVdjMxaGRBX1ZCeEo1QTdwTTM5dmtYNm5jc3lSVGtEUEMtSEpreFVOSDU2OXNGZ0xZMGpuY1l5N2pINFBUVUJqWXV1MUtJalBv?oc=5",
+        "source_pub_ts": 1796421420
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "カインズ、ダイソーらがSCM変革を語る「RELEX Live Tokyo」",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-09",
+        "summary": "需要計画・在庫最適化ソフトを手がけるRELEXのイベント「RELEX Live Tokyo」で、カインズやダイソーなどの小売企業がSCM変革について語ることが報じられた。多店舗・多品種を扱う小売が、需要予測や発注の高度化をどう進めているかを知る場となる。",
+        "why_it_matters": "ホームセンターや百円ショップのように多店舗・多品種を扱う業態では、欠品と過剰在庫の両立がSCMの大きな課題である。大手の実践事例が共有される場は、需要予測と発注自動化の導入を検討する企業にとって、具体的な比較材料になる。",
+        "tags": [
+          "SCM",
+          "需要予測",
+          "在庫最適化",
+          "イベント"
+        ],
+        "search_terms": [
+          "SCM変革 小売事例",
+          "需要計画 在庫最適化",
+          "retail supply chain transformation",
+          "RELEX demand planning",
+          "発注自動化 多店舗小売"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxNbXZjNXk1QXhBMjV5aGUtc2hyTDJScjV5aWNwOWNGSlFKU0YzcHd5NXNHbG5WeDQtODlmMVk5cWRrYnVlMnphaXkwOTNJMjhyWHlRWEtteVEwYzJIcjhCN1dnRkdMT3dxVzU2WUxhenU1VHFHX2JGTVZGbEh1dkc5QVdNVngzUdIBhgFBVV95cUxNbXZjNXk1QXhBMjV5aGUtc2hyTDJScjV5aWNwOWNGSlFKU0YzcHd5NXNHbG5WeDQtODlmMVk5cWRrYnVlMnphaXkwOTNJMjhyWHlRWEtteVEwYzJIcjhCN1dnRkdMT3dxVzU2WUxhenU1VHFHX2JGTVZGbEh1dkc5QVdNVngzUQ?oc=5",
+        "source_pub_ts": 1796336280
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "アホールド・デレーズ、AI関連企業への出資をさらに拡大",
+        "original_title": "Ahold Delhaize invests in several more AI businesses",
+        "source": "Grocery Dive",
+        "source_id": "GL-01",
+        "summary": "オランダと米国で食品スーパーを展開するアホールド・デレーズが、複数のAI関連企業へ追加で投資したと報じられた。大手小売が自社運営の高度化に向けて、外部のAI技術を取り込む動きを強めている様子がうかがえる。投資の具体的な内容は元記事で確認が必要だが、食品小売におけるAI投資が継続的な戦略になりつつあることを示している。",
+        "why_it_matters": "大手小売が自前開発だけでなく出資を通じてAI企業の技術や知見を取り込むことは、導入スピードを上げる有効な選択肢になる。日本の小売企業にとっても、需要予測や店舗運営で実績のあるスタートアップとの協業・資本提携を、社内開発と使い分けて考える上で示唆に富む。",
+        "tags": [
+          "AI投資",
+          "食品小売",
+          "海外動向",
+          "スタートアップ連携"
+        ],
+        "search_terms": [
+          "アホールド・デレーズ AI投資",
+          "小売 AI企業 出資",
+          "Ahold Delhaize AI investment",
+          "grocer AI startup investment",
+          "retail AI venture funding"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxQUWlERWg4UDNOemxjVTdpOEhReFlROEVRWGp4QnF4Y2FaUTNfQ0lFNHF2dG83Ni00M1dFaDZCR0xLYUt0U1lFeGF5UFpCb1hVSTFvVlBHeHlzZTk4dWptNjJSU2xZa3pmNkNodmw5RUNvQ05IeXdzWG92QTdseFhicHRtTUZjRGU0Q0E2ekNxdm9qZFRfWW9J?oc=5",
+        "source_pub_ts": 1796399860
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "2027年もAIで買い物を任せる「パワーショッパー」は少数にとどまる見通し、それでも小売業者は取り組みを継続",
+        "original_title": "AI power shoppers will remain scant in 2027, but that’s not stopping retailers",
+        "source": "Retail Dive",
+        "source_id": "GL-02",
+        "summary": "Retail Diveは、2027年においてもAIを積極的に活用して買い物をする“パワーショッパー”は少数にとどまると指摘した。一方で小売業者は、こうした層を見据えた取り組みを止めておらず、AIによる購買行動への備えを進めている。",
+        "why_it_matters": "AIを活用する一部の熱心な消費者は少数でも、販売側が先回りして対応する動きは商品データや在庫・価格情報の整備に直結する。AIによる買い物支援が広がる将来に備え、商品属性の標準化や情報の即時性を高めておくことは、今から取り組む価値がある。",
+        "tags": [
+          "AI買い物",
+          "消費者行動",
+          "海外動向",
+          "データ整備"
+        ],
+        "search_terms": [
+          "AIパワーショッパー 2027",
+          "AI買い物支援 消費者",
+          "AI shopping agents consumers",
+          "power shoppers AI adoption",
+          "retail AI shopping readiness"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE1icjVJa21uMVIyYU16Q3lTc01HM1hxM3Z3X0xqUjNKVXJEeU12ZXF3bFFZaXItQ3FnSlFpRnBlamF3Q25fNEFBb0JSMEJZMU5yTzRqRHJFXzYyZzhxbFlINUZqeTNOcm1pYWdzLXFnTTUwVmNkUllKRlNud2ludw?oc=5",
+        "source_pub_ts": 1796311163
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261204",
     "title": "2026年12月4日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "AI需要予測が、アパレルなど個別業種の現場へ広がり始めた（両備システムズとセンシーの提携） リテールメディアは店頭サンプリングの体験をデータで結ぶ段階に入り、試験導入が進んでいる（TOKiMEKiONのイオン九州3店舗導入）",
