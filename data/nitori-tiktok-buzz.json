@@ -1,12 +1,37 @@
 {
-  "captured_at": "2026-12-03T13:35:34.371147+09:00",
-  "captured_date": "20261203",
+  "captured_at": "2026-12-04T14:43:21.895489+09:00",
+  "captured_date": "20261204",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで2.9万回再生】ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
-      "description": "TikTokで再生数28,900回を集めた動画（いいね968 / コメント0）：\n「ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸」",
+      "title": "【TikTokで3.6万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
+      "description": "TikTokで再生数35,600回を集めた動画（いいね521 / コメント4）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ」",
+      "source": "TikTok (@sotobi555)",
+      "link": "https://www.tiktok.com/@sotobi555/video/7713893967858830598",
+      "pub_date": "2026-11-30 18:28",
+      "pub_ts": 1796030918.0,
+      "is_sns_raw": true,
+      "platform": "tiktok",
+      "author": "@sotobi555",
+      "author_handle": "@sotobi555",
+      "hashtags": [
+        "購入品",
+        "ニトリ"
+      ],
+      "likes": 521,
+      "retweets": 15,
+      "views": 35600,
+      "comments": 4,
+      "raw_text": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
+      "consumer_filter": {
+        "signature": "8014b8c581727a531b4685b77e6c3e8bf2d70fc48066594b82119d4678f48a86",
+        "probability": 0.91
+      }
+    },
+    {
+      "title": "【TikTokで3.1万回再生】ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
+      "description": "TikTokで再生数30,600回を集めた動画（いいね1,013 / コメント0）：\n「ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸」",
       "source": "TikTok (@ゆう)",
       "link": "https://www.tiktok.com/@yuyu0624h/video/7713765097046412552",
       "pub_date": "2026-11-30 10:08",
@@ -21,9 +46,9 @@
         "インテリア",
         "賃貸"
       ],
-      "likes": 968,
+      "likes": 1013,
       "retweets": 19,
-      "views": 28900,
+      "views": 30600,
       "comments": 0,
       "raw_text": "ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
       "consumer_filter": {
@@ -32,12 +57,12 @@
       }
     },
     {
-      "title": "【TikTokで2.8万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
-      "description": "TikTokで再生数27,800回を集めた動画（いいね364 / コメント4）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ」",
+      "title": "【TikTokで1.1万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
+      "description": "TikTokで再生数11,400回を集めた動画（いいね123 / コメント0）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ」",
       "source": "TikTok (@sotobi555)",
-      "link": "https://www.tiktok.com/@sotobi555/video/7713893967858830598",
-      "pub_date": "2026-11-30 18:28",
-      "pub_ts": 1796030918.0,
+      "link": "https://www.tiktok.com/@sotobi555/video/7713798279636454662",
+      "pub_date": "2026-11-30 12:19",
+      "pub_ts": 1796008745.0,
       "is_sns_raw": true,
       "platform": "tiktok",
       "author": "@sotobi555",
@@ -46,13 +71,13 @@
         "購入品",
         "ニトリ"
       ],
-      "likes": 364,
-      "retweets": 12,
-      "views": 27800,
-      "comments": 4,
-      "raw_text": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
+      "likes": 123,
+      "retweets": 2,
+      "views": 11400,
+      "comments": 0,
+      "raw_text": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
       "consumer_filter": {
-        "signature": "8014b8c581727a531b4685b77e6c3e8bf2d70fc48066594b82119d4678f48a86",
+        "signature": "05db148a8bf11e12adde8ed09bf725685698752b6ada509e551b9e62b32635c3",
         "probability": 0.93
       }
     }
