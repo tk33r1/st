@@ -1,5 +1,286 @@
 [
   {
+    "date": "20261206",
+    "title": "2026年12月6日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "デコホームが2026年度クリスマスインテリアを2つのスタイルで投入し、季節需要を見据えたインテリア提案を強めている 薄型サウンドバーや USB ポータブル LED ランタンなど、住空間と防災を両立する新商品の発売が続き、生活者の利用シーンが広がっている",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "デコホームが2026年度クリスマスインテリアを2つのスタイルで投入し、季節需要を見据えたインテリア提案を強めている",
+      "薄型サウンドバーや USB ポータブル LED ランタンなど、住空間と防災を両立する新商品の発売が続き、生活者の利用シーンが広がっている",
+      "ニトリの製造物流IT小売モデルは為替変動下でもコスト競争力を発揮しており、SNSでは寝具・ソファベッドへの指名買いも目立つ"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリHDの「製造物流IT小売業」モデルを読む 自前物流網と海外調達が為替変動下のコスト競争力を生む",
+        "original_title": "",
+        "source": "RAXUS INC.",
+        "source_id": "JP-03",
+        "summary": "ニトリホールディングスの「製造・物流・IT・小売」を一体で担うビジネスモデルを、損益計算書の構造から分析した記事である。自前の物流網と海外調達比率の高さが、為替が変動する局面でもコスト競争力を支える要因として整理されている。SPAとしての収益構造を理解する上での論点を示している。",
+        "why_it_matters": "為替変動が大きい局面では、調達と物流を自社で握る企業ほど価格の据え置きや値下げの余地を保ちやすい。ニトリの垂直統合モデルは、PB商品の価格競争力を支える基盤である。今後は物流の自動化やDXによる効率化が、どこまで利益率の維持に寄与するかが注目点となる。",
+        "tags": [
+          "ニトリ",
+          "SPA",
+          "物流",
+          "為替",
+          "経営"
+        ],
+        "search_terms": [
+          "製造物流IT小売 SPA",
+          "Nitori vertical integration",
+          "為替 調達 コスト競争力",
+          "Nitori supply chain logistics"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTFA5VEpSUy1aMzhZWEVlQkJzdUdSWm5BcEpPNnluWlhsd19FZEVuN2FVZVMzUkd2VnRnMWdZM2VwTS14TkxETFotUzdxU01rRVFxM2F5dmtBMVFfeC1mVUFLdy11VHlwVDQ3YUlMaHNmcXVuUXp4M0JsaA?oc=5",
+        "source_pub_ts": 1796466563
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホーム、2026年度クリスマスインテリアを発売 2つのスタイルで季節の空間演出を提案",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-02",
+        "summary": "ニトリグループのデコホームが、2026年度のクリスマスインテリアを発売した。2つのスタイルを用意し、顧客が自宅の雰囲気に合わせて選べる構成となっている。季節の飾りつけを通じて、家全体の雰囲気を手軽に変えられる提案が特徴である。",
+        "why_it_matters": "季節イベントのインテリアは、需要が一時的に集中する一方で買い替え周期が短いため、販売機会を捉えやすい。複数スタイルの提示は、家族構成や好みの違いを取り込む手法として有効である。デコホームのブランドで、若年層の空間演出需要を取り込む動きとして注目される。",
+        "tags": [
+          "ニトリ",
+          "デコホーム",
+          "商品開発",
+          "季節商品"
+        ],
+        "search_terms": [
+          "クリスマスインテリア 2026",
+          "christmas interior decor",
+          "デコホーム 季節 飾り",
+          "Decohome holiday collection"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiRkFVX3lxTE8wN0dTb2JuNklhcVBFdFl2S0NOdHBEWTFlN01kOFMxQTZWZjdlcFpLa1RfaHZHNDNOdTdhQnh5aVM1R1hqMFE?oc=5",
+        "source_pub_ts": 1796472824
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "防災にも寝室にも使える「USBポータブルLEDランタン」 指先ひとつで明るさと色を切り替え",
+        "original_title": "",
+        "source": "All About ニュース",
+        "source_id": "JP-05",
+        "summary": "ニトリのUSBポータブルLEDランタンが、防災用と寝室用の両方で使えるとして紹介されている。明るさと光の色を指先ひとつで調整できる点が特徴である。購入者からは「1人1個使っている」という声も挙がり、家族で使い分ける使い方が広がっている。",
+        "why_it_matters": "防災需要と日常の照明需要を兼ねる商品は、季節を問わず購入動機が生まれやすい。明るさや色を調整できる機能は、寝室のリラックス用途と非常時の実用性を両立させる。家庭内で複数台持ちが広がる点は、小型家電のまとめ買い需要にもつながる。",
+        "tags": [
+          "ニトリ",
+          "防災",
+          "LED",
+          "商品開発"
+        ],
+        "search_terms": [
+          "USB LEDランタン 防災",
+          "portable LED lantern disaster",
+          "ニトリ ランタン 寝室",
+          "Nitori rechargeable lamp"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxNT2lrNTZoRkk0eGw2NUhDOERrc0dyWWVTTk5VTFBRQncwWVh4S2E5cGRuSkc5UWg1ZjZXamdrVDk1WVh4Tmw4ckpJVS1XVUpoMGVzUFQwMzFLbjVZVzZLaGN3RmRGTjZ5QkpKaDR4TEhIMi1yUktRdnl5R20xZDJRSEVIY0RLazd6aUJvVjRGUU5SZHZkT2JoUUFXd2U1V2ZHU05RcUNjUGJReXl2c3pBY1k3LWdvVGlMNTE3YkxxZFE5b2RseHlvZXZEUDVvZw?oc=5",
+        "source_pub_ts": 1796446800
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "テレビの画面を隠さない薄型サウンドバーに、サブウーファー付きモデルが登場",
+        "original_title": "",
+        "source": "リアルサウンド",
+        "source_id": "JP-06",
+        "summary": "ニトリが、薄型のサウンドバーにサブウーファーを組み合わせた新製品を発売した。テレビの音に厚みを加えつつ、画面の前を遮らない薄さが特徴とされる。リビングのテレビ周りに設置しやすい構成で、映像と音の体験を高める提案である。",
+        "why_it_matters": "テレビの映りを妨げない薄型設計は、部屋のレイアウトを崩さずに音質を改善したい層に響く。ホームシアター需要が高まる中、音響機器を手頃に揃えられる点は家電売場での回遊性を高める。ニトリは家具と連動した空間提案で、オーディオ需要を取り込める立場にある。",
+        "tags": [
+          "ニトリ",
+          "家電",
+          "サウンドバー",
+          "新商品"
+        ],
+        "search_terms": [
+          "薄型サウンドバー サブウーファー",
+          "slim soundbar subwoofer",
+          "Nitori home audio",
+          "テレビ 音質 リビング"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE1YdXV1VHYtc2tyZk5OVkQ2QVEwZmg4Z3dkN0RmZWNpSWlfNk5yVzBQYTJSa3FmY0x2Q2ZkbW90ZGJROXRoWC1KS2J0VndHMXNlbFB6SnBzVEVEOE94cmJQN0J6VXU3Z9IBZkFVX3lxTE1YdXV1VHYtc2tyZk5OVkQ2QVEwZmg4Z3dkN0RmZWNpSWlfNk5yVzBQYTJSa3FmY0x2Q2ZkbW90ZGJROXRoWC1KS2J0VndHMXNlbFB6SnBzVEVEOE94cmJQN0J6VXU3Zw?oc=5",
+        "source_pub_ts": 1796434297
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "ニトリ いわき店が売場を広げて移転リニューアル、11月27日にオープン",
+        "original_title": "",
+        "source": "号外NET いわき市",
+        "source_id": "JP-09",
+        "summary": "ニトリ いわき店が移転リニューアルし、11月27日にオープンした。売場が広くなったことを特徴とし、オープン記念の協賛セールも開催されている。地域の生活者に向けて、来店しやすい売場づくりを進める動きである。",
+        "why_it_matters": "移転を伴うリニューアルは、売場面積の拡大により品揃えや展示の幅を広げる機会になる。ホームファッションとしての提案を店頭で体験させる点は、ネット購入では得にくい来店価値を生む。地方都市の既存店を新しい売場に切り替える取り組みは、店舗網の鮮度を保つ上で有効である。",
+        "tags": [
+          "ニトリ",
+          "店舗",
+          "リニューアル",
+          "地方"
+        ],
+        "search_terms": [
+          "ニトリ いわき店 移転",
+          "store relocation renewal",
+          "Nitori store opening Japan",
+          "協賛セール 店舗 リニューアル"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE1aNUVhOVRkc2lMVzdUYldDcmlEeWE2eDg3Unl0b2xKMkwwY2NQNHFCMy1ncWlsMlVQYzVicFJDcFA0THNoc2RaVFc5S0hBNGZNZXc4RHVMYXBNb1RT?oc=5",
+        "source_pub_ts": 1796428807
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "2段式の平干しネットが「ニットも洗濯が苦じゃない」と好評、一度に干せる量の多さが支持",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-01",
+        "summary": "ニトリの2段平干しネットが、ニット類の洗濯を負担に感じていた生活者から好評を集めている。一度にいくつも干せる点や、頑丈で大きめのサイズ感が評価のポイントとして挙げられている。洗濯後の乾燥時間を短縮し、干す手間を減らせる実用性が反響を広げている。",
+        "why_it_matters": "ニットの型崩れを避けたい層にとって、平干しで干せる道具は「洗濯の心理的ハードル」を下げる商品である。手軽に使えて効果を実感できる日用品は、リピートや口コミを生みやすい。ニトリは暮らしの困りごとに即した小型アイテムで、生活者の共感を広げる強みを持つ。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "生活雑貨",
+          "口コミ"
+        ],
+        "search_terms": [
+          "平干しネット 洗濯 ニット",
+          "drying net knitwear",
+          "Nitori laundry rack",
+          "ニトリ 物干し 反響"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE5Sd3UyMUVWT05SZ2ROTlppeU8zRWVucDRNdjdrMXFGYWpWaEExX0U4M1Ewc0F6YzBLblBUbzNxOGhNSmRCRlEzZ3hTaHFnM3lGdURISjJFMWFOSGpoOW5tWXAxYU9tdU95ZXJXZndLTXRqQ2lubFlJZk4xU3FISDQ?oc=5",
+        "source_pub_ts": 1796474400
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリのソファベッドが「スパセで買うべき」と高評価 寝具との組み合わせで使い勝手を工夫する声",
+        "original_title": "",
+        "source": "X（Yahoo!リアルタイム検索）",
+        "source_id": "SNS-01",
+        "summary": "X上で、ニトリのソファベッドを購入した投稿者のレビューが3,404いいねを集めて話題となった。投稿では、防水敷パッドの上に寝具を重ねるなど、使い始めてから試行錯誤した様子が紹介されている。購入後の使い方を共有する内容が、多くの共感を呼んでいる。",
+        "why_it_matters": "ソファベッドは購入前に寝心地や使い勝手が想像しにくい商品である。実際に使った人の具体的な工夫が共有されることで、購入の不安が和らぐ。寝具や防水パッドとの組み合わせ提案は、ニトリの寝装品ラインナップとの連動による購買機会を示している。",
+        "tags": [
+          "ニトリ",
+          "ソファベッド",
+          "SNS",
+          "口コミ"
+        ],
+        "search_terms": [
+          "ニトリ ソファベッド 口コミ",
+          "sofa bed review Japan",
+          "Nitori sofa bed social media",
+          "防水敷パッド 寝具 組み合わせ"
+        ],
+        "url": "https://x.com/yuyumaru222/status/2129024561316495827",
+        "source_pub_ts": 1796468400
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "スパセで買うべき、ニトリの天才ソファベッド 買ったばっかのレポと、使ってみたレポᝰ✍🏻 試行錯誤して 今は防水敷パットの上にTEIJINのも...",
+        "platform": "x",
+        "author": "@yuyumaru222",
+        "url": "https://x.com/yuyumaru222/status/2129024561316495827",
+        "likes": 3404,
+        "retweets": 227,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 10:26",
+        "captured_at": "",
+        "text": "スパセで買うべき、ニトリの天才ソファベッド 買ったばっかのレポと、使ってみたレポᝰ✍🏻 試行錯誤して 今は防水敷パットの上にTEIJINのもちもちシーツをかけてます🛋 #楽天スーパーSALEで買うべきもの pic.x.com/Cd1sHdxmTV",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "1店舗だけ一生半額になるなら？ ① イオン ② コストコ ③ ユニクロ ④ ドン・キホーテ ⑤ ニトリ ⑥ 業務スーパー ⑦ Amazon ...",
+        "platform": "x",
+        "author": "@HAPPYMZDAO",
+        "url": "https://x.com/HAPPYMZDAO/status/2129078562275926248",
+        "likes": 394,
+        "retweets": 12,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 14:01",
+        "captured_at": "",
+        "text": "1店舗だけ一生半額になるなら？ ① イオン ② コストコ ③ ユニクロ ④ ドン・キホーテ ⑤ ニトリ ⑥ 業務スーパー ⑦ Amazon どれを選ぶ？",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "先程クリスマスツリー出しました。 来年はニトリさんの ピンクのツリーにしようかなと 思ってます。 🥰🌸 🎁🎄𓂃 𓈒𓏸.*🦌🛷𓂃◌𓈒🎅🏼𓂃 𓈒...",
+        "platform": "x",
+        "author": "@yayoi_chandayo",
+        "url": "https://x.com/yayoi_chandayo/status/2129183545109410031",
+        "likes": 192,
+        "retweets": 5,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 20:58",
+        "captured_at": "",
+        "text": "先程クリスマスツリー出しました。 来年はニトリさんの ピンクのツリーにしようかなと 思ってます。 🥰🌸 🎁🎄𓂃 𓈒𓏸.*🦌🛷𓂃◌𓈒🎅🏼𓂃 𓈒☃❄ pic.x.com/OTOGfo4q0f",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "お気に入りのニトリのサメさんが売ってなくて怪獣さん買ってきた😊 でも🦈の方が好きらしい🤔 #パグ pic.x.com/2w34zdbfmy",
+        "platform": "x",
+        "author": "@xmaxurx",
+        "url": "https://x.com/xmaxurx/status/2129096683812426221",
+        "likes": 167,
+        "retweets": 8,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 15:13",
+        "captured_at": "",
+        "text": "お気に入りのニトリのサメさんが売ってなくて怪獣さん買ってきた😊 でも🦈の方が好きらしい🤔 #パグ pic.x.com/2w34zdbfmy",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "ニトリ最悪😤💢💢",
+        "platform": "x",
+        "author": "@motonao9984",
+        "url": "https://x.com/motonao9984/status/2129111511532810313",
+        "likes": 139,
+        "retweets": 5,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 16:11",
+        "captured_at": "",
+        "text": "ニトリ最悪😤💢💢",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261205",
     "title": "2026年12月5日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "2026年の年間ヒットランキングで家電・寝具・家具など複数部門の売れ筋1位が相次いで公表され、時短家電や快適性を重視した商品が支持を集めました。 ミッフィーはんてんの値下げや毛絡みしにくいクリーナーの発売など、価格訴求と新機能を組み合わせた季節商品・家電の展開が続いています。",
