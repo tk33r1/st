@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
+import { bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -14,6 +14,22 @@ test('版の上がり方: patch・minor だけ（0.x の minor はメジャー�
   assert.ok(!safeBump('0.3.1', '0.4.0'));
   assert.ok(!safeBump('7.1.0', '8.0.0'));
   assert.ok(!safeBump('latest', '7.1.0'));
+});
+
+test('版の上がり方: 下げる・プレリリース・複合の範囲・書き方の変更は通さない', () => {
+  assert.ok(!safeBump('^7.1.0', '^7.2.0-beta.1'), 'プレリリース');
+  assert.ok(!safeBump('^7.1.0', '^7.1.0 || ^8.0.0'), 'OR の範囲でメジャーを足す');
+  assert.ok(!safeBump('>=7.1.0 <8', '>=7.2.0 <9'), 'スペース区切りの範囲');
+  assert.ok(!safeBump('7.2.0', '7.1.0'), '下げる');
+  assert.ok(!safeBump('0.3.9', '0.3.1'), '0.x で下げる');
+  assert.ok(!safeBump('1.65.1', '^1.65.2'), '固定を外す');
+  assert.ok(!safeBump('^1.65.1', '~1.65.2'));
+  assert.ok(safeBump('1.65.1', '1.65.2'), '固定のまま上げる');
+  assert.equal(bumpKind('7.2.0', '7.1.0'), '版が下がる');
+  assert.equal(bumpKind('1.65.1', '^1.65.2'), '^ や ~ の付け外し');
+  assert.match(bumpKind('^7.1.0', '^7.2.0-beta.1'), /プレリリース/);
+  assert.equal(bumpKind('7.1.0', '8.0.0'), 'メジャー');
+  assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, ['a/package-lock.json: x が 7.2.0 → 7.1.0（版が下がる）']).why, ['自動では入れない版の変わり方（下げる・プレリリース・範囲の書き方の変更）']);
 });
 
 test('lockfile: 開発用の項目の minor は通し、本番の依存・メジャー・先頭の変更は止める', () => {
@@ -81,6 +97,10 @@ test('検査: PR の実行だけを見て、確かめた失敗は先に返し、
   const d = (path, conclusion) => r(path, conclusion, { event: 'workflow_dispatch' });
   assert.equal(checksState([d(gate, 'success'), d(check, 'success')], { event: 'workflow_dispatch' }), 'success', '候補は dispatch の実行を見る');
   assert.equal(checksState([r(gate, 'success'), r(check, 'success')], { event: 'workflow_dispatch' }), 'pending');
+  const rerun = [r(gate, 'success'), r(check, null, { status: 'in_progress', run_started_at: '2026-12-07T11:30:00Z' })];
+  assert.equal(checksState(rerun, { since: '2026-12-01T00:00:00Z', now }), 'pending', '古いコミットでも、再実行が動いている間は止まったとみなさない');
+  const stuck = [r(gate, 'success'), r(check, null, { status: 'queued', run_started_at: '2026-12-07T05:00:00Z' })];
+  assert.equal(checksState(stuck, { since: '2026-12-01T00:00:00Z', now }), 'stale', '再実行も6時間動かなければ止まった');
 });
 
 test('Issue: 題名を日本語にし、理由とすることを定型文で書く', () => {
@@ -125,7 +145,7 @@ test('レビューの指摘: 0.0.x・必須の検査の skipped・依存の増�
 });
 
 // 偽の GitHub。候補のブランチ・マージ・検査の実行・main の早送りだけをまねる。
-function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1' } = {}) {
+function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1', filesError = false, race = false } = {}) {
   const sha = c => c.padEnd(40, '0');
   const prHead = sha('h5');
   const lockBase = lock({ 'node_modules/ws': { version: '8.23.0', dev: true } });
@@ -141,7 +161,7 @@ function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1' } = {}) 
   const routes = [
     ['GET', /\/pulls\?state=open/, () => [pr]],
     ['GET', /\/compare\//, () => ({ merge_base_commit: { sha: sha('b0') } })],
-    ['GET', /\/pulls\/5\/files/, () => [{ filename: 'workers/package-lock.json' }]],
+    ['GET', /\/pulls\/5\/files/, () => (filesError ? [502, { message: 'Bad Gateway' }] : [{ filename: 'workers/package-lock.json' }])],
     ['GET', /\/pulls\/5\/commits/, () => [{ author: { login: 'dependabot[bot]' }, commit: { committer: { date: new Date().toISOString() } } }]],
     ['GET', /\/contents\/.*\?ref=(\w+)/, (m) => JSON.stringify(m[1] === prHead ? lockHead : lockBase)],
     ['GET', /\/actions\/runs\?head_sha=(\w+)/, (m) => ({ workflow_runs: state.runs[m[1]] ?? [] })],
@@ -149,6 +169,7 @@ function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1' } = {}) 
     ['GET', /\/git\/matching-refs\/heads\/automerge\//, () => Object.entries(state.refs).map(([b, s]) => ({ ref: `refs/heads/${b}`, object: { sha: s } }))],
     ['GET', /\/git\/commits\/(\w+)/, (m) => state.commits[m[1]]],
     ['PATCH', /\/git\/refs\/heads\/main$/, (m, body) => {
+      if (race) state.main = sha('m9'); // 直前に bot が main へ push した
       if (state.commits[body.sha]?.parents[0].sha !== state.main) return [422, {}];
       state.main = body.sha; return {};
     }],
@@ -225,4 +246,19 @@ test('候補: 検査中は待ち、失敗・待ちすぎは Issue に出して�
   const stale = fakeGitHub({ candidate: { base: 'm1', date: '2026-01-01T00:00:00Z' }, candidateRuns: [[REQUIRED[0], 'success']] });
   assert.deepEqual((await withFake(stale)).judge, [5]);
   assert.match(stale.state.issues[0].body, /始まらない・終わらない/);
+});
+
+test('候補: PR の判定が一時的なエラーなら候補を消さず、早送りの競合では同じ実行で作り直さない', async () => {
+  const flaky = fakeGitHub({ filesError: true, candidate: { base: 'm1' }, candidateRuns: [[REQUIRED[0], 'failure']] });
+  const exit = process.exitCode;
+  const result = await withFake(flaky);
+  process.exitCode = exit;
+  assert.equal(flaky.state.refs['automerge/5'], flaky.sha('c1'), '失敗の記録を残す');
+  assert.deepEqual(result.judge, [5]);
+  assert.match(flaky.state.issues[0].body, /判定できなかった/);
+
+  const race = fakeGitHub({ race: true, candidate: { base: 'm1' }, candidateRuns: REQUIRED.map(p => [p, 'success']) });
+  assert.equal((await withFake(race)).merged, null);
+  assert.ok(!race.state.refs['automerge/5'], '古い候補は消す');
+  assert.ok(!race.state.calls.some(c => c.url.endsWith('/merges') || c.url.endsWith('/dispatches')), '古い main で作り直して検査を無駄に起動しない');
 });

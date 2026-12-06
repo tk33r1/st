@@ -33,7 +33,7 @@ Dependency graph・Dependabot alerts・Dependabot security updatesも有効に�
 既知の脆弱性の修正PRが作られる。通知先・メール配信はGitHubのWatch/Notifications設定に従う。
 GitHub の通知メールは英語だけなので、日本語の知らせだけを受けるよう、本人は次のように設定している（2026-12-06）。
 リポジトリの Watch は Custom の Issues だけ（Dependabot の PR のメールは来ない）、Settings → Notifications の Dependabot alerts のメールは切る。
-届くのは日本語の Issue 2件（「依存関係の更新・脆弱性の確認」と「依存の更新: 判断が要るもの」）の更新だけになる。
+届くのは日本語の Issue 3件（「依存関係の更新・脆弱性の確認」「依存の更新: 判断が要るもの」「自動チェックの状態」）の更新だけになる。
 Dependabot の警告のメールを切っても、警告は次のように日本語の Issue に出る（どれも最大1日遅れる）。
 - npm 4か所・同梱ライブラリ・固定 Python 依存・Node.js は、dependency-watch が OSV へ照合して Issue「依存関係の更新・脆弱性の確認」に出す。
 - それ以外（GitHub Actions・Android Gradle など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み、同じ Issue に足す（2026-12-06）。
@@ -61,7 +61,7 @@ Workerの自動デプロイは行わない。
 2. 変わったのが `workers/`・`.github/scripts/` の `package.json`・`package-lock.json` だけ。
    `game/reverse-recaptcha/`・`magi-app/` は開発用の依存でも対象外（2026-12-06 のレビューで変更）。Vite の modulepreload のポリフィルや Tailwind の preflight はサイトに出すファイルに入り、Capacitor・Readability は APK に入るため。
 3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（`devOptional` は本番側にも入りうるので対象外）。
-4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。
+4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。版が下がる・プレリリース・複合の範囲（`||` やスペース区切り）・`^` や `~` の付け外しは対象外。
 5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須で、skipped を合格にしない。
 6. **いまの main に PR を合わせた候補のコミットでも、同じ2つの検査が成功**。PR の検査は PR を作ったときの古い main に対する結果なので、それだけでは入れない。
 
@@ -121,7 +121,7 @@ Node.jsのチェックは公式メタデータのsecurity印を使い、各CVE�
 ## ローカル確認
 
 ```sh
-node --test .github/scripts/dependency-watch.test.mjs .github/scripts/dependency-automerge.test.mjs
+node --test .github/scripts/dependency-watch.test.mjs .github/scripts/dependency-automerge.test.mjs .github/scripts/automation-watch.test.mjs
 node .github/scripts/dependency-watch.mjs
 ```
 

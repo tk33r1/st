@@ -87,8 +87,10 @@ test('Dependabot の警告: 日次照合の対象外だけを、修正版の有�
   const alert = (number, ecosystem, extra = {}) => ({ number, state: 'open', html_url: `https://github.com/x/security/dependabot/${number}`,
     dependency: { package: { ecosystem, name: `pkg${number}` }, manifest_path: 'magi-app/android/app/build.gradle', relationship: 'transitive' },
     security_advisory: { ghsa_id: `GHSA-${number}`, severity: 'high' }, security_vulnerability: { first_patched_version: null }, ...extra });
-  const found = alertFindings([alert(1, 'maven'), alert(2, 'npm'), alert(3, 'pip'), alert(4, 'actions', { security_vulnerability: { first_patched_version: { identifier: '2.0.1' } } }), alert(5, 'maven', { state: 'fixed' })]);
-  assert.equal(found.length, 2, 'npm・pip は OSV 照合と重なるので除く');
+  const at = (a, manifest_path) => ({ ...a, dependency: { ...a.dependency, manifest_path } });
+  const found = alertFindings([alert(1, 'maven'), at(alert(2, 'npm'), 'workers/package-lock.json'), at(alert(3, 'pip'), '.github/scripts/search-reading-requirements.txt'), alert(4, 'actions', { security_vulnerability: { first_patched_version: { identifier: '2.0.1' } } }), alert(5, 'maven', { state: 'fixed' })]);
+  assert.equal(found.length, 2, 'OSV で照合しているファイルの警告は除く');
+  assert.equal(alertFindings([at(alert(6, 'npm'), 'tools/new/package-lock.json')]).length, 1, 'OSV の照合に無い場所の npm は拾う');
   assert.match(found[0], /#1: maven の pkg1（magi-app\/android\/app\/build\.gradle、間接依存）— 重大度 high、修正版なし/);
   assert.match(found[1], /#4: actions .*修正版 2\.0\.1/);
   assert.equal(await fetchAlerts({ token: '', repo: 'x/y' }), null, 'トークンが無ければ読まない');
@@ -96,6 +98,8 @@ test('Dependabot の警告: 日次照合の対象外だけを、修正版の有�
   const fetcher = async url => { const p = pages[url.includes('/b') ? 'b' : 'a']; return { ok: true, json: async () => p.list, headers: { get: () => p.link } }; };
   assert.equal((await fetchAlerts({ token: 't', repo: 'x/y', fetcher })).length, 2, '次のページも読む');
   await assert.rejects(fetchAlerts({ token: 't', repo: 'x/y', fetcher: async () => ({ ok: false, status: 403 }) }), /HTTP 403/);
+  const evil = async () => ({ ok: true, json: async () => [], headers: { get: () => '<https://evil.example/next>; rel="next"' } });
+  await assert.rejects(fetchAlerts({ token: 't', repo: 'x/y', fetcher: evil }), /GitHub の API ではありません/, 'token を別の送り先へ送らない');
 });
 
 const publish = createRequire(import.meta.url)('./publish-dependency-watch.cjs');

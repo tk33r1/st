@@ -44,9 +44,11 @@ export function intervalHours(cron) {
   return null;
 }
 
-// 人が読む頻度（日本時間）。
+// 人が読む頻度（日本時間）。読めない書き方と、日本時間で月をまたぐ日付（UTC の28日以降の15時以降）は cron のまま出す。
 export function scheduleLabel(cron) {
+  if (intervalHours(cron) === null) return `cron ${cron}（UTC）`;
   const [min, hour, dom, , dow] = cron.split(/\s+/);
+  if (/^\d+$/.test(dom) && Number(dom) >= 28 && Number(hour) + 9 >= 24) return `cron ${cron}（UTC）`;
   if (hour === '*') return `毎時 ${min.padStart(2, '0')}分`;
   const h = (Number(hour) + 9) % 24, nextDay = Number(hour) + 9 >= 24;
   const time = `${String(h).padStart(2, '0')}:${min.padStart(2, '0')}`;
@@ -134,12 +136,16 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
   }
   const body = issueBody(rows, now);
   if (dryRun) { log(body); return { rows }; }
-  // bot の Issue は増え続けるので、全ページを見て探す（1ページだけだと、いずれ見つからずに毎日新しく作ってしまう）。
+  // ふだんは開いている Issue から探し、無ければ閉じたものも含めて全ページ探す
+  // （1ページだけだと、bot の Issue が増えたときに見つからず、毎日新しく作ってしまう）。
   let issue = null;
-  for (let page = 1; page <= 50 && !issue; page++) {
-    const list = await api(token, repo, 'GET', `issues?state=all&per_page=100&page=${page}&creator=github-actions%5Bbot%5D`);
-    issue = list.find(i => !i.pull_request && i.body?.includes(MARKER)) ?? null;
-    if (list.length < 100) break;
+  for (const state of ['open', 'all']) {
+    for (let page = 1; page <= 50 && !issue; page++) {
+      const list = await api(token, repo, 'GET', `issues?state=${state}&per_page=100&page=${page}&creator=github-actions%5Bbot%5D`);
+      issue = list.find(i => !i.pull_request && i.body?.includes(MARKER)) ?? null;
+      if (list.length < 100) break;
+    }
+    if (issue) break;
   }
   if (!issue) {
     const created = await api(token, repo, 'POST', 'issues', { title: TITLE, body });

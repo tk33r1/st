@@ -40,4 +40,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
-        run: node .github/scripts/dependency-automerge.mjs $DRY_RUN
+        run: node .github/scripts/dependency-automerge.mjs ${DRY_RUN:+"$DRY_RUN"}

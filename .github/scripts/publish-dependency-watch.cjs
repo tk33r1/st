@@ -9,7 +9,8 @@ module.exports = async ({ github, context, core }) => {
     ? JSON.parse(fs.readFileSync(process.env.DEPENDENCY_REPORT, 'utf8'))
     : { findings: [], checked: [], errors: ['監視レポートがありません。Actionsのログを確認してください。'] };
   const title = '依存関係の更新・脆弱性の確認';
-  const digest = createHash('sha256').update(JSON.stringify(report)).digest('hex');
+  // 指紋は指摘と検査エラーだけで作る（照合した件数などが変わっただけでは通知しない）。
+  const digest = createHash('sha256').update(JSON.stringify({ findings: report.findings, errors: report.errors })).digest('hex');
   const fingerprint = `<!-- fingerprint:${digest} -->`;
   const issues = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
   const issue = issues.find(i => !i.pull_request && i.user?.login === 'github-actions[bot]' && i.body?.includes(marker));

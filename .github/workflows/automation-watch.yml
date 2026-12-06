@@ -19,8 +19,25 @@ concurrency:
   group: automation-watch-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 
+# PR では読み取りだけの試験を流し、Issue を書く権限のあるジョブは動かさない（dependency-watch.yml と同じ分け方）。
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      # 定期実行の workflow を足したのに説明（DESCRIPTIONS）を書き忘れたら、ここで止まる。
+      - name: Test
+        run: node --test .github/scripts/automation-watch.test.mjs
+
   watch:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -34,11 +51,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      # 定期実行の workflow を足したのに説明（DESCRIPTIONS）を書き忘れたら、ここで止まる。
-      - name: Test
-        run: node --test .github/scripts/automation-watch.test.mjs
       - name: Update the status issue
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/automation-watch.mjs

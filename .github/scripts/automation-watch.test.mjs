@@ -15,6 +15,9 @@ test('cron の間隔と、日本時間の頻度の表記', () => {
   assert.equal(scheduleLabel('0 18 * * 0'), '毎週月曜 03:00');
   assert.equal(scheduleLabel('30 18 1 * *'), '毎月2日 03:30');
   assert.equal(scheduleLabel('23 * * * *'), '毎時 23分');
+  assert.equal(scheduleLabel('0 20 31 * *'), 'cron 0 20 31 * *（UTC）', '日本時間で「毎月32日」にしない');
+  assert.equal(scheduleLabel('0 20 27 * *'), '毎月28日 05:00');
+  assert.equal(scheduleLabel('*/5 * * * *'), 'cron */5 * * * *（UTC）', '読めない書き方は cron のまま');
 });
 
 test('定期実行の workflow には、すべて日本語の説明がある', () => {

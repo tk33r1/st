@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const NPM_DIRS = ['workers', 'magi-app', 'game/reverse-recaptcha', '.github/scripts'];
+const PYTHON_REQUIREMENTS = '.github/scripts/search-reading-requirements.txt';
 const RELEASES = 'https://nodejs.org/dist/index.json';
 const SCHEDULE = 'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json';
 const OSV = 'https://api.osv.dev/v1/';
@@ -73,7 +74,7 @@ export function inventory(root = ROOT) {
   const readabilityFile = 'magi-app/www/vendor/SOURCES.json';
   const readability = readJSON(path.join(root, readabilityFile));
   add('npm', readability.name, readability.version, readabilityFile);
-  const requirementsFile = '.github/scripts/search-reading-requirements.txt';
+  const requirementsFile = PYTHON_REQUIREMENTS;
   const requirements = fs.readFileSync(path.join(root, requirementsFile), 'utf8');
   let count = 0;
   for (const line of requirements.split(/\r?\n/)) {
@@ -134,10 +135,10 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
 
 // GitHub の Dependabot の警告。日次の OSV 照合の対象外（GitHub Actions・Android Gradle など）は、
 // 修正版が無い・Dependabot が上げられないと PR にならず気づけないので、警告の一覧から拾う。
-// npm・pip は上の OSV 照合と同じものを見ているので、重ねて書かない。
-const ALERT_COVERED = new Set(['npm', 'pip']);
+// OSV で照合しているファイル（npm 4か所と固定 Python 依存）の警告は重ねて書かない。ほかの場所に依存のファイルが増えたら、警告から拾う。
+export const OSV_MANIFESTS = new Set([...NPM_DIRS.flatMap(d => [`${d}/package.json`, `${d}/package-lock.json`]), PYTHON_REQUIREMENTS]);
 export function alertFindings(alerts) {
-  return alerts.filter(a => a.state === 'open' && !ALERT_COVERED.has(a.dependency?.package?.ecosystem)).map(a => {
+  return alerts.filter(a => a.state === 'open' && !OSV_MANIFESTS.has(a.dependency?.manifest_path)).map(a => {
     const pkg = a.dependency.package;
     const fixed = a.security_vulnerability?.first_patched_version?.identifier;
     const kind = a.dependency.relationship === 'transitive' ? '間接依存' : a.dependency.relationship === 'direct' ? '直接依存' : '依存';
@@ -161,6 +162,8 @@ export async function fetchAlerts({ token = process.env.DEPENDABOT_ALERTS_TOKEN,
     if (!Array.isArray(list)) throw new Error('応答が不正です');
     alerts.push(...list);
     url = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1] ?? null;
+    // 次のページにも token を付けて送るので、GitHub の API 以外へは送らない。
+    if (url && new URL(url).origin !== 'https://api.github.com') throw new Error('次のページの送り先が GitHub の API ではありません');
   }
   return alerts;
 }
