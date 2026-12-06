@@ -63,7 +63,8 @@ const jst = iso => new Date(iso).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo
 
 // 1本の workflow の状態。runs は定期実行（新しい順）、manual は main での手動実行（新しい順）、state は workflow の状態（active / disabled_*）。
 // 定期実行が失敗しても、その後の手動実行が成功していれば直ったとみなす（週1・月1のものが次の定期実行まで ✗ のまま残らないように）。
-export function judge({ file, name, cronList, state, runs, manual = [], createdAt = null, now = Date.now() }) {
+// outside: dependency-watch が外からこの workflow 自身を見るときに true（自分の行も判定する）。
+export function judge({ file, name, cronList, state, runs, manual = [], createdAt = null, now = Date.now(), outside = false }) {
   const hours = Math.min(...cronList.map(intervalHours).map(h => h ?? Infinity));
   const latest = runs[0] ?? null;
   const limit = Math.max(hours * 2 + SLACK_HOURS, MIN_LIMIT_HOURS) * 3600_000;
@@ -79,7 +80,7 @@ export function judge({ file, name, cronList, state, runs, manual = [], createdA
     && !manual.some(r => r.status === 'completed' && r.conclusion === 'success' && Date.parse(r.created_at) > Date.parse(done.created_at))) {
     row.problem = { kind: 'failed', text: `最新の実行が${done.conclusion === 'cancelled' ? '取り消された' : '失敗した'}（${jst(done.created_at)}）`, todo: 'ログを開いて原因を見て直す。' };
   }
-  if (file === SELF) row.problem = null; // 自分が止まったことは自分では書けない
+  if (file === SELF && !outside) row.problem = null; // 自分が止まったことは自分では書けない（dependency-watch が見る）
   return row;
 }
 

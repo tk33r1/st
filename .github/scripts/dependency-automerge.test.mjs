@@ -34,7 +34,7 @@ test('版の上がり方: 下げる・プレリリース・複合の範囲・書
   assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, ['a/package-lock.json: x が 7.2.0 → 7.1.0（版が下がる）']).why, ['自動では入れない版の変わり方（下げる・プレリリース・範囲の書き方の変更）']);
 });
 
-test('lockfile: 開発用の項目の minor は通し、本番の依存・メジャー・先頭の変更は止める', () => {
+test('lockfile: 開発用の項目の minor は通し、本番の依存・直接の依存のメジャー・先頭の変更は止める', () => {
   const base = lock({ 'node_modules/vite': { version: '7.1.0', dev: true }, 'node_modules/esbuild': { version: '0.25.1', dev: true }, 'node_modules/react': { version: '19.3.1' } });
   const ok = lock({ 'node_modules/vite': { version: '7.2.0', dev: true }, 'node_modules/esbuild': { version: '0.25.4', dev: true }, 'node_modules/new-dev': { version: '1.0.0', dev: true }, 'node_modules/react': { version: '19.3.1' } }, { devDependencies: { vite: '^7.2.0' }, dependencies: { react: '^19.3.1' } });
   assert.deepEqual(checkLockfile('a/package-lock.json', base, ok), []);
@@ -48,8 +48,11 @@ test('lockfile: 開発用の項目の minor は通し、本番の依存・メジ
   optional.packages['node_modules/new-dev'] = { version: '1.0.0', devOptional: true };
   assert.match(checkLockfile('a/package-lock.json', base, optional).join(), /new-dev は本番の依存/, 'devOptional は本番側にも入りうる');
   const major = structuredClone(ok);
-  major.packages['node_modules/esbuild'].version = '0.26.0';
-  assert.match(checkLockfile('a/package-lock.json', base, major).join(), /esbuild.*メジャー/);
+  major.packages['node_modules/vite'].version = '8.0.0';
+  assert.match(checkLockfile('a/package-lock.json', base, major).join(), /vite.*メジャー/);
+  const indirect = structuredClone(ok);
+  indirect.packages['node_modules/esbuild'].version = '0.26.0';
+  assert.deepEqual(checkLockfile('a/package-lock.json', base, indirect), [], '間接の依存の 0.x の minor は版の形では止めない');
   const rootProd = structuredClone(ok);
   rootProd.packages[''].dependencies.react = '^19.4.0';
   assert.match(checkLockfile('a/package-lock.json', base, rootProd).join(), /本番の依存の指定/);
@@ -125,8 +128,9 @@ test('Issue: 題名を日本語にし、理由とすることを定型文で書�
 });
 
 test('lockfile: 本番の依存のメジャーは両方の理由を出す', () => {
-  const base = lock({ 'node_modules/@capacitor/core': { version: '8.5.3' } });
-  const head = lock({ 'node_modules/@capacitor/core': { version: '9.0.0' } });
+  const root = { dependencies: { '@capacitor/core': '^8.5.3' } };
+  const base = lock({ 'node_modules/@capacitor/core': { version: '8.5.3' } }, root);
+  const head = lock({ 'node_modules/@capacitor/core': { version: '9.0.0' } }, root);
   const reasons = checkLockfile('magi-app/package-lock.json', base, head);
   assert.equal(reasons.length, 2);
   assert.match(reasons.join(), /本番の依存.*メジャー/s);
@@ -315,9 +319,22 @@ test('取る場所: 取得元が無い・別名の tarball・新しく入るプ�
   assert.deepEqual(checkLockfile('workers/package-lock.json', base, bundled), [], '同梱（inBundle）は取得元を持たない');
   const pre = structuredClone(head);
   pre.packages['node_modules/fresh'] = { version: '1.0.0-alpha.1', dev: true, resolved: 'https://registry.npmjs.org/fresh/-/fresh-1.0.0-alpha.1.tgz', integrity: 'sha512-x' };
-  assert.match(checkLockfile('workers/package-lock.json', base, pre).join(), /新しく入る fresh 1\.0\.0-alpha\.1（.*プレリリース/);
+  assert.deepEqual(checkLockfile('workers/package-lock.json', base, pre), [], '間接の依存で新しく入るプレリリースは、取得元・公開7日・検査で守る');
+  pre.packages[''] = { ...pre.packages[''], devDependencies: { ...pre.packages[''].devDependencies, fresh: '1.0.0-alpha.1' } };
+  assert.match(checkLockfile('workers/package-lock.json', base, pre).join(), /新しく入る fresh 1\.0\.0-alpha\.1（.*プレリリース/, '直接の依存なら止める');
   const alias = structuredClone(head);
   alias.packages['node_modules/foo'] = { name: 'bar', version: '1.0.0', dev: true, resolved: 'https://registry.npmjs.org/bar/-/bar-1.0.0.tgz', integrity: 'sha512-x' };
   assert.deepEqual(checkLockfile('workers/package-lock.json', base, alias), [], '別名は本当の名前の tarball なら通す');
   assert.deepEqual(changedPackages({ 'workers/package-lock.json': { base, head: alias } }).map(p => p.name), ['ws', 'bar'], '公開日は本当の名前で調べる');
+});
+
+test('wrangler: 直接の依存の minor と、間接の -beta・0.x の更新・新しく入るプレリリースは通す（本番の PR #76）', () => {
+  const root = v => ({ devDependencies: { wrangler: `^${v}` } });
+  const base = lock({ 'node_modules/wrangler': { version: '4.156.0', dev: true }, 'node_modules/miniflare': { version: '5.20261023.3-beta', dev: true }, 'node_modules/unenv': { version: '0.4.1', dev: true } }, root('4.156.0'));
+  const head = lock({ 'node_modules/wrangler': { version: '4.169.1', dev: true }, 'node_modules/miniflare': { version: '5.20261127.1-beta', dev: true }, 'node_modules/unenv': { version: '0.5.0', dev: true }, 'node_modules/web-streams-polyfill': { version: '4.0.0-beta.3', dev: true } }, root('4.169.1'));
+  assert.deepEqual(checkLockfile('workers/package-lock.json', base, head), []);
+  assert.deepEqual(changedPackages({ 'workers/package-lock.json': { base, head } }).map(p => p.name).sort(), ['miniflare', 'unenv', 'wrangler', 'web-streams-polyfill'].sort(), '間接の依存も公開7日を調べる');
+  const majorWrangler = structuredClone(head);
+  majorWrangler.packages['node_modules/wrangler'].version = '5.0.0';
+  assert.match(checkLockfile('workers/package-lock.json', base, majorWrangler).join(), /wrangler.*メジャー/);
 });

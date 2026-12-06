@@ -40,7 +40,7 @@ Dependabot の警告のメールを切っても、警告は次のように日本
   修正版が無い・Dependabot が上げられないため PR にならない警告も、ここで拾う。npm・pip の警告は OSV の照合と重なるので足さない。
   Actions の GITHUB_TOKEN では警告を読めない（`security-events: read` を付けても 403 になることを 2026-12-06 に確かめた）。
   そのため、リポジトリ Secret `DEPENDABOT_ALERTS_TOKEN`（有効期限なし）で読む。Actions の毎日の照合では、Secret が無い・読めないときは検査エラーとして Issue に出し、Actions も失敗させる（黙って監視が外れないように。手元で動かすときは token が無ければ読まない）。
-- 見張りの見張り（`automation-watch.yml`）は自分が止まったことを書けないので、dependency-watch が毎日その定期実行を見て、2日と3時間より古い・失敗・無効なら同じ Issue に出す（相互の見張り）。両方が同時に止まったときは、どの Issue も更新されない。GitHub の Settings → Notifications → Actions で「失敗した workflow だけ」のメール（英語）を残しておけば、それも拾える。
+- 見張りの見張り（`automation-watch.yml`）は自分が止まったことを書けないので、dependency-watch が毎日その定期実行を見て、2日と3時間より古い・失敗・無効なら同じ Issue に出す（相互の見張り）。判定は automation-watch 自身の `judge` を使い、作ったばかりで最初の定期実行が来ていないものと、失敗の後に main での手動実行が成功したものは問題にしない。両方が同時に止まったときは、どの Issue も更新されない。GitHub の Settings → Notifications → Actions で「失敗した workflow だけ」のメール（英語）を残しておけば、それも拾える。
 
 `DEPENDABOT_ALERTS_TOKEN` の作り方（本人が行う。期限が切れたら作り直す）:
 
@@ -61,7 +61,8 @@ Workerの自動デプロイは行わない。
 2. 変わったのが `workers/`・`.github/scripts/` の `package.json`・`package-lock.json` だけ。
    `game/reverse-recaptcha/`・`magi-app/` は開発用の依存でも対象外（2026-12-06 のレビューで変更）。Vite の modulepreload のポリフィルや Tailwind の preflight はサイトに出すファイルに入り、Capacitor・Readability は APK に入るため。
 3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（`devOptional` は本番側にも入りうるので対象外）。
-4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。版が下がる・プレリリース・複合の範囲（`||` やスペース区切り）・`^` や `~` の付け外しは対象外。
+4. `package.json` で直接指定した依存（lockfile 直下の項目）の版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。版が下がる・プレリリース・複合の範囲（`||` やスペース区切り）・`^` や `~` の付け外しは対象外。
+   間接の依存は版の形では止めない（wrangler の miniflare は安定版でも毎回 `-beta` を付けて出るので、問うと workers の PR が1件も入らない。2026-12-06、PR #76 で判明）。間接の依存は 3・5〜7（開発用・公開から7日・公式の取得元とハッシュ・2つの検査）で守る。
 5. lockfile で変わった版（間接依存を含む）が、すべて公開から7日以上たっている（`RELEASE_AGE_DAYS`。公開日は deps.dev で調べ、送るのは名前と版だけ。まだ索引に無い版は新しすぎるとみなす）。取る場所（`resolved`）は npm の公式の置き場で、ハッシュ（`integrity`）があること。
    workers の wrangler は `search-boost.yml`（毎日）と Worker の公開で Cloudflare の token と一緒に動くため、乗っ取られた版（npm のワームのように patch で出る）が見つかって取り下げられるまで待つ（2026-12-06 のレビューで追加）。`dependabot.yml` の `cooldown`（7日）も同じ狙いで、版の更新 PR は公開から7日たってから作られる（脆弱性の修正 PR には効かない）。
 6. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須で、skipped を合格にしない。

@@ -85,6 +85,11 @@ export function checkLockfile(file, base, head) {
   const reasons = [];
   if (!same(without(base, 'packages'), without(head, 'packages'))) reasons.push(`${file}: lockfile の先頭の項目が変わった`);
   const bp = base?.packages ?? {}, hp = head?.packages ?? {};
+  // 版の変わり方（メジャー・0.x の minor・プレリリース・下げる）を問うのは、package.json で直接指定した依存（lockfile 直下の項目）だけ。
+  // 間接の依存は親の都合で -beta や 0.x を持つ（wrangler の miniflare は安定版でも毎回 -beta）ので、版の形では止めず、
+  // 開発用・npm の公式の取得元とハッシュ・公開から7日・PR と候補の検査で守る。
+  const DEP_FIELDS = ['devDependencies', 'dependencies', 'optionalDependencies', 'peerDependencies'];
+  const direct = new Set([bp[''], hp['']].flatMap(root => DEP_FIELDS.flatMap(f => Object.keys(root?.[f] ?? {}))).map(n => `node_modules/${n}`));
   for (const key of new Set([...Object.keys(bp), ...Object.keys(hp)])) {
     const b = bp[key], h = hp[key];
     if (same(b, h)) continue;
@@ -97,6 +102,7 @@ export function checkLockfile(file, base, head) {
     // 取得元は、そのパッケージ自身の npm の公式の tarball に限り、ハッシュも要る（別名・別の tarball・リンクは人が見る）。
     // 親の tarball に同梱される依存（inBundle）だけは取得元を持たない。
     if (h && !h.inBundle && (!String(h.resolved ?? '').startsWith(`${NPM_REGISTRY}${name}/-/`) || !/^sha512-/.test(h.integrity ?? ''))) reasons.push(`${file}: ${name} を npm の公式の置き場以外から取る、またはハッシュが無い`);
+    if (!direct.has(key)) continue;
     if (b && h && b.version !== h.version && !safeBump(b.version, h.version)) reasons.push(`${file}: ${name} が ${b.version} → ${h.version}（${bumpKind(b.version, h.version)}）`);
     if (!b && h && !spec(h.version)) reasons.push(`${file}: 新しく入る ${name} ${h.version}（${bumpKind(h.version, h.version)}）`);
   }

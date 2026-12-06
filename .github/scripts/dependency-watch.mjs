@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { judge, crons } from './automation-watch.mjs';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const NPM_DIRS = ['workers', 'magi-app', 'game/reverse-recaptcha', '.github/scripts'];
@@ -214,20 +215,24 @@ export async function fetchAlerts({ token = process.env.DEPENDABOT_ALERTS_TOKEN,
 
 // 見張りの見張り（automation-watch）は自分が止まったことを書けないので、この毎日の照合が代わりに見る。
 // 定期実行が2日と3時間より古い・失敗・無効なら指摘にする。token が無い（手元）なら見ない。
-export async function watcherFindings({ token = process.env.GH_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch, now = Date.now() } = {}) {
+export async function watcherFindings({ token = process.env.GH_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch, now = Date.now(), root = ROOT } = {}) {
   if (!token || !repo) return null;
   const get = async url => {
     const res = await fetcher(`https://api.github.com/repos/${repo}/${url}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tk.st-dependency-watch' }, signal: AbortSignal.timeout(45000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   };
-  const wf = await get('actions/workflows/automation-watch.yml');
-  const run = (await get('actions/workflows/automation-watch.yml/runs?event=schedule&per_page=5')).workflow_runs?.find(r => r.status === 'completed');
-  const link = run ? `（[実行の記録](${run.html_url})）` : '';
-  if (wf.state !== 'active') return [`見張りの見張り（automation-watch.yml）が GitHub で無効になっている（${wf.state}）`];
-  if (!run || now - Date.parse(run.created_at) > 51 * 3600_000) return [`見張りの見張り（automation-watch.yml）が2日以上動いていない${link}`];
-  if (run.conclusion !== 'success') return [`見張りの見張り（automation-watch.yml）の最新の定期実行が失敗した${link}`];
-  return [];
+  // 判定は automation-watch 自身の judge にそろえる（作ったばかりの猶予、遅れの余裕、失敗の後の main での手動実行による回復）。
+  const file = 'automation-watch.yml';
+  const wf = await get(`actions/workflows/${file}`);
+  const runs = (await get(`actions/workflows/${file}/runs?event=schedule&per_page=5`)).workflow_runs ?? [];
+  const manual = (await get(`actions/workflows/${file}/runs?event=workflow_dispatch&branch=main&per_page=5`)).workflow_runs ?? [];
+  const cronList = crons(fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'));
+  if (!cronList.length) throw new Error(`${file} に cron が見つからない`);
+  const row = judge({ file, name: wf.name, cronList, state: wf.state, runs, manual, createdAt: wf.created_at, now, outside: true });
+  if (!row.problem) return [];
+  const url = row.done?.html_url ?? row.latest?.html_url;
+  return [`見張りの見張り（${file}）: ${row.problem.text}${url ? `（[実行の記録](${url})）` : ''}`];
 }
 
 export async function scan({ root = ROOT, request = requestJSON, alerts = fetchAlerts, watcher = watcherFindings } = {}) {

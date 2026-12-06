@@ -158,12 +158,21 @@ test('Android: build.gradle の直接の依存と、Capacitor が variables.grad
 
 test('見張りの見張り: 止まっている・失敗・無効を指摘し、手元（token なし）では見ない', async () => {
   const now = Date.parse('2026-12-10T00:00:00Z');
-  const fake = (state, runs) => async url => ({ ok: true, json: async () => (url.endsWith('automation-watch.yml') ? { state } : { workflow_runs: runs }) });
-  const run = (hoursAgo, conclusion = 'success') => ({ status: 'completed', conclusion, created_at: new Date(now - hoursAgo * 3600_000).toISOString(), html_url: 'u' });
-  const check = (state, runs) => watcherFindings({ token: 't', repo: 'x/y', fetcher: fake(state, runs), now });
+  const ago = hours => new Date(now - hours * 3600_000).toISOString();
+  const fake = (state, runs, manual = [], createdHoursAgo = 24 * 30) => async url => ({ ok: true, json: async () => (
+    url.endsWith('automation-watch.yml') ? { state, name: 'Automation Watch', created_at: ago(createdHoursAgo) }
+      : { workflow_runs: url.includes('workflow_dispatch') ? manual : runs }) });
+  const run = (hoursAgo, conclusion = 'success') => ({ status: 'completed', conclusion, created_at: ago(hoursAgo), html_url: 'u' });
+  const check = (state, runs, manual, created) => watcherFindings({ token: 't', repo: 'x/y', fetcher: fake(state, runs, manual, created), now });
   assert.deepEqual(await check('active', [run(20)]), []);
-  assert.match((await check('active', [run(60)])).join(), /2日以上動いていない/);
+  assert.match((await check('active', [run(60)])).join(), /予定どおり動いていない/);
+  assert.match((await check('active', [])).join(), /一度も定期実行されていない/);
+  // 作ったばかりで、最初の定期実行の時間がまだ来ていないものは問題にしない（本番の Issue #75 の誤検知）
+  assert.deepEqual(await check('active', [], [], 5), []);
   assert.match((await check('active', [run(20, 'failure')])).join(), /失敗した/);
+  // 失敗の後に main での手動実行が成功していれば直ったとみなす
+  assert.deepEqual(await check('active', [run(20, 'failure')], [run(10)]), []);
+  assert.match((await check('active', [run(20, 'failure')], [run(22)])).join(), /失敗した/);
   assert.match((await check('disabled_inactivity', [run(20)])).join(), /無効/);
   assert.equal(await watcherFindings({ token: '', repo: 'x/y' }), null);
 });
