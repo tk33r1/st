@@ -133,8 +133,13 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
   }
   const body = issueBody(rows, now);
   if (dryRun) { log(body); return { rows }; }
-  const issues = await api(token, repo, 'GET', 'issues?state=all&per_page=100&creator=github-actions%5Bbot%5D');
-  const issue = issues.find(i => !i.pull_request && i.body?.includes(MARKER));
+  // bot の Issue は増え続けるので、全ページを見て探す（1ページだけだと、いずれ見つからずに毎日新しく作ってしまう）。
+  let issue = null;
+  for (let page = 1; page <= 50 && !issue; page++) {
+    const list = await api(token, repo, 'GET', `issues?state=all&per_page=100&page=${page}&creator=github-actions%5Bbot%5D`);
+    issue = list.find(i => !i.pull_request && i.body?.includes(MARKER)) ?? null;
+    if (list.length < 100) break;
+  }
   if (!issue) {
     const created = await api(token, repo, 'POST', 'issues', { title: TITLE, body });
     log(`Issue #${created.number} を作った`);

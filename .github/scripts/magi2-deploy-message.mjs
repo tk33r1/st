@@ -38,8 +38,10 @@ export function assertBundleInputs(metadata,root=repo) {
 
 function main(args) {
   const i=args.indexOf('--root');
+  const usage='Usage: magi2-deploy-message.mjs [--root <dir>]';
+  if(i>=0&&(i+1>=args.length||args[i+1].startsWith('--')))throw new Error(usage);
   // 旧名の --deployment-message は受け付けて無視する（手元の手順書の書き方を壊さない）。
-  if(args.some((a,j)=>a!=='--deployment-message'&&a!=='--root'&&j!==i+1))throw new Error('Usage: magi2-deploy-message.mjs [--root <dir>]');
+  if(args.some((a,j)=>a!=='--deployment-message'&&a!=='--root'&&!(i>=0&&j===i+1)))throw new Error(usage);
   console.log(deploymentMessage(resolve(i>=0?args[i+1]:repo)));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){try{main(process.argv.slice(2));}catch(error){console.error(error.message);process.exitCode=1;}}

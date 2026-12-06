@@ -96,3 +96,22 @@ test('lockfile: 本番の依存のメジャーは両方の理由を出す', () =
   assert.equal(reasons.length, 2);
   assert.match(reasons.join(), /本番の依存.*メジャー/s);
 });
+
+test('レビューの指摘: 0.0.x・手で上げる依存・必須の検査の skipped・依存の増減の分類', () => {
+  assert.ok(!safeBump('0.0.3', '0.0.4'), '0.0.x の patch は壊してよい範囲');
+  assert.ok(safeBump('0.0.3', '0.0.3'));
+  const base = lock({ 'node_modules/@mozilla/readability': { version: '0.6.0', dev: true }, 'node_modules/@capacitor/cli': { version: '8.5.3', dev: true } });
+  const head = lock({ 'node_modules/@mozilla/readability': { version: '0.6.1', dev: true }, 'node_modules/@capacitor/cli': { version: '8.6.0', dev: true } });
+  const held = checkLockfile('magi-app/package-lock.json', base, head);
+  assert.equal(held.length, 2);
+  assert.ok(held.every(r => /手で上げる/.test(r)));
+  const gate = '.github/workflows/magi-chat-validation.yml', check = '.github/workflows/dependency-update-check.yml';
+  const r = (path, conclusion) => ({ path, event: 'pull_request', status: 'completed', conclusion, run_number: 1, run_attempt: 1 });
+  assert.equal(checksState([r(gate, 'skipped'), r(check, 'success')]), 'failure', '必須の検査が流れていない');
+  assert.equal(checksState([r(gate, 'success'), r(check, 'success'), r('.github/workflows/other.yml', 'skipped')]), 'success');
+  const pr = { number: 1, html_url: 'u', title: 't' };
+  assert.deepEqual(summarize(pr, ['workers/package.json: 開発用の依存 x が増減した']).why, ['開発用の依存が増えた・減った']);
+  assert.deepEqual(summarize(pr, ['workers/package.json が増減した']).why, ['npm 以外のファイルの変更']);
+  assert.deepEqual(summarize(pr, ['magi-app/package-lock.json: @capacitor/cli は手で上げる（Capacitor は本体（アプリに入る）と同じ版にそろえる）']).why, ['手で上げると決めている依存']);
+  assert.deepEqual(summarize(pr, ['main が先に進み、最新の main で検査し直せていない']).why, ['最新の main で検査し直せていない']);
+});

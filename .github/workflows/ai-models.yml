@@ -35,3 +35,7 @@ jobs:
 
     - name: Check game AI limits without paid requests
       run: node --test .github/scripts/test-game-ai-limits.mjs .github/scripts/test-auxiliary-ai.mjs
+
+    # magi2 の公開（deploy-worker-core.yml・手動の wrangler deploy --message）が使う部品。Worker の取り込み一覧の照合も含む。
+    - name: Check magi2 deploy helpers
+      run: node --test .github/scripts/test-magi2-deploy-*.mjs

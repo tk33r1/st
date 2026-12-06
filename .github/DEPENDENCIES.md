@@ -44,8 +44,9 @@ Workerの自動デプロイは行わない。
 1. Dependabot が作った PR で、コミットもすべて Dependabot のもの。
 2. 変わったのが npm の4か所の `package.json`・`package-lock.json` だけ。
 3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（サイト・APK に入らない。`devOptional` は本番側にも入りうるので対象外）。
-4. 版の上がり方が patch か minor（0.x は minor もメジャー扱い）。
-5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須。ブランチへの push の実行は見ない。
+4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。
+   出荷物に写して版を固定している `@mozilla/readability` と、本体と版をそろえる `@capacitor/*` は開発用でも対象外（`HOLD`）。
+5. PR が最新の main を含み（遅れていれば `@dependabot rebase` を頼んで待つ。3日進まなければ Issue に出す）、PR の検査（pull_request の実行）がすべて成功。必須の検査は skipped を合格にしない。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須。ブランチへの push の実行は見ない。
 
 1回の実行でマージするのは1件だけで、マージした SHA の MAGI Chat Gate を起動する（GITHUB_TOKEN のマージは push の workflow を起こさず、Pages はその成功を待つため）。
 サイト・APK に入る依存、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。

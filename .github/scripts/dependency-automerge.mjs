@@ -21,12 +21,21 @@ const DEPENDABOT = 'dependabot[bot]';
 
 const parts = v => (/(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? '')) ?? []).slice(1).map(Number);
 
-// メジャーが同じで、0.x なら minor も同じ（semver の「壊してよい」範囲を越えない）。
+// メジャーが同じで、0.x なら minor も、0.0.x なら patch も同じ（semver の「壊してよい」範囲を越えない）。
 export function safeBump(from, to) {
   const a = parts(from), b = parts(to);
   if (a.length !== 3 || b.length !== 3) return false;
-  return a[0] === b[0] && (a[0] > 0 || a[1] === b[1]);
+  if (a[0] !== b[0]) return false;
+  if (a[0] > 0) return true;
+  return a[1] === b[1] && (a[1] > 0 || a[2] === b[2]);
 }
+
+// 開発用でも、出荷物に写して版を固定しているもの・本番の依存と版をそろえるものは自動で上げない。
+export const HOLD = [
+  [/^@mozilla\/readability$/, 'magi-app の www/vendor に写して版を固定している（vendor-readability.cjs）'],
+  [/^@capacitor\//, 'Capacitor は本体（アプリに入る）と同じ版にそろえる'],
+];
+const held = name => HOLD.find(([re]) => re.test(name));
 
 const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const without = (obj, key) => { const { [key]: _, ...rest } = obj ?? {}; return rest; };
@@ -37,6 +46,7 @@ export function checkPackageJson(file, base, head) {
   const b = base?.devDependencies ?? {}, h = head?.devDependencies ?? {};
   for (const name of new Set([...Object.keys(b), ...Object.keys(h)])) {
     if (b[name] === h[name]) continue;
+    if (held(name)) reasons.push(`${file}: ${name} は手で上げる（${held(name)[1]}）`);
     if (!(name in b) || !(name in h)) reasons.push(`${file}: 開発用の依存 ${name} が増減した`);
     else if (!safeBump(b[name], h[name])) reasons.push(`${file}: ${name} が ${b[name]} → ${h[name]}（メジャー）`);
   }
@@ -56,6 +66,7 @@ export function checkLockfile(file, base, head) {
     }
     const name = key.split('node_modules/').at(-1);
     if ((b && b.dev !== true) || (h && h.dev !== true)) reasons.push(`${file}: ${name} は本番の依存（サイトか APK に入る）`);
+    else if (held(name)) reasons.push(`${file}: ${name} は手で上げる（${held(name)[1]}）`);
     if (b && h && b.version !== h.version && !safeBump(b.version, h.version)) reasons.push(`${file}: ${name} が ${b.version} → ${h.version}（メジャー）`);
   }
   return reasons;
@@ -89,7 +100,9 @@ export function checksState(runs) {
   }
   if (REQUIRED_WORKFLOWS.some(p => !latest.has(p))) return 'pending';
   const list = [...latest.values()];
-  if (list.some(r => r.status === 'completed' && !['success', 'skipped', 'neutral'].includes(r.conclusion))) return 'failure';
+  // 必須の検査は success だけを合格にする（skipped・neutral は「流れていない」ので合格と扱わない）。
+  const passed = r => r.conclusion === 'success' || (!REQUIRED_WORKFLOWS.includes(r.path) && ['skipped', 'neutral'].includes(r.conclusion));
+  if (list.some(r => r.status === 'completed' && !passed(r))) return 'failure';
   if (list.some(r => r.status !== 'completed')) return 'pending';
   return 'success';
 }
@@ -128,7 +141,11 @@ const CATEGORIES = [
   ['python', r => /requirements[^/]*\.txt/.test(r), 'Python の依存（サイトの読みの生成に使う）', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
   ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトか APK に入る依存', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
   ['major', r => /メジャー/.test(r), 'メジャー更新（互換性が崩れうる）', '変更点（破壊的変更）を確かめる。急がない。'],
-  ['file', r => /依存のファイルではない|増減/.test(r), 'npm 以外のファイルの変更', '中身を確かめてから手でマージする。'],
+  ['hold', r => /は手で上げる/.test(r), '手で上げると決めている依存', '理由の欄の場所もそろえて上げる（Readability は vendor-readability.cjs、Capacitor は本体と同じ版に）。'],
+  ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の依存が増えた・減った', '何のための依存かを確かめてから手でマージする。'],
+  ['file', r => /依存のファイルではない|\.json が増減した/.test(r), 'npm 以外のファイルの変更', '中身を確かめてから手でマージする。'],
+  ['behind', r => /検査し直せていない/.test(r), '最新の main で検査し直せていない', 'PR に「@dependabot rebase」とコメントする（Claude に頼んでもよい）。検査が通れば次の実行で自動マージされる。'],
+  ['error', r => /判定できなかった/.test(r), '判定できなかった（GitHub の応答のエラー）', '次の実行で直ることが多い。続くなら Claude に伝える。'],
   ['checks', r => /検査が失敗/.test(r), '自動マージの対象だが検査が失敗した', '検査のログを見る。不安定な試験なら再実行すれば、次の実行で自動マージされる。'],
 ];
 
@@ -200,6 +217,17 @@ export async function run({ token, repo, dryRun = false, log = console.log }) {
   const judge = [];
   let merged = null;
   for (const pr of pulls.sort((a, b) => a.number - b.number)) {
+    try {
+      merged = (await handle(pr)) ?? merged;
+    } catch (error) {
+      // 1件の失敗で、残りの PR の判定と Issue の更新を止めない。失敗は workflow の結果にも出す。
+      log(`#${pr.number}: 判定できなかった（${error.message}）`);
+      judge.push(summarize(pr, [`判定できなかった: ${error.message.slice(0, 200)}`]));
+      process.exitCode = 1;
+    }
+  }
+
+  async function handle(pr) {
     const sha = pr.head.sha;
     const compare = await api('GET', `{repo}/compare/${pr.base.ref}...${sha}`);
     const mergeBase = compare.merge_base_commit.sha;
@@ -216,24 +244,43 @@ export async function run({ token, repo, dryRun = false, log = console.log }) {
     if (reasons.length) {
       log(`#${pr.number}: 対象外（${reasons.join(' / ')}）`);
       judge.push(summarize(pr, reasons));
-      continue;
+      return null;
+    }
+    // 検査は head の SHA に付く。main が先に進んだ PR の検査は古い main と合わせた結果なので、
+    // Dependabot に rebase を頼み、最新の main で検査し直すまで待つ。
+    if (compare.behind_by > 0) {
+      const headDate = Date.parse(commits.at(-1)?.commit?.committer?.date ?? 0);
+      const comments = await api('GET', `{repo}/issues/${pr.number}/comments?per_page=100`);
+      const asked = comments.some(c => c.user?.login === 'github-actions[bot]' && c.body?.trim() === '@dependabot rebase' && Date.parse(c.created_at) > headDate);
+      if (!asked && !dryRun) await api('POST', `{repo}/issues/${pr.number}/comments`, { body: '@dependabot rebase' });
+      log(`#${pr.number}: main より ${compare.behind_by} コミット遅れているため、rebase を待つ`);
+      // Dependabot が bot のコメントに応じないこともあるので、3日待っても進まなければ人に知らせる。
+      if (Date.now() - headDate > 3 * 86400_000) judge.push(summarize(pr, ['main が先に進み、最新の main で検査し直せていない']));
+      return null;
     }
     const runs = (await api('GET', `{repo}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
     const state = checksState(runs);
-    if (state === 'failure') { log(`#${pr.number}: 検査が失敗`); judge.push(summarize(pr, ['PR の検査が失敗した（検査が失敗）'])); continue; }
-    if (state === 'pending') { log(`#${pr.number}: 検査が未完了のため待つ`); continue; }
-    if (dryRun) { log(`#${pr.number}: マージできる（確認だけ）`); continue; }
-    if (merged) continue; // 1回に1件。残りは次の実行で
+    if (state === 'failure') { log(`#${pr.number}: 検査が失敗`); judge.push(summarize(pr, ['PR の検査が失敗した（検査が失敗）'])); return null; }
+    if (state === 'pending') { log(`#${pr.number}: 検査が未完了のため待つ`); return null; }
+    if (dryRun) { log(`#${pr.number}: マージできる（確認だけ）`); return null; }
+    if (merged) return null; // 1回に1件。残りは次の実行で（main が進むので、上の rebase 待ちに回る）
+    let result;
     try {
-      const result = await api('PUT', `{repo}/pulls/${pr.number}/merge`, { sha, merge_method: 'squash', commit_title: `${pr.title} (#${pr.number})` });
-      merged = pr.number;
-      log(`#${pr.number}: マージした（${result.sha}）`);
-      await api('DELETE', `{repo}/git/refs/heads/${pr.head.ref}`).catch(e => log(`ブランチを消せなかった: ${e.message}`));
-      // GITHUB_TOKEN のマージは push の workflow を起こさない。Pages は同じ SHA の MAGI Chat Gate の成功を待つので起動する。
-      await api('POST', '{repo}/actions/workflows/magi-chat-validation.yml/dispatches', { ref: 'main', inputs: { sha: result.sha } });
+      result = await api('PUT', `{repo}/pulls/${pr.number}/merge`, { sha, merge_method: 'squash', commit_title: `${pr.title} (#${pr.number})` });
     } catch (error) {
       log(`#${pr.number}: マージできなかった（${error.message}）`);
+      return null;
     }
+    log(`#${pr.number}: マージした（${result.sha}）`);
+    await api('DELETE', `{repo}/git/refs/heads/${pr.head.ref}`).catch(e => log(`ブランチを消せなかった: ${e.message}`));
+    // GITHUB_TOKEN のマージは push の workflow を起こさない。Pages は同じ SHA の MAGI Chat Gate の成功を待つので起動する。
+    try {
+      await api('POST', '{repo}/actions/workflows/magi-chat-validation.yml/dispatches', { ref: 'main', inputs: { sha: result.sha } });
+    } catch (error) {
+      log(`::error::#${pr.number} はマージ済みだが、MAGI Chat Gate を起動できなかった。${result.sha} は Pages で公開されない（Actions から Gate を sha 指定で手動実行する）: ${error.message}`);
+      process.exitCode = 1;
+    }
+    return pr.number;
   }
   await publishIssue(api, judge, { dryRun, log });
   return { merged, judge: judge.map(i => i.number) };
