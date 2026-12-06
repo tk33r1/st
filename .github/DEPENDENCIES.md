@@ -31,6 +31,10 @@ GitHubの **Settings → Advanced Security**（画面によっては **Code secu
 Dependency graph・Dependabot alerts・Dependabot security updatesも有効にする。
 これらの有効化は設定ファイルだけでは保証できない。security updatesを有効にすると、週次の版更新とは別に
 既知の脆弱性の修正PRが作られる。通知先・メール配信はGitHubのWatch/Notifications設定に従う。
+GitHub の通知メールは英語だけなので、日本語の知らせだけを受けるよう、本人は次のように設定している（2026-12-06）。
+リポジトリの Watch は Custom の Issues だけ（Dependabot の PR のメールは来ない）、Settings → Notifications の Dependabot alerts のメールは切る。
+届くのは日本語の Issue 2件（「依存関係の更新・脆弱性の確認」と「依存の更新: 判断が要るもの」）の更新だけになる。
+脆弱性は dependency-watch が毎日照合するので、Dependabot の警告のメールを切っても見落とさない（最大1日遅れる）。
 Workerの自動デプロイは行わない。
 
 ## 自動マージ
@@ -44,8 +48,10 @@ Workerの自動デプロイは行わない。
 5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須。ブランチへの push の実行は見ない。
 
 1回の実行でマージするのは1件だけで、マージした SHA の MAGI Chat Gate を起動する（GITHUB_TOKEN のマージは push の workflow を起こさず、Pages はその成功を待つため）。
-対象外の PR には理由を1回だけコメントする。サイト・APK に入る依存、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。
-判定だけを見るには Actions の **Dependency Auto-merge → Run workflow** で `dry-run` を選ぶ（手元では `GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=tk33r1/st node .github/scripts/dependency-automerge.mjs --dry-run`）。
+サイト・APK に入る依存、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。
+対象外の PR と、対象なのに検査が失敗した PR は、日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる（何の更新か・理由・することを定型文で書く）。
+中身が変わったときだけ本文を直し、追加・解消をコメントして通知する。判断が要る PR が無くなったら閉じる。
+判定と Issue の本文だけを見るには Actions の **Dependency Auto-merge → Run workflow** で `dry-run` を選ぶ（手元では `GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=tk33r1/st node .github/scripts/dependency-automerge.mjs --dry-run`）。
 Dependabot の npm のまとめ方（`groups`）は開発用と本番用を分けてある。混ぜると対象外になるので、同じ PR にまとめない。
 
 ## 更新手順

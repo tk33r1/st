@@ -198,7 +198,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     `/models` APIから更新候補を検知する。スモークテストは毎週回し、候補が通ればレビュー用PRへ出し、
     失敗したらIssueで通知する。自動マージ・自動デプロイはしない。運用詳細は `.github/AI_MODELS.md`。
   - `dependency-watch.yml`（毎日09:17 JST＋手動）: Node.jsの公式更新・サポート期限、npmのlockfileと同梱ライブラリ・固定Python依存の既知の脆弱性を点検し、変化があったときだけIssueを更新する。通信・解析エラーも通知し、検査失敗にする。`.github/dependabot.yml`はnpm・GitHub Actions・pip・Android Gradleの更新PRを毎週月曜に作り、脆弱性の修正PRは随時作る。範囲・GitHub設定・更新手順は`.github/DEPENDENCIES.md`。
-  - `dependency-automerge.yml`（毎時＋手動）: Dependabot の PR のうち、開発用の npm 依存（lockfile で変わった項目がすべて `dev: true`）の patch / minor で、PR の検査（MAGI Chat Gate と `dependency-update-check.yml`）がすべて成功したものだけを squash でマージし、Gate を起動する（2026-11-05 本人承認）。1回に1件。対象外の PR には理由を1回だけコメントする。サイト・APK に入る依存、メジャー、Actions・Android・pip・同梱ライブラリは人が判断する。条件は `dependency-automerge.mjs` の冒頭。
+  - `dependency-automerge.yml`（毎時＋手動）: Dependabot の PR のうち、開発用の npm 依存（lockfile で変わった項目がすべて `dev: true`）の patch / minor で、PR の検査（MAGI Chat Gate と `dependency-update-check.yml`）がすべて成功したものだけを squash でマージし、Gate を起動する（2026-11-05 本人承認）。1回に1件。対象外の PR は日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる（GitHub の英語のメールの代わり。本人は Watch を Issues だけにしている）。サイト・APK に入る依存、メジャー、Actions・Android・pip・同梱ライブラリは人が判断する。条件は `dependency-automerge.mjs` の冒頭。
   - `dependency-update-check.yml`（npm の依存を変える PR）: reverse-recaptcha のビルド、全 Worker の `wrangler deploy --dry-run`、magi-app・`.github/scripts` の `npm ci` を流す。
   - **bot のコミットの決まり**:
     - main に push する workflow は、どれも `.github/scripts/push-with-retry.sh` で push する（取り込んでから push し、

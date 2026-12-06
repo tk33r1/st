@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { safeBump, checkPackageJson, checkLockfile, evaluate, checksState } from './dependency-automerge.mjs';
+import { safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -68,4 +68,31 @@ test('検査: PR の実行だけを見て、必須の2つがそろうまで待�
   assert.equal(checksState([r(gate, 'failure'), r(gate, 'success', { run_attempt: 2 }), r(check, 'success')]), 'success', '再実行の新しい方');
   assert.equal(checksState([r(gate, 'success'), r(check, null, { status: 'in_progress' })]), 'pending');
   assert.equal(checksState([r(gate, 'success'), r(check, 'success'), r('.github/workflows/other.yml', 'cancelled')]), 'failure');
+});
+
+test('Issue: 題名を日本語にし、理由とすることを定型文で書く', () => {
+  assert.equal(describeTitle('update: bump @capacitor/core from 8.5.3 to 9.0.0 in /magi-app'), 'magi-app の @capacitor/core 8.5.3 → 9.0.0');
+  assert.equal(describeTitle('update: bump actions/checkout from 6 to 7'), 'ルート の actions/checkout 6 → 7');
+  assert.equal(describeTitle('update: bump the dev-minor-and-patch group in /workers with 3 updates'), 'workers のまとめた更新「dev-minor-and-patch」（3件）');
+  assert.equal(describeTitle('update: bump the actions group across 1 directory with 6 updates'), 'まとめた更新「actions」（6件）');
+  const pr = n => ({ number: n, html_url: `https://github.com/tk33r1/st/pull/${n}`, title: 'update: bump x from 1.0.0 to 2.0.0 in /magi-app' });
+  const android = summarize(pr(66), ['magi-app/android/build.gradle は npm の依存のファイルではない']);
+  assert.deepEqual(android.why, ['Android の更新（次の APK に入る）']);
+  assert.match(android.todo, /APK/);
+  const prodMajor = summarize(pr(69), ['magi-app/package-lock.json: @capacitor/core は本番の依存（サイトか APK に入る）', 'magi-app/package-lock.json: @capacitor/core が 8.5.3 → 9.0.0（メジャー）']);
+  assert.deepEqual(prodMajor.why, ['サイトか APK に入る依存', 'メジャー更新（互換性が崩れうる）']);
+  assert.match(summarize(pr(70), ['PR の検査が失敗した（検査が失敗）']).todo, /再実行/);
+  const body = issueBody([android, prodMajor]);
+  assert.match(body, /### #66 magi-app の x 1\.0\.0 → 2\.0\.0/);
+  assert.match(body, /<!-- items:\[66,69\] -->/);
+  assert.equal(/fingerprint:(\w+)/.exec(body)[1], /fingerprint:(\w+)/.exec(issueBody([android, prodMajor]))[1], '同じ中身なら同じ指紋');
+  assert.notEqual(/fingerprint:(\w+)/.exec(body)[1], /fingerprint:(\w+)/.exec(issueBody([android]))[1]);
+});
+
+test('lockfile: 本番の依存のメジャーは両方の理由を出す', () => {
+  const base = lock({ 'node_modules/@capacitor/core': { version: '8.5.3' } });
+  const head = lock({ 'node_modules/@capacitor/core': { version: '9.0.0' } });
+  const reasons = checkLockfile('magi-app/package-lock.json', base, head);
+  assert.equal(reasons.length, 2);
+  assert.match(reasons.join(), /本番の依存.*メジャー/s);
 });
