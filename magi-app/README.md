@@ -171,7 +171,7 @@ Web・PWA・Androidの模擬保存先で、長い討議回答後の継続と全�
 会話切り替え後の評価登録・再読み込み後の取り消し・登録待ちの取り消し・一時会話への退避・削除済み会話を復活させないことを確かめる。
 HTTP/WebSocketを合成応答へ閉じる検査であり、Android実Java受信の必須検査は別に `test-magi-chat-matrix.mjs --android` で行う。
 
-The [first prototype](B3試作評価20261020.md) showed that a foreground service alone
+The [first prototype](archive/B3試作評価20261020.md) showed that a foreground service alone
 did not keep the WebView processing events. Version 5.6 uses a native OkHttp
 connection owned by `MagiConversationService` (`dataSync`). It receives and saves
 SSE independently of JavaScript, enforces a 300-second deadline, and releases its
@@ -224,7 +224,7 @@ used production responses, or certify an unpublished candidate as a release.
 
 Local checks: `test-magi2.mjs`, `test-magi-native-background-browser.mjs`, the existing
 native shell/input browser checks, and `MagiSseReaderTest` / `MagiArticleReaderTest`.
-See [B3 implementation verification](B3実装評価20261020.md) for the current result and limits.
+See [B3 implementation verification](archive/B3実装評価20261020.md) for the current result and limits.
 
 Candidate verification completed on 2026-10-21 on one Android 16 device: all nine
 five-minute synthetic background trials passed, including replay after process
@@ -232,7 +232,7 @@ death and while screen reads were held. The three approved production representa
 also completed. Existing saved-list entries survived the upgrade; the new image's
 original reopened after external-file deletion and an app restart. The separate probe app was removed.
 Version 5.6 was published on 2026-10-21 after integrating the newer history and input fixes.
-See [the release verification](B3公開評価20261021.md) for the final APK, additional checks,
+See [the release verification](archive/B3公開評価20261021.md) for the final APK, additional checks,
 and the distinction between candidate and release testing. Android 13/14 and other devices remain unverified.
 
 ## B4 home widget (5.7, redesigned in 5.9)
@@ -265,22 +265,22 @@ the RemoteViews in a real AppWidgetHostView at three sizes; it is absent from re
 The initial candidate was installed over 5.6 on the test device, preserving all 14 saved-list
 entries. Device reboot, home-launcher resize gestures,
 other Android versions and launchers remain unverified. Actual speech recognition
-is outside this widget check. See [B4 verification](B4実装評価20261021.md).
+is outside this widget check. See [B4 verification](archive/B4実装評価20261021.md).
 
-The later [B3/B4 simplify changes](B3B4simplify確認20261021.md) keep the same version
+The later [B3/B4 simplify changes](archive/B3B4simplify確認20261021.md) keep the same version
 and behavior: title normalization and native activity intents are shared, and widget
 settings initialization is extracted. The rebuilt candidate was checked locally;
 it did not replace the earlier candidate on the device during that verification.
 
-The subsequent [review fixes](B3B4レビュー修正20261021.md) register active receipt
+The subsequent [review fixes](archive/B3B4レビュー修正20261021.md) register active receipt
 under the stream-store lock and read its ID under the same lock. Widget sync captures
 the revision first, selects pending answers per conversation, and can restore display
 data from the saved SSE without importing or resending the chat. An unrelated pending
 answer no longer blocks unmasking a newer conversation. The fixed APK has not been
 installed on the test device; its verification is distinct from the initial candidate.
 
-Version 5.8 / 58 adds [further simplification](B3B4simplify追加20261021.md) and
-[review fixes](B3B4再レビュー修正20261021.md). The `magi://` intent-filter was removed:
+Version 5.8 / 58 adds [further simplification](archive/B3B4simplify追加20261021.md) and
+[review fixes](archive/B3B4再レビュー修正20261021.md). The `magi://` intent-filter was removed:
 notifications and widgets open `MainActivity` through explicit PendingIntents, so web
 pages can no longer reset a chat or start voice input. Pending-stream folders without
 `meta.json` no longer break listing, deletion or widget sync, and a service started
@@ -292,9 +292,9 @@ after its request already ended calls `startForeground` before stopping.
 `magi-release-gate.mjs --publish`が、会話の実動作・最終APKの本番疎通・対象SHAのCI成功を確認してからReleaseを公開する。
 本番疎通が未確認の場合は、合成応答の成功を代わりにせず配布を止める。
 
-Version 5.8 was published on 2026-10-21. See [release verification](B3B4追加公開評価20261021.md)
+Version 5.8 was published on 2026-10-21. See [release verification](archive/B3B4追加公開評価20261021.md)
 for the source commit, APK digest, production checks and remaining device checks.
-The 5.7 record is [B4 release verification](B4公開評価20261021.md).
+The 5.7 record is [B4 release verification](archive/B4公開評価20261021.md).
 
 Version 5.8 / 58 hardens B3/B4 links, pending streams and service start on top of
 5.7, which added B4 home widgets and the B3/B4 review fixes to background receipt
@@ -342,8 +342,8 @@ events from earlier recognition sessions are ignored. Microphone permission is r
 may go to the device speech service; it never goes to the MAGI Worker.
 
 Deploy the Worker changes before distributing the APK. See
-[B2 verification](B2実装評価20261020.md) for remaining device checks and
-[B1/B2 release verification](B1B2公開評価20261020.md) for the 5.5 release record.
+[B2 verification](archive/B2実装評価20261020.md) for remaining device checks and
+[B1/B2 release verification](archive/B1B2公開評価20261020.md) for the 5.5 release record.
 
 B1 history storage, included in 5.5, uses pinned official plugins `@capacitor/filesystem`
 8.1.5 and `@capacitor/share` 8.0.3. Android history lives in `Directory.Data/magi/`:
@@ -362,7 +362,7 @@ are excluded from the export. Web/PWA retains its existing storage and menus.
 
 Local B1 regression checks run as part of `test-magi2.mjs`; the mock native UI
 check is `node .github/scripts/test-magi-native-shell.mjs`. Neither calls AI APIs.
-See [B1 implementation record](B1実装評価20261020.md) for coverage and outstanding
+See [B1 implementation record](archive/B1実装評価20261020.md) for coverage and outstanding
 release checks. A separate test application ID must be used for destructive
 fixtures on a physical device; never clear the installed production app.
 
@@ -510,4 +510,4 @@ Web・PWA・Android共通のメニューに「バグを報告」を置く。最�
 
 ## Temporary chat and personalization (6.9)
 
-The dotted speech bubble starts an empty temporary conversation and restores the previous normal chat when turned off. Temporary chat bypasses history, original-image storage, ratings, sharing and native durable receipt; it keeps copy, retry and supported read-aloud playback. Personalization is off by default and stores the preferred name and custom instructions per device/origin. Temporary chats start without personalization, but their own settings sheet can explicitly apply the saved name and instructions without changing normal-chat settings. The temporary choice stays in memory and resets when the chat ends. The empty-chat view contains a centered notice and a details modal; the dotted speech bubble gains a plus to return to normal chat. See [release verification](6.9公開評価20261025.md).
+The dotted speech bubble starts an empty temporary conversation and restores the previous normal chat when turned off. Temporary chat bypasses history, original-image storage, ratings, sharing and native durable receipt; it keeps copy, retry and supported read-aloud playback. Personalization is off by default and stores the preferred name and custom instructions per device/origin. Temporary chats start without personalization, but their own settings sheet can explicitly apply the saved name and instructions without changing normal-chat settings. The temporary choice stays in memory and resets when the chat ends. The empty-chat view contains a centered notice and a details modal; the dotted speech bubble gains a plus to return to normal chat. See [release verification](archive/6.9公開評価20261025.md).

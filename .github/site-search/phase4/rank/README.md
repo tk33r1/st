@@ -1,6 +1,6 @@
 # tools/game検索②の固定評価
 
-2026-10-12。直接Jevの公開前評価の記録。本番Worker／Pagesも同日公開し、[別の公開評価](../../../../assets/site-search-phase4-release-evaluation.md)に本番final40問と5画面・制約を記録した。
+2026-10-12。直接Jevの公開前評価の記録。本番Worker／Pagesも同日公開し、[別の公開評価](../../../../assets/archive/site-search-phase4-release-evaluation.md)に本番final40問と5画面・制約を記録した。
 
 ## 固定したもの
 

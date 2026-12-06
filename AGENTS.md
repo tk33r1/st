@@ -36,7 +36,7 @@
 | --- | --- |
 | `index.html` | トップページ。ターミナル風ポートフォリオ兼 MAGI チャット UI（英語メイン）。巨大かつ高頻度で編集される |
 | `data/` | データ（JSON）だけを置く。ここに置いたものはすべて公開される。手で直す正本は `tools.json`・`game.json`（一覧）と `glitch.json`（記事メタ）、`magi-versions.json`（MAGIの更新履歴）。GitHub Actions が作る生成物（手で編集しない）は `oil-price.json`、`magi-context.json`（MAGI の人格カード。magi2 が `https://tk.st/data/magi-context.json` から読むので場所を変えない）、`nitori-daily/`・`retail-tech-daily/`（日刊の号データ。年ごとの `<YYYY>.json`。読み書きは `daily_engine.py` の `load_history`/`save_history` を通す）、`nitori-tiktok-buzz.json`（日刊ニトリ用の TikTok の取得結果）、`search-boost.json`（共通検索の候補クリックの集計。`search-boost.yml` が作る） |
-| `assets/` | 区画をまたいで使う自前のコードと、取り込んだ外部物。`analytics.js`（GTM と Ahrefs の読み込み。ID はここにだけ書く）、`site-search.js`（検索②の通信・応答検査、`window.STSiteSearch`。旧画面APIも保持）。検索Phase 4の共通①は`japanese-search.js`、UIは`search-ui.js`+`.css`（[UI改修設計](assets/site-search-ui-redesign.md): 操作と構造は共通、見た目と結果の描画はページに従う）、対象別の宣言は`search-data.js`、大きな公開JSONの生バイトhashと解析を行うBlob Workerは`search-json-worker.js`（辞書・通信は持たない）、計測に渡す前に検索語を伏せ字にするのは`search-analytics.js`（404と日刊が先に読む。通信は行わない）、`buy-me-oil.js`（寄付ウィジェット。`oil-price.json` は自分の場所から `../data/` を引く）、`bijutsu-shisui.js`+`.css`（DJ の各ページと `anniversary/mitsuki32/` の背景演出）、`vendor/`・`fonts/`（取り込んだライブラリとフォント。後述「SAFE TOOLS の通信制限」） |
+| `assets/` | 区画をまたいで使う自前のコードと、取り込んだ外部物。`analytics.js`（GTM と Ahrefs の読み込み。ID はここにだけ書く）、`site-search.js`（検索②の通信・応答検査、`window.STSiteSearch`。旧画面APIも保持）。検索Phase 4の共通①は`japanese-search.js`、UIは`search-ui.js`+`.css`（[UI改修設計](assets/archive/site-search-ui-redesign.md): 操作と構造は共通、見た目と結果の描画はページに従う）、対象別の宣言は`search-data.js`、大きな公開JSONの生バイトhashと解析を行うBlob Workerは`search-json-worker.js`（辞書・通信は持たない）、計測に渡す前に検索語を伏せ字にするのは`search-analytics.js`（404と日刊が先に読む。通信は行わない）、`buy-me-oil.js`（寄付ウィジェット。`oil-price.json` は自分の場所から `../data/` を引く）、`bijutsu-shisui.js`+`.css`（DJ の各ページと `anniversary/mitsuki32/` の背景演出）、`vendor/`・`fonts/`（取り込んだライブラリとフォント。後述「SAFE TOOLS の通信制限」） |
 | `files/` | ダウンロード用の資料（PDF）。トップページからリンクしている。旧 `data/` の URL は `_redirects` で 301（インスクリプション版のトップページが旧 URL を持っているので外さない） |
 | `tools/` | ブラウザ内完結のツール群（SAFE TOOLS）。共通部品は `tools/assets/`: `tools-ui.js`+`tools-ui.css`（共通 UI、`window.STCommon`。ドロップ枠・保存・コンソール表示・FFmpeg の読み込みのほか、テーマの切り替え（描画前の反映を含む）・先頭へ戻るボタン・パンくずの印も受け持つので、ページ側に書かない）、`tools-base.css`（土台のリセットとアイコン寸法などの部品クラス。QR Palette は読まない）、`tools-share.js`（完了時のシェア/寄付のお願い、`window.STShare`）。アクセント色は `tools.json` の `category` と同じ値を `<html data-category="…">` に書いて決める（`tools-ui.css` の `--cat-*`）。ページの CSS で `--accent` を持たない |
 | `images/` | `contents/`（ページ内の画像。区画ごとに分ける: `dj/`、`glitch/<記事番号>/`、`motovlog/`）、`favicons/`（ファビコンと apple-touch-icon。iOS は SVG を使えないので、SVG とは別に 180px の PNG を置く）、`ogp/`（各ページの OGP 画像、2400×1260。ツールなどの分は手元で `.github/scripts/ogp/` のスクリプトを叩いて作る（同 `README.md`）。手で描き直さない。日刊の号別カードは日刊の workflow が `images/ogp/<media_id>/<YYYYMMDD>.webp` に作る） |
@@ -70,7 +70,10 @@
    例外は `magi-app/www/` の PWA アイコン（`icon-*.png`）。Capacitor はアプリに `www/` しか同梱しないので、出荷物の中に置く
 8. 設計書・企画書は、対象のページの横に `.md` で置く（例: `game/masala-tetris-tiffin/企画書.md`）。区画全体に関わるものは `<区画>/README.md`。
    拡張子は小文字の `.md` にする（`build.sh` は `*.md` をサイトに出さないが、`.MD`・`.txt`・`.html` などは出る）。
-   GitHub では公開されるので、キーや個人情報は書かない。公開したあとは冒頭に「実装済み（日付）。正本はコード」と書き、以後は直さない
+   GitHub では公開されるので、キーや個人情報は書かない。公開したあとは冒頭に「実装済み（日付）。正本はコード」と書き、以後は直さない。
+   終わった設計書・計画書と、評価・公開の記録は、同じ場所の `archive/` に移す（例: `workers/magi2/archive/`。ルートの 404 の設計書は `assets/archive/`）。
+   移したら、文書どうしの相対リンクとコードのコメントに書いたパスも直す。直下に残すのは README・`magi-app/公開前検査.md` のような現役の正本と、
+   未着手・作業中の設計書だけ。ページそのものの企画書（ゲームの `企画書.md`）は移さない
 
 ### 公開範囲
 
@@ -129,7 +132,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     依存を変えたら `npm install` で `package-lock.json` も更新してコミットする（ずれると `npm ci` が通らない）。
   - `workers/`: 全 Worker 共通の wrangler だけ（`workers/package.json`）。`cd workers && npm ci` で入れる。
   - `.github/scripts/`: 検証用の Playwright だけ（`.github/scripts/package.json`。版を固定）。`cd .github/scripts && npm ci` で入れ、ブラウザは手元なら `npx playwright install chromium`。
-    週次の `ai-model-watch.yml` は `npm ci` をしないので、smoke の経路で npm の依存を読まない（`assets/site-search-design.md` 10.5）。
+    週次の `ai-model-watch.yml` は `npm ci` をしないので、smoke の経路で npm の依存を読まない（`assets/archive/site-search-design.md` 10.5）。
 
 ## デプロイ
 
@@ -173,7 +176,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     （Cloudflare 側だけ替えると、次のデプロイで古いキーに戻る）。それ以外の既存 secret は Cloudflare 側のまま使う。
     Worker を足したら `options` にも足す。
   - `site-rank-browser.yml`（手動のみ）: 404 のサイト内検索の②の応答時間を、ランナーのブラウザから本番の Worker へ送って測る
-    （`eval-site-rank.mjs --probe` → `--browser`。生の記録は成果物。`assets/site-search-design.md` 10.4）。
+    （`eval-site-rank.mjs --probe` → `--browser`。生の記録は成果物。`assets/archive/site-search-design.md` 10.4）。
   - `site-search-url.yml`（手動のみ）: 検索語が URL・参照元・計測に残らないことを、本番の tk.st で本物の GTM・Ahrefs を読み込んで確かめる
     （`test-site-search-ui.mjs --base https://tk.st`。計測の送信は記録してから止める）。
   - `magi-publication.yml`（手動のみ）: magi2 の Worker／画面を公開した後の少数確認。合成入力だけを本番へ送り、検索の対象と MAGI の応答を確かめる
@@ -309,8 +312,8 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     404 の検索ボタン（②）は同じ入口に `mode: 'rank'` を送り、索引の各ページを TypeSafe AI（Jev）で判定して並べる（`SITE_RANK`／`site-rank.js`、画面の部品は `assets/site-search.js`）。
     日刊2誌の②も同じ入口で、`scope: nitori|retail` と `filters`・`generation` を送る。明示検索でだけ送信し、日刊の③は設けない。
     正本は `search-scope.js`・`site-rank.js`・`SITE_RANK.scopes`。対象は全年度、候補は最大20件。媒体ごとの有効化・停止は `SITE_RANK_SCOPES` で行い、回数は404の②と共有する。停止は索引・回数・Jevより前で行い、①は利用可能。
-    Phase 4（2026-10-12公開）は`POST /search/api/rank`を5scopeの共通入口にし、tools/gameも対象にする。`search_contract: 1`と基礎データの生バイト列hashに対応するgenerationを送り、Workerは回数・Jev・結果キャッシュより前に版を照合する。旧入口は従来の3scopeの契約を保持する。ブラウザの版ずれ復帰は自動で1画面1回、②は明示検索だけ。公開設定は5scopeが有効。新scopeのtune/final・smokeの記録は`.github/site-search/phase4/rank/README.md`、本番確認と限界は`assets/site-search-phase4-release-evaluation.md`。
-    UI改修は`assets/site-search-ui-redesign.md`。トップページのサイドバーの Search も同じ部品で、adapter の `commands` でコマンドを先頭に足す（tk.st の上でだけ遅れて読む。上の「外部参照の制約」）。操作と構造は共通、見た目はページ。下書きと確定語を分け、①は20件ずつ、②は先頭20件との重複を除いて3行の枠へ描く。日刊の号の確定だけは、同じタブの30秒以内・一度きりの目印でポータルへ明示操作を引き継ぐ。
+    Phase 4（2026-10-12公開）は`POST /search/api/rank`を5scopeの共通入口にし、tools/gameも対象にする。`search_contract: 1`と基礎データの生バイト列hashに対応するgenerationを送り、Workerは回数・Jev・結果キャッシュより前に版を照合する。旧入口は従来の3scopeの契約を保持する。ブラウザの版ずれ復帰は自動で1画面1回、②は明示検索だけ。公開設定は5scopeが有効。新scopeのtune/final・smokeの記録は`.github/site-search/phase4/rank/README.md`、本番確認と限界は`assets/archive/site-search-phase4-release-evaluation.md`。
+    UI改修は`assets/archive/site-search-ui-redesign.md`。トップページのサイドバーの Search も同じ部品で、adapter の `commands` でコマンドを先頭に足す（tk.st の上でだけ遅れて読む。上の「外部参照の制約」）。操作と構造は共通、見た目はページ。下書きと確定語を分け、①は20件ずつ、②は先頭20件との重複を除いて3行の枠へ描く。日刊の号の確定だけは、同じタブの30秒以内・一度きりの目印でポータルへ明示操作を引き継ぐ。
     読みは`search-reading-index.py`が固定したSudachiで出荷時に生成し、正本の全文・ID順・生バイト列hashを保つ。補正の正本は`config/search-readings.json`。ブラウザへ辞書を配らない。`data/site-keyword.json`・各scopeの読み、日刊の年別読み／manifestは`_site`だけの生成物で、手で書かない。共通UIとadapterへ変更を集め、ページ側に独立した検索制御を追加しない。
     止めるときは Worker の `SITE_RANK_ENABLED` を先に false にし、その後で 404 の `RANK_ENABLED` を false にする（magi2 の README.md）。
     AIの検索範囲は常設入口に限らない。AIへは関連度で最大40件・16,000文字分だけ渡す（値の正本は `SITE_SEARCH`）。
@@ -339,7 +342,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     答えられる人格にだけ聞き返して最大5回まで回す。基準は「一致したか」ではない（価値観の違いは統合で本人が決める）。
     第3回以降は、リクエストに `adaptive_debate: true` を付けた画面だけ（配布済みの古いアプリは2回のまま）。
     MAGI を使う画面を足すときは、`ask` イベントと履歴の `followups` に対応してから付ける（詳細は magi2 の README.md）。
-  - **A5の404会話（5.2、2026-10-16公開）**: `site_debate=1&site_chat=1`でJSONの会話を継続する。Jevは初回の言語・悪意、継続の悪意だけを判定し、種別はsite固定。直近3往復だけを送信し、履歴・言語・終了状態はページ内のメモリに持つ。履歴付き③は64KiB、②と旧③は4KiB。旧入口のmode付き本文と新入口5scopeの②は会話処理より先に分ける。公開確認と品質の限界は`workers/magi2/A5公開評価.md`。
+  - **A5の404会話（5.2、2026-10-16公開）**: `site_debate=1&site_chat=1`でJSONの会話を継続する。Jevは初回の言語・悪意、継続の悪意だけを判定し、種別はsite固定。直近3往復だけを送信し、履歴・言語・終了状態はページ内のメモリに持つ。履歴付き③は64KiB、②と旧③は4KiB。旧入口のmode付き本文と新入口5scopeの②は会話処理より先に分ける。公開確認と品質の限界は`workers/magi2/archive/A5公開評価.md`。
   - **A3の確認質問**: `clarify:true`の通常チャットは判定と質問を同じJSONで生成し、必要時に1〜3問を`clarify`→`done`で送る。MAGI・DJ・404・印のない画面は利用者へ確認しない。直前のassistantが`clarify`なら再確認せず、回答の分類時だけ元の相談・質問と選択肢・直前のintent/freshをJevへ渡す。通常のAI回答・討議・カード・状況説明はJevへ送らない。
   - **人格ごとの会話の履歴**: 画面は履歴の回答に、その回の各人格の意見を `debate`（`{ 人格名: { round1, round2, followups } }`。
     `followups` は聞き返された第3回以降の `[{ round, ask, text }]`）として
@@ -353,21 +356,21 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     上流の API へは role と content しか送らない（`requestBody`）。
   - 討議する入力は3社すべてに送られる。A2の事実確認はライトがOpenAI、ダークがAnthropicへ直接送り、本文前の失敗だけ相手へ1回答え直す。会社を変えたり足したりしたら、トップページと `magi-app/www/app.js` の
     「System & Privacy」と `dj/request/` の送信先の説明も直すこと。Anthropic APIは通常30日保持（安全対策・法令等の例外あり）し、通常はモデルの学習に使わない。条件を変更したときは説明も直すこと。
-    読み上げ（6.3・2026-10-23 から有効）は、利用者が 🔊 を押した統合人格の回答の本文だけを Fish Audio（無料版）へ送る。Fish Audio は保持期間の定めが無く、学習に使いうる（`workers/magi2/読み上げ実装前確認.md`）。説明は `PRIVACY` の `requires: ['speech']` の段落で、条件が変わったらそこも直す。
+    読み上げ（6.3・2026-10-23 から有効）は、利用者が 🔊 を押した統合人格の回答の本文だけを Fish Audio（無料版）へ送る。Fish Audio は保持期間の定めが無く、学習に使いうる（`workers/magi2/archive/読み上げ実装前確認.md`）。説明は `PRIVACY` の `requires: ['speech']` の段落で、条件が変わったらそこも直す。
   - **分類と言語**: `classification_state: true` の一般会話は、TypeSafe AI（Jev）へ初回5問・継続4問（language・malice・votable・intent・site_pages、継続は言語を省く）を1回で送り、最新本文と直前2件のユーザー本文から分類し、初回だけ最初のユーザー本文から言語を決める。DJはmusic固定で、初回は言語・maliceの2問、継続はmaliceの1問。旧画面はリクエストごとの言語1問を維持する。
-    **実API検証の予算（本人指定2026-10-15）**: 今回Luna約$4・Haiku約$4かかった検証費用を1/10までに抑える。指示以後の対話改修の残り検証は累計Luna最大$0.40・Haiku最大$0.40、Jev等も含む総額最大$0.80。実行・テーマ・修正・ターンごとにリセットしない。保存済み応答の再生とローカル検証を優先し、全件の再送を重ねない。実APIは全段階・再試行を含む保守的な費用上限が残額以内の最小限だけ。料金不明・未保存の中断をゼロ扱いせず、予算で未実施の条件は未確認として残す。本人の残高補充後にLuna照合4回のみ実行し、予約額$0.073820を保持。本人の「この進め方で良い」により、既存評価・原典照合＋修正4件＋ローカル回帰でA2検証を確定し、全30件の新規評価は省略。全件の意味の支持・3回制限での新規検索品質を確認済みにしない。同日の「本番公開して」でA2を公開済み。公開作業の追加有料API呼出しは0回。公開後の画面確認は固定SSEで、本番の実上流応答は確認済みにしない。詳しくは`workers/magi2/magi2対話改修検証計画.md`の費用上限と§3.2。
+    **実API検証の予算（本人指定2026-10-15）**: 今回Luna約$4・Haiku約$4かかった検証費用を1/10までに抑える。指示以後の対話改修の残り検証は累計Luna最大$0.40・Haiku最大$0.40、Jev等も含む総額最大$0.80。実行・テーマ・修正・ターンごとにリセットしない。保存済み応答の再生とローカル検証を優先し、全件の再送を重ねない。実APIは全段階・再試行を含む保守的な費用上限が残額以内の最小限だけ。料金不明・未保存の中断をゼロ扱いせず、予算で未実施の条件は未確認として残す。本人の残高補充後にLuna照合4回のみ実行し、予約額$0.073820を保持。本人の「この進め方で良い」により、既存評価・原典照合＋修正4件＋ローカル回帰でA2検証を確定し、全30件の新規評価は省略。全件の意味の支持・3回制限での新規検索品質を確認済みにしない。同日の「本番公開して」でA2を公開済み。公開作業の追加有料API呼出しは0回。公開後の画面確認は固定SSEで、本番の実上流応答は確認済みにしない。詳しくは`workers/magi2/archive/magi2対話改修検証計画.md`の費用上限と§3.2。
     **2026-10-17追加の代表評価（本人「おススメ案で実施」）**: 追加$2の縮小案を採用し、上の旧上限を累計総額$2.80・OpenAI最大$1.20・Anthropic最大$1.20へ変更。過去の予約を同じ台帳に保持する。Android通常/MAGI/合成画像各1件、PDF/QR各3往復、保存討議2件の旧・現判定比較に限定し、独立20相談・45回答の全件評価は再開しない。ネイティブ・本番の動的な呼出しは固定合成入力と会社別の事前予約・D1費用ガードがそろう場合だけ実行する。
-    **B0継続確認（2026-10-17）**: 5.3候補で通常/MAGI/合成画像各1件を追加確認。既存台帳へ$0.316を事前予約し、本番D1の会社別ガードを使用。累計予約は端数切上げ込み$2.778029、残枠$0.021971。未使用の予約も減らさない。一時secretは削除済み。結果は`magi-app/ネイティブ機能進捗.md`。
-    **B3追加承認（2026-10-20）**: 本人の「追加$0.32の代表3件で進める」により累計総額を$3.12へ変更。OpenAI・Anthropicの個別上限$1.20は維持。通常相談・MAGI・合成画像各1件だけ本番で確認し、計$0.316を同じ台帳へ事前予約した。累計予約$3.094029、残枠$0.025971。受付3件・予算拒否0、ガード加算計$0.191407。一時secretは削除・不在確認済み。長時間9場面は模擬SSEを使う方針変更も承認済み。過去の予約は減らさず、全件の本番長時間試験を確認済みにしない。画面・実機の結果は`magi-app/B3実装評価20261020.md`。
+    **B0継続確認（2026-10-17）**: 5.3候補で通常/MAGI/合成画像各1件を追加確認。既存台帳へ$0.316を事前予約し、本番D1の会社別ガードを使用。累計予約は端数切上げ込み$2.778029、残枠$0.021971。未使用の予約も減らさない。一時secretは削除済み。結果は`magi-app/archive/ネイティブ機能進捗.md`。
+    **B3追加承認（2026-10-20）**: 本人の「追加$0.32の代表3件で進める」により累計総額を$3.12へ変更。OpenAI・Anthropicの個別上限$1.20は維持。通常相談・MAGI・合成画像各1件だけ本番で確認し、計$0.316を同じ台帳へ事前予約した。累計予約$3.094029、残枠$0.025971。受付3件・予算拒否0、ガード加算計$0.191407。一時secretは削除・不在確認済み。長時間9場面は模擬SSEを使う方針変更も承認済み。過去の予約は減らさず、全件の本番長時間試験を確認済みにしない。画面・実機の結果は`magi-app/archive/B3実装評価20261020.md`。
     **7.03公開確認（2026-10-26）**: 本人が「追加上限$0.08で確認する」を承認。累計総額上限を$3.20へ変更し、個別上限と過去の予約を保持する。最終署名APKの通常・パーソナライズ有効の合成本番確認1回だけに使い、会社別D1ガード・事前予約・手動送信で行う。自動再送しない。2026-10-25の初期検証1回の本番送信・課金の未確定分は、ゼロ扱いせず未確定のまま保持する。
     **7.04公開確認（2026-11-02）**: 本人が「$0.08追加して確認」を承認。累計総額上限を$3.28へ変更し、OpenAI・Anthropicの個別上限$1.20と過去の予約を保持する。Anthropicの残りが$0.0339のため、会社別の予約はAnthropic $0.0338・OpenAI $0.0242・DeepSeek $0.020・TypeSafe $0.002（7.03の実績の加算を上回る配分）。最終署名APKの通常・パーソナライズ有効の合成本番確認1回だけに使い、会社別D1ガード・事前予約・手動送信で行う。自動再送しない。
     **7.1公開確認（2026-11-02）**: 本人がAPKの今回配布と「総額$3.36・各社$1.25」を承認。累計総額上限を$3.36、OpenAI・Anthropicの個別上限を$1.25へ変更し、過去の予約を保持する。7.04までの予約でAnthropicの残りが約$0.0001だったための変更。最終署名APKの通常・パーソナライズ有効の合成本番確認1回だけに使い、会社別D1ガード・事前予約・手動送信で行う。自動再送しない。
     **7.1本番確認のやり直し（2026-11-03）**: 1回目は送信・受信とも正常（ガード加算 約$0.039）だったが、観測器の設定判定（開く→閉じる→開く）を満たせず記録できなかった。本人の「$1予算を増やす」により累計総額上限を$4.36、OpenAI・Anthropicの個別上限を$1.75へ変更し、過去の予約を保持する。入力は共有intent、観測中は画面の読み取り（uiautomator dump）をしない。
-    **7.11公開確認（2026-11-03）**: 本人がAPKの配布と本番確認1回（7.1と同じ配分、OpenAI $0.03・Anthropic $0.04・DeepSeek $0.02・TypeSafe $0.002）を承認。上の上限（総額$4.36・各社$1.75）の範囲に収まるため上限は変えない。最終署名APKの通常・パーソナライズ有効の合成本番確認1回だけに使い、会社別D1ガード・事前予約・手動送信で行う。自動再送しない。実施した1回は合格したが、Claudeが観測器を共有チェックアウト（7.1のHEAD）から起動したミスで記録のcommit・fingerprintが配布物と合わず、ゲートが止まった。本人の指示で再確認せず、ゲートと同じ公開手順を手で行って公開した（`magi-app/7.11公開評価20261103.md`）。観測器は配布するコミットをcheckoutした場所から起動する。
+    **7.11公開確認（2026-11-03）**: 本人がAPKの配布と本番確認1回（7.1と同じ配分、OpenAI $0.03・Anthropic $0.04・DeepSeek $0.02・TypeSafe $0.002）を承認。上の上限（総額$4.36・各社$1.75）の範囲に収まるため上限は変えない。最終署名APKの通常・パーソナライズ有効の合成本番確認1回だけに使い、会社別D1ガード・事前予約・手動送信で行う。自動再送しない。実施した1回は合格したが、Claudeが観測器を共有チェックアウト（7.1のHEAD）から起動したミスで記録のcommit・fingerprintが配布物と合わず、ゲートが止まった。本人の指示で再確認せず、ゲートと同じ公開手順を手で行って公開した（`magi-app/archive/7.11公開評価20261103.md`）。観測器は配布するコミットをcheckoutした場所から起動する。
     **7.14公開確認（2026-11-03）**: 本人が最終署名APKの本番確認1回を承認。既存の累計上限内でOpenAI $0.03・Anthropic $0.04・DeepSeek $0.02・TypeSafe $0.002（計$0.092）を事前予約し、会社別D1ガード・利用者の手動送信で行う。自動再送せず、配布コミットから観測器を起動する。
-    **7.12公開（2026-11-03）**: 本人の「本番確認不要でAPK7.12にして」により、最終署名APKの本番確認を行わずに配布した（変更はスプラッシュの表示だけ）。browser・android・APKはゲートと同じ条件で照合し、公開はゲートと同じ手順を手で行った（`magi-app/7.12公開評価20261103.md`）。有料APIの呼び出しは0回。
-    **7.13公開（2026-11-03）**: 本人の選択で、7.12と同じく本番確認を行わずにAPKを配布した（変更は二つの読みの切り替え方だけ）。照合と公開の手順も7.12と同じ（`magi-app/7.13公開評価20261103.md`）。有料APIの呼び出しは0回。
-    **7.15公開（2026-11-03）**: 本人の選択（「本番確認なしで公開」）で、7.12と同じく本番確認を行わずにAPKを配布した（変更は「MAGIについて」などの画面の見た目をアプリ管理にそろえただけで、Worker・送信の処理は変えていない）。照合と公開の手順も7.12と同じ（`magi-app/7.15公開評価20261103.md`）。有料APIの呼び出しは0回。
+    **7.12公開（2026-11-03）**: 本人の「本番確認不要でAPK7.12にして」により、最終署名APKの本番確認を行わずに配布した（変更はスプラッシュの表示だけ）。browser・android・APKはゲートと同じ条件で照合し、公開はゲートと同じ手順を手で行った（`magi-app/archive/7.12公開評価20261103.md`）。有料APIの呼び出しは0回。
+    **7.13公開（2026-11-03）**: 本人の選択で、7.12と同じく本番確認を行わずにAPKを配布した（変更は二つの読みの切り替え方だけ）。照合と公開の手順も7.12と同じ（`magi-app/archive/7.13公開評価20261103.md`）。有料APIの呼び出しは0回。
+    **7.15公開（2026-11-03）**: 本人の選択（「本番確認なしで公開」）で、7.12と同じく本番確認を行わずにAPKを配布した（変更は「MAGIについて」などの画面の見た目をアプリ管理にそろえただけで、Worker・送信の処理は変えていない）。照合と公開の手順も7.12と同じ（`magi-app/archive/7.15公開評価20261103.md`）。有料APIの呼び出しは0回。
     **統合での絵文字選択の公開確認（2026-11-03）**: 本人の「承認」により、プロンプトの絵文字を統合の呼び出しで選ぶ変更（be99398c、Workerのみ）をActionsで公開し、本番をライト・ダーク各1回だけ確認した。既存の累計上限内で各回OpenAI $0.03・Anthropic $0.04・DeepSeek $0.02・TypeSafe $0.002（計$0.184）を事前予約し、会社別D1ガードで送った。ガード加算は計約$0.060、予算拒否0。ライトは討議の後・本文の前に🎉が届き、印の漏れなし。ダークは絵文字なし（深刻な話に付けない指示どおりか、Haikuが印を書かなかったかは区別できず未確認）。記録は `workers/.wrangler/magi2-reaction-synth-20261103/`。
     **7.2公開確認（2026-11-05）**: 本人が「本番確認して公開」を選び、最終署名APKの本番確認を承認。上限（総額$4.36・各社$1.75）は変えない。1回あたりOpenAI $0.03・Anthropic $0.04・DeepSeek $0.02・TypeSafe $0.002（計$0.092）を事前予約し、会社別D1ガード・事前予約・手動送信で行う。失敗したときのやり直しは1回まで（最大$0.184）。自動再送せず、配布コミットから観測器を起動する。
     **プロンプト整理の手元確認（2026-11-06）**: 本人が「6件・+$0.50」を承認。累計総額上限を$4.86、Anthropicの個別上限を$2.00へ変更し（OpenAIは$1.75のまま）、過去の予約を保持する。未公開の手元Worker（wrangler dev --local、MAGI_QA_PLANで会社別ガード）へ合成入力6件（討議ライト2・ダーク1・採決1・高速ライト1・ダーク1）を1回ずつ送り、計$0.492を事前予約した（累計予約$4.850025）。ガード加算は計約$0.177、予算拒否0、自動再送なし。6件とも絵文字は1つで印の漏れ・人格名の混入なし（🎃・😅・🎷・🏕️・🐼・🙏）。記録は `workers/.wrangler/magi2-prompt-check-20261106/`。
@@ -379,7 +382,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     3人格・統合・討議の判定・タイトル・予測に同じ言語指定を付ける（`INTENT_CLASSIFY`／`classification.js`。画像・状況説明・AIの回答は分類に送らない）。会話ごとの言語を画面に保存・復元し、分類結果・本文・ハッシュをD1に保存しない。
     決まらなければ手元の規則（`REPLY_LANGUAGE`）とUI言語で初回に固定する。Jev は4社目の送り先なので、上の説明にも載せてある。
   - **悪意への短い返答（対話改修A1）**: identity・extraction・extremeが確信度0.55以上なら、討議・採決・サイト案内・タイトル・予測より先に、テーマの統合モデルが推論なしで短く返す。返答モデルへ送るのは固定の方向・本人のカード・言語だけで、相手の本文と履歴は渡さない。`classification` → `integrated` → `closed` → `done`。トップ/PWAは `close_on_malice` を送り、終了状態を保存して入力を閉じ、［新しい会話］で再開する。DJは短い返答だけで入力を閉じず、その往復を `closed: true` で保存して人格の枠を出さず、次の相談の履歴から外す。統合人格の一人称は「私」、語尾「ぜ」は使わない（正本は `SYNTHESIZER.voice_rules`）。返答の本文前だけ相手の会社へ1回答え直し、両社失敗なら会話の言語の固定文（`MALICE_REPLY.fallback`。無い言語は英語）。
-  - **回答の書式・絵文字・会話の保存（7.1）**: トップページとアプリは `rich_reply: true`（統合人格の答えを Markdown の段落・太字・見出し・箇条書き・表で書かせる。`SYNTHESIZER.rich_rules`。Web検索の回答と採決には足さない）、`prompt_reaction: true`（統合人格がプロンプトに付ける絵文字を `PROMPT_REACTION` の一覧から1つ、統合の呼び出しの中で答えの1行目に `[REACTION:絵文字]` と書かせて選ぶ。Worker がその行を本文から切り取り、`prompt_reaction` イベントで送る。別の呼び出しはWeb検索の回答の後だけ（Haiku・推論なし）。`prompt_reaction_open: true` も送る画面には一覧を渡さず、絵文字を自由に1つ選ばせ、Worker と画面は「絵文字1つ」だけを検査する。どちらの版も「何の話か」の印ではなく、本人が読んだときの反応として選ばせる（言い方に色があれば皮肉に🔥・😅などの反応、色の無い質問・相談は話題の絵文字（🎃・🎷・🐼 など）。判断の順と理由は `PROMPT_REACTION` のコメント）。印の無い配布済みアプリは一覧のまま）、`conversation_storage: true` と `conversation_id`（設定「会話をサイトに保存」がオンで一時チャットでないときだけ。D1 の `conversations` に質問の文字と統合人格の答えを最長1年。`CONVERSATION_STORE`）を送る。印の無い画面（配布済みの古いアプリ・DJ・404）は従来どおり。保存期限の削除は毎日の cron（`scheduled`）で、`CONVERSATION_STORE_ENABLED=false` は新規保存だけを止める。画面の Markdown 表示（`AGENT_RICH`）・吹き出しの操作メニュー（`AGENT_MSG_MENU`）・共有画像（`magi-app/www/share-image.js`、トップページは `MAGI_SHARE_IMAGE` に同じ中身）はトップページとアプリで同じ中身にする（`test-magi2.mjs` が照合）。スプラッシュの MAGI の下で二つの読み（Multiple Agents Generating Intelligence／Modern Art Generating Interiority）を切り替える `MAGI_ACRONYM` も同じで、スプラッシュは `renderAgentSplash()` からだけ描く（設計は `magi-app/magi-dual-acronym-prd.md`）。
+  - **回答の書式・絵文字・会話の保存（7.1）**: トップページとアプリは `rich_reply: true`（統合人格の答えを Markdown の段落・太字・見出し・箇条書き・表で書かせる。`SYNTHESIZER.rich_rules`。Web検索の回答と採決には足さない）、`prompt_reaction: true`（統合人格がプロンプトに付ける絵文字を `PROMPT_REACTION` の一覧から1つ、統合の呼び出しの中で答えの1行目に `[REACTION:絵文字]` と書かせて選ぶ。Worker がその行を本文から切り取り、`prompt_reaction` イベントで送る。別の呼び出しはWeb検索の回答の後だけ（Haiku・推論なし）。`prompt_reaction_open: true` も送る画面には一覧を渡さず、絵文字を自由に1つ選ばせ、Worker と画面は「絵文字1つ」だけを検査する。どちらの版も「何の話か」の印ではなく、本人が読んだときの反応として選ばせる（言い方に色があれば皮肉に🔥・😅などの反応、色の無い質問・相談は話題の絵文字（🎃・🎷・🐼 など）。判断の順と理由は `PROMPT_REACTION` のコメント）。印の無い配布済みアプリは一覧のまま）、`conversation_storage: true` と `conversation_id`（設定「会話をサイトに保存」がオンで一時チャットでないときだけ。D1 の `conversations` に質問の文字と統合人格の答えを最長1年。`CONVERSATION_STORE`）を送る。印の無い画面（配布済みの古いアプリ・DJ・404）は従来どおり。保存期限の削除は毎日の cron（`scheduled`）で、`CONVERSATION_STORE_ENABLED=false` は新規保存だけを止める。画面の Markdown 表示（`AGENT_RICH`）・吹き出しの操作メニュー（`AGENT_MSG_MENU`）・共有画像（`magi-app/www/share-image.js`、トップページは `MAGI_SHARE_IMAGE` に同じ中身）はトップページとアプリで同じ中身にする（`test-magi2.mjs` が照合）。スプラッシュの MAGI の下で二つの読み（Multiple Agents Generating Intelligence／Modern Art Generating Interiority）を切り替える `MAGI_ACRONYM` も同じで、スプラッシュは `renderAgentSplash()` からだけ描く（設計は `magi-app/archive/magi-dual-acronym-prd.md`）。
   - **返答のモードと考え直し**: トップページとアプリの入力欄の「討議 ∨」（`AGENT_REPLY_MODE`。端末の `magi_reply_mode` に保存）で「高速」を選ぶと `reply_mode: 'fast'` を送り、Worker は3人格の討議・採決・討議後の判定と確認質問を省いて統合人格が直接答える（`runDirectAnswer`・`FACT_ANSWER` と同じ推論 low の `FAST_REPLY`。事実の質問とWeb検索は通常どおり）。送り先は統合の会社だけになる（`PRIVACY` の「高速モード」、画面は `reply_mode` を `AGENT_PRIVACY_FEATURES` に持つ）。履歴の回答は `mode: 'fast'` で人格の枠を持たない。
     回答を待つ間も入力欄は閉じない。文字・添付があれば■が送信ボタンに替わり、押す（PCはEnterも）と今の回答を止め、送信中の質問と追加分を空行でつないだ1つの質問として送り直す（`AGENT_RETHINK`。1回の上限を超えるなら止めずに知らせる）。2つの区画はトップページとアプリで同じ中身にする（`test-magi2.mjs` が照合、実画面は `test-magi-reply-mode-browser.mjs`）。
   - 次の質問の予測: リクエストに `suggest: true` を付けると、統合の答えの後に軽量モデル（`anthropic.haiku`・推論なし、HTTP失敗時だけOpenAI）で

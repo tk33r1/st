@@ -80,4 +80,4 @@ T12では`SITE_RANK_SCOPES`に測る媒体だけを一時的に加え、同じ�
 
 各要求のrequest_id・generation・cached・N/M/J・complete・status・結果ID・時間を残す。キャッシュ、版の相違、rate_limited、index_updating、通知や対象数の欠落、不正なリンクは不成立。失敗と時間切れは `max(実時間, 8000)` を時間に入れ、成功数・時間切れ数も残す。p95は昇順の `ceil(0.95*n)` 番目。24件がそろわない回や2回の版・問い・設定が違う測定を合格としない。p95の上限は1500ms。24問の精度は参考値として保存し、正式なfinal30問の精度合否を置き換えない。
 
-`--probe` の終了コードは疎通の成立だけで決める。`--browser` は成立とp95を判定する。このCLIだけで切断・通知の期限・有効化後のprivacyを合格にしない。それらは [検証計画書](../../../../assets/site-search-phase3-verification.md) のV06・V09・V14で確認する。
+`--probe` の終了コードは疎通の成立だけで決める。`--browser` は成立とp95を判定する。このCLIだけで切断・通知の期限・有効化後のprivacyを合格にしない。それらは [検証計画書](../../../../assets/archive/site-search-phase3-verification.md) のV06・V09・V14で確認する。

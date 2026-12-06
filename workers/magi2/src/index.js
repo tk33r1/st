@@ -746,7 +746,7 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
   finally { if (!rank) log('site_search', 'elapsed_ms', Date.now() - started); }
 }
 
-// 404 のサイト内検索の②（Jev の検索。assets/site-search-design.md 3章）。
+// 404 のサイト内検索の②（Jev の検索。assets/archive/site-search-design.md 3章）。
 // 応答はどれも { status, complete, reason, searched, results } の形。回数の上限は 429、要求の誤りは 400、ほかは 200。
 // 検索語・候補の中身・上流の本文はログにも通知にも出さない
 async function handleSiteRank(request, env, ctx, { requestId, cors, log }, body, signal, started) {

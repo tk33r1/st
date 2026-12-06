@@ -19,7 +19,7 @@ EXCLUDE = {'/magi-app/www/'}
 # Worker（workers/magi2/site-search.js の makeSitePages）の検査と同じ上限。合わない行があればビルドを止める
 KINDS = ('tool', 'game', 'article', 'page')
 LIMITS = {'id': 240, 'title': 160, 'description': 320, 'detail': 640}
-# 404 の Jev の検索（②）に渡す項目（assets/site-search-design.md 4章）。Worker の makeSitePages と同じ上限。
+# 404 の Jev の検索（②）に渡す項目（assets/archive/site-search-design.md 4章）。Worker の makeSitePages と同じ上限。
 # Jev に渡す1件は400文字まで。説明は Worker が切るが、それ以外（種類・題名・タグ・カテゴリー・ジャンル）だけで超える行は
 # 元の JSON を直すよう、ここでビルドを止める。
 RANK_FIELDS = {'tool': ('rank_title', 'tags', 'category'), 'game': ('rank_title', 'genre'), 'article': ('rank_title', 'tags')}

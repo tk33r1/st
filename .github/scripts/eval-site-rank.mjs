@@ -1,4 +1,4 @@
-// 404 のサイト内検索の②（Jev）の評価（assets/site-search-design.md 10.4・10.5）。
+// 404 のサイト内検索の②（Jev）の評価（assets/archive/site-search-design.md 10.4・10.5）。
 //   --check                  評価セット（.github/site-search/rank-queries.json）の形式の検査
 //   --hash                   手元と本番の索引の index_hash・candidate_hash を並べる（T3.6・T3.7 の照合）
 //   --smoke-payload          週次の smoke（ai_models.py）が送る要求（決まった3問）を JSON で出す。npm の依存を読まない
@@ -303,7 +303,7 @@ export async function accuracy(magi, { data: given } = {}) {
   console.log(accuracyReport(record, file));
 }
 
-// 精度のまとめ（assets/site-search-evaluation.md に貼れる形）。生の記録だけから作る（--report で Jev を呼び直さずに出し直せる）
+// 精度のまとめ（assets/archive/site-search-evaluation.md に貼れる形）。生の記録だけから作る（--report で Jev を呼び直さずに出し直せる）
 export function accuracyReport(record, file) {
   const queries = record.queries || JSON.parse(read(QUERIES)).queries.filter(q => q.set === record.set); // 古い記録には問い合わせが無い
   const thresholds = record.thresholds, methods = [...new Set(record.measurements.map(m => m.method))];

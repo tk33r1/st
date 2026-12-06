@@ -10,14 +10,14 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 
 | 用途 | 問いの形 | コード | 評価の記録 |
 | --- | --- | --- | --- |
-| magi2 の発言分類・初回の言語判定 | A2の`fact_mode`では`choice`初回6問・継続5問（旧画面は最大5問・継続4問）。DJ初回2問・継続1問。A3では、確認への回答を分類するときだけ元の相談・質問と選択肢・直前のintent/freshを`state.clarification`へ足す。討議の判定・質問生成はHaikuが担当し、討議・人格カードはJevへ送らない | `workers/magi2/classification.js`、`personas.js` の `INTENT_CLASSIFY` | [対話改修評価](../workers/magi2/対話改修評価.md)、[A3実装評価](../workers/magi2/A3実装評価.md)、既存の公開評価 |
-| 404の会話継続（A5・2026-10-16公開） | 初回language・maliceの2問、継続maliceの1問。今回の質問と直前2つのユーザー本文だけ。AI回答・ページ名・人格カードは送らない | `classification.js` のsite-search profile | [代表2相談の実API確認と限界](../workers/magi2/A5品質確認.md)、[公開評価](../workers/magi2/A5公開評価.md) |
-| 日刊ニトリの SNS 投稿の採否 | `noul` 1問 | `.github/scripts/nitori_social_filter.py` | [sns-jev-evaluation.md](../job/nitoridaily/sns-jev-evaluation.md) |
-| 日刊2誌のニュース候補の採否 | `noul` 1問（基準付き） | `.github/scripts/daily_news_filter.py` | [news-jev-evaluation.md](../job/nitoridaily/news-jev-evaluation.md) |
-| DJ ブースの次の曲の相性 | `score`（5段階） | `workers/dj-request/src/transitions.js` | [jev-evaluation.md](../dj/booth/jev-evaluation.md) |
-| 日刊2誌の意味検索② | `noul`を候補最大20件分まとめて1回 | `workers/magi2/search-scope.js`・`site-rank.js`、`personas.js`の`SITE_RANK.scopes`（画面は`job/assets/daily-ui.js`） | [Phase 3公開評価](../assets/site-search-phase3-release-evaluation.md) |
-| 404 のサイト内検索の② | `noul` を候補の数だけ1回に | `workers/magi2/site-rank.js`、`personas.js` の `SITE_RANK`（画面は `assets/site-search.js`） | [site-search-evaluation.md](../assets/site-search-evaluation.md) |
-| tools/game一覧の意味検索②（Phase 4公開済み） | `noul`を同じscopeの候補最大20件分まとめて1回 | `workers/magi2/search-scope.js`・`site-rank.js`、`personas.js`の`SITE_RANK.scopes`。画面は共通`assets/search-ui.js` | [固定80問・実Jev各2回とsmoke](site-search/phase4/rank/README.md)（2026-10-12）。tools 0.4／game 0.5。[本番final40問・5画面の公開評価](../assets/site-search-phase4-release-evaluation.md)も合格、5scopeを有効化 |
+| magi2 の発言分類・初回の言語判定 | A2の`fact_mode`では`choice`初回6問・継続5問（旧画面は最大5問・継続4問）。DJ初回2問・継続1問。A3では、確認への回答を分類するときだけ元の相談・質問と選択肢・直前のintent/freshを`state.clarification`へ足す。討議の判定・質問生成はHaikuが担当し、討議・人格カードはJevへ送らない | `workers/magi2/classification.js`、`personas.js` の `INTENT_CLASSIFY` | [対話改修評価](../workers/magi2/archive/対話改修評価.md)、[A3実装評価](../workers/magi2/archive/A3実装評価.md)、既存の公開評価 |
+| 404の会話継続（A5・2026-10-16公開） | 初回language・maliceの2問、継続maliceの1問。今回の質問と直前2つのユーザー本文だけ。AI回答・ページ名・人格カードは送らない | `classification.js` のsite-search profile | [代表2相談の実API確認と限界](../workers/magi2/archive/A5品質確認.md)、[公開評価](../workers/magi2/archive/A5公開評価.md) |
+| 日刊ニトリの SNS 投稿の採否 | `noul` 1問 | `.github/scripts/nitori_social_filter.py` | [sns-jev-evaluation.md](../job/nitoridaily/archive/sns-jev-evaluation.md) |
+| 日刊2誌のニュース候補の採否 | `noul` 1問（基準付き） | `.github/scripts/daily_news_filter.py` | [news-jev-evaluation.md](../job/nitoridaily/archive/news-jev-evaluation.md) |
+| DJ ブースの次の曲の相性 | `score`（5段階） | `workers/dj-request/src/transitions.js` | [jev-evaluation.md](../dj/booth/archive/jev-evaluation.md) |
+| 日刊2誌の意味検索② | `noul`を候補最大20件分まとめて1回 | `workers/magi2/search-scope.js`・`site-rank.js`、`personas.js`の`SITE_RANK.scopes`（画面は`job/assets/daily-ui.js`） | [Phase 3公開評価](../assets/archive/site-search-phase3-release-evaluation.md) |
+| 404 のサイト内検索の② | `noul` を候補の数だけ1回に | `workers/magi2/site-rank.js`、`personas.js` の `SITE_RANK`（画面は `assets/site-search.js`） | [site-search-evaluation.md](../assets/archive/site-search-evaluation.md) |
+| tools/game一覧の意味検索②（Phase 4公開済み） | `noul`を同じscopeの候補最大20件分まとめて1回 | `workers/magi2/search-scope.js`・`site-rank.js`、`personas.js`の`SITE_RANK.scopes`。画面は共通`assets/search-ui.js` | [固定80問・実Jev各2回とsmoke](site-search/phase4/rank/README.md)（2026-10-12）。tools 0.4／game 0.5。[本番final40問・5画面の公開評価](../assets/archive/site-search-phase4-release-evaluation.md)も合格、5scopeを有効化 |
 
 ## キーと設定
 

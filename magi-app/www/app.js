@@ -2604,7 +2604,7 @@ setTimeout(initAgentPrivacy, 0);
 // AGENT_EPHEMERAL_END
 
 // MAGI_ACRONYM_BEGIN（トップページと同じ中身。test-magi2.mjs が一致を確かめる）
-// スプラッシュの MAGI の下で、同じ頭字語の二つの読み（工学と芸術）を切り替える。設計は magi-app/magi-dual-acronym-prd.md。
+// スプラッシュの MAGI の下で、同じ頭字語の二つの読み（工学と芸術）を切り替える。設計は magi-app/archive/magi-dual-acronym-prd.md。
 // 見出しの MAGI と中央の Generating は動かさず、前後の語句の組だけを opacity で入れ替える（両面の語句は同じセルに重ねて幅を確保する）。
 // 切り替わったと分かるよう、前の語句を消す → Generating だけの間を置く → 次の語句を出す、の3段にする（7.13）。
 // fadeOut・fadeIn は CSS の .magi-acr-slot > span の transition と同じ値にする。

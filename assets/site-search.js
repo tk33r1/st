@@ -1,5 +1,5 @@
 /**
- * サイト内検索の②（TypeSafe AI で並べ替える検索）の共通部品（assets/site-search-design.md 5章）。
+ * サイト内検索の②（TypeSafe AI で並べ替える検索）の共通部品（assets/archive/site-search-design.md 5章）。
  * 送信・状態と世代・応答の検査・描画・計測を受け持ち、①（キーワードの一致）と③（Shinya Takeda AI）はページが持つ。
  *
  *   const rank = STSiteSearch.rank({ scope, condition, keywordState, keywordCount, elements, labels, onRun, onSettle, onState, track });

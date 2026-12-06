@@ -63,7 +63,7 @@ class Preview(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
-    # ②の模擬（Worker の応答の形は assets/site-search-design.md 3.12）
+    # ②の模擬（Worker の応答の形は assets/archive/site-search-design.md 3.12）
     def rank(self, data):
         query = data['query']
         if query == 'mock-slow':

@@ -751,10 +751,10 @@ export const INTENT_CLASSIFY = {
   },
 };
 
-// 404 のサイト内検索の②（Jev で各ページの「目的に合う確率」を出して並べる。assets/site-search-design.md 3.4）。
+// 404 のサイト内検索の②（Jev で各ページの「目的に合う確率」を出して並べる。assets/archive/site-search-design.md 3.4）。
 // 値の正本。クライアントからは変えられない（費用に関わる値をクライアントに開けない）。環境変数で上書きするのは停止の
 // SITE_RANK_ENABLED と SITE_RANK_SCOPES だけ。問い・基準・閾値・変換を変えたら revision を上げる（キャッシュのキーと評価の記録に入る）。
-// 問いの言語（日本語の基準付き）と閾値（0.4）は Phase 1 の tune で決めた（assets/site-search-evaluation.md）。
+// 問いの言語（日本語の基準付き）と閾値（0.4）は Phase 1 の tune で決めた（assets/archive/site-search-evaluation.md）。
 // 英語の問いは精度が同じで答えの無いものへの誤表示が多かったので消した。
 // 日刊は「記事の内容で知りたいことが分かるか」を問う。初期値であり、Phase 3 の精度は未評価。
 const dailyRankQuestions = {

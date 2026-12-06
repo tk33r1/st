@@ -19,7 +19,7 @@ const full=process.argv.includes('--full');
 assert(!(full&&mode==='run'),'独立20相談は計画・模擬確認だけ。有料収集は新しい予算・入力の確認後に別途有効化する');
 const chosen=opt('cases','collect-01,collect-03,collect-05').split(',');
 assert(chosen.length>=1&&chosen.length<=3&&new Set(chosen).size===chosen.length,'1回の収集は異なる最大3件');
-const proposalPath=full?'.github/scripts/fixtures/magi-dialogue-a3-final-20261017.json':'workers/magi2/A3追加評価入力案.md', proposal=read(proposalPath);
+const proposalPath=full?'.github/scripts/fixtures/magi-dialogue-a3-final-20261017.json':'workers/magi2/archive/A3追加評価入力案.md', proposal=read(proposalPath);
 const pool=full?JSON.parse(proposal).cases:[...proposal.matchAll(/^\| (collect-\d+) \| ([^\r\n|]+) \|/gm)].map(m=>({id:m[1],input:m[2].trim()}));
 const cases=full?pool:chosen.map(id=>{const c=pool.find(c=>c.id===id);assert(c,'unknown input');return c;});
 if(full)assert.equal(cases.length,20);

@@ -1,7 +1,7 @@
 name: Site Search URL Check
 
 # 検索語が URL・参照元・計測に残らないことを、本番の tk.st で本物の GTM・Ahrefs を読み込んで確かめる
-# （assets/site-search-design.md 10.3、計画書 T4.10）。手動のときだけ動かす。
+# （assets/archive/site-search-design.md 10.3、計画書 T4.10）。手動のときだけ動かす。
 # 計測の送信は記録してから止める（GA4・Ahrefs・Cloudflare Web Analytics のデータを汚さない）。③の Worker への要求も
 # テストが応答を差し替えるので、本番の Worker は呼ばない。
 

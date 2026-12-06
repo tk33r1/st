@@ -1,6 +1,6 @@
 # Phase 4 実装着手の記録
 
-2026-10-12更新（着手は2026-10-11）。ローカルの実装・部分検証。Phase 4の完了／公開記録ではない。正本の作業表は[実装計画](../../../assets/site-search-phase4-plan.md)7章。
+2026-10-12更新（着手は2026-10-11）。ローカルの実装・部分検証。Phase 4の完了／公開記録ではない。正本の作業表は[実装計画](../../../assets/archive/site-search-phase4-plan.md)7章。
 
 ## できたもの
 
@@ -216,4 +216,4 @@ mainへc1142b34を反映し、Pages1760c14bが公開完了。最終Linux38189518
 
 最初のURL検査が同一サイトのCloudflare先読み設定GET /cdn-cgi/speculationの初期Refererを外部計測と扱って停止したため、既存Phase 3の区別を固定GETパスだけへ限定して検査を修正した。外部通信・URL・本文は引き続き検査し、全5scopeの本番検査が合格。先の実検索1件も記録へ残し、共有枠への実要求は本番final40＋公開確認6＋旧入口3＝49件。
 
-最後に公開後botの10087b7e（sitemap／dateModified）を取り込んだ。実装済みとして4資料を凍結し、正本はコードとした。版・証跡・再現手順・初回入力／準備停止・実機IME／読み上げ未検証などの限界は[Phase 4公開評価](../../../assets/site-search-phase4-release-evaluation.md)へ固定した。
+最後に公開後botの10087b7e（sitemap／dateModified）を取り込んだ。実装済みとして4資料を凍結し、正本はコードとした。版・証跡・再現手順・初回入力／準備停止・実機IME／読み上げ未検証などの限界は[Phase 4公開評価](../../../assets/archive/site-search-phase4-release-evaluation.md)へ固定した。

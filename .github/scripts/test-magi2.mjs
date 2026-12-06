@@ -894,7 +894,7 @@ test('通知の成功応答の本文が止まっても取り消して終え、�
   assert.equal(cancelled, true); assert.equal(w.env.DB.rows.size, 1);
 });
 
-// --- 404 のサイト内検索の②（Jev。assets/site-search-design.md 10.1）---
+// --- 404 のサイト内検索の②（Jev。assets/archive/site-search-design.md 10.1）---
 const JEV = 'https://api.typesafe.ai/v1/systemone';
 function rankWorker(jev, extra = null) {
   const jevCalls = [], mails = [];

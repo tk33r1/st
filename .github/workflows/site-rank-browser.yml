@@ -1,6 +1,6 @@
 name: Site Rank Browser Timing
 
-# 404 のサイト内検索の②（Jev）の応答時間を、本物のブラウザから本番の Worker へ送って測る（assets/site-search-design.md 10.4、
+# 404 のサイト内検索の②（Jev）の応答時間を、本物のブラウザから本番の Worker へ送って測る（assets/archive/site-search-design.md 10.4、
 # 計画書 T3.7）。手動のときだけ動かす。2回目は UTC の別の日に起動する。
 # 本番の Worker の SITE_RANK_ENABLED が true のときだけ測れる（false なら --probe の結果を見て止まる）。
 # Worker は Origin（https://tk.st の 404 のページから送る）で受けるので、キーは要らない。費用は Jev の約40回分。

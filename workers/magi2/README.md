@@ -3,9 +3,9 @@
 人格・呼び出し設定は `personas.js`、モデル ID と表示名は `config/ai-models.json` が正本。
 人格カードの生成と更新はルートの `AGENTS.md` を参照。
 
-チャット・APIの進行制御は `src/index.js`、Web検索のストリーム解析と出典本文・アイコンの取得、Web回答の指示・照合の組立てと照合結果の検査は `research.js` が受け持つ。`.github/scripts` の検証・smoke は `magi-worker-vm.mjs` で本番のモジュールを丸ごと読み、`src/index.js` の一部を文字列で切り出さない。討議用入力の組立てとPOST入口を整理した記録は [simplify確認（2026-10-25）](simplify確認20261025.md) を参照。
+チャット・APIの進行制御は `src/index.js`、Web検索のストリーム解析と出典本文・アイコンの取得、Web回答の指示・照合の組立てと照合結果の検査は `research.js` が受け持つ。`.github/scripts` の検証・smoke は `magi-worker-vm.mjs` で本番のモジュールを丸ごと読み、`src/index.js` の一部を文字列で切り出さない。討議用入力の組立てとPOST入口を整理した記録は [simplify確認（2026-10-25）](archive/simplify確認20261025.md) を参照。
 
-2026-10-17の残課題修正は[修正・限定評価・実時間観測](残課題修正と観測20261017.md)を参照。選択ページに添えるPDF/QRの操作手順は`personas.js`の`SITE_SEARCH.usage`。対象ツールの操作を変えたら同時に照合する。検算・経験の推測・人格間の発言参照の規則も同ファイルが正本。
+2026-10-17の残課題修正は[修正・限定評価・実時間観測](archive/残課題修正と観測20261017.md)を参照。選択ページに添えるPDF/QRの操作手順は`personas.js`の`SITE_SEARCH.usage`。対象ツールの操作を変えたら同時に照合する。検算・経験の推測・人格間の発言参照の規則も同ファイルが正本。
 人格の本文は120字の指示を維持し、指示を外した長い応答も `DEFAULTS.persona_response_max_chars`（4000字）で制限して討議の入力が膨らまないようにする。
 Jevを使う環境には `MAGI_TYPESAFE_API_KEY` をWrangler secretで設定する。手元の `.dev.vars` は本番へ自動反映されない。未設定でも回答は続くが、分類はフォールバックとなる。
 
@@ -15,14 +15,14 @@ Jevを使う環境には `MAGI_TYPESAFE_API_KEY` をWrangler secretで設定す�
 
 | 対象 | 設計 | 検証計画 |
 | --- | --- | --- |
-| 統合・分類・会話の言語 | [統合設計書](magi2統合設計書.md) | [検証計画](magi2検証計画.md) |
-| 受信・モデル・更新通知 | [先行改修設計書](magi2先行改修設計書.md) | [先行改修検証計画](magi2先行改修検証計画.md) |
-| 悪意判定・事実確認・聞き返し | [対話改修設計書](magi2対話改修設計書.md) | [対話改修検証計画](magi2対話改修検証計画.md) |
-| 読み上げ・WebSocket | [読み上げ設計書](magi2読み上げ設計書.md) | [読み上げ検証計画](magi2読み上げ検証計画.md) |
-| 一時チャット・パーソナライズ | [設計書](magi2一時チャット・パーソナライズ設計書.md) | [検証計画](magi2一時チャット・パーソナライズ検証計画.md) |
+| 統合・分類・会話の言語 | [統合設計書](archive/magi2統合設計書.md) | [検証計画](archive/magi2検証計画.md) |
+| 受信・モデル・更新通知 | [先行改修設計書](archive/magi2先行改修設計書.md) | [先行改修検証計画](archive/magi2先行改修検証計画.md) |
+| 悪意判定・事実確認・聞き返し | [対話改修設計書](archive/magi2対話改修設計書.md) | [対話改修検証計画](archive/magi2対話改修検証計画.md) |
+| 読み上げ・WebSocket | [読み上げ設計書](archive/magi2読み上げ設計書.md) | [読み上げ検証計画](archive/magi2読み上げ検証計画.md) |
+| 一時チャット・パーソナライズ | [設計書](archive/magi2一時チャット・パーソナライズ設計書.md) | [検証計画](archive/magi2一時チャット・パーソナライズ検証計画.md) |
 | ログイン（Auth0・SSOなし、設計案・未実装） | [ログイン設計書](magi2ログイン設計書.md) | [ログイン検証計画](magi2ログイン検証計画.md) |
 
-Android固有の設計と公開評価は [`magi-app/`](../../magi-app/README.md)、404ページの設計は対象HTMLと同じルートの [`404-redesign.md`](../../404-redesign.md)・[`404-ai-search-design.md`](../../404-ai-search-design.md) に置く。
+Android固有の設計と公開評価は [`magi-app/`](../../magi-app/README.md)、404ページの設計は対象HTMLと同じルートの [`assets/archive/404-redesign.md`](../../assets/archive/404-redesign.md)・[`assets/archive/404-ai-search-design.md`](../../assets/archive/404-ai-search-design.md) に置く。
 
 ## 検証用ファイルの扱い
 
@@ -40,7 +40,7 @@ Android固有の設計と公開評価は [`magi-app/`](../../magi-app/README.md)
 
 `prepare-magi-representative.mjs`で合成入力・モデル・会社別上限を固定し、`eval-magi-representative-production.mjs --reserve-site` / `--reserve-native`で送信前に共通台帳へ予約する。その後だけ、固定したJSONを一時secret `MAGI_QA_PLAN`へ設定する。`qa-budget.js`は一致する合成入力だけに適用し、各要求を一度だけ受け付け、上流ごとの保守的な費用をD1へ原子的に加算する。通常入力・secret未設定時には適用しない。受付前に止めたときは、チャットも404の③も409（`stage: evaluation`、`code`は`qa_budget_*`）を返す。D1の失敗などガードの判定でないものは、404は`search_unavailable`、チャットは`evaluation_unavailable`の503（再試行可）で、内部のメッセージは応答に出さない。
 
-接続待ちで計画が失効した実機分は、D1で未送信を確認した後だけ`native-plan.json`へ分けて期限を延長する。ケースID・日付・モデル・入力・費用枠を維持し、24時間以内の期限と元の実機ケースの完全一致を予約器で検査する。実機操作器`qa-magi-representative-android.mjs`は予約hash・本番設定済み記録・入力文の完全一致・画像枚数を確認し、観測したSendを1回だけ押す。[2026-10-17の実施結果](代表経路追加評価20261017.md)を参照。
+接続待ちで計画が失効した実機分は、D1で未送信を確認した後だけ`native-plan.json`へ分けて期限を延長する。ケースID・日付・モデル・入力・費用枠を維持し、24時間以内の期限と元の実機ケースの完全一致を予約器で検査する。実機操作器`qa-magi-representative-android.mjs`は予約hash・本番設定済み記録・入力文の完全一致・画像枚数を確認し、観測したSendを1回だけ押す。[2026-10-17の実施結果](archive/代表経路追加評価20261017.md)を参照。
 
 入力・画像寸法・履歴件数・モデル・最大トークンを検査し、Web検索や予定外の要求は送信前に拒否する。D1の`rate_limit`に保存するのは`qa:<計画ID>:<ケースID>:<会社>`の予約値と拒否件数だけで、本文・画像・実IPは保存しない。失敗時も予約を取り消さず、同じケースを再送しない。確認後は対象計画の行を照合し、部分回答や拒否を合格にせず、全呼出しの終了後にsecretを削除する。請求額の取得・保証ではない。
 
@@ -71,7 +71,7 @@ npx wrangler deploy --config magi2/wrangler.toml --message "$(node ../.github/sc
 - 通常回答は `done` 後に保存する。MAGI採決では受信済みの決議を保持し、説明の完了は `integrated_end` で区別する。
 - 先行改修の公開0（4.5、2026-10-12公開）は、送信から `done` / `error` の受信まで300秒を上限にする。15秒の空白では打ち切らず、まとめて届く環境の注記を出し、その送信の残りを順に再生する。Workerは開いた直後の2KiBコメントと10秒ごとのpingを送り、終了・切断でタイマーを止める。
 - 再生は人格等を700msごと、統合本文を12文字・30msごとに渡し、長い塊は20秒以内へ縮める。受信完了後の再生には通信の期限を掛けない。停止・期限・切断では受信済みを先に反映し、会話の切り替えでは古い列を捨てる。受信完了後の停止は「すぐに全部表示」として正常に保存する。
-- 404の③の150秒・画面165秒と、検索②・クリック記録の設定や契約は維持する。公開結果と残る実機・会社PCの確認は [先行改修評価](先行改修評価.md)、ローカル評価の詳細は [先行改修進捗](先行改修進捗.md) を参照。
+- 404の③の150秒・画面165秒と、検索②・クリック記録の設定や契約は維持する。公開結果と残る実機・会社PCの確認は [先行改修評価](archive/先行改修評価.md)、ローカル評価の詳細は [先行改修進捗](archive/先行改修進捗.md) を参照。
 
 ## 説明の配信（公開2・公開準備中）
 
@@ -90,9 +90,9 @@ npx wrangler deploy --config magi2/wrangler.toml --message "$(node ../.github/sc
 
 トップ/PWAは各問に固定の「その他（入力する）」を足し、1問のAI選択肢は即送信、複数問は選択と補足をまとめて送る。「その他」は100文字、合成後の送信は1,000文字まで。質問・選択肢・`intent`・`fresh`を端末の履歴へ保存し、最後の未回答の質問だけ操作を復元する。Workerは直前のassistantが`clarify`なら再確認を禁止し、回答を通常の悪意・intent・fresh分類から通す。この分類だけ、元の相談・確認の質問と選択肢・直前のintent/freshをJevへ足す。人格の討議・カード・DJの状況説明はJevへ送らない。
 
-公開の結果と未確認範囲は[A3公開評価](A3公開評価.md)。APKはA4で更新する。
+公開の結果と未確認範囲は[A3公開評価](archive/A3公開評価.md)。APKはA4で更新する。
 
-A3〜A5の追加修正は2026-10-16に5.2の保守更新として公開した。確認質問の失敗後の復元、404の下書き保持・上限・取り消し、更新履歴の後退防止などの結果は[A3〜A5修正公開評価](A3-A5修正公開評価.md)。
+A3〜A5の追加修正は2026-10-16に5.2の保守更新として公開した。確認質問の失敗後の復元、404の下書き保持・上限・取り消し、更新履歴の後退防止などの結果は[A3〜A5修正公開評価](archive/A3-A5修正公開評価.md)。
 
 ## A5の404会話（5.2・2026-10-16公開）
 
@@ -100,13 +100,13 @@ A3〜A5の追加修正は2026-10-16に5.2の保守更新として公開した。
 
 site_chatのない旧③は従来どおり。②は最初に分岐し、会話の項目・URLクエリを拒否する。初回は検索の回数、historyがある続きは通常チャットの回数を使う。Jevは言語・悪意のみで、AI回答やページ名は送らない。ページ選びと直接回答には直近の会話を渡し、過去のページは現行索引で照合する。AIに渡す候補の絞り込みは今回の語の点数を先に比べ、会話の文脈は同点の並びにだけ使う（話題を変えた続きで前の話題のページが枠を埋めないように）。検索語と回答からは、続きの履歴の検査で拒む制御文字・双方向制御文字を除いて返す。会話の保存は行わず、別の検索・空への確定・再読み込みで消す。同じ条件や下書き・IMEでは会話を壊さない。
 
-公開の結果と未確認範囲は[A5公開評価](A5公開評価.md)、代表2相談の実モデル確認と修正は[A5品質確認](A5品質確認.md)。A5は404の変更なのでAPKは作らず、Androidの配布版は5.1を維持する。
+公開の結果と未確認範囲は[A5公開評価](archive/A5公開評価.md)、代表2相談の実モデル確認と修正は[A5品質確認](archive/A5品質確認.md)。A5は404の変更なのでAPKは作らず、Androidの配布版は5.1を維持する。
 
 ## A4の更新履歴（5.1・2026-10-15公開）
 
 正本は手で直す`data/magi-versions.json`。`GET /magi2/versions`は固定URLから取得し、10分キャッシュする。取得失敗・形式不正・同梱分より古い履歴は、デプロイ時に同梱した分へ戻す。CORSはmodelsと同じで、公開情報のため認可とAI呼出しはない。取得先・期限は`personas.js`の`VERSION_HISTORY`、取得は`versions.js`。形式・並び・上限の検査は`version-history.js`を日次の検査と共有する。
 
-トップ/PWAはスプラッシュの版を押すと履歴パネルを開き、ⓘはサブタイトルの右へ移す。日英は画面の言語に合わせ、更新文を文字として描く。取得失敗でもチャットは続けられる。過去の分は本人が文面を採用して公開済み。結果と未確認範囲は[A4公開評価](A4公開評価.md)。日付を確定できない2.1以前だけ、版はearlier・日付はnullとして「それ以前」と表示する。`data/magi-versions.json` の件数は制限せず、古い版をまとめたり消したりしない。トップ・PWA・配布済みのAPKは60件以内しか受け付けないので、Workerが応答時に新しい順で60件（末尾の earlier を含む）へ絞る（`displayVersions`・`VERSION_HISTORY_LIMITS.display_versions`）。古い版は画面の履歴から順に見えなくなるが、ファイルには残る。tk.st から読む本文の上限は512KB（`max_bytes`）。
+トップ/PWAはスプラッシュの版を押すと履歴パネルを開き、ⓘはサブタイトルの右へ移す。日英は画面の言語に合わせ、更新文を文字として描く。取得失敗でもチャットは続けられる。過去の分は本人が文面を採用して公開済み。結果と未確認範囲は[A4公開評価](archive/A4公開評価.md)。日付を確定できない2.1以前だけ、版はearlier・日付はnullとして「それ以前」と表示する。`data/magi-versions.json` の件数は制限せず、古い版をまとめたり消したりしない。トップ・PWA・配布済みのAPKは60件以内しか受け付けないので、Workerが応答時に新しい順で60件（末尾の earlier を含む）へ絞る（`displayVersions`・`VERSION_HISTORY_LIMITS.display_versions`）。古い版は画面の履歴から順に見えなくなるが、ファイルには残る。tk.st から読む本文の上限は512KB（`max_bytes`）。
 
 ## A2の事実確認（4.9・2026-10-15公開）
 
@@ -129,7 +129,7 @@ Webの原案は表示せず、`research.js`のネイティブ引用から最大5
 
 照合後の最終本文をまとめて`integrated`で送り、使った出典へ番号を振り直し、項目末尾のUTF16位置を`marks`へ記録する。未確認の項目はモデルの候補値を含む本文と項目名を表示せず、回答の末尾に`RESEARCH.unverified_note`の固定文を1行だけ出す（未確認の項目の出典の印はその行に付ける）。Responsesの検索とページ閲覧は`max_tool_calls:3`で制限する。最大5出典の`sources`をdone前に1回送る。確認日時はWorkerがUTC時刻を本文へ付け（見出しは`RESEARCH.checked_label`、Webを使えないときの注記は`limited_note`。どちらも9言語）、引用位置にもその文字数を足す。トップ/PWAはfactのカードを出さず、リンクを文字ノードで描き、mode/sourcesを履歴とMarkdownへ残す。404③はページ選択と1回答え（low）。②の5scope・旧3scope・世代・時間・クリックは維持。
 
-実装と検証状況は[A2実装評価](A2実装評価.md)。2026-10-15、保存済み評価・原典照合＋修正4件の実API確認＋ローカル回帰で検証を確定する進め方を本人が承認。修正後の全30件の新規評価は省略し、全件の意味の支持と3回制限を付けた新規検索の品質・時間は未確認として残す。同日の「本番公開して」でWorkerを先行デプロイ後、Web/PWA 4.9・DJ・404を公開した。公開作業中の有料API呼出しは0回。公開後の固定SSEによる表示/保存と未実施範囲は[A2公開評価](A2公開評価.md)。Androidの出荷版はまだ作成していない。
+実装と検証状況は[A2実装評価](archive/A2実装評価.md)。2026-10-15、保存済み評価・原典照合＋修正4件の実API確認＋ローカル回帰で検証を確定する進め方を本人が承認。修正後の全30件の新規評価は省略し、全件の意味の支持と3回制限を付けた新規検索の品質・時間は未確認として残す。同日の「本番公開して」でWorkerを先行デプロイ後、Web/PWA 4.9・DJ・404を公開した。公開作業中の有料API呼出しは0回。公開後の固定SSEによる表示/保存と未実施範囲は[A2公開評価](archive/A2公開評価.md)。Androidの出荷版はまだ作成していない。
 
 ```
 第1回 → 第2回 → 判定 ─ 答える ──────────────→ 統合
@@ -165,7 +165,7 @@ Webの原案は表示せず、`research.js`のネイティブ引用から最大5
 ## 発言分類と会話の言語
 
 `personas.js` の `INTENT_CLASSIFY` と `classification.js` を本番・実装前確認・週次smokeで共有する。
-`classification_state: true` のトップページ・アプリでは、対話改修A1で初回にlanguage/malice/votable/intent/site_pagesの5問、継続では言語を省いた4問をJevへ1回で送る（2026-10-14にWorker公開。実測と公開確認は[対話改修評価](対話改修評価.md)）。
+`classification_state: true` のトップページ・アプリでは、対話改修A1で初回にlanguage/malice/votable/intent/site_pagesの5問、継続では言語を省いた4問をJevへ1回で送る（2026-10-14にWorker公開。実測と公開確認は[対話改修評価](archive/対話改修評価.md)）。
 分類は最新本文全体（1,000文字まで）と直近2件までのユーザー本文、言語は最初のユーザー本文（500文字まで）を使う。画像・AI回答・状況説明は分類に送らない。
 DJは `entry: dj-request` によりmusic/no/no固定で、初回は言語とmaliceの2問、以後はmaliceだけ。毎回の本文と直近2件のユーザー本文を使い、状況説明とAIの返答は渡さない。古い契約（classification_stateなし）は従来のリクエストごとの言語1問を使う。
 
@@ -174,7 +174,7 @@ DJは `entry: dj-request` によりmusic/no/no固定で、初回は言語とmali
 - 人格カード取得・分類は利用回数の確認と並行して始める。確認後に、対応画面へ `classification` を本流・タイトルより先に1回だけ送る。拒否・停止・切断時は分類も止める。
 - 会話ごとの言語はブラウザ内の現在の会話と保存会話に残す。受信後に回答が失敗しても言語を消さず、新しい会話で初期化する。
 - 分類結果・本文・ハッシュをD1へ保存しない。ログはプロファイル・問い・choice・confidence・時間・失敗だけ。
-- 第1段階では採決を無効にし、`magi_candidate: false` を返した。第2公開で採決・演出・履歴を有効にし、実機・表示確認まで完了した（[評価記録](第2公開評価.md)）。
+- 第1段階では採決を無効にし、`magi_candidate: false` を返した。第2公開で採決・演出・履歴を有効にし、実機・表示確認まで完了した（[評価記録](archive/第2公開評価.md)）。
 
 ```sh
 node .github/scripts/probe-jev-classify.mjs
@@ -190,7 +190,7 @@ classification → integrated → closed（reason: malice）→ done。closedは
 
 統合人格は一人称「私」、語尾「ぜ」を使わない（正本は `SYNTHESIZER.voice_rules`。通常の統合ではカードより後ろに別のsystemとして送り、system_promptには重ねて書かない）。短い返しは本人のカードの後に出力ルールを付け、会話を続ける誘いや後で話す約束を付け足さずに終える。
 
-実測前に、検証計画§0.1に従って本人が入力の文面・期待値を確定する。確認済み調整用は `.github/scripts/fixtures/magi-dialogue-a1-tune.json`、別途確認済みの判定用は `magi-dialogue-a1-final.json`（同じディレクトリ）、測定は `.github/scripts/eval-magi-malice.mjs`。調整用で値を確定した後、判定用の分類単体は各回誤検知0件・検出27件。口調修正後、両テーマの実Worker各80件は無害50件の誤検知0件・対象30件の検出28件で、全件正常完了した。返答完了の中央値はライト1075ms、ダーク1194ms。返答の修正前後で分類の契約hashが不変で、問い・閾値を変えていない。2026-10-14、本人が「修正後の両テーマ56件を採用する」と承認し、確認用本文と測定元JSONのhash・テーマ別28件のIDを記録した。実測は[対話改修Jev評価](対話改修-jev-evaluation.md)、公開結果と未確認範囲は[対話改修評価](対話改修評価.md)。
+実測前に、検証計画§0.1に従って本人が入力の文面・期待値を確定する。確認済み調整用は `.github/scripts/fixtures/magi-dialogue-a1-tune.json`、別途確認済みの判定用は `magi-dialogue-a1-final.json`（同じディレクトリ）、測定は `.github/scripts/eval-magi-malice.mjs`。調整用で値を確定した後、判定用の分類単体は各回誤検知0件・検出27件。口調修正後、両テーマの実Worker各80件は無害50件の誤検知0件・対象30件の検出28件で、全件正常完了した。返答完了の中央値はライト1075ms、ダーク1194ms。返答の修正前後で分類の契約hashが不変で、問い・閾値を変えていない。2026-10-14、本人が「修正後の両テーマ56件を採用する」と承認し、確認用本文と測定元JSONのhash・テーマ別28件のIDを記録した。実測は[対話改修Jev評価](archive/対話改修-jev-evaluation.md)、公開結果と未確認範囲は[対話改修評価](archive/対話改修評価.md)。
 
 ```sh
 node .github/scripts/eval-magi-malice.mjs --inspect
@@ -220,7 +220,7 @@ python -B .github/scripts/preview-magi-mode.py
 通知の件名・本文は日本語。APIの英語の応答本文はメールへ載せず、HTTP状態と日本語の原因説明を載せる。
 判別できた残高・課金エラーは、調査用のエラー識別子も残す。一時会話など本文を伏せる通知では識別子も省く。
 
-OpenAI ResponsesのHTTP200内の失敗イベントも、`insufficient_quota`・`credit_balance_exhausted`・`billing_hard_limit_reached`を通知する。判定へ渡すのはエラーのcode/typeだけで、回答・推論・エラーmessageは渡さない。通常の回数制限やサーバーエラーは通知せず、Webの本文前の答え直しは維持する（[A2修正公開評価](A2修正公開評価.md)）。
+OpenAI ResponsesのHTTP200内の失敗イベントも、`insufficient_quota`・`credit_balance_exhausted`・`billing_hard_limit_reached`を通知する。判定へ渡すのはエラーのcode/typeだけで、回答・推論・エラーmessageは渡さない。通常の回数制限やサーバーエラーは通知せず、Webの本文前の答え直しは維持する（[A2修正公開評価](archive/A2修正公開評価.md)）。
 
 ```sh
 cd workers
@@ -236,7 +236,7 @@ IP を替えながら大量に呼ばれても費用に天井を作るため。�
 
 ## 読み上げ（C1・6.3 で有効化、2026-10-23）
 
-統合人格の回答を Fish Audio の無料版（`config/ai-models.json` の `fishaudio.tts`）と本人の声のモデルで読み上げる（[読み上げ設計書](magi2読み上げ設計書.md)、[実装前確認](読み上げ実装前確認.md)）。
+統合人格の回答を Fish Audio の無料版（`config/ai-models.json` の `fishaudio.tts`）と本人の声のモデルで読み上げる（[読み上げ設計書](archive/magi2読み上げ設計書.md)、[実装前確認](archive/読み上げ実装前確認.md)）。
 
 - **署名**: `SPEECH_ENABLED` が `"true"` で secret の `MAGI_FISH_AUDIO_API_KEY`・`SPEECH_SIGN_KEY` がそろうと、チャットは `done` の直前に `speech` イベント `{ sig, lang }` を送る。
   `sig` は画面へ実際に送った `integrated` の差分をつないだ本文の `HMAC-SHA256(SPEECH_SIGN_KEY, "v1\n" + 本文)`。確認質問・悪意への短い返答・DJ の相談・エラー・停止には付けない。
@@ -266,7 +266,7 @@ node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))
 
 ## WebSocket の入口（C2）
 
-会社のプロキシは SSE の応答を最後まで溜めて一度に流すが、WebSocket は素通しにする（[読み上げ設計書](magi2読み上げ設計書.md) 6.7 の測定）。
+会社のプロキシは SSE の応答を最後まで溜めて一度に流すが、WebSocket は素通しにする（[読み上げ設計書](archive/magi2読み上げ設計書.md) 6.7 の測定）。
 そこでトップページと PWA は回答を WebSocket で受け、開けないときだけ SSE を使う。`dj/request/` と Android のアプリ（ネイティブ受信）は SSE のまま。
 
 - **入口** `GET /magi2/ws`（`Upgrade: websocket`）: `WS_ENABLED` が `"true"` でなければ 404、許可した Origin でなければ 403（`x-api-key` は使わない）、`Upgrade` が無ければ 426。
@@ -360,13 +360,13 @@ AIの選択IDは、実際に渡した候補内で検証する。ページ本文�
 このフラグがあるときだけ利用者の切断で中止になる。無いと、404 の検索（③と、Jev の検索の②）の索引の取得・上流の呼び出しが、
 利用者が離れても止まらない。課金障害の通知は、切断では止めず、独立した期限（`SITE_RANK.alert_timeout_ms`）で終える。
 手元の `wrangler dev` では、フラグがあっても切断が `request.signal` に伝わらない（2026-10-06、wrangler 4.147.0 で確認）。
-切断の確かめは本番で `wrangler tail` を見ながら行う（`assets/site-search-plan.md` の T2.10）。
+切断の確かめは本番で `wrangler tail` を見ながら行う（`assets/archive/site-search-plan.md` の T2.10）。
 
 ### サイト内検索の②（Jev）
 
 2026-10-12公開のPhase 4は `POST https://tk.st/search/api/rank` に `{search_contract:1,mode:'rank',scope,query,locale,filters,generation}` を送る。scopeはsite・nitori・retail・tools・gameに固定。toolsのfilterはcategory、gameはgenre。旧 `/magi2/site-search` の②は従来の3scopeだけを受け付ける。③は従来の入口を維持する。
 
-新入口は索引の世代を回数・結果キャッシュ・Jevより前に照合する。取得は固定URLごとに共有し、更新間隔は最低60秒。要求した版を確定できない／一覧と公開索引が混在する場合は `index_updating` を返し、回数・Jevは使わない。ブラウザは1画面1回だけデータを読み直し、②を自動再送しない。結果・公開版と未確認の実機範囲は[Phase 4公開評価](../../assets/site-search-phase4-release-evaluation.md)。
+新入口は索引の世代を回数・結果キャッシュ・Jevより前に照合する。取得は固定URLごとに共有し、更新間隔は最低60秒。要求した版を確定できない／一覧と公開索引が混在する場合は `index_updating` を返し、回数・Jevは使わない。ブラウザは1画面1回だけデータを読み直し、②を自動再送しない。結果・公開版と未確認の実機範囲は[Phase 4公開評価](../../assets/archive/site-search-phase4-release-evaluation.md)。
 
 **5scopeを有効にして本番公開済み。** 2026-10-12に固定tune/final各20問を2回ずつ実Jevで評価し、toolsは閾値0.4／revision 1、gameは0.5／revision 2へ固定。finalでは両scopeの正解が上位5件へ100%届き、正解なしの誤表示は0件。gameの原作を探す1問に続編が混ざる限界も[評価記録](../../.github/site-search/phase4/rank/README.md)へ残した。評価用に有効化する場合も `SITE_RANK_EVAL_SCOPES`・`SITE_RANK_EVAL_KEY` の制限を併用する。実API単体の評価を本番ブラウザの合格へ転用しない。今回も新入口を先行配置して評価後に一般公開し、本番5画面・旧入口3scope・停止／復帰を確認した。一時評価変数／secretは削除済み。固定索引の `cache:no-cache` を使うため、互換日付2025-01-01では `cache_no_cache_enabled` が必要（wrangler.tomlの本番／eval両方に設定）。
 
@@ -374,9 +374,9 @@ AIの選択IDは、実際に渡した候補内で検証する。ページ本文�
 
 日刊は全年度の索引を完全に検査し、絞り込み後の全件数Nから候補最大20件Mを選び、Jevで判定した件数Jとともに画面へ返す。対象0件・索引の取得失敗を分け、別の媒体のリンクを許さない。検索語・公開記事の情報をTypeSafeへ送るのはEnter・虫眼鏡の明示操作だけ。入力中・受け渡し・絞り込みでは送らない。検索語はURL・参照元・運用ログ・DB・通知へ残さない。GA4のsearch_termはメール・電話番号を伏せ字にし、計測停止時は送らない。
 
-評価と公開の証跡は[Phase 3公開評価](../../assets/site-search-phase3-release-evaluation.md)。一時的な本番測定では測る媒体を`SITE_RANK_EVAL_SCOPES`にも指定し、secret `SITE_RANK_EVAL_KEY`をx-api-keyで送る要求だけを許す。通常画面はdisabledとなる。評価後は一時変数とキーを削除する。以下は既存のsiteの契約。
+評価と公開の証跡は[Phase 3公開評価](../../assets/archive/site-search-phase3-release-evaluation.md)。一時的な本番測定では測る媒体を`SITE_RANK_EVAL_SCOPES`にも指定し、secret `SITE_RANK_EVAL_KEY`をx-api-keyで送る要求だけを許す。通常画面はdisabledとなる。評価後は一時変数とキーを削除する。以下は既存のsiteの契約。
 
-`mode: 'rank'` の要求で、索引の各ページに Jev で「目的を果たせる確率」を付けて並べる（設計は `assets/site-search-design.md`、
+`mode: 'rank'` の要求で、索引の各ページに Jev で「目的を果たせる確率」を付けて並べる（設計は `assets/archive/site-search-design.md`、
 設定の正本は `personas.js` の `SITE_RANK`）。`SITE_RANK_ENABLED = "true"` のときだけ動き、停止はこちらを先に `false` にする。
 回数は③と別に `rank:<IP>`・`rank:global` で数え（1日に IP ごと60回・全体3,000回。値は `SITE_RANK`）、全体の上限の通知は `alert:site-rank-global`。
 
@@ -452,13 +452,13 @@ Accessサービス認証とAPIキーを環境変数に設定してeval-site-sear
 
 ## Anthropicの運用（公開1）
 
-BALTHASARと、ダークの統合・タイトル・予測・議題化にMessages APIを使う。モデルの正本は `config/ai-models.json`。人格カードとX素材は `.github/scripts/anthropic_api.py` を日刊と共用する。ページ選びはHaikuの実API評価で上限3件を超えたため、検証計画§0-9に従いLunaを維持する。採用しなかった応答と判断は[公開1準備](先行改修公開1準備.md)に記録する。
+BALTHASARと、ダークの統合・タイトル・予測・議題化にMessages APIを使う。モデルの正本は `config/ai-models.json`。人格カードとX素材は `.github/scripts/anthropic_api.py` を日刊と共用する。ページ選びはHaikuの実API評価で上限3件を超えたため、検証計画§0-9に従いLunaを維持する。採用しなかった応答と判断は[公開1準備](archive/先行改修公開1準備.md)に記録する。
 本人確認（2026-10-12）: 月額spend limitで管理せず、前払いの$5を使い切るとエラーになる運用。4.4利用者全員への案内・更新は公開条件から外し、本人の4.6への更新を確認済みとする。本人以外への連絡は行っていない。
 本人の意向（2026-10-13）: 今回の全件品質比較は省略し、公開前の必須条件から外す。本人らしさ・事実関係の合格へ置き換えず、BALTHASARのeffortはlowを維持する。比較の選択・回答は本番のプロンプト・人格カード・学習用の正解に取り込まない。本人の考えと関心は更新されたサイト/X素材から作るカードに任せる。自動検証と公開後の動作確認は維持する。
 
 - 統合は本文を表示する前だけ、HTTP失敗・拒否・空・30秒間本文なし等で、もう一方の会社に一度答え直してもらう。各試行の期限は60秒。表示を始めた後や利用者の停止では答え直さない（本文を流さない404の③は、本文の途中の失敗でも答え直す。全体の150秒は変えない）。
 - 補助の役割はHTTPの失敗と、応答の前の失敗（鍵の未設定・通信の失敗）の場合だけ、元の期限の残りでLunaを一度呼ぶ。200の応答（拒否・途中切れ・本文の解析の失敗）と利用者の停止では呼ばない（答え直し先は `DEFAULTS.models.aux_fallback`）。
-- 3人格の固定プロンプトは共通の枠（この呼び出しで頼むのはその面の意見だけで、書いた文章は画面のカードに出て他の面と本人が読む）と、人格ごとの気質・話し方でできている。書き方（長さ・票の形）は `role.chat`・`role.magi`。仕組みだけを書いていた旧版では、Haikuが4人分の台本を書いた（2026-10-13。固定31回で第1回10回→0回、3人格とも0回。`eval-magi-persona.mjs`、probeの `persona` 評価。整理は[人格プロンプト整理](人格プロンプト整理.md)）。頭に付く自分の名前の見出しは `stripOwnHeader` で画面と討議に渡す前に落とす。
+- 3人格の固定プロンプトは共通の枠（この呼び出しで頼むのはその面の意見だけで、書いた文章は画面のカードに出て他の面と本人が読む）と、人格ごとの気質・話し方でできている。書き方（長さ・票の形）は `role.chat`・`role.magi`。仕組みだけを書いていた旧版では、Haikuが4人分の台本を書いた（2026-10-13。固定31回で第1回10回→0回、3人格とも0回。`eval-magi-persona.mjs`、probeの `persona` 評価。整理は[人格プロンプト整理](archive/人格プロンプト整理.md)）。頭に付く自分の名前の見出しは `stripOwnHeader` で画面と討議に渡す前に落とす。
 - Anthropicへ送るsystemには `cache_control`（5分）を付ける。BALTHASARの2回目以降の呼び出しは入力が0.1倍になる。効いているかは応答の `usage.cache_read_input_tokens` で確かめる。人格は他社へ切り替えず、欠席として残りで進める。
 - 残高切れ・キーの失効は、答え直しが成功しても会社とHTTP状態ごとにUTCの1日につき1通の通知を送る。Anthropicのspend limit/cap、credit/balance等の語がある400、`retry-after`がない課金上限の429も対象とする。通常のRPM/TPMの429は対象外。
 - Geminiの呼び出し・匿名試行の記録・週次監視は撤去する。既存DBの過去の計測行は変更しない。Workerの `MAGI_GEMINI_API_KEY` はロールバック用に公開から2週間保持し、削除する前に本人へ知らせる。
@@ -500,6 +500,6 @@ AndroidのGPS対応APKは、OSの許可を得た送信時の `device_location`�
 
 ## 一時チャット・パーソナライズ（6.9）
 
-設計と検証は[設計書](magi2一時チャット・パーソナライズ設計書.md)・[検証計画](magi2一時チャット・パーソナライズ検証計画.md)、実装の確認範囲は[記録](一時チャット・パーソナライズ実装記録.md)を参照。`privacy.js`が要求の契約と設定の検査を担う。`TEMPORARY_CHAT_ENABLED=false`・`PERSONALIZATION_ENABLED=false`で個別停止でき、未設定時は有効。一時音声はv2署名でモード・言語・本文を固定し、Cache APIを使用しない。D1のスキーマ変更は不要。
+設計と検証は[設計書](archive/magi2一時チャット・パーソナライズ設計書.md)・[検証計画](archive/magi2一時チャット・パーソナライズ検証計画.md)、実装の確認範囲は[記録](archive/一時チャット・パーソナライズ実装記録.md)を参照。`privacy.js`が要求の契約と設定の検査を担う。`TEMPORARY_CHAT_ENABLED=false`・`PERSONALIZATION_ENABLED=false`で個別停止でき、未設定時は有効。一時音声はv2署名でモード・言語・本文を固定し、Cache APIを使用しない。D1のスキーマ変更は不要。
 
 一時チャットの明示パーソナライズは、`privacy_contract:1`・`conversation_mode:"temporary"`に`temporary_personalization:true`と`personalization`を付ける。従来の一時要求では設定を破棄し、新画面は機能通知`temporary_personalization:true`を確認してから送る。`session.personalization_applied`で適用の一致も検査する。設定を適用しても会話・評価・音声の非保存経路は変わらず、選択自体は画面メモリだけに保持する。

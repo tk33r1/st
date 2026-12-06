@@ -317,7 +317,7 @@ SEARCH_ASSETS = [
 SEARCH_CSS_TAG = ''.join(f'  <link rel="stylesheet" href="../../assets/{a}">' for a in SEARCH_ASSETS if '.css?' in a)
 SEARCH_SCRIPT_TAGS = chr(10).join(f'  <script src="../../assets/{a}"></script>' for a in SEARCH_ASSETS if '.js?' in a)
 
-# ポータルが検索語を受け取る head の同期処理（assets/site-search-design.md 8.1・8.2）。analytics.js より前に置く。
+# ポータルが検索語を受け取る head の同期処理（assets/archive/site-search-design.md 8.1・8.2）。analytics.js より前に置く。
 # URL に q（クエリのすべての q、または #q=）があれば、受け取るかどうかに関係なく先に消して #archiveSearch にし、
 # 確かめた値だけを window.STDailyHandoff に置く（daily-ui.js が読んで横断検索を走らせる）。
 # 計測を止めている人にも同じ処理をする（次のページの参照元に残さないため）

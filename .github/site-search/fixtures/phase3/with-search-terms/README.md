@@ -41,7 +41,7 @@ node .github/scripts/eval-daily-rank.mjs --accuracy --scope retail --set tune --
 node .github/scripts/eval-daily-rank.mjs --accuracy --scope nitori --set final --runs 2 --index-set terms
 ```
 
-T12のprobe/browserにも `--index-set terms` を付ける。条件・50回/媒体/UTC日・キャッシュ期限・生の記録の扱いは [T09の手順](../README.md) と [検証計画書](../../../../../assets/site-search-phase3-verification.md) に従う。
+T12のprobe/browserにも `--index-set terms` を付ける。条件・50回/媒体/UTC日・キャッシュ期限・生の記録の扱いは [T09の手順](../README.md) と [検証計画書](../../../../../assets/archive/site-search-phase3-verification.md) に従う。
 
 ## 手元の結果
 
