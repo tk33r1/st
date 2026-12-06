@@ -1,12 +1,38 @@
 {
-  "captured_at": "2026-12-05T22:59:38.819289+09:00",
-  "captured_date": "20261205",
+  "captured_at": "2026-12-06T23:10:57.574723+09:00",
+  "captured_date": "20261206",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで4.1万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
-      "description": "TikTokで再生数40,800回を集めた動画（いいね623 / コメント4）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ」",
+      "title": "【TikTokで5.6万回再生】これ良き！！！ #ニトリ#椅子#商品紹介",
+      "description": "TikTokで再生数55,700回を集めた動画（いいね153 / コメント5）：\n「これ良き！！！ #ニトリ#椅子#商品紹介」",
+      "source": "TikTok (@これこれストア【商品紹介】)",
+      "link": "https://www.tiktok.com/@korekorest/video/7716116876195056904",
+      "pub_date": "2026-12-06 18:14",
+      "pub_ts": 1796548472.0,
+      "is_sns_raw": true,
+      "platform": "tiktok",
+      "author": "@これこれストア【商品紹介】",
+      "author_handle": "@korekorest",
+      "hashtags": [
+        "ニトリ",
+        "椅子",
+        "商品紹介"
+      ],
+      "likes": 153,
+      "retweets": 8,
+      "views": 55700,
+      "comments": 5,
+      "raw_text": "これ良き！！！ #ニトリ#椅子#商品紹介",
+      "consumer_filter": {
+        "signature": "96bd56acef1bc2f799f27fb22336450c8f33d10d4fb1b728b21c3e806ceb23ed",
+        "probability": 0.84
+      }
+    },
+    {
+      "title": "【TikTokで4.4万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
+      "description": "TikTokで再生数44,200回を集めた動画（いいね681 / コメント4）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ」",
       "source": "TikTok (@sotobi555)",
       "link": "https://www.tiktok.com/@sotobi555/video/7713893967858830598",
       "pub_date": "2026-11-30 18:28",
@@ -19,9 +45,9 @@
         "購入品",
         "ニトリ"
       ],
-      "likes": 623,
-      "retweets": 16,
-      "views": 40800,
+      "likes": 681,
+      "retweets": 17,
+      "views": 44200,
       "comments": 4,
       "raw_text": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(5~8)#購入品 #ニトリ",
       "consumer_filter": {
@@ -30,8 +56,8 @@
       }
     },
     {
-      "title": "【TikTokで3.4万回再生】ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
-      "description": "TikTokで再生数33,600回を集めた動画（いいね1,095 / コメント0）：\n「ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸」",
+      "title": "【TikTokで3.6万回再生】ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
+      "description": "TikTokで再生数35,700回を集めた動画（いいね1,154 / コメント0）：\n「ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸」",
       "source": "TikTok (@ゆう)",
       "link": "https://www.tiktok.com/@yuyu0624h/video/7713765097046412552",
       "pub_date": "2026-11-30 10:08",
@@ -46,9 +72,9 @@
         "インテリア",
         "賃貸"
       ],
-      "likes": 1095,
+      "likes": 1154,
       "retweets": 20,
-      "views": 33600,
+      "views": 35700,
       "comments": 0,
       "raw_text": "ニトリで購入したおすすめ商品を紹介します💐#部屋作り #ニトリ購入品紹介 #インテリア #賃貸",
       "consumer_filter": {
@@ -57,8 +83,8 @@
       }
     },
     {
-      "title": "【TikTokで1.2万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
-      "description": "TikTokで再生数12,400回を集めた動画（いいね133 / コメント0）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ」",
+      "title": "【TikTokで1.3万回再生】店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
+      "description": "TikTokで再生数13,100回を集めた動画（いいね135 / コメント0）：\n「店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ」",
       "source": "TikTok (@sotobi555)",
       "link": "https://www.tiktok.com/@sotobi555/video/7713798279636454662",
       "pub_date": "2026-11-30 12:19",
@@ -71,14 +97,14 @@
         "購入品",
         "ニトリ"
       ],
-      "likes": 133,
+      "likes": 135,
       "retweets": 2,
-      "views": 12400,
+      "views": 13100,
       "comments": 0,
       "raw_text": "店員に聞いたニトリ大ヒット殿堂入り神商品8選(1~4)#購入品 #ニトリ",
       "consumer_filter": {
         "signature": "05db148a8bf11e12adde8ed09bf725685698752b6ada509e551b9e62b32635c3",
-        "probability": 0.92
+        "probability": 0.93
       }
     }
   ]
