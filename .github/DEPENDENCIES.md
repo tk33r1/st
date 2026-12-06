@@ -46,7 +46,7 @@ Workerの自動デプロイは行わない。
 3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（サイト・APK に入らない。`devOptional` は本番側にも入りうるので対象外）。
 4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。
    出荷物に写して版を固定している `@mozilla/readability` と、本体と版をそろえる `@capacitor/*` は開発用でも対象外（`HOLD`）。
-5. PR が最新の main を含み（遅れていれば `@dependabot rebase` を頼んで待つ。3日進まなければ Issue に出す）、PR の検査（pull_request の実行）がすべて成功。必須の検査は skipped を合格にしない。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須。ブランチへの push の実行は見ない。
+5. PR の検査（pull_request の実行）がすべて成功。必須の検査は skipped を合格にしない。検査の後に main で、その PR に関係する場所（同じ npm の場所。workers は `config/` も。`.node-version`・`dependency-update-check.yml`）が変わっていたら、`@dependabot rebase` を頼んで検査し直しを待つ（3日進まなければ Issue に出す）。bot の日刊・サイトマップなど関係しないコミットでは待たない（main には毎日7件前後の bot のコミットが入るため）。マージ後も Pages はその版でビルドし直し、Gate の成功を待って公開する。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須。ブランチへの push の実行は見ない。
 
 1回の実行でマージするのは1件だけで、マージした SHA の MAGI Chat Gate を起動する（GITHUB_TOKEN のマージは push の workflow を起こさず、Pages はその成功を待つため）。
 サイト・APK に入る依存、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。

@@ -90,6 +90,25 @@ export function evaluate({ pr, repo, commits, files }) {
   return reasons;
 }
 
+// main は bot（日刊・サイトマップなど）が毎日コミットするので、PR はほぼ必ず main より遅れる。
+// 遅れていること自体ではなく、検査の後に main で変わった場所が、その PR の検査に関係するかで待つかを決める。
+// マージ後も、Pages はマージした版でビルドし直し、MAGI Chat Gate の成功を待ってから公開する（壊れた組み合わせは出ない）。
+const RELATED = {
+  workers: ['workers/', 'config/'],
+  'game/reverse-recaptcha': ['game/reverse-recaptcha/'],
+  '.github/scripts': ['.github/scripts/'],
+  'magi-app': ['magi-app/'],
+};
+const ALWAYS_RELATED = ['.node-version', '.github/workflows/dependency-update-check.yml'];
+
+// main の変更（PR の分岐点から）が PR に関係するなら true。一覧が切れている（300件）ときは関係ありとみなす。
+export function mainChangesRelated(prFiles, mainFiles, truncated = false) {
+  if (truncated) return true;
+  const dirs = new Set(prFiles.map(f => NPM_DIRS.find(d => f.startsWith(`${d}/`))).filter(Boolean));
+  const prefixes = [...ALWAYS_RELATED, ...[...dirs].flatMap(d => RELATED[d] ?? [`${d}/`])];
+  return mainFiles.some(f => prefixes.some(p => f === p || f.startsWith(p)));
+}
+
 // PR の検査の状態。'success' | 'pending' | 'failure'。同じ workflow の再実行は新しい方を見る。
 export function checksState(runs) {
   const latest = new Map();
@@ -246,14 +265,20 @@ export async function run({ token, repo, dryRun = false, log = console.log }) {
       judge.push(summarize(pr, reasons));
       return null;
     }
-    // 検査は head の SHA に付く。main が先に進んだ PR の検査は古い main と合わせた結果なので、
-    // Dependabot に rebase を頼み、最新の main で検査し直すまで待つ。
+    // 検査は head の SHA に付き、古い main と合わせた結果になる。main で関係する場所が変わっていたら、
+    // Dependabot に rebase を頼み、最新の main で検査し直すまで待つ（関係しない bot のコミットだけなら待たない）。
+    let related = false;
     if (compare.behind_by > 0) {
+      const mainDiff = await api('GET', `{repo}/compare/${mergeBase}...${pr.base.ref}?per_page=300`);
+      const mainFiles = (mainDiff.files ?? []).map(f => f.filename);
+      related = mainChangesRelated(prFiles.map(f => f.filename), mainFiles, mainFiles.length >= 300);
+    }
+    if (related) {
       const headDate = Date.parse(commits.at(-1)?.commit?.committer?.date ?? 0);
       const comments = await api('GET', `{repo}/issues/${pr.number}/comments?per_page=100`);
       const asked = comments.some(c => c.user?.login === 'github-actions[bot]' && c.body?.trim() === '@dependabot rebase' && Date.parse(c.created_at) > headDate);
       if (!asked && !dryRun) await api('POST', `{repo}/issues/${pr.number}/comments`, { body: '@dependabot rebase' });
-      log(`#${pr.number}: main より ${compare.behind_by} コミット遅れているため、rebase を待つ`);
+      log(`#${pr.number}: 検査の後に main で関係する場所が変わったため、rebase を待つ`);
       // Dependabot が bot のコメントに応じないこともあるので、3日待っても進まなければ人に知らせる。
       if (Date.now() - headDate > 3 * 86400_000) judge.push(summarize(pr, ['main が先に進み、最新の main で検査し直せていない']));
       return null;

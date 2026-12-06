@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody } from './dependency-automerge.mjs';
+import { mainChangesRelated, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -114,4 +114,15 @@ test('レビューの指摘: 0.0.x・手で上げる依存・必須の検査の 
   assert.deepEqual(summarize(pr, ['workers/package.json が増減した']).why, ['npm 以外のファイルの変更']);
   assert.deepEqual(summarize(pr, ['magi-app/package-lock.json: @capacitor/cli は手で上げる（Capacitor は本体（アプリに入る）と同じ版にそろえる）']).why, ['手で上げると決めている依存']);
   assert.deepEqual(summarize(pr, ['main が先に進み、最新の main で検査し直せていない']).why, ['最新の main で検査し直せていない']);
+});
+
+test('main の変更: bot の日刊などは関係なし、同じ場所・検査の定義・Node の版は関係あり', () => {
+  const pr = ['workers/package.json', 'workers/package-lock.json'];
+  assert.equal(mainChangesRelated(pr, ['job/nitoridaily/20261207/index.html', 'data/nitori-daily/2026.json', 'sitemap.xml', 'data/magi-context.json']), false);
+  assert.equal(mainChangesRelated(pr, ['workers/magi2/src/index.js']), true);
+  assert.equal(mainChangesRelated(pr, ['config/ai-models.json']), true);
+  assert.equal(mainChangesRelated(pr, ['.node-version']), true);
+  assert.equal(mainChangesRelated(pr, ['.github/workflows/dependency-update-check.yml']), true);
+  assert.equal(mainChangesRelated(['game/reverse-recaptcha/package-lock.json'], ['workers/magi2/src/index.js']), false, '別の場所の変更');
+  assert.equal(mainChangesRelated(pr, [], true), true, '一覧が切れていたら待つ');
 });
