@@ -145,8 +145,8 @@ export function alertFindings(alerts) {
   }).sort();
 }
 
-// 開いている警告をすべて読む。トークンが無い（手元で動かしたとき）は null。
-export async function fetchAlerts({ token = process.env.GH_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch } = {}) {
+// 開いている警告をすべて読む。GITHUB_TOKEN では読めない（403）ので、Dependabot alerts を読める token を使う。無ければ null。
+export async function fetchAlerts({ token = process.env.DEPENDABOT_ALERTS_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch } = {}) {
   if (!token || !repo) return null;
   const alerts = [];
   let url = `https://api.github.com/repos/${repo}/dependabot/alerts?state=open&per_page=100`;

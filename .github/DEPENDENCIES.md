@@ -36,9 +36,17 @@ GitHub の通知メールは英語だけなので、日本語の知らせだけ�
 届くのは日本語の Issue 2件（「依存関係の更新・脆弱性の確認」と「依存の更新: 判断が要るもの」）の更新だけになる。
 Dependabot の警告のメールを切っても、警告は次のように日本語の Issue に出る（どれも最大1日遅れる）。
 - npm 4か所・同梱ライブラリ・固定 Python 依存・Node.js は、dependency-watch が OSV へ照合して Issue「依存関係の更新・脆弱性の確認」に出す。
-- それ以外（GitHub Actions・Android Gradle など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み（GITHUB_TOKEN の `security-events: read`）、同じ Issue に足す（2026-12-06）。
+- それ以外（GitHub Actions・Android Gradle など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み、同じ Issue に足す（2026-12-06）。
   修正版が無い・Dependabot が上げられないため PR にならない警告も、ここで拾う。npm・pip の警告は OSV の照合と重なるので足さない。
-  警告を読めなかったときは検査エラーとして Issue に出し、Actions も失敗させる。
+  Actions の GITHUB_TOKEN では警告を読めない（`security-events: read` を付けても 403 になることを 2026-12-06 に確かめた）。
+  そのため、リポジトリ Secret `DEPENDABOT_ALERTS_TOKEN` を置いたときだけ読む。置いていなければ読まない（この分は Issue に出ない）。
+  置いてあるのに読めなかった（期限切れなど）ときは検査エラーとして Issue に出し、Actions も失敗させる。
+
+`DEPENDABOT_ALERTS_TOKEN` の作り方（本人が行う。期限が切れたら作り直す）:
+
+1. GitHub の Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token。
+2. Repository access は Only select repositories で `tk33r1/st` だけ。Permissions は Repository permissions の **Dependabot alerts: Read-only** だけ（ほかは付けない）。
+3. 作った値を `gh secret set DEPENDABOT_ALERTS_TOKEN --repo tk33r1/st` に貼る（または Settings → Secrets and variables → Actions）。
 
 本人がすることは、Issue が届いたら Claude に「依存の Issue を直して」と伝えることだけ（2026-12-06 本人の希望。各 Issue の冒頭にも書いてある）。
 Claude は各項目を調べ、版を上げて検査を通してマージする。APK に入るものは APK を作るところまで進め、配布だけ本人に確かめる。

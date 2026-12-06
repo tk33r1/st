@@ -40,8 +40,6 @@ jobs:
     permissions:
       contents: read
       issues: write
-      # Dependabot の警告の一覧を読む（GitHub Actions・Android など、日次照合の対象外の分を Issue に足す）。
-      security-events: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,7 +51,8 @@ jobs:
         id: scan
         env:
           DEPENDENCY_REPORT: ${{ runner.temp }}/dependency-watch.json
-          GH_TOKEN: ${{ github.token }}
+          # Dependabot の警告は GITHUB_TOKEN では読めない（403）。読み取り専用の fine-grained token を置いたときだけ読む（DEPENDENCIES.md）。
+          DEPENDABOT_ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
         run: node .github/scripts/dependency-watch.mjs
       - name: Publish changed findings
         if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
