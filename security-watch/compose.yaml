@@ -1,0 +1,29 @@
+# Portainer のスタック（Repository から作る。Compose path は security-watch/compose.yaml）。
+# 値は Portainer のスタックの環境変数で入れる（README.md「導入」）。鍵はここにも環境変数にも書かず、画面の設定から /data に入れる。
+services:
+  security-watch:
+    build: .
+    image: tk-st-security-watch:local
+    container_name: security-watch
+    restart: unless-stopped
+    ports:
+      - "${WATCH_PORT:-3911}:8080"
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://vuln.tk.st}
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN}
+      ACCESS_AUD: ${ACCESS_AUD}
+      ACCESS_EMAILS: ${ACCESS_EMAILS:-vuln@tk.st}
+      ACCESS_HEALTH_TOKENS: ${ACCESS_HEALTH_TOKENS:-}
+    # Portainer の中のコンテナからは mDNS の umbrel.local が引けないので、Umbrel の IP を直接書く。
+    extra_hosts:
+      - "umbrel.local:${UMBREL_IP}"
+    volumes:
+      - security-watch-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  security-watch-data:

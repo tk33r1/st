@@ -50,6 +50,7 @@
 | `workers/` | Cloudflare Workers（下表）。`workers/package.json` は全 Worker 共通の wrangler |
 | `config/` | AI モデル設定の正本 `ai-models.json`（後述「AIモデル設定」） |
 | `magi-app/` | MAGI モバイルアプリ。`www/` が出荷物。画面の版の表示（`www/app.js` の `APP_VERSION` とトップページの `AGENT_SCREEN_VERSION`）・`package.json` の version・Android の versionName は常に同じ値にする（`magi-app/README.md`「Release」） |
+| `security-watch/` | 脆弱性・更新の見張り。Umbrel の Portainer で動かすコンテナ（npm の依存なし、試験は `npm test`）。画面は `vuln.tk.st`（Cloudflare Access）。サイトには出さない。入れているアプリの一覧などは画面の設定（Umbrel のボリューム）にだけ持ち、リポジトリに書かない。[設計書](security-watch/設計書.md)・[README](security-watch/README.md) |
 | `build.sh` | Cloudflare Pages のビルド（後述「公開範囲」「デプロイ」） |
 
 ### ファイルの置き場所

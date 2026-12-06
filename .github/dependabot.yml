@@ -68,3 +68,15 @@ updates:
         versions: ['>=5.5']
     commit-message:
       prefix: update
+
+  # security-watch のベースイメージ（Node.js の版と alpine）。
+  - package-ecosystem: docker
+    directory: /security-watch
+    schedule:
+      interval: weekly
+      day: monday
+      time: '10:20'
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: update
