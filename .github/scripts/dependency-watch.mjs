@@ -132,7 +132,40 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
   return findings.sort();
 }
 
-export async function scan({ root = ROOT, request = requestJSON } = {}) {
+// GitHub の Dependabot の警告。日次の OSV 照合の対象外（GitHub Actions・Android Gradle など）は、
+// 修正版が無い・Dependabot が上げられないと PR にならず気づけないので、警告の一覧から拾う。
+// npm・pip は上の OSV 照合と同じものを見ているので、重ねて書かない。
+const ALERT_COVERED = new Set(['npm', 'pip']);
+export function alertFindings(alerts) {
+  return alerts.filter(a => a.state === 'open' && !ALERT_COVERED.has(a.dependency?.package?.ecosystem)).map(a => {
+    const pkg = a.dependency.package;
+    const fixed = a.security_vulnerability?.first_patched_version?.identifier;
+    const kind = a.dependency.relationship === 'transitive' ? '間接依存' : a.dependency.relationship === 'direct' ? '直接依存' : '依存';
+    return `Dependabot の警告 #${a.number}: ${pkg.ecosystem} の ${pkg.name}（${a.dependency.manifest_path}、${kind}）— 重大度 ${a.security_advisory?.severity ?? '不明'}、${fixed ? `修正版 ${fixed}` : '修正版なし'} — [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
+  }).sort();
+}
+
+// 開いている警告をすべて読む。トークンが無い（手元で動かしたとき）は null。
+export async function fetchAlerts({ token = process.env.GH_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch } = {}) {
+  if (!token || !repo) return null;
+  const alerts = [];
+  let url = `https://api.github.com/repos/${repo}/dependabot/alerts?state=open&per_page=100`;
+  for (let page = 0; url; page++) {
+    if (page >= 20) throw new Error('ページが多すぎます');
+    const response = await fetcher(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'tk.st-dependency-watch' },
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const list = await response.json();
+    if (!Array.isArray(list)) throw new Error('応答が不正です');
+    alerts.push(...list);
+    url = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1] ?? null;
+  }
+  return alerts;
+}
+
+export async function scan({ root = ROOT, request = requestJSON, alerts = fetchAlerts } = {}) {
   const report = { findings: [], errors: [], checked: [] };
   try {
     const current = fs.readFileSync(path.join(root, '.node-version'), 'utf8').trim();
@@ -152,6 +185,13 @@ export async function scan({ root = ROOT, request = requestJSON } = {}) {
     report.findings.push(...await vulnerabilityFindings(packages, request));
     report.checked.push(`OSV: npmの間接依存・同梱ライブラリ・固定Python依存、計${packages.length}組`);
   } catch (error) { report.errors.push(`脆弱性照合: ${error.message}`); }
+  try {
+    const list = await alerts();
+    if (list) {
+      report.findings.push(...alertFindings(list));
+      report.checked.push('Dependabot の警告: GitHub Actions・Android など日次照合の対象外の分');
+    }
+  } catch (error) { report.errors.push(`Dependabot の警告: ${error.message}`); }
   report.findings.sort();
   return report;
 }
@@ -164,7 +204,7 @@ export function markdown(report) {
     ...(report.findings.length ? report.findings.map(x => `- ${x}`) : ['今回完了した照合では対応候補なし。']), '',
     '### 検査エラー', '',
     ...(report.errors.length ? report.errors.map(x => `- ${x}`) : ['なし。']), '',
-    '検出は更新・影響調査の入口です。該当機能を使うか、修正版、互換性を確認してください。',
+    '**すること**: Claude に「依存の Issue を直して」と伝える。Claude が各項目を調べて直す（修正版が無いものは影響を調べて結果をここに残す。APK の配布だけはあなたに確認する）。',
     '監視範囲と更新手順: `.github/DEPENDENCIES.md`。',
   ].join('\n');
 }

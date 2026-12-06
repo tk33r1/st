@@ -138,19 +138,19 @@ export function describeTitle(title) {
   return t;
 }
 
-// 判断が要る理由の分類と、すること（定型文。外から取ってきた文章は使わない）。
+// 判断が要る理由の分類と、直し方の目安（定型文。外から取ってきた文章は使わない）。Issue を読んだ Claude が使う。
 const CATEGORIES = [
-  ['other', r => /Dependabot 以外|Dependabot の PR ではない|通常の PR|多すぎる|変更が無い/.test(r), 'Dependabot 以外の変更が混ざっている', '中身を確かめてから手でマージする。'],
+  ['other', r => /Dependabot 以外|Dependabot の PR ではない|通常の PR|多すぎる|変更が無い/.test(r), 'Dependabot 以外の変更が混ざっている', '中身を確かめてからマージする。'],
   ['android', r => /^magi-app\/android\//.test(r), 'Android の更新（次の APK に入る）', 'APK をビルドして実機で確かめてからマージする。急がない。'],
   ['actions', r => /^\.github\/workflows\//.test(r), 'GitHub Actions の更新', 'リリースノートで破壊的変更を確かめ、検査が通ればマージする。'],
   ['python', r => /requirements[^/]*\.txt/.test(r), 'Python の依存（サイトの読みの生成に使う）', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
   ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトか APK に入る依存', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
   ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトか APK に出すファイルを作る道具', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
   ['major', r => /メジャー/.test(r), 'メジャー更新（互換性が崩れうる）', '変更点（破壊的変更）を確かめる。急がない。'],
-  ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の依存が増えた・減った', '何のための依存かを確かめてから手でマージする。'],
-  ['file', r => /依存のファイルではない|\.json が増減した/.test(r), 'npm 以外のファイルの変更', '中身を確かめてから手でマージする。'],
-  ['conflict', r => /main と衝突/.test(r), '最新の main と衝突した', 'PR に「@dependabot rebase」とコメントする（Claude に頼んでもよい）。作り直された PR は次の実行で自動マージの対象になる。'],
-  ['error', r => /判定できなかった/.test(r), '判定できなかった（GitHub の応答のエラー）', '次の実行で直ることが多い。続くなら Claude に伝える。'],
+  ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の依存が増えた・減った', '何のための依存かを確かめてからマージする。'],
+  ['file', r => /依存のファイルではない|\.json が増減した/.test(r), 'npm 以外のファイルの変更', '中身を確かめてからマージする。'],
+  ['conflict', r => /main と衝突/.test(r), '最新の main と衝突した', 'PR に「@dependabot rebase」とコメントする。作り直された PR は次の実行で自動マージの対象になる。'],
+  ['error', r => /判定できなかった/.test(r), '判定できなかった（GitHub の応答のエラー）', '次の実行で直ることが多い。続くなら GitHub の応答を調べる。'],
   ['stale', r => /検査が止まった/.test(r), '自動マージの対象だが検査が始まらない・終わらない', 'Actions の画面で検査が待ちのままになっていないか見て、再実行する。進めば次の実行で自動マージされる。'],
   ['checks', r => /検査が失敗/.test(r), '自動マージの対象だが検査が失敗した', '検査のログを見る。不安定な試験なら再実行すれば、次の実行で自動マージされる。直らなければ PR に「@dependabot rebase」とコメントする。'],
 ];
@@ -160,7 +160,7 @@ export function summarize(pr, reasons) {
   // Android・Actions・Python と分かったら、「npm 以外のファイル」は重ねて書かない。
   if (hit.some(c => ['android', 'actions', 'python'].includes(c[0]))) hit = hit.filter(c => c[0] !== 'file');
   const cats = hit.length ? hit : [CATEGORIES[0]];
-  // メジャーかつ本番の依存なら、両方を書く。すること は最初の（いちばん手間の大きい）ものに、メジャーの注意を足す。
+  // メジャーかつ本番の依存なら、両方を書く。直し方の目安は最初の（いちばん手間の大きい）ものに、メジャーの注意を足す。
   const todo = cats[0][3] + (cats[0][0] !== 'major' && cats.some(c => c[0] === 'major') ? ' メジャー更新なので変更点（破壊的変更）も確かめる。急がない。' : '');
   return { number: pr.number, url: pr.html_url, what: describeTitle(pr.title), why: cats.map(c => c[2]), todo, reasons };
 }
@@ -174,15 +174,15 @@ export function issueBody(items) {
     ISSUE_MARKER,
     `<!-- fingerprint:${digest} -->`,
     `<!-- items:${JSON.stringify(items.map(i => i.number))} -->`,
-    '自動マージ（開発用の npm 依存の patch / minor）の対象外になった Dependabot の PR です。PR を開かなくても、ここで判断できるように書いています。',
-    '脆弱性そのものは Issue「依存関係の更新・脆弱性の確認」に出ます。',
+    '自動マージ（開発用の npm 依存の patch / minor）の対象外になった Dependabot の PR です。',
+    '',
+    '**すること**: Claude に「依存の Issue を直して」と伝える。Claude が各 PR を確かめてマージする（APK の配布だけはあなたに確認する）。',
     '',
     ...items.flatMap(i => [
       `### #${i.number} ${i.what}`, '',
       `- 理由: ${i.why.join('・')}`,
-      `- すること: ${i.todo}`,
       `- [PR を開く](${i.url})`, '',
-      '<details><summary>判定の詳細</summary>', '', ...i.reasons.map(r => `- ${r}`), '', '</details>', '',
+      '<details><summary>判定の詳細と直し方の目安</summary>', '', ...i.reasons.map(r => `- ${r}`), `- 直し方の目安: ${i.todo}`, '', '</details>', '',
     ]),
     '条件と手順: `.github/DEPENDENCIES.md`「自動マージ」。この Issue は、判断が要る PR が無くなると自動で閉じます。',
   ].join('\n');

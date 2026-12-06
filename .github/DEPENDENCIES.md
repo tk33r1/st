@@ -12,8 +12,8 @@ GitHub Actionsの定期実行は遅れることがある。既定ブランチへ
 | npm 4か所 | `package-lock.json` の直接・間接・開発・OS別依存をOSVへ照合 | Dependabotの週次PR。minor/patchをまとめ、majorは個別 |
 | 同梱ライブラリ | `assets/vendor/SOURCES.json` のパッケージ名と版、`magi-app/www/vendor/SOURCES.json` のReadabilityをOSVへ照合 | Issueから従来の取り込みスクリプトで対応 |
 | 固定Python依存 | `search-reading-requirements.txt` の固定した版をOSVへ照合 | Dependabotの週次PR（wheelのhashもレビュー） |
-| GitHub Actions | Dependabotで更新確認 | 週次PR |
-| Android Gradle | Dependabotで更新確認 | 週次PR。実機・ビルドの確認が必要 |
+| GitHub Actions | GitHubのDependabotの警告を読んでIssueに足す | 週次PR |
+| Android Gradle | GitHubのDependabotの警告を読んでIssueに足す | 週次PR。実機・ビルドの確認が必要 |
 
 照合だけなのでnpm install・依存のスクリプト・ビルド・有料AI呼び出しは実行しない。
 OSVへ送るのはパッケージ名と版だけ。GitHub tokenやソースコードは送らない。
@@ -34,11 +34,15 @@ Dependency graph・Dependabot alerts・Dependabot security updatesも有効に�
 GitHub の通知メールは英語だけなので、日本語の知らせだけを受けるよう、本人は次のように設定している（2026-12-06）。
 リポジトリの Watch は Custom の Issues だけ（Dependabot の PR のメールは来ない）、Settings → Notifications の Dependabot alerts のメールは切る。
 届くのは日本語の Issue 2件（「依存関係の更新・脆弱性の確認」と「依存の更新: 判断が要るもの」）の更新だけになる。
-Dependabot の警告のメールを切ったときに届く範囲は次のとおり。
-- 日次照合の対象（Node.js・npm 4か所・同梱ライブラリ・固定 Python 依存）は、dependency-watch の Issue に出る（最大1日遅れる）。
-- 日次照合の対象外（GitHub Actions・Android Gradle の直接・間接依存など）は、Dependabot が修正 PR を作れたものだけが「依存の更新: 判断が要るもの」に出る。
-  修正版がまだ無い・Dependabot が上げられない（Gradle の間接依存など）警告は PR にならないので、どの Issue にも出ず、メールを切っていると気づけない。
-  拾うには、Settings → Notifications の Dependabot alerts のメール（英語）を戻すか、ときどきリポジトリの **Security → Dependabot** を開いて見る。
+Dependabot の警告のメールを切っても、警告は次のように日本語の Issue に出る（どれも最大1日遅れる）。
+- npm 4か所・同梱ライブラリ・固定 Python 依存・Node.js は、dependency-watch が OSV へ照合して Issue「依存関係の更新・脆弱性の確認」に出す。
+- それ以外（GitHub Actions・Android Gradle など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み（GITHUB_TOKEN の `security-events: read`）、同じ Issue に足す（2026-12-06）。
+  修正版が無い・Dependabot が上げられないため PR にならない警告も、ここで拾う。npm・pip の警告は OSV の照合と重なるので足さない。
+  警告を読めなかったときは検査エラーとして Issue に出し、Actions も失敗させる。
+
+本人がすることは、Issue が届いたら Claude に「依存の Issue を直して」と伝えることだけ（2026-12-06 本人の希望。各 Issue の冒頭にも書いてある）。
+Claude は各項目を調べ、版を上げて検査を通してマージする。APK に入るものは APK を作るところまで進め、配布だけ本人に確かめる。
+修正版が無いものは、使っている機能が影響を受けるかを調べて結果を Issue に残し、修正版が出たら直す。
 Workerの自動デプロイは行わない。
 
 ## 自動マージ
@@ -81,7 +85,7 @@ Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新と�
 - 毎週と随時: Dependabot が版の更新 PR と脆弱性の修正 PR を作る。
 - 毎時: `dependency-automerge.yml` が上の条件の PR を main に入れ、それ以外を Issue「依存の更新: 判断が要るもの」に出す。
 - 毎日: `automation-watch.yml` が、これらの定期実行が失敗・停止していないかを固定の Issue「自動チェックの状態」に出す。
-- 本人が見るのは、この3つの日本語の Issue と、上の「通知とGitHub設定」に書いた、どの Issue にも出ない警告。
+- 本人がすることは、この3つの日本語の Issue が届いたら Claude に「直して」と伝えることだけ。
 
 ## 更新手順
 
@@ -101,7 +105,7 @@ Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新と�
 既知のアドバイザリと版の照合であり、攻撃できることを確認した結果ではない。
 OSVに未登録の脆弱性、同梱wasm内部のC/C++ライブラリなどnpmの版と結びつかないもの、
 CDNから直接読むライブラリ、OS・ブラウザ・Java・開発PCのインストール状態は対象外。
-Androidの間接依存全体や、workflowが実行時に入れる未固定のPillow等も日次照合には含まない。
+Androidの依存はGitHubの依存グラフが見つけた分（Dependabotの警告）だけで、GitHubがGradleのビルドファイルから読めない間接依存は対象外。workflowが実行時に入れる未固定のPillow等も日次照合には含まない。
 GitHub Actions内部のNode.jsは`setup-node`とは別なので、Action本体の更新PRも確認する。
 Node.jsのチェックは公式メタデータのsecurity印を使い、各CVEの影響を個別評価しない。
 公開リポジトリは長期間操作がないと定期workflowが停止することもあるため、Actions画面の稼働状態も確認する。

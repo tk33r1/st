@@ -71,7 +71,7 @@ export function judge({ file, name, cronList, state, runs, createdAt = null, now
   } else if ((!latest && !young) || (latest && Number.isFinite(hours) && now - Date.parse(latest.created_at) > limit)) {
     row.problem = { kind: 'stale', text: latest ? `予定どおり動いていない（最後は ${jst(latest.created_at)}）` : 'まだ一度も定期実行されていない', todo: 'Actions の画面で無効になっていないか、cron の書き方が正しいかを確かめる。' };
   } else if (done && !['success', 'skipped', 'neutral'].includes(done.conclusion)) {
-    row.problem = { kind: 'failed', text: `最新の実行が${done.conclusion === 'cancelled' ? '取り消された' : '失敗した'}（${jst(done.created_at)}）`, todo: 'ログを開いて原因を見る（Claude に「この workflow が失敗している」と伝えれば調べて直す）。' };
+    row.problem = { kind: 'failed', text: `最新の実行が${done.conclusion === 'cancelled' ? '取り消された' : '失敗した'}（${jst(done.created_at)}）`, todo: 'ログを開いて原因を見て直す。' };
   }
   if (file === SELF) row.problem = null; // 自分が止まったことは自分では書けない
   return row;
@@ -93,7 +93,8 @@ export function issueBody(rows, now = Date.now()) {
     '',
     problems.length ? `## 対応が要るもの（${problems.length}件）` : '## 対応が要るもの: なし',
     '',
-    ...problems.flatMap(r => [`- ${icon(r)} **${r.what}**: ${r.problem.text}`, `  - すること: ${r.problem.todo} ${link('実行の記録', r.done?.html_url ?? r.latest?.html_url)}`]),
+    ...(problems.length ? ['**すること**: Claude に「自動チェックの Issue を直して」と伝える。', ''] : []),
+    ...problems.flatMap(r => [`- ${icon(r)} **${r.what}**: ${r.problem.text}（${link('実行の記録', r.done?.html_url ?? r.latest?.html_url)}。直し方の目安: ${r.problem.todo}）`]),
     ...(problems.length ? [''] : []),
     '## すべての自動チェック',
     '',

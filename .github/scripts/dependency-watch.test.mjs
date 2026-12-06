@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inventory, nodeFindings, vulnerabilityFindings, scan } from './dependency-watch.mjs';
+import { inventory, nodeFindings, vulnerabilityFindings, scan, alertFindings, fetchAlerts } from './dependency-watch.mjs';
 
 const schedule = { v24: { end: '2028-04-30' } };
 const releases = [
@@ -76,9 +76,26 @@ test('OSVの欠落・エラー・循環するページ・通信失敗を見逃�
   await assert.rejects(vulnerabilityFindings(packages, async url => url.endsWith('querybatch')
     ? { results: [{ next_page_token: 'same' }] } : { next_page_token: 'same' }), /繰り返/);
   await assert.rejects(vulnerabilityFindings(packages, async () => { throw new Error('offline'); }), /offline/);
-  const report = await scan({ request: async () => { throw new Error('offline'); } });
+  const report = await scan({ request: async () => { throw new Error('offline'); }, alerts: async () => null });
   assert.equal(report.errors.length, 2);
   assert.deepEqual(report.checked, []);
+  const denied = await scan({ request: async () => { throw new Error('offline'); }, alerts: async () => { throw new Error('HTTP 403'); } });
+  assert.match(denied.errors.join(), /Dependabot の警告: HTTP 403/, '警告を読めないことを「問題なし」と扱わない');
+});
+
+test('Dependabot の警告: 日次照合の対象外だけを、修正版の有無と一緒に出す', async () => {
+  const alert = (number, ecosystem, extra = {}) => ({ number, state: 'open', html_url: `https://github.com/x/security/dependabot/${number}`,
+    dependency: { package: { ecosystem, name: `pkg${number}` }, manifest_path: 'magi-app/android/app/build.gradle', relationship: 'transitive' },
+    security_advisory: { ghsa_id: `GHSA-${number}`, severity: 'high' }, security_vulnerability: { first_patched_version: null }, ...extra });
+  const found = alertFindings([alert(1, 'maven'), alert(2, 'npm'), alert(3, 'pip'), alert(4, 'actions', { security_vulnerability: { first_patched_version: { identifier: '2.0.1' } } }), alert(5, 'maven', { state: 'fixed' })]);
+  assert.equal(found.length, 2, 'npm・pip は OSV 照合と重なるので除く');
+  assert.match(found[0], /#1: maven の pkg1（magi-app\/android\/app\/build\.gradle、間接依存）— 重大度 high、修正版なし/);
+  assert.match(found[1], /#4: actions .*修正版 2\.0\.1/);
+  assert.equal(await fetchAlerts({ token: '', repo: 'x/y' }), null, 'トークンが無ければ読まない');
+  const pages = { a: { list: [alert(1, 'maven')], link: '<https://api.github.com/b>; rel="next"' }, b: { list: [alert(4, 'actions')], link: '' } };
+  const fetcher = async url => { const p = pages[url.includes('/b') ? 'b' : 'a']; return { ok: true, json: async () => p.list, headers: { get: () => p.link } }; };
+  assert.equal((await fetchAlerts({ token: 't', repo: 'x/y', fetcher })).length, 2, '次のページも読む');
+  await assert.rejects(fetchAlerts({ token: 't', repo: 'x/y', fetcher: async () => ({ ok: false, status: 403 }) }), /HTTP 403/);
 });
 
 const publish = createRequire(import.meta.url)('./publish-dependency-watch.cjs');
