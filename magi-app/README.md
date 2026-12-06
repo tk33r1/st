@@ -69,7 +69,7 @@ npm run open:ios     # or: npm run open:android  → build & run from the IDE
 - **Android** requires Android Studio (any OS).
 - B0 (5.3): Capacitor **8.5.3**, Node **22+**,
   Android Studio **Otter 2025.2.1+** with JDK **21**, Android SDK **36**,
-  AGP **8.13.0**, Gradle **8.14.3**. Android **7.0 / API 24+** is required.
+  AGP **8.13.0**, Gradle **9.5.1** (the last Gradle line that AGP 8.x supports; Gradle 9.6+ needs AGP 9). Android **7.0 / API 24+** is required.
   Migration follows the official [6→7](https://capacitorjs.com/docs/updating/7-0)
   and [7→8](https://capacitorjs.com/docs/updating/8-0) guides in order.
 - After changing `www/`, re-run `npm run sync`.
@@ -321,7 +321,7 @@ Run it again after updating pdf.js in `assets/vendor/`.
 
 `MagiSharePlugin` copies up to four incoming content-URI images to app cache and
 queues incoming intents until the screen is ready. The native article reader
-uses OkHttp 4.12.0 with no cookie jar, manually checked redirects (at most three),
+uses OkHttp 5.4.0 with no cookie jar, manually checked redirects (at most three),
 an overall 8-second deadline and a 2MiB limit on the decoded HTTP body. This
 replaces the proposed CapacitorHttp call because its response API cannot enforce
 the size limit while reading. Public HTTP URLs are supported through Android's
