@@ -109,7 +109,10 @@ try {
   eq((await page.evaluate(() => idbAll())).sessions, [], '全削除で IndexedDB を空にする');
   await page.evaluate(rows => localStorage.setItem('magi_saved_sessions', JSON.stringify(rows)), oldTab.concat([s('session_after', 10000)]));
   await page.evaluate(() => h.importLegacy());
-  eq(await page.evaluate(() => h.sessions().map(x => x.id)), ['session_after'], '全削除の前の会話は復活させない');
+  // 書き込みは別のタブにも storage イベントで届き、そちらが先に取り込むことがある。そのときこのタブは
+  // 取り込み済みとして飛ばし、別のタブの知らせ（BroadcastChannel）で読み直すので、知らせが届いた後の状態を見る。
+  await until(page, () => JSON.stringify(h.sessions().map(x => x.id)) === '["session_after"]', '全削除の前の会話は復活させない');
+  checked++;
   await until(page2, () => h.sessions().length === 1, '全削除と新しい会話を別のタブにも反映する');
   checked++;
   await context.close();
