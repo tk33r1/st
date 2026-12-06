@@ -7778,8 +7778,9 @@ test('MAGIの二つの読み: DOMから外れたら自ら止まり、動きを�
 });
 
 // 画面へ返す履歴：新しい順に60件まで、末尾の earlier（それ以前）は残す（Worker の displayVersions と同じ規則）
+// format=2 の応答（versionRequest）。X.Y.Z を除き、60件に制限する。
 function shownVersions(data) {
-  const v = data.versions;
+  const v = data.versions.filter(row => !/^\d+\.\d+\.\d+$/.test(row.version));
   return { versions: v.length <= 60 ? v : v.slice(0, 59).concat(v.at(-1).version === 'earlier' ? [v.at(-1)] : [v[59]]) };
 }
 

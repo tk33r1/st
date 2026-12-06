@@ -59,7 +59,7 @@ test('版IDとSHAが異なれば最初に止まり、確認中の割り込みも
 test('200だけでは通さず、旧版へのX.YZ混入・欠けた新版本文・正常検索応答を拒否する',async()=>{
   for(const patch of [
     url=>url.endsWith('/models')?Response.json({}):null,
-    url=>url.endsWith('format=2')?Response.json({versions:[]}):null,
+    url=>url.endsWith('format=4')?Response.json({versions:[]}):null,
     url=>url.endsWith('/versions')?Response.json({versions:[{...history.versions[0],version:'6.01'}]}):null,
     url=>url.endsWith('/rank')?Response.json({status:'results',complete:true,results:[]}):null,
     url=>url.endsWith('/chat')?Response.json({error:{code:'other'}},{status:400}):null,
@@ -80,7 +80,7 @@ test('プライバシー説明の壊れた行と200以外のカタログは公�
 test('通信障害・巨大な履歴を不合格にし、通信関数の省略では本番fetchを使わない',async()=>{
   const failed=await verifyPublication({fetcher:async()=>{throw new Error('PRIVATE_CREDENTIAL');},readDeployment:version,expected});
   assert.equal(failed.ok,false);assert.doesNotMatch(JSON.stringify(failed),/PRIVATE/);
-  const large=transport(url=>url.endsWith('format=2')?new Response(' '.repeat(65537)):null);
+  const large=transport(url=>url.endsWith('format=4')?new Response(' '.repeat(65537)):null);
   assert.equal((await verifyPublication({fetcher:large,readDeployment:version,expected})).ok,false);
   await assert.rejects(()=>verifyPublication({readDeployment:version,expected}),/publication_inputs/);
 });

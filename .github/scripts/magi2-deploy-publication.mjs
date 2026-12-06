@@ -12,7 +12,8 @@ export function publicationRequests() {
   const headers={Origin:origin,'Content-Type':'application/json'};
   const post=(name,url,body,status,code,custom={})=>({name,url,options:{method:'POST',headers:{...headers,...custom},body},status,code});
   return [
-    {name:'versions',url:api+'/magi2/versions?format=2',options:{method:'GET',headers:{Origin:origin}},status:200},
+    // 最新の版がX.Y.Zでも見えるよう、いまの画面と同じformat=4で取る（format=2・3はX.Y.Zを除く）。
+    {name:'versions',url:api+'/magi2/versions?format=4',options:{method:'GET',headers:{Origin:origin}},status:200},
     {name:'legacy_versions',url:api+'/magi2/versions',options:{method:'GET',headers:{Origin:origin}},status:200},
     post('origin_rejected',api+'/magi2/chat','{}',401,'unauthorized',{Origin:'https://example.invalid'}),
     post('json_rejected',api+'/magi2/chat','{',400,'invalid_json'),

@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.3.1",
+      "date": "2026-12-06",
+      "changes": {
+        "ja": [
+          "Androidアプリの土台（Capacitor）を8.6.3に更新しました。",
+          "Googleのビルド用の部品を4.6.0に更新しました。画面と使い方は変わりません。"
+        ],
+        "en": [
+          "Updated the Android app's foundation (Capacitor) to 8.6.3.",
+          "Updated Google's build component to 4.6.0. The screens and how you use MAGI are unchanged."
+        ]
+      }
+    },
+    {
       "version": "7.3",
       "date": "2026-12-06",
       "changes": {
