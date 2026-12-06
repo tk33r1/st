@@ -55,7 +55,7 @@ Workerの自動デプロイは行わない。
 
 ## 自動マージ
 
-`dependency-automerge.yml` が、MAGI Chat Gate・Dependency Update Check が Dependabot の PR か候補のブランチで終わった直後（`workflow_run`）と、毎時の定期実行で、Dependabot の PR を調べ、次の**すべて**を満たすものだけを main に入れる（2026-11-05 本人承認）。定期実行は6〜7.5時間遅れることがあるので、検査の完了で進める（遅れの間に bot のコミットで main が進み、候補を作り直すのを減らす）。`workflow_run` でも動くのは main の workflow とスクリプトで、PR のコードは実行しない。
+`dependency-automerge.yml` が、MAGI Chat Gate・Dependency Update Check が Dependabot の PR か候補（`workflow_dispatch`）で終わった直後（`workflow_run`）と、毎時の定期実行で、Dependabot の PR を調べ、次の**すべて**を満たすものだけを main に入れる（2026-11-05 本人承認）。定期実行は6〜7.5時間遅れることがあるので、検査の完了で進める（遅れの間に bot のコミットで main が進み、候補を作り直すのを減らす）。`workflow_run` でも動くのは main の workflow とスクリプトで、PR のコードは実行しない。
 
 1. Dependabot が作った PR で、コミットもすべて Dependabot のもの。
 2. 変わったのが `workers/`・`.github/scripts/` の `package.json`・`package-lock.json` だけ。

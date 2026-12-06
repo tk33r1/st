@@ -32,11 +32,14 @@ concurrency:
 
 jobs:
   merge:
-    # 検査の完了で起きるのは、Dependabot の PR と候補のブランチの検査だけ（ほかの push・PR の検査では動かない）。
+    # 検査の完了で起きるのは、Dependabot の PR の検査と、workflow_dispatch の検査（ほかの push・PR の検査では動かない）。
+    # 候補の検査は main の定義で inputs.sha を付けて dispatch するので、head_branch は main になる（automerge/ では来ない。
+    # 2026-12-06 の初回で skipped になった）。bot の push の後に push-with-retry.sh が起こす Gate も dispatch なので
+    # 1日数回余分に動くが、判定は API を読むだけで、進める候補が無ければ何もしない。
     if: >-
       github.event_name != 'workflow_run' ||
-      startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
-      startsWith(github.event.workflow_run.head_branch, 'automerge/')
+      github.event.workflow_run.event == 'workflow_dispatch' ||
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
