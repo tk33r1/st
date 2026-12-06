@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "8.5.3",
+    "@capacitor/cli": "9.0.0",
     "@mozilla/readability": "0.6.0"
   },
   "dependencies": {
