@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bot, Check, Car, Bus, Bike, TreePine, Building, AlertTriangle, RefreshCw, Keyboard, X, Activity } from 'lucide-react';
+import { Bot, Check, Car, Bus, Bike, TreePine, Building, TriangleAlert, RefreshCw, Keyboard, X, Activity } from 'lucide-react';
 
 // --- カスタムフック：マウス移動距離の計測 ---
 const useMouseTracking = (active) => {
@@ -335,7 +335,7 @@ const Stage3 = ({ onComplete, setMentorMsg }) => {
             <X size={14} />
           </button>
           <div className="flex gap-3 items-center cursor-pointer" onClick={handleDismissAd}>
-            <AlertTriangle size={24} className="text-yellow-500" />
+            <TriangleAlert size={24} className="text-yellow-500" />
             <div className="text-xs">
               <p className="font-bold text-gray-800">PCの動作が重いですか？</p>
               <p className="text-blue-600 underline mt-1">今すぐスキャンして修復</p>
@@ -346,7 +346,7 @@ const Stage3 = ({ onComplete, setMentorMsg }) => {
 
       <h2 className="text-2xl font-bold mb-8 text-gray-800 border-b-4 border-yellow-400 pb-2">第三関門：情動的ノイズ</h2>
       <div className={`bg-red-50 border-4 border-red-500 rounded-2xl p-10 flex flex-col items-center shadow-xl transition-transform ${clicks % 2 === 0 ? 'scale-100' : 'scale-[0.98]'}`}>
-        <AlertTriangle size={80} className="text-red-500 mb-6 animate-pulse" />
+        <TriangleAlert size={80} className="text-red-500 mb-6 animate-pulse" />
         <p className="text-2xl font-black text-red-700 mb-2">致命的なエラーが発生しました</p>
         <p className="text-lg font-bold text-red-500 mb-8">エラーコード: Ox{errorCount.toString(16).toUpperCase()}DEAD</p>
         <button 
