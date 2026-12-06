@@ -165,7 +165,7 @@ class MagiSmokeTest(unittest.TestCase):
                       {'selections': [], 'daily': {'media': 'nitori', 'query': '店舗'}}]:
             with self.subTest(value=value):
                 invalid = {'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(value)}}]}
-                with patch.object(ai_models, 'post_json', return_value=invalid), self.assertRaises(ai_models.subprocess.CalledProcessError):
+                with patch.object(ai_models, 'post_json', return_value=invalid), self.assertRaisesRegex(RuntimeError, "不合格"):
                     ai_models.smoke_openai_site_search('mock', 'private', 'candidate-for-test', self.config)
 
     def test_selection_count_is_observation_but_schema_both_sides_are_required(self):
@@ -274,7 +274,7 @@ class MagiSmokeTest(unittest.TestCase):
                 response = verifier_reply(provider, value, 'max_tokens' if invalid == 'reason' else None)
                 config = {'discussion': {'personas': [], 'synthesizer': {'provider': 'none'}, 'synthesizer_dark': {'provider': 'none'}, 'malice_reply': []},
                           'fact_smoke': [], 'research_smoke': [], 'verify_smoke': [sample]}
-                with self.subTest(provider=provider, invalid=invalid), patch.object(ai_models, 'post_json', return_value=response), self.assertRaises(ai_models.subprocess.CalledProcessError):
+                with self.subTest(provider=provider, invalid=invalid), patch.object(ai_models, 'post_json', return_value=response), self.assertRaisesRegex(RuntimeError, "不合格"):
                     ai_models.smoke_magi_discussion('mock', 'private', 'candidate-for-test', provider, config)
 
     def test_magi_schema_smoke_uses_production_request_body(self):

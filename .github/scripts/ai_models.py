@@ -258,6 +258,32 @@ def smoke_auxiliary_anthropic(url, api_key, model, config=None):
             stdout=subprocess.PIPE, check=True)
 
 
+def node_check(args, payload, hint=''):
+    """本番の検査（Node）に応答を通す。落ちたら、検査が出した理由と応答の要約をエラーに載せる（週次の失敗の原因をログで分かるように）。"""
+    result = subprocess.run(['node', *args], input=payload, encoding='utf-8', capture_output=True)
+    if result.returncode != 0:
+        reason = [line for line in (result.stderr or '').splitlines() if re.search(r'Error|error', line)][-1:] or ['(理由の出力なし)']
+        name = ' '.join(Path(a).name if os.sep in a or '/' in a else a for a in args)
+        note = f'（{hint}）' if hint else ''
+        raise RuntimeError(f'{name} が不合格: {reason[0].strip()[:300]}{note}')
+    return result.stdout
+
+
+def verifier_hint(provider, data):
+    """照合の応答の要約（終わり方・各部分の status）。本文は載せない。"""
+    try:
+        if provider == 'anthropic':
+            stop = data.get('stop_reason')
+            text = ''.join(b.get('text', '') for b in data.get('content', []) if b.get('type') == 'text')
+        else:
+            stop = data['choices'][0].get('finish_reason')
+            text = data['choices'][0]['message'].get('content') or ''
+        parts = json.loads(text).get('parts', [])
+        return f'終わり方={stop}、部分={len(parts)}、status={[p.get("status") for p in parts]}'
+    except Exception as e:  # 要約が作れないこと自体も手がかりとして返す
+        return f'応答を要約できない: {type(e).__name__}'
+
+
 def smoke_magi_discussion(url, api_key, model, provider, config=None):
     """本番のrequestBodyで組んだ3人格・統合。候補モデルを試すときはIDだけ置換する。"""
     config = config if config is not None else magi_config()
@@ -288,13 +314,12 @@ def smoke_magi_discussion(url, api_key, model, provider, config=None):
     for research in config['research_smoke']:
         if research['provider'] == provider:
             raw = post_json(research['endpoint'], api_key, {**research['body'], 'model': model}, stream=True)
-            subprocess.run(['node', str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'),
-                            '--validate-research-smoke', provider], input=raw, encoding='utf-8', check=True, capture_output=True)
+            node_check([str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'), '--validate-research-smoke', provider], raw)
     for verifier in config['verify_smoke']:
         if verifier['provider'] == provider:
             data = post_json(url, api_key, {**verifier['body'], 'model': model})
-            subprocess.run(['node', str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'),
-                            '--validate-verifier-smoke', provider], input=json.dumps(data), encoding='utf-8', check=True, capture_output=True)
+            node_check([str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'), '--validate-verifier-smoke', provider],
+                       json.dumps(data), verifier_hint(provider, data))
 
 
 def smoke_magi_debate_judge(url, api_key, model, config):
@@ -328,8 +353,7 @@ def smoke_openai_site_search(url, api_key, model, config):
         values.append(json.loads(completed_content(response)))
     # 本番の検査を使い、未知ID・余計な項目を拒否する。
     # 検索語や選択順の完全一致、リンクの関連性は週次の合否に使わない。
-    subprocess.run(['node', str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'), '--validate-site-smoke'],
-                   input=json.dumps(values), encoding='utf-8', check=True, capture_output=True)
+    node_check([str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'), '--validate-site-smoke'], json.dumps(values))
     # 選択が空と1件の両側の受理は、判断を求めず固定JSONを返す別の2ケースで守る。
     for case in config['site_schema_smoke']:
         response = post_json(url, api_key, {**case['body'], 'model': model})
@@ -925,8 +949,8 @@ def smoke_test():
             model = model_id(provider, channel, registry)
             try:
                 detail = pconf['smoke'](pconf['chat_url'], api_key, model)
-            except RuntimeError as e:
-                failures.append(f'{provider}.{channel} ({model}): {e}')
+            except Exception as e:  # 1社の失敗（検査の不合格・応答の形の崩れも含む）で、残りの会社の確認を止めない
+                failures.append(f'{provider}.{channel} ({model}): {type(e).__name__ + ": " if not isinstance(e, RuntimeError) else ""}{e}')
                 continue
             print(f'[OK] {provider}.{channel}: {model}（{detail}）')
     if failures:
