@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMMIT_SHA_RE,VERSION_ID_RE,isCommitSha,isVersionId} from './magi2-daily-contract.mjs';
+import {COMMIT_SHA_RE,VERSION_ID_RE,isCommitSha,isVersionId} from './magi2-deploy-contract.mjs';
 
 test('コミットSHAは小文字40桁、版IDは大文字小文字を問わないUUIDを受け付ける',()=>{
   const sha='a'.repeat(40),id='ABCDEF12-1234-5678-ABCD-123456789ABC';

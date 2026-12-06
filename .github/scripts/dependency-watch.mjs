@@ -26,7 +26,9 @@ export function nodeFindings(current, releases, schedule, today = new Date().toI
   const major = versionParts(current)[0];
   const line = schedule[`v${major}`];
   if (!line?.end || !Array.isArray(releases)) throw new Error('Node.js 公式データの形式を確認してください');
-  const available = releases.filter(r => r.date <= today && versionParts(r.version)[0] === major);
+  // 公式一覧には v27.0.0-alpha.0.2.0 のようなプレリリースも載る。安定版だけを比べ、それ以外の不正な版はエラーにする。
+  const stable = releases.filter(r => !/^v\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/.test(r?.version ?? ''));
+  const available = stable.filter(r => r.date <= today && versionParts(r.version)[0] === major);
   if (!available.some(r => compare(r.version, current) === 0)) throw new Error(`公式一覧に Node.js ${current} がありません`);
   available.sort((a, b) => compare(b.version, a.version));
   const findings = [];

@@ -1,11 +1,10 @@
-import {COMMIT_SHA_RE} from './magi2-daily-contract.mjs';
-// A6の公開後確認。呼び出し側が渡した通信・版取得だけを使い、生成成功経路へは送らない。
+import {COMMIT_SHA_RE} from './magi2-deploy-contract.mjs';
+// magi2の公開後確認。呼び出し側が渡した通信・版取得だけを使い、生成成功経路へは送らない。
 // このモジュールのimportや単体の実行では、本番へ通信しない。
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {cleanVersionHistory,versionOrder,VERSION_HISTORY_LIMITS} from '../../workers/magi2/version-history.js';
-import {catalogObservation} from './magi2-daily-observe.mjs';
-import {limitedJSON} from './magi2-daily-http.mjs';
+import {limitedJSON} from './magi2-deploy-http.mjs';
 
 const legacyValid=vm.runInNewContext(readFileSync(new URL('./fixtures/magi-versions-apk59.js',import.meta.url),'utf8')+'\nvalidAgentVersions;');
 const origin='https://tk.st',api='https://workers.tk.st';
@@ -26,7 +25,23 @@ export function publicationRequests() {
   ];
 }
 
-export async function verifyDailyPublication({fetcher,readDeployment,expected}={}) {
+// 公開カタログ（人格の説明とプライバシーの文面）がそろっているかを見る。GETだけ。
+export async function catalogObservation(fetcher=fetch) {
+  const start=Date.now();
+  try {
+    const response=await fetcher('https://workers.tk.st/magi2/models',{headers:{Origin:'https://tk.st'},redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(response.status!==200){await response.body?.cancel().catch(()=>{});return {ok:false,status:response.status,elapsed_ms:Date.now()-start};}
+    const data=await limitedJSON(response,1048576);
+    const text=value=>typeof value==='string'&&!!value.trim();
+    const described=row=>row&&['desc','context','theme'].every(field=>['ja','en'].every(lang=>text(row[field]?.[lang])));
+    const privacy=rows=>Array.isArray(rows)&&rows.length>0&&rows.every(row=>row&&text(row.text)
+      &&(row.requires===undefined||Array.isArray(row.requires)&&row.requires.every(text)));
+    return {ok:['MELCHIOR-1','BALTHASAR-2','CASPER-3'].every(k=>described(data?.personas?.[k]))
+      &&!!described(data?.synthesizer)&&['ja','en'].every(k=>privacy(data?.privacy?.[k])),
+      status:response.status,elapsed_ms:Date.now()-start};
+  } catch{return {ok:false,status:null,elapsed_ms:Date.now()-start};}
+}
+export async function verifyPublication({fetcher,readDeployment,expected}={}) {
   if(typeof fetcher!=='function'||typeof readDeployment!=='function'||!expected||typeof expected.id!=='string'||!expected.id
     ||!COMMIT_SHA_RE.test(expected.sha||'')||versionOrder(expected.version)===null)throw new Error('publication_inputs');
   const cases=[],version=async name=>{

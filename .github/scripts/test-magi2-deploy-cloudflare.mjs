@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {cloudflareVersionReader,wranglerPublishedVersion,magiWorkerName} from './magi2-daily-cloudflare.mjs';
+import {cloudflareVersionReader,wranglerPublishedVersion,magiWorkerName} from './magi2-deploy-cloudflare.mjs';
 
 const accountId='a'.repeat(32),token='SYNTHETIC_SECRET',sha='b'.repeat(40);
 const id='11111111-1111-1111-1111-111111111111',deployment='22222222-2222-2222-2222-222222222222';
@@ -69,7 +69,7 @@ test('公開版のCLIは通信せず、検証した版IDだけをActionsの出�
     const file=join(dir,'wrangler.jsonl'),output=join(dir,'github-output');
     writeFileSync(file,JSON.stringify({type:'deploy',version:1,worker_name:magiWorkerName(),version_id:id})+'\n');
     const env={...process.env,GITHUB_OUTPUT:output};delete env.NODE_TEST_CONTEXT;
-    const text=execFileSync(process.execPath,['.github/scripts/magi2-daily-cloudflare.mjs','--published','--file',file],
+    const text=execFileSync(process.execPath,['.github/scripts/magi2-deploy-cloudflare.mjs','--published','--file',file],
       {encoding:'utf8',env,stdio:['ignore','pipe','pipe']});
     assert.deepEqual(JSON.parse(text),{id});assert.equal(readFileSync(output,'utf8'),'version-id='+id+'\n');
   } finally {rmSync(dir,{recursive:true,force:true});}

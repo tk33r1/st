@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import vm from 'node:vm';
 import test from 'node:test';
 import { magiDisplayVersion } from './magi-version.mjs';
-import { verifyDailyPublication } from './magi2-daily-publication.mjs';
+import { verifyPublication } from './magi2-deploy-publication.mjs';
 import './test-magi-native-history.mjs';
 import './test-magi-native-input.mjs';
 import './test-magi-native-background.mjs';
@@ -7556,7 +7556,7 @@ test('A6: 公開後確認の全要求は実WorkerでAI・D1・メールへ到達
     upstream.push(String(url));throw new Error('upstream must not be called');
   };
   const expected={id:'synthetic-deployment',sha:'a'.repeat(40),version:JSON.parse(read('data/magi-versions.json')).versions[0].version};
-  const report=await verifyDailyPublication({expected,readDeployment:()=>({id:expected.id,message:expected.sha}),
+  const report=await verifyPublication({expected,readDeployment:()=>({id:expected.id,message:expected.sha}),
     fetcher:(url,options)=>w.ctx.worker.fetch(new Request(url,options),w.env,{waitUntil(p){w.waits.push(p);}})});
   await Promise.all(w.waits);
   assert.deepEqual(db,[]);assert.deepEqual(upstream,[]);assert.deepEqual(w.calls,[]);

@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,statSync,rmSync} from 'node:fs';
 import {join,dirname,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
-import {deployMagiWorker} from './magi2-daily-deploy-worker.mjs';
+import {deployMagiWorker} from './magi2-deploy-worker.mjs';
 
 const target='a'.repeat(40),id='11111111-1111-1111-1111-111111111111',key='SYNTHETIC_SECRET';
 
@@ -18,7 +18,7 @@ test('公開用の疎なcheckoutにも、実行スクリプトのすべてのロ
     const source=readFileSync(file,'utf8');
     for(const match of source.matchAll(/from '(\.\/[^']+)'/g))visit(resolve(dirname(file),match[1]));
   }
-  visit(resolve('.github/scripts/magi2-daily-deploy-worker.mjs'));
+  visit(resolve('.github/scripts/magi2-deploy-worker.mjs'));
 });
 test('キーを先に公開せず、版照合の直後に同じdeployで反映し、一時ファイルを消す',async()=>{
   const events=[];let secretFile;
@@ -58,7 +58,7 @@ const secrets=JSON.parse(fs.readFileSync(file,'utf8'));
 fs.writeFileSync(process.env.SYNTHETIC_RECORD,JSON.stringify({args,file,hasKey:!!secrets.MAGI_ANTHROPIC_API_KEY,envKey:!!process.env.ANTHROPIC_API_KEY}));
 `);
     const env={...process.env,DEPLOY_SHA:target,EXPECTED_VERSION_ID:'',ANTHROPIC_API_KEY:key,SYNTHETIC_RECORD:record};delete env.NODE_TEST_CONTEXT;
-    execFileSync(process.execPath,[resolve('.github/scripts/magi2-daily-deploy-worker.mjs')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
+    execFileSync(process.execPath,[resolve('.github/scripts/magi2-deploy-worker.mjs')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
     const result=JSON.parse(readFileSync(record,'utf8'));
     assert.equal(result.hasKey,true);assert.equal(result.envKey,false);assert.equal(existsSync(result.file),false);
     assert.ok(!result.args.some(value=>value.includes(key)));

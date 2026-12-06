@@ -21,18 +21,10 @@ const providers=['openai','anthropic','deepseek','typesafe'];
 const cents=value=>Math.ceil(value*1e6); // 比較は百万分の1ドル、端数は切り上げる。
 export const evaluationRequestHash=(provider,body)=>createHash('sha256').update(JSON.stringify({provider,body})).digest('hex');
 
-const dailyBudgetRoot=fileURLToPath(new URL('../../workers/.wrangler/magi2-daily/',import.meta.url));
-const utcMonth=now=>now.toISOString().slice(0,7); // YYYY-MM
-export function dailyEvaluationBudgetPath(now=new Date()) {
-  return resolve(dailyBudgetRoot,'budget-'+utcMonth(now).replace('-','')+'.json');
-}
-
-// CLIから別の月・別の保存先を指定して枠を増やさない。A2の既存の入口と上限は維持する。
-export function evaluationBudgetPolicy(path,now=new Date()) {
+// CLIから別の保存先を指定して枠を増やさない。A2の既存の入口と上限は維持する。
+export function evaluationBudgetPolicy(path) {
   if(resolve(path)===resolve(evaluationBudgetPath))return {scope,caps};
-  const month=utcMonth(now);
-  if(resolve(path)===dailyEvaluationBudgetPath(now))return {scope:'magi2-daily-'+month.replace('-',''),caps:{total:.50},month};
-  throw new Error('Use the shared budget-20261015.json ledger or the current A6 monthly ledger.');
+  throw new Error('Use the shared budget-20261015.json ledger.');
 }
 
 // 台帳の指定が無ければ送らない。実APIの評価はどの入口も既定で停止する。
@@ -49,28 +41,18 @@ export function paidEvaluationGate(args=process.argv,expectedLedgerPath=evaluati
   return evaluationLedgerGate(path,{scope,caps});
 }
 
-// A6用の呼び出しだけが明示的に選ぶ入口。A2や別月の台帳では実行しない。
-export function dailyPaidEvaluationGate(args=process.argv,now=new Date()) {
-  const path=ledgerArgument(args,'Provide the current A6 monthly ledger.');
-  // 月末をまたいでも、保存先と枠の月を同じ時刻で決める。
-  if(path!==dailyEvaluationBudgetPath(now))throw new Error('Use the shared current A6 monthly ledger.');
-  return evaluationLedgerGate(path,evaluationBudgetPolicy(path,now));
-}
-
-// I/Oと予約の検査。入口の保存先判定と分け、外部APIを使わずに両方の台帳を検証する。
+// I/Oと予約の検査。入口の保存先判定と分け、外部APIを使わずに台帳を検証する。
 export function evaluationLedgerGate(path,policy) {
-  const {scope,caps,month}=policy;
+  const {scope,caps}=policy;
   const validate=ledger=>{
     if(ledger.version!==1||ledger.scope!==scope||!ledger.estimates||typeof ledger.estimates!=='object'||Array.isArray(ledger.estimates)
       ||!Array.isArray(ledger.reservations))throw new Error('Invalid evaluation budget ledger.');
-    for(const r of ledger.reservations)if(!providers.includes(r.provider)||!Number.isFinite(r.max_usd)||r.max_usd<0
-      ||month&&(!/^\d{4}-\d{2}-\d{2}T/.test(r.at||'')||r.at.slice(0,7)!==month))throw new Error('Invalid budget reservation.');
+    for(const r of ledger.reservations)if(!providers.includes(r.provider)||!Number.isFinite(r.max_usd)||r.max_usd<0)throw new Error('Invalid budget reservation.');
     return ledger;
   };
   validate(JSON.parse(readFileSync(path,'utf8')));
   return {
     reserve(provider,body) {
-      if(month&&utcMonth(new Date())!==month)throw new Error('The A6 budget month changed. Open the current monthly ledger.');
       if(!providers.includes(provider)||!body?.model)throw new Error('Unknown paid API request.');
       const request_hash=evaluationRequestHash(provider,body),lock=path+'.lock';
       let handle;

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {publicationRequests,verifyDailyPublication} from './magi2-daily-publication.mjs';
-import {limitedJSON} from './magi2-daily-http.mjs';
+import {publicationRequests,verifyPublication} from './magi2-deploy-publication.mjs';
+import {limitedJSON} from './magi2-deploy-http.mjs';
 
 const history=JSON.parse(readFileSync('data/magi-versions.json','utf8'));
 const expected={id:'deployed-version',sha:'a'.repeat(40),version:history.versions[0].version};
@@ -44,16 +44,16 @@ function transport(patch=()=>null) {
   };
 }
 test('固定の拒否要求と新旧の履歴を検査し、結果に入力本文やカタログ本文を残さない',async()=>{
-  const report=await verifyDailyPublication({fetcher:transport(),readDeployment:version,expected});
+  const report=await verifyPublication({fetcher:transport(),readDeployment:version,expected});
   assert.equal(report.ok,true);assert.equal(report.cases.length,10);
   assert.doesNotMatch(JSON.stringify(report),/x{30}|description|素材|MELCHIOR/);
 });
 test('版IDとSHAが異なれば最初に止まり、確認中の割り込みも不合格になる',async()=>{
   let calls=0;
-  const before=await verifyDailyPublication({fetcher:async()=>{calls++;},readDeployment:()=>({id:'other',message:expected.sha}),expected});
+  const before=await verifyPublication({fetcher:async()=>{calls++;},readDeployment:()=>({id:'other',message:expected.sha}),expected});
   assert.equal(before.ok,false);assert.equal(calls,0);
   let reads=0;
-  const after=await verifyDailyPublication({fetcher:transport(),readDeployment:()=>++reads===1?version():{id:'human',message:'b'.repeat(40)},expected});
+  const after=await verifyPublication({fetcher:transport(),readDeployment:()=>++reads===1?version():{id:'human',message:'b'.repeat(40)},expected});
   assert.equal(after.ok,false);assert.equal(after.cases.at(-1).name,'deployment_after');
 });
 test('200だけでは通さず、旧版へのX.YZ混入・欠けた新版本文・正常検索応答を拒否する',async()=>{
@@ -63,24 +63,24 @@ test('200だけでは通さず、旧版へのX.YZ混入・欠けた新版本文�
     url=>url.endsWith('/versions')?Response.json({versions:[{...history.versions[0],version:'6.01'}]}):null,
     url=>url.endsWith('/rank')?Response.json({status:'results',complete:true,results:[]}):null,
     url=>url.endsWith('/chat')?Response.json({error:{code:'other'}},{status:400}):null,
-  ])assert.equal((await verifyDailyPublication({fetcher:transport(patch),readDeployment:version,expected})).ok,false);
+  ])assert.equal((await verifyPublication({fetcher:transport(patch),readDeployment:version,expected})).ok,false);
 });
 test('プライバシー説明の壊れた行と200以外のカタログは公開成功にしない',async()=>{
   for(const rows of [[null],[{}],[{text:''}],[{text:'   '}],[{text:'説明',requires:'share'}],
     [{text:'説明',requires:[null]}],[{text:'説明'},null]]) {
     const invalid={...catalog,privacy:{ja:rows,en:catalog.privacy.en}};
-    const report=await verifyDailyPublication({fetcher:transport(url=>url.endsWith('/models')?Response.json(invalid):null),readDeployment:version,expected});
+    const report=await verifyPublication({fetcher:transport(url=>url.endsWith('/models')?Response.json(invalid):null),readDeployment:version,expected});
     assert.equal(report.ok,false);assert.equal(report.cases.find(row=>row.name==='catalog').ok,false);
   }
   for(const status of [201,206]) {
-    const report=await verifyDailyPublication({fetcher:transport(url=>url.endsWith('/models')?Response.json(catalog,{status}):null),readDeployment:version,expected});
+    const report=await verifyPublication({fetcher:transport(url=>url.endsWith('/models')?Response.json(catalog,{status}):null),readDeployment:version,expected});
     assert.equal(report.ok,false);assert.equal(report.cases.find(row=>row.name==='catalog').status,status);
   }
 });
 test('通信障害・巨大な履歴を不合格にし、通信関数の省略では本番fetchを使わない',async()=>{
-  const failed=await verifyDailyPublication({fetcher:async()=>{throw new Error('PRIVATE_CREDENTIAL');},readDeployment:version,expected});
+  const failed=await verifyPublication({fetcher:async()=>{throw new Error('PRIVATE_CREDENTIAL');},readDeployment:version,expected});
   assert.equal(failed.ok,false);assert.doesNotMatch(JSON.stringify(failed),/PRIVATE/);
   const large=transport(url=>url.endsWith('format=2')?new Response(' '.repeat(65537)):null);
-  assert.equal((await verifyDailyPublication({fetcher:large,readDeployment:version,expected})).ok,false);
-  await assert.rejects(()=>verifyDailyPublication({readDeployment:version,expected}),/publication_inputs/);
+  assert.equal((await verifyPublication({fetcher:large,readDeployment:version,expected})).ok,false);
+  await assert.rejects(()=>verifyPublication({readDeployment:version,expected}),/publication_inputs/);
 });

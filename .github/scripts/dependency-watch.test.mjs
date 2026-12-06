@@ -32,6 +32,15 @@ test('期限90日前・終了済み・公式一覧にない版・不正な応答
   assert.throws(() => nodeFindings('24.23.0', releases, {}), /公式データ/);
 });
 
+test('公式一覧のプレリリースは比較から外し、それ以外の不正な版はエラーにする', () => {
+  const withPre = [...releases, { version: 'v27.0.0-alpha.0.2.0', date: '2026-10-20', security: false }, { version: 'v24.24.0-rc.1', date: '2026-10-22', security: true }];
+  const findings = nodeFindings('24.22.0', withPre, schedule, '2026-10-24');
+  assert.equal(findings.length, 1);
+  assert.match(findings[0], /24\.23\.0/);
+  assert.doesNotMatch(findings[0], /rc|alpha/);
+  assert.throws(() => nodeFindings('24.22.0', [...releases, { version: 'v24.x', date: '2026-10-20' }], schedule, '2026-10-24'), /不正/);
+});
+
 test('実ファイルからnpm間接依存・scoped vendor・readability・Pythonを拾う', () => {
   const packages = inventory();
   assert.ok(packages.length > 100);

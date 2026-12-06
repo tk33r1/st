@@ -1,6 +1,6 @@
 name: Deploy Worker Core
 
-# 本人の手動公開と、後の自動公開で共用する。対象は確定したコミットに固定する。
+# 本人の手動公開（deploy-worker.yml）から呼ぶ。対象は確定したコミットに固定する。
 on:
   workflow_call:
     inputs:
@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       expected-version-id:
-        description: 'magi2の公開前に照合する本番版ID。日次の呼び出し側が記録した値'
+        description: 'magi2の公開前に照合する本番版ID。空なら照合しない'
         required: false
         type: string
         default: ''
@@ -65,7 +65,7 @@ jobs:
       with:
         ref: ${{ inputs.sha }}
         persist-credentials: false
-    # 許可する一覧は呼び出し側のコミット（手動なら選んだコミット、自動公開ならmain）から読む。
+    # 許可する一覧は呼び出し側のコミット（手動で選んだコミット）から読む。
     # 公開対象のコミットが自分で一覧を広げられないよう、対象のcheckoutとは分ける。
     - uses: actions/checkout@v4
       with:
@@ -73,10 +73,10 @@ jobs:
         path: .deploy-caller
         sparse-checkout: |
           .github/workflows/deploy-worker.yml
-          .github/scripts/magi2-daily-cloudflare.mjs
-          .github/scripts/magi2-daily-deploy-worker.mjs
-          .github/scripts/magi2-daily-http.mjs
-          .github/scripts/magi2-daily-contract.mjs
+          .github/scripts/magi2-deploy-cloudflare.mjs
+          .github/scripts/magi2-deploy-worker.mjs
+          .github/scripts/magi2-deploy-http.mjs
+          .github/scripts/magi2-deploy-contract.mjs
           workers/magi2/wrangler.toml
         sparse-checkout-cone-mode: false
         persist-credentials: false
@@ -179,7 +179,7 @@ jobs:
           exit 0
         fi
         if [ "$WORKER" = magi2 ]; then
-          node ../.deploy-caller/.github/scripts/magi2-daily-deploy-worker.mjs
+          node ../.deploy-caller/.github/scripts/magi2-deploy-worker.mjs
         else
           npx wrangler deploy --config "$WORKER/wrangler.toml" --message "$DEPLOY_SHA"
         fi
@@ -187,4 +187,4 @@ jobs:
     - name: Capture the published MAGI version from structured Wrangler output
       id: published
       if: ${{ inputs.worker == 'magi2' && !inputs.dry-run }}
-      run: node .deploy-caller/.github/scripts/magi2-daily-cloudflare.mjs --published --file "$RUNNER_TEMP/worker-deployment.jsonl"
+      run: node .deploy-caller/.github/scripts/magi2-deploy-cloudflare.mjs --published --file "$RUNNER_TEMP/worker-deployment.jsonl"

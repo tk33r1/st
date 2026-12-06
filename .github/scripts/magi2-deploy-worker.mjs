@@ -1,11 +1,11 @@
-import {COMMIT_SHA_RE,VERSION_ID_RE} from './magi2-daily-contract.mjs';
+import {COMMIT_SHA_RE,VERSION_ID_RE} from './magi2-deploy-contract.mjs';
 // キーの反映と公開を1回のdeployで行い、版照合の後に独立したsecret putを挟まない。
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
-import {cloudflareVersionReader} from './magi2-daily-cloudflare.mjs';
+import {cloudflareVersionReader} from './magi2-deploy-cloudflare.mjs';
 
 export async function deployMagiWorker({target,expectedId='',anthropicKey,readDeployment,run}={}) {
   if(!COMMIT_SHA_RE.test(target||'')||typeof expectedId!=='string'

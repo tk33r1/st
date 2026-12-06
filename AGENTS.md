@@ -79,7 +79,7 @@
 - **GitHub**: Git が管理しているファイルはすべて公開される（`.gitignore` に当たるものだけが出ない）。
 - **tk.st**: `build.sh` が Git の管理下のファイルのうち、`private()` に当たらないものすべてを `_site/` に写して出す
   （ページを足すたびに書き足す必要はない）。出さないのはドットファイル（`.github/`・`.claude/` など。`.well-known/` は出す）、
-  `AGENTS.md`・`build.sh`、`workers/`・`config/`、`magi-app/` の `www/` 以外、reverse-recaptcha のソース、
+  `AGENTS.md`・`build.sh`、`workers/`・`config/`・`security-watch/`、`magi-app/` の `www/` 以外、reverse-recaptcha のソース、
   `*.md`（`assets/vendor/` のライセンス文は出す）。それ以外はどこに置いても公開される。
 
 公開した URL は外部から直リンクされうるので、動かしたら必ず `_redirects` に 301 を足す
@@ -211,18 +211,17 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 
 ### MAGI の版番号
 
-- メジャーアップデートは `X.Y`、マイナーアップデートは `X.Y.Z` とする。本人の依頼か自律更新かで区別しない。バグ修正だけでメジャー版を上げない。本人が具体的な版番号を指定した場合は、その指定を優先する。
+- メジャーアップデートは `X.Y`、マイナーアップデートは `X.Y.Z` とする。バグ修正だけでメジャー版を上げない。本人が具体的な版番号を指定した場合は、その指定を優先する。
 - `7.3`・`7.4` は再利用する。過去のこの番号での公開はエージェントの誤判断によるもので、本人の正式な版とは扱わず、番号を欠番にしない（本人指定、2026-11-07）。
 - `APP_VERSION`・トップページの `AGENT_SCREEN_VERSION`・Android の versionName・`data/magi-versions.json` の先頭は同じ表示にする。マイナーの `X.Y.Z` はnpm版も同じ表記とする。既存の旧表記を本人が指定した場合は、package.json と package-lock.json の対応するnpm版（例: 7.25 → 7.2.5）もそろえる。
-- 自律更新では versionCode を変えない。APKを作るときは、実際の配布済みAPKからデータを保持して更新できるversionCodeと署名を照合する。既存の旧表記の採番は整数×100＋2桁の小数部（5.9 → 590、5.91 → 591、6.0 → 600）。版番号の再利用可否とAndroidの更新可否は分けて扱い、技術上の制約を理由に本人の版番号を勝手に変更しない。実物との照合は `magi-app/scripts/verify-apk.py` で行う。
+- APKを作るときは、実際の配布済みAPKからデータを保持して更新できるversionCodeと署名を照合する。既存の旧表記の採番は整数×100＋2桁の小数部（5.9 → 590、5.91 → 591、6.0 → 600）。版番号の再利用可否とAndroidの更新可否は分けて扱い、技術上の制約を理由に本人の版番号を勝手に変更しない。実物との照合は `magi-app/scripts/verify-apk.py` で行う。
 - 更新履歴は新画面が `/magi2/versions?format=3` で全件取得する。件数で省略せず、Workerと画面の両方で512KiBの本文上限を検査する。旧画面の `format=2` はX.YZを含む60件、形式指定の無い旧APKにはX.YZを除いた60件を返す。Worker → 画面の順に公開し、両方の公開後にだけ X.YZ の履歴を足す。`data/magi-versions.json` の古い版は削除・統合せず、`earlier` は個別の記録がない初期版だけを表す。
-- 自律更新で版を上げる条件は [継続改善設計§2.4](workers/magi2/magi2継続改善設計書.md) を参照する。版番号の形式・再利用は、この節の本人指定を正本とし、古い設計書の採番規則で上書きしない。
+- 版番号の形式・再利用は、この節の本人指定を正本とし、古い設計書の採番規則で上書きしない。
 
-### MAGI の継続改善
+### magi2 の公開の記録
 
-- 点検とレビューの手順は [`.github/magi2-daily/README.md`](.github/magi2-daily/README.md)。区分Aの条件・互換性・利用体験への影響を確認し、変更の意味が曖昧ならBにする。現在は準備中で自動マージしない。
-- 再レビューは過去の指摘IDごとに `fixed / withdrawn / open` と対象headの根拠を結果表へ残す。表の欠落・記載漏れ・状態コメントのreadyを合格とみなさない。経路未設定は未設定のまま扱う。
-- 手動のmagi2公開もコミットを版に残す。`node .github/scripts/magi2-daily-check.mjs --deployment-message` の値を `wrangler deploy --message` に渡す。Workerの本番依存に未コミットの変更があれば `-dirty` になり、後に自動公開を接続してもその状態では出さない。手元のAnthropicキー同期は従来どおり先に行う。Actionsは`--secrets-file`でキーをコードと同時に反映し、版の照合と公開の間に独立した`secret put`を挟まない。
+- 手動のmagi2公開もコミットを版に残す。`node .github/scripts/magi2-deploy-message.mjs` の値を `wrangler deploy --message` に渡す。Workerの本番依存に未コミットの変更があれば `-dirty` になる。手元のAnthropicキー同期は従来どおり先に行う。Actionsは`--secrets-file`でキーをコードと同時に反映し、版の照合と公開の間に独立した`secret put`を挟まない（`magi2-deploy-worker.mjs`）。
+- MAGI の継続改善（日次の自律更新）は 2026-12-06 に廃止した。
 
 ### MAGI の公開前必須検査
 

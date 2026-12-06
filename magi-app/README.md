@@ -393,9 +393,7 @@ Older APKs without a format receive at most 60 `X.Y` entries. `earlier` describe
 only the initial releases without separate records. Add an `X.YZ` history entry only after both Worker and
 screens have been published. Bump `app.js?v=` and the `sw.js` cache for PWA
 updates; Android receives the changed shell with the next APK. Version format and
-reuse follow `AGENTS.md` and the owner's explicit instructions; see
-[the daily improvement design](../workers/magi2/magi2継続改善設計書.md#24-版の上げ方2026-10-23-本人決定)
-for bump conditions, numbering, and history limits.
+reuse follow `AGENTS.md` ("MAGI の版番号") and the owner's explicit instructions.
 
 Before uploading any APK, verify the actual packaged files against the Git
 commit, Android version and the previous distribution's certificate:
