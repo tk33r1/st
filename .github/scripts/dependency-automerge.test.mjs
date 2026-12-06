@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mainChangesRelated, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody } from './dependency-automerge.mjs';
+import { safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -56,18 +56,31 @@ test('PR: 作者・コミット・ファイルの範囲', () => {
   assert.match(evaluate({ pr, repo, commits, files: { ...files, '.github/workflows/x.yml': {} } }).join(), /npm の依存のファイルではない/);
   assert.match(evaluate({ pr, repo, commits, files: { 'magi-app/android/build.gradle': {} } }).join(), /npm の依存のファイルではない/);
   assert.match(evaluate({ pr, repo, commits, files: { 'workers/package.json': { base: null, head: {} } } }).join(), /増減/);
+  const rr = { 'game/reverse-recaptcha/package-lock.json': files['workers/package-lock.json'] };
+  assert.match(evaluate({ pr, repo, commits, files: rr }).join(), /サイトか APK に出すファイルを作る道具（Vite/, 'Vite のポリフィルなどがサイトに入る');
+  const app = { 'magi-app/package-lock.json': files['workers/package-lock.json'] };
+  assert.match(evaluate({ pr, repo, commits, files: app }).join(), /APK に入る/);
+  assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, evaluate({ pr, repo, commits, files: rr })).why, ['サイトか APK に出すファイルを作る道具']);
+  assert.deepEqual(evaluate({ pr, repo, commits, files: { '.github/scripts/package-lock.json': files['workers/package-lock.json'] } }), []);
   assert.match(evaluate({ pr: { ...pr, head: { repo: { full_name: 'fork/st' } } }, repo, commits, files }).join(), /通常の PR/);
 });
 
-test('検査: PR の実行だけを見て、必須の2つがそろうまで待つ', () => {
+test('検査: PR の実行だけを見て、確かめた失敗は先に返し、待ちすぎは止まったとみなす', () => {
   const r = (path, conclusion, extra = {}) => ({ path, event: 'pull_request', status: 'completed', conclusion, run_number: 1, run_attempt: 1, ...extra });
   const gate = '.github/workflows/magi-chat-validation.yml', check = '.github/workflows/dependency-update-check.yml';
-  assert.equal(checksState([r(gate, 'success')]), 'pending', '必須の workflow が無い');
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  assert.equal(checksState([r(gate, 'success')], { since: '2026-12-07T11:00:00Z', now }), 'pending', '必須の workflow が無い');
+  assert.equal(checksState([r(gate, 'success')], { since: '2026-12-07T05:00:00Z', now }), 'stale', '6時間たっても必須がそろわない');
+  assert.equal(checksState([r(gate, 'failure')], { since: '2026-12-07T11:00:00Z', now }), 'failure', 'もう一方の記録が無くても、確かめた失敗を先に返す');
+  assert.equal(checksState([r(gate, 'success'), r(check, null, { status: 'in_progress' }), r('.github/workflows/other.yml', 'failure')]), 'failure', '実行中があっても失敗を先に');
   assert.equal(checksState([r(gate, 'success'), r(check, 'success'), r(gate, 'failure', { event: 'push' })]), 'success', 'push の実行は見ない');
   assert.equal(checksState([r(gate, 'success'), r(check, 'failure')]), 'failure');
   assert.equal(checksState([r(gate, 'failure'), r(gate, 'success', { run_attempt: 2 }), r(check, 'success')]), 'success', '再実行の新しい方');
   assert.equal(checksState([r(gate, 'success'), r(check, null, { status: 'in_progress' })]), 'pending');
   assert.equal(checksState([r(gate, 'success'), r(check, 'success'), r('.github/workflows/other.yml', 'cancelled')]), 'failure');
+  const d = (path, conclusion) => r(path, conclusion, { event: 'workflow_dispatch' });
+  assert.equal(checksState([d(gate, 'success'), d(check, 'success')], { event: 'workflow_dispatch' }), 'success', '候補は dispatch の実行を見る');
+  assert.equal(checksState([r(gate, 'success'), r(check, 'success')], { event: 'workflow_dispatch' }), 'pending');
 });
 
 test('Issue: 題名を日本語にし、理由とすることを定型文で書く', () => {
@@ -97,14 +110,9 @@ test('lockfile: 本番の依存のメジャーは両方の理由を出す', () =
   assert.match(reasons.join(), /本番の依存.*メジャー/s);
 });
 
-test('レビューの指摘: 0.0.x・手で上げる依存・必須の検査の skipped・依存の増減の分類', () => {
+test('レビューの指摘: 0.0.x・必須の検査の skipped・依存の増減の分類', () => {
   assert.ok(!safeBump('0.0.3', '0.0.4'), '0.0.x の patch は壊してよい範囲');
   assert.ok(safeBump('0.0.3', '0.0.3'));
-  const base = lock({ 'node_modules/@mozilla/readability': { version: '0.6.0', dev: true }, 'node_modules/@capacitor/cli': { version: '8.5.3', dev: true } });
-  const head = lock({ 'node_modules/@mozilla/readability': { version: '0.6.1', dev: true }, 'node_modules/@capacitor/cli': { version: '8.6.0', dev: true } });
-  const held = checkLockfile('magi-app/package-lock.json', base, head);
-  assert.equal(held.length, 2);
-  assert.ok(held.every(r => /手で上げる/.test(r)));
   const gate = '.github/workflows/magi-chat-validation.yml', check = '.github/workflows/dependency-update-check.yml';
   const r = (path, conclusion) => ({ path, event: 'pull_request', status: 'completed', conclusion, run_number: 1, run_attempt: 1 });
   assert.equal(checksState([r(gate, 'skipped'), r(check, 'success')]), 'failure', '必須の検査が流れていない');
@@ -112,17 +120,109 @@ test('レビューの指摘: 0.0.x・手で上げる依存・必須の検査の 
   const pr = { number: 1, html_url: 'u', title: 't' };
   assert.deepEqual(summarize(pr, ['workers/package.json: 開発用の依存 x が増減した']).why, ['開発用の依存が増えた・減った']);
   assert.deepEqual(summarize(pr, ['workers/package.json が増減した']).why, ['npm 以外のファイルの変更']);
-  assert.deepEqual(summarize(pr, ['magi-app/package-lock.json: @capacitor/cli は手で上げる（Capacitor は本体（アプリに入る）と同じ版にそろえる）']).why, ['手で上げると決めている依存']);
-  assert.deepEqual(summarize(pr, ['main が先に進み、最新の main で検査し直せていない']).why, ['最新の main で検査し直せていない']);
+  assert.deepEqual(summarize(pr, ['最新の main と衝突した']).why, ['最新の main と衝突した']);
+  assert.deepEqual(summarize(pr, ['最新の main と合わせた検査が 6 時間たってもそろわない（検査が止まった）']).why, ['自動マージの対象だが検査が始まらない・終わらない']);
 });
 
-test('main の変更: bot の日刊などは関係なし、同じ場所・検査の定義・Node の版は関係あり', () => {
-  const pr = ['workers/package.json', 'workers/package-lock.json'];
-  assert.equal(mainChangesRelated(pr, ['job/nitoridaily/20261207/index.html', 'data/nitori-daily/2026.json', 'sitemap.xml', 'data/magi-context.json']), false);
-  assert.equal(mainChangesRelated(pr, ['workers/magi2/src/index.js']), true);
-  assert.equal(mainChangesRelated(pr, ['config/ai-models.json']), true);
-  assert.equal(mainChangesRelated(pr, ['.node-version']), true);
-  assert.equal(mainChangesRelated(pr, ['.github/workflows/dependency-update-check.yml']), true);
-  assert.equal(mainChangesRelated(['game/reverse-recaptcha/package-lock.json'], ['workers/magi2/src/index.js']), false, '別の場所の変更');
-  assert.equal(mainChangesRelated(pr, [], true), true, '一覧が切れていたら待つ');
+// 偽の GitHub。候補のブランチ・マージ・検査の実行・main の早送りだけをまねる。
+function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1' } = {}) {
+  const sha = c => c.padEnd(40, '0');
+  const prHead = sha('h5');
+  const lockBase = lock({ 'node_modules/ws': { version: '8.23.0', dev: true } });
+  const lockHead = lock({ 'node_modules/ws': { version: '8.23.1', dev: true } });
+  const ok = (path, event) => ({ path, event, status: 'completed', conclusion: 'success', run_number: 1, run_attempt: 1 });
+  const state = { main: sha(main), refs: {}, calls: [], issues: [], commits: {}, runs: { [prHead]: REQUIRED.map(p => ok(p, 'pull_request')) } };
+  if (candidate) {
+    state.refs['automerge/5'] = sha('c1');
+    state.commits[sha('c1')] = { parents: [{ sha: sha(candidate.base) }, { sha: prHead }], committer: { date: candidate.date ?? new Date().toISOString() } };
+    state.runs[sha('c1')] = candidateRuns.map(([p, conclusion, status = 'completed']) => ({ ...ok(p, 'workflow_dispatch'), conclusion, status }));
+  }
+  const pr = { number: 5, title: 'update: bump ws from 8.23.0 to 8.23.1 in /workers', html_url: 'u5', user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { sha: prHead, ref: 'dependabot/npm_and_yarn/workers/ws-8.23.1', repo: { full_name: repo } } };
+  const routes = [
+    ['GET', /\/pulls\?state=open/, () => [pr]],
+    ['GET', /\/compare\//, () => ({ merge_base_commit: { sha: sha('b0') } })],
+    ['GET', /\/pulls\/5\/files/, () => [{ filename: 'workers/package-lock.json' }]],
+    ['GET', /\/pulls\/5\/commits/, () => [{ author: { login: 'dependabot[bot]' }, commit: { committer: { date: new Date().toISOString() } } }]],
+    ['GET', /\/contents\/.*\?ref=(\w+)/, (m) => JSON.stringify(m[1] === prHead ? lockHead : lockBase)],
+    ['GET', /\/actions\/runs\?head_sha=(\w+)/, (m) => ({ workflow_runs: state.runs[m[1]] ?? [] })],
+    ['GET', /\/git\/ref\/heads\/main$/, () => ({ object: { sha: state.main } })],
+    ['GET', /\/git\/matching-refs\/heads\/automerge\//, () => Object.entries(state.refs).map(([b, s]) => ({ ref: `refs/heads/${b}`, object: { sha: s } }))],
+    ['GET', /\/git\/commits\/(\w+)/, (m) => state.commits[m[1]]],
+    ['PATCH', /\/git\/refs\/heads\/main$/, (m, body) => {
+      if (state.commits[body.sha]?.parents[0].sha !== state.main) return [422, {}];
+      state.main = body.sha; return {};
+    }],
+    ['POST', /\/git\/refs$/, (m, body) => { state.refs[body.ref.replace('refs/heads/', '')] = body.sha; return {}; }],
+    ['DELETE', /\/git\/refs\/heads\/(.+)$/, (m) => { delete state.refs[decodeURIComponent(m[1])]; return null; }],
+    ['POST', /\/merges$/, (m, body) => {
+      const merged = sha('c2');
+      state.commits[merged] = { parents: [{ sha: state.refs[body.base] }, { sha: body.head }], committer: { date: new Date().toISOString() } };
+      state.refs[body.base] = merged; return { sha: merged };
+    }],
+    ['POST', /\/actions\/workflows\/(.+)\/dispatches$/, () => null],
+    ['GET', /\/issues\?state=open/, () => state.issues],
+    ['POST', /\/issues$/, (m, body) => { state.issues.push({ number: 70, user: { login: 'github-actions[bot]' }, ...body }); return {}; }],
+  ];
+  const fetch = async (url, init = {}) => {
+    const method = init.method ?? 'GET', body = init.body ? JSON.parse(init.body) : null;
+    const route = routes.find(([m, re]) => m === method && re.test(url));
+    assert.ok(route, `想定外の呼び出し: ${method} ${url}`);
+    state.calls.push({ method, url, body });
+    let out = route[2](route[1].exec(url), body);
+    let status = out === null ? 204 : 200;
+    if (Array.isArray(out) && typeof out[0] === 'number') [status, out] = out;
+    return { ok: status < 300, status, json: async () => out, text: async () => (typeof out === 'string' ? out : JSON.stringify(out)) };
+  };
+  return { state, fetch, sha, prHead };
+}
+const REQUIRED = ['.github/workflows/magi-chat-validation.yml', '.github/workflows/dependency-update-check.yml'];
+
+async function withFake(fake, fn) {
+  const original = globalThis.fetch;
+  globalThis.fetch = fake.fetch;
+  try { return await runAutomerge({ token: 't', repo, log: () => {} }); } finally { globalThis.fetch = original; }
+}
+
+test('候補: PR の検査が通ったら、いまの main に合わせた候補を作り、その SHA で必須の検査を起動する', async () => {
+  const fake = fakeGitHub();
+  const result = await withFake(fake);
+  assert.equal(result.merged, null, 'PR の検査だけでは main に入れない');
+  assert.equal(fake.state.refs['automerge/5'], fake.sha('c2'));
+  assert.deepEqual(fake.state.commits[fake.sha('c2')].parents.map(p => p.sha), [fake.sha('m1'), fake.prHead]);
+  const dispatched = fake.state.calls.filter(c => c.url.endsWith('/dispatches'));
+  assert.deepEqual(dispatched.map(c => [c.url.split('/').at(-2), c.body.ref, c.body.inputs.sha]), REQUIRED.map(p => [p.split('/').at(-1), 'automerge/5', fake.sha('c2')]));
+});
+
+test('候補: 検査が通り、main が候補の親のままなら早送りする', async () => {
+  const fake = fakeGitHub({ candidate: { base: 'm1' }, candidateRuns: REQUIRED.map(p => [p, 'success']) });
+  const result = await withFake(fake);
+  assert.equal(result.merged, 5);
+  assert.equal(fake.state.main, fake.sha('c1'));
+  assert.ok(!fake.state.refs['automerge/5']);
+  assert.ok(!fake.state.calls.some(c => c.url.endsWith('/merges')), '同じ回に次の候補を作らない');
+});
+
+test('候補: main が先に進んでいたら、検査が通っていても入れずに作り直す', async () => {
+  const fake = fakeGitHub({ main: 'm2', candidate: { base: 'm1' }, candidateRuns: REQUIRED.map(p => [p, 'success']) });
+  const result = await withFake(fake);
+  assert.equal(result.merged, null);
+  assert.equal(fake.state.main, fake.sha('m2'));
+  assert.deepEqual(fake.state.commits[fake.state.refs['automerge/5']].parents.map(p => p.sha), [fake.sha('m2'), fake.prHead]);
+});
+
+test('候補: 検査中は待ち、失敗・待ちすぎは Issue に出して作り直さない', async () => {
+  const pending = fakeGitHub({ candidate: { base: 'm1' }, candidateRuns: [[REQUIRED[0], 'success']] });
+  await withFake(pending);
+  assert.equal(pending.state.refs['automerge/5'], pending.sha('c1'));
+  assert.ok(!pending.state.calls.some(c => c.method !== 'GET'), '待つだけ');
+
+  const failed = fakeGitHub({ main: 'm2', candidate: { base: 'm1' }, candidateRuns: [[REQUIRED[0], 'failure']] });
+  const result = await withFake(failed);
+  assert.deepEqual(result.judge, [5]);
+  assert.equal(failed.state.refs['automerge/5'], failed.sha('c1'), 'PR が更新されるまで残す（bot のコミットのたびに検査し直さない）');
+  assert.match(failed.state.issues[0].body, /最新の main と合わせた検査が失敗/);
+
+  const stale = fakeGitHub({ candidate: { base: 'm1', date: '2026-01-01T00:00:00Z' }, candidateRuns: [[REQUIRED[0], 'success']] });
+  assert.deepEqual((await withFake(stale)).judge, [5]);
+  assert.match(stale.state.issues[0].body, /始まらない・終わらない/);
 });

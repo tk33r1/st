@@ -34,26 +34,54 @@ Dependency graph・Dependabot alerts・Dependabot security updatesも有効に�
 GitHub の通知メールは英語だけなので、日本語の知らせだけを受けるよう、本人は次のように設定している（2026-12-06）。
 リポジトリの Watch は Custom の Issues だけ（Dependabot の PR のメールは来ない）、Settings → Notifications の Dependabot alerts のメールは切る。
 届くのは日本語の Issue 2件（「依存関係の更新・脆弱性の確認」と「依存の更新: 判断が要るもの」）の更新だけになる。
-脆弱性は dependency-watch が毎日照合するので、Dependabot の警告のメールを切っても見落とさない（最大1日遅れる）。
+Dependabot の警告のメールを切ったときに届く範囲は次のとおり。
+- 日次照合の対象（Node.js・npm 4か所・同梱ライブラリ・固定 Python 依存）は、dependency-watch の Issue に出る（最大1日遅れる）。
+- 日次照合の対象外（GitHub Actions・Android Gradle の直接・間接依存など）は、Dependabot が修正 PR を作れたものだけが「依存の更新: 判断が要るもの」に出る。
+  修正版がまだ無い・Dependabot が上げられない（Gradle の間接依存など）警告は PR にならないので、どの Issue にも出ず、メールを切っていると気づけない。
+  拾うには、Settings → Notifications の Dependabot alerts のメール（英語）を戻すか、ときどきリポジトリの **Security → Dependabot** を開いて見る。
 Workerの自動デプロイは行わない。
 
 ## 自動マージ
 
-`dependency-automerge.yml` が毎時、Dependabot の PR を調べ、次の**すべて**を満たすものだけを squash でマージする（2026-11-05 本人承認）。
+`dependency-automerge.yml` が毎時、Dependabot の PR を調べ、次の**すべて**を満たすものだけを main に入れる（2026-11-05 本人承認）。
 
 1. Dependabot が作った PR で、コミットもすべて Dependabot のもの。
-2. 変わったのが npm の4か所の `package.json`・`package-lock.json` だけ。
-3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（サイト・APK に入らない。`devOptional` は本番側にも入りうるので対象外）。
+2. 変わったのが `workers/`・`.github/scripts/` の `package.json`・`package-lock.json` だけ。
+   `game/reverse-recaptcha/`・`magi-app/` は開発用の依存でも対象外（2026-12-06 のレビューで変更）。Vite の modulepreload のポリフィルや Tailwind の preflight はサイトに出すファイルに入り、Capacitor・Readability は APK に入るため。
+3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（`devOptional` は本番側にも入りうるので対象外）。
 4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。
-   出荷物に写して版を固定している `@mozilla/readability` と、本体と版をそろえる `@capacitor/*` は開発用でも対象外（`HOLD`）。
-5. PR の検査（pull_request の実行）がすべて成功。必須の検査は skipped を合格にしない。検査の後に main で、その PR に関係する場所（同じ npm の場所。workers は `config/` も。`.node-version`・`dependency-update-check.yml`）が変わっていたら、`@dependabot rebase` を頼んで検査し直しを待つ（3日進まなければ Issue に出す）。bot の日刊・サイトマップなど関係しないコミットでは待たない（main には毎日7件前後の bot のコミットが入るため）。マージ後も Pages はその版でビルドし直し、Gate の成功を待って公開する。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須。ブランチへの push の実行は見ない。
+5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須で、skipped を合格にしない。
+6. **いまの main に PR を合わせた候補のコミットでも、同じ2つの検査が成功**。PR の検査は PR を作ったときの古い main に対する結果なので、それだけでは入れない。
 
-1回の実行でマージするのは1件だけで、マージした SHA の MAGI Chat Gate を起動する（GITHUB_TOKEN のマージは push の workflow を起こさず、Pages はその成功を待つため）。
-サイト・APK に入る依存、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。
-対象外の PR と、対象なのに検査が失敗した PR は、日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる（何の更新か・理由・することを定型文で書く）。
+6 の進め方（1回の実行で1段ずつ進む）:
+
+- 5 を満たした PR があり、進めている候補が無ければ、いまの main に PR をマージした候補をブランチ `automerge/<PR番号>` に作り、2つの検査をその SHA で `workflow_dispatch` する（GITHUB_TOKEN の push は workflow を起こさないため）。
+- 次の実行で、候補の検査が成功し、main がまだ候補の親のままなら、main を候補へ早送りする（候補はマージコミットなので PR はマージ済みになる。PR と候補のブランチは消す）。
+  Pages は同じ SHA の Gate の成功を待つが、候補で流した dispatch の実行がそれに当たるので、改めて Gate を起動しない。
+- main が先に進んでいたら（bot の日刊などで毎日7件前後進む）、候補を消して、いまの main で作り直す。検査が1時間以内に終わり、その間に main が動かなければ次の実行で入る。
+- 候補の検査が失敗したら、PR が更新されるまで候補を残し、作り直さない（bot のコミットのたびに検査し直さない）。必須の検査が6時間たってもそろわない・終わらないときも止まったとみなす。どちらも Issue に出す。
+- 確かめた失敗は、ほかの検査を待たずに先に扱う（片方が失敗していれば、もう片方の記録が無くても Issue に出す）。
+
+サイト・APK に入る依存とそれを作る道具、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。
+対象外の PR と、対象なのに検査が失敗・停止した PR は、日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる（何の更新か・理由・することを定型文で書く）。
 中身が変わったときだけ本文を直し、追加・解消をコメントして通知する。判断が要る PR が無くなったら閉じる。
 判定と Issue の本文だけを見るには Actions の **Dependency Auto-merge → Run workflow** で `dry-run` を選ぶ（手元では `GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=tk33r1/st node .github/scripts/dependency-automerge.mjs --dry-run`）。
 Dependabot の npm のまとめ方（`groups`）は開発用と本番用を分けてある。混ぜると対象外になるので、同じ PR にまとめない。
+Worker の開発用の依存（wrangler とその esbuild）は自動で入る。wrangler はバンドルに小さな補助コードを足すので、Worker を手で公開するときは、前回の公開から wrangler が上がっていないかも気にする。
+
+## 対象の範囲と完了条件（2026-12-06）
+
+脆弱性の確認と自動更新の対象は、このリポジトリ（tk.st）だけ。Umbrel（自宅のサーバー）は対象外にした。
+旧設計書（`security-watch/`。Umbrel 上の見張り・Cloudflare Access・Tunnel・Web Push・画面）は、本人が「複雑すぎる」「tk.st に立ち返れ」と判断したので、実装と設計書ごと削除した。
+Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新とアプリの更新が無いかを見て、あれば当てる。
+
+この範囲での完了条件:
+
+- 毎日: `dependency-watch.yml` が日次照合の対象を照合し、対応が要るものを Issue「依存関係の更新・脆弱性の確認」に出す。
+- 毎週と随時: Dependabot が版の更新 PR と脆弱性の修正 PR を作る。
+- 毎時: `dependency-automerge.yml` が上の条件の PR を main に入れ、それ以外を Issue「依存の更新: 判断が要るもの」に出す。
+- 毎日: `automation-watch.yml` が、これらの定期実行が失敗・停止していないかを固定の Issue「自動チェックの状態」に出す。
+- 本人が見るのは、この3つの日本語の Issue と、上の「通知とGitHub設定」に書いた、どの Issue にも出ない警告。
 
 ## 更新手順
 

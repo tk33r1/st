@@ -1,23 +1,35 @@
 #!/usr/bin/env node
 // Dependabot の PR のうち、開発用の依存の patch / minor だけを自動でマージする（2026-11-05 本人承認）。
-// 条件は毎回その場で確かめ直す。1回の実行でマージするのは1件だけ（残りは次の実行で、新しい main に対する検査の後に）。
+// 条件は毎回その場で確かめ直す。1回の実行で main に入れるのは1件だけ。
 //
 // 条件（すべて）:
 //   1. Dependabot が作り、コミットもすべて Dependabot のもの。
-//   2. 変わったのが npm の4か所の package.json・package-lock.json だけ。
-//   3. package.json は devDependencies だけが変わり、lockfile で変わった項目はすべて dev: true（サイト・APK に入らない）。
+//   2. 変わったのが workers・.github/scripts の package.json・package-lock.json だけ
+//      （reverse-recaptcha と magi-app の道具はサイト・APK に出すファイルを作るので、開発用でも人が判断する）。
+//   3. package.json は devDependencies だけが変わり、lockfile で変わった項目はすべて dev: true。
 //   4. 版の上がり方が patch か minor（0.x は minor もメジャー扱い）。
 //   5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と Dependency Update Check は必須。
+//   6. いまの main に PR を合わせた候補のコミット（ブランチ automerge/<番号>）で、同じ2つの検査が成功。
+//      main がその候補の親のままのときだけ、main を候補へ早送りする（PR はマージ済みになる）。
+//      main が先に進んだら候補を作り直す（PR の検査は古い main に対する結果なので、それだけでは入れない）。
 //
-// 対象外の PR と、検査が失敗した PR は、日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる
+// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる
 // （GitHub の通知メールは英語だけなので、Watch を Issues だけにすれば届くのは日本語の Issue になる）。
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { NPM_DIRS } from './dependency-watch.mjs';
 
 export const REQUIRED_WORKFLOWS = ['.github/workflows/magi-chat-validation.yml', '.github/workflows/dependency-update-check.yml'];
 const DEPENDABOT = 'dependabot[bot]';
+// 自動マージの対象にする npm の場所。ほかの場所（reverse-recaptcha・magi-app）は SHIPPED の理由で人が判断する。
+export const AUTO_DIRS = ['workers', '.github/scripts'];
+export const SHIPPED = {
+  'game/reverse-recaptcha': 'Vite・Tailwind などがサイトに出すファイルにコードを入れる',
+  'magi-app': 'Capacitor・Readability などが APK に入る',
+};
+export const CANDIDATE_PREFIX = 'automerge/';
+// 必須の検査がこれだけ待っても始まらない・終わらないなら、止まったとみなして人に知らせる。
+export const WAIT_HOURS = 6;
 
 const parts = v => (/(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? '')) ?? []).slice(1).map(Number);
 
@@ -30,13 +42,6 @@ export function safeBump(from, to) {
   return a[1] === b[1] && (a[1] > 0 || a[2] === b[2]);
 }
 
-// 開発用でも、出荷物に写して版を固定しているもの・本番の依存と版をそろえるものは自動で上げない。
-export const HOLD = [
-  [/^@mozilla\/readability$/, 'magi-app の www/vendor に写して版を固定している（vendor-readability.cjs）'],
-  [/^@capacitor\//, 'Capacitor は本体（アプリに入る）と同じ版にそろえる'],
-];
-const held = name => HOLD.find(([re]) => re.test(name));
-
 const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const without = (obj, key) => { const { [key]: _, ...rest } = obj ?? {}; return rest; };
 
@@ -46,7 +51,6 @@ export function checkPackageJson(file, base, head) {
   const b = base?.devDependencies ?? {}, h = head?.devDependencies ?? {};
   for (const name of new Set([...Object.keys(b), ...Object.keys(h)])) {
     if (b[name] === h[name]) continue;
-    if (held(name)) reasons.push(`${file}: ${name} は手で上げる（${held(name)[1]}）`);
     if (!(name in b) || !(name in h)) reasons.push(`${file}: 開発用の依存 ${name} が増減した`);
     else if (!safeBump(b[name], h[name])) reasons.push(`${file}: ${name} が ${b[name]} → ${h[name]}（メジャー）`);
   }
@@ -66,7 +70,6 @@ export function checkLockfile(file, base, head) {
     }
     const name = key.split('node_modules/').at(-1);
     if ((b && b.dev !== true) || (h && h.dev !== true)) reasons.push(`${file}: ${name} は本番の依存（サイトか APK に入る）`);
-    else if (held(name)) reasons.push(`${file}: ${name} は手で上げる（${held(name)[1]}）`);
     if (b && h && b.version !== h.version && !safeBump(b.version, h.version)) reasons.push(`${file}: ${name} が ${b.version} → ${h.version}（メジャー）`);
   }
   return reasons;
@@ -78,11 +81,13 @@ export function evaluate({ pr, repo, commits, files }) {
   if (pr.user?.login !== DEPENDABOT) reasons.push('Dependabot の PR ではない');
   if (pr.draft || pr.state !== 'open' || pr.base?.ref !== 'main' || pr.head?.repo?.full_name !== repo) reasons.push('main への通常の PR ではない');
   if (!commits.length || commits.some(c => c.author?.login !== DEPENDABOT)) reasons.push('Dependabot 以外のコミットがある');
-  const allowed = new Set(NPM_DIRS.flatMap(d => [`${d}/package.json`, `${d}/package-lock.json`]));
+  const npmFile = f => [...AUTO_DIRS, ...Object.keys(SHIPPED)].find(d => f === `${d}/package.json` || f === `${d}/package-lock.json`);
   const changed = Object.keys(files);
   if (!changed.length) reasons.push('変更が無い');
   for (const file of changed) {
-    if (!allowed.has(file)) { reasons.push(`${file} は npm の依存のファイルではない`); continue; }
+    const dir = npmFile(file);
+    if (!dir) { reasons.push(`${file} は npm の依存のファイルではない`); continue; }
+    if (SHIPPED[dir]) reasons.push(`${file}: サイトか APK に出すファイルを作る道具（${SHIPPED[dir]}）`);
     const { base, head } = files[file];
     if (!base || !head) { reasons.push(`${file} が増減した`); continue; }
     reasons.push(...(file.endsWith('package-lock.json') ? checkLockfile(file, base, head) : checkPackageJson(file, base, head)));
@@ -90,40 +95,22 @@ export function evaluate({ pr, repo, commits, files }) {
   return reasons;
 }
 
-// main は bot（日刊・サイトマップなど）が毎日コミットするので、PR はほぼ必ず main より遅れる。
-// 遅れていること自体ではなく、検査の後に main で変わった場所が、その PR の検査に関係するかで待つかを決める。
-// マージ後も、Pages はマージした版でビルドし直し、MAGI Chat Gate の成功を待ってから公開する（壊れた組み合わせは出ない）。
-const RELATED = {
-  workers: ['workers/', 'config/'],
-  'game/reverse-recaptcha': ['game/reverse-recaptcha/'],
-  '.github/scripts': ['.github/scripts/'],
-  'magi-app': ['magi-app/'],
-};
-const ALWAYS_RELATED = ['.node-version', '.github/workflows/dependency-update-check.yml'];
-
-// main の変更（PR の分岐点から）が PR に関係するなら true。一覧が切れている（300件）ときは関係ありとみなす。
-export function mainChangesRelated(prFiles, mainFiles, truncated = false) {
-  if (truncated) return true;
-  const dirs = new Set(prFiles.map(f => NPM_DIRS.find(d => f.startsWith(`${d}/`))).filter(Boolean));
-  const prefixes = [...ALWAYS_RELATED, ...[...dirs].flatMap(d => RELATED[d] ?? [`${d}/`])];
-  return mainFiles.some(f => prefixes.some(p => f === p || f.startsWith(p)));
-}
-
-// PR の検査の状態。'success' | 'pending' | 'failure'。同じ workflow の再実行は新しい方を見る。
-export function checksState(runs) {
+// 検査の状態。'success' | 'pending' | 'failure' | 'stale'（待ちすぎ）。event の実行だけを見て、同じ workflow の再実行は新しい方を見る。
+// 確かめられた失敗は、ほかの検査を待たずに先に返す。since（検査の対象ができた時刻）から WAIT_HOURS を過ぎても
+// 必須の検査がそろわない・終わらないときは 'stale'。
+export function checksState(runs, { event = 'pull_request', since = null, now = Date.now() } = {}) {
   const latest = new Map();
   for (const r of runs) {
-    if (r.event !== 'pull_request') continue;
+    if (r.event !== event) continue;
     const prev = latest.get(r.path);
     if (!prev || r.run_number > prev.run_number || (r.run_number === prev.run_number && r.run_attempt > prev.run_attempt)) latest.set(r.path, r);
   }
-  if (REQUIRED_WORKFLOWS.some(p => !latest.has(p))) return 'pending';
   const list = [...latest.values()];
   // 必須の検査は success だけを合格にする（skipped・neutral は「流れていない」ので合格と扱わない）。
   const passed = r => r.conclusion === 'success' || (!REQUIRED_WORKFLOWS.includes(r.path) && ['skipped', 'neutral'].includes(r.conclusion));
   if (list.some(r => r.status === 'completed' && !passed(r))) return 'failure';
-  if (list.some(r => r.status !== 'completed')) return 'pending';
-  return 'success';
+  if (REQUIRED_WORKFLOWS.every(p => latest.has(p)) && list.every(r => r.status === 'completed')) return 'success';
+  return since && now - Date.parse(since) > WAIT_HOURS * 3600_000 ? 'stale' : 'pending';
 }
 
 function client(token, repo) {
@@ -140,7 +127,6 @@ function client(token, repo) {
   return api;
 }
 
-// dryRun は判定と検査の状態を表示するだけで、コメント・マージをしない。
 // Dependabot の英語の題名を、日本語の「何の更新か」にする（読めない形はそのまま）。
 export function describeTitle(title) {
   const t = String(title ?? '').replace(/^update:\s*/i, '');
@@ -159,13 +145,14 @@ const CATEGORIES = [
   ['actions', r => /^\.github\/workflows\//.test(r), 'GitHub Actions の更新', 'リリースノートで破壊的変更を確かめ、検査が通ればマージする。'],
   ['python', r => /requirements[^/]*\.txt/.test(r), 'Python の依存（サイトの読みの生成に使う）', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
   ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトか APK に入る依存', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
+  ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトか APK に出すファイルを作る道具', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
   ['major', r => /メジャー/.test(r), 'メジャー更新（互換性が崩れうる）', '変更点（破壊的変更）を確かめる。急がない。'],
-  ['hold', r => /は手で上げる/.test(r), '手で上げると決めている依存', '理由の欄の場所もそろえて上げる（Readability は vendor-readability.cjs、Capacitor は本体と同じ版に）。'],
   ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の依存が増えた・減った', '何のための依存かを確かめてから手でマージする。'],
   ['file', r => /依存のファイルではない|\.json が増減した/.test(r), 'npm 以外のファイルの変更', '中身を確かめてから手でマージする。'],
-  ['behind', r => /検査し直せていない/.test(r), '最新の main で検査し直せていない', 'PR に「@dependabot rebase」とコメントする（Claude に頼んでもよい）。検査が通れば次の実行で自動マージされる。'],
+  ['conflict', r => /main と衝突/.test(r), '最新の main と衝突した', 'PR に「@dependabot rebase」とコメントする（Claude に頼んでもよい）。作り直された PR は次の実行で自動マージの対象になる。'],
   ['error', r => /判定できなかった/.test(r), '判定できなかった（GitHub の応答のエラー）', '次の実行で直ることが多い。続くなら Claude に伝える。'],
-  ['checks', r => /検査が失敗/.test(r), '自動マージの対象だが検査が失敗した', '検査のログを見る。不安定な試験なら再実行すれば、次の実行で自動マージされる。'],
+  ['stale', r => /検査が止まった/.test(r), '自動マージの対象だが検査が始まらない・終わらない', 'Actions の画面で検査が待ちのままになっていないか見て、再実行する。進めば次の実行で自動マージされる。'],
+  ['checks', r => /検査が失敗/.test(r), '自動マージの対象だが検査が失敗した', '検査のログを見る。不安定な試験なら再実行すれば、次の実行で自動マージされる。直らなければ PR に「@dependabot rebase」とコメントする。'],
 ];
 
 export function summarize(pr, reasons) {
@@ -230,26 +217,24 @@ async function publishIssue(api, items, { dryRun, log }) {
 }
 
 // dryRun は判定・検査の状態・Issue の本文を表示するだけで、書き込み・マージをしない。
-export async function run({ token, repo, dryRun = false, log = console.log }) {
+export async function run({ token, repo, dryRun = false, log = console.log, now = Date.now() }) {
   const api = client(token, repo);
-  const pulls = (await api('GET', '{repo}/pulls?state=open&per_page=100')).filter(p => p.user?.login === DEPENDABOT);
+  const pulls = (await api('GET', '{repo}/pulls?state=open&per_page=100')).filter(p => p.user?.login === DEPENDABOT).sort((a, b) => a.number - b.number);
   const judge = [];
-  let merged = null;
-  for (const pr of pulls.sort((a, b) => a.number - b.number)) {
-    try {
-      merged = (await handle(pr)) ?? merged;
-    } catch (error) {
+  const ready = []; // 条件1〜5を満たした PR
+  const attempt = async (pr, step) => {
+    try { await step(); } catch (error) {
       // 1件の失敗で、残りの PR の判定と Issue の更新を止めない。失敗は workflow の結果にも出す。
       log(`#${pr.number}: 判定できなかった（${error.message}）`);
       judge.push(summarize(pr, [`判定できなかった: ${error.message.slice(0, 200)}`]));
       process.exitCode = 1;
     }
-  }
+  };
 
-  async function handle(pr) {
+  // 条件1〜5: PR そのものと、PR の検査。
+  for (const pr of pulls) await attempt(pr, async () => {
     const sha = pr.head.sha;
-    const compare = await api('GET', `{repo}/compare/${pr.base.ref}...${sha}`);
-    const mergeBase = compare.merge_base_commit.sha;
+    const mergeBase = (await api('GET', `{repo}/compare/${pr.base.ref}...${sha}`)).merge_base_commit.sha;
     const prFiles = await api('GET', `{repo}/pulls/${pr.number}/files?per_page=100`);
     const commits = await api('GET', `{repo}/pulls/${pr.number}/commits?per_page=100`);
     const read = async (file, ref) => {
@@ -260,53 +245,81 @@ export async function run({ token, repo, dryRun = false, log = console.log }) {
       files[f.filename] = f.filename.endsWith('.json') ? { base: await read(f.filename, mergeBase), head: await read(f.filename, sha) } : {};
     }
     const reasons = prFiles.length >= 100 ? ['変更のファイルが多すぎる'] : evaluate({ pr, repo, commits, files });
-    if (reasons.length) {
-      log(`#${pr.number}: 対象外（${reasons.join(' / ')}）`);
-      judge.push(summarize(pr, reasons));
-      return null;
-    }
-    // 検査は head の SHA に付き、古い main と合わせた結果になる。main で関係する場所が変わっていたら、
-    // Dependabot に rebase を頼み、最新の main で検査し直すまで待つ（関係しない bot のコミットだけなら待たない）。
-    let related = false;
-    if (compare.behind_by > 0) {
-      const mainDiff = await api('GET', `{repo}/compare/${mergeBase}...${pr.base.ref}?per_page=300`);
-      const mainFiles = (mainDiff.files ?? []).map(f => f.filename);
-      related = mainChangesRelated(prFiles.map(f => f.filename), mainFiles, mainFiles.length >= 300);
-    }
-    if (related) {
-      const headDate = Date.parse(commits.at(-1)?.commit?.committer?.date ?? 0);
-      const comments = await api('GET', `{repo}/issues/${pr.number}/comments?per_page=100`);
-      const asked = comments.some(c => c.user?.login === 'github-actions[bot]' && c.body?.trim() === '@dependabot rebase' && Date.parse(c.created_at) > headDate);
-      if (!asked && !dryRun) await api('POST', `{repo}/issues/${pr.number}/comments`, { body: '@dependabot rebase' });
-      log(`#${pr.number}: 検査の後に main で関係する場所が変わったため、rebase を待つ`);
-      // Dependabot が bot のコメントに応じないこともあるので、3日待っても進まなければ人に知らせる。
-      if (Date.now() - headDate > 3 * 86400_000) judge.push(summarize(pr, ['main が先に進み、最新の main で検査し直せていない']));
-      return null;
-    }
+    if (reasons.length) { log(`#${pr.number}: 対象外（${reasons.join(' / ')}）`); judge.push(summarize(pr, reasons)); return; }
     const runs = (await api('GET', `{repo}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
-    const state = checksState(runs);
-    if (state === 'failure') { log(`#${pr.number}: 検査が失敗`); judge.push(summarize(pr, ['PR の検査が失敗した（検査が失敗）'])); return null; }
-    if (state === 'pending') { log(`#${pr.number}: 検査が未完了のため待つ`); return null; }
-    if (dryRun) { log(`#${pr.number}: マージできる（確認だけ）`); return null; }
-    if (merged) return null; // 1回に1件。残りは次の実行で（main が進むので、上の rebase 待ちに回る）
-    let result;
-    try {
-      result = await api('PUT', `{repo}/pulls/${pr.number}/merge`, { sha, merge_method: 'squash', commit_title: `${pr.title} (#${pr.number})` });
-    } catch (error) {
-      log(`#${pr.number}: マージできなかった（${error.message}）`);
-      return null;
-    }
-    log(`#${pr.number}: マージした（${result.sha}）`);
-    await api('DELETE', `{repo}/git/refs/heads/${pr.head.ref}`).catch(e => log(`ブランチを消せなかった: ${e.message}`));
-    // GITHUB_TOKEN のマージは push の workflow を起こさない。Pages は同じ SHA の MAGI Chat Gate の成功を待つので起動する。
-    try {
-      await api('POST', '{repo}/actions/workflows/magi-chat-validation.yml/dispatches', { ref: 'main', inputs: { sha: result.sha } });
-    } catch (error) {
-      log(`::error::#${pr.number} はマージ済みだが、MAGI Chat Gate を起動できなかった。${result.sha} は Pages で公開されない（Actions から Gate を sha 指定で手動実行する）: ${error.message}`);
-      process.exitCode = 1;
-    }
-    return pr.number;
+    const state = checksState(runs, { since: commits.at(-1)?.commit?.committer?.date, now });
+    if (state === 'failure') { log(`#${pr.number}: PR の検査が失敗`); judge.push(summarize(pr, ['PR の検査が失敗した（検査が失敗）'])); return; }
+    if (state === 'stale') { log(`#${pr.number}: PR の検査が ${WAIT_HOURS} 時間たってもそろわない`); judge.push(summarize(pr, [`PR の検査が ${WAIT_HOURS} 時間たってもそろわない（検査が止まった）`])); return; }
+    if (state === 'pending') { log(`#${pr.number}: PR の検査が未完了のため待つ`); return; }
+    ready.push(pr);
+  });
+
+  // 条件6: いまの main と合わせた候補。候補のブランチは1件ずつ進め、失敗したものは PR が更新されるまで残して作り直さない。
+  const mainSha = (await api('GET', '{repo}/git/ref/heads/main')).object.sha;
+  const refs = await api('GET', `{repo}/git/matching-refs/heads/${CANDIDATE_PREFIX}`);
+  const failed = new Set();
+  let active = false, merged = null;
+  const drop = async (branch, why) => { log(`${branch}: ${why}${dryRun ? '（確認だけ。消さない）' : '。候補を消す'}`); if (!dryRun) await api('DELETE', `{repo}/git/refs/heads/${branch}`); };
+  for (const ref of refs) {
+    const branch = ref.ref.replace(/^refs\/heads\//, '');
+    const pr = ready.find(p => `${CANDIDATE_PREFIX}${p.number}` === branch);
+    const step = async () => {
+      if (!pr) return drop(branch, 'PR が閉じたか、自動マージの対象でなくなった');
+      const commit = await api('GET', `{repo}/git/commits/${ref.object.sha}`);
+      const [base, head] = commit.parents.map(c => c.sha);
+      if (head !== pr.head.sha) return drop(branch, 'PR が更新された');
+      const runs = (await api('GET', `{repo}/actions/runs?head_sha=${ref.object.sha}&per_page=100`)).workflow_runs;
+      const state = checksState(runs, { event: 'workflow_dispatch', since: commit.committer.date, now });
+      if (state === 'failure' || state === 'stale') {
+        failed.add(pr.number);
+        log(`#${pr.number}: 最新の main と合わせた検査が${state === 'failure' ? '失敗' : '止まった'}`);
+        judge.push(summarize(pr, [state === 'failure' ? '最新の main と合わせた検査が失敗した（検査が失敗）' : `最新の main と合わせた検査が ${WAIT_HOURS} 時間たってもそろわない（検査が止まった）`]));
+        return;
+      }
+      if (base !== mainSha) return drop(branch, 'main が先に進んだ（いまの main で作り直す）');
+      if (state === 'pending' || merged || dryRun) { active = true; log(`#${pr.number}: ${state === 'pending' ? '最新の main と合わせた検査を待つ' : 'main に入れられる（確認だけ）'}`); return; }
+      try {
+        await api('PATCH', '{repo}/git/refs/heads/main', { sha: ref.object.sha, force: false });
+      } catch (error) {
+        if (error.status === 422) return drop(branch, 'main が先に進んだ（早送りできない）');
+        throw error;
+      }
+      merged = pr.number;
+      log(`#${pr.number}: main に入れた（${ref.object.sha}）`);
+      await api('DELETE', `{repo}/git/refs/heads/${branch}`).catch(e => log(`候補のブランチを消せなかった: ${e.message}`));
+      await api('DELETE', `{repo}/git/refs/heads/${pr.head.ref}`).catch(e => log(`PR のブランチを消せなかった: ${e.message}`));
+    };
+    if (pr) await attempt(pr, step); else await step().catch(e => { log(`${branch}: ${e.message}`); process.exitCode = 1; });
   }
+
+  // 進めている候補が無ければ、次の PR の候補を作り、2つの検査をその SHA で起動する。
+  // GITHUB_TOKEN の push は workflow を起こさないので dispatch する。Pages は同じ SHA の Gate の成功（dispatch の実行も可）を待つ。
+  const next = ready.find(p => !failed.has(p.number));
+  if (next && !active && !merged) await attempt(next, async () => {
+    const branch = `${CANDIDATE_PREFIX}${next.number}`;
+    if (dryRun) { log(`#${next.number}: 最新の main と合わせた候補 ${branch} を作る（確認だけ）`); return; }
+    try { await api('POST', '{repo}/git/refs', { ref: `refs/heads/${branch}`, sha: mainSha }); } catch (e) {
+      if (e.status !== 422) throw e;
+      await api('PATCH', `{repo}/git/refs/heads/${branch}`, { sha: mainSha, force: true });
+    }
+    let commit;
+    try {
+      commit = await api('POST', '{repo}/merges', { base: branch, head: next.head.sha, commit_message: `${next.title} (#${next.number})` });
+    } catch (e) {
+      await api('DELETE', `{repo}/git/refs/heads/${branch}`).catch(() => {});
+      if (e.status === 409) { log(`#${next.number}: main と衝突`); judge.push(summarize(next, ['最新の main と衝突した'])); return; }
+      throw e;
+    }
+    if (!commit) { await api('DELETE', `{repo}/git/refs/heads/${branch}`); log(`#${next.number}: 取り込む変更が無い`); return; }
+    try {
+      for (const wf of REQUIRED_WORKFLOWS) await api('POST', `{repo}/actions/workflows/${path.basename(wf)}/dispatches`, { ref: branch, inputs: { sha: commit.sha } });
+    } catch (e) {
+      await api('DELETE', `{repo}/git/refs/heads/${branch}`).catch(() => {});
+      throw e;
+    }
+    log(`#${next.number}: 候補 ${branch}（${commit.sha}）を作り、検査を起動した`);
+  });
+
   await publishIssue(api, judge, { dryRun, log });
   return { merged, judge: judge.map(i => i.number) };
 }

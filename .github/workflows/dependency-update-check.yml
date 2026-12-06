@@ -1,19 +1,28 @@
 name: Dependency Update Check
+run-name: Dependency Update Check ${{ inputs.sha || github.sha }}
 
 # npm の依存を変える PR で、その依存を使う処理を実際に動かす。
 # dependency-automerge.yml はこの検査と MAGI Chat Gate の成功を必須にしている（名前・ファイル名を変えたら、そちらも直す）。
+# 自動マージは、いまの main に PR を合わせた候補のコミットでも、SHA を指定して workflow_dispatch で流す。
 on:
   pull_request:
     paths:
       - '**/package.json'
       - '**/package-lock.json'
       - '.github/workflows/dependency-update-check.yml'
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: '検査する完全なコミットSHA（省略時は選択したref）'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: dependency-update-check-${{ github.event.pull_request.number }}
+  group: dependency-update-check-${{ github.event.pull_request.number || inputs.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,8 +30,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Require a full commit SHA when pinning the target
+        env:
+          CHECK_SHA: ${{ inputs.sha }}
+        run: |
+          if [ -n "$CHECK_SHA" ]; then
+            [[ "$CHECK_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo '::error::A full commit SHA is required'; exit 1; }
+          fi
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:

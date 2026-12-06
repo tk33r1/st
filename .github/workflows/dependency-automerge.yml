@@ -2,7 +2,7 @@ name: Dependency Auto-merge
 
 # Dependabot の PR のうち、開発用の依存の patch / minor だけを自動でマージする（2026-11-05 本人承認）。
 # 条件は .github/scripts/dependency-automerge.mjs の冒頭と .github/DEPENDENCIES.md「自動マージ」。
-# 1回で1件だけマージし、残りは次の実行で（新しい main に対する検査の後に）。
+# いまの main に PR を合わせた候補（ブランチ automerge/<番号>）で検査し、通ったら main を早送りする（1回に1件）。
 # 対象外の PR は日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる。
 on:
   schedule:
@@ -16,7 +16,7 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
+  pull-requests: read
   issues: write
   actions: write
 
