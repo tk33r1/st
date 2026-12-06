@@ -9,8 +9,11 @@
 //   3. package.json は devDependencies だけが変わり、lockfile で変わった項目はすべて dev: true。
 //   4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。下げる・プレリリース・
 //      複合の範囲（||・スペース区切りなど）・^ や ~ の付け外しは対象外。
-//   5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と Dependency Update Check は必須。
-//   6. いまの main に PR を合わせた候補のコミット（ブランチ automerge/<番号>）で、同じ2つの検査が成功。
+//   5. lockfile で変わった版が、すべて公開から RELEASE_AGE_DAYS 日以上たっている（公開日は deps.dev で調べる。送るのは名前と版だけ）。
+//      workers の wrangler は search-boost.yml・Worker の公開で Cloudflare の token と一緒に動くので、乗っ取られた版
+//      （npm のワームのように patch で出る）が見つかって取り下げられるまで待つ。取る場所は npm の公式の置き場だけ。
+//   6. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と Dependency Update Check は必須。
+//   7. いまの main に PR を合わせた候補のコミット（ブランチ automerge/<番号>）で、同じ2つの検査が成功。
 //      main がその候補の親のままのときだけ、main を候補へ早送りする（PR はマージ済みになる）。
 //      main が先に進んだら候補を作り直す（PR の検査は古い main に対する結果なので、それだけでは入れない）。
 //
@@ -31,6 +34,9 @@ export const SHIPPED = {
 export const CANDIDATE_PREFIX = 'automerge/';
 // 必須の検査がこれだけ待っても始まらない・終わらないなら、止まったとみなして人に知らせる。
 export const WAIT_HOURS = 6;
+// 公開からこの日数がたつまで自動で入れない（dependabot.yml の cooldown と同じ値）。
+export const RELEASE_AGE_DAYS = 7;
+const NPM_REGISTRY = 'https://registry.npmjs.org/';
 
 // 「^1.2.3」「~1.2.3」「1.2.3」だけを読む（プレリリース・複合の範囲・x などは null）。
 const spec = v => {
@@ -88,9 +94,40 @@ export function checkLockfile(file, base, head) {
     }
     const name = key.split('node_modules/').at(-1);
     if ((b && b.dev !== true) || (h && h.dev !== true)) reasons.push(`${file}: ${name} は本番の依存（サイトか APK に入る）`);
+    if (h?.resolved !== undefined && (!String(h.resolved).startsWith(NPM_REGISTRY) || !/^sha512-/.test(h.integrity ?? ''))) reasons.push(`${file}: ${name} を npm の公式の置き場以外から取る、またはハッシュが無い`);
     if (b && h && b.version !== h.version && !safeBump(b.version, h.version)) reasons.push(`${file}: ${name} が ${b.version} → ${h.version}（${bumpKind(b.version, h.version)}）`);
   }
   return reasons;
+}
+
+// lockfile で新しく入る・版が変わる項目（公開からの日数を調べる対象）。
+export function changedPackages(files) {
+  const out = new Map();
+  for (const [file, { base, head }] of Object.entries(files)) {
+    if (!file.endsWith('package-lock.json')) continue;
+    for (const [key, h] of Object.entries(head?.packages ?? {})) {
+      const b = base?.packages?.[key];
+      if (!key || !h?.version || h.link || (b && b.version === h.version)) continue;
+      const name = key.split('node_modules/').at(-1);
+      out.set(`${name}@${h.version}`, { name, version: h.version });
+    }
+  }
+  return [...out.values()];
+}
+
+// 公開から RELEASE_AGE_DAYS 日たっていない版（deps.dev にまだ無い版も、新しすぎるとみなす）。
+export async function tooNew(packages, { fetcher = fetch, now = Date.now() } = {}) {
+  const young = [];
+  for (const { name, version } of packages) {
+    const url = `https://api.deps.dev/v3/systems/npm/packages/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}`;
+    const res = await fetcher(url, { headers: { 'User-Agent': 'tk.st-dependency-automerge' }, signal: AbortSignal.timeout(30000) });
+    if (res.status === 404) { young.push(`${name}@${version}`); continue; }
+    if (!res.ok) throw new Error(`deps.dev: HTTP ${res.status}`);
+    const published = Date.parse((await res.json()).publishedAt ?? '');
+    if (!Number.isFinite(published)) throw new Error(`deps.dev: ${name}@${version} の公開日が無い`);
+    if (now - published < RELEASE_AGE_DAYS * 86400_000) young.push(`${name}@${version}`);
+  }
+  return young;
 }
 
 // 対象外の理由（空なら条件1〜4を満たす）。files は { path: { base, head } }（JSON を解析したもの）。
@@ -168,6 +205,7 @@ const CATEGORIES = [
   ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトか APK に出すファイルを作る道具', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
   ['major', r => /メジャー/.test(r), 'メジャー更新（互換性が崩れうる）', '変更点（破壊的変更）を確かめる。急がない。'],
   ['unusual', r => /版が下がる|付け外し|読めない版の書き方/.test(r), '自動では入れない版の変わり方（下げる・プレリリース・範囲の書き方の変更）', '変わり方が意図どおりかを確かめてからマージする。'],
+  ['registry', r => /公式の置き場以外|ハッシュが無い/.test(r), 'npm の公式の置き場以外から取る依存', '取る場所（resolved）とハッシュ（integrity）が正しいかを確かめる。心当たりが無ければマージしない。'],
   ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の依存が増えた・減った', '何のための依存かを確かめてからマージする。'],
   ['file', r => /依存のファイルではない|\.json が増減した/.test(r), 'npm 以外のファイルの変更', '中身を確かめてからマージする。'],
   ['conflict', r => /main と衝突/.test(r), '最新の main と衝突した', 'PR に「@dependabot rebase」とコメントする。作り直された PR は次の実行で自動マージの対象になる。'],
@@ -247,7 +285,7 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
   const api = client(token, repo);
   const pulls = (await api('GET', '{repo}/pulls?state=open&per_page=100')).filter(p => p.user?.login === DEPENDABOT).sort((a, b) => a.number - b.number);
   const judge = [];
-  const ready = []; // 条件1〜5を満たした PR
+  const ready = []; // 条件1〜6を満たした PR
   const errored = new Set(); // 判定の途中で GitHub の応答がエラーだった PR（候補を消さずに次の実行へ回す）
   const attempt = async (pr, step) => {
     try { await step(); } catch (error) {
@@ -259,7 +297,7 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
     }
   };
 
-  // 条件1〜5: PR そのものと、PR の検査。
+  // 条件1〜6: PR そのもの・公開からの日数・PR の検査。
   for (const pr of pulls) await attempt(pr, async () => {
     const sha = pr.head.sha;
     const mergeBase = (await api('GET', `{repo}/compare/${pr.base.ref}...${sha}`)).merge_base_commit.sha;
@@ -275,6 +313,8 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
     // 1ページ（100件）を超えると残りを見落とすので、その場合は人が見る。
     const reasons = prFiles.length >= 100 || commits.length >= 100 ? ['変更のファイルかコミットが多すぎる'] : evaluate({ pr, repo, commits, files });
     if (reasons.length) { log(`#${pr.number}: 対象外（${reasons.join(' / ')}）`); judge.push(summarize(pr, reasons)); return; }
+    const young = await tooNew(changedPackages(files), { now });
+    if (young.length) { log(`#${pr.number}: 公開から ${RELEASE_AGE_DAYS} 日たっていない版があるので待つ（${young.slice(0, 5).join('、')}${young.length > 5 ? ` ほか${young.length - 5}件` : ''}）`); return; }
     const runs = (await api('GET', `{repo}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
     const state = checksState(runs, { since: commits.at(-1)?.commit?.committer?.date, now });
     if (state === 'failure') { log(`#${pr.number}: PR の検査が失敗`); judge.push(summarize(pr, ['PR の検査が失敗した（検査が失敗）'])); return; }
@@ -283,7 +323,7 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
     ready.push(pr);
   });
 
-  // 条件6: いまの main と合わせた候補。候補のブランチは1件ずつ進め、失敗したものは PR が更新されるまで残して作り直さない。
+  // 条件7: いまの main と合わせた候補。候補のブランチは1件ずつ進め、失敗したものは PR が更新されるまで残して作り直さない。
   const mainSha = (await api('GET', '{repo}/git/ref/heads/main')).object.sha;
   const refs = await api('GET', `{repo}/git/matching-refs/heads/${CANDIDATE_PREFIX}`);
   const failed = new Set();

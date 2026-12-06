@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
+import { changedPackages, tooNew, bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -145,7 +145,7 @@ test('レビューの指摘: 0.0.x・必須の検査の skipped・依存の増�
 });
 
 // 偽の GitHub。候補のブランチ・マージ・検査の実行・main の早送りだけをまねる。
-function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1', filesError = false, race = false } = {}) {
+function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1', filesError = false, race = false, published = '2026-01-01T00:00:00Z' } = {}) {
   const sha = c => c.padEnd(40, '0');
   const prHead = sha('h5');
   const lockBase = lock({ 'node_modules/ws': { version: '8.23.0', dev: true } });
@@ -182,6 +182,7 @@ function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1', filesEr
     }],
     ['POST', /\/actions\/workflows\/(.+)\/dispatches$/, () => null],
     ['GET', /\/issues\?state=open/, () => state.issues],
+    ['GET', /api\.deps\.dev\/v3\/systems\/npm\/packages\/[^/]+\/versions\/[^/]+$/, () => ({ publishedAt: published })],
     ['POST', /\/issues$/, (m, body) => { state.issues.push({ number: 70, user: { login: 'github-actions[bot]' }, ...body }); return {}; }],
   ];
   const fetch = async (url, init = {}) => {
@@ -261,4 +262,38 @@ test('候補: PR の判定が一時的なエラーなら候補を消さず、早
   assert.equal((await withFake(race)).merged, null);
   assert.ok(!race.state.refs['automerge/5'], '古い候補は消す');
   assert.ok(!race.state.calls.some(c => c.url.endsWith('/merges') || c.url.endsWith('/dispatches')), '古い main で作り直して検査を無駄に起動しない');
+});
+
+test('公開から7日: lockfile で変わった版だけを調べ、新しすぎる版・deps.dev に無い版は待つ', async () => {
+  const files = {
+    'workers/package-lock.json': {
+      base: lock({ 'node_modules/ws': { version: '8.23.0', dev: true }, 'node_modules/same': { version: '1.0.0', dev: true } }),
+      head: lock({ 'node_modules/ws': { version: '8.23.1', dev: true }, 'node_modules/same': { version: '1.0.0', dev: true }, 'node_modules/@scope/new': { version: '2.0.0', dev: true } }),
+    },
+    'workers/package.json': { base: {}, head: {} },
+  };
+  assert.deepEqual(changedPackages(files), [{ name: 'ws', version: '8.23.1' }, { name: '@scope/new', version: '2.0.0' }]);
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  const dates = { 'ws/versions/8.23.1': '2026-12-01T00:00:00Z', '%40scope%2Fnew/versions/2.0.0': '2026-12-08T00:00:00Z' };
+  const fetcher = async url => { const key = Object.keys(dates).find(k => url.endsWith(k)); return key ? { ok: true, status: 200, json: async () => ({ publishedAt: dates[key] }) } : { ok: false, status: 404 }; };
+  assert.deepEqual(await tooNew(changedPackages(files), { fetcher, now }), ['@scope/new@2.0.0']);
+  assert.deepEqual(await tooNew([{ name: 'ghost', version: '1.0.0' }], { fetcher, now }), ['ghost@1.0.0'], 'まだ索引に無い版は新しすぎるとみなす');
+  await assert.rejects(tooNew([{ name: 'ws', version: '8.23.1' }], { fetcher: async () => ({ ok: false, status: 503 }), now }), /HTTP 503/, '調べられないことを「古い」と扱わない');
+});
+
+test('取る場所: npm の公式の置き場以外・ハッシュ無しは止める', () => {
+  const base = lock({ 'node_modules/ws': { version: '8.23.0', dev: true, resolved: 'https://registry.npmjs.org/ws/-/ws-8.23.0.tgz', integrity: 'sha512-a' } });
+  const head = structuredClone(base);
+  head.packages['node_modules/ws'] = { version: '8.23.1', dev: true, resolved: 'https://evil.example/ws-8.23.1.tgz', integrity: 'sha512-b' };
+  assert.match(checkLockfile('workers/package-lock.json', base, head).join(), /公式の置き場以外/);
+  head.packages['node_modules/ws'] = { version: '8.23.1', dev: true, resolved: 'https://registry.npmjs.org/ws/-/ws-8.23.1.tgz' };
+  assert.match(checkLockfile('workers/package-lock.json', base, head).join(), /ハッシュが無い/);
+  head.packages['node_modules/ws'].integrity = 'sha512-b';
+  assert.deepEqual(checkLockfile('workers/package-lock.json', base, head), []);
+});
+
+test('候補: 公開から7日たっていない版があれば、候補を作らずに待つ', async () => {
+  const fake = fakeGitHub({ published: new Date().toISOString() });
+  await withFake(fake);
+  assert.ok(!fake.state.calls.some(c => c.method !== 'GET'), '候補も Issue も作らない');
 });

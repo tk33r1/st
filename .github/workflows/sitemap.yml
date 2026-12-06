@@ -30,7 +30,7 @@ jobs:
       run: python .github/scripts/update-modified.py
 
     - name: Generate Sitemap
-      uses: cicirello/generate-sitemap@v1
+      uses: cicirello/generate-sitemap@6a56a20238e631d653600cf792c3596722b78259 # v1.10.4
       with:
         base-url-path: https://tk.st/
 

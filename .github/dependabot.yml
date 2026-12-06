@@ -12,6 +12,10 @@ updates:
       time: '09:40'
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
+    # 公開から7日たった版だけを提案する（乗っ取られた版が見つかって取り下げられるのを待つ。脆弱性の修正 PR には効かない）。
+    # dependency-automerge.mjs も、lockfile で変わった版がすべて7日たつまで自動で入れない（RELEASE_AGE_DAYS）。
+    cooldown:
+      default-days: 7
     # 開発用と本番用を分ける。開発用の patch / minor は dependency-automerge.yml が自動でマージする
     # （本番用が混ざった PR は対象外になるので、同じ PR にまとめない）。
     groups:
@@ -46,6 +50,8 @@ updates:
       day: monday
       time: '09:50'
       timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
@@ -59,6 +65,8 @@ updates:
       day: monday
       time: '10:00'
       timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     commit-message:
       prefix: update
@@ -70,6 +78,8 @@ updates:
       day: monday
       time: '10:10'
       timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     ignore:
       # AGP 8.x は Gradle 9.6 以降で動かない（Gradle 9.6 で内部APIが消えた）。AGP 9 へ移すまで 9.5 系に留める。

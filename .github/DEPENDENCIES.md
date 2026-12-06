@@ -62,10 +62,12 @@ Workerの自動デプロイは行わない。
    `game/reverse-recaptcha/`・`magi-app/` は開発用の依存でも対象外（2026-12-06 のレビューで変更）。Vite の modulepreload のポリフィルや Tailwind の preflight はサイトに出すファイルに入り、Capacitor・Readability は APK に入るため。
 3. `package.json` は `devDependencies` だけが変わり、lockfile で変わった項目はすべて `dev: true`（`devOptional` は本番側にも入りうるので対象外）。
 4. 版の上がり方が patch か minor（0.x は minor も、0.0.x は patch もメジャー扱い）。版が下がる・プレリリース・複合の範囲（`||` やスペース区切り）・`^` や `~` の付け外しは対象外。
-5. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須で、skipped を合格にしない。
-6. **いまの main に PR を合わせた候補のコミットでも、同じ2つの検査が成功**。PR の検査は PR を作ったときの古い main に対する結果なので、それだけでは入れない。
+5. lockfile で変わった版（間接依存を含む）が、すべて公開から7日以上たっている（`RELEASE_AGE_DAYS`。公開日は deps.dev で調べ、送るのは名前と版だけ。まだ索引に無い版は新しすぎるとみなす）。取る場所（`resolved`）は npm の公式の置き場で、ハッシュ（`integrity`）があること。
+   workers の wrangler は `search-boost.yml`（毎日）と Worker の公開で Cloudflare の token と一緒に動くため、乗っ取られた版（npm のワームのように patch で出る）が見つかって取り下げられるまで待つ（2026-12-06 のレビューで追加）。`dependabot.yml` の `cooldown`（7日）も同じ狙いで、版の更新 PR は公開から7日たってから作られる（脆弱性の修正 PR には効かない）。
+6. PR の検査（pull_request の実行）がすべて成功。MAGI Chat Gate と `dependency-update-check.yml`（reverse-recaptcha のビルド・全 Worker のバンドル・各所の `npm ci`）は必須で、skipped を合格にしない。
+7. **いまの main に PR を合わせた候補のコミットでも、同じ2つの検査が成功**。PR の検査は PR を作ったときの古い main に対する結果なので、それだけでは入れない。
 
-6 の進め方（1回の実行で1段ずつ進む）:
+7 の進め方（1回の実行で1段ずつ進む）:
 
 - 5 を満たした PR があり、進めている候補が無ければ、いまの main に PR をマージした候補をブランチ `automerge/<PR番号>` に作り、2つの検査をその SHA で `workflow_dispatch` する（GITHUB_TOKEN の push は workflow を起こさないため）。
 - 次の実行で、候補の検査が成功し、main がまだ候補の親のままなら、main を候補へ早送りする（候補はマージコミットなので PR はマージ済みになる。PR と候補のブランチは消す）。
@@ -79,6 +81,7 @@ Workerの自動デプロイは行わない。
 中身が変わったときだけ本文を直し、追加・解消をコメントして通知する。判断が要る PR が無くなったら閉じる。
 判定と Issue の本文だけを見るには Actions の **Dependency Auto-merge → Run workflow** で `dry-run` を選ぶ（手元では `GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=tk33r1/st node .github/scripts/dependency-automerge.mjs --dry-run`）。
 Dependabot の npm のまとめ方（`groups`）は開発用と本番用を分けてある。混ぜると対象外になるので、同じ PR にまとめない。
+外部の作者の GitHub Actions（`cicirello/generate-sitemap` など）は、タグを動かされても中身が変わらないようコミットの SHA に固定し、版をコメントに書いている（Dependabot は SHA とコメントを一緒に上げる）。GitHub の `actions/*` はタグのまま。
 Worker の開発用の依存（wrangler とその esbuild）は自動で入る。wrangler はバンドルに小さな補助コードを足すので、Worker を手で公開するときは、前回の公開から wrangler が上がっていないかも気にする。
 
 ## 対象の範囲と完了条件（2026-12-06）
