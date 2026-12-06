@@ -15,8 +15,8 @@ CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-
 KANA = re.compile(r'^[\u3041-\u3096\u30a1-\u30f6ー]+$')
 CONTENT = {'名詞', '動詞', '形容詞', '副詞', '接頭辞', '接尾辞'}
 MAX_RECORDS, MAX_TEXT = 10000, 32768
-PINNED = {'SudachiPy': '0.6.11', 'SudachiDict-core': '20260428'}
-DICT_HASH = '6c1d5adc8a2389875713056e7b39bbcd0073d6122ffd509866e1d3a196f8608e'
+PINNED = {'SudachiPy': '0.7.0', 'SudachiDict-core': '20261015'}
+DICT_HASH = 'e815659f6ad6f6118725103d47d317d660276ff3a15f668f8fc123ec3c4e6646'
 
 
 def analysis_text(value):
