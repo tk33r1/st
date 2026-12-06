@@ -11,8 +11,10 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'automation-watch.yml';
 const MARKER = '<!-- automation-watch -->';
 export const TITLE = '自動チェックの状態';
-// GitHub の定期実行は混雑で数時間遅れることがあるので、予定の間隔の2倍に余裕を足してから「止まっている」とみなす。
+// GitHub の定期実行は混雑で遅れる（このリポジトリでは6〜7.5時間の遅れを実測）。予定の間隔の2倍に余裕を足し、
+// 少なくとも12時間は待ってから「止まっている」とみなす（毎時の workflow が遅れのたびに ⚠ にならないように）。
 const SLACK_HOURS = 3;
+const MIN_LIMIT_HOURS = 12;
 
 export const DESCRIPTIONS = {
   'dependency-watch.yml': '依存の脆弱性・Node.js の点検',
@@ -59,11 +61,12 @@ export function scheduleLabel(cron) {
 
 const jst = iso => new Date(iso).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-// 1本の workflow の状態。runs は定期実行（新しい順）、state は workflow の状態（active / disabled_*）。
-export function judge({ file, name, cronList, state, runs, createdAt = null, now = Date.now() }) {
+// 1本の workflow の状態。runs は定期実行（新しい順）、manual は main での手動実行（新しい順）、state は workflow の状態（active / disabled_*）。
+// 定期実行が失敗しても、その後の手動実行が成功していれば直ったとみなす（週1・月1のものが次の定期実行まで ✗ のまま残らないように）。
+export function judge({ file, name, cronList, state, runs, manual = [], createdAt = null, now = Date.now() }) {
   const hours = Math.min(...cronList.map(intervalHours).map(h => h ?? Infinity));
   const latest = runs[0] ?? null;
-  const limit = (hours * 2 + SLACK_HOURS) * 3600_000;
+  const limit = Math.max(hours * 2 + SLACK_HOURS, MIN_LIMIT_HOURS) * 3600_000;
   // 作ったばかりで、まだ最初の定期実行の時間が来ていないものは問題にしない。
   const young = createdAt && now - Date.parse(createdAt) < limit;
   const done = runs.find(r => r.status === 'completed') ?? null;
@@ -72,7 +75,8 @@ export function judge({ file, name, cronList, state, runs, createdAt = null, now
     row.problem = { kind: 'disabled', text: `GitHub で無効になっている（${state}）`, todo: 'Actions の画面でこの workflow を開き「Enable workflow」を押す。' };
   } else if ((!latest && !young) || (latest && Number.isFinite(hours) && now - Date.parse(latest.created_at) > limit)) {
     row.problem = { kind: 'stale', text: latest ? `予定どおり動いていない（最後は ${jst(latest.created_at)}）` : 'まだ一度も定期実行されていない', todo: 'Actions の画面で無効になっていないか、cron の書き方が正しいかを確かめる。' };
-  } else if (done && !['success', 'skipped', 'neutral'].includes(done.conclusion)) {
+  } else if (done && !['success', 'skipped', 'neutral'].includes(done.conclusion)
+    && !manual.some(r => r.status === 'completed' && r.conclusion === 'success' && Date.parse(r.created_at) > Date.parse(done.created_at))) {
     row.problem = { kind: 'failed', text: `最新の実行が${done.conclusion === 'cancelled' ? '取り消された' : '失敗した'}（${jst(done.created_at)}）`, todo: 'ログを開いて原因を見て直す。' };
   }
   if (file === SELF) row.problem = null; // 自分が止まったことは自分では書けない
@@ -96,7 +100,10 @@ export function issueBody(rows, now = Date.now()) {
     problems.length ? `## 対応が要るもの（${problems.length}件）` : '## 対応が要るもの: なし',
     '',
     ...(problems.length ? ['**すること**: Claude に「自動チェックの Issue を直して」と伝える。', ''] : []),
-    ...problems.flatMap(r => [`- ${icon(r)} **${r.what}**: ${r.problem.text}（${link('実行の記録', r.done?.html_url ?? r.latest?.html_url)}。直し方の目安: ${r.problem.todo}）`]),
+    ...problems.flatMap(r => {
+      const url = r.done?.html_url ?? r.latest?.html_url;
+      return [`- ${icon(r)} **${r.what}**: ${r.problem.text}（${url ? `${link('実行の記録', url)}。` : ''}直し方の目安: ${r.problem.todo}）`];
+    }),
     ...(problems.length ? [''] : []),
     '## すべての自動チェック',
     '',
@@ -104,7 +111,7 @@ export function issueBody(rows, now = Date.now()) {
     '| --- | --- | --- | --- | --- |',
     ...rows.map(r => `| ${icon(r)} | ${r.what} | ${r.schedule} | ${r.latest ? link(`${jst(r.latest.created_at)}${r.latest.status === 'completed' ? '' : '（実行中）'}`, r.latest.html_url) : '—'} | \`${r.file}\` |`),
     '',
-    '✓ 正常 ／ ✗ 失敗 ／ ⚠ 止まっている・無効。push や PR のたびに動く検査はこの一覧に入れていない（結果はその都度 PR・コミットに出る）。',
+    '✓ 正常 ／ ✗ 失敗 ／ ⚠ 止まっている・無効。失敗の後に main での手動実行が成功していれば ✓ にする。push や PR のたびに動く検査はこの一覧に入れていない（結果はその都度 PR・コミットに出る）。',
     '仕組み: `.github/scripts/automation-watch.mjs`。この Issue は閉じずに固定しておく。',
   ].join('\n');
 }
@@ -132,7 +139,8 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
     if (!cronList.length) continue;
     const wf = await api(token, repo, 'GET', `actions/workflows/${file}`);
     const runs = (await api(token, repo, 'GET', `actions/workflows/${file}/runs?event=schedule&per_page=5`)).workflow_runs;
-    rows.push(judge({ file, name: wf.name, cronList, state: wf.state, runs, createdAt: wf.created_at, now }));
+    const manual = (await api(token, repo, 'GET', `actions/workflows/${file}/runs?event=workflow_dispatch&branch=main&per_page=5`)).workflow_runs;
+    rows.push(judge({ file, name: wf.name, cronList, state: wf.state, runs, manual, createdAt: wf.created_at, now }));
   }
   const body = issueBody(rows, now);
   if (dryRun) { log(body); return { rows }; }

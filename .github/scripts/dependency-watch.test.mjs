@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inventory, nodeFindings, vulnerabilityFindings, scan, alertFindings, fetchAlerts } from './dependency-watch.mjs';
+import { inventory, nodeFindings, vulnerabilityFindings, scan, alertFindings, fetchAlerts, gradleDependencies, watcherFindings } from './dependency-watch.mjs';
 
 const schedule = { v24: { end: '2028-04-30' } };
 const releases = [
@@ -76,10 +76,10 @@ test('OSVの欠落・エラー・循環するページ・通信失敗を見逃�
   await assert.rejects(vulnerabilityFindings(packages, async url => url.endsWith('querybatch')
     ? { results: [{ next_page_token: 'same' }] } : { next_page_token: 'same' }), /繰り返/);
   await assert.rejects(vulnerabilityFindings(packages, async () => { throw new Error('offline'); }), /offline/);
-  const report = await scan({ request: async () => { throw new Error('offline'); }, alerts: async () => null });
+  const report = await scan({ request: async () => { throw new Error('offline'); }, alerts: async () => null, watcher: async () => null });
   assert.equal(report.errors.length, 2);
   assert.deepEqual(report.checked, []);
-  const denied = await scan({ request: async () => { throw new Error('offline'); }, alerts: async () => { throw new Error('HTTP 403'); } });
+  const denied = await scan({ request: async () => { throw new Error('offline'); }, alerts: async () => { throw new Error('HTTP 403'); }, watcher: async () => null });
   assert.match(denied.errors.join(), /Dependabot の警告: HTTP 403/, '警告を読めないことを「問題なし」と扱わない');
 });
 
@@ -93,7 +93,8 @@ test('Dependabot の警告: 日次照合の対象外だけを、修正版の有�
   assert.equal(alertFindings([at(alert(6, 'npm'), 'tools/new/package-lock.json')]).length, 1, 'OSV の照合に無い場所の npm は拾う');
   assert.match(found[0], /#1: maven の pkg1（magi-app\/android\/app\/build\.gradle、間接依存）— 重大度 high、修正版なし/);
   assert.match(found[1], /#4: actions .*修正版 2\.0\.1/);
-  assert.equal(await fetchAlerts({ token: '', repo: 'x/y' }), null, 'トークンが無ければ読まない');
+  assert.equal(await fetchAlerts({ token: '', repo: 'x/y', required: false }), null, '手元ではトークンが無ければ読まない');
+  await assert.rejects(fetchAlerts({ token: '', repo: 'x/y', required: true }), /DEPENDABOT_ALERTS_TOKEN が無い/, 'Actions では Secret が消えたら検査エラー');
   const pages = { a: { list: [alert(1, 'maven')], link: '<https://api.github.com/b>; rel="next"' }, b: { list: [alert(4, 'actions')], link: '' } };
   const fetcher = async url => { const p = pages[url.includes('/b') ? 'b' : 'a']; return { ok: true, json: async () => p.list, headers: { get: () => p.link } }; };
   assert.equal((await fetchAlerts({ token: 't', repo: 'x/y', fetcher })).length, 2, '次のページも読む');
@@ -142,4 +143,27 @@ test('通知は新規・変化時だけ。検査エラーがあればIssueを閉
     fs.unlinkSync(path.join(temp, 'report.json'));
     fs.rmdirSync(temp);
   }
+});
+
+test('Android: build.gradle の直接の依存と、Capacitor が variables.gradle で読む依存を OSV の Maven で照合する', () => {
+  const deps = gradleDependencies();
+  const names = deps.map(d => d.name);
+  for (const name of ['com.squareup.okhttp3:okhttp', 'com.android.tools.build:gradle', 'androidx.appcompat:appcompat', 'androidx.webkit:webkit', 'org.apache.cordova:framework']) assert.ok(names.includes(name), name);
+  assert.ok(deps.every(d => /^[\w.+-]+$/.test(d.version)), '変数は版に置き換わる');
+  const all = inventory();
+  assert.ok(all.some(p => p.ecosystem === 'Maven' && p.name === 'com.squareup.okhttp3:okhttp'));
+  assert.ok(all.some(p => p.ecosystem === 'npm' && p.name === 'pdfjs-dist' && p.sources.includes('magi-app/www/vendor/pdfjs/SOURCES.json')), 'アプリに同梱した pdfjs も照合する');
+  assert.ok(all.some(p => p.ecosystem === 'PyPI' && p.name.toLowerCase() === 'pillow'), '日刊・X 投稿の Pillow も照合する');
+});
+
+test('見張りの見張り: 止まっている・失敗・無効を指摘し、手元（token なし）では見ない', async () => {
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  const fake = (state, runs) => async url => ({ ok: true, json: async () => (url.endsWith('automation-watch.yml') ? { state } : { workflow_runs: runs }) });
+  const run = (hoursAgo, conclusion = 'success') => ({ status: 'completed', conclusion, created_at: new Date(now - hoursAgo * 3600_000).toISOString(), html_url: 'u' });
+  const check = (state, runs) => watcherFindings({ token: 't', repo: 'x/y', fetcher: fake(state, runs), now });
+  assert.deepEqual(await check('active', [run(20)]), []);
+  assert.match((await check('active', [run(60)])).join(), /2日以上動いていない/);
+  assert.match((await check('active', [run(20, 'failure')])).join(), /失敗した/);
+  assert.match((await check('disabled_inactivity', [run(20)])).join(), /無効/);
+  assert.equal(await watcherFindings({ token: '', repo: 'x/y' }), null);
 });

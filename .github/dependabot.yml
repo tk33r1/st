@@ -1,10 +1,11 @@
 version: 2
 updates:
+  # npm は自動マージの対象（workers・.github/scripts）と、人が判断する場所（magi-app・reverse-recaptcha）で分ける。
+  # 1つにまとめると Dependabot が場所をまたいで1本の PR に束ね、自動マージの対象外になる（2026-12-06 の PR #73）。
+  # PR の上限も分かれるので、人が判断する側の PR が溜まっても、自動マージ側の PR は作られ続ける。
   - package-ecosystem: npm
     directories:
       - /workers
-      - /magi-app
-      - /game/reverse-recaptcha
       - /.github/scripts
     schedule:
       interval: weekly
@@ -34,6 +35,29 @@ updates:
       security-prod:
         applies-to: security-updates
         dependency-type: production
+        patterns: ['*']
+    commit-message:
+      prefix: update
+
+  # サイト・APK に入るものを作る場所。どの PR も人（Claude）が確かめてマージする。
+  - package-ecosystem: npm
+    directories:
+      - /magi-app
+      - /game/reverse-recaptcha
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:45'
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
         patterns: ['*']
     ignore:
       # 逆reCaptchaの Tailwind 4 は Safari 16.4・Chrome 111 以上が要り、維持している対応ブラウザ

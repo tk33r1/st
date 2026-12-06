@@ -6,7 +6,19 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const NPM_DIRS = ['workers', 'magi-app', 'game/reverse-recaptcha', '.github/scripts'];
-const PYTHON_REQUIREMENTS = '.github/scripts/search-reading-requirements.txt';
+// 版を固定した Python の依存（Dependabot の pip も同じファイルを見る）。
+const PYTHON_REQUIREMENTS = ['.github/scripts/search-reading-requirements.txt', '.github/scripts/x-post-requirements.txt'];
+// Android（Gradle）。GitHub の依存グラフは Groovy の build.gradle を読まないので（Maven は0件）、ここで直接 OSV へ照合する。
+// 読めるのは build.gradle に書いた直接の依存と、Capacitor の Android 本体が variables.gradle の版で読む依存だけ（間接依存は対象外）。
+const GRADLE_FILES = ['magi-app/android/build.gradle', 'magi-app/android/app/build.gradle'];
+const GRADLE_VARS = 'magi-app/android/variables.gradle';
+const CAPACITOR_GRADLE_VARS = {
+  androidxActivityVersion: 'androidx.activity:activity',
+  androidxCoreVersion: 'androidx.core:core',
+  androidxFragmentVersion: 'androidx.fragment:fragment',
+  androidxWebkitVersion: 'androidx.webkit:webkit',
+  cordovaAndroidVersion: 'org.apache.cordova:framework',
+};
 const RELEASES = 'https://nodejs.org/dist/index.json';
 const SCHEDULE = 'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json';
 const OSV = 'https://api.osv.dev/v1/';
@@ -44,6 +56,29 @@ export function nodeFindings(current, releases, schedule, today = new Date().toI
   return findings;
 }
 
+// build.gradle の 'group:artifact:version' と "group:artifact:$変数" を読む。読めない書き方は止める（黙って落とさない）。
+export function gradleDependencies(root = ROOT) {
+  const vars = {};
+  for (const m of fs.readFileSync(path.join(root, GRADLE_VARS), 'utf8').matchAll(/^\s*(\w+)\s*=\s*['"]([^'"]+)['"]/gm)) vars[m[1]] = m[2];
+  const deps = [];
+  for (const file of GRADLE_FILES) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const m of text.matchAll(/^\s*(?:classpath|implementation|api|testImplementation|androidTestImplementation)\s*\(?\s*['"]([^'"]+)['"]/gm)) {
+      const parts = m[1].split(':');
+      if (parts.length !== 3) throw new Error(`Gradle の依存の書き方を読めません: ${file}: ${m[1]}`);
+      const version = parts[2].replace(/^\$\{?(\w+)\}?$/, (_, v) => vars[v] ?? '');
+      if (!/^[\w.+-]+$/.test(version)) throw new Error(`Gradle の依存の版を特定できません: ${file}: ${m[1]}`);
+      deps.push({ name: `${parts[0]}:${parts[1]}`, version, source: file });
+    }
+  }
+  for (const [variable, name] of Object.entries(CAPACITOR_GRADLE_VARS)) {
+    if (!vars[variable]) throw new Error(`${GRADLE_VARS} に ${variable} がありません`);
+    deps.push({ name, version: vars[variable], source: GRADLE_VARS });
+  }
+  if (deps.length < 5) throw new Error('Gradle の依存が少なすぎます（読み方が壊れていないか確かめる）');
+  return deps;
+}
+
 export function inventory(root = ROOT) {
   const entries = new Map();
   const add = (ecosystem, name, version, source) => {
@@ -71,20 +106,24 @@ export function inventory(root = ROOT) {
     if (!match) throw new Error(`同梱ライブラリの版を特定できません: ${location}`);
     add('npm', match[1], match[2], vendorFile);
   }
-  const readabilityFile = 'magi-app/www/vendor/SOURCES.json';
-  const readability = readJSON(path.join(root, readabilityFile));
-  add('npm', readability.name, readability.version, readabilityFile);
-  const requirementsFile = PYTHON_REQUIREMENTS;
-  const requirements = fs.readFileSync(path.join(root, requirementsFile), 'utf8');
-  let count = 0;
-  for (const line of requirements.split(/\r?\n/)) {
-    if (!line.trim() || /^\s*(#|--hash=)/.test(line)) continue;
-    const match = line.match(/^([\w.-]+)==([\w.+-]+)\s*(?:\\)?$/);
-    if (!match) throw new Error(`Python依存の書式を確認してください: ${line}`);
-    add('PyPI', match[1], match[2], requirementsFile);
-    count++;
+  // MAGI アプリ（PWA・APK）に写して同梱しているもの。assets/vendor と版がずれても見落とさないよう、それぞれ照合する。
+  for (const appFile of ['magi-app/www/vendor/SOURCES.json', 'magi-app/www/vendor/pdfjs/SOURCES.json']) {
+    const lib = readJSON(path.join(root, appFile));
+    add('npm', lib.name, lib.version, appFile);
   }
-  if (!count) throw new Error('Python依存の一覧が空です');
+  for (const requirementsFile of PYTHON_REQUIREMENTS) {
+    const requirements = fs.readFileSync(path.join(root, requirementsFile), 'utf8');
+    let count = 0;
+    for (const line of requirements.split(/\r?\n/)) {
+      if (!line.trim() || /^\s*(#|--hash=)/.test(line)) continue;
+      const match = line.match(/^([\w.-]+)==([\w.+-]+)\s*(?:\\)?$/);
+      if (!match) throw new Error(`Python依存の書式を確認してください: ${line}`);
+      add('PyPI', match[1], match[2], requirementsFile);
+      count++;
+    }
+    if (!count) throw new Error(`Python依存の一覧が空です: ${requirementsFile}`);
+  }
+  for (const dep of gradleDependencies(root)) add('Maven', dep.name, dep.version, dep.source);
   return [...entries.values()].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 }
 
@@ -136,7 +175,7 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
 // GitHub の Dependabot の警告。日次の OSV 照合の対象外（GitHub Actions・Android Gradle など）は、
 // 修正版が無い・Dependabot が上げられないと PR にならず気づけないので、警告の一覧から拾う。
 // OSV で照合しているファイル（npm 4か所と固定 Python 依存）の警告は重ねて書かない。ほかの場所に依存のファイルが増えたら、警告から拾う。
-export const OSV_MANIFESTS = new Set([...NPM_DIRS.flatMap(d => [`${d}/package.json`, `${d}/package-lock.json`]), PYTHON_REQUIREMENTS]);
+export const OSV_MANIFESTS = new Set([...NPM_DIRS.flatMap(d => [`${d}/package.json`, `${d}/package-lock.json`]), ...PYTHON_REQUIREMENTS]);
 export function alertFindings(alerts) {
   return alerts.filter(a => a.state === 'open' && !OSV_MANIFESTS.has(a.dependency?.manifest_path)).map(a => {
     const pkg = a.dependency.package;
@@ -146,9 +185,14 @@ export function alertFindings(alerts) {
   }).sort();
 }
 
-// 開いている警告をすべて読む。GITHUB_TOKEN では読めない（403）ので、Dependabot alerts を読める token を使う。無ければ null。
-export async function fetchAlerts({ token = process.env.DEPENDABOT_ALERTS_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch } = {}) {
-  if (!token || !repo) return null;
+// 開いている警告をすべて読む。GITHUB_TOKEN では読めない（403）ので、Dependabot alerts を読める token を使う。
+// 手元では token が無ければ読まない（null）。Actions の毎日の照合（required）では、無いことを検査エラーにする
+// （英語の警告のメールを切っているので、Secret が消えても黙って監視が外れないように）。
+export async function fetchAlerts({ token = process.env.DEPENDABOT_ALERTS_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch, required = process.env.DEPENDABOT_ALERTS_REQUIRED === 'true' } = {}) {
+  if (!token || !repo) {
+    if (required) throw new Error('Secret DEPENDABOT_ALERTS_TOKEN が無い（作り方は DEPENDENCIES.md）');
+    return null;
+  }
   const alerts = [];
   let url = `https://api.github.com/repos/${repo}/dependabot/alerts?state=open&per_page=100`;
   for (let page = 0; url; page++) {
@@ -168,7 +212,25 @@ export async function fetchAlerts({ token = process.env.DEPENDABOT_ALERTS_TOKEN,
   return alerts;
 }
 
-export async function scan({ root = ROOT, request = requestJSON, alerts = fetchAlerts } = {}) {
+// 見張りの見張り（automation-watch）は自分が止まったことを書けないので、この毎日の照合が代わりに見る。
+// 定期実行が2日と3時間より古い・失敗・無効なら指摘にする。token が無い（手元）なら見ない。
+export async function watcherFindings({ token = process.env.GH_TOKEN, repo = process.env.GITHUB_REPOSITORY, fetcher = fetch, now = Date.now() } = {}) {
+  if (!token || !repo) return null;
+  const get = async url => {
+    const res = await fetcher(`https://api.github.com/repos/${repo}/${url}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tk.st-dependency-watch' }, signal: AbortSignal.timeout(45000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  };
+  const wf = await get('actions/workflows/automation-watch.yml');
+  const run = (await get('actions/workflows/automation-watch.yml/runs?event=schedule&per_page=5')).workflow_runs?.find(r => r.status === 'completed');
+  const link = run ? `（[実行の記録](${run.html_url})）` : '';
+  if (wf.state !== 'active') return [`見張りの見張り（automation-watch.yml）が GitHub で無効になっている（${wf.state}）`];
+  if (!run || now - Date.parse(run.created_at) > 51 * 3600_000) return [`見張りの見張り（automation-watch.yml）が2日以上動いていない${link}`];
+  if (run.conclusion !== 'success') return [`見張りの見張り（automation-watch.yml）の最新の定期実行が失敗した${link}`];
+  return [];
+}
+
+export async function scan({ root = ROOT, request = requestJSON, alerts = fetchAlerts, watcher = watcherFindings } = {}) {
   const report = { findings: [], errors: [], checked: [] };
   try {
     const current = fs.readFileSync(path.join(root, '.node-version'), 'utf8').trim();
@@ -186,7 +248,7 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
   try {
     const packages = inventory(root);
     report.findings.push(...await vulnerabilityFindings(packages, request));
-    report.checked.push(`OSV: npmの間接依存・同梱ライブラリ・固定Python依存、計${packages.length}組`);
+    report.checked.push(`OSV: npmの間接依存・同梱ライブラリ・固定Python依存・Androidの直接依存、計${packages.length}組`);
   } catch (error) { report.errors.push(`脆弱性照合: ${error.message}`); }
   try {
     const list = await alerts();
@@ -195,6 +257,10 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
       report.checked.push('Dependabot の警告: GitHub Actions・Android など日次照合の対象外の分');
     }
   } catch (error) { report.errors.push(`Dependabot の警告: ${error.message}`); }
+  try {
+    const list = await watcher();
+    if (list) { report.findings.push(...list); report.checked.push('見張りの見張りの稼働'); }
+  } catch (error) { report.errors.push(`見張りの見張りの稼働: ${error.message}`); }
   report.findings.sort();
   return report;
 }

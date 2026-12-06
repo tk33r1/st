@@ -5,7 +5,9 @@ import { changedPackages, tooNew, bumpKind, safeBump, checkPackageJson, checkLoc
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
 const commits = [{ author: { login: 'dependabot[bot]' } }];
-const lock = (pkgs, root = { devDependencies: { vite: '^7.1.0' }, dependencies: { react: '^19.3.1' } }) => ({ name: 'x', lockfileVersion: 3, packages: { '': root, ...pkgs } });
+// 実際の lockfile と同じく、各項目に npm の公式の置き場とハッシュを付ける（試験で個別に上書きできる）。
+const withSource = (key, e) => ({ resolved: `https://registry.npmjs.org/${e.name || key.split('node_modules/').at(-1)}/-/x-${e.version}.tgz`, integrity: 'sha512-x', ...e });
+const lock = (pkgs, root = { devDependencies: { vite: '^7.1.0' }, dependencies: { react: '^19.3.1' } }) => ({ name: 'x', lockfileVersion: 3, packages: { '': root, ...Object.fromEntries(Object.entries(pkgs).map(([k, e]) => [k, withSource(k, e)])) } });
 
 test('版の上がり方: patch・minor だけ（0.x の minor はメジャー扱い）', () => {
   assert.ok(safeBump('7.1.0', '7.2.5'));
@@ -64,8 +66,8 @@ test('package.json: devDependencies の minor だけを通す', () => {
 
 test('PR: 作者・コミット・ファイルの範囲', () => {
   const files = { 'workers/package-lock.json': { base: lock({}), head: lock({}) } };
-  files['workers/package-lock.json'].head.packages['node_modules/ws'] = { version: '8.23.1', dev: true };
-  files['workers/package-lock.json'].base.packages['node_modules/ws'] = { version: '8.23.0', dev: true };
+  files['workers/package-lock.json'].head.packages['node_modules/ws'] = withSource('node_modules/ws', { version: '8.23.1', dev: true });
+  files['workers/package-lock.json'].base.packages['node_modules/ws'] = withSource('node_modules/ws', { version: '8.23.0', dev: true });
   assert.deepEqual(evaluate({ pr, repo, commits, files }), []);
   assert.match(evaluate({ pr: { ...pr, user: { login: 'someone' } }, repo, commits, files }).join(), /Dependabot の PR ではない/);
   assert.match(evaluate({ pr, repo, commits: [...commits, { author: { login: 'someone' } }], files }).join(), /以外のコミット/);
@@ -296,4 +298,26 @@ test('候補: 公開から7日たっていない版があれば、候補を作�
   const fake = fakeGitHub({ published: new Date().toISOString() });
   await withFake(fake);
   assert.ok(!fake.state.calls.some(c => c.method !== 'GET'), '候補も Issue も作らない');
+});
+
+test('取る場所: 取得元が無い・別名の tarball・新しく入るプレリリースも止める', () => {
+  const base = lock({ 'node_modules/ws': { version: '8.23.0', dev: true } });
+  const head = lock({ 'node_modules/ws': { version: '8.23.1', dev: true } });
+  assert.deepEqual(checkLockfile('workers/package-lock.json', base, head), []);
+  const noSource = structuredClone(head);
+  delete noSource.packages['node_modules/ws'].resolved;
+  assert.match(checkLockfile('workers/package-lock.json', base, noSource).join(), /公式の置き場以外/, '取得元が無ければ通さない');
+  const other = structuredClone(head);
+  other.packages['node_modules/ws'].resolved = 'https://registry.npmjs.org/evil/-/evil-8.23.1.tgz';
+  assert.match(checkLockfile('workers/package-lock.json', base, other).join(), /公式の置き場以外/, '別のパッケージの tarball');
+  const bundled = structuredClone(head);
+  bundled.packages['node_modules/ws/node_modules/inner'] = { version: '1.0.0', dev: true, inBundle: true };
+  assert.deepEqual(checkLockfile('workers/package-lock.json', base, bundled), [], '同梱（inBundle）は取得元を持たない');
+  const pre = structuredClone(head);
+  pre.packages['node_modules/fresh'] = { version: '1.0.0-alpha.1', dev: true, resolved: 'https://registry.npmjs.org/fresh/-/fresh-1.0.0-alpha.1.tgz', integrity: 'sha512-x' };
+  assert.match(checkLockfile('workers/package-lock.json', base, pre).join(), /新しく入る fresh 1\.0\.0-alpha\.1（.*プレリリース/);
+  const alias = structuredClone(head);
+  alias.packages['node_modules/foo'] = { name: 'bar', version: '1.0.0', dev: true, resolved: 'https://registry.npmjs.org/bar/-/bar-1.0.0.tgz', integrity: 'sha512-x' };
+  assert.deepEqual(checkLockfile('workers/package-lock.json', base, alias), [], '別名は本当の名前の tarball なら通す');
+  assert.deepEqual(changedPackages({ 'workers/package-lock.json': { base, head: alias } }).map(p => p.name), ['ws', 'bar'], '公開日は本当の名前で調べる');
 });

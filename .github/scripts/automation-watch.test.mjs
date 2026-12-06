@@ -43,6 +43,13 @@ test('判定: 正常・失敗・止まっている・無効', () => {
   assert.equal(judge({ ...base, state: 'disabled_inactivity', runs: [run(1)] }).problem.kind, 'disabled');
   assert.equal(judge({ ...base, file: 'automation-watch.yml', runs: [run(10, 'failure')] }).problem, null, '自分のことは書かない');
   assert.equal(judge({ ...base, cronList: ['0 18 * * 0', '30 18 1 * *'], runs: [run(24 * 10)] }).problem, null, '週1と月1なら短い方（週1）の2倍で見る');
+  const hourly = { ...base, file: 'dependency-automerge.yml', cronList: ['23 * * * *'] };
+  assert.equal(judge({ ...hourly, runs: [run(8)] }).problem, null, '毎時でも12時間までは待つ（定期実行の遅れ）');
+  assert.equal(judge({ ...hourly, runs: [run(13)] }).problem.kind, 'stale');
+  const weekly = { ...base, cronList: ['0 18 * * 0'] };
+  assert.equal(judge({ ...weekly, runs: [run(30, 'failure')], manual: [run(5)] }).problem, null, '失敗の後の手動実行が成功していれば直った');
+  assert.equal(judge({ ...weekly, runs: [run(30, 'failure')], manual: [run(40)] }).problem.kind, 'failed', '失敗より前の手動実行は数えない');
+  assert.equal(judge({ ...weekly, runs: [run(30, 'failure')], manual: [run(5, 'failure')] }).problem.kind, 'failed');
 });
 
 test('Issue の本文: 一覧と、問題の組が変わったときだけ変わる指紋', () => {
@@ -55,4 +62,6 @@ test('Issue の本文: 一覧と、問題の組が変わったときだけ変わ
   assert.match(issueBody([ok], NOW), /\| ✓ \| 依存の脆弱性・Node\.js の点検 \| 毎日 09:17 \|/);
   assert.notEqual(digest(issueBody([ok], NOW)), digest(issueBody([ng], NOW)));
   assert.equal(digest(issueBody([ng], NOW)), digest(issueBody([ngLater], NOW)), '同じ workflow の同じ種類の問題なら通知しない');
+  const never = judge({ ...base, runs: [] });
+  assert.doesNotMatch(issueBody([never], NOW), /（実行の記録。/, '記録が無いときはリンクの文言を出さない');
 });

@@ -9,11 +9,11 @@ GitHub Actionsの定期実行は遅れることがある。既定ブランチへ
 | 対象 | 毎日の照合 | 更新候補 |
 | --- | --- | --- |
 | Node.js | `.node-version` と公式リリース一覧を比較。同じメジャーの更新、途中のセキュリティ修正、サポート終了90日前・終了済みを検出。4か所のenginesとの整合も確認 | Issueで通知。メジャー移行先は人が決める |
-| npm 4か所 | `package-lock.json` の直接・間接・開発・OS別依存をOSVへ照合 | Dependabotの週次PR。minor/patchをまとめ、majorは個別 |
-| 同梱ライブラリ | `assets/vendor/SOURCES.json` のパッケージ名と版、`magi-app/www/vendor/SOURCES.json` のReadabilityをOSVへ照合 | Issueから従来の取り込みスクリプトで対応 |
-| 固定Python依存 | `search-reading-requirements.txt` の固定した版をOSVへ照合 | Dependabotの週次PR（wheelのhashもレビュー） |
+| npm 4か所 | `package-lock.json` の直接・間接・開発・OS別依存をOSVへ照合 | Dependabotの週次PR。自動マージの対象（workers・.github/scripts）と人が判断する場所（magi-app・reverse-recaptcha）で設定を分け、それぞれminor/patchをまとめ、majorは個別 |
+| 同梱ライブラリ | `assets/vendor/SOURCES.json` のパッケージ名と版、MAGIアプリに写した `magi-app/www/vendor/SOURCES.json`（Readability）と `magi-app/www/vendor/pdfjs/SOURCES.json`（pdfjs-dist）をOSVへ照合 | Issueから従来の取り込みスクリプトで対応 |
+| 固定Python依存 | `search-reading-requirements.txt`（読みの生成）と `x-post-requirements.txt`（日刊・X 投稿の Pillow）の固定した版をOSVへ照合 | Dependabotの週次PR（wheelのhashもレビュー） |
 | GitHub Actions | GitHubのDependabotの警告を読んでIssueに足す | 週次PR |
-| Android Gradle | GitHubのDependabotの警告を読んでIssueに足す | 週次PR。実機・ビルドの確認が必要 |
+| Android Gradle | `build.gradle` の直接の依存と、Capacitor の Android 本体が `variables.gradle` の版で読む依存（androidx の activity・core・fragment・webkit、Cordova）を OSV の Maven で照合（GitHub の依存グラフは Groovy の build.gradle を読まず、Maven は0件だったため。2026-12-06） | 週次PR。実機・ビルドの確認が必要 |
 
 照合だけなのでnpm install・依存のスクリプト・ビルド・有料AI呼び出しは実行しない。
 OSVへ送るのはパッケージ名と版だけ。GitHub tokenやソースコードは送らない。
@@ -35,12 +35,12 @@ GitHub の通知メールは英語だけなので、日本語の知らせだけ�
 リポジトリの Watch は Custom の Issues だけ（Dependabot の PR のメールは来ない）、Settings → Notifications の Dependabot alerts のメールは切る。
 届くのは日本語の Issue 3件（「依存関係の更新・脆弱性の確認」「依存の更新: 判断が要るもの」「自動チェックの状態」）の更新だけになる。
 Dependabot の警告のメールを切っても、警告は次のように日本語の Issue に出る（どれも最大1日遅れる）。
-- npm 4か所・同梱ライブラリ・固定 Python 依存・Node.js は、dependency-watch が OSV へ照合して Issue「依存関係の更新・脆弱性の確認」に出す。
-- それ以外（GitHub Actions・Android Gradle など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み、同じ Issue に足す（2026-12-06）。
+- npm 4か所・同梱ライブラリ・固定 Python 依存・Android の直接の依存・Node.js は、dependency-watch が OSV へ照合して Issue「依存関係の更新・脆弱性の確認」に出す。
+- それ以外（GitHub Actions など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み、同じ Issue に足す（2026-12-06）。
   修正版が無い・Dependabot が上げられないため PR にならない警告も、ここで拾う。npm・pip の警告は OSV の照合と重なるので足さない。
   Actions の GITHUB_TOKEN では警告を読めない（`security-events: read` を付けても 403 になることを 2026-12-06 に確かめた）。
-  そのため、リポジトリ Secret `DEPENDABOT_ALERTS_TOKEN` を置いたときだけ読む。置いていなければ読まない（この分は Issue に出ない）。
-  置いてあるのに読めなかった（期限切れなど）ときは検査エラーとして Issue に出し、Actions も失敗させる。
+  そのため、リポジトリ Secret `DEPENDABOT_ALERTS_TOKEN`（有効期限なし）で読む。Actions の毎日の照合では、Secret が無い・読めないときは検査エラーとして Issue に出し、Actions も失敗させる（黙って監視が外れないように。手元で動かすときは token が無ければ読まない）。
+- 見張りの見張り（`automation-watch.yml`）は自分が止まったことを書けないので、dependency-watch が毎日その定期実行を見て、2日と3時間より古い・失敗・無効なら同じ Issue に出す（相互の見張り）。両方が同時に止まったときは、どの Issue も更新されない。GitHub の Settings → Notifications → Actions で「失敗した workflow だけ」のメール（英語）を残しておけば、それも拾える。
 
 `DEPENDABOT_ALERTS_TOKEN` の作り方（本人が行う。期限が切れたら作り直す）:
 
@@ -55,7 +55,7 @@ Workerの自動デプロイは行わない。
 
 ## 自動マージ
 
-`dependency-automerge.yml` が毎時、Dependabot の PR を調べ、次の**すべて**を満たすものだけを main に入れる（2026-11-05 本人承認）。
+`dependency-automerge.yml` が、MAGI Chat Gate・Dependency Update Check が Dependabot の PR か候補のブランチで終わった直後（`workflow_run`）と、毎時の定期実行で、Dependabot の PR を調べ、次の**すべて**を満たすものだけを main に入れる（2026-11-05 本人承認）。定期実行は6〜7.5時間遅れることがあるので、検査の完了で進める（遅れの間に bot のコミットで main が進み、候補を作り直すのを減らす）。`workflow_run` でも動くのは main の workflow とスクリプトで、PR のコードは実行しない。
 
 1. Dependabot が作った PR で、コミットもすべて Dependabot のもの。
 2. 変わったのが `workers/`・`.github/scripts/` の `package.json`・`package-lock.json` だけ。
@@ -94,8 +94,8 @@ Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新と�
 
 - 毎日: `dependency-watch.yml` が日次照合の対象を照合し、対応が要るものを Issue「依存関係の更新・脆弱性の確認」に出す。
 - 毎週と随時: Dependabot が版の更新 PR と脆弱性の修正 PR を作る。
-- 毎時: `dependency-automerge.yml` が上の条件の PR を main に入れ、それ以外を Issue「依存の更新: 判断が要るもの」に出す。
-- 毎日: `automation-watch.yml` が、これらの定期実行が失敗・停止していないかを固定の Issue「自動チェックの状態」に出す。
+- 検査の完了時と毎時: `dependency-automerge.yml` が上の条件の PR を main に入れ、それ以外を Issue「依存の更新: 判断が要るもの」に出す。
+- 毎日: `automation-watch.yml` が、これらの定期実行が失敗・停止していないかを固定の Issue「自動チェックの状態」に出す（遅れを見込んで少なくとも12時間は待つ。失敗の後に main での手動実行が成功していれば直ったとみなす）。dependency-watch が逆に automation-watch を見る。
 - 本人がすることは、この3つの日本語の Issue が届いたら Claude に「直して」と伝えることだけ。
 
 ## 更新手順
@@ -107,7 +107,10 @@ Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新と�
    Capacitorの関連パッケージは互換性を確認し、APKを配る場合は既存のリリース手順に従う。
 3. 同梱ライブラリは`.github/scripts/vendor/fetch-vendor.js`の`LIBS`を更新して取り込み、
    SOURCES・CSP用パッチ・利用側のパスとキャッシュ版を一緒に確認する。取り込み後に`--check`も通す。
-   ReadabilityはMAGIアプリの取り込み手順に従う。
+   ReadabilityはMAGIアプリの取り込み手順に従う。pdfjs-distは `assets/vendor/` を上げたあと、MAGIアプリへ写す
+   `magi-app/scripts/vendor-pdfjs.cjs`（`VERSION`）も同じ版にして実行し、PWAとAPKにも反映する（片方だけ上げると、もう片方に古い版が残る）。
+   公開から7日たっていない修正版を手で入れるときは、アドバイザリと差分を確かめ、修正に要る依存だけを上げる
+   （無関係な依存まで最新へ上げない。自動マージが7日待つのと同じ、乗っ取られた版を避けるため）。
 4. 再実行して解消を確認する。修正版がないもの・使っていない機能だけのもの・既存の対策が効くものは、
    影響と判断の根拠をIssueへ残す。指摘は自動で無視しない。
 
@@ -116,7 +119,7 @@ Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新と�
 既知のアドバイザリと版の照合であり、攻撃できることを確認した結果ではない。
 OSVに未登録の脆弱性、同梱wasm内部のC/C++ライブラリなどnpmの版と結びつかないもの、
 CDNから直接読むライブラリ、OS・ブラウザ・Java・開発PCのインストール状態は対象外。
-Androidの依存はGitHubの依存グラフが見つけた分（Dependabotの警告）だけで、GitHubがGradleのビルドファイルから読めない間接依存は対象外。workflowが実行時に入れる未固定のPillow等も日次照合には含まない。
+Androidの依存は `build.gradle` に書いた直接の依存と `variables.gradle` で版を決めるものだけで、間接依存・Capacitorのプラグインが自分で宣言する依存・Gradle本体（gradle-wrapper）は対象外（間接依存まで見るには Gradle の dependency locking で `gradle.lockfile` を作る必要がある）。workflowが実行時に入れる `pip` 本体などの未固定のものも日次照合には含まない。
 GitHub Actions内部のNode.jsは`setup-node`とは別なので、Action本体の更新PRも確認する。
 Node.jsのチェックは公式メタデータのsecurity印を使い、各CVEの影響を個別評価しない。
 公開リポジトリは長期間操作がないと定期workflowが停止することもあるため、Actions画面の稼働状態も確認する。

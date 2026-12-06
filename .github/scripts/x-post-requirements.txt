@@ -1,0 +1,4 @@
+# X 投稿の画像変換（post-to-x.py）に使う Pillow。日刊・X 投稿の workflow は API キーを持つので、PyPI の最新を無条件に入れず版を固定する。
+# Dependabot の pip が更新 PR を作り（公開から7日待つ）、dependency-watch が OSV へ照合する。
+# pip install --only-binary=:all: -r .github/scripts/x-post-requirements.txt
+pillow==13.0.0

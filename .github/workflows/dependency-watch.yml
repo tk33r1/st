@@ -40,6 +40,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read # 見張りの見張り（automation-watch）の稼働を見る
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,6 +54,8 @@ jobs:
           DEPENDENCY_REPORT: ${{ runner.temp }}/dependency-watch.json
           # Dependabot の警告は GITHUB_TOKEN では読めない（403）。読み取り専用の fine-grained token を置いたときだけ読む（DEPENDENCIES.md）。
           DEPENDABOT_ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
+          DEPENDABOT_ALERTS_REQUIRED: 'true'
+          GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/dependency-watch.mjs
       - name: Publish changed findings
         if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}

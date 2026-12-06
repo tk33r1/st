@@ -5,6 +5,12 @@ name: Dependency Auto-merge
 # いまの main に PR を合わせた候補（ブランチ automerge/<番号>）で検査し、通ったら main を早送りする（1回に1件）。
 # 対象外の PR は日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる。
 on:
+  # 検査が終わったらすぐ進める。定期実行は6〜7.5時間遅れることがあり、その間に bot のコミットで main が進むと
+  # 候補を作り直して重い検査をやり直すことになるため。毎時の定期実行は、取りこぼしたときの補助。
+  # workflow_run は main の workflow とスクリプトで動き、PR のコードは実行しない（判定は GitHub の API だけで行う）。
+  workflow_run:
+    workflows: [MAGI Chat Gate, Dependency Update Check]
+    types: [completed]
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
@@ -26,6 +32,11 @@ concurrency:
 
 jobs:
   merge:
+    # 検査の完了で起きるのは、Dependabot の PR と候補のブランチの検査だけ（ほかの push・PR の検査では動かない）。
+    if: >-
+      github.event_name != 'workflow_run' ||
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+      startsWith(github.event.workflow_run.head_branch, 'automerge/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

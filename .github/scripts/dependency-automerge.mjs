@@ -92,13 +92,19 @@ export function checkLockfile(file, base, head) {
       if (!same(without(b, 'devDependencies'), without(h, 'devDependencies'))) reasons.push(`${file}: 本番の依存の指定が変わった`);
       continue;
     }
-    const name = key.split('node_modules/').at(-1);
+    const name = packageName(key, h ?? b);
     if ((b && b.dev !== true) || (h && h.dev !== true)) reasons.push(`${file}: ${name} は本番の依存（サイトか APK に入る）`);
-    if (h?.resolved !== undefined && (!String(h.resolved).startsWith(NPM_REGISTRY) || !/^sha512-/.test(h.integrity ?? ''))) reasons.push(`${file}: ${name} を npm の公式の置き場以外から取る、またはハッシュが無い`);
+    // 取得元は、そのパッケージ自身の npm の公式の tarball に限り、ハッシュも要る（別名・別の tarball・リンクは人が見る）。
+    // 親の tarball に同梱される依存（inBundle）だけは取得元を持たない。
+    if (h && !h.inBundle && (!String(h.resolved ?? '').startsWith(`${NPM_REGISTRY}${name}/-/`) || !/^sha512-/.test(h.integrity ?? ''))) reasons.push(`${file}: ${name} を npm の公式の置き場以外から取る、またはハッシュが無い`);
     if (b && h && b.version !== h.version && !safeBump(b.version, h.version)) reasons.push(`${file}: ${name} が ${b.version} → ${h.version}（${bumpKind(b.version, h.version)}）`);
+    if (!b && h && !spec(h.version)) reasons.push(`${file}: 新しく入る ${name} ${h.version}（${bumpKind(h.version, h.version)}）`);
   }
   return reasons;
 }
+
+// lockfile の項目のパッケージ名。別名（"foo": "npm:bar@1"）では name が本当の名前になる。
+const packageName = (key, entry) => entry?.name || key.split('node_modules/').at(-1);
 
 // lockfile で新しく入る・版が変わる項目（公開からの日数を調べる対象）。
 export function changedPackages(files) {
@@ -108,7 +114,7 @@ export function changedPackages(files) {
     for (const [key, h] of Object.entries(head?.packages ?? {})) {
       const b = base?.packages?.[key];
       if (!key || !h?.version || h.link || (b && b.version === h.version)) continue;
-      const name = key.split('node_modules/').at(-1);
+      const name = packageName(key, h);
       out.set(`${name}@${h.version}`, { name, version: h.version });
     }
   }
