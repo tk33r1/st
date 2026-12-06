@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.26",
+      "date": "2026-12-06",
+      "changes": {
+        "ja": [
+          "アプリ内のアップデート確認が、7.2.6 のような新しい版番号の表記にも対応しました。",
+          "更新履歴を、新しい版番号の表記を含めてすべて表示するようにしました。",
+          "Shinya Takeda があなたのメッセージに付ける絵文字で、肌の色付きやキーキャップ（1️⃣ など）の絵文字も付くようにしました。"
+        ],
+        "en": [
+          "The in-app update check now understands the new version format, such as 7.2.6.",
+          "The version history now shows every release, including ones in the new version format.",
+          "The emoji Shinya Takeda adds to your message can now also be a skin-tone or keycap emoji (such as 1️⃣)."
+        ]
+      }
+    },
+    {
       "version": "7.25",
       "date": "2026-11-07",
       "changes": {
