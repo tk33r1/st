@@ -1,0 +1,41 @@
+name: Dependency Auto-merge
+
+# Dependabot の PR のうち、開発用の依存の patch / minor だけを自動でマージする（2026-11-05 本人承認）。
+# 条件は .github/scripts/dependency-automerge.mjs の冒頭と .github/DEPENDENCIES.md「自動マージ」。
+# 1回で1件だけマージし、残りは次の実行で（新しい main に対する検査の後に）。
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: '判定を表示するだけ（コメント・マージをしない）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: dependency-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Merge eligible Dependabot PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: node .github/scripts/dependency-automerge.mjs $DRY_RUN

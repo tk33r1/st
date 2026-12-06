@@ -1,0 +1,47 @@
+name: Dependency Update Check
+
+# npm の依存を変える PR で、その依存を使う処理を実際に動かす。
+# dependency-automerge.yml はこの検査と MAGI Chat Gate の成功を必須にしている（名前・ファイル名を変えたら、そちらも直す）。
+on:
+  pull_request:
+    paths:
+      - '**/package.json'
+      - '**/package-lock.json'
+      - '.github/workflows/dependency-update-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-update-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: reverse-recaptcha（サイトに出すビルド）
+        working-directory: game/reverse-recaptcha
+        run: npm ci --include=dev --no-audit --no-fund && npm run build -- --outDir "$RUNNER_TEMP/rr"
+      - name: Workers（全 Worker の wrangler のバンドル）
+        working-directory: workers
+        run: |
+          npm ci --no-audit --no-fund
+          for config in */wrangler.toml; do
+            npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/bundle/${config%%/*}" --config "$config"
+          done
+      - name: magi-app（Capacitor の道具）
+        working-directory: magi-app
+        run: npm ci --no-audit --no-fund && npx cap --version
+      - name: .github/scripts（検証の道具）
+        working-directory: .github/scripts
+        run: npm ci --no-audit --no-fund
+      - name: 監視と自動マージの試験
+        run: node --test .github/scripts/dependency-watch.test.mjs .github/scripts/dependency-automerge.test.mjs

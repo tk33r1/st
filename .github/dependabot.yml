@@ -12,12 +12,24 @@ updates:
       time: '09:40'
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
+    # 開発用と本番用を分ける。開発用の patch / minor は dependency-automerge.yml が自動でマージする
+    # （本番用が混ざった PR は対象外になるので、同じ PR にまとめない）。
     groups:
-      minor-and-patch:
+      dev-minor-and-patch:
+        dependency-type: development
         patterns: ['*']
         update-types: [minor, patch]
-      security:
+      prod-minor-and-patch:
+        dependency-type: production
+        patterns: ['*']
+        update-types: [minor, patch]
+      security-dev:
         applies-to: security-updates
+        dependency-type: development
+        patterns: ['*']
+      security-prod:
+        applies-to: security-updates
+        dependency-type: production
         patterns: ['*']
     ignore:
       # 逆reCaptchaの Tailwind 4 は Safari 16.4・Chrome 111 以上が要り、維持している対応ブラウザ
@@ -69,14 +81,3 @@ updates:
     commit-message:
       prefix: update
 
-  # security-watch のベースイメージ（Node.js の版と alpine）。
-  - package-ecosystem: docker
-    directory: /security-watch
-    schedule:
-      interval: weekly
-      day: monday
-      time: '10:20'
-      timezone: Asia/Tokyo
-    open-pull-requests-limit: 2
-    commit-message:
-      prefix: update

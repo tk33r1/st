@@ -49,12 +49,7 @@ test('実ファイルからnpm間接依存・scoped vendor・readability・Pytho
   assert.ok(packages.some(p => p.ecosystem === 'PyPI' && p.name === 'SudachiPy'));
   assert.ok(packages.some(p => p.name === 'pdfjs-dist' && p.sources.includes('assets/vendor/SOURCES.json')));
   assert.ok(!packages.some(p => p.name === 'unicode-emoji'), 'Unicodeのデータを架空のnpmパッケージとして照会しない');
-  assert.equal(new Set(packages.map(p => JSON.stringify([p.ecosystem, p.name, p.version]))).size, packages.length);  // サイト・APK に入るものだけを runtime にする（security-watch の区分）。
-  assert.ok(packages.find(p => p.name === 'pdfjs-dist').runtime);
-  assert.ok(packages.find(p => p.name === 'react' && p.sources.includes('game/reverse-recaptcha/package-lock.json')).runtime);
-  assert.ok(!packages.find(p => p.name === 'wrangler').runtime);
-  assert.ok(!packages.find(p => p.name === 'vite').runtime);
-  assert.ok(!packages.find(p => p.ecosystem === 'PyPI').runtime);
+  assert.equal(new Set(packages.map(p => JSON.stringify([p.ecosystem, p.name, p.version]))).size, packages.length);
 });
 
 const packages = [{ ecosystem: 'npm', name: 'sample', version: '1.0.0', sources: ['fixture'] }];
@@ -71,9 +66,7 @@ test('OSVのページ送りと重複ID・取り下げ済み情報を扱う', asy
   assert.equal(result.length, 1);
   assert.match(result[0], /CVE-test/);
   assert.equal(result[0].match(/\[GHSA-test\]/g).length, 1);
-  assert.doesNotMatch(result[0], /withdrawn/);  const details = [];
-  await vulnerabilityFindings([{ ...packages[0], runtime: true }], async () => ({ results: [{ vulns: [{ id: 'GHSA-b' }, { id: 'CVE-a' }] }] }), details);
-  assert.deepEqual(details, [{ ecosystem: 'npm', name: 'sample', version: '1.0.0', ids: ['CVE-a', 'GHSA-b'], sources: ['fixture'], runtime: true }]);
+  assert.doesNotMatch(result[0], /withdrawn/);
 });
 
 test('OSVの欠落・エラー・循環するページ・通信失敗を見逃さない', async () => {

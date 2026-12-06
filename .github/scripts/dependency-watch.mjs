@@ -6,8 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const NPM_DIRS = ['workers', 'magi-app', 'game/reverse-recaptcha', '.github/scripts'];
-// 本番の依存（dev でないもの）がサイトや APK に入る場所。security-watch の区分（動いているものか）に使う。
-export const RUNTIME_DIRS = ['magi-app', 'game/reverse-recaptcha'];
 const RELEASES = 'https://nodejs.org/dist/index.json';
 const SCHEDULE = 'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json';
 const OSV = 'https://api.osv.dev/v1/';
@@ -47,12 +45,11 @@ export function nodeFindings(current, releases, schedule, today = new Date().toI
 
 export function inventory(root = ROOT) {
   const entries = new Map();
-  const add = (ecosystem, name, version, source, runtime = false) => {
+  const add = (ecosystem, name, version, source) => {
     if (!name || typeof version !== 'string' || !version) throw new Error(`版を特定できません: ${source}`);
     const key = JSON.stringify([ecosystem, name, version]);
-    if (!entries.has(key)) entries.set(key, { ecosystem, name, version, sources: [], runtime: false });
+    if (!entries.has(key)) entries.set(key, { ecosystem, name, version, sources: [] });
     if (!entries.get(key).sources.includes(source)) entries.get(key).sources.push(source);
-    if (runtime) entries.get(key).runtime = true;
   };
   for (const dir of NPM_DIRS) {
     const lock = readJSON(path.join(root, dir, 'package-lock.json'));
@@ -60,8 +57,7 @@ export function inventory(root = ROOT) {
     for (const [location, pkg] of Object.entries(lock.packages)) {
       if (!location) continue; // アプリ自身は照合しない。
       if (pkg.link) throw new Error(`リンク依存の監視を追加してください: ${dir}/${location}`);
-      const runtime = RUNTIME_DIRS.includes(dir) && !pkg.dev && !pkg.devOptional;
-      add('npm', pkg.name || location.split('node_modules/').at(-1), pkg.version, `${dir}/package-lock.json`, runtime);
+      add('npm', pkg.name || location.split('node_modules/').at(-1), pkg.version, `${dir}/package-lock.json`);
     }
   }
   const vendorFile = 'assets/vendor/SOURCES.json';
@@ -72,11 +68,11 @@ export function inventory(root = ROOT) {
     if (vendor.files[location]?.kind === 'unicode-data') continue;
     const match = location.match(/^((?:@[^/]+\/)?[^/@]+)@([^/]+)\//);
     if (!match) throw new Error(`同梱ライブラリの版を特定できません: ${location}`);
-    add('npm', match[1], match[2], vendorFile, true);
+    add('npm', match[1], match[2], vendorFile);
   }
   const readabilityFile = 'magi-app/www/vendor/SOURCES.json';
   const readability = readJSON(path.join(root, readabilityFile));
-  add('npm', readability.name, readability.version, readabilityFile, true);
+  add('npm', readability.name, readability.version, readabilityFile);
   const requirementsFile = '.github/scripts/search-reading-requirements.txt';
   const requirements = fs.readFileSync(path.join(root, requirementsFile), 'utf8');
   let count = 0;
@@ -108,8 +104,7 @@ function validateResult(result) {
   return result.vulns || [];
 }
 
-// details を渡すと、見つかったものを構造のまま足す（security-watch が読む）。
-export async function vulnerabilityFindings(packages, request = requestJSON, details = []) {
+export async function vulnerabilityFindings(packages, request = requestJSON) {
   const findings = [];
   // バッチ応答の続きも読む。途中の通信失敗を「問題なし」と扱わない。
   for (let offset = 0; offset < packages.length; offset += 100) {
@@ -129,7 +124,6 @@ export async function vulnerabilityFindings(packages, request = requestJSON, det
       }
       if (ids.size) {
         const pkg = batch[i];
-        details.push({ ecosystem: pkg.ecosystem, name: pkg.name, version: pkg.version, ids: [...ids].sort(), sources: pkg.sources, runtime: pkg.runtime === true });
         const links = [...ids].sort().map(id => `[${id}](https://osv.dev/vulnerability/${id})`).join(', ');
         findings.push(`${pkg.ecosystem}: ${pkg.name}@${pkg.version} — ${links}（${pkg.sources.join(', ')}）`);
       }
@@ -139,25 +133,23 @@ export async function vulnerabilityFindings(packages, request = requestJSON, det
 }
 
 export async function scan({ root = ROOT, request = requestJSON } = {}) {
-  // vulnerabilities・node は security-watch 向けの構造化した結果（Issue の本文には使わない）。
-  const report = { findings: [], errors: [], checked: [], vulnerabilities: [], node: [] };
+  const report = { findings: [], errors: [], checked: [] };
   try {
     const current = fs.readFileSync(path.join(root, '.node-version'), 'utf8').trim();
     const [releases, schedule] = await Promise.all([request(RELEASES), request(SCHEDULE)]);
-    report.node.push(...nodeFindings(current, releases, schedule));
+    report.findings.push(...nodeFindings(current, releases, schedule));
     for (const dir of NPM_DIRS) {
       for (const file of ['package.json', 'package-lock.json']) {
         const pkg = readJSON(path.join(root, dir, file));
         const engines = file === 'package.json' ? pkg.engines : pkg.packages?.['']?.engines;
-        if (engines?.node !== `>=${current}`) report.node.push(`${dir}/${file}: engines.node を .node-version（>=${current}）とそろえてください。`);
+        if (engines?.node !== `>=${current}`) report.findings.push(`${dir}/${file}: engines.node を .node-version（>=${current}）とそろえてください。`);
       }
     }
-    report.findings.push(...report.node);
     report.checked.push('Node.js: 公式リリース・サポート期限・engines の整合性');
   } catch (error) { report.errors.push(`Node.js: ${error.message}`); }
   try {
     const packages = inventory(root);
-    report.findings.push(...await vulnerabilityFindings(packages, request, report.vulnerabilities));
+    report.findings.push(...await vulnerabilityFindings(packages, request));
     report.checked.push(`OSV: npmの間接依存・同梱ライブラリ・固定Python依存、計${packages.length}組`);
   } catch (error) { report.errors.push(`脆弱性照合: ${error.message}`); }
   report.findings.sort();

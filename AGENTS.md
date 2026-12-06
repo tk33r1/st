@@ -50,7 +50,6 @@
 | `workers/` | Cloudflare Workers（下表）。`workers/package.json` は全 Worker 共通の wrangler |
 | `config/` | AI モデル設定の正本 `ai-models.json`（後述「AIモデル設定」） |
 | `magi-app/` | MAGI モバイルアプリ。`www/` が出荷物。画面の版の表示（`www/app.js` の `APP_VERSION` とトップページの `AGENT_SCREEN_VERSION`）・`package.json` の version・Android の versionName は常に同じ値にする（`magi-app/README.md`「Release」） |
-| `security-watch/` | 脆弱性・更新の見張り。Umbrel の Portainer で動かすコンテナ（npm の依存なし、試験は `npm test`）。画面は `vuln.tk.st`（Cloudflare Access）。サイトには出さない。入れているアプリの一覧などは画面の設定（Umbrel のボリューム）にだけ持ち、リポジトリに書かない。[設計書](security-watch/設計書.md)・[README](security-watch/README.md) |
 | `build.sh` | Cloudflare Pages のビルド（後述「公開範囲」「デプロイ」） |
 
 ### ファイルの置き場所
@@ -80,7 +79,7 @@
 - **GitHub**: Git が管理しているファイルはすべて公開される（`.gitignore` に当たるものだけが出ない）。
 - **tk.st**: `build.sh` が Git の管理下のファイルのうち、`private()` に当たらないものすべてを `_site/` に写して出す
   （ページを足すたびに書き足す必要はない）。出さないのはドットファイル（`.github/`・`.claude/` など。`.well-known/` は出す）、
-  `AGENTS.md`・`build.sh`、`workers/`・`config/`・`security-watch/`、`magi-app/` の `www/` 以外、reverse-recaptcha のソース、
+  `AGENTS.md`・`build.sh`、`workers/`・`config/`、`magi-app/` の `www/` 以外、reverse-recaptcha のソース、
   `*.md`（`assets/vendor/` のライセンス文は出す）。それ以外はどこに置いても公開される。
 
 公開した URL は外部から直リンクされうるので、動かしたら必ず `_redirects` に 301 を足す
@@ -198,7 +197,9 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     `config/ai-models.json` の形式とモデルIDの直書きがないことを検査し、OpenAI / DeepSeek の
     `/models` APIから更新候補を検知する。スモークテストは毎週回し、候補が通ればレビュー用PRへ出し、
     失敗したらIssueで通知する。自動マージ・自動デプロイはしない。運用詳細は `.github/AI_MODELS.md`。
-  - `dependency-watch.yml`（毎日09:17 JST＋手動）: Node.jsの公式更新・サポート期限、npmのlockfileと同梱ライブラリ・固定Python依存の既知の脆弱性を点検し、変化があったときだけIssueを更新する。通信・解析エラーも通知し、検査失敗にする。`.github/dependabot.yml`はnpm・GitHub Actions・pip・Android Gradleの更新PRを毎週月曜に作る。自動適用はしない。範囲・GitHub設定・更新手順は`.github/DEPENDENCIES.md`。
+  - `dependency-watch.yml`（毎日09:17 JST＋手動）: Node.jsの公式更新・サポート期限、npmのlockfileと同梱ライブラリ・固定Python依存の既知の脆弱性を点検し、変化があったときだけIssueを更新する。通信・解析エラーも通知し、検査失敗にする。`.github/dependabot.yml`はnpm・GitHub Actions・pip・Android Gradleの更新PRを毎週月曜に作り、脆弱性の修正PRは随時作る。範囲・GitHub設定・更新手順は`.github/DEPENDENCIES.md`。
+  - `dependency-automerge.yml`（毎時＋手動）: Dependabot の PR のうち、開発用の npm 依存（lockfile で変わった項目がすべて `dev: true`）の patch / minor で、PR の検査（MAGI Chat Gate と `dependency-update-check.yml`）がすべて成功したものだけを squash でマージし、Gate を起動する（2026-11-05 本人承認）。1回に1件。対象外の PR には理由を1回だけコメントする。サイト・APK に入る依存、メジャー、Actions・Android・pip・同梱ライブラリは人が判断する。条件は `dependency-automerge.mjs` の冒頭。
+  - `dependency-update-check.yml`（npm の依存を変える PR）: reverse-recaptcha のビルド、全 Worker の `wrangler deploy --dry-run`、magi-app・`.github/scripts` の `npm ci` を流す。
   - **bot のコミットの決まり**:
     - main に push する workflow は、どれも `.github/scripts/push-with-retry.sh` で push する（取り込んでから push し、
       弾かれたら取り込みからやり直す）。workflow をまたぐ `concurrency.group` の共有はしない（待機中の実行が

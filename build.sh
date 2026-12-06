@@ -26,7 +26,6 @@ private() {
     .*|*/.*) return 0 ;;                    # ドットファイル（.github/・.claude/・.gitignore など）
     build.sh|AGENTS.md) return 0 ;;
     workers/*|config/*) return 0 ;;         # Worker のコードと設定（config はデプロイ時に Worker が取り込む）
-    security-watch/*) return 0 ;;           # 脆弱性・更新の見張り（Umbrel で動かす。サイトには出さない）
     magi-app/www/*) return 1 ;;             # MAGI の PWA（出荷物）は公開する
     magi-app/*) return 0 ;;                 # Capacitor の設定・アイコンの元絵・README
     game/reverse-recaptcha/*) return 0 ;;   # ソース。下でビルドした結果を置く
