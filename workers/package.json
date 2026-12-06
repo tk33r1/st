@@ -5,7 +5,7 @@
   "type": "module",
   "description": "全 Worker 共通の wrangler。cd workers && npm ci のあと npx wrangler deploy --config <name>/wrangler.toml",
   "devDependencies": {
-    "wrangler": "^4.156.0"
+    "wrangler": "^4.169.1"
   },
   "engines": {
     "node": ">=24.23.0"
