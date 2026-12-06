@@ -14,7 +14,7 @@
     "open:android": "npx cap open android"
   },
   "devDependencies": {
-    "@capacitor/assets": "^3.0.5",
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "8.5.3",
     "@mozilla/readability": "0.6.0"
   },
@@ -28,6 +28,10 @@
     "@capacitor/share": "8.0.3"
   },
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.23.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "uuid": "^11.1.1"
   }
 }
