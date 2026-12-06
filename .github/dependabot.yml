@@ -19,6 +19,11 @@ updates:
       security:
         applies-to: security-updates
         patterns: ['*']
+    ignore:
+      # 逆reCaptchaの Tailwind 4 は Safari 16.4・Chrome 111 以上が要り、維持している対応ブラウザ
+      # （vite.config.js の build.target）を狭める。2026-12-06 に3系の維持を決めた。
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: update
 
@@ -54,5 +59,12 @@ updates:
       time: '10:10'
       timezone: Asia/Tokyo
     open-pull-requests-limit: 3
+    ignore:
+      # AGP 8.x は Gradle 9.6 以降で動かない（Gradle 9.6 で内部APIが消えた）。AGP 9 へ移すまで 9.5 系に留める。
+      - dependency-name: gradle-wrapper
+        versions: ['>=9.6']
+      # OkHttp 5.5 以降は compileSdk 37 を要求し、AGP 8.13・Capacitor 8 の上限（36）を超える。AGP 9 へ移すまで 5.4 系に留める。
+      - dependency-name: com.squareup.okhttp3:*
+        versions: ['>=5.5']
     commit-message:
       prefix: update
