@@ -63,7 +63,7 @@ test('通知の登録は主要な配送先と正しい鍵だけ受ける', () =>
   ua.generateKeys();
   const keys = { p256dh: ua.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') };
   assert.ok(validateSubscription({ endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys }));
-  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://192.168.68.53/x']) {
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://192.168.0.10/x']) {
     assert.throws(() => validateSubscription({ endpoint, keys }), /配送先|endpoint/);
   }
   assert.throws(() => validateSubscription({ endpoint: 'https://fcm.googleapis.com/x', keys: { ...keys, auth: 'AA' } }), /鍵/);
