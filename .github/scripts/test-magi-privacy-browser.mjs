@@ -269,12 +269,16 @@ try {
     await page.locator('#btn-temporary-agent').click();
     await page.waitForFunction(() => document.querySelector('#btn-temporary-agent').getAttribute('aria-pressed') === 'true');
     const other = await context.newPage(); await other.goto('https://tk.st/magi-app/www/');
-    await other.evaluate(() => localStorage.setItem('magi_saved_sessions', '[]'));
+    // 保存した会話は IndexedDB（web-history.js）にあるので、別タブも同じ保存先で消す。
+    await other.waitForFunction(() => window.webHistory && webHistory.loaded);
+    await other.evaluate(async () => { webHistory.setSessions([]); await webHistory.flush(); });
     await page.waitForTimeout(50); await page.locator('#btn-temporary-agent').click();
     await page.waitForFunction(() => document.querySelector('#btn-temporary-agent').getAttribute('aria-pressed') === 'false');
     assert.equal(await page.locator('#agent-log').innerText().then(t => t.includes('NORMAL-A')), false);
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_current_history')), null);
     await other.close();
+    // 消した会話は古い保存先からの書き戻し（各ページの初期化）では復活しないので、以降の検査のために新しい保存先へ通常Aを戻す。
+    await page.evaluate(async () => { webHistory.setSessions([{ id: 'session_A', title: 'NORMAL-TITLE', timestamp: 1, history: [{ role: 'user', content: 'NORMAL-A' }, { role: 'assistant', content: 'NORMAL-REPLY', mode: 'fact' }] }]); await webHistory.flush(); });
     // 不一致のsessionは回答本文を表示しない。
     await page.locator('#btn-temporary-agent').click(); badSession = true;
     await page.locator('#agent-input').fill('REJECT-MISMATCH'); await page.locator('#agent-send').click();

@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.3",
+      "date": "2026-12-06",
+      "changes": {
+        "ja": [
+          "Webで保存した会話を、ブラウザの大きな保存場所（IndexedDB）へ移しました。これまでの保存も消さずに残します。",
+          "設定の「データ」から、書き出したファイルを読み込めるようにしました。会話と設定が戻り、Androidのアプリとも同じファイルでやり取りできます。",
+          "Webでは、ブラウザに会話を消されにくくする許可を求め、その状態を設定に表示するようにしました。"
+        ],
+        "en": [
+          "On the web, saved chats now move to the browser's larger storage (IndexedDB). Your existing saved chats are kept as they are.",
+          "You can now import an exported file from Data in Settings. It brings back your chats and settings, and the same file works with the Android app.",
+          "On the web, MAGI now asks the browser to protect saved chats from being cleared, and shows the result in Settings."
+        ]
+      }
+    },
+    {
       "version": "7.26",
       "date": "2026-12-06",
       "changes": {

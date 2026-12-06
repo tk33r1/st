@@ -1766,6 +1766,9 @@ test('回答のMarkdown表示と共有画像は、トップページとアプリ
   assert.ok(!menu[0].includes('テキストを選択')&&!menu[0].includes('プロンプトを共有'));
   const image=between(home,'// MAGI_SHARE_IMAGE_BEGIN','// MAGI_SHARE_IMAGE_END').replaceAll('\r\n','\n');
   assert.equal(image.slice(image.indexOf('\n')+1).trimEnd(),read('magi-app/www/share-image.js').replaceAll('\r\n','\n').trimEnd());
+  // 保存した会話の保存窓口も、トップページへ写した区画と web-history.js が同じ中身
+  const webHistory=between(home,'// MAGI_WEB_HISTORY_BEGIN','// MAGI_WEB_HISTORY_END').replaceAll('\r\n','\n');
+  assert.equal(webHistory.slice(webHistory.indexOf('\n')+1).trimEnd(),read('magi-app/www/web-history.js').replaceAll('\r\n','\n').trimEnd());
   // 描画は DOM で組み立て、innerHTML へ本文を入れない。平文（共有画像・通知）は記号を外し、表は「｜」で区切る
   assert.ok(!/innerHTML/.test(rich[0]));
   const ctx=vm.createContext({});vm.runInContext(rich[1],ctx);

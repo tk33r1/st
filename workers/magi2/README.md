@@ -20,7 +20,7 @@ Jevを使う環境には `MAGI_TYPESAFE_API_KEY` をWrangler secretで設定す�
 | 悪意判定・事実確認・聞き返し | [対話改修設計書](archive/magi2対話改修設計書.md) | [対話改修検証計画](archive/magi2対話改修検証計画.md) |
 | 読み上げ・WebSocket | [読み上げ設計書](archive/magi2読み上げ設計書.md) | [読み上げ検証計画](archive/magi2読み上げ検証計画.md) |
 | 一時チャット・パーソナライズ | [設計書](archive/magi2一時チャット・パーソナライズ設計書.md) | [検証計画](archive/magi2一時チャット・パーソナライズ検証計画.md) |
-| ログイン（Auth0・SSOなし、設計案・未実装） | [ログイン設計書](magi2ログイン設計書.md) | [ログイン検証計画](magi2ログイン検証計画.md) |
+| ログイン（Auth0・SSOなし、2026-12-06中止。L0.5だけ実装） | [ログイン設計書](archive/magi2ログイン設計書.md) | [ログイン検証計画](archive/magi2ログイン検証計画.md) |
 
 Android固有の設計と公開評価は [`magi-app/`](../../magi-app/README.md)、404ページの設計は対象HTMLと同じルートの [`assets/archive/404-redesign.md`](../../assets/archive/404-redesign.md)・[`assets/archive/404-ai-search-design.md`](../../assets/archive/404-ai-search-design.md) に置く。
 

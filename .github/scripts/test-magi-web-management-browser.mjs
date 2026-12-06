@@ -26,7 +26,7 @@ try{
    const set=Storage.prototype.setItem,remove=Storage.prototype.removeItem,get=Storage.prototype.getItem;
    Storage.prototype.setItem=function(key,value){managementWrites.push(key);if(window.failPreference&&['magi_location_enabled','magi_mode_enabled'].includes(key))throw new Error('synthetic_write');return set.call(this,key,value);};
    Storage.prototype.removeItem=function(key){if(window.failClear&&key==='magi_current_title'){window.failClear=false;throw new Error('synthetic_delete');}return remove.call(this,key);};
-   Storage.prototype.getItem=function(key){if(window.failHistoryRead&&key==='magi_saved_sessions')throw new Error('synthetic_read');return get.call(this,key);};
+   Storage.prototype.getItem=function(key){if(window.failHistoryRead&&(key==='magi_saved_sessions'||key==='magi_current_history'))throw new Error('synthetic_read');return get.call(this,key);};
   });
   const requests=[],errors=[];
   await context.route('**/*',async route=>{
