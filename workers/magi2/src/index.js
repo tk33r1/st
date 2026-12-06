@@ -10,7 +10,7 @@ import { qaBudgetEnv } from '../qa-budget.js';
 // 取得できないときの最後の拠り所で、デプロイし直すたびにその時点の最新に入れ替わる
 import bundledContext from '../../../data/magi-context.json';
 import { getVersionHistory } from '../versions.js';
-import { displayVersions } from '../version-history.js';
+import { displayVersions, versionStyle } from '../version-history.js';
 
 import { speechLanguage, speechParts, speechSign, speechVerify } from '../speech.js';
 import { chatPrivacy, privacyFeatures, personalizationNote } from '../privacy.js';
@@ -99,7 +99,8 @@ function bugReportImages(images) {
     return { filename: `bug-report-${index + 1}.${extension}`, content: image.content };
   });
 }
-async function handleBugReport(request, env, { requestId, cors }) {
+// ログには段階と HTTP 状態・例外の種類だけを出す（報告の本文・画像・宛先は出さない）。窓口の故障を wrangler tail で見つけるため
+async function handleBugReport(request, env, { requestId, cors, log = () => {} }) {
   cors = { ...cors, 'Cache-Control': 'no-store' };
   let body;
   let attachments;
@@ -116,6 +117,7 @@ async function handleBugReport(request, env, { requestId, cors }) {
     return httpError(400, { stage: 'bad_request', code: 'invalid_report', message: '問題の内容を2000文字以内で入力してください', retryable: false }, requestId, cors);
   }
   if (!env.DB || !env.RESEND_API_KEY || !env.ALERT_FROM) {
+    log('bug_report', 'unavailable');
     return httpError(503, { stage: 'internal', code: 'report_unavailable', message: '現在報告を送信できません。時間を置いてお試しください', retryable: true }, requestId, cors);
   }
   try {
@@ -132,9 +134,15 @@ async function handleBugReport(request, env, { requestId, cors }) {
       body: JSON.stringify({ from: env.ALERT_FROM, to: ['magi@tk.st'], subject: '[MAGI] バグ報告',
         text: `MAGIのバグ報告\n\n${body.message.trim()}`, ...(attachments.length ? { attachments } : {}) }),
     });
-    if (!response.ok) throw new Error('mail_failed');
+    // 本文は使わないので取り消す（接続を残さない）
+    await response.body?.cancel().catch(() => {});
+    if (!response.ok) {
+      log('bug_report', 'failed', 'HTTP ' + response.status);
+      return httpError(503, { stage: 'internal', code: 'report_failed', message: '送信できませんでした。時間を置いて再試行してください', retryable: true }, requestId, cors);
+    }
     return jsonResponse({ ok: true, images: attachments.length }, cors);
-  } catch (_) {
+  } catch (error) {
+    log('bug_report', 'failed', error && error.name || 'Error');
     return httpError(503, { stage: 'internal', code: 'report_failed', message: '送信できませんでした。時間を置いて再試行してください', retryable: true }, requestId, cors);
   }
 }
@@ -1018,6 +1026,13 @@ async function cleanupConversationTurns(env, now) {
   const cutoff = new Date(now - (CONVERSATION_STORE.retention_days - 1) * 864e5).toISOString();
   await env.DB.prepare('DELETE FROM conversations WHERE created_at <= ?1').bind(cutoff).run();
 }
+// rate_limit の古い行を消す（生の IP を日ごとに残し続けない）。day は 'YYYY-MM-DD' か分単位の 'YYYY-MM-DDTHH:MM' で、
+// 日付の文字列で比べれば両方に効く。本番確認の予算ガード（qa:）は残す（DEFAULTS.rate_limit_retention_days）
+async function cleanupRateLimits(env, now) {
+  if (!env.DB) return;
+  const cutoff = new Date(now - DEFAULTS.rate_limit_retention_days * 864e5).toISOString().slice(0, 10);
+  await env.DB.prepare("DELETE FROM rate_limit WHERE day < ?1 AND ip NOT LIKE 'qa:%'").bind(cutoff).run();
+}
 
 // プロンプトへの絵文字の照合（統合の印と、Webの回答の後の別の呼び出しで共通）。一覧の絵文字を U+FE0F の有無を問わずに受け付ける。
 // prefix なら先頭の1文字（書記素）だけを見て、肌の色を外して照合する（後ろの余計な文字は無視）。
@@ -1025,15 +1040,25 @@ async function cleanupConversationTurns(env, now) {
 const VS16 = String.fromCodePoint(0xFE0F);
 const SKIN_TONES = new RegExp(`[${String.fromCodePoint(0x1F3FB)}-${String.fromCodePoint(0x1F3FF)}]`, 'gu');
 const reactionGraphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-// 一覧の外の絵文字（open）：絵文字の部品だけでできた書記素1つで、絵文字の本体（国旗の文字を含む）を持つもの
+// 一覧の外の絵文字（open）：絵文字の部品だけでできた書記素1つで、絵文字の本体（国旗の文字・キーキャップの囲みを含む）を持つもの。
+// 画面の agentEmojiValid と同じく、キーキャップ（1️⃣ など。U+20E3）も受け付ける
 const OPEN_EMOJI_CHARS = /^[\p{Extended_Pictographic}\p{Emoji_Component}]+$/u;
-const OPEN_EMOJI_BASE = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+const OPEN_EMOJI_BASE = new RegExp(`[\\p{Extended_Pictographic}\\p{Regional_Indicator}${String.fromCodePoint(0x20E3)}]`, 'u');
+// 肌の色を外した形にする（統合人格の札は黄色の親でそろえる）。肌の色が2つ以上の組（🫱🏻‍🫲🏼 など）は、外すと標準に無い列になるのでそのまま残す。
+// 肌の色で絵文字の表示になっていた文字（✌🏻 → ✌ など）は、外すと文字の表示に戻るので U+FE0F を補う
+function withoutSkinTone(v) {
+  if ((v.match(SKIN_TONES) || []).length !== 1) return v;
+  const [first = '', ...rest] = [...v.replace(SKIN_TONES, '')];
+  return first + (/\p{Emoji_Presentation}/u.test(first) || rest[0] === VS16 ? '' : VS16) + rest.join('');
+}
 function pickReaction(value, prefix = false, open = false) {
   let v = String(value).trim();
-  if (prefix) v = ([...reactionGraphemes.segment(v)][0]?.segment || '').replace(SKIN_TONES, '');
-  const listed = PROMPT_REACTION.emojis.find(e => v === e || v === e.replaceAll(VS16, ''));
+  if (prefix) v = [...reactionGraphemes.segment(v)][0]?.segment || '';
+  // 一覧の絵文字は肌の色を持たないので、印の中・別の呼び出しのどちらでも肌の色を外して照合する
+  const bare = v.replace(SKIN_TONES, '');
+  const listed = PROMPT_REACTION.emojis.find(e => bare === e || bare === e.replaceAll(VS16, ''));
   if (listed || !open) return listed || null;
-  v = v.replace(SKIN_TONES, '');
+  v = withoutSkinTone(v);
   return v.length <= PROMPT_REACTION.open_max_chars && OPEN_EMOJI_CHARS.test(v) && OPEN_EMOJI_BASE.test(v)
     && [...reactionGraphemes.segment(v)].length === 1 ? v : null;
 }
@@ -2177,13 +2202,16 @@ const PRIVATE_LOG_WORDS = new Set([
   'limit', 'global', 'db_error', 'skipped (no DB binding)', 'mail failed', 'mail skipped (secret missing)',
   'stopped', 'cancelled', 'closed (ws)', 'stopped (ws)', 'no_request', 'too_large', 'duplicate_request', 'invalid_message',
   'unsigned', 'cache_hit', 'voice_missing', 'cache_failed',
+  // Web検索の1社目の失敗の理由（research.js の ResearchStreamError のコード）
+  'invalid_stream', 'stream_error', 'invalid_block', 'no_url_search_result', 'pause_turn', 'empty_answer', 'no_citations',
   'light', 'dark', ...Object.keys(PROVIDERS), ...Object.keys(PROVIDER_NAMES), ...PERSONAS.map(p => p.codename), SYNTHESIZER.codename,
   ...Object.keys(INTENT_CLASSIFY.profiles), ...[INTENT_CLASSIFY.questions, INTENT_CLASSIFY.fact_questions]
     .flatMap(questions => Object.entries(questions).flatMap(([name, q]) => [name, ...Object.keys(q.criteria || {})])),
   // 例外は種類だけ（文は伏せる）
   'Error', 'TypeError', 'SyntaxError', 'RangeError', 'AbortError', 'TimeoutError',
 ]);
-const PRIVATE_LOG_FORMS = /^(?:HTTP \d{3}|(?:after )?r\d{1,2}|http_\d{3}|(?:attempt|len|personas|cards|images)=\d+|finish_reason=(?:stop|length|content_filter|tool_calls|null|undefined)|\d{4}-\d{2}-\d{2})$/;
+// alert:… は sendAlert の鍵（会社名・状態・固定の名前だけでできる）
+const PRIVATE_LOG_FORMS = /^(?:alert:[a-z-]+(?::(?:\d{3}|[a-z-]+))?|HTTP \d{3}|(?:after )?r\d{1,2}|http_\d{3}|(?:attempt|len|personas|cards|images)=\d+|finish_reason=(?:stop|length|content_filter|tool_calls|null|undefined)|\d{4}-\d{2}-\d{2})$/;
 const privateLogValue = v => v == null || typeof v === 'number' || typeof v === 'boolean'
   || typeof v === 'string' && (PRIVATE_LOG_WORDS.has(v) || STAGE_LOG_WORDS.has(v) || PRIVATE_LOG_FORMS.test(v)) ? v : '[redacted]';
 const privateLog = log => (stage, ...args) => log(stage, ...args.map(privateLogValue));
@@ -2587,6 +2615,8 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     // 同時実行の上限（429）は1回だけ送り直す。有料のモデルへは切り替えない
     if (res.status === 429) {
       res.body?.cancel().catch(() => {});
+      // 既に止めていたら待たない（abort の通知は済んでいて、待つと上の期限まで抜けられない）
+      if (stop.signal.aborted) throw stop.signal.reason;
       await new Promise((resolve, reject) => {
         const t = setTimeout(resolve, SPEECH.retry_429_ms);
         stop.signal.addEventListener('abort', () => { clearTimeout(t); reject(stop.signal.reason); }, { once: true });
@@ -2612,8 +2642,9 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     return upstreamFailed(502, 'speech_http_' + res.status);
   }
 
-  // 上流の本文を溜めずに流し、最後までそろったときだけキャッシュに入れる（途中で切れたものは入れない）
-  const reader = res.body.getReader(), chunks = [];
+  // 上流の本文を溜めずに流し、最後までそろったときだけキャッシュに入れる（途中で切れたもの・上限を超えたものは入れない）
+  const reader = res.body.getReader();
+  let chunks = cache ? [] : null;
   // 期限・切断で止めたら、上流が本文を閉じなくても読み取りを打ち切る（止めた後の終わりを完了と取り違えない）
   const aborted = new Promise((_, reject) => {
     const onAbort = () => reject(new Error('speech_aborted'));
@@ -2625,7 +2656,7 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     if (finished) return;
     finished = true; cleanup();
     log('speech', complete ? 'ok' : 'incomplete', part, parts.length, bytes, Date.now() - started);
-    if (!complete || !cache) return;
+    if (!complete || !chunks) return;
     const audio = new Uint8Array(bytes); let at = 0;
     for (const c of chunks) { audio.set(c, at); at += c.byteLength; }
     ctx.waitUntil(cache.put(key, new Response(audio, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': `public, max-age=${SPEECH.cache_seconds}` } }))
@@ -2638,7 +2669,8 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
         if (done) { controller.close(); finish(true); return; }
         clearTimeout(firstTimer);
         bytes += value.byteLength;
-        if (cache) chunks.push(value);
+        if (chunks && bytes > SPEECH.cache_max_bytes) chunks = null;
+        else if (chunks) chunks.push(value);
         controller.enqueue(value);
       } catch (err) {
         reader.cancel().catch(() => {});
@@ -2669,6 +2701,10 @@ export default {
     ctx.waitUntil(cleanupConversationTurns(env, event.scheduledTime)
       .then(() => console.log('conversation_cleanup', 'ok'))
       .catch(err => console.error('conversation_cleanup', 'failed', err && err.message)));
+    // 会話の削除と独立させる（片方の失敗で、もう片方を止めない）
+    ctx.waitUntil(cleanupRateLimits(env, event.scheduledTime)
+      .then(() => console.log('rate_limit_cleanup', 'ok'))
+      .catch(err => console.error('rate_limit_cleanup', 'failed', err && err.message)));
   },
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
@@ -2697,11 +2733,12 @@ export default {
     if (request.method === 'GET' && url.pathname === '/magi2/versions') {
       try {
         const history = await getVersionHistory();
-        // 新画面は全履歴を取得する。旧画面・配布済みAPK向けの60件上限は維持する。
+        // 新画面（format=4）は全履歴を取得する。format=2・3の画面はX.Y.Zを検査で弾くので、その行を除く（全体を捨てさせない）。
+        // 形式指定の無い配布済みAPKにはX.Yだけを返す。旧画面・配布済みAPK向けの60件上限は維持する。
         const format = url.searchParams.get('format');
-        const rows = ['2', '3'].includes(format) ? history.versions
-          : history.versions.filter(row => row.version === 'earlier' || /^\d{1,2}\.\d$/.test(row.version));
-        const data = { versions: format === '3' ? rows : displayVersions(rows) };
+        const styles = format === '4' ? null : ['2', '3'].includes(format) ? ['earlier', 'major', 'legacy'] : ['earlier', 'major'];
+        const rows = styles ? history.versions.filter(row => styles.includes(versionStyle(row.version))) : history.versions;
+        const data = { versions: ['3', '4'].includes(format) ? rows : displayVersions(rows) };
         return jsonResponse(data, cors, 200, { 'Cache-Control': 'public, max-age=600', Vary: 'Origin' });
       } catch (err) {
         log('versions', 'unavailable', err && err.message);
@@ -2727,7 +2764,8 @@ export default {
         // 一時会話の読み上げは、読み上げと一時会話の両方が使えるときだけ
         features: { speech, ...privacy, temporary_speech: speech && privacy.temporary_speech },
       };
-      return jsonResponse(body, cors, 200, { 'Cache-Control': url.searchParams.get('capabilities') === '1' ? 'no-store' : 'public, max-age=600' });
+      // Access-Control-Allow-Origin を要求の Origin で替えるので、キャッシュも Origin ごとに分ける
+      return jsonResponse(body, cors, 200, { 'Cache-Control': url.searchParams.get('capabilities') === '1' ? 'no-store' : 'public, max-age=600', Vary: 'Origin' });
     }
     // --- 今日の利用回数（IP×UTC日、通常チャットの上限）。アプリのヘッダーの円グラフが読む。数えずに読むだけ。
     // 全利用者の合計の上限に達した日は、IPの回数が残っていても送れないので global_full で知らせる ---

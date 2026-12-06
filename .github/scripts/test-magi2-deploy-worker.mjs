@@ -25,7 +25,8 @@ test('キーを先に公開せず、版照合の直後に同じdeployで反映�
   await deployMagiWorker({target,expectedId:id,anthropicKey:key,readDeployment:async()=>{events.push('read');return {id};},run:args=>{
     events.push('deploy');secretFile=args.at(-1);
     assert.deepEqual(args,['deploy','--config','magi2/wrangler.toml','--message',target,'--secrets-file',secretFile]);
-    assert.equal(statSync(secretFile).mode&0o777,0o600);
+    // Windows のファイルは POSIX の権限ビットを持たない（Actions の Linux で検査する）
+    if(process.platform!=='win32')assert.equal(statSync(secretFile).mode&0o777,0o600);
     assert.deepEqual(JSON.parse(readFileSync(secretFile,'utf8')),{MAGI_ANTHROPIC_API_KEY:key});
     assert.ok(!args.some(value=>value.includes(key)));return {status:0};
   }});

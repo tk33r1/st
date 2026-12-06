@@ -372,7 +372,10 @@ publication. A bug fix does not justify a major version bump. An explicit versio
 specified by the owner takes precedence. Keep `APP_VERSION` in `www/app.js`,
 the top page display, Android `versionName`, and the first entry in
 `data/magi-versions.json` aligned. The npm version in `package.json` and
-`package-lock.json` is `X.Y.0` / `X.Y.Z` (`6.01` becomes `6.0.1`).
+`package-lock.json` is `X.Y.0` / `X.Y.Z` (`6.01` and `6.0.1` both become `6.0.1`).
+Ordering and `versionCode` use major × 100 + minor × 10 + Z for every form, so the
+display version is the source of truth (`.github/scripts/magi-version.mjs`).
+APKs up to 7.25 do not recognise `X.Y.Z` release tags in the in-app update check.
 
 Autonomous updates leave Android `versionCode` unchanged and do not create APKs,
 GitHub Releases, or tags. Starting with the next APK build, set `versionCode` to
@@ -386,11 +389,13 @@ the source regression test checks the aligned display versions independently of
 APK build timing. Release tags follow the owner's approved display version.
 
 Publish the Worker before the web changes. Updated screens request
-`/magi2/versions?format=3` for the complete recorded history, including `X.YZ`.
+`/magi2/versions?format=4` for the complete recorded history, including `X.Y.Z`
+and the legacy `X.YZ`. Cached `format=3` screens receive the full history without
+`X.Y.Z` entries.
 The body is limited to 512 KiB instead of truncating the list at 60 entries.
-Cached `format=2` screens still receive at most 60 entries, including `X.YZ`.
+Cached `format=2` screens still receive at most 60 entries, without `X.Y.Z`.
 Older APKs without a format receive at most 60 `X.Y` entries. `earlier` describes
-only the initial releases without separate records. Add an `X.YZ` history entry only after both Worker and
+only the initial releases without separate records. Add an `X.Y.Z` history entry only after both Worker and
 screens have been published. Bump `app.js?v=` and the `sw.js` cache for PWA
 updates; Android receives the changed shell with the next APK. Version format and
 reuse follow `AGENTS.md` ("MAGI の版番号") and the owner's explicit instructions.

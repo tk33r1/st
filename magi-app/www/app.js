@@ -4764,7 +4764,7 @@ var agentVersionsCache = null, agentVersionsAt = 0, agentVersionsPending = null;
 function validAgentVersions(data) {
   return data && Array.isArray(data.versions) && data.versions.length > 0
     && data.versions.every(function (row) { return row && typeof row.version === 'string'
-      && (/^\d{1,2}\.\d[1-9]?$/.test(row.version) || row.version === 'earlier')
+      && (/^\d{1,2}\.\d(?:[1-9]|\.[1-9])?$/.test(row.version) || row.version === 'earlier')
       && (row.version === 'earlier' ? row.date === null : typeof row.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.date))
       && row.changes && ['ja','en'].every(function (lang) { return Array.isArray(row.changes[lang])
         && row.changes[lang].length >= 2 && row.changes[lang].length <= 4
@@ -4774,7 +4774,8 @@ function loadAgentVersions() {
   if (agentVersionsCache && Date.now() - agentVersionsAt < 600000) return Promise.resolve(agentVersionsCache);
   if (agentVersionsPending) return agentVersionsPending;
   var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 6000);
-  agentVersionsPending = fetch(AGENT_API.replace(/\/chat$/, '/versions?format=3'), {signal:controller.signal})
+  // format=4はX.Y・X.Y.Z・旧表記X.YZの全履歴（format=3はX.Y.Zを除く。配布済みの画面向け）
+  agentVersionsPending = fetch(AGENT_API.replace(/\/chat$/, '/versions?format=4'), {signal:controller.signal})
     .then(async function (response) {
       if (!response.ok) throw new Error('versions_unavailable');
       // 全履歴は件数で切らず、Workerと同じ512KiBのバイト上限で検査する。
@@ -5424,11 +5425,12 @@ if ('serviceWorker' in navigator) {
 
 // APP_UPDATE_BEGIN
 // ネイティブだけが公開Releaseを確認する。自動は1日1回、「MAGIについて」の「バージョン情報」は押すたび。遅延・失敗は会話に影響させない。
+// タグの版は X.Y・X.Y.Z・旧表記 X.YZ（Zは1〜9）。比べる値は versionCode と同じ X×100＋Y×10＋Z（7.25 と 7.2.5 は同じ）。
 function releaseVersion(tag) {
-  var match = typeof tag === 'string' && /^v(\d{1,2})\.(\d)([1-9])?$/.exec(tag);
-  return match ? [Number(match[1]), match[2] + (match[3] || '')] : null;
+  var match = typeof tag === 'string' && /^v(\d{1,2})\.(\d)(?:([1-9])|\.([1-9]))?$/.exec(tag);
+  return !match ? null : match[4] ? [Number(match[1]), match[2], match[4]] : [Number(match[1]), match[2] + (match[3] || '')];
 }
-function releaseCode(parts) { return parts[0] * 100 + Number(parts[1].padEnd(2, '0')); }
+function releaseCode(parts) { return parts[0] * 100 + (parts.length === 3 ? Number(parts[1]) * 10 + Number(parts[2]) : Number(parts[1].padEnd(2, '0'))); }
 function newerRelease(parts, current) {
   var installed = typeof current === 'string' ? releaseVersion('v' + current) : null;
   return !!parts && !!installed && releaseCode(parts) > releaseCode(installed);

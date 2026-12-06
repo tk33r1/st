@@ -9,7 +9,7 @@ import { webcrypto, createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import vm from 'node:vm';
 import test from 'node:test';
-import { magiDisplayVersion } from './magi-version.mjs';
+import { magiAppVersion, magiPackageVersion, magiVersionCode } from './magi-version.mjs';
 import { verifyPublication } from './magi2-deploy-publication.mjs';
 import './test-magi-native-history.mjs';
 import './test-magi-native-input.mjs';
@@ -1443,7 +1443,8 @@ test('会話の期限切れ削除は利用の無い日と新規保存の停止�
   w.env.DB={prepare(sql){return {bind(cutoff){return {async run(){calls.push({sql,cutoff});}};}};}};
   w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil:p=>waits.push(p)});
   await Promise.all(waits);
-  assert.equal(calls.length,1);assert.match(calls[0].sql,/^DELETE FROM conversations/);
+  // 2本目は rate_limit の整理（下の別のテスト）
+  assert.equal(calls.length,2);assert.match(calls[0].sql,/^DELETE FROM conversations/);assert.match(calls[1].sql,/^DELETE FROM rate_limit/);
   assert.equal(Date.parse(calls[0].cutoff),now-364*864e5);
   assert.match(read('workers/magi2/wrangler.toml'),/\[triggers\]\s+crons = \["17 15 \* \* \*"\]/);
   const dir=mkdtempSync(join(tmpdir(),'magi2-expiry-')),file=join(dir,'db.sqlite');
@@ -1460,8 +1461,27 @@ test('会話の期限切れ削除は利用の無い日と新規保存の停止�
   w.ctx.console.error=(...a)=>errors.push(a);
   w.env.DB={prepare(){throw new Error('synthetic DB failure');}};
   w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil:p=>failed.push(p)});
-  await assert.doesNotReject(failed[0]);
-  assert.deepEqual(errors,[['conversation_cleanup','failed','synthetic DB failure']]);
+  await assert.doesNotReject(failed[0]); await assert.doesNotReject(failed[1]);
+  assert.deepEqual(errors,[['conversation_cleanup','failed','synthetic DB failure'],['rate_limit_cleanup','failed','synthetic DB failure']]);
+});
+
+test('rate_limitの整理: 7日より前の日次・分単位の行を消し、当日まで7日分と本番確認の予算ガード（qa:）は残す', async () => {
+  const w=worker(), waits=[], now=Date.parse('2026-12-06T15:17:00Z'), calls=[];
+  w.env.DB={prepare(sql){return {bind(cutoff){return {async run(){calls.push({sql,cutoff});}};}};}};
+  w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil:p=>waits.push(p)});
+  await Promise.all(waits);
+  const cleanup=calls.find(c=>/rate_limit/.test(c.sql));
+  assert.equal(cleanup.cutoff,'2026-11-29');
+  const dir=mkdtempSync(join(tmpdir(),'magi2-rate-')),file=join(dir,'db.sqlite');
+  try {
+    sqlite(file,read('workers/magi2/schema.sql'));
+    for(const [ip,day] of [['203.0.113.9','2026-11-28'],['react:203.0.113.9','2026-11-28T23:59'],['alert:openai:429','2026-11-01'],
+      ['203.0.113.9','2026-11-29'],['react:203.0.113.9','2026-11-29T00:00'],['global','2026-12-06'],['qa:plan-0000000001:case:openai','2026-11-01']])
+      sqlite(file,'INSERT INTO rate_limit (ip,day,count) VALUES (?,?,1)',[ip,day]);
+    sqlite(file,cleanup.sql.replace(/\?1/g,'?'),[cleanup.cutoff]);
+    const rows=sqlite(file,"SELECT group_concat(ip || '@' || day, ',') AS r FROM (SELECT ip, day FROM rate_limit ORDER BY day)",[]).row.r.split(',');
+    assert.deepEqual(rows,['qa:plan-0000000001:case:openai@2026-11-01','203.0.113.9@2026-11-29','react:203.0.113.9@2026-11-29T00:00','global@2026-12-06']);
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
 test('スクショ検知の登録は、ネイティブの addListener が Promise を返さなくても初期化を止めない', () => {
@@ -1531,6 +1551,12 @@ test('絵文字の印の切り取りは、差分の切れ目・長すぎる行�
   // 一覧に無い合成絵文字は、頭が同じ一覧の絵文字に化けさせない
   for (const v of ['❤️‍🩹', '😮‍💨', '👍‍x']) assert.equal(w.ctx.pickReaction(v, true), null, v);
   assert.equal(w.ctx.pickReaction('🔥 です', true), '🔥');
+  // 印の中の肌の色付きも、prefix と同じく一覧の絵文字として付ける
+  assert.deepEqual(run(['[REACTION:👍🏻]本文']), { got: ['👍'], out: '本文' });
+  assert.equal(w.ctx.pickReaction('💪🏾'), '💪');
+  // 受け付ける長さ（open_max_chars）の絵文字の印が、閉じ括弧の前に切れて本文へ素通しされない
+  const PR = vm.runInContext('PROMPT_REACTION', w.ctx);
+  assert.ok(PR.marker_max_chars > PR.marker.length + PR.open_max_chars + 1);
 });
 
 test('一覧の外の絵文字は、描ける画面（prompt_reaction_open）にだけ一覧の外から反応を選ばせ、絵文字1つだけを受け付ける', async () => {
@@ -1566,6 +1592,17 @@ test('一覧の外の絵文字は、描ける画面（prompt_reaction_open）に
   for (const [v, want] of [['🎃', '🎃'], ['🇨🇳', '🇨🇳'], ['👩🏽‍💻', '👩‍💻'], ['🎷 jazz', null], ['a', null], ['1', null], ['-', null], ['❤', '❤️']]) {
     assert.equal(w.ctx.pickReaction(v, false, true), want, v);
   }
+  // 肌の色を外すと文字の表示に戻る絵文字には U+FE0F を補い、肌の色が2つの組（握手）は外さない（標準に無い列を作らない）
+  const VS16 = String.fromCodePoint(0xFE0F), keycap = '1' + VS16 + String.fromCodePoint(0x20E3);
+  assert.equal(w.ctx.pickReaction('✌🏻', false, true), '✌' + VS16);
+  const ZWJ = String.fromCodePoint(0x200D), male = String.fromCodePoint(0x2642) + VS16, light = String.fromCodePoint(0x1F3FB), medium = String.fromCodePoint(0x1F3FC);
+  assert.equal(w.ctx.pickReaction(String.fromCodePoint(0x1F575) + light + ZWJ + male, false, true), String.fromCodePoint(0x1F575) + VS16 + ZWJ + male);
+  const shake = String.fromCodePoint(0x1FAF1) + light + ZWJ + String.fromCodePoint(0x1FAF2) + medium;
+  assert.equal(w.ctx.pickReaction(shake, false, true), shake);
+  // キーキャップは画面（agentEmojiValid）と同じく受け付ける。囲みの無い数字は受け付けない
+  assert.equal(w.ctx.pickReaction(keycap, false, true), keycap);
+  assert.equal(w.ctx.pickReaction('#' + VS16, false, true), null);
+  assert.deepEqual(run(['[REACTION:' + keycap + ']', '本文']), { got: [keycap], out: '本文' });
   // prefix（Webの回答の後の別の呼び出し）は先頭の1つだけを見る。開いていなければ一覧の外は付けない
   assert.equal(w.ctx.pickReaction('🎷 です', true, true), '🎷');
   assert.equal(w.ctx.pickReaction('🎷', true, false), null);
@@ -4893,8 +4930,11 @@ test('404 の③のリンクの検査はサイト内のパスだけを通す（�
 
 test('MAGI の版はトップ・アプリの定数・package・Androidで一致し、同梱画面も同じ定数を使う', () => {
   const page = read('index.html');
-  const home = [...page.matchAll(/const AGENT_SCREEN_VERSION = '(\d+\.\d+)';/g)].map(m => m[1]), app = mobile.match(/var APP_VERSION = '(\d+\.\d+)'/);
-  const pkg = magiDisplayVersion(JSON.parse(read('magi-app/package.json')).version);
+  const home = [...page.matchAll(/const AGENT_SCREEN_VERSION = '(\d+\.\d+(?:\.\d)?)';/g)].map(m => m[1]), app = mobile.match(/var APP_VERSION = '(\d+\.\d+(?:\.\d)?)'/);
+  // npm版は画面の版から決まる（X.YZ と X.Y.Z は同じnpm版なので、逆向きには決まらない）
+  const pkg = magiAppVersion(root);
+  assert.equal(JSON.parse(read('magi-app/package.json')).version, magiPackageVersion(pkg));
+  assert.equal(JSON.parse(read('magi-app/package-lock.json')).version, magiPackageVersion(pkg));
   assert.equal(home.length, 1); assert.ok(app);
   // トップのスプラッシュとアプリ情報は定数を表示し、版番号を直書きしない
   assert.ok(page.includes(">ver ' + AGENT_SCREEN_VERSION + '</button>'"));
@@ -4912,6 +4952,10 @@ test('modelsはAnthropicとテーマ別の統合、日英の文字段落・機�
   const w = worker();
   const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/models'), w.env, {waitUntil() {}});
   const data = await res.json();
+  // Access-Control-Allow-Origin を Origin で替えるので、共有キャッシュも Origin ごとに分ける
+  assert.equal(res.headers.get('Vary'), 'Origin'); assert.equal(res.headers.get('Cache-Control'), 'public, max-age=600');
+  const app = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/models', {headers:{Origin:'https://localhost'}}), w.env, {waitUntil() {}});
+  assert.equal(app.headers.get('Access-Control-Allow-Origin'), 'https://localhost'); assert.equal(app.headers.get('Vary'), 'Origin');
   for (const model of [...Object.values(data.personas), data.synthesizer]) assert.ok(model.provider_label);
   assert.equal(data.personas['BALTHASAR-2'].provider, 'anthropic');
   assert.equal(data.themes.light.provider,'openai'); assert.equal(data.themes.dark.provider,'anthropic');
@@ -4975,7 +5019,7 @@ const versionRequest = (w, origin = 'https://localhost') => w.ctx.worker.fetch(
 const versionHistoryFixture = (...versions) => ({versions:versions.map(version => ({version,
   date:version==='earlier'?null:'2026-10-23',changes:{ja:['表示を改善しました','操作を改善しました'],en:['Improved display','Improved controls']}}))});
 
-test('A6: 履歴の版は X.Y と X.YZ を受け付け、小数部を2桁にそろえて並べる', () => {
+test('A6: 履歴の版は X.Y・X.Y.Z・旧表記 X.YZ を受け付け、X×100＋Y×10＋Z の尺度で並べる', () => {
   const w = worker(), template = JSON.parse(read('data/magi-versions.json')).versions[0];
   const history = versions => ({versions:versions.map(version => ({...structuredClone(template), version}))});
   const screens = data => [home, mobile].map(source => {
@@ -4983,14 +5027,14 @@ test('A6: 履歴の版は X.Y と X.YZ を受け付け、小数部を2桁にそ�
     vm.runInContext(between(source, '// AGENT_VERSIONS_BEGIN', '// AGENT_VERSIONS_END'), ctx);
     return ctx.validAgentVersions(data);
   });
-  const ascending = ['5.9','5.91','5.99','6.0','6.01','6.09','6.1'];
+  const ascending = ['5.9','5.91','5.99','6.0','6.01','6.09','6.1','7.25','7.2.6','7.3','7.3.1','7.39','7.4'];
   assert.ok(w.ctx.cleanVersionHistory(history([...ascending].reverse())));
   for (const version of ascending) {
     const data = history([version]);
     assert.ok(w.ctx.cleanVersionHistory(data), version);
     assert.deepEqual(screens(data), [true, true], version);
   }
-  for (const version of ['5.90','5.100','5.910','6.00','5.9a']) {
+  for (const version of ['5.90','5.100','5.910','6.00','5.9a','5.9.0','5.9.10','5.10.0','7.2.5.1']) {
     const data = history([version]);
     assert.equal(w.ctx.cleanVersionHistory(data), null, version);
     assert.deepEqual(screens(data), [false, false], version);
@@ -4998,6 +5042,8 @@ test('A6: 履歴の版は X.Y と X.YZ を受け付け、小数部を2桁にそ�
   for (let i = 1; i < ascending.length; i++) {
     assert.equal(w.ctx.cleanVersionHistory(history([ascending[i-1],ascending[i]])), null);
   }
+  // 旧表記の 7.25 と 7.2.5 は同じ版（npm版も同じ）なので、両方を並べない
+  assert.equal(w.ctx.cleanVersionHistory(history(['7.2.5','7.25'])), null);
 });
 
 test('A6: format=2と3は自律の版を受け取り、旧APK向けの応答も維持する', async () => {
@@ -5010,9 +5056,10 @@ test('A6: format=2と3は自律の版を受け取り、旧APK向けの応答も�
   w.ctx.bundledVersions = structuredClone(bundled);
   const request = query => w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/versions'+query,
     {headers:{Origin:'https://tk.st'}}), w.env, {waitUntil(){}});
-  const [modern, legacy, full, unknown] = await Promise.all(['?format=2','','?format=3','?format=4'].map(request));
+  const [modern, legacy, full, all, unknown] = await Promise.all(['?format=2','','?format=3','?format=4','?format=5'].map(request));
   assert.deepEqual(await modern.json(), remote);
   assert.deepEqual(await full.json(), remote);
+  assert.deepEqual(await all.json(), remote);
   const oldData = await legacy.json();
   assert.deepEqual(oldData, bundled);
   assert.deepEqual(await unknown.json(), oldData);
@@ -5023,7 +5070,32 @@ test('A6: format=2と3は自律の版を受け取り、旧APK向けの応答も�
   assert.equal(ctx.validAgentVersions(remote), false);
 });
 
-test('A6: 両画面は全履歴のformat=3を送り、旧Workerの応答も受け取る', async () => {
+test('X.Y.Z: format=4だけが全履歴を返し、X.Y.Zを検査できない配布済みの画面には、その行を除いて返す', async () => {
+  const history = versionHistoryFixture('7.3.1','7.3','7.2.6','7.25','7.2','earlier');
+  const w = worker(completion(), async url => url.endsWith('/magi-versions.json') ? Response.json(history) : undefined);
+  w.ctx.bundledVersions = structuredClone(history);
+  const request = query => w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/versions'+query,
+    {headers:{Origin:'https://tk.st'}}), w.env, {waitUntil(){}});
+  const versions = async query => (await (await request(query)).json()).versions.map(row => row.version);
+  assert.deepEqual(await versions('?format=4'), ['7.3.1','7.3','7.2.6','7.25','7.2','earlier']);
+  for (const query of ['?format=3','?format=2']) assert.deepEqual(await versions(query), ['7.3','7.25','7.2','earlier'], query);
+  for (const query of ['','?format=5']) assert.deepEqual(await versions(query), ['7.3','7.2','earlier'], query);
+  // 今の配布済みの画面（format=3・X.YZまで）と、形式指定の無い旧APKの検査が、受け取った応答を捨てない
+  const deployed = /^\d{1,2}\.\d[1-9]?$/;
+  assert.ok((await (await request('?format=3')).json()).versions.every(row => row.version === 'earlier' || deployed.test(row.version)));
+  const ctx = vm.createContext({});
+  vm.runInContext(read('.github/scripts/fixtures/magi-versions-apk59.js'), ctx);
+  assert.equal(ctx.validAgentVersions(await (await request('')).json()), true);
+  // 新しい画面はX.Y.Zを含む全履歴を受け取る
+  for (const source of [home, mobile]) {
+    const screen = vm.createContext({});
+    vm.runInContext(between(source, '// AGENT_VERSIONS_BEGIN', '// AGENT_VERSIONS_END'), screen);
+    assert.equal(screen.validAgentVersions(await (await request('?format=4')).json()), true);
+  }
+  assert.equal(w.calls.length, 0);
+});
+
+test('A6: 両画面は全履歴のformat=4を送り、旧Workerの応答も受け取る', async () => {
   const data = versionHistoryFixture('6.0','5.9','earlier');
   for (const source of [home, mobile]) {
     let requested;
@@ -5031,7 +5103,7 @@ test('A6: 両画面は全履歴のformat=3を送り、旧Workerの応答も受�
       fetch:async url => {requested = url; return Response.json(data);}});
     vm.runInContext(between(source, '// AGENT_VERSIONS_BEGIN', '// AGENT_VERSIONS_END'), ctx);
     assert.deepEqual(JSON.parse(JSON.stringify(await ctx.loadAgentVersions())), data);
-    assert.equal(requested, 'https://example.test/magi2/versions?format=3');
+    assert.equal(requested, 'https://example.test/magi2/versions?format=4');
   }
 });
 
@@ -5042,23 +5114,35 @@ test('A6: APK の更新通知は自律の版と次の本人の版を区別する
   for (const [tag,current,expected] of [['v6.0','5.91',true],['v5.9','5.91',false],
     ['v6.1','6.01',true],['v6.0','6.01',false],['v6.1','6.09',true],['v6.0','6.0',false],
     ['v6.71','6.7',true],['v6.71','6.71',false],['v6.7','6.71',false],['v6.72','6.71',true],['v6.8','6.71',true],
-    ['v6.70','6.7',false],['v6.710','6.7',false]]) {
+    ['v6.70','6.7',false],['v6.710','6.7',false],
+    // マイナーの X.Y.Z。旧表記の X.YZ と同じ尺度（7.25 と 7.2.5 は同じ版）
+    ['v7.2.6','7.25',true],['v7.2.5','7.25',false],['v7.25','7.2.5',false],['v7.3','7.2.6',true],['v7.2.6','7.3',false],
+    ['v7.3.1','7.3',true],['v7.31','7.3.1',false],['v7.3.0','7.3',false],['v7.3.10','7.3',false],['v7.3.1.1','7.3',false]]) {
     assert.equal(ctx.newerRelease(ctx.releaseVersion(tag),current), expected, tag+' / '+current);
     assert.equal(nativePattern.test(tag.slice(1)), ctx.releaseVersion(tag) !== null, 'Android: ' + tag);
   }
+  // ネイティブへ渡す版はタグのまま（Releaseの v＋版 の URL を組み立てる）
+  for (const version of ['7.3','7.25','7.2.6']) assert.equal(ctx.releaseVersion('v' + version).join('.'), version);
 });
 
-test('A6: packageの版を表示へ写し、APK検査も同じ版と新しいversionCodeを使う', () => {
-  const cases = [['5.9.0','5.9',590],['5.9.1','5.91',591],['5.9.9','5.99',599],
-    ['6.0.0','6.0',600],['6.0.1','6.01',601],['6.0.9','6.09',609],['6.1.0','6.1',610],
-    ['7.2.1','7.21',721],['7.2.2','7.22',722],['7.2.3','7.23',723],['7.2.9','7.29',729],['7.4.0','7.4',740]];
-  for (const [pkg, display] of cases) assert.equal(magiDisplayVersion(pkg), display);
-  for (const pkg of ['5.9','5.9.10','5.10.0','6.0.0-beta']) assert.throws(() => magiDisplayVersion(pkg));
+test('A6: 画面の版からnpm版とversionCodeを決め、APK検査も同じ規則を使う', () => {
+  const cases = [['5.9','5.9.0',590],['5.91','5.9.1',591],['5.99','5.9.9',599],
+    ['6.0','6.0.0',600],['6.01','6.0.1',601],['6.09','6.0.9',609],['6.1','6.1.0',610],
+    ['7.21','7.2.1',721],['7.25','7.2.5',725],['7.29','7.2.9',729],['7.4','7.4.0',740],
+    // マイナーの X.Y.Z（2026-11-07 の規則）。旧表記の X.YZ と同じ尺度で並ぶ
+    ['7.2.6','7.2.6',726],['7.3.1','7.3.1',731],['10.0.9','10.0.9',1009]];
+  for (const [display, pkg, code] of cases) {
+    assert.equal(magiPackageVersion(display), pkg, display); assert.equal(magiVersionCode(display), code, display);
+  }
+  for (const display of ['5.90','5.100','6.00','5.9.0','5.9.10','5.10.0','5.10','7.2.5.1','6.0-beta','v6.0']) {
+    assert.throws(() => magiPackageVersion(display), display);
+  }
   // CLIの引数・Androidツールを動かさず、実際の検査スクリプトの変換関数を取り出して照合する。
   const script = "import ast,json,pathlib\ns=ast.parse(pathlib.Path('magi-app/scripts/verify-apk.py').read_text(encoding='utf-8'))\n"
     + "f=next(n for n in s.body if isinstance(n,ast.FunctionDef) and n.name=='release_version')\n"
     + "ns={}\nexec(compile(ast.Module(body=[f],type_ignores=[]),'verify-apk.py','exec'),ns)\n"
-    + "cases=json.loads(input())\nfor pkg,display,code in cases:\n assert ns['release_version'](pkg)==(display,code)\n";
+    + "cases=json.loads(input())\nfor display,pkg,code in cases:\n assert ns['release_version'](display)==(pkg,code)\n"
+    + "for display in ['5.90','5.9.0','5.9.10','6.00','7.2.5.1']:\n try:\n  ns['release_version'](display)\n except ValueError: continue\n raise AssertionError(display)\n";
   const result = spawnSync('python', ['-B','-c',script], {cwd:root,input:JSON.stringify(cases),encoding:'utf8'});
   assert.equal(result.status, 0, result.stderr);
 });
@@ -7398,10 +7482,19 @@ test('バグ報告: 2000文字を固定宛先へ送り、空欄・超過・未�
   for (let i = 0; i < 4; i++) assert.equal((await w.request('/magi2/bug-report', { message: '報告' })).status, 200);
   assert.equal((await w.request('/magi2/bug-report', { message: '報告' })).status, 429);
   assert.equal(mails.length, 5);
-  w.ctx.fetch = async () => new Response('', { status: 500 });
-  assert.equal((await w.request('/magi2/bug-report', { message: '報告' }, '192.0.2.2')).status, 503);
+  // 失敗はログに段階と状態だけを残す（報告の本文は出さない）。メールの応答本文は読まずに閉じる
+  const logs = []; w.ctx.console.log = (...a) => logs.push(a.slice(1));
+  let cancelled = 0;
+  w.ctx.fetch = async () => { const r = new Response('secret body', { status: 500 }); const cancel = r.body.cancel.bind(r.body); r.body.cancel = (...a) => { cancelled++; return cancel(...a); }; return r; };
+  assert.equal((await w.request('/magi2/bug-report', { message: '本文の秘密' }, '192.0.2.2')).status, 503);
+  assert.equal(cancelled, 1);
+  w.ctx.fetch = async () => { throw new TypeError('network down'); };
+  assert.equal((await w.request('/magi2/bug-report', { message: '報告' }, '192.0.2.4')).status, 503);
   delete w.env.RESEND_API_KEY;
   assert.equal((await w.request('/magi2/bug-report', { message: '報告' }, '192.0.2.3')).status, 503);
+  const reportLogs = logs.filter(a => a[0] === 'bug_report');
+  assert.deepEqual(reportLogs, [['bug_report','failed','HTTP 500'],['bug_report','failed','TypeError'],['bug_report','unavailable']]);
+  assert.ok(!JSON.stringify(logs).includes('本文の秘密'));
 });
 
 test('位置情報サービス: オフならIPの所在地を検索と照合へ渡さない', async () => {

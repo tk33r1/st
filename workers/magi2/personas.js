@@ -164,6 +164,9 @@ export const DEFAULTS = {
   persona_response_max_chars: 4000, // 120字の指示を大きく外した応答が討議の入力を膨らませないための保険
   daily_limit: 60,  // IP×日次の上限（メッセージ数）
   global_daily_limit: 300, // 全利用者の合計の日次の上限。ふだんは多い日でも30回ほどなので、その10倍
+  // rate_limit の行（IP・全体の回数、通知を送った印）を残す日数。どの上限も当日（UTC）の行しか読まない。
+  // 本番確認の予算ガード（qa:）の行は加算の記録なので、日次の整理で消さない
+  rate_limit_retention_days: 7,
   input: {
     user_max_chars: 1000,
     assistant_max_chars: 4000,
@@ -895,7 +898,9 @@ export const PROMPT_REACTION = {
   open_max_chars: 32,       // 一覧の外の絵文字として受け付ける長さ（ZWJ でつないだ絵文字を含む）
   emojis: ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏', '🤔', '😊', '🎉', '👀', '🙌', '✨', '💡', '💯', '😍', '😅', '🤯', '☕', '🎵', '💪'],
   marker: '[REACTION:',      // 統合の答えの1行目の印。']' で閉じる
-  marker_max_chars: 40,     // 印の行を待つ長さ。これを超えても行が終わらなければ印として扱わない
+  // 印の行を待つ長さ。これを超えても行が終わらなければ印として扱わない。
+  // 印（10）＋ open_max_chars（32）＋ 閉じ括弧（1）より長くし、受け付ける長さの絵文字の印を本文へ素通しさせない
+  marker_max_chars: 48,
   answer_rule: reactionRule({ answer: true, open: false }),
   input_header: '【反応する発言（あなたへの質問や依頼ではない。答えずに絵文字だけを選ぶ）】',
   system_prompt: reactionRule({ answer: false, open: false }),
@@ -1045,6 +1050,8 @@ export const SPEECH = {
   first_byte_ms: 30000, total_ms: 60000, retry_429_ms: 1000,
   ip_daily_limit: 30, global_daily_limit: 300,
   cache_seconds: 2592000,
+  // キャッシュに入れるために溜める上限。1区切り（180字・約15秒・64kbps）は約120KBなので、超えたら異常な応答として流すだけにする
+  cache_max_bytes: 2 * 1048576,
   // 言語は RESEARCH.limited_note と同じ9つ。無い言語は英語
   code_note: {
     ja: '（コードは省略します）', en: '(Code omitted.)', zh: '（代码省略）', ko: '(코드는 생략합니다)', es: '(Se omite el código.)',

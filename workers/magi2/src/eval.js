@@ -22,7 +22,8 @@ export default {
               if (provider === 'anthropic') {
                 const usage = data.type === 'message_start' ? data.message?.usage : data.type === 'message_delta' ? data.usage : null;
                 if (usage) record.usage = { ...record.usage, ...usage };
-              } else if (data.usage) record.usage = data.usage;
+              // Chat Completions は data.usage、Responses API（Web検索）は response.completed の data.response.usage
+              } else if (data.usage || data.response?.usage) record.usage = data.usage || data.response.usage;
             }
           } catch {}
         })());

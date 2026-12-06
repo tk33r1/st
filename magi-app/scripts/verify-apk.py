@@ -47,19 +47,21 @@ assert files
 def source_bytes(file):
     return (root / file).read_bytes() if args.working_tree else git('show', commit + ':' + file)
 
-def release_version(package_version):
-    # APKを作る時だけ採番する。Webの自律更新でversionCodeは変えない。
+def release_version(display):
+    # 画面の版（X.Y・X.Y.Z・旧表記のX.YZ。Zは1〜9）から、npm版とversionCode（X×100＋Y×10＋Z）を決める。
+    # X.YZとX.Y.Zはnpm版が同じなので、npm版からは画面の版を決めない（.github/scripts/magi-version.mjs と同じ規則）。
     import re
-    match = re.fullmatch(r'(\d{1,2})\.(\d)\.(\d)', package_version)
+    match = re.fullmatch(r'(\d{1,2})\.(\d)(?:([1-9])|\.([1-9]))?', display)
     if not match:
-        raise ValueError('invalid_magi_package_version')
-    major, minor, patch = match.groups()
-    display = major + '.' + minor + (patch if patch != '0' else '')
-    return display, int(major) * 100 + int(minor) * 10 + int(patch)
+        raise ValueError('invalid_magi_version')
+    major, minor = match.group(1), match.group(2)
+    patch = match.group(3) or match.group(4) or '0'
+    return major + '.' + minor + '.' + patch, int(major) * 100 + int(minor) * 10 + int(patch)
 
-version, version_code = release_version(json.loads(source_bytes('magi-app/package.json'))['version'])
 gradle = source_bytes('magi-app/android/app/build.gradle').decode('utf-8')
-assert re.search(r'versionName\s+"([^"]+)"', gradle).group(1) == version
+version = re.search(r'versionName\s+"([^"]+)"', gradle).group(1)
+package_version, version_code = release_version(version)
+assert json.loads(source_bytes('magi-app/package.json'))['version'] == package_version, 'package.jsonの版が画面の版と一致しない'
 assert int(re.search(r'versionCode\s+(\d+)', gradle).group(1)) == version_code, 'APK作成時のversionCodeが採番規則と一致しない'
 aapt = tools / ('aapt.exe' if os.name == 'nt' else 'aapt')
 metadata = run([str(aapt), 'dump', 'badging', str(Path(args.apk).resolve())]).decode('utf-8')

@@ -234,7 +234,7 @@ npx wrangler secret put ALERT_FROM     --config magi2/wrangler.toml   # 例: MAG
 全利用者の合計にも1日の上限（`DEFAULTS.global_daily_limit`、いまは300回）を掛けている。Origin は名乗れるので、
 IP を替えながら大量に呼ばれても費用に天井を作るため。超えた最初の1回で同じ仕組みのメールを送る（`alert:global`）。
 
-## 読み上げ（C1・準備中）
+## 読み上げ（C1・6.3 で有効化、2026-10-23）
 
 統合人格の回答を Fish Audio の無料版（`config/ai-models.json` の `fishaudio.tts`）と本人の声のモデルで読み上げる（[読み上げ設計書](magi2読み上げ設計書.md)、[実装前確認](読み上げ実装前確認.md)）。
 
@@ -245,7 +245,7 @@ IP を替えながら大量に呼ばれても費用に天井を作るため。�
   上流の 401・402・403 と残高・枠の不足を示す 429 は残高切れの通知（`alert:fishaudio:<状態>`）、声のモデルが無い 400（`Reference not found`）は `alert:fishaudio:voice`。429 は1秒後に1回だけ送り直す。有料のモデルへは切り替えない。
 - `/magi2/models` の `features.speech` が上の3つがそろったときだけ true になり、画面はこれを見て 🔊 を出す。
 - 値は `personas.js` の `SPEECH`。引数を変えたら `params_version` を上げる（キャッシュの鍵に入る）。
-- **有効にする手順**（C1b。本人の試聴と `PRIVACY` の段落の了承の後）:
+- **有効にする手順**（C1b。本人の試聴と `PRIVACY` の段落の了承の後。6.3 で実施済みで、止めた後に入れ直すときに使う）:
 
 ```sh
 cd workers

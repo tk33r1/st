@@ -1,13 +1,13 @@
 // 公開2の実画面検査。API/Releaseは固定応答で、端末の設定と保存禁止も再現する。
 import assert from 'node:assert/strict';
-import {magiDisplayVersion} from './magi-version.mjs';
+import {magiAppVersion} from './magi-version.mjs';
 import {nativeFilesystemFixture} from './magi-native-filesystem-fixture.mjs';
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {resolve, extname, sep} from 'node:path';
 import {chromium} from 'playwright';
 const root=resolve(process.argv[2]||'.'),out=resolve('workers/.wrangler/magi2-app47-eval');mkdirSync(out,{recursive:true});
-const appVersion=magiDisplayVersion(JSON.parse(readFileSync(resolve(root,'magi-app/package.json'),'utf8')).version);
+const appVersion=magiAppVersion(root);
 // 公開ReleaseはX.Y。自律のX.YZが入っても、次の本人の版を作る。
 const releaseBase=Number(appVersion.split('.')[0])*10+Number(appVersion.split('.')[1][0]);
 const releaseAfter=n=>Math.floor((releaseBase+n)/10)+'.'+((releaseBase+n)%10);

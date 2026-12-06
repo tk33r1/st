@@ -48,7 +48,8 @@ public class MagiUpdatePlugin extends Plugin {
     static final long LIMIT = 64L * 1024 * 1024;
     private static final String PRODUCTION = "st.tk.magi";
     private static final String RELEASES = "https://github.com/tk33r1/st/releases/download/";
-    private static final Pattern VERSION = Pattern.compile("\\d{1,2}\\.\\d[1-9]?");
+    // 画面の版: X.Y・X.Y.Z・旧表記の X.YZ（Zは1〜9）。Releaseのタグ（v＋版）を組み立てるのに使う
+    private static final Pattern VERSION = Pattern.compile("\\d{1,2}\\.\\d(?:[1-9]|\\.[1-9])?");
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean();

@@ -1,15 +1,18 @@
 // Workerと日次検査で共有する、I/Oなしの更新履歴の検査。
 // 公開データ（data/magi-versions.json）の件数は制限しない（古い版をまとめたり消したりしない）。
-// format=3は全履歴。旧画面・配布済みAPKへの応答だけdisplayVersionsで60件に制限する。
+// format=4は全履歴、format=3はX.Y.Zを除いた全履歴。旧画面・配布済みAPKへの応答だけdisplayVersionsで60件に制限する。
 // max_bytes は tk.st から読む本文の上限（1版あたり約0.7KB）。
 export const VERSION_HISTORY_LIMITS = Object.freeze({max_bytes: 524288, display_versions: 60, max_change_chars: 200});
 
-// X.Y と X.YZ（Z は1〜9）を同じ尺度で比較する。5.9=590、5.91=591、6.0=600。
+// X.Y、マイナーの X.Y.Z、既存の旧表記 X.YZ（Z は1〜9）を同じ尺度で比較する。5.9=590、5.91=591、6.0=600、7.2.6=726。
+// 7.25 と 7.2.5 は同じ値になる（npm版も同じ）ので、同じ履歴に並べると重複として弾く。
 export function versionOrder(version) {
-  if (typeof version !== 'string' || !/^\d{1,2}\.\d[1-9]?$/.test(version)) return null;
-  const [major, fraction] = version.split('.');
-  return Number(major) * 100 + Number(fraction.padEnd(2, '0'));
+  const match = typeof version === 'string' && /^(\d{1,2})\.(\d)(?:([1-9])|\.([1-9]))?$/.exec(version);
+  return match ? Number(match[1]) * 100 + Number(match[2]) * 10 + Number(match[3] || match[4] || 0) : null;
 }
+// 版の表記の種類。旧画面・配布済みAPKは、自分が検査できる表記の行だけを受け取る。
+export const versionStyle = version => version === 'earlier' ? 'earlier'
+  : /^\d{1,2}\.\d$/.test(version) ? 'major' : /^\d{1,2}\.\d\.\d$/.test(version) ? 'dotted' : 'legacy';
 
 // 公開データを丸ごと検査する。一部だけを取り込んで履歴を欠落させない。
 export function cleanVersionHistory(value) {

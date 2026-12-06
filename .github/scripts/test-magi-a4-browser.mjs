@@ -25,7 +25,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>(localStorage.setItem('st-analytics','off'),sessionStorage.setItem('magi_transport','sse')));
   await page.route('**/*',async route=>{const url=new URL(route.request().url());
    if(url.pathname==='/magi2/versions'){calls++;formats.push(url.searchParams.get('format'));const payload=structuredClone(data);if(mode==='xss')payload.versions[0].changes[lang][0]='<img src=x onerror=alert(1)> & <確認>';
-    if(mode==='micro')payload.versions=['6.1','6.09','6.01','6.0','5.99','5.91','5.9'].map(version=>({...structuredClone(data.versions[0]),version}));
+    if(mode==='micro')payload.versions=['7.3.1','7.3','7.2.6','7.25','6.1','6.09','6.01','6.0','5.99','5.91','5.9'].map(version=>({...structuredClone(data.versions[0]),version}));
     if(mode==='invalid')payload.versions[0].version='6.00';
     return route.fulfill(mode==='failure'?{status:503,body:''}:{json:payload,headers:{'Access-Control-Allow-Origin':origin}});}
    if(url.pathname==='/magi2/models')return route.fulfill({json:models});
@@ -72,11 +72,11 @@ try {
   await closePages(page);await page.locator('#btn-versions-agent').click();assert.equal(await page.locator('#agent-version-info-panel').count(),1);await page.locator('.agent-open-versions').click();assert.equal(calls,1);
   mode='xss';await open();await page.locator('#btn-versions-agent').click();assert.equal(await page.locator('#agent-version-info-panel').count(),1);await page.locator('.agent-open-versions').click();await list.locator('section').first().waitFor();assert.equal(await list.locator('img').count(),0);assert.ok((await list.textContent()).includes('<img src=x onerror=alert(1)>'));
   mode='micro';await open();await page.locator('#btn-versions-agent').click();assert.equal(await page.locator('#agent-version-info-panel').count(),1);await page.locator('.agent-open-versions').click();await list.locator('section').first().waitFor();
-  assert.deepEqual(await list.locator('h3').allTextContents(),['6.1','6.09','6.01','6.0','5.99','5.91','5.9'].map(v=>'ver '+v));
+  assert.deepEqual(await list.locator('h3').allTextContents(),['7.3.1','7.3','7.2.6','7.25','6.1','6.09','6.01','6.0','5.99','5.91','5.9'].map(v=>'ver '+v));
   mode='invalid';await open();await page.locator('#btn-versions-agent').click();assert.equal(await page.locator('#agent-version-info-panel').count(),1);await page.locator('.agent-open-versions').click();await list.locator('[role=status]').filter({hasText:/取得できませんでした|Could not load/}).waitFor();
   mode='failure';await open();await page.locator('#btn-versions-agent').click();assert.equal(await page.locator('#agent-version-info-panel').count(),1);await page.locator('.agent-open-versions').click();await list.locator('[role=status]').filter({hasText:/取得できませんでした|Could not load/}).waitFor();
   await closePages(page);await page.locator('#agent-input').fill('履歴取得の失敗後の確認');await page.locator('#agent-send').click();await page.locator('.agent-turn .agent-reply').filter({hasText:'回答しました。'}).waitFor();
-  assert.deepEqual(errors,[]);assert.ok(formats.length && formats.every(v=>v==='3'));results.push({label,pass:true,microVersions:true,completeHistory:true,format:3});console.log(label+' OK');await page.close();
+  assert.deepEqual(errors,[]);assert.ok(formats.length && formats.every(v=>v==='4'));results.push({label,pass:true,microVersions:true,completeHistory:true,format:4});console.log(label+' OK');await page.close();
  }
  writeFileSync(resolve(out,'results.json'),JSON.stringify(results,null,2));
 }finally{await browser.close();await new Promise(r=>server.close(r));}
