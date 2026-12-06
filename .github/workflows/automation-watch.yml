@@ -1,0 +1,44 @@
+name: Automation Watch
+
+# 見張りの見張り。定期実行の workflow の最新の結果を、固定の Issue「自動チェックの状態」に一覧で書く。
+# 失敗・停止が増えたり減ったりしたときだけコメントで知らせる。仕組みは .github/scripts/automation-watch.mjs。
+on:
+  schedule:
+    # 毎日 08:50 JST（日刊・夜間の処理の後）。
+    - cron: '50 23 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/scripts/automation-watch*'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automation-watch-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      # 定期実行の workflow を足したのに説明（DESCRIPTIONS）を書き忘れたら、ここで止まる。
+      - name: Test
+        run: node --test .github/scripts/automation-watch.test.mjs
+      - name: Update the status issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/automation-watch.mjs
