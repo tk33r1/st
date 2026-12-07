@@ -2535,10 +2535,12 @@ test('A2: 長い保存済みWeb回答の表示と引用を保ち、次の質問�
     ctx.cleanHistory=h=>h.map(ctx.magiCleanItem);
     vm.runInContext(between(src,'function prepareAgentMessages(','async function agentSend('),ctx);
     const history=[{role:'user',content:'項目を詳しく'},
-      {role:'assistant',mode:'fact',content:reply.text,sources:reply.sources},{role:'user',content:'続けて説明して'}];
+      {role:'assistant',mode:'fact',content:reply.text,sources:reply.sources,mid:'m1',reactions:{reply:{em:'👍',delete_token:'secret'}}},{role:'user',content:'続けて説明して'}];
     const saved=JSON.stringify(history),messages=ctx.prepareAgentMessages(history,history.at(-1).content);
     assert.equal(messages[1].content.length,4000);assert.equal(JSON.stringify(history),saved);
-    assert.deepEqual(JSON.parse(JSON.stringify(messages[1].sources)),JSON.parse(JSON.stringify(reply.sources)));
+    // 出典（アイコンの data URL を含む）・評価の削除用の鍵・mid は画面のためのもので、Worker へ送らない（保存した履歴には残る）
+    assert.deepEqual(Object.keys(messages[1]).sort(),['content','mode','role']);
+    assert.ok(!JSON.stringify(messages).includes('secret'));
     assert.ok(ctx.agentFactMarkdown(history[1].content,history[1].sources).includes(reply.text.slice(4000)));
     assert.match(await(await w.request('/magi2/chat',{...a2Body('続けて説明して'),messages})).text(),/event: done/);
     const pair={role:'assistant',mode:'fact',content:'x'.repeat(3999)+'😀tail'};
@@ -3179,7 +3181,8 @@ test('両画面の評価: 付け替えは前の評価を消せてから付け、
       const receipt = { em: '👍', id: 7, delete_token: 'a'.repeat(64) };
       const store = { integrated: receipt }, posts = [], errors = [], timers = new Map(), shown = [];
       let failed = true;
-      const bar = { dataset: { target: 'integrated' }, closest: () => ({ dataset: { mid: 'm1' } }) };
+      let streaming = false;
+      const bar = { dataset: { target: 'integrated' }, closest: () => ({ dataset: { mid: 'm1' }, matches: () => streaming }) };
       let registration = 0;
       const ctx = vm.createContext({ currentSessionId: 'session1', agentHistory: [{ role: 'assistant', mid: 'm1', reactions: store }], pendingReactions: {}, genMid: () => 'r' + ++registration,
         agentTemporary: () => false, REACT_API: 'mock', AbortController, reactionStoreFor: () => store, persistReactions() {}, tr: s => s,
@@ -3220,6 +3223,10 @@ test('両画面の評価: 付け替えは前の評価を消せてから付け、
       await ctx.rateReply(bar, 'bad');
       assert.equal(posts.length, count + 1); assert.equal(posts.at(-1).op, 'remove'); assert.equal(store.integrated, undefined);
       assert.deepEqual(shown, [null, '👎', null]);
+      // 生成中の回答は評価しない（途中の本文が送られる）
+      streaming = true;
+      await ctx.rateReply(bar, 'good');
+      assert.equal(posts.length, count + 1, '生成中は送らない'); assert.deepEqual(shown, [null, '👎', null]);
     }
   }
 });

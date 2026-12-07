@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.3.2",
+      "date": "2026-12-07",
+      "changes": {
+        "ja": [
+          "会話の保存を見直しました。ページを開いてすぐ送ったときや複数のタブで使ったときに、会話が消えたり別の会話と混ざったりしないようにしました。",
+          "通信や読み上げが返ってこないときに、画面が「考え中」のまま止まらないようにしました。",
+          "AIへは、回答に必要な履歴の項目だけを送るようにしました。",
+          "読み上げソフトやキーボードで操作しやすくし、文字を見やすくしました。"
+        ],
+        "en": [
+          "Improved how chats are saved. Sending right after the page opens, or using several tabs, no longer loses a chat or mixes it with another.",
+          "MAGI no longer stays stuck on \"thinking\" when the connection or read-aloud does not respond.",
+          "Only the parts of your history needed for a reply are now sent to the AI.",
+          "MAGI is easier to use with screen readers and the keyboard, and text is easier to read."
+        ]
+      }
+    },
+    {
       "version": "7.3.1",
       "date": "2026-12-06",
       "changes": {

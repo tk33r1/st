@@ -31,7 +31,9 @@
       tx.onabort = tx.onerror = function () { reject(tx.error || new Error('transaction_aborted')); };
     });
   }
-  function emptyMeta() { return { version: 1, imported: {}, tombstones: {} }; }
+  // 会話 ID を鍵にする表は、プロトタイプの無い物にする（"toString" などの ID で継承した関数を引かない）
+  function idTable(value) { return Object.assign(Object.create(null), value && typeof value === 'object' ? value : {}); }
+  function emptyMeta() { return { version: 1, imported: idTable(), tombstones: idTable() }; }
   function create(options) {
     var legacy = options.legacy, clean = options.clean, idb = options.indexedDB, locks = options.locks;
     var mode = 'legacy', loaded = false, db = null, list = [], known = new Map(), pending = new Map();
@@ -68,6 +70,7 @@
       var end = finished(tx), result;
       try {
         var meta = (await done(metaStore.get('state'))) || emptyMeta();
+        meta.imported = idTable(meta.imported); meta.tombstones = idTable(meta.tombstones); // 保存すると普通の物に戻るので、読むたびに作り直す
         result = await fn(sessions, meta);
         metaStore.put(meta, 'state');
       } catch (e) { try { tx.abort(); } catch (_) {} await end.catch(function () {}); throw e; }

@@ -224,9 +224,7 @@
     .agent-user { align-items: center; gap: 4px; }
     .prompt-more { display: none; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; opacity: 0; transition: opacity var(--duration-fast), background-color var(--duration-fast); }
     @media (hover: hover) and (pointer: fine) {
-      .prompt-more { display: inline-flex; }
-      .agent-user:hover .prompt-more, .prompt-more:focus-visible, .prompt-more[aria-expanded="true"] { opacity: 1; }
-      .prompt-more:hover, .prompt-more[aria-expanded="true"] { color: var(--text-color); background: var(--surface-hover); }
+      .prompt-more { display: inline-flex; } /* 見せるのはキーボードのフォーカスだけ（.agent-user > .prompt-more:focus-visible） */
     }
     .prompt-more:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
     @media (pointer: coarse) {
@@ -995,7 +993,7 @@
   <script src="native-background.js?v=20261025_4"></script>
   <script src="native-location.js?v=20261025_2"></script>
   <script src="share-image.js?v=20261102_2"></script>
-  <script src="web-history.js?v=20261206_1"></script>
-  <script src="app.js?v=20261206_4"></script>
+  <script src="web-history.js?v=20261207_1"></script>
+  <script src="app.js?v=20261207_1"></script>
 </body>
 </html>

@@ -3099,7 +3099,7 @@ function agentFactMarkdown(text, raw) {
   var data = cleanAgentSources(raw, text); if (!data) return text;
   var out = agentCitedText(text, data.marks) + '\n\n### Sources\n';
   data.items.forEach(function (item) {
-    var title = item.title.replace(/([\\\[\]<>*`_])/g, '\\$1');
+    var title = item.title.replace(/[\r\n\u2028\u2029]+/g, ' ').replace(/([\\\[\]<>*`_])/g, '\\$1');
     out += '[' + item.n + '] ' + title + ' (<'+ item.url +'>)\n';
   });
   return out;
