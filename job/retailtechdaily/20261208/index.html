@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <script>
+
+(function(w,d) {
+  var portal=false,held=false;
+  function header(e) {return e.target.closest && e.target.closest('.header-search');}
+  d.addEventListener('compositionstart',function(e) {var f=header(e);if(f) f._stComposing=true;},true);
+  d.addEventListener('compositionend',function(e) {var f=header(e);if(f) f._stComposing=false;},true);
+  d.addEventListener('keydown',function(e) {
+    var f=header(e);if(!f || (e.key!=='Enter' && e.code!=='Enter' && e.code!=='NumpadEnter')) return;
+    if(f._stComposing || e.isComposing || e.keyCode===229) {held=true;f._stImeEnterHeld=true;return;}
+    if(held || e.repeat) e.preventDefault();
+  },true);
+  d.addEventListener('keyup',function(e) {if(e.key==='Enter' || e.code==='Enter' || e.code==='NumpadEnter') {held=false;var f=d.querySelector('.header-search');if(f) f._stImeEnterHeld=false;}},true);
+  w.addEventListener('blur',function() {held=false;var f=d.querySelector('.header-search');if(f) f._stImeEnterHeld=false;});
+  d.addEventListener('submit',function(e) {
+    var f=header(e);if(!f || f.dataset.stSearchOwned) return;
+    e.preventDefault();if(f._stComposing || held) return;
+    var q=Array.from(f.querySelector('input').value.replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim()).slice(0,200).join('');
+    try {sessionStorage.removeItem('st-search-explicit');}catch(_) {}
+    if(portal) {if(f._stSearchFor) f._stSearchFor(q); else w.STDailyPendingSearch=q;return;}
+    var target=new URL(f.getAttribute('action') || './',location.href);
+    location.href=target.href.split('#')[0]+(q?'#q='+encodeURIComponent(q):'#archiveSearch');
+  },true);
+})(window,document);
+
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../../assets/analytics.js" async></script>
+  <title>2026年12月8日号：昨日のリテールテック＆流通DXまとめ — Retail Tech Daily | tk.st</title>
+  <meta name="description" content="在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた 大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている">
+  <meta name="author" content="Shinya Takeda">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#1a47d4">
+
+  <link rel="canonical" href="https://tk.st/job/retailtechdaily/20261208/">
+  <link rel="author" href="https://tk.st/">
+
+  <meta property="og:title" content="2026年12月8日号：昨日のリテールテック＆流通DXまとめ — Retail Tech Daily">
+  <meta property="og:description" content="在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた 大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://tk.st/job/retailtechdaily/20261208/">
+  <meta property="og:site_name" content="Retail Tech Daily | tk.st">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:image" content="https://tk.st/images/ogp/retailtechdaily/20261208.webp">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@retailtechdaily">
+  <meta name="twitter:title" content="2026年12月8日号：昨日のリテールテック＆流通DXまとめ — Retail Tech Daily">
+  <meta name="twitter:description" content="在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた 大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている">
+  <meta name="twitter:image" content="https://tk.st/images/ogp/retailtechdaily/20261208.webp">
+
+  <link rel="icon" href="../../../images/favicons/retail-tech-favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../../images/favicons/retail-tech-apple-touch-icon.png">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "NewsArticle",
+      "@id": "https://tk.st/job/retailtechdaily/20261208/#article",
+      "isPartOf": {
+        "@type": "Periodical",
+        "name": "Retail Tech Daily",
+        "url": "https://tk.st/job/retailtechdaily/"
+      },
+      "headline": "2026年12月8日号：昨日のリテールテック＆流通DXまとめ",
+      "description": "在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた 大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている",
+      "url": "https://tk.st/job/retailtechdaily/20261208/",
+      "image": "https://tk.st/images/ogp/retailtechdaily/20261208.webp",
+      "datePublished": "2026-12-08T08:00:00+09:00",
+      "dateModified": "2026-12-08T08:00:00+09:00",
+      "inLanguage": "ja",
+      "author": {
+        "@id": "https://tk.st/#author"
+      },
+      "publisher": {
+        "@id": "https://tk.st/#author"
+      },
+      "articleSection": [
+        "流通DX一般",
+        "サプライチェーン・店舗自動化",
+        "店舗DX・次世代決済",
+        "リテールメディア・広告",
+        "グローバル先端トレンド"
+      ],
+      "keywords": [
+        "AIエージェント",
+        "AI活用",
+        "CIO",
+        "グローバル先端トレンド",
+        "コスト動向",
+        "サプライチェーン・店舗自動化",
+        "モバイル端末",
+        "リテールメディア",
+        "リテールメディア・広告",
+        "保管自動化",
+        "在庫管理",
+        "売場づくり",
+        "小売物流",
+        "広告収益",
+        "店舗DX",
+        "店舗DX・次世代決済",
+        "業務改革",
+        "業務特化AI",
+        "構造改革",
+        "流通DX",
+        "流通DX一般",
+        "物流コスト",
+        "物流ロボティクス",
+        "物流改革",
+        "生成AI",
+        "自動倉庫",
+        "購買データ",
+        "食品小売"
+      ],
+      "hasPart": [
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-1"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-2"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-3"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-4"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-5"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-6"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-7"
+        },
+        {
+          "@id": "https://tk.st/job/retailtechdaily/20261208/#art-8"
+        }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://tk.st/job/retailtechdaily/20261208/#newslist",
+      "name": "2026年12月8日号 掲載ニュース一覧",
+      "numberOfItems": 8,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-1",
+            "position": 1,
+            "headline": "在庫管理システム「ZAICO」にAIエージェント新機能、会話感覚で操作可能に",
+            "description": "在庫管理システム「ZAICO」にAIエージェントの新機能が追加され、利用者が会話形式の指示で在庫の確認や操作を行えるようになったと伝えられている。従来は画面の項目を一つずつ操作する必要があった在庫業務を、自然な言葉で扱える点が特徴とされる。在庫担当者の操作習熟に左右されにくくなるため、業務の属人化を抑える動きとして注目される。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-1",
+            "articleSection": "流通DX一般",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9jSzNhazB3MzNpMjI3UktMSFpwRzZzX2NrNDZzRzBUbGhwbVNPZVhKZkMtNDBMeEJ6em9SX3ZYdlJUTndVZzcwUjJUdnU3bjR3NzM2SA?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "物流ニュースのLNEWS"
+              },
+              "datePublished": "2026-12-08T11:32:18+09:00"
+            },
+            "keywords": [
+              "流通DX",
+              "在庫管理",
+              "AIエージェント"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-2",
+            "position": 2,
+            "headline": "ギークプラス、霞ヶ関キャピタルのドライ自動倉庫計画に4wayシャトル「SkyCube」採用",
+            "description": "ロボティクス企業のギークプラスは、霞ヶ関キャピタルが計画するドライ自動倉庫に4wayシャトル「SkyCube」が採用されたと発表したと伝えられている。4wayシャトルは縦横どちらの方向にも走行できる保管搬送機器で、保管の密度を高めつつ入出庫の省人化を図る設備として知られる。物流施設の自動化需要が高まる中、保管から出荷までを機械化する事例の一つとなる。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-2",
+            "articleSection": "サプライチェーン・店舗自動化",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1IcEY2aWFFUk9mUms5TEpkbDdXQ0FQQTQtWDFoT25aQU50ZzUtVTlUeEczS0wteS1oY0t5OHMyOTYwbGs5ZVpLQnQ5LWlzMkkxMkRvYQ?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "物流ニュースのLNEWS"
+              },
+              "datePublished": "2026-12-08T11:32:18+09:00"
+            },
+            "keywords": [
+              "物流ロボティクス",
+              "自動倉庫",
+              "保管自動化"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-3",
+            "position": 3,
+            "headline": "イオングループが25年ぶりの構造改革でめざす“異次元”の物流ネットワークの全貌",
+            "description": "イオングループが25年ぶりとなる構造改革の一環として、物流ネットワークの大規模な再設計に取り組む姿を伝える記事。従来の枠組みにとらわれない“異次元”の物流網をめざすとしている。グループの店舗網やネットスーパーを支える物流の在り方は、小売全体の配送コストやサービス水準に直結するテーマであり、構造改革の具体策に注目が集まっている。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-3",
+            "articleSection": "サプライチェーン・店舗自動化",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5kdmJkdUxUdEI1M3dES2pCQ1JiUzdiOUFzTGNVcmFhX3NvYmNSMC1MZ2M4R3d2eHh5bzF2akF2clZFdTVQVVN1R2IzU194VENMTlFNdnFaSzFCUUtPX2VBTkhxSjXSAWpBVV95cUxNT0RoTVlONHlpMkMxVVozalZ4WnpZV1Z2NjhlVGl4dEM5UThBanMwZF85dzVZVjFZVDlKU19uR1VsWDItanNPRVBlQTlWRm9ndFpyci1aamdXUklGbHVxbEFrYkNSN0RSc1J3?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "ダイヤモンド・チェーンストアオンライン"
+              },
+              "datePublished": "2026-12-08T08:00:00+09:00"
+            },
+            "keywords": [
+              "物流改革",
+              "構造改革",
+              "小売物流"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-4",
+            "position": 4,
+            "headline": "物流センターをなくして4.5億円削減、元ハンズCIOが断行した物流改革",
+            "description": "元ハンズCIOが主導した物流改革では、物流センターを持たない形へ切り替えることで4.5億円の削減を実現したと紹介されている。従来は自社拠点を介していた在庫や配送の流れを見直し、固定費の圧縮につなげた点が特徴だ。DXや業務改革の成果を具体的な金額で示す事例として、物流の固定費に課題を抱える小売企業の参考になる。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-4",
+            "articleSection": "流通DX一般",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTFA5UkhZN1hHdl80MEMzeEY2dVZ4T2xxSFRZYUZueFBkM1FfX3g4b2NLRWd0cFJvZnVmaTNZZFo5dGJYUDdWWWlFZXZzbm13b2VQM1dtM2RJdw?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "ダイヤモンド・チェーンストアオンライン"
+              },
+              "datePublished": "2026-12-08T04:50:00+09:00"
+            },
+            "keywords": [
+              "物流コスト",
+              "業務改革",
+              "CIO"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-5",
+            "position": 5,
+            "headline": "「アットコスメ」が京都で仕掛ける新戦略、AIを活用した最新の売場づくり",
+            "description": "美容情報サイト「アットコスメ」が京都で打ち出す新戦略として、AIを活用した最新の売場づくりが紹介された。デジタル上で蓄積された顧客の関心や行動を、実店舗の商品提案や陳列に反映させる狙いとみられる。売場の判断を勘や経験だけに頼らず、データで組み立てる動きとして、店舗DXを考える上で参考になる事例だ。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-5",
+            "articleSection": "店舗DX・次世代決済",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE51cVltb0xwLUx5bU9yUkNNb2FQRDlHZUdua3dGeFAzSGlEN0MzOUVObzE1MERxRFRKZnR2aHBTUWxUeEp6OVY0OWltQWZYcFlpSHQ1Y0xnOUFUUl8xX2xWdVZTWQ?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "ダイヤモンド・チェーンストアオンライン"
+              },
+              "datePublished": "2026-12-08T03:34:41+09:00"
+            },
+            "keywords": [
+              "店舗DX",
+              "売場づくり",
+              "AI活用"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-6",
+            "position": 6,
+            "headline": "純利益を前年比2倍以上に押し上げた、米スポーツ小売のリテールメディア",
+            "description": "米スポーツ用品小売の自社リテールメディア事業が、同社の純利益を前年比で2倍以上に押し上げたと報じられた。小売店が持つ購買データと顧客接点を広告枠として販売する仕組みが、利益の柱へ育ちつつあることを示す。値引きに頼らず収益を上げる手段として、リテールメディアの成功例に位置づけられる。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-6",
+            "articleSection": "リテールメディア・広告",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQOWl3OG9ydTlDV1Z4SmFEWkxmVVljYndyN2hXZi1hNDVEOGdmNS16YWFtVFFveW1wU1Bza05iOFFKTkhGdkE1SU1BVnZ4R0ZpT0pkY3htN0JhX3pFbzJDYnVrTWRUcy01bWZOSm5DaGdPc0NBZUZMd1VlV3B1ZVVNWEdqWXlqNTN6UFlBLWZZcFIyRnF6UDRDUzNqTVE2Y00?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "DIGIDAY［日本版］"
+              },
+              "datePublished": "2026-12-07T12:53:36+09:00"
+            },
+            "keywords": [
+              "リテールメディア",
+              "広告収益",
+              "購買データ"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-7",
+            "position": 7,
+            "headline": "小売AIは“言うだけ”の段階を脱する——2027年、食品小売には自社事業を理解するAIが必要",
+            "description": "食品小売業界ではこれまで小売AIへの期待が先行してきたが、2027年に向けては自社のビジネスを理解したAIが求められるという論考。汎用的なAIを導入するだけでは、商品構成や店舗運営の固有事情に応えられないと指摘している。食品小売の現場に根ざしたAI活用への転換を論じる内容だ。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-7",
+            "articleSection": "グローバル先端トレンド",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxQS29KNVlEeGpGaHMxSlZVOHE2bURmY24tWWtvdlhOOVBMbHVJeC13SkJoNGUzM1FudDFMYmwtTmpYaTJRbk9Ia2ZqZHlralpXa2MtZHR4Nm90c0JyZTVYWGFJbHNUWHFzWFJfOXRqSnlnQnZLNlMtRXpCekVRRi0zcmwyR0g1MEpMLXVzQS11N2xoLVRuWHphWWItWDFOTnFFc0V5TzVHRWMtZmU2bm5uUUNZNnRCQQ?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "Grocery Dive"
+              },
+              "datePublished": "2026-12-08T00:03:05+09:00"
+            },
+            "keywords": [
+              "生成AI",
+              "食品小売",
+              "業務特化AI"
+            ]
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "item": {
+            "@type": "NewsArticle",
+            "@id": "https://tk.st/job/retailtechdaily/20261208/#art-8",
+            "position": 8,
+            "headline": "メモリ価格の上昇、AI、BYODの終焉——2027年の小売モビリティを左右する5つのトレンド",
+            "description": "小売業の現場で使われるモバイル端末について、2027年に向けた5つのトレンドを整理した記事。部材価格の上昇による「メモフレーション」、AIの活用、個人端末を業務に使うBYODが縮小していく流れなどが挙げられている。店舗スタッフが使う端末の調達や管理方針が、今後の店舗DXの前提条件になることを示している。",
+            "url": "https://tk.st/job/retailtechdaily/20261208/#art-8",
+            "articleSection": "流通DX一般",
+            "inLanguage": "ja",
+            "datePublished": "2026-12-08T08:00:00+09:00",
+            "dateModified": "2026-12-08T08:00:00+09:00",
+            "isPartOf": {
+              "@id": "https://tk.st/job/retailtechdaily/20261208/#article"
+            },
+            "author": {
+              "@id": "https://tk.st/#author"
+            },
+            "publisher": {
+              "@id": "https://tk.st/#author"
+            },
+            "isBasedOn": {
+              "@type": "NewsArticle",
+              "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxNYkRfZS1kczNoT0ZLbFdGOXpKQ0RldEt2STQzank3Wld5NFZhcGpRT1RvZGtqVmFadmZ2bXNRQWdOTDRhV0NVek8xMF91MS1NSm9sWVlRUGFlR3lzaks5ZFJId3diZXVQVk1HcWsxUVdXRjdVaVVOdk81LTVmdkFyWk1xWk9IOEZkaVZiLWU2b245UWF1VU1CUkpnMkxxRE5pSjVhMFhLOEdPTXJM?oc=5",
+              "publisher": {
+                "@type": "Organization",
+                "name": "Retail Dive"
+              },
+              "datePublished": "2026-12-07T19:02:13+09:00"
+            },
+            "keywords": [
+              "モバイル端末",
+              "店舗DX",
+              "コスト動向"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://tk.st/job/retailtechdaily/20261208/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Shinya Takeda",
+          "item": "https://tk.st/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Job",
+          "item": "https://tk.st/job/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Retail Tech Daily",
+          "item": "https://tk.st/job/retailtechdaily/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "2026年12月8日号",
+          "item": "https://tk.st/job/retailtechdaily/20261208/"
+        }
+      ]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://tk.st/#author",
+      "name": "Shinya Takeda",
+      "url": "https://tk.st/job/",
+      "jobTitle": "Digital Marketer / Tech Lead",
+      "sameAs": [
+        "https://tk.st/",
+        "https://github.com/tk33r1"
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="stylesheet" href="../../../job/assets/daily-base.css?v=20261030_1">
+</head>
+<body id="top" data-daily-media="retailtechdaily" data-share-prefix="【流通DX日刊速報】">
+  <div class="reading-progress" id="readingProgress" aria-hidden="true"></div>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59NWV9XK" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="../" class="brand">
+        <span class="brand-mark"><svg viewBox="0 0 64 64" width="34" height="34" style="flex-shrink:0; border-radius:7px; box-shadow:0 1px 3px rgba(15,23,42,0.12);">
+  <defs>
+    <linearGradient id="headerCartBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0e2a6d" />
+      <stop offset="60%" stop-color="#1a47d4" />
+      <stop offset="100%" stop-color="#0b1f52" />
+    </linearGradient>
+    <linearGradient id="headerCartSignal" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="7" fill="url(#headerCartBg)" />
+  <rect x="1" y="1" width="62" height="62" rx="6" fill="none" stroke="rgba(255, 255, 255, 0.15)" stroke-width="1.2" />
+  <path d="M12 26 h5 l5 16 h17 l4 -11 h-23" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="24" cy="47" r="3" fill="#ffffff" />
+  <circle cx="38" cy="47" r="3" fill="#ffffff" />
+  <circle cx="40" cy="26" r="2.2" fill="url(#headerCartSignal)" />
+  <path d="M 41.8 19.2 A 7 7 0 0 1 46.8 24.2" fill="none" stroke="url(#headerCartSignal)" stroke-width="2.8" stroke-linecap="round" />
+  <path d="M 43.1 14.4 A 12 12 0 0 1 51.6 22.9" fill="none" stroke="url(#headerCartSignal)" stroke-width="2.8" stroke-linecap="round" />
+</svg></span>
+        <span class="brand-text">
+          <span class="brand-name">Retail Tech Daily</span>
+          <span class="brand-tag">毎朝8時の流通DX・リテールテック日刊速報</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <form class="header-search" action="../#archiveSearch" method="get" role="search" data-search-assets="search-ui.css?v=20261012_16 search-analytics.js?v=20261009_1 japanese-search.js?v=20261012_16 site-search.js?v=20261011_1 search-ui.js?v=20261015_1 search-data.js?v=20261012_16">
+          <label class="header-search-label" for="headerSearchInput">記事を検索</label>
+          <input type="search" id="headerSearchInput" autocomplete="off" enterkeyhint="search" placeholder="記事を検索">
+          <button type="submit" class="header-search-submit" aria-label="検索"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.2" y1="16.2" x2="21" y2="21"></line></svg></button>
+        </form>
+        <div class="header-menu">
+          <button type="button" class="icon-btn header-menu-button" id="dailyMenuButton" aria-expanded="false" aria-controls="dailyMenuPanel" aria-label="メニューを開く" title="メニュー"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg></button>
+          <nav class="header-menu-panel" id="dailyMenuPanel" aria-label="メニュー" hidden>
+            <a href="../">メディアトップ</a>
+            <a href="../#archiveTitle">バックナンバー</a>
+            <a href="../#faq">FAQ</a>
+            <a href="../rss.xml" target="_blank" rel="noopener noreferrer">RSSを購読</a>
+            <a href="https://x.com/retailtechdaily" target="_blank" rel="noopener noreferrer">公式X</a>
+            <a href="../../nitoridaily/" class="header-menu-media-link">Nitori Daily</a>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="breadcrumbs" aria-label="パンくずリスト">
+      <a href="https://tk.st/">Shinya Takeda</a><span class="sep" aria-hidden="true">/</span>
+      <a href="../../">Job</a><span class="sep" aria-hidden="true">/</span>
+      <a href="../">Retail Tech Daily</a><span class="sep" aria-hidden="true">/</span>
+      <strong>2026年12月8日号</strong>
+    </nav>
+
+    <article class="issue">
+      <header class="issue-masthead">
+        <div class="issue-kicker">
+          <span class="kicker-tag">Daily Brief</span>
+          <span class="kicker-date">2026年12月8日 08:00 JST 配信</span>
+        </div>
+        <h1 class="issue-title">2026年12月8日号：昨日のリテールテック＆流通DXまとめ</h1>
+        <p class="issue-lede">国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</p>
+        <div class="issue-stats">
+          <span class="stat">
+            <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            読了目安 約5分 / 2,863字
+          </span>
+          <span class="stat">全 8 本</span>
+          <span class="engine-badge engine-anthropic"><span class="engine-dot"></span>Anthropic (claude-haiku-5-5)</span>
+        </div>
+      </header>
+
+      <section class="panel panel-exec" aria-labelledby="execTitle">
+          <h2 class="panel-title" id="execTitle">
+            <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span>昨日の3大重要トピック（Executive Summary）</span>
+          </h2>
+          <ol class="exec-list"><li>在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた</li><li>大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている</li><li>リテールメディアが利益に貢献する事例が示され、データとAIを店舗や売場の意思決定に生かす動きが小売の競争軸になりつつある</li></ol>
+        </section>
+      <section class="panel panel-index" aria-labelledby="indexTitle">
+          <div class="panel-head">
+            <h2 class="panel-title" id="indexTitle">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+              <span>本日のヘッドライン目次（30秒スキャン）</span>
+            </h2>
+            <div class="panel-head-aside"><span class="panel-note">タップで各記事へジャンプ</span></div>
+          </div>
+          <ol class="qi-list">        <li class="qi-item">
+          <a href="#art-1" class="qi-link">
+            <span class="qi-num">01</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">流通DX一般</span></span>
+              <span class="qi-title">在庫管理システム「ZAICO」にAIエージェント新機能、会話感覚で操作可能に</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-2" class="qi-link">
+            <span class="qi-num">02</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">サプライチェーン・店舗自動化</span></span>
+              <span class="qi-title">ギークプラス、霞ヶ関キャピタルのドライ自動倉庫計画に4wayシャトル「SkyCube」採用</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-3" class="qi-link">
+            <span class="qi-num">03</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">サプライチェーン・店舗自動化</span></span>
+              <span class="qi-title">イオングループが25年ぶりの構造改革でめざす“異次元”の物流ネットワークの全貌</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-4" class="qi-link">
+            <span class="qi-num">04</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">流通DX一般</span></span>
+              <span class="qi-title">物流センターをなくして4.5億円削減、元ハンズCIOが断行した物流改革</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-5" class="qi-link">
+            <span class="qi-num">05</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">店舗DX・次世代決済</span></span>
+              <span class="qi-title">「アットコスメ」が京都で仕掛ける新戦略、AIを活用した最新の売場づくり</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-6" class="qi-link">
+            <span class="qi-num">06</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-jp">国内</span><span class="qi-cat">リテールメディア・広告</span></span>
+              <span class="qi-title">純利益を前年比2倍以上に押し上げた、米スポーツ小売のリテールメディア</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-7" class="qi-link">
+            <span class="qi-num">07</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-global">海外</span><span class="qi-cat">グローバル先端トレンド</span></span>
+              <span class="qi-title">小売AIは“言うだけ”の段階を脱する——2027年、食品小売には自社事業を理解するAIが必要</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li>
+        <li class="qi-item">
+          <a href="#art-8" class="qi-link">
+            <span class="qi-num">08</span>
+            <span class="qi-body">
+              <span class="qi-tags"><span class="qi-badge badge-global">海外</span><span class="qi-cat">流通DX一般</span></span>
+              <span class="qi-title">メモリ価格の上昇、AI、BYODの終焉——2027年の小売モビリティを左右する5つのトレンド</span>
+            </span>
+            <svg class="qi-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+          </a>
+        </li></ol>
+        </section>
+
+      <section class="articles-section" id="articlesSection">
+        <div class="section-head">
+          <h2 class="section-title">厳選トピックス</h2>
+          <span class="section-rule" aria-hidden="true"></span>
+          <span class="section-count">8 stories</span>
+        </div>
+
+
+        <div class="filter-wrapper">
+          <div class="filter-bar-header">
+            <div class="filter-label"><svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg><span>Filter</span></div>
+            <div class="filter-actions">
+              <span class="filter-status">表示中 <strong id="visibleArticlesCount">8</strong> / 8</span>
+              <button type="button" class="filter-reset-btn" id="filterResetBtn" style="display:none;">条件リセット &times;</button>
+              <button type="button" class="view-mode-toggle" id="viewModeToggle" aria-label="3行コンパクト表示切替" aria-pressed="false" data-current-mode="detail" title="3行コンパクト表示に切り替え"><span class="toggle-track"><span class="toggle-thumb"></span></span><span class="toggle-text">3行コンパクト</span></button>
+            </div>
+          </div>
+          <div class="filter-chips-scroll" role="toolbar" aria-label="ニュース絞り込み">
+            <button type="button" class="filter-chip active" data-filter-type="all" data-filter-val="all" aria-pressed="true">すべて <span class="chip-count">8</span></button>
+            <button type="button" class="filter-chip filter-chip-watch" id="watchFilterChip" data-filter-type="watch" data-filter-val="on" aria-pressed="false" hidden>★ ウォッチ中 <span class="chip-count">0</span></button>
+            <span class="chip-divider" aria-hidden="true"></span><button type="button" class="filter-chip" data-filter-type="region" data-filter-val="JP" aria-pressed="false">国内 <span class="chip-count">6</span></button><button type="button" class="filter-chip" data-filter-type="region" data-filter-val="GLOBAL" aria-pressed="false">海外 <span class="chip-count">2</span></button><span class="chip-divider" aria-hidden="true"></span><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="流通DX一般" aria-pressed="false">流通DX一般 <span class="chip-count">3</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="サプライチェーン・店舗自動化" aria-pressed="false">サプライチェーン・店舗自動化 <span class="chip-count">2</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="店舗DX・次世代決済" aria-pressed="false">店舗DX・次世代決済 <span class="chip-count">1</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="リテールメディア・広告" aria-pressed="false">リテールメディア・広告 <span class="chip-count">1</span></button><button type="button" class="filter-chip" data-filter-type="category" data-filter-val="グローバル先端トレンド" aria-pressed="false">グローバル先端トレンド <span class="chip-count">1</span></button>
+          </div>
+        </div>
+        <div class="watch-banner" id="watchBanner" hidden>
+          <span>★ ウォッチ中のテーマに一致する記事が <strong id="watchBannerCount">0</strong> 件あります。</span>
+          <button type="button" id="watchBannerApply">この記事だけ表示</button>
+        </div>
+
+        <div class="articles-list detail-view" id="articlesList">
+
+        <article class="news-card" id="art-1" data-region="JP" data-category="流通DX一般">
+          <div class="card-index" aria-hidden="true">01</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="流通DX一般" title="このカテゴリで絞り込み">流通DX一般</button>
+              <span class="source-tag">物流ニュースのLNEWS</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-08T11:32:18+09:00" title="出典の公開日時">公開 2026.12.08 11:32 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiVEFVX3lxTE9jSzNhazB3MzNpMjI3UktMSFpwRzZzX2NrNDZzRzBUbGhwbVNPZVhKZkMtNDBMeEJ6em9SX3ZYdlJUTndVZzcwUjJUdnU3bjR3NzM2SA?oc=5" target="_blank" rel="noopener noreferrer">在庫管理システム「ZAICO」にAIエージェント新機能、会話感覚で操作可能に<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>在庫管理システム「ZAICO」にAIエージェントの新機能が追加され、利用者が会話形式の指示で在庫の確認や操作を行えるようになったと伝えられている。従来は画面の項目を一つずつ操作する必要があった在庫業務を、自然な言葉で扱える点が特徴とされる。在庫担当者の操作習熟に左右されにくくなるため、業務の属人化を抑える動きとして注目される。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">在庫管理は店舗・EC双方で欠品と過剰在庫を左右する基幹業務だが、操作の習熟が特定の担当者に偏りやすい。</p>
+              </div>
+              <p class="wim-detail">AIエージェントによる会話型操作は現場の教育負荷を下げ、必要なデータを必要な人がすぐ引き出せる環境をつくる。今後は<strong class="kw-scan">需要予測</strong>や発注と連動するかどうかが、店舗運営の実効性を左右する分岐点になるだろう。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%B5%81%E9%80%9ADX">#流通DX</a><button type="button" class="topic-watch-btn" data-watch-topic="流通DX" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%9C%A8%E5%BA%AB%E7%AE%A1%E7%90%86">#在庫管理</a><button type="button" class="topic-watch-btn" data-watch-topic="在庫管理" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=AI%E3%82%A8%E3%83%BC%E3%82%B8%E3%82%A7%E3%83%B3%E3%83%88">#AIエージェント</a><button type="button" class="topic-watch-btn" data-watch-topic="AIエージェント" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiVEFVX3lxTE9jSzNhazB3MzNpMjI3UktMSFpwRzZzX2NrNDZzRzBUbGhwbVNPZVhKZkMtNDBMeEJ6em9SX3ZYdlJUTndVZzcwUjJUdnU3bjR3NzM2SA?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B1%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-2" data-region="JP" data-category="サプライチェーン・店舗自動化">
+          <div class="card-index" aria-hidden="true">02</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="サプライチェーン・店舗自動化" title="このカテゴリで絞り込み">サプライチェーン・店舗自動化</button>
+              <span class="source-tag">物流ニュースのLNEWS</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-08T11:32:18+09:00" title="出典の公開日時">公開 2026.12.08 11:32 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiVEFVX3lxTE1IcEY2aWFFUk9mUms5TEpkbDdXQ0FQQTQtWDFoT25aQU50ZzUtVTlUeEczS0wteS1oY0t5OHMyOTYwbGs5ZVpLQnQ5LWlzMkkxMkRvYQ?oc=5" target="_blank" rel="noopener noreferrer">ギークプラス、霞ヶ関キャピタルのドライ自動倉庫計画に4wayシャトル「SkyCube」採用<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>ロボティクス企業のギークプラスは、霞ヶ関キャピタルが計画するドライ自動倉庫に4wayシャトル「SkyCube」が採用されたと発表したと伝えられている。4wayシャトルは縦横どちらの方向にも走行できる保管搬送機器で、保管の密度を高めつつ入出庫の<strong class="kw-scan">省人化</strong>を図る設備として知られる。物流施設の自動化需要が高まる中、保管から出荷までを機械化する事例の一つとなる。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">倉庫の自動化は人手不足と保管効率の両面から投資が続く分野で、小売の在庫拠点や配送センターにも波及しやすい。</p>
+              </div>
+              <p class="wim-detail">自動倉庫が本格稼働すれば、店舗への補充タイミングや欠品対応の精度向上につながる可能性がある。流通側は、物流施設の設計段階から自動化機器と在庫管理システムを連携させる視点が求められる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%89%A9%E6%B5%81%E3%83%AD%E3%83%9C%E3%83%86%E3%82%A3%E3%82%AF%E3%82%B9">#物流ロボティクス</a><button type="button" class="topic-watch-btn" data-watch-topic="物流ロボティクス" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E8%87%AA%E5%8B%95%E5%80%89%E5%BA%AB">#自動倉庫</a><button type="button" class="topic-watch-btn" data-watch-topic="自動倉庫" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E4%BF%9D%E7%AE%A1%E8%87%AA%E5%8B%95%E5%8C%96">#保管自動化</a><button type="button" class="topic-watch-btn" data-watch-topic="保管自動化" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiVEFVX3lxTE1IcEY2aWFFUk9mUms5TEpkbDdXQ0FQQTQtWDFoT25aQU50ZzUtVTlUeEczS0wteS1oY0t5OHMyOTYwbGs5ZVpLQnQ5LWlzMkkxMkRvYQ?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B2%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-3" data-region="JP" data-category="サプライチェーン・店舗自動化">
+          <div class="card-index" aria-hidden="true">03</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="サプライチェーン・店舗自動化" title="このカテゴリで絞り込み">サプライチェーン・店舗自動化</button>
+              <span class="source-tag">ダイヤモンド・チェーンストアオンライン</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-08T08:00:00+09:00" title="出典の公開日時">公開 2026.12.08 08:00 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiZEFVX3lxTE5kdmJkdUxUdEI1M3dES2pCQ1JiUzdiOUFzTGNVcmFhX3NvYmNSMC1MZ2M4R3d2eHh5bzF2akF2clZFdTVQVVN1R2IzU194VENMTlFNdnFaSzFCUUtPX2VBTkhxSjXSAWpBVV95cUxNT0RoTVlONHlpMkMxVVozalZ4WnpZV1Z2NjhlVGl4dEM5UThBanMwZF85dzVZVjFZVDlKU19uR1VsWDItanNPRVBlQTlWRm9ndFpyci1aamdXUklGbHVxbEFrYkNSN0RSc1J3?oc=5" target="_blank" rel="noopener noreferrer">イオングループが25年ぶりの構造改革でめざす“異次元”の物流ネットワークの全貌<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p><strong class="kw-scan">イオン</strong>グループが25年ぶりとなる構造改革の一環として、物流ネットワークの大規模な再設計に取り組む姿を伝える記事。従来の枠組みにとらわれない“異次元”の物流網をめざすとしている。グループの店舗網やネットスーパーを支える物流の在り方は、小売全体の配送コストやサービス水準に直結するテーマであり、構造改革の具体策に注目が集まっている。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">総合小売の物流再編は、店舗の在庫配置や配送頻度、<strong class="kw-scan">オムニチャネル</strong>対応のあり方を根本から変える可能性がある。</p>
+              </div>
+              <p class="wim-detail">ロボティクスや<strong class="kw-scan">需要予測</strong>などの自動化技術をどう組み合わせるかが、改革の成否を分ける要素となるだろう。他社にとっても、自社の物流拠点と店舗の役割分担を見直す契機になり得る。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%89%A9%E6%B5%81%E6%94%B9%E9%9D%A9">#物流改革</a><button type="button" class="topic-watch-btn" data-watch-topic="物流改革" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%A7%8B%E9%80%A0%E6%94%B9%E9%9D%A9">#構造改革</a><button type="button" class="topic-watch-btn" data-watch-topic="構造改革" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%B0%8F%E5%A3%B2%E7%89%A9%E6%B5%81">#小売物流</a><button type="button" class="topic-watch-btn" data-watch-topic="小売物流" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiZEFVX3lxTE5kdmJkdUxUdEI1M3dES2pCQ1JiUzdiOUFzTGNVcmFhX3NvYmNSMC1MZ2M4R3d2eHh5bzF2akF2clZFdTVQVVN1R2IzU194VENMTlFNdnFaSzFCUUtPX2VBTkhxSjXSAWpBVV95cUxNT0RoTVlONHlpMkMxVVozalZ4WnpZV1Z2NjhlVGl4dEM5UThBanMwZF85dzVZVjFZVDlKU19uR1VsWDItanNPRVBlQTlWRm9ndFpyci1aamdXUklGbHVxbEFrYkNSN0RSc1J3?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B3%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-4" data-region="JP" data-category="流通DX一般">
+          <div class="card-index" aria-hidden="true">04</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="流通DX一般" title="このカテゴリで絞り込み">流通DX一般</button>
+              <span class="source-tag">ダイヤモンド・チェーンストアオンライン</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-08T04:50:00+09:00" title="出典の公開日時">公開 2026.12.08 04:50 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiV0FVX3lxTFA5UkhZN1hHdl80MEMzeEY2dVZ4T2xxSFRZYUZueFBkM1FfX3g4b2NLRWd0cFJvZnVmaTNZZFo5dGJYUDdWWWlFZXZzbm13b2VQM1dtM2RJdw?oc=5" target="_blank" rel="noopener noreferrer">物流センターをなくして4.5億円削減、元ハンズCIOが断行した物流改革<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>元ハンズCIOが主導した物流改革では、物流センターを持たない形へ切り替えることで4.5億円の削減を実現したと紹介されている。従来は自社拠点を介していた在庫や配送の流れを見直し、固定費の圧縮につなげた点が特徴だ。DXや業務改革の成果を具体的な金額で示す事例として、物流の固定費に課題を抱える小売企業の参考になる。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">物流センターの保有は設備投資や人件費の固定負担を伴うため、拠点を減らす判断は収益構造に大きく影響する。</p>
+              </div>
+              <p class="wim-detail">一方で在庫の即応性や配送リードタイムとのトレードオフもあり、単純な削減効果だけでは判断できない。店舗在庫の活用や外部委託との組み合わせを、データに基づいて検証する姿勢が重要になる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%89%A9%E6%B5%81%E3%82%B3%E3%82%B9%E3%83%88">#物流コスト</a><button type="button" class="topic-watch-btn" data-watch-topic="物流コスト" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%A5%AD%E5%8B%99%E6%94%B9%E9%9D%A9">#業務改革</a><button type="button" class="topic-watch-btn" data-watch-topic="業務改革" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=CIO">#CIO</a><button type="button" class="topic-watch-btn" data-watch-topic="CIO" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiV0FVX3lxTFA5UkhZN1hHdl80MEMzeEY2dVZ4T2xxSFRZYUZueFBkM1FfX3g4b2NLRWd0cFJvZnVmaTNZZFo5dGJYUDdWWWlFZXZzbm13b2VQM1dtM2RJdw?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B4%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-5" data-region="JP" data-category="店舗DX・次世代決済">
+          <div class="card-index" aria-hidden="true">05</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="店舗DX・次世代決済" title="このカテゴリで絞り込み">店舗DX・次世代決済</button>
+              <span class="source-tag">ダイヤモンド・チェーンストアオンライン</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-08T03:34:41+09:00" title="出典の公開日時">公開 2026.12.08 03:34 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMiY0FVX3lxTE51cVltb0xwLUx5bU9yUkNNb2FQRDlHZUdua3dGeFAzSGlEN0MzOUVObzE1MERxRFRKZnR2aHBTUWxUeEp6OVY0OWltQWZYcFlpSHQ1Y0xnOUFUUl8xX2xWdVZTWQ?oc=5" target="_blank" rel="noopener noreferrer">「アットコスメ」が京都で仕掛ける新戦略、AIを活用した最新の売場づくり<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>美容情報サイト「アットコスメ」が京都で打ち出す新戦略として、AIを活用した最新の売場づくりが紹介された。デジタル上で蓄積された顧客の関心や行動を、実店舗の商品提案や陳列に反映させる狙いとみられる。売場の判断を勘や経験だけに頼らず、データで組み立てる動きとして、店舗DXを考える上で参考になる事例だ。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">店舗の売場設計は長年、担当者の経験に依存してきた領域であり、AIの導入は属人化の解消につながる。</p>
+              </div>
+              <p class="wim-detail">ただし、データで売場を最適化しても、来店客が求める体験や店員の提案力と組み合わせなければ効果は限定的だ。オンラインとオフラインの顧客データをどう接続するかが、今後の競争力の分かれ目になる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%BA%97%E8%88%97DX">#店舗DX</a><button type="button" class="topic-watch-btn" data-watch-topic="店舗DX" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%A3%B2%E5%A0%B4%E3%81%A5%E3%81%8F%E3%82%8A">#売場づくり</a><button type="button" class="topic-watch-btn" data-watch-topic="売場づくり" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=AI%E6%B4%BB%E7%94%A8">#AI活用</a><button type="button" class="topic-watch-btn" data-watch-topic="AI活用" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMiY0FVX3lxTE51cVltb0xwLUx5bU9yUkNNb2FQRDlHZUdua3dGeFAzSGlEN0MzOUVObzE1MERxRFRKZnR2aHBTUWxUeEp6OVY0OWltQWZYcFlpSHQ1Y0xnOUFUUl8xX2xWdVZTWQ?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B5%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-6" data-region="JP" data-category="リテールメディア・広告">
+          <div class="card-index" aria-hidden="true">06</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-jp" data-filter-trigger="region" data-filter-val="JP" title="この地域のニュースで絞り込み">国内 JAPAN</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="リテールメディア・広告" title="このカテゴリで絞り込み">リテールメディア・広告</button>
+              <span class="source-tag">DIGIDAY［日本版］</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-07T12:53:36+09:00" title="出典の公開日時">公開 2026.12.07 12:53 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMinwFBVV95cUxQOWl3OG9ydTlDV1Z4SmFEWkxmVVljYndyN2hXZi1hNDVEOGdmNS16YWFtVFFveW1wU1Bza05iOFFKTkhGdkE1SU1BVnZ4R0ZpT0pkY3htN0JhX3pFbzJDYnVrTWRUcy01bWZOSm5DaGdPc0NBZUZMd1VlV3B1ZVVNWEdqWXlqNTN6UFlBLWZZcFIyRnF6UDRDUzNqTVE2Y00?oc=5" target="_blank" rel="noopener noreferrer">純利益を前年比2倍以上に押し上げた、米スポーツ小売のリテールメディア<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+
+            <div class="card-summary"><p>米スポーツ用品小売の自社<strong class="kw-scan">リテールメディア</strong>事業が、同社の純利益を前年比で2倍以上に押し上げたと報じられた。小売店が持つ購買データと顧客接点を広告枠として販売する仕組みが、利益の柱へ育ちつつあることを示す。値引きに頼らず収益を上げる手段として、<strong class="kw-scan">リテールメディア</strong>の成功例に位置づけられる。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text"><strong class="kw-scan">リテールメディア</strong>は購買データを持つ小売が広告事業へ展開できる点で、メーカーとの取引構造を変える要素になりつつある。</p>
+              </div>
+              <p class="wim-detail">利益貢献が数字で示されたことは、国内小売が自社メディア構築に投資する判断材料となる。ただし、広告主が求める計測精度や顧客データの扱いに関する規律が成長の前提になる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%AA%E3%83%86%E3%83%BC%E3%83%AB%E3%83%A1%E3%83%87%E3%82%A3%E3%82%A2">#リテールメディア</a><button type="button" class="topic-watch-btn" data-watch-topic="リテールメディア" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%BA%83%E5%91%8A%E5%8F%8E%E7%9B%8A">#広告収益</a><button type="button" class="topic-watch-btn" data-watch-topic="広告収益" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E8%B3%BC%E8%B2%B7%E3%83%87%E3%83%BC%E3%82%BF">#購買データ</a><button type="button" class="topic-watch-btn" data-watch-topic="購買データ" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMinwFBVV95cUxQOWl3OG9ydTlDV1Z4SmFEWkxmVVljYndyN2hXZi1hNDVEOGdmNS16YWFtVFFveW1wU1Bza05iOFFKTkhGdkE1SU1BVnZ4R0ZpT0pkY3htN0JhX3pFbzJDYnVrTWRUcy01bWZOSm5DaGdPc0NBZUZMd1VlV3B1ZVVNWEdqWXlqNTN6UFlBLWZZcFIyRnF6UDRDUzNqTVE2Y00?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B6%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-7" data-region="GLOBAL" data-category="グローバル先端トレンド">
+          <div class="card-index" aria-hidden="true">07</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-global" data-filter-trigger="region" data-filter-val="GLOBAL" title="この地域のニュースで絞り込み">海外 GLOBAL</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="グローバル先端トレンド" title="このカテゴリで絞り込み">グローバル先端トレンド</button>
+              <span class="source-tag">Grocery Dive</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-08T00:03:05+09:00" title="出典の公開日時">公開 2026.12.08 00:03 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMitgFBVV95cUxQS29KNVlEeGpGaHMxSlZVOHE2bURmY24tWWtvdlhOOVBMbHVJeC13SkJoNGUzM1FudDFMYmwtTmpYaTJRbk9Ia2ZqZHlralpXa2MtZHR4Nm90c0JyZTVYWGFJbHNUWHFzWFJfOXRqSnlnQnZLNlMtRXpCekVRRi0zcmwyR0g1MEpMLXVzQS11N2xoLVRuWHphWWItWDFOTnFFc0V5TzVHRWMtZmU2bm5uUUNZNnRCQQ?oc=5" target="_blank" rel="noopener noreferrer">小売AIは“言うだけ”の段階を脱する——2027年、食品小売には自社事業を理解するAIが必要<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+            <p class="original-title">Retail AI has been all talk. In 2027, grocers need AI that knows their business.</p>
+            <div class="card-summary"><p>食品小売業界ではこれまで小売AIへの期待が先行してきたが、2027年に向けては自社のビジネスを理解したAIが求められるという論考。汎用的なAIを導入するだけでは、商品構成や店舗運営の固有事情に応えられないと指摘している。食品小売の現場に根ざしたAI活用への転換を論じる内容だ。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">汎用AIの導入は各社の差別化につながりにくく、業務データや店舗特性を反映させる設計が競争力の源泉になる。</p>
+              </div>
+              <p class="wim-detail">国内でも<strong class="kw-scan">需要予測</strong>や発注の自動化では、既存システムとの統合や現場の運用ルールを前提にしたAI選定が重要となる。PoC止まりを避けるには、経営課題とデータ整備を先に定義する姿勢が求められる。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E7%94%9F%E6%88%90AI">#生成AI</a><button type="button" class="topic-watch-btn" data-watch-topic="生成AI" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E9%A3%9F%E5%93%81%E5%B0%8F%E5%A3%B2">#食品小売</a><button type="button" class="topic-watch-btn" data-watch-topic="食品小売" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E6%A5%AD%E5%8B%99%E7%89%B9%E5%8C%96AI">#業務特化AI</a><button type="button" class="topic-watch-btn" data-watch-topic="業務特化AI" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMitgFBVV95cUxQS29KNVlEeGpGaHMxSlZVOHE2bURmY24tWWtvdlhOOVBMbHVJeC13SkJoNGUzM1FudDFMYmwtTmpYaTJRbk9Ia2ZqZHlralpXa2MtZHR4Nm90c0JyZTVYWGFJbHNUWHFzWFJfOXRqSnlnQnZLNlMtRXpCekVRRi0zcmwyR0g1MEpMLXVzQS11N2xoLVRuWHphWWItWDFOTnFFc0V5TzVHRWMtZmU2bm5uUUNZNnRCQQ?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B7%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="news-card" id="art-8" data-region="GLOBAL" data-category="流通DX一般">
+          <div class="card-index" aria-hidden="true">08</div>
+          <div class="card-main">
+            <div class="card-meta">
+              <button type="button" class="region-badge badge-global" data-filter-trigger="region" data-filter-val="GLOBAL" title="この地域のニュースで絞り込み">海外 GLOBAL</button>
+              <button type="button" class="category-badge" data-filter-trigger="category" data-filter-val="流通DX一般" title="このカテゴリで絞り込み">流通DX一般</button>
+              <span class="source-tag">Retail Dive</span>
+            </div>
+            <div class="source-details"><span class="source-kind">報道・解説</span><time datetime="2026-12-07T19:02:13+09:00" title="出典の公開日時">公開 2026.12.07 19:02 JST</time></div>
+            <h3 class="card-title"><a href="https://news.google.com/rss/articles/CBMirAFBVV95cUxNYkRfZS1kczNoT0ZLbFdGOXpKQ0RldEt2STQzank3Wld5NFZhcGpRT1RvZGtqVmFadmZ2bXNRQWdOTDRhV0NVek8xMF91MS1NSm9sWVlRUGFlR3lzaks5ZFJId3diZXVQVk1HcWsxUVdXRjdVaVVOdk81LTVmdkFyWk1xWk9IOEZkaVZiLWU2b245UWF1VU1CUkpnMkxxRE5pSjVhMFhLOEdPTXJM?oc=5" target="_blank" rel="noopener noreferrer">メモリ価格の上昇、AI、BYODの終焉——2027年の小売モビリティを左右する5つのトレンド<svg class="external-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a></h3>
+            <p class="original-title">Memflation, AI and the slow death of BYOD: 5 mobility trends for 2027</p>
+            <div class="card-summary"><p>小売業の現場で使われるモバイル端末について、2027年に向けた5つのトレンドを整理した記事。部材価格の上昇による「メモフレーション」、AIの活用、個人端末を業務に使うBYODが縮小していく流れなどが挙げられている。店舗スタッフが使う端末の調達や管理方針が、今後の店舗DXの前提条件になることを示している。</p></div>
+            <div class="why-it-matters">
+              <div class="wim-header"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><strong>Why it matters（ビジネス・テック的示唆）</strong></div>
+              <div class="wim-takeaway">
+                <span class="takeaway-badge">KEY TAKEAWAY</span>
+                <p class="takeaway-text">端末価格の上昇は店舗DXの投資計画に直接影響するため、導入時期や台数の見直しが必要になる。</p>
+              </div>
+              <p class="wim-detail">BYODから会社支給端末への移行が進めば、セキュリティや一元管理の重要性が高まる。<strong class="kw-scan">電子棚札</strong>や店舗アプリを支える現場端末の選定は、ハードとソフトの両面で中長期の視点が欠かせない。</p>
+            </div>
+            <div class="card-tags" aria-label="記事タグ"><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%83%A2%E3%83%90%E3%82%A4%E3%83%AB%E7%AB%AF%E6%9C%AB">#モバイル端末</a><button type="button" class="topic-watch-btn" data-watch-topic="モバイル端末" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E5%BA%97%E8%88%97DX">#店舗DX</a><button type="button" class="topic-watch-btn" data-watch-topic="店舗DX" aria-pressed="false" title="このテーマをウォッチ">☆</button></span><span class="topic-tag-wrap"><a class="topic-tag" href="../#q=%E3%82%B3%E3%82%B9%E3%83%88%E5%8B%95%E5%90%91">#コスト動向</a><button type="button" class="topic-watch-btn" data-watch-topic="コスト動向" aria-pressed="false" title="このテーマをウォッチ">☆</button></span></div>
+
+            <div class="card-footer">
+              <div class="card-actions">
+                <button type="button" class="share-copy-btn" title="SlackやTeamsの社内共有用にコピー"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>コピー</span></button>
+                <button type="button" class="native-share-btn" title="共有先を選ぶ"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"></path></svg><span>共有</span></button>
+                <a class="source-link" href="https://news.google.com/rss/articles/CBMirAFBVV95cUxNYkRfZS1kczNoT0ZLbFdGOXpKQ0RldEt2STQzank3Wld5NFZhcGpRT1RvZGtqVmFadmZ2bXNRQWdOTDRhV0NVek8xMF91MS1NSm9sWVlRUGFlR3lzaks5ZFJId3diZXVQVk1HcWsxUVdXRjdVaVVOdk81LTVmdkFyWk1xWk9IOEZkaVZiLWU2b245UWF1VU1CUkpnMkxxRE5pSjVhMFhLOEdPTXJM?oc=5" target="_blank" rel="noopener noreferrer">元記事を読む &rarr;</a>
+                <a class="correction-link" href="https://tk.st/contact/?subject=Retail%20Tech%20Daily%202026%E5%B9%B412%E6%9C%888%E6%97%A5%E5%8F%B7%20%E8%A8%98%E4%BA%8B8%E3%81%AE%E8%A8%82%E6%AD%A3%E3%83%BB%E5%87%BA%E5%85%B8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6">訂正・出典を報告</a>
+              </div>
+            </div>
+          </div>
+        </article>
+        </div>
+
+        <div class="no-results-msg" id="noResultsMsg" style="display:none;">
+          <p>該当する条件のニュースは見つかりませんでした。</p>
+        </div>
+      </section>
+
+
+
+
+      <nav class="issue-nav" aria-label="前後の号への移動">
+        <a href="../20261207/" class="nav-prev">&larr; 2026.12.07 号</a>
+        <a href="../" class="nav-archive">一覧へ戻る</a>
+        <span class="nav-disabled nav-next">最新号</span>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-layout">
+        <div class="footer-left">
+          <div id="donation-button-container"></div>
+        </div>
+        <div class="footer-center">
+          <div class="footer-links">
+            <a href="../">Home</a><a href="../#faq">FAQ</a><a href="../rss.xml">RSS</a><a class="footer-x-link" href="https://x.com/retailtechdaily" target="_blank" rel="noopener noreferrer" title="公式X" aria-label="公式X @retailtechdaily"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://tk.st/contact/?to=retailtechdaily">Contact</a>
+          </div>
+          <p class="footer-copy">&copy; 2026 Shinya Takeda (tk.st). All rights reserved.</p>
+        </div>
+        <div class="footer-right-spacer" aria-hidden="true"></div>
+      </div>
+    </div>
+  </footer>
+
+  <a href="#top" class="btn-top" id="btnTop" aria-label="最上部へ戻る" title="最上部へ戻る">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </a>
+
+  <script src="../../../assets/buy-me-oil.js"></script>
+  <script src="../../../job/assets/daily-ui.js?v=20261030_2"></script>
+</body>
+</html>

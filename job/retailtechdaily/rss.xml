@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 07 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 07 Dec 2026 08:03:06 +0900</lastBuildDate>
+    <pubDate>Tue, 08 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Tue, 08 Dec 2026 14:32:19 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月8日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261208/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261208/</guid>
+      <pubDate>Tue, 08 Dec 2026 08:00:00 +0900</pubDate>
+      <description>在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた 大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている</description>
+    </item>
     <item>
       <title>2026年12月7日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261207/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261123/</guid>
       <pubDate>Mon, 23 Nov 2026 08:00:00 +0900</pubDate>
       <description>惣菜の表示ミス防止やレシートクーポンなど、店頭の確認作業や販促をデジタルで置き換える動きが進んでいる セルフレジをめぐる不満が「利用者への還元」を含む議論へ広がり、生活者の反応が省人化の設計にも影響し始めている</description>
-    </item>
-    <item>
-      <title>2026年11月22日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261122/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261122/</guid>
-      <pubDate>Sun, 22 Nov 2026 08:00:00 +0900</pubDate>
-      <description>セルフレジをめぐっては、巧妙化する万引きと利用者の「うっかりミス」の双方が問題化し、体験談がSNSで広がっている。 ヤマザワの給与システム刷新のように、店舗運営を支える人事・給与のバックオフィスDXも進んでいる。</description>
     </item>
   </channel>
 </rss>
