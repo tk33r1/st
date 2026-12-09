@@ -16,7 +16,7 @@ const strip = s => s.replace(/^import .*;\r?\n/gm, '').replace(/export const /g,
 // 読み込んだ関数は ctx から名前で引く（トップレベルの const は vm.runInContext の中から参照する）。
 export function loadMagiWorker(sandbox = {}) {
   const ctx = vm.createContext({ URL, TextEncoder, TextDecoder, Request, Response, Headers, ReadableStream, AbortController, AbortSignal,
-    crypto: webcrypto, setTimeout, clearTimeout, setInterval, clearInterval, console,
+    crypto: webcrypto, setTimeout, clearTimeout, setInterval, clearInterval, console, btoa, atob,
     fetch() { throw new Error('magi-worker-vm: network is disabled'); }, ...sandbox });
   const done = new Set(), order = [];
   const visit = path => {

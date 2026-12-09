@@ -1,6 +1,7 @@
 // 読み上げ（読み上げ設計書 5.2・5.3）。統合人格の回答を読み上げ用の文と区切りにし、署名を作る・確かめる。
 // 区切りは署名の後に Worker が作り直すので、同じ入力から毎回同じになるようにする（時刻・乱数を使わない）。
 import { RESEARCH, SPEECH } from './personas.js';
+import { hex } from './bytes.js';
 
 const NOTE_LANGS = Object.keys(SPEECH.code_note);
 const noteFor = (table, lang) => table[NOTE_LANGS.includes(lang) ? lang : 'en'];
@@ -111,7 +112,6 @@ export function speechParts(markdown, lang) {
   return parts;
 }
 
-const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 const hmacKey = (secret, usage) => crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
 
 // 署名（設計§5.2）: HMAC-SHA256(SPEECH_SIGN_KEY, "v1\n" + 回答の本文) の16進

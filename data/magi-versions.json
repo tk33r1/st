@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.3.3",
+      "date": "2026-12-10",
+      "changes": {
+        "ja": [
+          "保存した会話の扱いを見直しました。以前の版で保存した会話が消えないようにし、別のタブで削除した会話が戻らないようにしました。",
+          "とても長い回答では、再生できない読み上げボタンを出さないようにしました。",
+          "一時的な障害や全体の上限で送れなかったときに、その日の利用回数が減らないようにしました。",
+          "更新履歴が古いまま表示され続けないようにしました。"
+        ],
+        "en": [
+          "Improved how saved chats are handled. Chats saved in earlier versions are kept, and chats deleted in another tab no longer come back.",
+          "Very long replies no longer show a read-aloud button that cannot play.",
+          "Your daily count is no longer used up when a message could not be sent because of a temporary error or the site-wide limit.",
+          "The release history no longer keeps showing an outdated version."
+        ]
+      }
+    },
+    {
       "version": "7.3.2",
       "date": "2026-12-07",
       "changes": {

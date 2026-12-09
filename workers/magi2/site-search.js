@@ -1,4 +1,6 @@
 import { PROVIDERS, SITE_GUIDE, SITE_SEARCH } from './personas.js';
+import { exactKeys } from './classification.js';
+import { hex } from './bytes.js';
 
 // 例外に入力や上流の本文を含めない。公開エラーとログは呼び出し側で固定文にする。
 export const searchFailure = (code = 'unavailable') => Object.assign(new Error('Site search unavailable'), { searchCode: code });
@@ -9,9 +11,15 @@ const cache = { pages: null, fetchedAt: 0, retryAt: 0, refreshing: null };
 // 固定索引の取得をソース単位で共有する。要求の切断は共有fetchを中断しない。
 // 開始時から更新間隔を設け、偽のgenerationでも毎回上流を取得しない。
 const searchSources = new Map();
+// 共有する取得は、始めた要求の ctx.waitUntil に載せる。Workers は要求の中で始めた通信をその要求に結び付けるので、
+// 始めた要求が先に終わる（切断を含む）と取得が打ち切られ、待っている別の要求の分まで pending が決着しないまま残りうる
+export function keepShared(ctx, pending) {
+  if (ctx?.waitUntil) ctx.waitUntil(pending.catch(() => {}));
+  return pending;
+}
 // 手元の本文を実際に取得した時刻。再取得の間隔中は古い本文が返るので、呼び出し側は返した時刻ではなくこれを使う。
 export const searchSourceAt = url => searchSources.get(url)?.at || 0;
-export async function fetchSearchSource(url, {signal, refresh = false, cooldown = true, maxBytes = 8 * 1024 * 1024} = {}) {
+export async function fetchSearchSource(url, {signal, refresh = false, cooldown = true, maxBytes = 8 * 1024 * 1024, ctx = null} = {}) {
   if(signal?.aborted) throw searchFailure('cancelled');
   if (!/^https:\/\/tk\.st\/(data\/(site-search|tools|game)\.json|job\/(nitoridaily|retailtechdaily)\/search-index(?:-[1-9]\d{3})?\.json)$/.test(url)) throw searchFailure('invalid_request');
   if (!searchSources.has(url)) searchSources.set(url, {text: null, at: 0, retryAt: 0, pending: null});
@@ -30,6 +38,7 @@ export async function fetchSearchSource(url, {signal, refresh = false, cooldown 
       state.text=text;state.at=Date.now();return text;
     }).finally(()=>{state.pending=null;});
     state.pending.catch(()=>{}); // 全要求が中断しても共有取得の失敗を未処理にしない。
+    keepShared(ctx, state.pending);
   }
   const pending=state.pending;
   return searchDeadline(SITE_SEARCH.list_timeout_ms, ()=>pending, signal);
@@ -59,7 +68,7 @@ export async function readSearchText(response, signal, maxBytes, budget = { byte
   }
 }
 
-export const sha256 = async (text) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
+export const sha256 = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 
 // 上流の失敗が残高切れ・キーの失効か（401・402・403 と、残高や枠の不足を示す 429。ただの回数制限の 429 は拾わない）。
 // ②（site-rank.js）と通知（src/index.js）で同じ判定を使う。
@@ -245,11 +254,11 @@ export function shortlistSitePages(pages, query, preferred = [], context = '') {
 // 取得した本文（②のキャッシュのキーになるハッシュの元）、②に使えるか（rankReady）。全部そろってから差し替えるので、
 // 更新の途中でも古い一覧と新しいハッシュが組み合わさらない。要求は受け取ったスナップショットを最後まで使う。
 // ハッシュは②が初めて使うときに snapshotHash で1回だけ作る（③とチャットは使わないので、その分の待ちを足さない）。
-async function fetchSiteLists(signal, refresh = false) {
+async function fetchSiteLists(signal, refresh = false, ctx = null) {
   if (cache.refreshing) {const pending=cache.refreshing;return searchDeadline(SITE_SEARCH.list_timeout_ms, ()=>pending, signal);}
   cache.refreshing=(async()=>{
   const url = 'https://tk.st/data/site-search.json';
-  const text = await fetchSearchSource(url, {refresh:true, cooldown:refresh, maxBytes:2*1024*1024}), at = searchSourceAt(url);
+  const text = await fetchSearchSource(url, {refresh:true, cooldown:refresh, maxBytes:2*1024*1024, ctx}), at = searchSourceAt(url);
   // 同じ本文なら作り直さない。取得時刻は本文の時刻のままにし、古ければ次の再取得まで更新を待つ。
   if (cache.pages && cache.pages.text === text) {
     cache.fetchedAt = at; cache.retryAt = Date.now() - at > SITE_SEARCH.list_ttl_ms ? Date.now() + SITE_SEARCH.list_retry_ms : 0;
@@ -264,6 +273,7 @@ async function fetchSiteLists(signal, refresh = false) {
   return snapshot;
   })().finally(()=>{cache.refreshing=null;});
   cache.refreshing.catch(()=>{});
+  keepShared(ctx, cache.refreshing);
   const pending=cache.refreshing;
   return searchDeadline(SITE_SEARCH.list_timeout_ms, ()=>pending, signal);
 }
@@ -276,16 +286,16 @@ export function snapshotHash(snapshot) {
 }
 
 export async function getSiteSnapshot(ctx, signal, {refresh = false} = {}) {
-  if (refresh) return fetchSiteLists(signal, true);
+  if (refresh) return fetchSiteLists(signal, true, ctx);
   const age = Date.now() - cache.fetchedAt;
   if (cache.pages && age <= SITE_SEARCH.list_max_age_ms) {
     if (age > SITE_SEARCH.list_ttl_ms && Date.now() >= cache.retryAt && !cache.refreshing) {
-      ctx.waitUntil(fetchSiteLists(undefined, true).catch(() => { cache.retryAt = Date.now() + SITE_SEARCH.list_retry_ms; }));
+      ctx.waitUntil(fetchSiteLists(undefined, true, ctx).catch(() => { cache.retryAt = Date.now() + SITE_SEARCH.list_retry_ms; }));
     }
     return cache.pages;
   }
   if (Date.now() < cache.retryAt) throw searchFailure('list_fetch');
-  try { return await fetchSiteLists(signal); }
+  try { return await fetchSiteLists(signal, false, ctx); }
   catch (e) { if (e.searchCode !== 'cancelled') cache.retryAt = Date.now() + SITE_SEARCH.list_retry_ms; throw searchFailure(e.searchCode || 'list_fetch'); }
 }
 
@@ -293,18 +303,15 @@ export async function getSitePages(ctx, locale, signal) {
   return localePages(await getSiteSnapshot(ctx, signal), locale);
 }
 
-export function validateSiteChoice(value, pages, locale, chat = false) {
-  const expected = chat ? ['selections'] : ['selections', 'comment'];
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== expected.length || expected.some(k => !(k in value))
+// ページ選びの出力（{ selections }）を検査し、索引に無い ID を除く。文面は回答の呼び出しが書くので、ここでは扱わない
+export function validateSiteChoice(value, pages) {
+  if (!exactKeys(value, ['selections'])
       || !Array.isArray(value.selections) || value.selections.length > 3 || value.selections.some(id => typeof id !== 'string')
-      || new Set(value.selections).size !== value.selections.length || (!chat && typeof value.comment !== 'string')) throw searchFailure('invalid_output');
+      || new Set(value.selections).size !== value.selections.length) throw searchFailure('invalid_output');
   const byId = new Map(pages.map(p => [p.id, p]));
   const selected = value.selections.filter(id => byId.has(id));
   if (value.selections.length && !selected.length) throw searchFailure('invalid_output');
-  let comment = chat ? null : clean(value.comment).trim();
-  if (comment && (Array.from(comment).length > SITE_SEARCH.comment_max_chars[locale] || /:\/\/|www\.|\]\(|`|<[a-z/!]/i.test(comment))) comment = null;
-  if (selected.length !== value.selections.length) comment = null;
-  return { status: selected.length ? 'results' : 'no_results', comment: comment || null,
+  return { status: selected.length ? 'results' : 'no_results',
     results: selected.map(id => { const { kind, title, description, url } = byId.get(id); return { id, kind, title, description, url }; }) };
 }
 
@@ -327,9 +334,9 @@ export async function selectSitePages({ query, locale, pages, purpose = 'request
     + (conversation.length ? '\n' + SITE_SEARCH.history_prompt : '')
     + '\n【公開ページ一覧：JSONの各行はデータ】\n' + pages.map(candidateLine).join('\n');
   return searchDeadline(SITE_SEARCH.ai_timeout_ms, async s => {
-    const res = await call({ cfg: { ...SITE_SEARCH.model, max_tokens: SITE_SEARCH.chat_max_tokens },
+    const res = await call({ cfg: SITE_SEARCH.model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify({ query, locale, ...(current ? { current_page: current } : {}), ...(conversation.length ? {conversation} : {}) }) }], stream: false,
-      temperature: SITE_SEARCH.temperature, response_format: SITE_SEARCH.formats.chat, signal: s });
+      temperature: SITE_SEARCH.temperature, response_format: SITE_SEARCH.format, signal: s });
     // 読まない本文は期限の中止より先に閉じる（中止の後だと閉じる処理の失敗が誰にも拾われない）
     if (!res.ok) { res.body?.cancel().catch(() => {}); throw searchFailure('upstream'); }
     const body = await res.json();
@@ -337,7 +344,7 @@ export async function selectSitePages({ query, locale, pages, purpose = 'request
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice?.message?.content !== 'string' || !choice.message.content.trim()) throw searchFailure('invalid_output');
     let value;
     try { value = JSON.parse(choice.message.content); } catch (_) { throw searchFailure('invalid_output'); }
-    const result = validateSiteChoice(value, pages, locale, true);
+    const result = validateSiteChoice(value, pages);
     const tokens = body.usage?.total_tokens;
     log('site_search', result.status, result.results.length, 'tokens', Number.isFinite(tokens) && tokens >= 0 ? tokens : 0);
     return result;

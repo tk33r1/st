@@ -1,6 +1,7 @@
 import { SITE_RANK, SITE_SEARCH } from './personas.js';
-import { fetchSearchSource, getSiteSnapshot, readSearchText, searchDeadline, searchFailure, sha256, snapshotHash } from './site-search.js';
+import { fetchSearchSource, getSiteSnapshot, keepShared, readSearchText, searchDeadline, searchFailure, sha256, snapshotHash } from './site-search.js';
 import { rankTargets, toRankCandidate } from './site-rank.js';
+import { utf8Length } from './bytes.js';
 
 // 入力から URL を作らない。scope と媒体のディレクトリの対応はここだけに持つ。
 const SEARCH_SCOPES = Object.freeze({
@@ -114,7 +115,7 @@ export function makeDailySnapshot(scope, files) {
   const { media } = searchScope(scope);
   if (!Array.isArray(files) || !files.length || files.some(f => !Array.isArray(f) || f.length !== 2 || typeof f[1] !== 'string')
     || files[0][0] !== 'search-index.json') throw searchFailure('index_unavailable');
-  if (files.reduce((sum, f) => sum + new TextEncoder().encode(f[1]).byteLength, 0) > SITE_RANK.daily_index_max_bytes) throw searchFailure('index_unavailable');
+  if (files.reduce((sum, f) => sum + utf8Length(f[1]), 0) > SITE_RANK.daily_index_max_bytes) throw searchFailure('index_unavailable');
   const head = dailyHead(scope, files[0][1]);
   if (files.length !== Math.max(1, head.years.length)) throw searchFailure('index_unavailable');
   const raw = [], ids = new Set(), categories = new Set(), months = new Set();
@@ -160,15 +161,15 @@ async function dailyText(url, signal, budget) {
   return readSearchText(response, signal, SITE_RANK.daily_index_max_bytes, budget);
 }
 
-async function fetchDailySnapshot(scope, signal, shared = false, lease = null) {
+async function fetchDailySnapshot(scope, signal, shared = false, lease = null, ctx = null) {
   const owner=new AbortController(),stop=()=>{if(!lease?.shared) owner.abort();};
   if(signal?.aborted) stop();else signal?.addEventListener('abort',stop,{once:true});
   try {return await searchDeadline(SITE_SEARCH.list_timeout_ms, async s => {
     const { media } = searchScope(scope), base = `https://tk.st/job/${media}/`, budget = { bytes: 0 };
     const text = async url => {
       if (!shared) return dailyText(url,s,budget);
-      const value=await fetchSearchSource(url,{signal:s,refresh:true,maxBytes:SITE_RANK.daily_index_max_bytes});
-      budget.bytes+=new TextEncoder().encode(value).byteLength;
+      const value=await fetchSearchSource(url,{signal:s,refresh:true,maxBytes:SITE_RANK.daily_index_max_bytes,ctx});
+      budget.bytes+=utf8Length(value);
       if(budget.bytes>SITE_RANK.daily_index_max_bytes) throw searchFailure('index_unavailable');
       return value;
     };
@@ -193,7 +194,7 @@ async function fetchDailySnapshot(scope, signal, shared = false, lease = null) {
 
 // 更新は要求の期限・切断に従う。全ファイルとハッシュがそろうまで共有状態を差し替えない。
 // 画面と版が違っても、既知の絞り込みなら完全な旧版を使える。未知の絞り込みは更新を待つ。
-export async function getDailySnapshot(scope, { filters = {}, generation, signal } = {}) {
+export async function getDailySnapshot(scope, { filters = {}, generation, signal, ctx = null } = {}) {
   if (!searchScope(scope).media) throw searchFailure('invalid_request');
   filters = normalizeScopeFilters(scope, filters);
   generation = scopeGeneration(scope, generation);
@@ -214,7 +215,7 @@ export async function getDailySnapshot(scope, { filters = {}, generation, signal
   state.retryAt = now + SITE_SEARCH.list_retry_ms;
   let snapshot;
   try {
-    state.lease={shared:false};state.pending=fetchDailySnapshot(scope, signal, false, state.lease);
+    state.lease={shared:false};state.pending=keepShared(ctx, fetchDailySnapshot(scope, signal, false, state.lease));
     snapshot = await state.pending;
     if (signal?.aborted) throw searchFailure('cancelled');
     state.snapshot = snapshot; state.fetchedAt = Date.now();
@@ -239,7 +240,7 @@ export function makeListSnapshot(scope,text,publication) {
   const spec=searchScope(scope);
   if(!spec.list || !publication?.rankReady) throw searchFailure('index_updating');
   let list;try {list=JSON.parse(text);} catch(_) {throw searchFailure('index_unavailable');}
-  if(!Array.isArray(list) || list.length>10000 || new TextEncoder().encode(text).byteLength>2*1024*1024) throw searchFailure('index_unavailable');
+  if(!Array.isArray(list) || list.length>10000 || utf8Length(text)>2*1024*1024) throw searchFailure('index_unavailable');
   const byUrl=new Map(publication.raw.map(p=>[p.url,p])), ids=new Set(), urls=new Set(), raw=[];
   for(const row of list) {
     if(!row || !((typeof row.id==='string' && !!row.id) || Number.isSafeInteger(row.id)) || typeof row.title!=='string' || !row.title.trim()
@@ -294,18 +295,19 @@ export async function getRankSnapshot(scope,{ctx,generation,signal}={}) {
         const state=dailySnapshots.get(scope);
         let next;
         if(state?.refreshing && state.pending) {if(state.lease) state.lease.shared=true;next=await state.pending;}
-        else next=await fetchDailySnapshot(scope,undefined,true);
+        else next=await fetchDailySnapshot(scope,undefined,true,null,ctx);
         if(!dailySnapshots.has(scope)) dailySnapshots.set(scope,{snapshot:null,fetchedAt:0,retryAt:0,refreshing:false});
         const target=dailySnapshots.get(scope);target.snapshot=next;target.fetchedAt=Date.now();return next;
       }
       const [text,publication]=await Promise.all([
-        fetchSearchSource(`https://tk.st/data/${spec.list}.json`,{refresh:true,maxBytes:2*1024*1024}),
+        fetchSearchSource(`https://tk.st/data/${spec.list}.json`,{refresh:true,maxBytes:2*1024*1024,ctx}),
         getSiteSnapshot(ctx,undefined,{refresh:true})]);
       const next=makeListSnapshot(scope,text,publication);await snapshotHash(next);
       listSnapshots.set(scope,{snapshot:next,at:Date.now()});return next;
     // 更新失敗後は公開索引との照合ができないため、手元の版が一致していても再取得の間隔まで②を止める。
     })().then(next=>{update.blocked=false;return next;},error=>{update.blocked=true;throw error;}).finally(()=>{update.pending=null;});
     update.pending.catch(()=>{});
+    keepShared(ctx,update.pending);
   }
   if(update.pending) {
     const pending=update.pending;

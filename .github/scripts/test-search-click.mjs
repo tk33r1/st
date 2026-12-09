@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import vm from 'node:vm';
+import {loadMagiWorker} from './magi-worker-vm.mjs';
 import {webcrypto,createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const read=path=>readFileSync(path,'utf8');
@@ -15,9 +15,8 @@ function worker() {
   const sandbox={aiModels:JSON.parse(read('config/ai-models.json')),bundledContext:JSON.parse(read('data/magi-context.json')),
     Request,Response,ReadableStream,TextEncoder,TextDecoder,AbortController,URL,crypto:webcrypto,setTimeout,clearTimeout,console:{log(){}},
     fetch:async()=>{throw new Error('外部への通信はしない');}};
-  const ctx=vm.createContext(sandbox),strip=s=>s.replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export (?=(?:async )?function)/g,'');
-  const modules=['languages.js','personas.js','classification.js','research.js','magi-mode.js','site-search.js','search-scope.js','site-rank.js','speech.js'];
-  vm.runInContext(modules.map(f=>strip(read('workers/magi2/'+f))).join('\n')+'\n'+strip(read('workers/magi2/src/index.js')).replace('export default {','globalThis.worker={'),ctx);
+  // 本番コードは src/index.js の import をたどって読む（依存を足しても、ここに一覧を書き足さずに済む）
+  const ctx=loadMagiWorker(sandbox);
   const DB={prepare(sql){return {bind(...args){return {
     async first(){assert.match(sql,/RETURNING count/);const [key,day,limit]=args,id=key+'|'+day,n=counts.get(id)||0;if(n>=limit) return null;counts.set(id,n+1);return {count:n+1};},
     async run(){assert.match(sql,/INSERT INTO search_clicks/);rows.push(args);return {success:true};}};}};}};

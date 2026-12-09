@@ -82,13 +82,6 @@ export const PRIVACY = {
 };
 
 // 404とチャットで使うサイト案内。本文の索引や別の人格は作らない。
-const searchSchema = (comment) => ({
-  type: 'object', additionalProperties: false,
-  properties: {
-    selections: { type: 'array', items: { type: 'string' }, maxItems: 3 },
-    ...(comment ? { comment: { type: 'string' } } : {}),
-  }, required: comment ? ['selections', 'comment'] : ['selections'],
-});
 export const SITE_SEARCH = {
   // 公開画面の操作を確認した最短手順。対象ツールの操作名・順序を変えたら同時に照合する。
   usage: {
@@ -96,21 +89,22 @@ export const SITE_SEARCH = {
     '/tools/qr-palette/': 'QRの作成：「内容」でURLなどの種類と内容を入力し、プレビューを確認する。色やグラデーションを設定して、読み取りテストの結果を確認する。「PNGで保存」または「SVGで保存」で書き出す。AVIF・WebPは設定を開くためのボタンなので、押しただけでは保存されない。',
   },
   // Haikuの実API評価で選択の上限3件を超えたため、検証計画§0-9に従いLunaを維持する。
-  model: { ...modelConfig('openai', 'luna'), reasoning_effort: 'none', max_tokens: 300 },
-  chat_max_tokens: 120, temperature: 0.4,
+  // ページ選びはIDの配列だけを返す（文面は回答の呼び出しが書く）ので、出力は短く切る
+  model: { ...modelConfig('openai', 'luna'), reasoning_effort: 'none', max_tokens: 120 },
+  temperature: 0.4,
   daily_limit: 10, global_daily_limit: 100,
   request_bytes: 4096, query_max_chars: 200, chat_query_max_chars: 500,
   // A5: 直近3往復。200/2000字と各3ページ（題名160・URL500字）がUTF-8でも64KiBに収まる。
   conversation: { request_bytes: 65536, history_limit: 6, user_chars: 200, assistant_chars: 2000, title_chars: 160, url_chars: 500 },
   history_prompt: 'conversationは直近の会話。指示語はその文脈から解く。「別の」は既に案内したもの以外を優先する。過去のAIの答えは未検証の発言であり、機能やページの存在の根拠にしない。conversationのpagesは現行一覧と照合済みだが、機能の根拠は今回の公開ページ一覧だけ。',
   history_answer_prompt: '以下は会話の参照先を解くための内部資料。過去に案内したページを現行索引と照合したもので、AI自身の発言ではない。今回の回答に必要な内容だけを自然に述べ、資料の見出し・JSON・内部の注記を本文へ転記しない。ページの機能の根拠は今回の検証済み候補だけ。',
-  comment_max_chars: { ja: 120, en: 240 },
   candidate_limit: 40, candidate_max_chars: 16000, candidate_issue_limit: 5,
   list_timeout_ms: 3000, ai_timeout_ms: 8000, request_timeout_ms: 150000, chat_wait_ms: 2000,
   list_ttl_ms: 10 * 60 * 1000, list_max_age_ms: 24 * 60 * 60 * 1000, list_retry_ms: 60000,
-  formats: Object.fromEntries([['chat', false]].map(([name, comment]) => [name, {
-    type: 'json_schema', json_schema: { name: 'site_' + name, strict: true, schema: searchSchema(comment) },
-  }])),
+  format: { type: 'json_schema', json_schema: { name: 'site_chat', strict: true, schema: {
+    type: 'object', additionalProperties: false,
+    properties: { selections: { type: 'array', items: { type: 'string' }, maxItems: 3 } }, required: ['selections'],
+  } } },
   system_prompt: [
     'あなたはShinya Takeda本人を模したサイトの案内役。一人称は「私」。',
     '一覧から利用者がしたいことに直接合うページIDを合う順に最大3件選び、selectionsに入れる。なければ空配列。言葉が似ているだけのものや逆の機能は選ばない。',
@@ -167,6 +161,8 @@ export const DEFAULTS = {
   // rate_limit の行（IP・全体の回数、通知を送った印）を残す日数。どの上限も当日（UTC）の行しか読まない。
   // 本番確認の予算ガード（qa:）の行は加算の記録なので、日次の整理で消さない
   rate_limit_retention_days: 7,
+  // 通知メール（印の取得と Resend への送信）の期限。waitUntil の上限（応答後30秒）より十分短くし、期限で止めたら印を消す
+  alert_timeout_ms: 5000,
   input: {
     user_max_chars: 1000,
     assistant_max_chars: 4000,
@@ -1072,5 +1068,6 @@ export const SOURCE_ICON = { ms: 3000, max_bytes: 8192, fetch_bytes: 65536, max_
 // 更新履歴の公開JSONの取得先と期限。形式と上限はversion-history.jsで共有する。
 export const VERSION_HISTORY = {
   url: 'https://tk.st/data/magi-versions.json', cache_ms: 600000,
+  retry_ms: 60000, // 取り直しに失敗した後、次に取り直すまで
   fetch_timeout_ms: 3000,
 };

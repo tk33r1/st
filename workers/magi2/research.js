@@ -1,6 +1,6 @@
 // Web検索のストリーム解析、公開出典の本文・アイコン取得、照合の入出力の組立て。AI呼び出しと照合の制御は入口側で行う。
 import { RESEARCH, SOURCE_ICON } from './personas.js';
-import { classifySlice, exactKeys } from './classification.js';
+import { classifySlice, exactKeys, languageNote } from './classification.js';
 import { searchDeadline, searchFailure } from './site-search.js';
 
 // 両社のWeb検索SSEを本文・出典・引用位置へ読む。通信・上限は呼出側が制御する。
@@ -167,12 +167,33 @@ function decodeSourceHtml(raw) {
       }).replace(/&(?:amp|lt|gt|quot|apos|nbsp);/g, n => ({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&nbsp;':' '}[n]));
 }
 
+// バイト列を btoa に渡す文字列にする。展開（...）で一度に渡すと、大きな画像で引数の数の上限（RangeError）を超えるので区切る
+function binaryString(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return out;
+}
+
+// <main>・<article> の区画の中身を、いちばん外側の区画ごとに取り出す。入れ子の <article>（記事の中のコメント・関連記事など）で
+// 最初の閉じタグに当たっても切らない。開きと閉じの数が合わない壊れたページは、従来どおり最も近い閉じタグまでを読む
+function htmlSections(raw) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (const m of raw.matchAll(/<(\/?)(?:main|article)\b[^>]*>/gi)) {
+    if (!m[1]) { if (!depth) start = m.index + m[0].length; depth++; }
+    else if (depth && !--depth) out.push(raw.slice(start, m.index));
+  }
+  if (depth) return [...raw.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)].map(m => m[2]);
+  return out;
+}
+
 export function researchSourceBlocks(raw, html) {
   if (html) {
-    raw = raw.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+    // コメントも先に外す（コメントアウトした <article> などを、区画の開き・閉じとして数えない）
+    raw = raw.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
     // 本文の区画はすべて読み、記事の見出し（公開日・更新日を置くことが多い）を残す。区画が無いページは周りの部品を外して全体を読む。
     // 区画の本文がごく短いページ（天気予報の表が区画の外にある tenki.jp など。2026-10-24）も全体を読む
-    const sections = [...raw.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)].map(m => m[2]).filter(t => t.trim());
+    const sections = htmlSections(raw).filter(t => t.trim());
     const picked = sections.length ? decodeSourceHtml(sections.join(' ').replace(/<nav\b[^>]*>[\s\S]*?<\/nav\s*>/gi, ' ')) : '';
     const size = s => s.replace(/\s+/g, '').length;
     if (size(picked) >= RESEARCH.verify.section_min_chars) raw = picked;
@@ -192,35 +213,39 @@ export function researchSourceBlocks(raw, html) {
   return {blocks, truncated: kept.length < text.length};
 }
 
-// エラー用readLimitedは途中の本文を返すため、根拠の取得では完了と打切りを別に扱う。
-async function readResearchSourceBody(res, signal, html, charset) {
-  if (!res.body) return {raw:'',truncated:false};
-  const reader = res.body.getReader(), chunks = [];
-  let size = 0, onStop;
-  const decode = truncated => {
-    const bytes = new Uint8Array(size); let at = 0;
-    for (const chunk of chunks) {bytes.set(chunk,at);at += chunk.length;}
-    const head = html ? new TextDecoder().decode(bytes.subarray(0,2048)) : '';
-    const declared = charset || head.match(/<meta\b[^>]*\bcharset\s*=\s*["']?([^\s;"'/>]+)/i)?.[1] || 'utf-8';
-    if (!/^(?:utf-8|utf8|us-ascii|shift_jis|shift-jis|sjis|windows-31j|euc-jp|iso-2022-jp)$/i.test(declared)) throw new Error('unsupported_source_encoding');
-    return {raw:new TextDecoder(declared,{fatal:true}).decode(bytes,{stream:truncated}),truncated};
-  };
+// 本文を先頭 maxBytes まで読み、残りは読まずに閉じる。truncated は上限で読むのをやめた印（ちょうど上限で終わった本文も含む）。
+// signal で止めたら読みかけの本文も閉じて cancelled で終える。出典の本文とアイコンで共通
+async function readSourceBytes(body, maxBytes, signal) {
+  const reader = body.getReader(), chunks = [];
+  let size = 0, done = false, onStop;
   const stopped = new Promise((_,reject) => {
     onStop = () => reject(searchFailure('cancelled'));
     if (signal.aborted) onStop(); else signal.addEventListener('abort',onStop,{once:true});
   });
   try {
-    while (size < RESEARCH.verify.source_bytes) {
-      const {done,value} = await Promise.race([reader.read(),stopped]);
-      if (done) return decode(false);
-      const kept = value.subarray(0,RESEARCH.verify.source_bytes - size); size += kept.byteLength;
+    while (size < maxBytes) {
+      const next = await Promise.race([reader.read(),stopped]);
+      if (next.done) { done = true; break; }
+      const kept = next.value.subarray(0,maxBytes - size); size += kept.byteLength;
       chunks.push(kept);
     }
-    return decode(true);
   } finally {
     signal.removeEventListener('abort',onStop); reader.cancel().catch(() => {});
     try {reader.releaseLock();} catch {}
   }
+  const bytes = new Uint8Array(size); let at = 0;
+  for (const chunk of chunks) {bytes.set(chunk,at);at += chunk.length;}
+  return {bytes,truncated:!done};
+}
+
+// エラー用readLimitedは途中の本文を返すため、根拠の取得では完了と打切りを別に扱う。
+async function readResearchSourceBody(res, signal, html, charset) {
+  if (!res.body) return {raw:'',truncated:false};
+  const {bytes,truncated} = await readSourceBytes(res.body,RESEARCH.verify.source_bytes,signal);
+  const head = html ? new TextDecoder().decode(bytes.subarray(0,2048)) : '';
+  const declared = charset || head.match(/<meta\b[^>]*\bcharset\s*=\s*["']?([^\s;"'/>]+)/i)?.[1] || 'utf-8';
+  if (!/^(?:utf-8|utf8|us-ascii|shift_jis|shift-jis|sjis|windows-31j|euc-jp|iso-2022-jp)$/i.test(declared)) throw new Error('unsupported_source_encoding');
+  return {raw:new TextDecoder(declared,{fatal:true}).decode(bytes,{stream:truncated}),truncated};
 }
 
 export async function readResearchSource(item, signal) {
@@ -339,22 +364,13 @@ async function fetchSourceIcon(hrefs, signal) {
             continue;
           }
           if (!res.ok || !res.body) { res.body?.cancel().catch(() => {}); break; }
-          const reader = res.body.getReader(), chunks = [];
-          let size = 0;
-          try {
-            while (size <= SOURCE_ICON.fetch_bytes) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              chunks.push(value); size += value.byteLength;
-            }
-          } finally { reader.cancel().catch(() => {}); }
-          if (!size) break;
+          // 期限・切断で止めたら読みかけの本文も閉じる（ほかの本文の読み取りと同じ）。
           // 上限を超えたファイルも先頭だけを渡す。大きな .ico（256px まで入れた 100KB 前後のもの）は目次と小さな画像が先頭にあり、
           // 範囲の外の画像は sourceIconFit が飛ばす。.ico 以外は画面へ渡す上限より大きいので付かない
-          const length = Math.min(size, SOURCE_ICON.fetch_bytes), bytes = new Uint8Array(length); let at = 0;
-          for (const c of chunks) { if (at >= length) break; const part = c.subarray(0, length - at); bytes.set(part, at); at += part.byteLength; }
+          const { bytes } = await readSourceBytes(res.body, SOURCE_ICON.fetch_bytes, stop);
+          if (!bytes.length) break;
           const icon = sourceIconFit(bytes);
-          if (icon) return `data:${icon.type};base64,${btoa(String.fromCharCode(...icon.bytes))}`;
+          if (icon) return `data:${icon.type};base64,${btoa(binaryString(icon.bytes))}`;
           break;
         }
       }
@@ -416,8 +432,14 @@ function researchVerificationFormat(evidence) {
       required:['label','text','status','citations']}}, place_used:{type:'boolean'}}, required:['parts','place_used']}}};
 }
 
+// 固定の文言（確認日時・注記・推定所在地）の言語。会話の言語が決まらず「利用者の文の言語」（other）のときは、
+// 本文の言語をこちらで言い当てられないので、画面の言語で書く（悪意への返答と同じ）
+export function researchLabelLanguage(replyLanguage, uiLanguage = 'en') {
+  return replyLanguage?.code === 'other' ? uiLanguage : replyLanguage?.code;
+}
+
 // place_used は、場所の指定が無い質問に推定所在地を使ったか（使ったら画面に前提を出す）。保存済みの評価の値（parts だけ）も読む
-export function verifiedResearchResult(value, evidence, replyLanguage) {
+export function verifiedResearchResult(value, evidence, replyLanguage, uiLanguage = 'en') {
   const fail = () => {throw verificationInvalid();};
   if (!(exactKeys(value,['parts']) || exactKeys(value,['parts','place_used']) && typeof value.place_used === 'boolean')
     || !Array.isArray(value.parts) || !value.parts.length || value.parts.length > RESEARCH.verify.max_parts) fail();
@@ -449,7 +471,7 @@ export function verifiedResearchResult(value, evidence, replyLanguage) {
   // 未確認の項目は、モデルが書いた本文も項目名も表示しない（項目名に候補値を書かれても残らないように）。
   // 末尾の1行の固定文にまとめ、確かめた出典の印だけを付ける
   if (anyUnverified)
-    line(RESEARCH.unverified_note[replyLanguage?.code] || RESEARCH.unverified_note.en, unverified, false);
+    line(RESEARCH.unverified_note[researchLabelLanguage(replyLanguage, uiLanguage)] || RESEARCH.unverified_note.en, unverified, false);
   return {text, sources:{items,marks}, placeUsed:value.place_used === true};
 }
 
@@ -459,10 +481,95 @@ export function researchVerificationRequest(cfg,messages,verifiedNow,result,evid
   const text = content => typeof content === 'string' ? content : (content || []).filter(p => p.type === 'text').map(p => p.text).join('\n');
   const turns = messages.filter(m => m.role !== 'system'), latest = turns.findLastIndex(m => m.role === 'user');
   const conversation = turns.slice(0, latest).map(m => ({role:m.role, text:text(m.content)})).filter(m => m.text.trim());
-  const input = [{role:'system', content:RESEARCH.verify_prompt + '\nEstablished reply language: ' + (replyLanguage?.code || 'en')
+  // 言語が「利用者の文の言語」（other）のときは、検索の原案と同じく利用者の文を引いて指示する（other は言語名ではない）
+  const language = replyLanguage?.code === 'other' && replyLanguage.sample ? '\n' + languageNote(replyLanguage)
+    : '\nEstablished reply language: ' + (replyLanguage?.code || 'en');
+  const input = [{role:'system', content:RESEARCH.verify_prompt + language
       + `\nChecked at: ${verifiedNow.toISOString()} (UTC). Current date in Japan: ${researchLocalDate(verifiedNow)} (${RESEARCH.location.timezone}).`},
     {role:'user', content:JSON.stringify({conversation,question:text(turns[latest]?.content),draft:result.text,evidence,
       estimated_place:place ? placeName(place) : null,
       ...(place?.source === 'device' ? { device_coordinates: place.coordinates } : {})})}];
   return {cfg:{...cfg,max_tokens:RESEARCH.verify.max_tokens}, messages:input, response_format:researchVerificationFormat(evidence)};
+}
+
+// 利用者の推定所在地（Cloudflare が通信元の IP から推定した市・地域・国）。精度は市や県の単位で、外れることがある。
+// Web で調べるときだけ、場所の指定が無い質問（天気・近くの店など）の前提に使う。GPS は使わない
+export function requestPlace(request) {
+  const place = placeFields(request && request.cf || {});
+  return place.country && (place.city || place.region) ? place : null;
+}
+
+// 市・地域・国・タイムゾーンのうち、形の正しいものだけを返す（推定所在地と端末の所在地で共通）
+function placeFields(value) {
+  const place = {};
+  for (const key of ['city', 'region']) {
+    if (typeof value[key] === 'string' && /^[\p{L}\p{M}0-9 .'’-]{1,60}$/u.test(value[key].trim())) place[key] = value[key].trim();
+  }
+  if (typeof value.country === 'string' && /^[A-Z]{2}$/.test(value.country)) place.country = value.country;
+  if (typeof value.timezone === 'string' && /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){1,2}$/.test(value.timezone)) place.timezone = value.timezone;
+  return place;
+}
+
+// 座標は検索用の構造化データに限定する。表示名に混ぜず、通常会話・保存用の履歴にも足さない。
+export function devicePlace(value, now = Date.now()) {
+  const fresh = value && (Object.hasOwn(value, 'age_ms')
+    ? Number.isFinite(value.age_ms) && value.age_ms >= 0 && value.age_ms <= 300000
+    : Number.isFinite(value.timestamp) && now - value.timestamp <= 300000 && value.timestamp <= now + 10000);
+  if (!value || typeof value !== 'object' || !Number.isFinite(value.latitude) || Math.abs(value.latitude) > 90
+    || !Number.isFinite(value.longitude) || Math.abs(value.longitude) > 180
+    || !Number.isFinite(value.accuracy) || value.accuracy < 0 || value.accuracy > 10000
+    || !fresh) return null;
+  return { source: 'device', coordinates: { latitude: Math.round(value.latitude * 10000) / 10000,
+    longitude: Math.round(value.longitude * 10000) / 10000, accuracy: Math.ceil(value.accuracy) }, ...placeFields(value) };
+}
+
+// pause_turnで送り返すassistantのcontentを、届いたブロックと差分からそのまま復元する。
+export async function readResearchResponse(body, reader, provider, signal) {
+  const input = body.getReader(), decoder = new TextDecoder(), blocks = new Map(), partial = new Map();
+  const cancel = () => { input.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancel, { once: true });
+  let buffer = '';
+  const frame = text => {
+    const data = text.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
+    if (!data || data === '[DONE]') return;
+    const e = JSON.parse(data);
+    if (provider === 'anthropic') {
+      if (e.type === 'content_block_start') blocks.set(e.index, JSON.parse(JSON.stringify(e.content_block)));
+      if (e.type === 'content_block_delta') {
+        const b = blocks.get(e.index), d = e.delta;
+        if (!b) throw new Error('invalid_research_block');
+        if (d.type === 'text_delta') b.text = (b.text || '') + d.text;
+        if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
+        if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
+        if (d.type === 'citations_delta') { b.citations ||= []; b.citations.push(d.citation); }
+        if (d.type === 'input_json_delta') partial.set(e.index, (partial.get(e.index) || '') + d.partial_json);
+      }
+      // 引数の無いツールは partial_json に空文字を送ることがある。そのときは開始時の input（{}）のまま使う
+      if (e.type === 'content_block_stop' && partial.get(e.index)) {
+        const b = blocks.get(e.index);
+        if (!b) throw new Error('invalid_research_block');
+        b.input = JSON.parse(partial.get(e.index));
+      }
+    }
+    reader.push(e);
+  };
+  const drain = () => { let end; while ((end = buffer.indexOf('\n\n')) >= 0) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); } };
+  try {
+    while (true) {
+      if (signal.aborted) throw searchFailure('cancelled');
+      const next = await input.read();
+      if (signal.aborted) throw searchFailure('cancelled');
+      if (next.done) break;
+      buffer += decoder.decode(next.value, { stream: true }).replace(/\r/g, ''); drain();
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) { buffer += '\n\n'; drain(); }
+    return [...blocks.entries()].sort((a, b) => a[0] - b[0]).map(([, block]) => block);
+  } finally { signal.removeEventListener('abort', cancel); input.cancel().catch(() => {}); input.releaseLock(); }
+}
+
+// 照合した出典に、照合の終わりまでに取れたアイコンを付ける
+export function withSourceIcons(verified, iconFor) {
+  for (const item of verified.sources.items) { const icon = iconFor(item.url); if (icon) item.icon = icon; }
+  return verified;
 }

@@ -3,7 +3,7 @@
 人格・呼び出し設定は `personas.js`、モデル ID と表示名は `config/ai-models.json` が正本。
 人格カードの生成と更新はルートの `AGENTS.md` を参照。
 
-チャット・APIの進行制御は `src/index.js`、Web検索のストリーム解析と出典本文・アイコンの取得、Web回答の指示・照合の組立てと照合結果の検査は `research.js` が受け持つ。`.github/scripts` の検証・smoke は `magi-worker-vm.mjs` で本番のモジュールを丸ごと読み、`src/index.js` の一部を文字列で切り出さない。討議用入力の組立てとPOST入口を整理した記録は [simplify確認（2026-10-25）](archive/simplify確認20261025.md) を参照。
+チャット・APIの進行制御は `src/index.js`、Web検索のストリーム解析と出典本文・アイコンの取得、推定所在地の整形、Web回答の指示・照合の組立てと照合結果の検査は `research.js`、プロンプトへの絵文字とリアクションの検査・統合の答えの先頭の絵文字の印の切り取りは `reactions.js`、UTF-8のバイト数と16進文字列化は `bytes.js` が受け持つ（イベントの送出（`send`）は画面との契約の検査が読むので `src/index.js` に置く）。`.github/scripts` の検証・smoke と `test-magi2.mjs` は `magi-worker-vm.mjs` で本番のモジュールを import をたどって丸ごと読み、`src/index.js` の一部を文字列で切り出さない。モジュールを足したら `magi2-deploy-message.mjs` の `workerInputs` にも足す。討議用入力の組立てとPOST入口を整理した記録は [simplify確認（2026-10-25）](archive/simplify確認20261025.md) を参照。
 
 2026-10-17の残課題修正は[修正・限定評価・実時間観測](archive/残課題修正と観測20261017.md)を参照。選択ページに添えるPDF/QRの操作手順は`personas.js`の`SITE_SEARCH.usage`。対象ツールの操作を変えたら同時に照合する。検算・経験の推測・人格間の発言参照の規則も同ファイルが正本。
 人格の本文は120字の指示を維持し、指示を外した長い応答も `DEFAULTS.persona_response_max_chars`（4000字）で制限して討議の入力が膨らまないようにする。
@@ -106,7 +106,7 @@ site_chatのない旧③は従来どおり。②は最初に分岐し、会話�
 
 正本は手で直す`data/magi-versions.json`。`GET /magi2/versions`は固定URLから取得し、10分キャッシュする。取得失敗・形式不正・同梱分より古い履歴は、デプロイ時に同梱した分へ戻す。CORSはmodelsと同じで、公開情報のため認可とAI呼出しはない。取得先・期限は`personas.js`の`VERSION_HISTORY`、取得は`versions.js`。形式・並び・上限の検査は`version-history.js`を日次の検査と共有する。
 
-トップ/PWAはスプラッシュの版を押すと履歴パネルを開き、ⓘはサブタイトルの右へ移す。日英は画面の言語に合わせ、更新文を文字として描く。取得失敗でもチャットは続けられる。過去の分は本人が文面を採用して公開済み。結果と未確認範囲は[A4公開評価](archive/A4公開評価.md)。日付を確定できない2.1以前だけ、版はearlier・日付はnullとして「それ以前」と表示する。`data/magi-versions.json` の件数は制限せず、古い版をまとめたり消したりしない。トップ・PWA・配布済みのAPKは60件以内しか受け付けないので、Workerが応答時に新しい順で60件（末尾の earlier を含む）へ絞る（`displayVersions`・`VERSION_HISTORY_LIMITS.display_versions`）。古い版は画面の履歴から順に見えなくなるが、ファイルには残る。tk.st から読む本文の上限は512KB（`max_bytes`）。
+トップ/PWAはスプラッシュの版を押すと履歴パネルを開き、ⓘはサブタイトルの右へ移す。日英は画面の言語に合わせ、更新文を文字として描く。取得失敗でもチャットは続けられる。過去の分は本人が文面を採用して公開済み。結果と未確認範囲は[A4公開評価](archive/A4公開評価.md)。日付を確定できない2.1以前だけ、版はearlier・日付はnullとして「それ以前」と表示する。`data/magi-versions.json` の件数は制限せず、古い版をまとめたり消したりしない。新画面（`format=4`）には全件、`format=3` の画面には X.Y.Z を除いた全件を返す。60件以内しか受け付けない `format=2` の画面と形式指定の無い配布済みAPKには、Workerが応答時に新しい順で60件（末尾の earlier を含む）へ絞って返す（`displayVersions`・`VERSION_HISTORY_LIMITS.display_versions`）。古い版はそれらの画面の履歴から順に見えなくなるが、ファイルには残る。tk.st から読む本文の上限は512KB（`max_bytes`）。
 
 ## A2の事実確認（4.9・2026-10-15公開）
 
@@ -473,7 +473,7 @@ Anthropicのデータの扱いは [APIの保持期間](https://privacy.claude.co
 
 Webとアプリのメニュー「バグを報告」は `POST /magi2/bug-report` へ入力本文と明示的に選んだ添付画像だけを送る。
 本文は空欄不可・Unicodeコードポイントで2000文字まで。会話履歴や会話内の画像は自動では添えず、報告の本文と添付画像はDBやログに保存しない。
-既存のOrigin/APIキー認可を使い、D1の `rate_limit` でIPごと5通・全体100通/日（UTC）に制限する。
+既存のOrigin/APIキー認可を使い、D1の `rate_limit` でIPごと5通・全体20通/日（UTC）に制限する。Originは名乗れるので、全体の上限はResendの無料枠（100通/日）より十分低くし、同じ `RESEND_API_KEY` で送る残高切れ・上限の通知の枠を残す。
 Resendで固定宛先 `magi@tk.st` へ送り、`RESEND_API_KEY` と既存の `ALERT_FROM` を使う。`ALERT_TO` は使わない。
 いずれかのsecretやDBが無い・メール送信が失敗した場合は503を返し、画面は入力を保持する。
 添付はPNG・JPEG・WebPを3枚まで、1枚5MiB・合計10MiB。JSON受信は14MiBまでに制限し、MIME・Base64・ファイル先頭の署名を検査する。SVG・外部URLは受け付けず、添付名はWorkerが `bug-report-<番号>.<拡張子>` に固定する。

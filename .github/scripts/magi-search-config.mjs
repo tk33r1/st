@@ -6,7 +6,7 @@ import {loadMagiWorker} from './magi-worker-vm.mjs';
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 // 会社ごとのパラメーター名・推論時のsampling除外・Web回答と照合の組立ても本番のコードを丸ごと読んで使う。
 const ctx = loadMagiWorker();
-vm.runInContext('globalThis.config = { model: SITE_SEARCH.model, temperature: SITE_SEARCH.temperature, top_p: DEFAULTS.top_p, chat_max_tokens: SITE_SEARCH.chat_max_tokens, formats: SITE_SEARCH.formats,'
+vm.runInContext('globalThis.config = { model: SITE_SEARCH.model, temperature: SITE_SEARCH.temperature, top_p: DEFAULTS.top_p, format: SITE_SEARCH.format,'
   + ' judge: { model: DEFAULTS.models.judge, format: DEBATE.format }, judge_fallback: { model: DEFAULTS.models.judge_fallback, format: DEBATE.format },'
   + ' magi: { motion: { model: DEFAULTS.models.motion, format: MAGI_MODE.motion_format, prompt: MAGI_MODE.motion_prompt } },'
   + ' classify: INTENT_CLASSIFY, classify_smoke: ['
@@ -115,7 +115,7 @@ if (process.argv.includes('--validate-site-smoke')) {
   vm.runInContext(`
     if (!Array.isArray(smokeValues) || smokeValues.length !== config.site_smoke.length) throw new Error('Site smoke response count mismatch');
     smokeValues.forEach((value, i) => {
-      const test = config.site_smoke[i], result = validateSiteChoice(value, test.pages, 'ja', true);
+      const test = config.site_smoke[i], result = validateSiteChoice(value, test.pages);
       if (result.results.length !== value.selections.length) throw new Error('Invalid site smoke response');
     });`, ctx);
   process.stdout.write('OK');

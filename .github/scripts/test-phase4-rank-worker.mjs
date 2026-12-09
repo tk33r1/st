@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {loadMagiWorker} from './magi-worker-vm.mjs';
 import {webcrypto,createHash} from 'node:crypto';
 const read=path=>readFileSync(path,'utf8'), digest=value=>createHash('sha256').update(value).digest('hex');
 const publication=read('.github/site-search/phase4/site-index.json');
@@ -18,10 +19,9 @@ function worker() {
       assert.equal(url,'https://api.typesafe.ai/v1/systemone');const body=JSON.parse(options.body);jev.push(body);
       return Response.json({answers:Object.fromEntries(Object.keys(body.questions).map(id=>[id,{type:'noul',noul:.9}]))});
     }};
-  const ctx=vm.createContext(sandbox),strip=s=>s.replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export (?=(?:async )?function)/g,'');
-  const modules=['languages.js','personas.js','classification.js','research.js','magi-mode.js','site-search.js','search-scope.js','site-rank.js','speech.js'];
-  vm.runInContext(modules.map(f=>strip(read('workers/magi2/'+f))).join('\n')+'\n'+strip(read('workers/magi2/src/index.js')).replace('export default {','globalThis.worker={')
-    +'\nglobalThis.helpers={makeListSnapshot,fetchSearchSource,getRankSnapshot,rankSnapshotUpdates,listSnapshots,searchSources,cache,rankTargets};',ctx);
+  // 本番コードは src/index.js の import をたどって読む（依存を足しても、ここに一覧を書き足さずに済む）
+  const ctx=loadMagiWorker(sandbox);
+  vm.runInContext('globalThis.helpers={makeListSnapshot,fetchSearchSource,getRankSnapshot,rankSnapshotUpdates,listSnapshots,searchSources,cache,rankTargets};',ctx);
   const env={SITE_RANK_ENABLED:'true',SITE_RANK_SCOPES:'site,nitori,retail,tools,game',MAGI_TYPESAFE_API_KEY:'synthetic-key',
     DB:{prepare(sql){return {bind(key,day,limit){return {async first(){assert.match(sql,/RETURNING count/);const id=key+'|'+day,n=counts.get(id)||0;if(n>=limit) return null;counts.set(id,n+1);return {count:n+1};}};}};}}};
   const request=(body,{path='/search/api/rank',method='POST',origin='https://tk.st',signal,headers={}}={})=>ctx.worker.fetch(new Request('https://tk.st'+path,

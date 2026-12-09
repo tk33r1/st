@@ -11,8 +11,8 @@ const repo=fileURLToPath(new URL('../../',import.meta.url));
 // 依存を足したらここにも足す（test-magi2-deploy-message.mjs が src/index.js の import と照合する）。
 export const workerInputs=Object.freeze([
   'workers/magi2/src/index.js',
-  ...['classification','languages','magi-mode','personas','privacy','qa-budget','research','search-scope',
-    'site-rank','site-search','speech','versions','version-history'].map(name=>'workers/magi2/'+name+'.js'),
+  ...['bytes','classification','languages','magi-mode','personas','privacy','qa-budget','reactions','research','search-scope',
+    'secret','site-rank','site-search','speech','versions','version-history'].map(name=>'workers/magi2/'+name+'.js'),
   'config/ai-models.json','data/magi-context.json','data/magi-versions.json','workers/magi2/wrangler.toml',
 ]);
 export const isWorkerInput=path=>workerInputs.includes(path);

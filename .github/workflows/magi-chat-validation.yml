@@ -61,10 +61,11 @@ jobs:
           .github/scripts/node_modules/.bin/playwright install --with-deps chromium
       - name: Reject incompatible contracts and unverified releases
         run: |
-          node --test .github/scripts/test-magi-chat-contract.mjs .github/scripts/test-magi-release-gate.mjs .github/scripts/test-magi-chat-publication.mjs
+          node --test .github/scripts/test-magi-chat-contract.mjs .github/scripts/test-magi-release-gate.mjs .github/scripts/test-magi-chat-publication.mjs .github/scripts/test-magi2-deploy-message.mjs
           python .github/scripts/test-magi-production-smoke.py
       - name: Existing regressions
-        run: node --test --test-force-exit .github/scripts/test-magi2.mjs
+        # 検索②とクリック記録も magi2 の Worker を読む。検索の検査（search-phase4-validation.yml）は PR だけで動くので、ここでも回す
+        run: node --test --test-force-exit .github/scripts/test-magi2.mjs .github/scripts/test-phase4-rank-worker.mjs .github/scripts/test-search-click.mjs
       - name: Require new answers on Web and PWA
         run: |
           node .github/scripts/test-magi-camera-browser.mjs

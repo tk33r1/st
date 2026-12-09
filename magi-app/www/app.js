@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.3.2';
+var APP_VERSION = '7.3.3';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -2869,6 +2869,13 @@ function syncAgentPrivacyUI() {
     agentLog.querySelectorAll('[data-act="speak"]').forEach(function (el) { el.hidden = !(agentPrivacyState.features && agentPrivacyState.features.temporary_speech && agentItemFor(el)?.speech_sig); });
   }
 }
+// 保存の窓口（web-history.js）が、別のタブと同時に書いた会話を両方残したときの知らせ。
+// copied: 別のタブの版を別の保存済みの会話として残した。kept: 消そうとした会話が別のタブで変えられていたので、消さずに残した
+function agentHistoryConflictText(info) {
+  return info && info.type === 'kept'
+    ? tr('A chat you deleted had been changed in another tab, so it was kept.', '削除した会話は別のタブで変更されていたので、削除せずに残しました。')
+    : tr('This chat was also changed in another tab. That version was kept as a separate saved chat.', 'この会話は別のタブでも変更されていました。別のタブの内容は、別の保存済みの会話として残しました。');
+}
 // 新しい保存先（web-history.js）で、別のタブの変更や読み込みの完了を受けたとき。一時チャット中に戻り先の通常会話が消えていれば、戻り先も消す。
 function agentSavedSessionsChanged(ids) {
   var saved = typeof agentPrivacyState !== 'undefined' && agentPrivacyState && agentPrivacyState.suspended;
@@ -5228,7 +5235,8 @@ function renderAgentPrivacy(list, lang, data, nativeRows = []) {
 
 // AGENT_VERSIONS_BEGIN
 // トップとアプリで同じ、文字だけの更新履歴。チャットの状態には触れない。
-var agentVersionsCache = null, agentVersionsAt = 0, agentVersionsPending = null;
+// agentVersionsTtl: 画面で持つ時間。Worker の max-age に合わせる（Worker が取得に失敗して同梱の版で答えた後は短い）
+var agentVersionsCache = null, agentVersionsAt = 0, agentVersionsTtl = 600000, agentVersionsPending = null;
 function validAgentVersions(data) {
   return data && Array.isArray(data.versions) && data.versions.length > 0
     && data.versions.every(function (row) { return row && typeof row.version === 'string'
@@ -5239,13 +5247,15 @@ function validAgentVersions(data) {
         && row.changes[lang].every(function (text) { return typeof text === 'string' && text.length > 0 && Array.from(text).length <= 200; }); }); });
 }
 function loadAgentVersions() {
-  if (agentVersionsCache && Date.now() - agentVersionsAt < 600000) return Promise.resolve(agentVersionsCache);
+  if (agentVersionsCache && Date.now() - agentVersionsAt < agentVersionsTtl) return Promise.resolve(agentVersionsCache);
   if (agentVersionsPending) return agentVersionsPending;
-  var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 6000);
+  var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 6000), ttl = 600000;
   // format=4はX.Y・X.Y.Z・旧表記X.YZの全履歴（format=3はX.Y.Zを除く。配布済みの画面向け）
   agentVersionsPending = fetch(AGENT_API.replace(/\/chat$/, '/versions?format=4'), {signal:controller.signal})
     .then(async function (response) {
       if (!response.ok) throw new Error('versions_unavailable');
+      var age = /(?:^|,)\s*max-age=(\d+)/i.exec(response.headers.get('Cache-Control') || '');
+      ttl = age ? Math.min(600000, Number(age[1]) * 1000) : 600000;
       // 全履歴は件数で切らず、Workerと同じ512KiBのバイト上限で検査する。
       var reader = response.body.getReader(), chunks = [], size = 0;
       try {
@@ -5261,7 +5271,7 @@ function loadAgentVersions() {
       return JSON.parse(new TextDecoder().decode(bytes));
     })
     .then(function (data) { if (!validAgentVersions(data)) throw new Error('versions_invalid');
-      agentVersionsCache = data; agentVersionsAt = Date.now(); return data; })
+      agentVersionsCache = data; agentVersionsAt = Date.now(); agentVersionsTtl = ttl; return data; })
     .catch(function () { return null; }).finally(function () { clearTimeout(timer); agentVersionsPending = null; });
   return agentVersionsPending;
 }
@@ -6123,6 +6133,7 @@ function initWebHistory() {
     webHistory = window.MagiWebHistory.create({ legacy: localStorage, indexedDB: window.indexedDB, locks: navigator.locks,
       clean: function (s) { return s && typeof s === 'object' ? Object.assign({}, s, { history: cleanHistory(s.history) }) : null; },
       onChange: function (ids) { agentSavedSessionsChanged(ids); },
+      onConflict: function (info) { announceAgent(agentHistoryConflictText(info)); },
       onError: function () { announceAgent(tr('Could not save your chat history in this browser. Export your chats and reopen MAGI. No chats were deleted.', 'このブラウザに会話を保存できませんでした。会話を書き出してから、MAGIを開き直してください。会話は削除していません。')); } });
     webHistory.init();
   } catch (_) { webHistory = null; }

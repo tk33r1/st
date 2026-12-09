@@ -1,11 +1,12 @@
 // 評価専用入口。本番入口からは読み込まない。ホスト側のAccessとCLIのAPIキーを併用する。
 import worker from './index.js';
 import { SITE_SEARCH } from '../personas.js';
+import { sameSecret } from '../secret.js';
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!env.CLIENT_API_KEY || request.headers.get('x-api-key') !== env.CLIENT_API_KEY) {
+    if (!sameSecret(request.headers.get('x-api-key'), env.CLIENT_API_KEY)) {
       return Response.json({ error: { code: 'unauthorized' } }, { status: 401 });
     }
     if (url.pathname !== '/magi2/eval-delay') {

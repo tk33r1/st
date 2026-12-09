@@ -1,15 +1,18 @@
 import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, REPLY_LANGUAGE, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
 import { cleanMotion, parseVote, magiTally, cleanMagiHistory, magiHistoryNote } from '../magi-mode.js';
+import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule } from '../reactions.js';
 import { billingFailureBody, chatPageEvent, getSitePages, getSiteSnapshot, isBillingFailure, readLimited, resolveSiteHistory, searchDeadline, searchFailure, searchSlice, selectSitePages, sha256, siteGuide, snapshotHash } from '../site-search.js';
 import { rankCandidateHash, rankQuery, rankSearch, rankSiteUrl } from '../site-rank.js';
 import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSearchScope, normalizeScopeFilters, rankScopeConfig, rankScopeEnabled, scopeGeneration, searchScope } from '../search-scope.js';
 import { classifyQuery, cleanReplyLanguage, classifySlice, exactKeys, languageNote, isLanguageLetter, isKanaLetter, isJapaneseLetter } from '../classification.js';
-import { researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult } from '../research.js';
+import { devicePlace, readResearchResponse, requestPlace, researchLabelLanguage, researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult, withSourceIcons } from '../research.js';
 import { qaBudgetEnv } from '../qa-budget.js';
+import { sameSecret } from '../secret.js';
+import { hex, utf8Length } from '../bytes.js';
 // デプロイ時点の人格カード。wrangler がデプロイ時にバンドルへ取り込む（config/ai-models.json と同じ）。
 // 取得できないときの最後の拠り所で、デプロイし直すたびにその時点の最新に入れ替わる
 import bundledContext from '../../../data/magi-context.json';
-import { getVersionHistory } from '../versions.js';
+import { getVersionHistory, versionHistoryMaxAge } from '../versions.js';
 import { displayVersions, versionStyle } from '../version-history.js';
 
 import { speechLanguage, speechParts, speechSign, speechVerify } from '../speech.js';
@@ -122,9 +125,10 @@ async function handleBugReport(request, env, { requestId, cors, log = () => {} }
   }
   try {
     const day = utcDay();
-    // 匿名の入口なので、IPごと5通・全体100通/日に制限する。
+    // 匿名の入口なので、IPごと5通・全体20通/日に制限する。Origin は名乗れるので、全体の上限は Resend の無料枠（100通/日）より
+    // 十分に低くし、同じキーで送る残高切れ・上限の通知（sendAlert）の枠を報告で使い切らせない
     if (await countUp(env.DB, `bug-report:${requestIP(request)}`, day, 5) == null
-      || await countUp(env.DB, 'bug-report:global', day, 100) == null) {
+      || await countUp(env.DB, 'bug-report:global', day, 20) == null) {
       return httpError(429, { stage: 'rate_limit', code: 'report_limit', message: '送信の上限に達しました。時間を置いてお試しください', retryable: true }, requestId, cors);
     }
     const response = await fetch('https://api.resend.com/emails', {
@@ -150,15 +154,6 @@ async function handleBugReport(request, env, { requestId, cors, log = () => {} }
 // Content-Length が無い場合も、JSON を展開する前に読み取り量を制限する。
 // signal（省略できる）で止めたら、読み取り中の reader を止める（待つ Promise を打ち切るだけでは読み取りが残る）
 const tooLarge = () => stageError('bad_request', 'request_too_large', 'リクエストサイズが上限を超えています', { http_status: 413, retryable: false });
-// 文字列の UTF-8 でのバイト数。複製を作らずに数える（不正なサロゲートは数え方が少しずれるが、上限の判定には足りる）
-function utf8Length(text) {
-  let bytes = text.length;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (c > 0x7f) bytes += c > 0x7ff && (c < 0xd800 || c > 0xdfff) ? 2 : 1;
-  }
-  return bytes;
-}
 async function readJsonLimited(request, maxBytes, signal = null, metrics = null) {
   if (Number(request.headers.get('Content-Length')) > maxBytes) throw tooLarge();
   if (!request.body) throw stageError('bad_request', 'invalid_json', 'リクエストボディがありません', { retryable: false });
@@ -198,6 +193,24 @@ async function countUp(db, key, period, limit) {
     ON CONFLICT(ip, day) DO UPDATE SET count = count + 1 WHERE count < ?3 RETURNING count`)
     .bind(key, period, limit).first();
   return row ? row.count : null;
+}
+
+// 利用者と全体の回数を1つの文で一緒に進める（SQLite の1文は原子的。2回目の書き込みの失敗で、片方だけ進んだまま断らない）。
+// どちらかが上限なら、どちらも進めずに上限の側（'ip' か 'global'）を返す。利用者の上限を先に判定する
+async function countUpPair(db, key, globalKey, period, limit, globalLimit) {
+  if (limit > 0 && globalLimit > 0) {
+    const { results } = await db.prepare(`INSERT INTO rate_limit (ip, day, count)
+      SELECT k, ?3, 1 FROM (SELECT ?1 AS k UNION ALL SELECT ?2)
+      WHERE COALESCE((SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?3), 0) < ?4
+        AND COALESCE((SELECT count FROM rate_limit WHERE ip = ?2 AND day = ?3), 0) < ?5
+      ON CONFLICT(ip, day) DO UPDATE SET count = count + 1 RETURNING ip, count`)
+      .bind(key, globalKey, period, limit, globalLimit).all();
+    const mine = (results || []).find(r => r.ip === key);
+    if (mine) return { count: mine.count };
+  }
+  if (!(limit > 0)) return { limited: 'ip' };
+  const row = await db.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, period).first();
+  return { limited: (row ? row.count : 0) >= limit ? 'ip' : 'global' };
 }
 
 // 登録（react:）と取り消し（react-remove:）は別の枠で数える。登録の上限に達しても、トークンで所有を示す取り消しは止めない
@@ -563,7 +576,13 @@ async function alertUpstream(env, log, provider, res, ctx, signal) {
 // 送れなかったら印を消し、次の機会にまた試す。secret が無ければログに出すだけ。
 // signal（省略できる）で止められる：印を取る前に止まっていれば何もしない。印を取った後に止まったら Resend を呼ばずに
 // 印を消す。送信の途中で止まったら送信を中止して印を消す（D1 の後始末は止めずに最後まで行う）
+// signal を渡さない通知（ctx.waitUntil に任せるもの）も DEFAULTS.alert_timeout_ms で止める。Resend が応答しないまま
+// Cloudflare が waitUntil を打ち切ると finally も走らず、送っていない印が残ってその日の通知を止めてしまうため
 async function sendAlert(env, log, key, subject, lines, redact = false, signal = null) {
+  if (!signal) {
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), DEFAULTS.alert_timeout_ms);
+    try { return await sendAlert(env, log, key, subject, lines, redact, ac.signal); } finally { clearTimeout(timer); }
+  }
   if (!env.DB || !env.RESEND_API_KEY || !env.ALERT_TO || !env.ALERT_FROM) { log('alert', 'mail skipped (secret missing)', key); return; }
   if (signal?.aborted) return;
   const day = utcDay();
@@ -642,7 +661,7 @@ function cleanSiteHistory(value) {
       || row.role !== (assistant ? 'assistant' : 'user') || !text(row.content, assistant ? cfg.assistant_chars : cfg.user_chars)
       || !assistant && row.pages !== undefined) return null;
     const pages = assistant && row.pages !== undefined ? row.pages : [];
-    if (!Array.isArray(pages) || pages.length > 3 || pages.some(p => !p || Object.keys(p).length !== 2
+    if (!Array.isArray(pages) || pages.length > 3 || pages.some(p => !exactKeys(p, ['title', 'url'])
       || !text(p.title, cfg.title_chars) || !text(p.url, cfg.url_chars) || !/^\/(?!\/)/.test(p.url)
       || /[\\\s?#]/.test(p.url) || new URL(p.url, 'https://tk.st').origin !== 'https://tk.st')) return null;
     rows.push({role:row.role, content:row.content, ...(assistant ? {pages:pages.map(p => ({title:p.title,url:p.url}))} : {})});
@@ -650,26 +669,45 @@ function cleanSiteHistory(value) {
   return rows;
 }
 
+// 検索の入口（③・②）の断り方。404 の画面は status と code だけを読む
+const searchFail = ({ requestId, cors }) => (status, code) => httpError(status, {
+  stage: status === 429 ? 'rate_limit' : status < 500 ? 'bad_request' : 'upstream', code,
+  message: status === 429 ? '本日の利用上限に達しました。明日またお試しください' : status < 500 ? '検索の入力が不正です' : 'いまは AI に聞けません',
+  retryable: status === 503,
+}, requestId, cors);
+
+// 検索の入口の本文を読む（JSON だけ）。受け付けは②・③とも SITE_RANK.request_timeout_ms まで（遅い本文で待ち続けない）。
+// ②の残りの時間は、受付からの経過を引いて数える。読めなければ { response } で断る応答を返す
+async function readSearchBody(request, maxBytes, signal, fail, metrics = {}) {
+  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return { response: fail(400, 'invalid_json') };
+  try { return { body: await searchDeadline(SITE_RANK.request_timeout_ms, s => readJsonLimited(request, maxBytes, s, metrics), signal) }; }
+  catch (err) { return { response: fail(err.envelope?.http_status || 400, err.envelope?.code || (err.searchCode === 'timeout' ? 'request_timeout' : 'invalid_json')) }; }
+}
+
+// POST /search/api/rank：5scopeの②の共通入口。本文を読んだら handleSiteRank へ直接渡す（③の会話の期限と分岐を通さない）。
+// 期限は handleSiteRank が受付からの経過で数える。記録は handleSiteRank の site_rank の1行だけ
+async function handleSearchRank(request, env, ctx, context) {
+  const fail = searchFail(context), started = Date.now();
+  const read = await readSearchBody(request, SITE_SEARCH.request_bytes, request.signal, fail);
+  if (read.response) return read.response;
+  try { return await handleSiteRank(request, env, ctx, context, read.body, request.signal, started); }
+  catch (_) { return fail(503, 'search_unavailable'); }
+}
+
+// 旧入口 POST /magi2/site-search。mode の付いた要求は②（handleSiteRank）、それ以外は③（404 の AI 検索と会話）
 async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
-  const fail = (status, code) => httpError(status, {
-    stage: status === 429 ? 'rate_limit' : status < 500 ? 'bad_request' : 'upstream', code,
-    message: status === 429 ? '本日の利用上限に達しました。明日またお試しください' : status < 500 ? '検索の入力が不正です' : 'いまは AI に聞けません',
-    retryable: status === 503,
-  }, requestId, cors);
+  const fail = searchFail({ requestId, cors });
   const started = Date.now();
   let rank = false; // ②の要求は site_rank の1行だけを残す（③の elapsed_ms に混ぜない）
   try {
     return await searchDeadline(SITE_SEARCH.request_timeout_ms, async signal => {
-      if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail(400, 'invalid_json');
-      // 本文の受け付けは②・③とも6秒まで（遅い本文で待ち続けない）。②の残りの時間は、受付からの経過を引いて数える
-      let body;
-      const url = new URL(request.url), params = url.searchParams, rankPath = url.pathname === '/search/api/rank';
-      const siteChat = !rankPath && params.get('site_chat') === '1', metrics = {};
-      try { body = await searchDeadline(SITE_RANK.request_timeout_ms, s => readJsonLimited(request,
-        siteChat ? SITE_SEARCH.conversation.request_bytes : SITE_SEARCH.request_bytes, s, metrics), signal); }
-      catch (err) { return fail(err.envelope?.http_status || 400, err.envelope?.code || (err.searchCode === 'timeout' ? 'request_timeout' : 'invalid_json')); }
+      const params = new URL(request.url).searchParams;
+      const siteChat = params.get('site_chat') === '1', metrics = {};
+      const read = await readSearchBody(request, siteChat ? SITE_SEARCH.conversation.request_bytes : SITE_SEARCH.request_bytes, signal, fail, metrics);
+      if (read.response) return read.response;
+      const body = read.body;
       // mode のある要求は②。'rank' 以外の mode を③として動かさない
-      if (Object.hasOwn(body, 'mode') || rankPath) {
+      if (Object.hasOwn(body, 'mode')) {
         rank = true;
         if (metrics.bytes > SITE_SEARCH.request_bytes) return fail(413, 'request_too_large');
         return await handleSiteRank(request, env, ctx, { requestId, cors, log }, body, signal, started);
@@ -699,8 +737,14 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
           alert: 'alert:global', subject: '[MAGI] 本日のサイト全体の上限に達しました' }
         : { ipKey: 'search:' + ip, globalKey: 'search:global', ipLimit: SITE_SEARCH.daily_limit, globalLimit: SITE_SEARCH.global_daily_limit,
           alert: 'alert:site-search-global', subject: '[MAGI] AI検索の本日の全体上限に達しました' };
-      if (await countUp(env.DB, quota.ipKey, day, quota.ipLimit) == null) return fail(429, 'daily_limit_exceeded');
-      if (await countUp(env.DB, quota.globalKey, day, quota.globalLimit) == null) {
+      // 続きの質問は通常チャットと同じ行を、通常チャットと同じく一緒に数える（全体の上限で断る回は利用者の回数も進めない）。
+      // 初回の AI 検索は従来どおり IP → 全体の順で、全体の上限で断った回も IP の回数を残す
+      const counted = history.length > 0
+        ? await countUpPair(env.DB, quota.ipKey, quota.globalKey, day, quota.ipLimit, quota.globalLimit)
+        : await countUp(env.DB, quota.ipKey, day, quota.ipLimit) == null ? { limited: 'ip' }
+          : await countUp(env.DB, quota.globalKey, day, quota.globalLimit) == null ? { limited: 'global' } : {};
+      if (counted.limited === 'ip') return fail(429, 'daily_limit_exceeded');
+      if (counted.limited === 'global') {
         ctx.waitUntil(sendAlert(env, log, quota.alert, quota.subject, [
           `UTC日付: ${day}`, `全体上限: ${quota.globalLimit}`,
         ], true).catch(() => log('site_search', 'alert_failed')));
@@ -721,9 +765,7 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
           .catch(err => { if (signal.aborted) throw err; return classifyQuery({}, input, signal, log); });
         langNote = classified.langNote; language = classified.classification.reply_language;
         if (classified.malice) {
-          let comment = '';
-          await replyToMalice({env:upstream,cards,classified,uiLanguage:body.locale,signal,
-            send:(event, data) => {if(event === 'integrated') comment += data.delta;}, log});
+          const comment = await replyToMalice({env:upstream,cards,classified,uiLanguage:body.locale,signal,send:discardEvents,log});
           return reply({ status: 'no_results', results: [] }, comment, true);
         }
       }
@@ -784,7 +826,7 @@ async function handleSiteRank(request, env, ctx, { requestId, cors, log }, body,
   if (!rankScopeEnabled(env, scope)) return fail('disabled');
   // 本番測定中の媒体は専用キー付きの要求だけ許し、公開画面は停止したままにする。
   if ((daily || contract) && String(env.SITE_RANK_EVAL_SCOPES || '').split(',').map(s => s.trim()).includes(scope)
-    && (!env.SITE_RANK_EVAL_KEY || request.headers.get('x-api-key') !== env.SITE_RANK_EVAL_KEY)) return fail('disabled');
+    && !sameSecret(request.headers.get('x-api-key'), env.SITE_RANK_EVAL_KEY)) return fail('disabled');
   if (!env.DB || !env[SITE_RANK.key]) return fail('unavailable');
   try {
     return await searchDeadline(Math.max(1, SITE_RANK.request_timeout_ms - (Date.now() - started)), async s => {
@@ -799,7 +841,7 @@ async function handleSiteRank(request, env, ctx, { requestId, cors, log }, body,
           if(checked.updating || !snapshot) return fail('index_updating');
           if(daily && ((filters.category && !snapshot.categories.has(filters.category)) || (filters.month && !snapshot.months.has(filters.month)))) return fail('invalid_request',400);
           if(!daily && scope!=='site' && Object.keys(filters).length && info.total===0) return fail('invalid_request',400);
-        } else snapshot = daily ? await getDailySnapshot(scope, { filters, generation, signal: s }) : await getSiteSnapshot(ctx, s);
+        } else snapshot = daily ? await getDailySnapshot(scope, { filters, generation, signal: s, ctx }) : await getSiteSnapshot(ctx, s);
       }
       catch (e) {
         if (e.searchCode === 'cancelled') throw e;
@@ -854,7 +896,7 @@ async function handleSearchClick(request, env, { requestId, cors, log }) {
   try { body = await readJsonLimited(request, SEARCH_CLICK.request_bytes); } catch (err) { return fail(err.envelope?.http_status || 400, 'invalid_json'); }
   const { scope, query, list, position } = body || {};
   const href = clickHref(scope, body?.href);
-  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).sort().join() !== 'href,list,position,query,scope'
+  if (!exactKeys(body, ['href', 'list', 'position', 'query', 'scope'])
     || !href || !CLICK_LISTS.includes(list)
     || !Number.isSafeInteger(position) || position < 1 || position > SEARCH_CLICK.position_max
     || typeof query !== 'string' || query !== query.trim() || !query || Array.from(query).length > SEARCH_CLICK.query_max_chars
@@ -1034,37 +1076,6 @@ async function cleanupRateLimits(env, now) {
   await env.DB.prepare("DELETE FROM rate_limit WHERE day < ?1 AND ip NOT LIKE 'qa:%'").bind(cutoff).run();
 }
 
-// プロンプトへの絵文字の照合（統合の印と、Webの回答の後の別の呼び出しで共通）。一覧の絵文字を U+FE0F の有無を問わずに受け付ける。
-// prefix なら先頭の1文字（書記素）だけを見て、肌の色を外して照合する（後ろの余計な文字は無視）。
-// 書記素で切るので、一覧に無い合成絵文字（❤️‍🩹・😮‍💨 など）を、頭が同じ一覧の絵文字（❤️・😮）に化けさせない。一覧に無ければ null
-const VS16 = String.fromCodePoint(0xFE0F);
-const SKIN_TONES = new RegExp(`[${String.fromCodePoint(0x1F3FB)}-${String.fromCodePoint(0x1F3FF)}]`, 'gu');
-const reactionGraphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-// 一覧の外の絵文字（open）：絵文字の部品だけでできた書記素1つで、絵文字の本体（国旗の文字・キーキャップの囲みを含む）を持つもの。
-// 画面の agentEmojiValid と同じく、キーキャップ（1️⃣ など。U+20E3）も受け付ける
-const OPEN_EMOJI_CHARS = /^[\p{Extended_Pictographic}\p{Emoji_Component}]+$/u;
-const OPEN_EMOJI_BASE = new RegExp(`[\\p{Extended_Pictographic}\\p{Regional_Indicator}${String.fromCodePoint(0x20E3)}]`, 'u');
-// 肌の色を外した形にする（統合人格の札は黄色の親でそろえる）。肌の色が2つ以上の組（🫱🏻‍🫲🏼 など）は、外すと標準に無い列になるのでそのまま残す。
-// 肌の色で絵文字の表示になっていた文字（✌🏻 → ✌ など）は、外すと文字の表示に戻るので U+FE0F を補う
-function withoutSkinTone(v) {
-  if ((v.match(SKIN_TONES) || []).length !== 1) return v;
-  const [first = '', ...rest] = [...v.replace(SKIN_TONES, '')];
-  return first + (/\p{Emoji_Presentation}/u.test(first) || rest[0] === VS16 ? '' : VS16) + rest.join('');
-}
-function pickReaction(value, prefix = false, open = false) {
-  let v = String(value).trim();
-  if (prefix) v = [...reactionGraphemes.segment(v)][0]?.segment || '';
-  // 一覧の絵文字は肌の色を持たないので、印の中・別の呼び出しのどちらでも肌の色を外して照合する
-  const bare = v.replace(SKIN_TONES, '');
-  const listed = PROMPT_REACTION.emojis.find(e => bare === e || bare === e.replaceAll(VS16, ''));
-  if (listed || !open) return listed || null;
-  v = withoutSkinTone(v);
-  return v.length <= PROMPT_REACTION.open_max_chars && OPEN_EMOJI_CHARS.test(v) && OPEN_EMOJI_BASE.test(v)
-    && [...reactionGraphemes.segment(v)].length === 1 ? v : null;
-}
-// 指示の後ろに、選べる絵文字の一覧を付ける。一覧の外も描ける画面（open）には一覧を付けず、open の指示を使う
-const reactionText = (open, key) => open ? PROMPT_REACTION[`open_${key}`] : `${PROMPT_REACTION[key]}\n一覧: ${PROMPT_REACTION.emojis.join(' ')}`;
-
 // Webの回答のときだけ、プロンプトに付ける絵文字を別の呼び出しで選ぶ（非クリティカル：失敗・時間切れ・一覧に無い出力なら null）。
 // それ以外の回答では統合の呼び出しが答えと一緒に選ぶ（reactionSplitter）。
 // 今回の発言だけを見出しで引用して渡す（チャットの形のまま渡すと、モデルが答えを書く）。画像・添付は件数だけ
@@ -1239,7 +1250,7 @@ async function refreshPersonaCards(log) {
   // 直近のカードを保つ（まるごと置き換えると、欠けた人格だけ固定プロンプトに戻ってしまう）
   // そろうべきカードは3人格と統合人格の4枚
   const missing = cards ? [...PERSONAS.map(p => p.codename), SYNTHESIZER.codename].filter(c => !cards[c]) : [];
-  if (missing.length) log('persona_context', 'missing', missing.join(','));
+  if (missing.length) log('persona_context', 'missing', ...missing);
   const complete = !!cards && !missing.length;
   personaCards.expiresAt = Date.now() + (complete ? PERSONA_CONTEXT.ttl_ms : PERSONA_CONTEXT.retry_ms);
   if (cards) personaCards.cards = { ...personaCards.cards, ...cards };
@@ -1262,39 +1273,6 @@ const withCard = (p, cards, header = PERSONA_CONTEXT.header) => (cards && cards[
   ? { ...p, system_prompt: `${p.system_prompt}\n\n${header}\n${cards[p.codename]}` }
   : p;
 
-// 統合の答えの1行目に書かせた絵文字の印（PROMPT_REACTION.marker、例: [REACTION:👍]）を本文から切り取る。
-// 先頭が印でなければすぐに素通しし（答えの表示を遅らせない）、印なら閉じ括弧まで待って、一覧にある絵文字だけを onReaction へ渡す。
-// 印の後の空行も落とす。閉じない印の行は捨て、印のまま長すぎる行（marker_max_chars）は印ではないとして素通しする。
-function reactionSplitter(onReaction, open = false) {
-  const { marker, marker_max_chars: max } = PROMPT_REACTION;
-  let buf = '', state = 'head'; // head（印を待つ）→ lead（印の後の空白を落とす）→ body（素通し）
-  const lead = s => { const t = s.replace(/^\s+/, ''); if (t) state = 'body'; return t; };
-  const head = final => {
-    const s = buf.replace(/^\s+/, '');
-    if (!(s.length < marker.length ? marker.startsWith(s) : s.startsWith(marker))) { state = 'body'; return buf; }
-    const close = s.indexOf(']'), nl = s.indexOf('\n');
-    const end = close >= 0 && (nl < 0 || close < nl) ? close : nl;
-    if (end < 0) {
-      if (!final && s.length < max) return '';
-      state = 'body'; return final && s.startsWith(marker) ? '' : buf;
-    }
-    if (end === close) { const emoji = pickReaction(s.slice(marker.length, close), false, open); if (emoji) onReaction(emoji); }
-    state = 'lead';
-    return lead(s.slice(end + 1));
-  };
-  return {
-    feed(delta) { if (state === 'body') return delta; if (state === 'lead') return lead(delta); buf += delta; return head(false); },
-    end() { return state === 'head' ? head(true) : ''; },
-  };
-}
-
-// 統合に絵文字の印を書かせる指示。system の最後（履歴・今回の発言の直前）に足す
-function withReactionRule(messages, open = false) {
-  const at = messages.findIndex(m => m.role !== 'system');
-  const rule = { role: 'system', content: reactionText(open, 'answer_rule') };
-  return at < 0 ? [...messages, rule] : [...messages.slice(0, at), rule, ...messages.slice(at)];
-}
-
 // 統合の本文と正常な終端の両方を確認する。EOF だけでは成功にしない。
 // splitter があれば、本文の先頭の絵文字の印を切り取ってから流す（返す答えにも印を含めない）
 async function readSynthesis(body, send, provider, signal, splitter = null) {
@@ -1314,7 +1292,8 @@ async function readSynthesis(body, send, provider, signal, splitter = null) {
   try {
     while (!finished) {
       const { done, value } = await reader.read();
-      if (done) { if (buf.trim()) line(buf.trim()); break; }
+      // 終わりでは、デコーダーに残った途中の文字も書き出してから最後の行を読む
+      if (done) { buf += dec.decode(); if (buf.trim()) line(buf.trim()); break; }
       buf += dec.decode(value, { stream: true });
       let nl;
       while (!finished && (nl = buf.indexOf('\n')) >= 0) {
@@ -1391,6 +1370,20 @@ function withoutCurrentPage(choice, page) {
   return { ...choice, results, status: choice.status === 'results' && !results.length ? 'no_results' : choice.status };
 }
 
+// 討議と高速の回答：統合の前にページ選びを待ち、いま開いているページを除く（事実回答は Web の回答だけ待たずに始めるので別に書く）
+async function settledPageChoice(pagesPromise, pageChoice, page, signal) {
+  if (pagesPromise) {
+    pageChoice = await awaitPageChoice(pagesPromise, pageChoice, signal);
+    if (signal.aborted) throw searchFailure('cancelled');
+  }
+  return withoutCurrentPage(pageChoice, page);
+}
+
+// 答えの後に、選んだページへのリンクを送る（結果が無い回・止めた回は送らない）
+function sendPages(send, pageChoice, signal) {
+  if (pageChoice?.results.length && !signal?.aborted) send('pages', chatPageEvent(pageChoice));
+}
+
 // 事実回答の入力は、本番と保存済み出典の評価で同じ順序から作る。
 function factAnswerMessages({ cards, messages, langNote, theme = null, guide = null, personalization = null,
   pageChoice = null, siteOnly = false, research = false, rich = false }) {
@@ -1412,51 +1405,20 @@ function factAnswerMessages({ cards, messages, langNote, theme = null, guide = n
 // 討議メモを渡さず、本人のカード・言語・検証済みページと会話だけで答える。
 // reaction はプロンプトへの絵文字の受け口（synthesize）。Webの回答は出典照合の JSON で答えるので、Webを使えずに答え直した回だけ使う
 async function runFactAnswer({ upstream, cards, messages, langNote, theme = null, guide = null,
-  pageChoice = null, pagesPromise = null, page = null, siteOnly = false, research = false, rich = false, personalization = null, replyLanguage = null, ip = null, place = null, reaction = null, signal, send, log }) {
+  pageChoice = null, pagesPromise = null, page = null, siteOnly = false, research = false, rich = false, personalization = null, replyLanguage = null, uiLanguage = 'en', ip = null, place = null, reaction = null, onWeb = null, signal, send, log }) {
   // ページ選びの待ちは呼び出しの開始から数える。Webの回答はページの一覧を使わないので、待たずに始めてリンクだけ後で出す。
   const pagesWait = pagesPromise ? awaitPageChoice(pagesPromise, pageChoice, signal) : null;
   if (pagesWait && !research) pageChoice = await pagesWait;
   if (signal?.aborted) throw searchFailure('cancelled');
-  const options = { cards, messages, langNote, theme, guide, pageChoice: withoutCurrentPage(pageChoice, page), siteOnly, personalization, rich };
+  pageChoice = withoutCurrentPage(pageChoice, page);
+  const options = { cards, messages, langNote, theme, guide, pageChoice, siteOnly, personalization, rich };
   const input = factAnswerMessages({ ...options, research });
   const answer = research
-    ? await researchAnswer({ upstream, messages: input, fallbackMessages: factAnswerMessages(options), theme, replyLanguage, ip, place, reaction, signal, send, log })
+    ? await researchAnswer({ upstream, messages: input, fallbackMessages: factAnswerMessages(options), theme, replyLanguage, uiLanguage, ip, place, reaction, onWeb, signal, send, log })
     : await synthesize({ env: upstream, messages: input, theme, signal, send, log, reasoningEffort: FACT_ANSWER.reasoning_effort, reaction });
-  if (pagesWait && research) pageChoice = await pagesWait;
-  pageChoice = withoutCurrentPage(pageChoice, page);
-  if (pageChoice?.results.length && !signal?.aborted) send('pages', chatPageEvent(pageChoice));
+  if (pagesWait && research) pageChoice = withoutCurrentPage(await pagesWait, page);
+  sendPages(send, pageChoice, signal);
   return answer;
-}
-
-// 利用者の推定所在地（Cloudflare が通信元の IP から推定した市・地域・国）。精度は市や県の単位で、外れることがある。
-// Web で調べるときだけ、場所の指定が無い質問（天気・近くの店など）の前提に使う。GPS は使わない
-function requestPlace(request) {
-  const place = placeFields(request && request.cf || {});
-  return place.country && (place.city || place.region) ? place : null;
-}
-
-// 市・地域・国・タイムゾーンのうち、形の正しいものだけを返す（推定所在地と端末の所在地で共通）
-function placeFields(value) {
-  const place = {};
-  for (const key of ['city', 'region']) {
-    if (typeof value[key] === 'string' && /^[\p{L}\p{M}0-9 .'’-]{1,60}$/u.test(value[key].trim())) place[key] = value[key].trim();
-  }
-  if (typeof value.country === 'string' && /^[A-Z]{2}$/.test(value.country)) place.country = value.country;
-  if (typeof value.timezone === 'string' && /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){1,2}$/.test(value.timezone)) place.timezone = value.timezone;
-  return place;
-}
-
-// 座標は検索用の構造化データに限定する。表示名に混ぜず、通常会話・保存用の履歴にも足さない。
-function devicePlace(value, now = Date.now()) {
-  const fresh = value && (Object.hasOwn(value, 'age_ms')
-    ? Number.isFinite(value.age_ms) && value.age_ms >= 0 && value.age_ms <= 300000
-    : Number.isFinite(value.timestamp) && now - value.timestamp <= 300000 && value.timestamp <= now + 10000);
-  if (!value || typeof value !== 'object' || !Number.isFinite(value.latitude) || Math.abs(value.latitude) > 90
-    || !Number.isFinite(value.longitude) || Math.abs(value.longitude) > 180
-    || !Number.isFinite(value.accuracy) || value.accuracy < 0 || value.accuracy > 10000
-    || !fresh) return null;
-  return { source: 'device', coordinates: { latitude: Math.round(value.latitude * 10000) / 10000,
-    longitude: Math.round(value.longitude * 10000) / 10000, accuracy: Math.ceil(value.accuracy) }, ...placeFields(value) };
 }
 
 // Web検索の本文には通常統合と同じ会話・画像を渡す。印や出典の履歴はrequestBodyで落とす。
@@ -1475,46 +1437,6 @@ function researchRequestBody(cfg, messages, place = null) {
   return { model: cfg.model, stream: true, store: false, instructions, input,
     reasoning: { effort: cfg.reasoning_effort }, max_output_tokens: cfg.max_tokens, max_tool_calls: RESEARCH.max_uses,
     tools: [{ type: 'web_search', ...(location ? { user_location: location } : {}) }], tool_choice: 'required', include: ['web_search_call.action.sources'] };
-}
-
-// pause_turnで送り返すassistantのcontentを、届いたブロックと差分からそのまま復元する。
-async function readResearchResponse(body, reader, provider, signal) {
-  const input = body.getReader(), decoder = new TextDecoder(), blocks = new Map(), partial = new Map();
-  const cancel = () => { input.cancel().catch(() => {}); };
-  signal.addEventListener('abort', cancel, { once: true });
-  let buffer = '';
-  const frame = text => {
-    const data = text.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
-    if (!data || data === '[DONE]') return;
-    const e = JSON.parse(data);
-    if (provider === 'anthropic') {
-      if (e.type === 'content_block_start') blocks.set(e.index, JSON.parse(JSON.stringify(e.content_block)));
-      if (e.type === 'content_block_delta') {
-        const b = blocks.get(e.index), d = e.delta;
-        if (!b) throw new Error('invalid_research_block');
-        if (d.type === 'text_delta') b.text = (b.text || '') + d.text;
-        if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
-        if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
-        if (d.type === 'citations_delta') { b.citations ||= []; b.citations.push(d.citation); }
-        if (d.type === 'input_json_delta') partial.set(e.index, (partial.get(e.index) || '') + d.partial_json);
-      }
-      if (e.type === 'content_block_stop' && partial.has(e.index)) blocks.get(e.index).input = JSON.parse(partial.get(e.index));
-    }
-    reader.push(e);
-  };
-  const drain = () => { let end; while ((end = buffer.indexOf('\n\n')) >= 0) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); } };
-  try {
-    while (true) {
-      if (signal.aborted) throw searchFailure('cancelled');
-      const next = await input.read();
-      if (signal.aborted) throw searchFailure('cancelled');
-      if (next.done) break;
-      buffer += decoder.decode(next.value, { stream: true }).replace(/\r/g, ''); drain();
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) { buffer += '\n\n'; drain(); }
-    return [...blocks.entries()].sort((a, b) => a[0] - b[0]).map(([, block]) => block);
-  } finally { signal.removeEventListener('abort', cancel); input.cancel().catch(() => {}); input.releaseLock(); }
 }
 
 // 本文を JavaScript で描くページ（気象庁の台風・天気など）は HTML に本文が無い。取れた本文がごく少ない HTML の出典を
@@ -1551,7 +1473,7 @@ async function renderThinSource(env, evidence, signal, log) {
   }
 }
 
-async function verifyResearchAnswer({upstream, messages, verifiedNow, result, cfg, replyLanguage, place = null, signal, log = () => {}}) {
+async function verifyResearchAnswer({upstream, messages, verifiedNow, result, cfg, replyLanguage, uiLanguage = 'en', place = null, signal, log = () => {}}) {
   const evidence = (await Promise.all(result.sources.items.map(item => readResearchSource(item, signal)))).filter(e => e.allowed);
   if (signal.aborted) throw searchFailure('cancelled');
   if (!evidence.length) throw stageError('upstream','research_no_public_source','公開された根拠を確認できませんでした',{retryable:true});
@@ -1559,16 +1481,11 @@ async function verifyResearchAnswer({upstream, messages, verifiedNow, result, cf
   // アイコンは照合と並行して取り、照合が終わった時点で取れている分だけ付ける。取り残しは照合の終わりで止める
   const { ac: iconStop, detach: detachIcons } = linkAbort(signal);
   const iconFor = startSourceIcons(evidence, iconStop.signal);
-  try { return withSourceIcons(await checkResearchEvidence({upstream, messages, verifiedNow, result, cfg, replyLanguage, place, signal, evidence}), iconFor); }
+  try { return withSourceIcons(await checkResearchEvidence({upstream, messages, verifiedNow, result, cfg, replyLanguage, uiLanguage, place, signal, evidence}), iconFor); }
   finally { iconStop.abort(); detachIcons(); }
 }
 
-function withSourceIcons(verified, iconFor) {
-  for (const item of verified.sources.items) { const icon = iconFor(item.url); if (icon) item.icon = icon; }
-  return verified;
-}
-
-async function checkResearchEvidence({upstream, messages, verifiedNow, result, cfg, replyLanguage, place = null, signal, evidence}) {
+async function checkResearchEvidence({upstream, messages, verifiedNow, result, cfg, replyLanguage, uiLanguage = 'en', place = null, signal, evidence}) {
   // 照合の材料からアイコンの候補と内部の印を外す（モデルへ送るのは出典の番号・題名・URL・本文の区画だけ）
   evidence = evidence.map(({icons, html, textChars, rendered, finalUrl, ...e}) => e);
   const limit = {bytes:RESEARCH.verify.reply_bytes, ms:RESEARCH.timeout_ms};
@@ -1582,28 +1499,40 @@ async function checkResearchEvidence({upstream, messages, verifiedNow, result, c
   if (signal.aborted) throw searchFailure('cancelled');
   const choice = JSON.parse(raw).choices?.[0], content = choice?.message?.content;
   if (choice?.finish_reason !== 'stop' || typeof content !== 'string') throw stageError('upstream','research_verification_incomplete','Web回答の根拠を確認できませんでした',{retryable:true});
-  return verifiedResearchResult(JSON.parse(content),evidence,replyLanguage);
+  return verifiedResearchResult(JSON.parse(content),evidence,replyLanguage,uiLanguage);
 }
 
 // fallbackMessagesはWebの指示を含まない事実回答の入力。Webを使えないときはこちらで答える。
-async function researchAnswer({ upstream, messages, fallbackMessages = messages, theme, replyLanguage, ip, place = null, reaction = null, signal, send, log }) {
-  const note = RESEARCH.limited_note[replyLanguage?.code] || RESEARCH.limited_note.en;
+// onWeb（省略できる）は、Webで調べて照合した答えを返すときだけ呼ぶ。Webなしで答え直した回は、絵文字を統合の呼び出しが
+// 選び終えている（[REACTION:-] で「付けない」と決めた回も含む）ので、呼び出し元が別の呼び出しで選び直さないための合図
+async function researchAnswer({ upstream, messages, fallbackMessages = messages, theme, replyLanguage, uiLanguage = 'en', ip, place = null, reaction = null, onWeb = null, signal, send, log }) {
+  const labelLanguage = researchLabelLanguage(replyLanguage, uiLanguage);
+  const note = RESEARCH.limited_note[labelLanguage] || RESEARCH.limited_note.en;
   const withoutWeb = async reason => {
     if (signal.aborted) throw searchFailure('cancelled');
     log('research', reason);
-    send('integrated', { delta: note });
-    return note + await synthesize({ env: upstream, messages: fallbackMessages, theme, signal, send, log, reasoningEffort: FACT_ANSWER.reasoning_effort, reaction });
+    // 前置きは、答え直しの本文が届いてから先頭に付けて送る（答え直しも失敗したとき、前置きだけの回答を画面に残さない）
+    let noted = false;
+    const push = (event, data) => {
+      if (!noted && event === 'integrated' && data && data.delta) { noted = true; send('integrated', { delta: note }); }
+      send(event, data);
+    };
+    const text = await synthesize({ env: upstream, messages: fallbackMessages, theme, signal, send: push, log, reasoningEffort: FACT_ANSWER.reasoning_effort, reaction });
+    return (noted ? note : '') + text;
   };
   if (upstream.DB) {
     const day = utcDay();
     if (signal.aborted) throw searchFailure('cancelled');
     if (await countUp(upstream.DB, 'research:' + ip, day, RESEARCH.daily_limit) == null) return withoutWeb('ip_limit');
     if (signal.aborted) throw searchFailure('cancelled');
-    if (await countUp(upstream.DB, 'research:global', day, RESEARCH.global_daily_limit) == null) return withoutWeb('global_limit');
+    if (await countUp(upstream.DB, 'research:global', day, RESEARCH.global_daily_limit) == null) {
+      upstream.onResearchLimit?.(day);
+      return withoutWeb('global_limit');
+    }
   }
   const verifiedNow = new Date(), verifiedAt = verifiedNow.toISOString();
   // 確認時刻はモデルに作らせず、本文と同じ履歴へ保存する。出典の時刻とは別。
-  const checkedAt = (RESEARCH.checked_label[replyLanguage?.code] || RESEARCH.checked_label.en) + verifiedAt + ' (UTC)\n';
+  const checkedAt = (RESEARCH.checked_label[labelLanguage] || RESEARCH.checked_label.en) + verifiedAt + ' (UTC)\n';
   const input = researchMessages(messages, verifiedNow, place);
   const { synthesizer: light, synthesizer_dark: dark } = DEFAULTS.models;
   const primary = RESEARCH.primary_provider[theme === 'dark' ? 'dark' : 'light'];
@@ -1626,7 +1555,7 @@ async function researchAnswer({ upstream, messages, fallbackMessages = messages,
             throw stageError('upstream', 'research_http_' + res.status, 'Web検索に失敗しました', { retryable: true });
           }
           const content = await readResearchResponse(res.body, reader, cfg.provider, stop);
-          if (!reader.paused) return verifyResearchAnswer({upstream,messages:input,verifiedNow,result:reader.finish(),cfg,replyLanguage,place,signal:stop,log});
+          if (!reader.paused) return verifyResearchAnswer({upstream,messages:input,verifiedNow,result:reader.finish(),cfg,replyLanguage,uiLanguage,place,signal:stop,log});
           if (paused >= RESEARCH.max_pause_turns) throw stageError('upstream', 'research_pause_limit', 'Web検索が完了しませんでした', { retryable: true });
           body = { ...body, messages: [...body.messages, { role: 'assistant', content }] };
           reader.beginTurn();
@@ -1636,13 +1565,14 @@ async function researchAnswer({ upstream, messages, fallbackMessages = messages,
       emitted = true;
       // 推定所在地を前提に答えたときは、確認日時の次の行にその前提を出す（違えば場所を書いて聞き直せるように）
       const checked = checkedAt + (result.placeUsed && place
-        ? researchPlaceLabel(place, replyLanguage?.code) + '\n' : '') + '\n';
+        ? researchPlaceLabel(place, labelLanguage) + '\n' : '') + '\n';
       send('integrated',{delta:checked});
       if (signal.aborted) throw searchFailure('cancelled');
       send('integrated',{delta:result.text});
       if (signal.aborted) throw searchFailure('cancelled');
       if (result.sources.items.length) send('sources', { ...result.sources, marks: result.sources.marks.map(m => ({ ...m, at: m.at + checked.length })) });
       log('research', 'ok', cfg.provider, attempt, result.sources.items.length);
+      if (onWeb) onWeb();
       return checked + result.text;
     } catch (error) {
       if (!signal.aborted && error.upstreamError && upstream.onUpstreamError) {
@@ -1663,6 +1593,7 @@ async function researchAnswer({ upstream, messages, fallbackMessages = messages,
 
 // 悪意への返しには、ユーザーの本文・会話履歴・入力由来の言語sampleを渡さない。
 // 両社失敗の固定文も、本文が始まる前だけ使う。closed/doneは正常完了後に呼び出し元が送る。
+// 返り値は送った本文（成功なら生成した本文、両社失敗なら固定文）。404 の会話はこれを comment にする
 async function replyToMalice({ env, cards, classified, uiLanguage, theme, signal, send, log }) {
   const p = withCard({ ...SYNTHESIZER, system_prompt: MALICE_REPLY.system_prompt }, cards, PERSONA_CONTEXT.synth_header);
   const language = classified.classification.reply_language;
@@ -1671,12 +1602,14 @@ async function replyToMalice({ env, cards, classified, uiLanguage, theme, signal
   let emitted = false;
   const push = (event, data) => { if (event === 'integrated' && data.delta) emitted = true; send(event, data); };
   try {
-    await synthesize({ env, theme, signal, send: push, log, reasoningEffort: 'none',
+    return await synthesize({ env, theme, signal, send: push, log, reasoningEffort: 'none',
       messages: [{ role: 'system', content: withLangNote(p.system_prompt + '\n\n' + MALICE_REPLY.output_rules, langNote) },
         { role: 'user', content: MALICE_REPLY.directions[classified.malice] }] });
   } catch (err) {
     if (emitted || signal.aborted) throw err;
-    send('integrated', { delta: MALICE_REPLY.fallback[Object.hasOwn(MALICE_REPLY.fallback, replyCode) ? replyCode : 'en'] });
+    const fallback = MALICE_REPLY.fallback[Object.hasOwn(MALICE_REPLY.fallback, replyCode) ? replyCode : 'en'];
+    send('integrated', { delta: fallback });
+    return fallback;
   }
 }
 
@@ -1767,15 +1700,16 @@ async function handleReaction(request, env, { requestId, cors, log }) {
   }
 
   // 登録
-  const reaction = typeof body.reaction === 'string' ? body.reaction.slice(0, 64) : '';
-  const reqText = typeof body.request === 'string' ? body.request.slice(0, 8000) : '';
-  const resText = typeof body.response === 'string' ? body.response.slice(0, 16000) : '';
-  if (!reaction || !resText) {
+  // 会話の保存（storeConversationTurn）と同じく、制御文字・双方向制御文字と < > を落としてから、サロゲートの途中で切らずに縮める
+  const reaction = userReaction(body.reaction);
+  const reqText = typeof body.request === 'string' ? classifySlice(storedText(body.request), 8000) : '';
+  const resText = typeof body.response === 'string' ? classifySlice(storedText(body.response), 16000) : '';
+  if (!reaction || !resText.trim()) {
     return httpError(400, { stage: 'bad_request', code: 'invalid_reaction', message: 'target, reaction, response は必須です', retryable: false }, requestId, cors);
   }
   const blocked = await limited(); if (blocked) return blocked;
   try {
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+    const token = hex(crypto.getRandomValues(new Uint8Array(32)));
     const fingerprint = await sha256(JSON.stringify([target, reaction, reqText, resText]));
     const res = await env.DB.prepare(
       `INSERT INTO reactions (created_at, ip, target, reaction, request, response, delete_token_hash, fingerprint)
@@ -2106,12 +2040,7 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   const bias = !motion && theme ? SYNTH_BIAS[theme] : null;
   if (bias) log('synthesizer_call', 'bias', theme);
 
-  if (pagesPromise) {
-    pageChoice = await awaitPageChoice(pagesPromise, pageChoice, signal);
-    if (signal.aborted) throw searchFailure('cancelled');
-  }
-  pageChoice = withoutCurrentPage(pageChoice, page);
-  const hasPages = pageChoice && pageChoice.results.length;
+  pageChoice = await settledPageChoice(pagesPromise, pageChoice, page, signal);
   const synthMessages = discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, music, personalization, history, rich,
     content: withImages(noteLang(augmented), lastImages) });
 
@@ -2119,7 +2048,7 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   const answer = await synthesize({ env: upstream, messages: synthMessages, theme, signal, send, log, reaction });
   log('synthesizer_call', 'ok');
   if (motion) send('integrated_end', {});
-  if (hasPages && !signal.aborted) send('pages', chatPageEvent(pageChoice));
+  sendPages(send, pageChoice, signal);
   return answer;
 }
 
@@ -2130,18 +2059,14 @@ async function runDirectAnswer({ upstream, cards, messages, langNote, theme = nu
   const lastContent = messages.at(-1).content;
   const lastUser = contentText(lastContent), lastImages = contentImages(lastContent);
   const text = lastUser.trim() ? lastUser : FAST_REPLY.image_only;
-  if (pagesPromise) {
-    pageChoice = await awaitPageChoice(pagesPromise, pageChoice, signal);
-    if (signal.aborted) throw searchFailure('cancelled');
-  }
-  pageChoice = withoutCurrentPage(pageChoice, page);
+  pageChoice = await settledPageChoice(pagesPromise, pageChoice, page, signal);
   log('discussion', 'fast');
   const synthMessages = discussionSynthesisMessages({ cards, motion: null, bias: theme ? SYNTH_BIAS[theme] : null, guide, pageChoice, music, personalization,
     history: messages.slice(0, -1), rich, role: FAST_REPLY.role,
     content: withImages(langNote ? joinContent(text, langNote) : text, lastImages) });
   const answer = await synthesize({ env: upstream, messages: synthMessages, theme, signal, send, log, reasoningEffort: FAST_REPLY.reasoning_effort, reaction });
   log('synthesizer_call', 'ok');
-  if (pageChoice?.results.length && !signal.aborted) send('pages', chatPageEvent(pageChoice));
+  sendPages(send, pageChoice, signal);
   return answer;
 }
 
@@ -2201,7 +2126,15 @@ const PRIVATE_LOG_WORDS = new Set([
   'render_limit', 'rendered', 'render_failed', 'ip_limit', 'global_limit', 'both_failed',
   'limit', 'global', 'db_error', 'skipped (no DB binding)', 'mail failed', 'mail skipped (secret missing)',
   'stopped', 'cancelled', 'closed (ws)', 'stopped (ws)', 'no_request', 'too_large', 'duplicate_request', 'invalid_message',
-  'unsigned', 'cache_hit', 'voice_missing', 'cache_failed',
+  'unsigned', 'request_too_large', 'cache_hit', 'voice_missing', 'cache_failed', 'refund_failed', 'reaction',
+  // stageError を通らずに作るコード（読み上げの失敗・照合の失敗・設定の検査）。stageError のコードは作った時点で覚えるが、
+  // こちらは覚えないので固定で並べる（無いと v2 の読み上げ・新契約のログで障害の理由が [redacted] になる）
+  'speech_timeout', 'speech_cancelled', 'speech_empty', 'speech_network', 'research_verification_invalid', 'invalid_privacy_request',
+  // 本番確認の予算ガードが止めた理由（qa-budget.js の qaError。stageError を通らない）
+  ...['image', 'image_dimensions', 'unplanned_upstream', 'request_size', 'invalid_plan', 'unplanned_case', 'already_claimed', 'ceiling']
+    .map(reason => 'qa_budget_' + reason),
+  // サイト案内の場面（トップページとアプリが送る page。ほかのパスは要求由来の値として伏せる）
+  '/', 'app',
   // Web検索の1社目の失敗の理由（research.js の ResearchStreamError のコード）
   'invalid_stream', 'stream_error', 'invalid_block', 'no_url_search_result', 'pause_turn', 'empty_answer', 'no_citations',
   'light', 'dark', ...Object.keys(PROVIDERS), ...Object.keys(PROVIDER_NAMES), ...PERSONAS.map(p => p.codename), SYNTHESIZER.codename,
@@ -2210,11 +2143,61 @@ const PRIVATE_LOG_WORDS = new Set([
   // 例外は種類だけ（文は伏せる）
   'Error', 'TypeError', 'SyntaxError', 'RangeError', 'AbortError', 'TimeoutError',
 ]);
-// alert:… は sendAlert の鍵（会社名・状態・固定の名前だけでできる）
-const PRIVATE_LOG_FORMS = /^(?:alert:[a-z-]+(?::(?:\d{3}|[a-z-]+))?|HTTP \d{3}|(?:after )?r\d{1,2}|http_\d{3}|(?:attempt|len|personas|cards|images)=\d+|finish_reason=(?:stop|length|content_filter|tool_calls|null|undefined)|\d{4}-\d{2}-\d{2})$/;
+// alert:… は sendAlert の鍵（会社名・状態・固定の名前だけでできる）。…_http_<状態> は上流の HTTP 状態だけを差し込んだ失敗の理由
+const PRIVATE_LOG_FORMS = /^(?:alert:[a-z-]+(?::(?:\d{3}|[a-z-]+))?|HTTP \d{3}|(?:after )?r\d{1,2}|(?:(?:render|speech|research)_)?http_\d{3}|(?:attempt|len|personas|cards|images)=\d+|finish_reason=(?:stop|length|content_filter|tool_calls|null|undefined)|\d{4}-\d{2}-\d{2})$/;
 const privateLogValue = v => v == null || typeof v === 'number' || typeof v === 'boolean'
   || typeof v === 'string' && (PRIVATE_LOG_WORDS.has(v) || STAGE_LOG_WORDS.has(v) || PRIVATE_LOG_FORMS.test(v)) ? v : '[redacted]';
 const privateLog = log => (stage, ...args) => log(stage, ...args.map(privateLogValue));
+
+// 読み上げの署名（読み上げ設計§5.2）。読める文字が無い答え（URL・記号・コードだけ）は区切りが0件で、署名を送っても読み上げが 400 で終わるので null。
+// 画面は区切りを取るたびに、答えの全文と署名を送り返す。受付の上限（SPEECH.request_bytes）を超える長い答えにも
+// 署名を出さない（押しても 413 になる読み上げボタンを出さない）。区切りの番号は最大の桁で見積もる
+async function speechEvent(env, spoken, lang, input, log) {
+  if (!spoken.trim() || !speechParts(spoken, lang).length) return null;
+  const options = input.privacyContract ? { version: 2, mode: input.conversationMode, lang } : undefined;
+  const speech = { sig: await speechSign(env.SPEECH_SIGN_KEY, spoken, options),
+    ...(options ? { sig_version: 2, conversation_mode: input.conversationMode } : {}), ...(lang ? { lang } : {}) };
+  if (utf8Length(JSON.stringify({ text: spoken, part: SPEECH.max_parts, ...speech })) <= SPEECH.request_bytes) return speech;
+  log('speech', 'request_too_large');
+  return null;
+}
+
+// 通常チャットの利用回数を、利用者（IP）と全体で一緒に数える。上限・DB の失敗なら断る応答を、数えられたら null を返す
+async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
+  try {
+    const day = utcDay();
+    // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の回数も進めない（全体の上限の日に試すたび used が増えない）
+    const counted = await countUpPair(env.DB, ip, 'global', day, DEFAULTS.daily_limit, DEFAULTS.global_daily_limit);
+    log('rate_limit', ip, day, counted.count ?? 'limit');
+    if (counted.limited === 'ip') {
+      return httpError(429, {
+        stage: 'rate_limit', code: 'daily_limit_exceeded',
+        message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました`,
+        retry_after_day: day, legacy_url: 'https://tk.st/magi/', retryable: false,
+      }, requestId, cors);
+    }
+    // 全利用者の合計にも1日の上限を掛ける。Origin は名乗れるので、IP を替えながら大量に呼ばれても費用に天井を作る。
+    // 上限に達したらメールを送る（1日1通。ふだんの利用を大きく超えるので、使われ方を確かめる合図になる）
+    if (counted.limited === 'global') {
+      log('rate_limit', 'global', day, 'limit');
+      ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${DEFAULTS.global_daily_limit}回）に達しました`, [
+        `MAGI（magi2）への質問が、UTC の ${day} に全利用者の合計で ${DEFAULTS.global_daily_limit} 回を超えました。`,
+        '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
+        'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
+        '上限は workers/magi2/personas.js の DEFAULTS.global_daily_limit です。',
+      ]).catch(e => log('alert', 'failed', e && e.message)));
+      return httpError(429, {
+        stage: 'rate_limit', code: 'global_daily_limit_exceeded',
+        message: '本日の利用上限に達しました。明日またお試しください',
+        retry_after_day: day, retryable: false,
+      }, requestId, cors);
+    }
+  } catch (err) {
+    log('rate_limit', 'db_error', err.message);
+    return httpError(500, { stage: 'internal', code: 'ratelimit_db_error', message: 'レート制限の記録に失敗しました', detail: String(err.message).slice(0, 200), retryable: true }, requestId, cors);
+  }
+  return null;
+}
 
 // transport（省略できる）を渡すと、SSE の代わりにその受け口へ同じイベントを送る（WebSocket の入口。読み上げ設計§6.2）。
 // 受け口は { event(名前, data), comment(文字), end() }。入力の誤り・回数の超過は今と同じ HTTP の応答を返し、
@@ -2244,6 +2227,13 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
   // 上流の呼び出しは、失敗を残高切れの通知に回す env で行う（bindings と secret は元の env から引き継ぐ）
   const upstream = Object.assign(Object.create(env), {
     onUpstreamError: (provider, res, { signal } = {}) => alertUpstream(env, log, provider, res, ctx, signal).catch(e => log('upstream_alert', 'failed', e && e.message)),
+    // Web検索の全体の上限に当たった日。ほかの全体の上限と同じく1日1通だけ知らせる（その回はWebなしで答える）
+    onResearchLimit: day => ctx.waitUntil(sendAlert(env, log, 'alert:research-global', `[MAGI] 本日のWeb検索の全体の上限（${RESEARCH.global_daily_limit}回）に達しました`, [
+      `MAGI（magi2）のWeb検索が、UTC の ${day} に全利用者の合計で ${RESEARCH.global_daily_limit} 回を超えました。`,
+      '今日（UTC）の残りは、Webで調べる質問にもWebなしで答えています（答えの先頭に、Webで確認できなかった旨を出します）。',
+      'Web検索は通常の回答より単価が高いので、ログ（wrangler tail）で使われ方を確かめてください。',
+      '上限は workers/magi2/personas.js の RESEARCH.global_daily_limit です。',
+    ]).catch(e => log('alert', 'failed', e && e.message))),
   });
   const { ac: stop, detach: detachRequest } = linkAbort(request.signal);
   // 公開カードだけを並行取得し、分類APIは利用制限の確認後に開始する。
@@ -2256,37 +2246,13 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
 
   // 3) rate_limit: IP×UTC日次（DB 未設定の dev では skip）
   if (env.DB) {
-    try {
-      const day = utcDay();
-      const count = await countUp(env.DB, ip, day, DEFAULTS.daily_limit);
-      log('rate_limit', ip, day, count ?? 'limit');
-      if (count == null) {
-        return refuse(httpError(429, {
-          stage: 'rate_limit', code: 'daily_limit_exceeded',
-          message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました`,
-          retry_after_day: day, legacy_url: 'https://tk.st/magi/', retryable: false,
-        }, requestId, cors));
-      }
-      // 全利用者の合計にも1日の上限を掛ける。Origin は名乗れるので、IP を替えながら大量に呼ばれても費用に天井を作る。
-      // 上限に達したらメールを送る（1日1通。ふだんの利用を大きく超えるので、使われ方を確かめる合図になる）
-      if (await countUp(env.DB, 'global', day, DEFAULTS.global_daily_limit) == null) {
-        log('rate_limit', 'global', day, 'limit');
-        ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${DEFAULTS.global_daily_limit}回）に達しました`, [
-          `MAGI（magi2）への質問が、UTC の ${day} に全利用者の合計で ${DEFAULTS.global_daily_limit} 回を超えました。`,
-          '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
-          'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
-          '上限は workers/magi2/personas.js の DEFAULTS.global_daily_limit です。',
-        ]).catch(e => log('alert', 'failed', e && e.message)));
-        return refuse(httpError(429, {
-          stage: 'rate_limit', code: 'global_daily_limit_exceeded',
-          message: '本日の利用上限に達しました。明日またお試しください',
-          retry_after_day: day, retryable: false,
-        }, requestId, cors));
-      }
-    } catch (err) {
-      log('rate_limit', 'db_error', err.message);
-      return refuse(httpError(500, { stage: 'internal', code: 'ratelimit_db_error', message: 'レート制限の記録に失敗しました', detail: String(err.message).slice(0, 200), retryable: true }, requestId, cors));
+    // 送信の直後に取り消された要求で、利用者の回数を使わない（読む人はいないが、WebSocket の入口が読める形で断る）
+    if (stop.signal.aborted) {
+      log('client', 'stopped');
+      return refuse(httpError(499, { stage: 'bad_request', code: 'cancelled', message: '要求が取り消されました', retryable: true }, requestId, cors));
     }
+    const limited = await chatQuotaError(env, ctx, ip, { requestId, cors, log });
+    if (limited) return refuse(limited);
   } else {
     log('rate_limit', 'skipped (no DB binding)');
   }
@@ -2375,6 +2341,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           ? Object.assign(emoji => { if (!reacted && !stop.signal.aborted) { reacted = true; send('prompt_reaction', { emoji }); } }, { open: reactionOpen })
           : null;
         const research = factMode && classification.mode === 'fact' && classification.intent === 'research' && classification.fresh === 'yes';
+        // Webで調べて答えた回だけ true（上限・両社の失敗でWebなしに答え直した回は、統合の呼び出しが絵文字を選び終えている）
+        let webAnswered = false;
 
         const motionEvent = motionPromise ? await motionPromise : null;
         if (stop.signal.aborted) throw searchFailure('cancelled');
@@ -2384,27 +2352,29 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
 
         const { cards, guide, pageChoice, pagesPromise } = await chatSitePages({ env, ctx, log, cardsPromise, classification, motion, newContract,
           entry, page, wantSitePages, searchText, signal: stop.signal, pageSignal: pageStop.signal });
-        const answer = factMode && classification.mode === 'fact'
-          ? await runFactAnswer({ upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page, personalization: input.personalization,
-              research, rich: richReply,
-              replyLanguage: classification.reply_language, ip, place, reaction, signal: stop.signal, send, log })
+        // 回答の経路は 事実回答 → 高速 → 討議 の順に決める（事実の問いは高速の指定より優先する。保存する mode も同じ判定を使う）
+        const factAnswer = factMode && classification.mode === 'fact';
+        const music = newContract && classification?.intent === 'music';
+        const common = { upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page,
+          personalization: input.personalization, rich: richReply, reaction, signal: stop.signal, send, log };
+        const answer = factAnswer
+          ? await runFactAnswer({ ...common, research, replyLanguage: classification.reply_language, uiLanguage, ip, place,
+              onWeb: () => { webAnswered = true; } })
           : fast
-          ? await runDirectAnswer({ upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page, personalization: input.personalization,
-              music: newContract && classification?.intent === 'music', rich: richReply, reaction, signal: stop.signal, send, log })
-          : await runDiscussion({ upstream, cards, plainMessages: discussMessages, messages, context, langNote, theme, personalization: input.personalization,
-              adaptive, shortDebate, newContract, guide, pageChoice, pagesPromise, page, motion, music: !motion && newContract && classification.intent === 'music', rich: richReply,
+          ? await runDirectAnswer({ ...common, music })
+          : await runDiscussion({ ...common, plainMessages: discussMessages, context, adaptive, shortDebate, newContract, motion,
+              music: !motion && music,
               clarification: clarify && entry === 'chat' && !motion && !previousClarify
-                ? { intent: classification.intent, fresh: classification.fresh || 'no' } : null,
-              reaction, signal: stop.signal, send, log });
+                ? { intent: classification.intent, fresh: classification.fresh || 'no' } : null });
         // 会話の保存。答えが出そろった時点で waitUntil に渡す。この後の予測・絵文字・タイトルを待つ間に切断されても書き終える。
         // answer が文字列なら最後まで生成済み（途中で止めた・切れた回答は readSynthesis や Web の回答が例外にする）なので、
         // 答えの後のページ選びの待ち（runFactAnswer）の間に切断されていても書く
         if (storeConversation && input.conversationMode !== 'temporary' && entry === 'chat' && typeof answer === 'string' && answer.trim()) {
           ctx.waitUntil(storeConversationTurn(env, { message: lastPlain, answer, ip, conversationId, theme,
-            intent: classification?.intent || null, mode: motion ? 'magi' : fast && !(factMode && classification?.mode === 'fact') ? 'fast' : classification?.mode || null }, log));
+            intent: classification?.intent || null, mode: motion ? 'magi' : fast && !factAnswer ? 'fast' : classification?.mode || null }, log));
         }
         // Webの回答は統合を通らないので、答えの後に別の呼び出しで絵文字を1回だけ選ぶ（予測と並列。done の前に待つ）
-        const reactionPromise = reaction && research && !reacted && answer !== null
+        const reactionPromise = reaction && webAnswered && !reacted && answer !== null
           ? withTimeout(PROMPT_REACTION.timeout_ms, signal => fetchPromptReaction(upstream, lastPlain.content, lastPlain.attachments, signal, log, reactionOpen), stop.signal)
             .then(emoji => { if (emoji) reaction(emoji); })
             .catch(() => {})
@@ -2418,12 +2388,10 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         // 並列生成したタイトルが未送出なら送出を待つ（通常は既に完了）。確認質問で終えた回はタイトルを捨てるので待たない
         if (titlePromise && !clarified) await titlePromise;
         if (reactionPromise) await reactionPromise;
-        // 読み上げの署名（読み上げ設計§5.2）。確認質問・DJ の相談・読み上げを止めているときは送らない
-        if (speechReady(env) && entry !== 'dj-request' && !clarified && spoken.trim() && !stop.signal.aborted) {
-          const lang = speechLanguage(classification?.reply_language?.code);
-          const options = input.privacyContract ? { version: 2, mode: input.conversationMode, lang } : undefined;
-          send('speech', { sig: await speechSign(env.SPEECH_SIGN_KEY, spoken, options),
-            ...(options ? { sig_version: 2, conversation_mode: input.conversationMode } : {}), ...(lang ? { lang } : {}) });
+        // 読み上げの署名（読み上げ設計§5.2）。確認質問・DJ の相談・読み上げを止めているときは送らない（ほかの条件は speechEvent）
+        if (speechReady(env) && entry !== 'dj-request' && !clarified && !stop.signal.aborted) {
+          const speech = await speechEvent(env, spoken, speechLanguage(classification?.reply_language?.code), input, log);
+          if (speech) send('speech', speech);
         }
         send('done', { request_id: requestId });
         close();
@@ -2624,7 +2592,9 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
       res = await call();
     }
   } catch (err) {
-    return upstreamFailed(request.signal.aborted ? 499 : 504, request.signal.aborted ? 'speech_cancelled' : 'speech_timeout');
+    // 利用者の切断は 499、期限（stop を止めるのは期限か切断だけ）は 504、それ以外（DNS・TLS などの接続の失敗）は 502
+    if (request.signal.aborted) return upstreamFailed(499, 'speech_cancelled');
+    return stop.signal.aborted ? upstreamFailed(504, 'speech_timeout') : upstreamFailed(502, 'speech_network');
   }
   if (!res.ok || !res.body) {
     if ([401, 402, 403, 429].includes(res.status)) await alertUpstream(env, log, 'fishaudio', res.clone(), ctx, stop.signal).catch(e => log('upstream_alert', 'failed', e && e.message));
@@ -2642,6 +2612,8 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     return upstreamFailed(502, 'speech_http_' + res.status);
   }
 
+  // 空の本文だと名乗った応答は、流し始める前に失敗として返す（流し始めた後の空は、下の読み取りで失敗にする）
+  if (res.headers.get('Content-Length') === '0') { res.body.cancel().catch(() => {}); return upstreamFailed(502, 'speech_empty'); }
   // 上流の本文を溜めずに流し、最後までそろったときだけキャッシュに入れる（途中で切れたもの・上限を超えたものは入れない）
   const reader = res.body.getReader();
   let chunks = cache ? [] : null;
@@ -2656,7 +2628,7 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     if (finished) return;
     finished = true; cleanup();
     log('speech', complete ? 'ok' : 'incomplete', part, parts.length, bytes, Date.now() - started);
-    if (!complete || !chunks) return;
+    if (!complete || !chunks || !bytes) return;
     const audio = new Uint8Array(bytes); let at = 0;
     for (const c of chunks) { audio.set(c, at); at += c.byteLength; }
     ctx.waitUntil(cache.put(key, new Response(audio, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': `public, max-age=${SPEECH.cache_seconds}` } }))
@@ -2666,6 +2638,8 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     async pull(controller) {
       try {
         const { done, value } = await Promise.race([reader.read(), aborted]);
+        // 上流が 200 のまま空の本文を返した（一時的な障害）。空の音声をキャッシュに入れず（同じ区切りの読み上げが30日壊れる）、失敗として終える
+        if (done && !bytes) { log('speech', 'failed', 'speech_empty', Date.now() - started); throw new Error('speech_empty'); }
         if (done) { controller.close(); finish(true); return; }
         clearTimeout(firstTimer);
         bytes += value.byteLength;
@@ -2683,28 +2657,102 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
   return new Response(out, { headers: { ...headers, 'Content-Type': 'audio/mpeg', 'X-Speech-Cache': 'miss' } });
 }
 
+// 更新履歴（data/magi-versions.json）。tk.st からも同梱分からも読めなければ、CORS 付きの 503 で返す
+// （例外のまま返すと CORS ヘッダーの無い 500 になり、画面では原因の見えない失敗になる）
+async function handleVersions(request, env, ctx, { requestId, cors, log, url }) {
+  try {
+    const history = await getVersionHistory(ctx);
+    // 新画面（format=4）は全履歴を取得する。format=2・3の画面はX.Y.Zを検査で弾くので、その行を除く（全体を捨てさせない）。
+    // 形式指定の無い配布済みAPKにはX.Yだけを返す。旧画面・配布済みAPK向けの60件上限は維持する。
+    const format = url.searchParams.get('format');
+    const styles = format === '4' ? null : ['2', '3'].includes(format) ? ['earlier', 'major', 'legacy'] : ['earlier', 'major'];
+    const rows = styles ? history.versions.filter(row => styles.includes(versionStyle(row.version))) : history.versions;
+    const data = { versions: ['3', '4'].includes(format) ? rows : displayVersions(rows) };
+    // 取得に失敗した後（同梱・前回の版）は取り直しの間隔だけキャッシュさせる。画面もこの max-age に合わせて持つ
+    return jsonResponse(data, cors, 200, { 'Cache-Control': `public, max-age=${versionHistoryMaxAge()}`, Vary: 'Origin' });
+  } catch (err) {
+    log('versions', 'unavailable', err && err.message);
+    return httpError(503, { stage: 'internal', code: 'versions_unavailable', message: '更新履歴を読み込めませんでした', retryable: true }, requestId, cors);
+  }
+}
+
+// スプラッシュの人格の説明：各人格がいま使っている LLM と、説明文（personas.js の PERSONA_GUIDE）
+// モデルID・表示名の正本は config/ai-models.json で、週次の監視で更新されうるのでページには直書きしない。
+// 説明文も画面に持たせない（トップページとアプリで食い違わず、アプリのリリースなしで直せる）。
+// パスの名前はモデル名だけを返していた頃のまま（配布済みのアプリが provider / model を読みに来る）。
+// 公開して困る情報ではないので認可は付けない（読めるのは CORS で許した Origin のページだけ）
+function handleModels(request, env, ctx, { cors, url }) {
+  // 配布済みの画面も model を表示するので、ここで表示名を返す。API 呼び出しは cfg.model のまま。
+  // 実際に指定しているモデルIDも model_id として返し、エイリアスとの対応を確認できるようにする。
+  const describe = (codename, cfg) => ({ provider: cfg.provider, provider_label: PROVIDERS[cfg.provider].label, model: cfg.display_name, model_id: cfg.model, ...PERSONA_GUIDE[codename] });
+  const speech = speechReady(env), privacy = privacyFeatures(env);
+  const body = {
+    personas: Object.fromEntries(Object.entries(DEFAULTS.models.persona).map(([codename, cfg]) => [codename, describe(codename, cfg)])),
+    synthesizer: describe(SYNTHESIZER.codename, DEFAULTS.models.synthesizer),
+    themes: { light: describe(SYNTHESIZER.codename, DEFAULTS.models.synthesizer), dark: describe(SYNTHESIZER.codename, DEFAULTS.models.synthesizer_dark) },
+    privacy: PRIVACY,
+    // 画面はこれを見て読み上げのボタンを出す（読み上げ設計§7）。Worker の設定だけで全画面に出し入れできる
+    // 一時会話の読み上げは、読み上げと一時会話の両方が使えるときだけ
+    features: { speech, ...privacy, temporary_speech: speech && privacy.temporary_speech },
+  };
+  // Access-Control-Allow-Origin を要求の Origin で替えるので、キャッシュも Origin ごとに分ける
+  return jsonResponse(body, cors, 200, { 'Cache-Control': url.searchParams.get('capabilities') === '1' ? 'no-store' : 'public, max-age=600', Vary: 'Origin' });
+}
+
+// 今日の利用回数（IP×UTC日、通常チャットの上限）。アプリのヘッダーの円グラフが読む。数えずに読むだけ。
+// 全利用者の合計の上限に達した日は、IPの回数が残っていても送れないので global_full で知らせる
+async function handleUsage(request, env, ctx, { requestId, cors, log, authorized }) {
+  const noStore = { ...cors, 'Cache-Control': 'no-store' };
+  if (!authorized) {
+    return httpError(401, { stage: 'auth', code: 'unauthorized', message: '許可されていない Origin です', retryable: false }, requestId, noStore);
+  }
+  const unavailable = () => httpError(503, { stage: 'internal', code: 'usage_unavailable', message: '利用回数を読み込めませんでした', retryable: true }, requestId, noStore);
+  if (!env.DB) return unavailable();
+  try {
+    const day = utcDay(), limit = DEFAULTS.daily_limit;
+    const read = key => env.DB.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
+    const [row, total] = await Promise.all([read(requestIP(request)), read('global')]);
+    const resets = new Date(day + 'T00:00:00Z'); resets.setUTCDate(resets.getUTCDate() + 1);
+    return jsonResponse({ used: Math.min(row ? row.count : 0, limit), limit, day, resets_at: resets.toISOString(),
+      global_full: !!total && total.count >= DEFAULTS.global_daily_limit }, noStore);
+  } catch (err) {
+    log('usage', 'db_error', err && err.message);
+    return unavailable();
+  }
+}
+
+// GETの入口。WebSocket（/magi2/ws）は Origin の確認が別なので fetch() に置く
+const GET_ROUTES = new Map([
+  ['/magi2/versions', handleVersions],
+  ['/magi2/models', handleModels],
+  ['/magi2/usage', handleUsage],
+]);
+
 // POSTの入口と、認可時に必要な違いだけを定義する。GET・WebSocketはそれぞれの契約で扱う。
 const POST_ROUTES = new Map([
   ['/magi2/chat', { handle: handleChat }],
   ['/magi2/react', { handle: (request, env, _ctx, context) => handleReaction(request, env, context), reaction: true }],
   ['/magi2/bug-report', { handle: (request, env, _ctx, context) => handleBugReport(request, env, context) }],
   ['/magi2/site-search', { handle: handleSiteSearch, search: true }],
-  ['/search/api/rank', { handle: handleSiteSearch, search: true }],
+  ['/search/api/rank', { handle: handleSearchRank, search: true }],
   ['/search/api/click', { handle: (request, env, _ctx, context) => handleSearchClick(request, env, context), search: true }],
   // 止めているときは、認可より先に入口ごと無いものとして扱う。
   ['/magi2/speech', { handle: handleSpeech, enabled: env => env.SPEECH_ENABLED === 'true' }],
 ]);
 
 export default {
-  scheduled(event, env, ctx) {
-    // 失敗（migration 0003 の未適用・D1 の一時的な失敗）はログに残す。黙って止まると保存期限の約束が守られない
-    ctx.waitUntil(cleanupConversationTurns(env, event.scheduledTime)
-      .then(() => console.log('conversation_cleanup', 'ok'))
-      .catch(err => console.error('conversation_cleanup', 'failed', err && err.message)));
-    // 会話の削除と独立させる（片方の失敗で、もう片方を止めない）
-    ctx.waitUntil(cleanupRateLimits(env, event.scheduledTime)
-      .then(() => console.log('rate_limit_cleanup', 'ok'))
-      .catch(err => console.error('rate_limit_cleanup', 'failed', err && err.message)));
+  // 会話と利用回数の削除は独立に両方とも走らせ（片方の失敗で、もう片方を止めない）、それぞれの結果をログに残す。
+  // どちらかが失敗したら最後に例外で終え、Cron の実行結果も失敗にする（migration 0003 の未適用・D1 の一時的な失敗を、
+  // ログを読まなくても見つけられるようにする。黙って成功扱いにすると、会話や IP が保持期限を超えて残る）
+  async scheduled(event, env, _ctx) {
+    const jobs = [['conversation_cleanup', cleanupConversationTurns], ['rate_limit_cleanup', cleanupRateLimits]];
+    const results = await Promise.allSettled(jobs.map(([, job]) => job(env, event.scheduledTime)));
+    const failed = [];
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') console.log(jobs[i][0], 'ok');
+      else { console.error(jobs[i][0], 'failed', r.reason && r.reason.message); failed.push(jobs[i][0]); }
+    });
+    if (failed.length) throw new Error(`scheduled cleanup failed: ${failed.join(', ')}`);
   },
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
@@ -2726,68 +2774,10 @@ export default {
       return handleChatSocket(request, env, ctx, { requestId, cors, log });
     }
     // 許可した Origin のページか、サイト外から API キーを付けた呼び出し（利用回数と POST の入口で使う）
-    const authorized = isAllowedOrigin(origin) || !!env.CLIENT_API_KEY && request.headers.get('x-api-key') === env.CLIENT_API_KEY;
+    const authorized = isAllowedOrigin(origin) || sameSecret(request.headers.get('x-api-key'), env.CLIENT_API_KEY);
 
-    // --- 更新履歴（data/magi-versions.json）。tk.st からも同梱分からも読めなければ、CORS 付きの 503 で返す
-    // （例外のまま返すと CORS ヘッダーの無い 500 になり、画面では原因の見えない失敗になる）---
-    if (request.method === 'GET' && url.pathname === '/magi2/versions') {
-      try {
-        const history = await getVersionHistory();
-        // 新画面（format=4）は全履歴を取得する。format=2・3の画面はX.Y.Zを検査で弾くので、その行を除く（全体を捨てさせない）。
-        // 形式指定の無い配布済みAPKにはX.Yだけを返す。旧画面・配布済みAPK向けの60件上限は維持する。
-        const format = url.searchParams.get('format');
-        const styles = format === '4' ? null : ['2', '3'].includes(format) ? ['earlier', 'major', 'legacy'] : ['earlier', 'major'];
-        const rows = styles ? history.versions.filter(row => styles.includes(versionStyle(row.version))) : history.versions;
-        const data = { versions: ['3', '4'].includes(format) ? rows : displayVersions(rows) };
-        return jsonResponse(data, cors, 200, { 'Cache-Control': 'public, max-age=600', Vary: 'Origin' });
-      } catch (err) {
-        log('versions', 'unavailable', err && err.message);
-        return httpError(503, { stage: 'internal', code: 'versions_unavailable', message: '更新履歴を読み込めませんでした', retryable: true }, requestId, cors);
-      }
-    }
-    // --- スプラッシュの人格の説明：各人格がいま使っている LLM と、説明文（personas.js の PERSONA_GUIDE）---
-    // モデルID・表示名の正本は config/ai-models.json で、週次の監視で更新されうるのでページには直書きしない。
-    // 説明文も画面に持たせない（トップページとアプリで食い違わず、アプリのリリースなしで直せる）。
-    // パスの名前はモデル名だけを返していた頃のまま（配布済みのアプリが provider / model を読みに来る）。
-    // 公開して困る情報ではないので認可は付けない（読めるのは CORS で許した Origin のページだけ）
-    if (request.method === 'GET' && url.pathname === '/magi2/models') {
-      // 配布済みの画面も model を表示するので、ここで表示名を返す。API 呼び出しは cfg.model のまま。
-      // 実際に指定しているモデルIDも model_id として返し、エイリアスとの対応を確認できるようにする。
-      const describe = (codename, cfg) => ({ provider: cfg.provider, provider_label: PROVIDERS[cfg.provider].label, model: cfg.display_name, model_id: cfg.model, ...PERSONA_GUIDE[codename] });
-      const speech = speechReady(env), privacy = privacyFeatures(env);
-      const body = {
-        personas: Object.fromEntries(Object.entries(DEFAULTS.models.persona).map(([codename, cfg]) => [codename, describe(codename, cfg)])),
-        synthesizer: describe(SYNTHESIZER.codename, DEFAULTS.models.synthesizer),
-        themes: { light: describe(SYNTHESIZER.codename, DEFAULTS.models.synthesizer), dark: describe(SYNTHESIZER.codename, DEFAULTS.models.synthesizer_dark) },
-        privacy: PRIVACY,
-        // 画面はこれを見て読み上げのボタンを出す（読み上げ設計§7）。Worker の設定だけで全画面に出し入れできる
-        // 一時会話の読み上げは、読み上げと一時会話の両方が使えるときだけ
-        features: { speech, ...privacy, temporary_speech: speech && privacy.temporary_speech },
-      };
-      // Access-Control-Allow-Origin を要求の Origin で替えるので、キャッシュも Origin ごとに分ける
-      return jsonResponse(body, cors, 200, { 'Cache-Control': url.searchParams.get('capabilities') === '1' ? 'no-store' : 'public, max-age=600', Vary: 'Origin' });
-    }
-    // --- 今日の利用回数（IP×UTC日、通常チャットの上限）。アプリのヘッダーの円グラフが読む。数えずに読むだけ。
-    // 全利用者の合計の上限に達した日は、IPの回数が残っていても送れないので global_full で知らせる ---
-    if (request.method === 'GET' && url.pathname === '/magi2/usage') {
-      const noStore = { ...cors, 'Cache-Control': 'no-store' };
-      if (!authorized) {
-        return httpError(401, { stage: 'auth', code: 'unauthorized', message: '許可されていない Origin です', retryable: false }, requestId, noStore);
-      }
-      const unavailable = () => httpError(503, { stage: 'internal', code: 'usage_unavailable', message: '利用回数を読み込めませんでした', retryable: true }, requestId, noStore);
-      if (!env.DB) return unavailable();
-      try {
-        const day = utcDay(), limit = DEFAULTS.daily_limit;
-        const read = key => env.DB.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
-        const [row, total] = await Promise.all([read(requestIP(request)), read('global')]);
-        const resets = new Date(day + 'T00:00:00Z'); resets.setUTCDate(resets.getUTCDate() + 1);
-        return jsonResponse({ used: Math.min(row ? row.count : 0, limit), limit, day, resets_at: resets.toISOString(),
-          global_full: !!total && total.count >= DEFAULTS.global_daily_limit }, noStore);
-      } catch (err) {
-        log('usage', 'db_error', err && err.message);
-        return unavailable();
-      }
-    }
+    const getRoute = request.method === 'GET' ? GET_ROUTES.get(url.pathname) : null;
+    if (getRoute) return getRoute(request, env, ctx, { requestId, cors, log, url, authorized });
 
     // 存在する POST の入口だけを、chat / react 共通の条件で認可する。
     const route = request.method === 'POST' ? POST_ROUTES.get(url.pathname) : null;
