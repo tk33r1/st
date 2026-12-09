@@ -1,33 +1,31 @@
 {
-  "captured_at": "2026-12-08T01:39:31.207398+09:00",
-  "captured_date": "20261208",
+  "captured_at": "2026-12-10T03:41:24.295556+09:00",
+  "captured_date": "20261210",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで9.6万回再生】これ良き！！！ #ニトリ#椅子#商品紹介",
-      "description": "TikTokで再生数95,700回を集めた動画（いいね306 / コメント9）：\n「これ良き！！！ #ニトリ#椅子#商品紹介」",
-      "source": "TikTok (@これこれストア【商品紹介】)",
-      "link": "https://www.tiktok.com/@korekorest/video/7716116876195056904",
-      "pub_date": "2026-12-06 18:14",
-      "pub_ts": 1796548472.0,
+      "title": "【TikTokで2.3万回再生】ニトリ様々 #一人暮らし",
+      "description": "TikTokで再生数22,900回を集めた動画（いいね1,305 / コメント40）：\n「ニトリ様々 #一人暮らし」",
+      "source": "TikTok (@n)",
+      "link": "https://www.tiktok.com/@n0518211/video/7716017666888060167",
+      "pub_date": "2026-12-06 11:49",
+      "pub_ts": 1796525370.0,
       "is_sns_raw": true,
       "platform": "tiktok",
-      "author": "@これこれストア【商品紹介】",
-      "author_handle": "@korekorest",
+      "author": "@n",
+      "author_handle": "@n0518211",
       "hashtags": [
-        "ニトリ",
-        "椅子",
-        "商品紹介"
+        "一人暮らし"
       ],
-      "likes": 306,
-      "retweets": 9,
-      "views": 95700,
-      "comments": 9,
-      "raw_text": "これ良き！！！ #ニトリ#椅子#商品紹介",
+      "likes": 1305,
+      "retweets": 7,
+      "views": 22900,
+      "comments": 40,
+      "raw_text": "ニトリ様々 #一人暮らし",
       "consumer_filter": {
-        "signature": "96bd56acef1bc2f799f27fb22336450c8f33d10d4fb1b728b21c3e806ceb23ed",
-        "probability": 0.84
+        "signature": "5f28c120451b50362596e44e577c748889e732242cad415e5f896eaa03509f42",
+        "probability": 0.68
       }
     }
   ]
