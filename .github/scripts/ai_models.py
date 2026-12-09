@@ -10,6 +10,7 @@ import re
 import struct
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -69,9 +70,17 @@ def solid_png_data_url(size=32):
     return 'data:image/png;base64,' + base64.b64encode(png).decode('ascii')
 
 
+# 混雑（429・5xx）と接続の失敗は、各社の一時的な障害として待ってから再試行する。
+# 週次の見張りが、DeepSeek の 503（Service is too busy）1回で失敗にならないようにするため。
+SMOKE_RETRY_WAITS = (15, 45)
+
+
 def post_json(url, api_key, payload, stream=False):
     if url == ANTHROPIC_ENDPOINT:
-        result = post_messages(url, api_key, payload, 'tk.st-ai-model-smoke/1.0', stream=stream)
+        result = post_messages(
+            url, api_key, payload, 'tk.st-ai-model-smoke/1.0',
+            retry_waits=SMOKE_RETRY_WAITS, stream=stream,
+        )
         if stream:
             validate_anthropic_stream(result)
         return result
@@ -84,17 +93,28 @@ def post_json(url, api_key, payload, stream=False):
             'User-Agent': 'tk.st-ai-model-smoke/1.0',
         },
     )
-    try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            raw = response.read().decode('utf-8', errors='replace')
-    except urllib.error.HTTPError as e:
-        if url == 'https://api.typesafe.ai/v1/systemone':
-            notify_http_error(e)
-            raise RuntimeError(f'TypeSafe HTTP {e.code}') from e
-        detail = e.read().decode('utf-8', errors='replace')[:1000]
-        raise RuntimeError(f'HTTP {e.code}: {detail}') from e
-    except OSError as e:
-        raise RuntimeError(f'接続エラー: {e}') from e
+    for attempt in range(len(SMOKE_RETRY_WAITS) + 1):
+        last = attempt == len(SMOKE_RETRY_WAITS)
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                raw = response.read().decode('utf-8', errors='replace')
+            break
+        except urllib.error.HTTPError as e:
+            if not last and (e.code == 429 or e.code >= 500):
+                description = f'HTTP {e.code}'
+            elif url == 'https://api.typesafe.ai/v1/systemone':
+                notify_http_error(e)
+                raise RuntimeError(f'TypeSafe HTTP {e.code}') from e
+            else:
+                detail = e.read().decode('utf-8', errors='replace')[:1000]
+                raise RuntimeError(f'HTTP {e.code}: {detail}') from e
+        except OSError as e:
+            if last:
+                raise RuntimeError(f'接続エラー: {e}') from e
+            description = f'接続エラー: {e}'
+        wait = SMOKE_RETRY_WAITS[attempt]
+        print(f'[WARN] {url} {description} — {wait} 秒後に再試行します', file=sys.stderr)
+        time.sleep(wait)
     if stream:
         if url != OPENAI_RESPONSES_URL:
             validate_chat_stream(raw)
