@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Tue, 08 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Tue, 08 Dec 2026 14:35:40 +0900</lastBuildDate>
+    <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 09 Dec 2026 11:22:22 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月9日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261209/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261209/</guid>
+      <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ニトリが手持ちの化粧水をミスト化する電動機器を発売し、既存品を生かす設計で美容領域に低価格で踏み込んだ 寝具売り場に並ぶリカバリーウェアや品薄だった「たい焼きクッション」の再入荷が示すように、売り場の文脈や限定感を生かした商品企画がヒットを生んでいる</description>
+    </item>
     <item>
       <title>2026年12月8日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261208/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261124/</guid>
       <pubDate>Tue, 24 Nov 2026 08:00:00 +0900</pubDate>
       <description>ニトリホールディングスに不正アクセスがあり、最大3,762万件の個人情報が漏えいした可能性が報じられ、データ管理とブランド信頼が経営課題として浮上しました。 中間決算は増収営業増益となり、島忠買収から5年を経た改革の成果が検証の焦点になっています。</description>
-    </item>
-    <item>
-      <title>2026年11月23日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261123/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261123/</guid>
-      <pubDate>Mon, 23 Nov 2026 08:00:00 +0900</pubDate>
-      <description>ニトリが東京都調布市で延床面積約56,300㎡の大型商業施設「（仮称）ニトリモール東八三鷹」の建設事業を進めることが報じられ、郊外での大型モール展開が注目されている。 税込2,990円からの「振動スピーカー」や799円の皿など、低価格で暮らしの体験を変える商品がヒット商品として生活者の支持を集めている。</description>
     </item>
   </channel>
 </rss>
