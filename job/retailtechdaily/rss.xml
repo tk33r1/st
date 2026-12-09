@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Tue, 08 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Tue, 08 Dec 2026 14:32:19 +0900</lastBuildDate>
+    <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 09 Dec 2026 11:16:22 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月9日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261209/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261209/</guid>
+      <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
+      <description>リテールメディアでは、購買データと広告IDを業態横断で結ぶ動きが広がっており、データ連携の範囲が競争力を左右し始めている。 店舗DXは省人化と業務効率化に軸足が移っており、AI人員計画やAI接客、モバイルオーダーなど現場の負荷軽減を狙った取り組みが相次いでいる。</description>
+    </item>
     <item>
       <title>2026年12月8日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261208/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261124/</guid>
       <pubDate>Tue, 24 Nov 2026 08:00:00 +0900</pubDate>
       <description>小売現場の人手不足を背景に、24時間稼働の自律型ロボットなど「フィジカルAI」が注目され、店舗の省人化が次の段階に入りつつある。 セルフレジの普及により、「ありがとう」を伝える機会が減ったと感じる生活者が多いことが調査で示され、効率化の裏にある体験面の課題が顕在化した。</description>
-    </item>
-    <item>
-      <title>2026年11月23日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261123/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261123/</guid>
-      <pubDate>Mon, 23 Nov 2026 08:00:00 +0900</pubDate>
-      <description>惣菜の表示ミス防止やレシートクーポンなど、店頭の確認作業や販促をデジタルで置き換える動きが進んでいる セルフレジをめぐる不満が「利用者への還元」を含む議論へ広がり、生活者の反応が省人化の設計にも影響し始めている</description>
     </item>
   </channel>
 </rss>
