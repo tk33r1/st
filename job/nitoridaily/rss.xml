@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Wed, 09 Dec 2026 11:22:22 +0900</lastBuildDate>
+    <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Thu, 10 Dec 2026 15:38:57 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月10日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261210/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261210/</guid>
+      <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
+      <description>島忠の「爆安挑戦セール」第12弾が過去最多45アイテムの特別価格で始まり、物価高を背景に価格訴求を継続する戦略が鮮明になった。 「雪の宿」コラボ第二弾やコンパクト乾燥機など、定番実用品にIPや季節需要を重ねた商品開発がヒットの起点になっている。</description>
+    </item>
     <item>
       <title>2026年12月9日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261209/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261125/</guid>
       <pubDate>Wed, 25 Nov 2026 08:00:00 +0900</pubDate>
       <description>ニトリがマレーシアで16店舗目（首都圏）、福島県で7店舗目（いわき店）を相次いで開業し、国内外で店舗網の拡大を続けている。 エゾクロテンのキャラクター商品や3cm厚の極暖ラグなど、生活者の共感を集める新商品・ヒット商品が生まれている。</description>
-    </item>
-    <item>
-      <title>2026年11月24日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261124/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261124/</guid>
-      <pubDate>Tue, 24 Nov 2026 08:00:00 +0900</pubDate>
-      <description>ニトリホールディングスに不正アクセスがあり、最大3,762万件の個人情報が漏えいした可能性が報じられ、データ管理とブランド信頼が経営課題として浮上しました。 中間決算は増収営業増益となり、島忠買収から5年を経た改革の成果が検証の焦点になっています。</description>
     </item>
   </channel>
 </rss>
