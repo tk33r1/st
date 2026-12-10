@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Wed, 09 Dec 2026 11:16:22 +0900</lastBuildDate>
+    <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Thu, 10 Dec 2026 15:32:44 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月10日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261210/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261210/</guid>
+      <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
+      <description>イオンペットが全国約200店舗のネットワークインフラを全面刷新し、店舗DXの土台づくりが本格化している リテールメディアは業界横断の拡大と、顧客接点を重視する運営へと広がりを見せている</description>
+    </item>
     <item>
       <title>2026年12月9日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261209/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261125/</guid>
       <pubDate>Wed, 25 Nov 2026 08:00:00 +0900</pubDate>
       <description>米国のリテールメディア市場が、AI購買代行の台頭によって構造転換の局面を迎えている ファミリーマートが飲料補充ロボットを2027年1月から本格導入し、店舗バックヤードの自動化が接客以外の業務へ広がっている</description>
-    </item>
-    <item>
-      <title>2026年11月24日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261124/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261124/</guid>
-      <pubDate>Tue, 24 Nov 2026 08:00:00 +0900</pubDate>
-      <description>小売現場の人手不足を背景に、24時間稼働の自律型ロボットなど「フィジカルAI」が注目され、店舗の省人化が次の段階に入りつつある。 セルフレジの普及により、「ありがとう」を伝える機会が減ったと感じる生活者が多いことが調査で示され、効率化の裏にある体験面の課題が顕在化した。</description>
     </item>
   </channel>
 </rss>

@@ -1,5 +1,159 @@
 [
   {
+    "date": "20261210",
+    "title": "2026年12月10日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "イオンペットが全国約200店舗のネットワークインフラを全面刷新し、店舗DXの土台づくりが本格化している リテールメディアは業界横断の拡大と、顧客接点を重視する運営へと広がりを見せている",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "イオンペットが全国約200店舗のネットワークインフラを全面刷新し、店舗DXの土台づくりが本格化している",
+      "リテールメディアは業界横断の拡大と、顧客接点を重視する運営へと広がりを見せている",
+      "無人店舗や公共施設への展開が進む一方、セルフレジの運用には生活者の振る舞いが大きく影響している"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "イオンペット、店舗DXの第一歩として全国約200店舗のネットワークを全面刷新",
+        "original_title": "",
+        "source": "ASCII.jp",
+        "source_id": "JP-02",
+        "summary": "イオンペットは、店舗DXのファーストステップとして、全国約200店舗のネットワークインフラを全面的に刷新したことを明らかにした。店舗のデジタル基盤を一新することで、今後の店舗業務のデジタル化や各種システムの導入を進める土台を整える狙いがあるとみられる。ペット関連の店舗を多数展開する同社にとって、店舗間を結ぶ通信環境の整備は、データ活用の前提となる取り組みだ。",
+        "why_it_matters": "ネットワークは店舗DXの基盤であり、POSや電子棚札、セルフレジ、AIによる需要予測などを後から載せるには通信環境の再構築が欠かせない。約200店舗という規模で一括刷新を行ったことは、個別店舗の実験ではなく全社的なデジタル投資の本格化を示す。専門店チェーンにとっても、まず土台から整える考え方は参考になる。",
+        "tags": [
+          "店舗DX",
+          "ネットワーク刷新",
+          "専門店"
+        ],
+        "search_terms": [
+          "店舗DX 基盤整備",
+          "store digital transformation",
+          "store network infrastructure upgrade",
+          "イオンペット 通信環境"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE0zc1hxdzZNUWFsOXBPUk4xQXlvYVRlS2ZZcEVRaXZoMnV6bXZqRk9WMEo3X0hGRFZ3OWQzTzE0bEhVM3U4VWJWUUV1bVBpTjBFdHVqRw?oc=5",
+        "source_pub_ts": 1796878800
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジに小銭を大量投入する客を描いた接客あるある漫画に共感の声",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-09",
+        "summary": "ウォーカープラスは、セルフレジに客が小銭を大量に投入して現場が困る様子を描いた接客あるある漫画を紹介した。作者への取材記事で、現場の悲鳴をユーモラスに描いた内容がSNSで共感を集めている。セルフレジの利用ルールや客側の振る舞いを考えるきっかけとして、反響が広がっている。",
+        "why_it_matters": "セルフレジは省人化の切り札だが、利用者の操作や小銭の扱いによって現場の負担が増えることもある。漫画という柔らかい形で現場の苦労が共有されたことは、店舗側が操作案内やレジ台の設計を見直す材料になる。セルフ化を進める小売ほど、客の行動を前提にした運用設計が求められる。",
+        "tags": [
+          "セルフレジ",
+          "生活者の声",
+          "接客"
+        ],
+        "search_terms": [
+          "セルフレジ 利用マナー",
+          "self-checkout customer behavior",
+          "セルフレジ 小銭 投入",
+          "retail customer experience"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE5RLU4xYzkzazdHQmxPWGZBa0NYbE43NWlFWDk3ZXJfejhmeW10WHVFVVJPaWZRNnpRQXpBajd4STVsRDZKNDMtVFNiN1Y1V2JxUTNEanZB0gFbQVVfeXFMT0s5dnpjN2tPcEpMbnFCU1dtUVRXSlpLQzZfaHJuNU1icmp2a3RvNjhiRkNkZDBKTy0wN2ZzLXI2T3BtejYwTE5SOW1wZlBEZ1RtQjloaDhXeEtuMA?oc=5",
+        "source_pub_ts": 1796792876
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "リテールメディア「ARUTANA」、業界売上カバー率60％突破を記念し業種パッケージを期間限定提供",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-11",
+        "summary": "リテールメディア「ARUTANA」は、参画するホームセンターの業界売上カバー率が60％を超えたことを記念し、「ホームセンター業種パッケージ」を期間限定で提供開始した。ホームセンター業界の広いカバレッジを背景に、広告主が業種単位で出稿を検討しやすくなる狙いとみられる。参画企業の拡大と業界横断の購買データ活用が進んでいることを示す動きだ。",
+        "why_it_matters": "業界売上カバー率60％超は、単一チェーンではなく業界横断でリテールメディアを成立させる段階に入ったことを示す。広告主にとっては、個社ごとに出稿するより効率的な業種単位の販路を得られる利点がある。一方、参画小売側はデータ提供の条件や収益配分の透明性が、今後の参画判断を左右する。",
+        "tags": [
+          "リテールメディア",
+          "業界連携",
+          "購買データ"
+        ],
+        "search_terms": [
+          "リテールメディア 業界横断",
+          "retail media alliance",
+          "ARUTANA 業種パッケージ",
+          "home improvement retail media"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9oSndONHJwWG1rMUZ6VUhLMmctc09vWllaSDRxcFpjSThrRF9UOWwwNnhhZ3EwblhJdkdyUFdQeWJ1bkVmMXFyUjhLOGx1YU1xTlJYMndMclJSYlRDVFhfN3BCNzliQkt3dmc?oc=5",
+        "source_pub_ts": 1796788802
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "ドラッグセイムス、会員320万人の公式アプリを「広告を売らない」顧客接点へ進化",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-06",
+        "summary": "ドラッグストアのドラッグセイムスは、会員約320万人の公式アプリを、広告枠を売る媒体ではなく顧客との接点として進化させている。同社は「広告を売らない」方針のもと、アプリを通じた顧客とのつながりづくりを重視しているという。リテールメディアが広がる中、媒体化とは異なる顧客体験優先のアプローチとして注目される。",
+        "why_it_matters": "リテールメディアは広告収益を追うあまり、顧客接点の価値を損なうリスクがある。広告を売らずに公式アプリの利便性と信頼を高める手法は、会員データを持つ小売ほど検討に値する。広告事業の収益化を急ぐ前に、アプリの継続利用を支える設計が収益の土台になるという示唆を与える。",
+        "tags": [
+          "公式アプリ",
+          "リテールメディア",
+          "会員施策"
+        ],
+        "search_terms": [
+          "公式アプリ 会員接点",
+          "retail media app strategy",
+          "ドラッグストア 会員アプリ",
+          "customer touchpoint loyalty app"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE95QXRxc25QTWh2SUk0WGNFYklGQ3k3dlZ6Z2tsSzBEWm5qNktrZ3VCWm5peC1BNTE2LVp2TFh4RG5aNWdkUHkyaVBPS3NpNDFKSXptYnByRUFPQVVNT3IwbEx1eW9LSk52a3FLaW5JU1FiYjh1U3JB0gF8QVVfeXFMTzFRTUl6dG1KNElNV0dJSGI5TS02SEh4MnhoaTlPNWxrM3c3bVpwQlFpMGpieUpkTGVrUlBlZlB3X2s3aUpkNzFhM0FWc3BVN2dxVnVpU3BJdWdRUXlNa1NBQTkxQ0RnczJFLTlZdDlycWVBbVFOdjJDWUF6RQ?oc=5",
+        "source_pub_ts": 1796860800
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "岡山市役所新庁舎に無人コンビニ、展望テラス隣に設置",
+        "original_title": "",
+        "source": "山陽新聞",
+        "source_id": "JP-12",
+        "summary": "岡山市役所の新庁舎に無人コンビニが設けられることが報じられた。設置場所は、市街地を見渡せる展望テラスの隣とされる。庁舎という公共性の高い施設に無人店舗を組み込む事例であり、来庁者や周辺で働く人々の利便性向上が狙いとみられる。無人店舗が公共空間へ広がる動きとして注目される。",
+        "why_it_matters": "無人店舗は人手不足対策だけでなく、行政施設の利便性向上という新たな用途が広がりつつあることを示す。公共施設での運営には、防犯・在庫管理・決済の信頼性と、利用時間外の対応が問われる。展望テラスという立地を活かした体験価値の設計も、無人店舗の集客に効く視点になる。",
+        "tags": [
+          "無人店舗",
+          "公共施設",
+          "地域インフラ"
+        ],
+        "search_terms": [
+          "無人コンビニ 公共施設",
+          "unmanned convenience store",
+          "庁舎 無人店舗",
+          "unmanned retail public facility"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE0zWkF4UUJfX3VyRV9XX08tcVMxXzRnNjdmblpNQ1ZKNlZfTTVjZGxEaUh4bEkzR0s5OG05ek96YUhaZ1ZIbU5JQWtrN2dNR1lTb1NBSjhMSDQtV2oxdUZ4dXJfUTdJblUwT2F3bWpkVE0?oc=5",
+        "source_pub_ts": 1796774541
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "ローソン、GREEN×EXPO 2027会場に3店舗オープン、AI接客と環境配慮を推進",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-05",
+        "summary": "ローソンは、2027年開催の「GREEN×EXPO 2027」の会場内に3店舗をオープンした。出店にあたり、AIを活用した接客や環境配慮の取り組みを推進するとしている。万博という大規模な来場機会を活かし、先端技術と環境対応を店舗体験として来場者に示す場となる。コンビニのテクノロジー活用を生活者に体感させる取り組みと位置づけられる。",
+        "why_it_matters": "大型イベント会場への出店は、AI接客や環境配慮型の店舗運営を短期間で多くの生活者に披露できる実証の場になる。来場者の反応や購買行動のデータは、今後の店舗運営や商品開発にも活かせる可能性がある。万博需要が終わった後に、どの施策を通常店舗へ展開できるかが注目点になる。",
+        "tags": [
+          "AI接客",
+          "コンビニ",
+          "環境配慮"
+        ],
+        "search_terms": [
+          "AI接客 コンビニ",
+          "convenience store AI service",
+          "万博 出店 店舗実証",
+          "GREEN×EXPO 2027 retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1TYmo5VEdtNVZzcEtueGR5blNBMEEyRDdxOU1EaUdiVFU1ZFlDY2N0OHUyOWNLSFk2cnIwYUhnNklrbnhhUFlNZzlpUzdMMmhwV2FCdw?oc=5",
+        "source_pub_ts": 1796864400
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261209",
     "title": "2026年12月9日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "リテールメディアでは、購買データと広告IDを業態横断で結ぶ動きが広がっており、データ連携の範囲が競争力を左右し始めている。 店舗DXは省人化と業務効率化に軸足が移っており、AI人員計画やAI接客、モバイルオーダーなど現場の負荷軽減を狙った取り組みが相次いでいる。",
