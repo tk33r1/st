@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Thu, 10 Dec 2026 15:38:57 +0900</lastBuildDate>
+    <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 11 Dec 2026 17:24:30 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月11日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261211/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261211/</guid>
+      <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ニトリは体感型の「シアターソファ」を全国219店舗で試せるようにし、大型家具を売り場で体験させて購入につなげる販売手法を強めている。 「けやき」監修のラーメン3種を発売するなど、家具・インテリアの枠を超えた食品分野での商品企画が広がっている。</description>
+    </item>
     <item>
       <title>2026年12月10日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261210/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261126/</guid>
       <pubDate>Thu, 26 Nov 2026 08:00:00 +0900</pubDate>
       <description>ニトリは自社ECの大改革としてマーケットプレイス拡大に動き、オンライン販売の取扱い商品と顧客接点を広げる戦略が注目されています。 使用済み家具の再資源化拠点を本庄に開設し、年間1万トン以上の再資源化を目指す計画が示され、物流網を活かした循環型の仕組みが強化されています。</description>
-    </item>
-    <item>
-      <title>2026年11月25日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261125/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261125/</guid>
-      <pubDate>Wed, 25 Nov 2026 08:00:00 +0900</pubDate>
-      <description>ニトリがマレーシアで16店舗目（首都圏）、福島県で7店舗目（いわき店）を相次いで開業し、国内外で店舗網の拡大を続けている。 エゾクロテンのキャラクター商品や3cm厚の極暖ラグなど、生活者の共感を集める新商品・ヒット商品が生まれている。</description>
     </item>
   </channel>
 </rss>

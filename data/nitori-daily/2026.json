@@ -1,5 +1,314 @@
 [
   {
+    "date": "20261211",
+    "title": "2026年12月11日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリは体感型の「シアターソファ」を全国219店舗で試せるようにし、大型家具を売り場で体験させて購入につなげる販売手法を強めている。 「けやき」監修のラーメン3種を発売するなど、家具・インテリアの枠を超えた食品分野での商品企画が広がっている。",
+    "count": 9,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリは体感型の「シアターソファ」を全国219店舗で試せるようにし、大型家具を売り場で体験させて購入につなげる販売手法を強めている。",
+      "「けやき」監修のラーメン3種を発売するなど、家具・インテリアの枠を超えた食品分野での商品企画が広がっている。",
+      "2026年4〜9月期は通販売上が2.3%増加し、OMOによる物流コスト低減が報じられた。店舗と通販を組み合わせた効率化が成長を支えている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "物流・サプライチェーン",
+        "title": "通販売上2.3%増、OMOで物流コスト低減",
+        "original_title": "",
+        "source": "online.bci.co.jp",
+        "source_id": "JP-12",
+        "summary": "ニトリホールディングスの2026年4〜9月期決算では、通販売上が前年同期比2.3%増加した。店舗と通販を連携させるOMOの取り組みにより、物流コストの低減にも寄与したと報じられている。オンラインの伸びを売上だけでなく、物流効率の改善という収益面の成果として示した点が特徴である。",
+        "why_it_matters": "通販の伸びを単なる売上増で終わらせず、店舗網を生かしたOMOで物流コストを抑えた点が重要である。在庫と物流を自社で管理できるSPAの強みを、EC収益性の改善に結びつけた好例といえる。今後は配送効率の追求と顧客体験の両立が、オンライン比率を高める鍵になるだろう。",
+        "tags": [
+          "ニトリ",
+          "OMO",
+          "物流",
+          "決算"
+        ],
+        "search_terms": [
+          "OMO 物流コスト 削減",
+          "Nitori omnichannel logistics cost",
+          "通販売上 増加 2026",
+          "Japan retail e-commerce logistics efficiency"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1xNzRjTjhEVUp2OVRjZjgwVmdaNW9XYVd6QWhGNGIzSW03YWZybi12enNEQ1U0TW1Rd1FWTHN0bG1XOGVVbzA0a3FfUmQzM1ViTEpINTMwWQ?oc=5",
+        "source_pub_ts": 1796949140
+      },
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "連結できる座椅子が8000円台に値下げ、床での快適な暮らしに反響",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-03",
+        "summary": "ニトリの連結できる座椅子が8000円台に値下げされ、ネット上で反響を集めている。「そのまま昼寝できる」「4つ購入した」「ずっと座っていられる」といった声が紹介され、ソファの代わりに床で過ごす暮らし方への関心が高まっている。価格の引き下げと機能性が、購入意欲を後押ししている様子がうかがえる。",
+        "why_it_matters": "値下げにより購入の心理的ハードルが下がり、複数購入につながっている点が注目される。連結という機能が、くつろぎ方の提案とセットで伝わることで、価格と使い方の両面から需要を生んでいる。価格戦略と生活提案を連動させる典型的な事例といえる。",
+        "tags": [
+          "ニトリ",
+          "座椅子",
+          "価格改定",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "連結座椅子 値下げ",
+          "Nitori floor chair price cut",
+          "床生活 座椅子 ニトリ",
+          "modular floor seating Japan retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE5ialBvajBHX1dJX2VhSVNNb1BoOWxYeVRCaHB2THFfNTdlTXpSYm5va2xQQ24zUDlvTnRIamw1eXd6NVBWZExQbWo2aW40WmpIZ1JheGVoMi1RTmVEOXVDdmRheFZLbHBxUUdqVVZfNlowVk1IMkZUTUJJdElpWE0?oc=5",
+        "source_pub_ts": 1796971200
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "体感型「シアターソファ」、全国219店舗で体験可能に",
+        "original_title": "",
+        "source": "流通スーパーニュース",
+        "source_id": "JP-01",
+        "summary": "ニトリは、スピーカーを内蔵し電動リクライニング機能を備えた体感型ソファ「シアターソファ（EK7980）」を、全国219店舗で体験できるようにした。音と振動を全身で感じられる商品で、全都道府県で試せる点も紹介されている。購入前に実際に座って確かめられる環境を広げ、映像や音楽を楽しむ住空間の提案を売り場で具体化する狙いがうかがえる。",
+        "why_it_matters": "大型家具はカタログやECだけでは価値が伝わりにくい。売り場での体験を店舗網全体に広げることで、店舗を見る場から体感して決める場へ変える効果が期待できる。ホームシアターなど新しい生活シーンを提案し、自社店舗網で訴求するSPAならではの販売手法として注目される。",
+        "tags": [
+          "ニトリ",
+          "シアターソファ",
+          "店舗体験",
+          "商品開発"
+        ],
+        "search_terms": [
+          "シアターソファ 体験 店舗",
+          "Nitori theater sofa experience",
+          "電動リクライニングソファ 体感型",
+          "Japan furniture store experiential retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTFA5QVpjV1N1WF9QU05vY0tvc2xQNUtYdmstalE5Rm1FMFV1OUJnaUR3d2Z5aGtTNENyYlNuVmFDUGxKS09hS1gwamNpNTloaTVDMThodTFaa2E?oc=5",
+        "source_pub_ts": 1796974538
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "札幌の人気行列店「けやき」監修のラーメン3種を発売",
+        "original_title": "",
+        "source": "RBB TODAY",
+        "source_id": "JP-02",
+        "summary": "ニトリグループが、札幌の人気行列店「けやき」監修のラーメン3種類を発売した。2食390円で販売され、店舗の味を自宅で楽しめる商品として打ち出している。家具・インテリアのイメージを超えた食の提案であり、グループの商品企画力を別カテゴリーに広げる試みといえる。",
+        "why_it_matters": "行列店の味を商品化する監修型商品は、ブランドの話題化と新たな顧客層の獲得に効果がある。食品は購入頻度が高く、来店動機を生みやすいカテゴリーでもある。企画から販売までを一貫して手がけるニトリの体制を食の分野に応用できるかが、今後の焦点となる。",
+        "tags": [
+          "ニトリ",
+          "ラーメン",
+          "商品開発",
+          "監修"
+        ],
+        "search_terms": [
+          "けやき監修 ラーメン",
+          "Nitori ramen collaboration",
+          "ニトリ 食品 新商品",
+          "Sapporo ramen private label"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE8yY1o4eVNjemE2UzN0VTBZeUpwOV83cE9ZWmlFY2FQcE1lYk5ieEpJY3VCTjYzQUpTSkxIUXlxMTFXZi1EMkk3VDdTU193TnN2T2pDWWFwTGF0bDdLb1BMZTNsekNDQQ?oc=5",
+        "source_pub_ts": 1796972185
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "毛が絡みにくい軽量コードレスクリーナー、2万円以下で登場",
+        "original_title": "",
+        "source": "BCN Retail",
+        "source_id": "JP-23",
+        "summary": "ニトリの軽量コードレスクリーナーが、2万円以下で購入できる家電として紹介された。サイクロン式と紙パック式の中から選べる点が特徴で、毛が絡みにくい仕様が強調されている。日々の掃除を手軽にしたい生活者に向けた、実用性を重視した製品といえる。",
+        "why_it_matters": "家電は価格競争が激しいカテゴリーだが、2万円以下という明確な価格帯に、方式の選択肢と使い勝手を組み合わせている点が評価できる。ニトリは家具で培った生活導線の知見を家電にも広げており、軽さや扱いやすさが支持の鍵になる。実用性を価格で示す商品設計が、新たな購入層を取り込む可能性がある。",
+        "tags": [
+          "ニトリ",
+          "家電",
+          "コードレスクリーナー",
+          "商品開発"
+        ],
+        "search_terms": [
+          "軽量 コードレスクリーナー 2万円以下",
+          "Nitori cordless vacuum cleaner",
+          "サイクロン式 紙パック式 掃除機",
+          "budget cordless vacuum Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTFBiWVpIU3NYNFhDS2R1X2lvUmFFUWcxUDJ0ZHRCNzdSX0ViakF0dFMzZndkU3JFMy1rb3MweXVSblJPVXpOcF9uWUNpbUtibEVJanM3NzNnZ0NEQXBqLWUzUzdJOU9jd0luenc?oc=5",
+        "source_pub_ts": 1796853600
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホームに「スヌーピーグッズ」が大量入荷、旅行に使える6アイテム",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-13",
+        "summary": "デコホームに「スヌーピー」のグッズが大量入荷し、旅行に使える6アイテムが紹介された。スパバッグなど外出や旅行で活用しやすいアイテムが中心となっている。キャラクター商品を生活雑貨と組み合わせ、季節の移動需要を取り込む動きといえる。",
+        "why_it_matters": "キャラクターコラボは話題化と購買動機を同時に生むため、既存顧客の来店のきっかけになりやすい。旅行用品という用途を明確にした提案は、商品の可愛さだけでなく使う場面を伝える商品開発として参考になる。若年層や女性層への訴求力を高める材料になるだろう。",
+        "tags": [
+          "ニトリ",
+          "デコホーム",
+          "スヌーピー",
+          "コラボ"
+        ],
+        "search_terms": [
+          "スヌーピー グッズ 旅行 デコホーム",
+          "Nitori Snoopy travel goods",
+          "キャラクター 旅行用品 雑貨",
+          "character collaboration travel accessories Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE1ZRWIxMlR6NWhreWRRV2NoNFI4NUNpVU1tX1ZpQUNkR1RjcjNXUVdhTlVuZ3ZSdDdXRVFCanRhVFZEdzdET1p2Z2JwNTFxNi1SdGt6QUVn0gFbQVVfeXFMTW9FdHFFc2VsVGFCWjFRSWZ0OXZndFU1c0FaWDR4cGwtazktaVZsQ0tBU2h5TXp0U09nVDFNT19FazVwd2ZNN0gyLVNDcHhwODFybU4tcUZQVE9TUQ?oc=5",
+        "source_pub_ts": 1796932364
+      },
+      {
+        "region": "GLOBAL",
+        "category": "店舗展開・海外戦略",
+        "title": "フィリピンのリザ・マルコス大統領夫人、ニトリHD幹部と面会",
+        "original_title": "LIZA MARCOS MEETS JAPANESE SPECIAL ENVOY, NITORI HOLDINGS EXECUTIVE",
+        "source": "X",
+        "source_id": "GL-02",
+        "summary": "フィリピンのリザ・マルコス大統領夫人が、2026年12月9日にマラカニアン宮殿で、日本の特使キング・アギルズ博士およびニトリホールディングスの白井俊之氏と面会したとX上で投稿された。ニトリはフィリピンで9店舗目を展開しており、現地の政府関係者との接点が注目される出来事である。",
+        "why_it_matters": "海外展開において現地政府との関係構築は、出店計画を円滑に進めるうえで重要な要素である。フィリピンで店舗網を広げるニトリにとって、政財界との接点は今後の事業展開を支える基盤になり得る。ただし今回は面会の事実が中心で、具体的な事業合意は確認されていない点に留意が必要である。",
+        "tags": [
+          "ニトリ",
+          "フィリピン",
+          "海外展開",
+          "政府関係"
+        ],
+        "search_terms": [
+          "ニトリ フィリピン 面会",
+          "Nitori Philippines executive meeting",
+          "Liza Marcos Japan envoy",
+          "Japanese retailer Philippines expansion"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE94cG4zcExubTNDVEh6bHJMeUFVQU5ybFdOQmNHRHp4d0Vvck50ckpoUGtfaS00NXJhYWctRndKek9NeVYwUmZqazBRMzRRQWJGMEt6MjBKTFF1ZmlrTkZrNUJ0UW9UeVZO?oc=5",
+        "source_pub_ts": 1796963999
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "無印のカバン入れとニトリのパイプ棚で叶える、クローゼットの仕分け収納",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-01",
+        "summary": "X上で、無印良品の吊り下げカバン入れとニトリの組み立て式パイプ棚を組み合わせた収納術が220いいねを集めた。パイプ棚をクローゼット内に並べて服の収納に使い、引き出し式のタンスと置き換える発想が紹介されている。余り箱で小物を仕分け、ジッパー付きファイルにまとめる整理法も添えられた。",
+        "why_it_matters": "生活者は複数ブランドを組み合わせて、自分らしい収納の答えを探している。ニトリのパイプ棚は組み立て式で用途を自由に変えられるため、他社商品との併用を前提とした提案に向いている。売り場では単品だけでなく、収納の組み合わせ例を示すことが購買を後押しする示唆となる。",
+        "tags": [
+          "ニトリ",
+          "収納",
+          "SNS反響",
+          "生活提案"
+        ],
+        "search_terms": [
+          "パイプ棚 クローゼット 収納",
+          "Nitori pipe shelf closet storage",
+          "クローゼット 仕分け 整理術",
+          "closet organization hack Japan"
+        ],
+        "url": "https://x.com/fragola_stella/status/2131018060446462001",
+        "source_pub_ts": 1796900400
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「韓国風の棚がニトリにあった」、発見体験が共感を集める",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-02",
+        "summary": "X上で、韓国風の棚がニトリで見つかったことを伝える投稿が70いいね、31リツイートを集めた。海外のインテリアで人気のデザインに近いものが身近な店舗で手に入る点に、共感の声が寄せられている。",
+        "why_it_matters": "海外トレンドの空間デザインを手の届く価格と店舗で再現できることが、生活者の発見体験につながっている。トレンドを素早く商品化するSPAの強みを示す事例といえる。SNSで見つけた喜びを共有する投稿が、新たな来店と購買の入口になり得る。",
+        "tags": [
+          "ニトリ",
+          "インテリア",
+          "トレンド",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "韓国風 棚 ニトリ",
+          "Nitori Korean style shelf",
+          "インテリア トレンド 発見",
+          "Korean interior trend affordable Japan"
+        ],
+        "url": "https://x.com/yukiyan33678/status/2130956939290890451",
+        "source_pub_ts": 1796900400
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "追加 ・無印のクローゼット内に吊り下げるカバン入れ ・ニトリのやっっっすいパイプ組み立て式棚（クローゼット内にこれを並べて服入れに。引き出し...",
+        "platform": "x",
+        "author": "@fragola_stella",
+        "url": "https://x.com/fragola_stella/status/2131018060446462001",
+        "likes": 220,
+        "retweets": 29,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 22:27",
+        "captured_at": "",
+        "text": "追加 ・無印のクローゼット内に吊り下げるカバン入れ ・ニトリのやっっっすいパイプ組み立て式棚（クローゼット内にこれを並べて服入れに。引き出し式のタンスと交代） ・余り物の箱10個ぐらいにグッズを仕分けまくってドーパミン出した後百均のジッパー付きナイロンファイルにグッズをブチ込む x.com/fragola_stella…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "韓国風の棚... ニトリにありました！！！！！ pic.x.com/hqMM3RoByL",
+        "platform": "x",
+        "author": "@yukiyan33678",
+        "url": "https://x.com/yukiyan33678/status/2130956939290890451",
+        "likes": 70,
+        "retweets": 31,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:25",
+        "captured_at": "",
+        "text": "韓国風の棚... ニトリにありました！！！！！ pic.x.com/hqMM3RoByL",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "ニトリや無印好きさん、これ収納力すごくない？！ 普段はテーブル、メイクするときはドレッサーに大変身する2way仕様とか便利すぎるでしょーーー...",
+        "platform": "x",
+        "author": "@mimi3605",
+        "url": "https://x.com/mimi3605/status/2130952157729874223",
+        "likes": 48,
+        "retweets": 38,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:06",
+        "captured_at": "",
+        "text": "ニトリや無印好きさん、これ収納力すごくない？！ 普段はテーブル、メイクするときはドレッサーに大変身する2way仕様とか便利すぎるでしょーーー♡ pic.x.com/EjtOHpOWyM x.com/mimi3605/statu…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ",
+        "platform": "tiktok",
+        "author": "@sora",
+        "url": "https://www.tiktok.com/@sora4home/video/7717612008501202196",
+        "likes": 420,
+        "retweets": 3,
+        "views": 11200,
+        "comments": 0,
+        "posted_on": "2026-12-10 18:56",
+        "captured_at": "2026-12-11T05:34:32.498005+09:00",
+        "text": "流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261210",
     "title": "2026年12月10日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "島忠の「爆安挑戦セール」第12弾が過去最多45アイテムの特別価格で始まり、物価高を背景に価格訴求を継続する戦略が鮮明になった。 「雪の宿」コラボ第二弾やコンパクト乾燥機など、定番実用品にIPや季節需要を重ねた商品開発がヒットの起点になっている。",
