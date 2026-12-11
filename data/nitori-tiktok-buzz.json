@@ -1,36 +1,12 @@
 {
-  "captured_at": "2026-12-11T05:34:32.498005+09:00",
-  "captured_date": "20261211",
+  "captured_at": "2026-12-12T06:42:50.378882+09:00",
+  "captured_date": "20261212",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで2.6万回再生】ニトリ様々 #一人暮らし",
-      "description": "TikTokで再生数26,000回を集めた動画（いいね1,488 / コメント45）：\n「ニトリ様々 #一人暮らし」",
-      "source": "TikTok (@n)",
-      "link": "https://www.tiktok.com/@n0518211/video/7716017666888060167",
-      "pub_date": "2026-12-06 11:49",
-      "pub_ts": 1796525370.0,
-      "is_sns_raw": true,
-      "platform": "tiktok",
-      "author": "@n",
-      "author_handle": "@n0518211",
-      "hashtags": [
-        "一人暮らし"
-      ],
-      "likes": 1488,
-      "retweets": 7,
-      "views": 26000,
-      "comments": 45,
-      "raw_text": "ニトリ様々 #一人暮らし",
-      "consumer_filter": {
-        "signature": "5f28c120451b50362596e44e577c748889e732242cad415e5f896eaa03509f42",
-        "probability": 0.67
-      }
-    },
-    {
-      "title": "【TikTokで1.1万回再生】流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ",
-      "description": "TikTokで再生数11,200回を集めた動画（いいね420 / コメント0）：\n「流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ」",
+      "title": "【TikTokで2.5万回再生】流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ",
+      "description": "TikTokで再生数24,800回を集めた動画（いいね882 / コメント2）：\n「流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ」",
       "source": "TikTok (@sora)",
       "link": "https://www.tiktok.com/@sora4home/video/7717612008501202196",
       "pub_date": "2026-12-10 18:56",
@@ -44,10 +20,10 @@
         "購入品",
         "ニトリ"
       ],
-      "likes": 420,
-      "retweets": 3,
-      "views": 11200,
-      "comments": 0,
+      "likes": 882,
+      "retweets": 4,
+      "views": 24800,
+      "comments": 2,
       "raw_text": "流石にお値段以上すぎるニトリ #1人暮らし #購入品 #ニトリ",
       "consumer_filter": {
         "signature": "760b1d80c756642971fd575d06a686ca151680304e6a5178b6d6be79286c33b7",
