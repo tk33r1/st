@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Thu, 10 Dec 2026 15:32:44 +0900</lastBuildDate>
+    <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 11 Dec 2026 17:20:07 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月11日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261211/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261211/</guid>
+      <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
+      <description>店舗の自動化は、バックヤードや配送から施設警備などの周辺業務へ広がっている。アイリスオーヤマの警備ロボット「SQ-2」が三井不動産の8施設に本格導入された。 決済体験では非接触化が次の段階に入り、インフィニオンはUWBを使ったウォークスルー決済を提案した。店舗体験を「購買の場」から「顧客接点」へ再設計する動きも進んでいる。</description>
+    </item>
     <item>
       <title>2026年12月10日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261210/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261126/</guid>
       <pubDate>Thu, 26 Nov 2026 08:00:00 +0900</pubDate>
       <description>リテールメディアは、トライアルの店内サイネージ大量設置やリテールメディアサミットの議論を通じて、広告が買い物体験の一部として設計される段階に入りつつあります。 需要予測AIのマーケット掲載や、米食材卸による在庫スキャンロボットの試験拡大など、サプライチェーンと倉庫業務の自動化が実装フェーズへ進んでいます。</description>
-    </item>
-    <item>
-      <title>2026年11月25日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261125/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261125/</guid>
-      <pubDate>Wed, 25 Nov 2026 08:00:00 +0900</pubDate>
-      <description>米国のリテールメディア市場が、AI購買代行の台頭によって構造転換の局面を迎えている ファミリーマートが飲料補充ロボットを2027年1月から本格導入し、店舗バックヤードの自動化が接客以外の業務へ広がっている</description>
     </item>
   </channel>
 </rss>
