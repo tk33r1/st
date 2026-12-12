@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 11 Dec 2026 17:20:07 +0900</lastBuildDate>
+    <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 12 Dec 2026 17:33:51 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月12日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261212/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261212/</guid>
+      <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
+      <description>12月11日の国内リテールテック関連は、ローソンのモバイルオーダー実証（茨城・新潟27店舗）、岡山市役所新庁舎の無人コンビニ、ニシムタのAI人員計画といった既報テーマの後追い報道が中心で、新規の大型発表は限定的だった。 候補内で新規に確認できた材料は、需要予測システム「UMWELT」の料金・デモ・精度検証・システム連携といった導入検討の実務論点を整理した解説コンテンツのみ。大型の店舗イノベーション発表は本日は該当なし。</description>
+    </item>
     <item>
       <title>2026年12月11日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261211/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261127/</guid>
       <pubDate>Fri, 27 Nov 2026 08:00:00 +0900</pubDate>
       <description>ローソンが「Lawson Go 県立広島病院店」で中国・四国初のウォークスルー決済を導入し、無人決済の店舗が病院など新たな生活接点に広がっている アサヒ、サッポロ、フマキラーなどメーカー各社がリテールメディアに購買データ、売り場連動、AIといった異なる強みを持ち込み、施策が多様化している</description>
-    </item>
-    <item>
-      <title>2026年11月26日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261126/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261126/</guid>
-      <pubDate>Thu, 26 Nov 2026 08:00:00 +0900</pubDate>
-      <description>リテールメディアは、トライアルの店内サイネージ大量設置やリテールメディアサミットの議論を通じて、広告が買い物体験の一部として設計される段階に入りつつあります。 需要予測AIのマーケット掲載や、米食材卸による在庫スキャンロボットの試験拡大など、サプライチェーンと倉庫業務の自動化が実装フェーズへ進んでいます。</description>
     </item>
   </channel>
 </rss>
