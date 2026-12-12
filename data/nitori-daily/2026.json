@@ -1,5 +1,285 @@
 [
   {
+    "date": "20261212",
+    "title": "2026年12月12日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "学習机の昇降デスク4シリーズ展開や棚付きポールハンガーなど、成長や暮らしの変化に合わせた商品提案が続いている。 冬支度・衣替え向け商品の期間限定10%引きなど、季節需要を捉えた価格施策で年末商戦の購買を促す動きが見られる。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "学習机の昇降デスク4シリーズ展開や棚付きポールハンガーなど、成長や暮らしの変化に合わせた商品提案が続いている。",
+      "冬支度・衣替え向け商品の期間限定10%引きなど、季節需要を捉えた価格施策で年末商戦の購買を促す動きが見られる。",
+      "フィリピンでは住宅開発大手SMDCとの連携が報じられ、住まいの計画段階から現地生活者と接点を持つ海外展開が進んでいる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "冬支度・衣替え向け商品を期間限定10%引きで販売",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-07",
+        "summary": "ニトリが冬支度や衣替えに向けた商品を、期間限定で10%引きにて販売する方針が報じられた。季節の入れ替わりに伴う需要を捉え、購入のきっかけを作る施策とみられる。年末に向けて生活用品の買い替えが増える時期に、価格の訴求で来店や購買を促す狙いが読み取れる。",
+        "why_it_matters": "期間限定の値引きは、PB主体で原価と売価を自社でコントロールできるSPAならではの価格戦略の柔軟性を示す。季節商品の需要期に合わせた販売施策は在庫回転と販促効果を両立させる狙いがあり、年末商戦での客足維持に寄与する。ただし値引き率に頼りすぎれば粗利を圧迫するため、対象商品の選定と販売期間の設計が今後の評価ポイントになる。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "季節商品",
+          "セール"
+        ],
+        "search_terms": [
+          "期間限定値引き",
+          "seasonal discount sale",
+          "Nitori winter sale",
+          "衣替え 商品 セール"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9JLXFQVXE0eW9nc3hHNlhuYXlneHNtdV9oY3hka19nTlUtQ2ZKdHFFUXZKdWFsak5LWTZKcEFKb09Qd1ZvdkV1VFJfUXVyNnF5cF9GVWZHTnZldGVBaFJnVg?oc=5",
+        "source_pub_ts": 1797001110
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "成長に合わせて高さを変えられる昇降デスク、ニトリの新学習机が4シリーズに",
+        "original_title": "",
+        "source": "Ameba News [アメーバニュース]",
+        "source_id": "JP-01",
+        "summary": "ニトリの新しい学習机に、成長に合わせて高さを変えられる昇降デスクが加わり、計4シリーズに広がったことが紹介された。子どもの身長や学年の変化に対応できる点が、学習環境づくりを重視する保護者への訴求ポイントになっている。学習机は長く使われる家具であり、成長段階に応じた機能性を提案する商品ラインとして打ち出されている。",
+        "why_it_matters": "学習机は入学から成人まで使われる長寿命カテゴリで、昇降機能の追加はSPAとしての企画力を示す好例だ。単なる価格訴求ではなく『成長に合わせる』という生活シーンの変化を捉えた提案が、ファミリー層の買い替えや買い足しを促す可能性がある。今後はシリーズ展開による価格帯の幅や、既存の学習デスク群との棲み分けが注目点になる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "学習机",
+          "昇降デスク"
+        ],
+        "search_terms": [
+          "昇降デスク 学習机",
+          "height-adjustable study desk",
+          "Nitori study desk",
+          "成長対応 学習家具"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFByZGV3VGtZbDVQVXgzQllJUjdwVnhGUkpRSXpyRl9kcHd6akFMX3VlZGhHekYyQlE5d0VMMTZyVjNIUl9VQ05NTk4tdUtGdjEtazVrZGdoalZ2dw?oc=5",
+        "source_pub_ts": 1797055302
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "棚付きポールハンガーが4990円で登場、玄関や寝室で上着と小物をまとめて収納",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-04",
+        "summary": "ニトリの〈棚付きポールハンガー〉が4990円で紹介され、上下2段の棚により上着と小物をまとめて置ける点が注目されている。黒×木目の細身デザインで、玄関や寝室に置きやすい仕様だという。レビュー51件で星4.4の評価を得ており、購入者からは「置ける棚が便利」「ポールが高級感ある」といった声が寄せられている。",
+        "why_it_matters": "収納家具で『上に掛ける＋棚に置く』を一体化した機能は、限られた玄関スペースを有効活用したい単身者や共働き世帯に響く。レビュー評価が高水準を保っている点は、価格以上の満足度を生むPB商品の強みを示す。今後は同様の省スペース型収納をラインナップ化できるかが、リピート購入と客単価向上の鍵になるだろう。",
+        "tags": [
+          "ニトリ",
+          "収納",
+          "玄関",
+          "ヒット商品"
+        ],
+        "search_terms": [
+          "棚付きポールハンガー",
+          "entryway hanger with shelf",
+          "Nitori pole hanger",
+          "玄関 収納 ハンガー"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxOa1JKWm02LUdfbjhZZngwOXU4OU1mU1NSX0dfbWZtWEo3YW50Wk1QeS1QRDBrakhBaDlacy1KQUwtRENGQ0cyODlTYW1rNG5mVWlHWFJSSl94RDFvQVl5ejlDYXRmNy1scGtFNFg2V3A3WXRoaVB4RXRjYWFiZ1FkZWVKRUN0NjB5?oc=5",
+        "source_pub_ts": 1797037800
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "モチモチクッションが「モチふわで癒やされる」と大好評、使用レビューで反響",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-02",
+        "summary": "ニトリの“モチモチクッション”が、ねとらぼの使用レビュー記事で「可愛くて一目惚れ」と紹介され、反響を集めている。「モチふわで癒やされる」「仕事のストレスも軽減」「ぎゅっとするのに丁度いい」といった声が寄せられ、抱きしめる・もたれるといった日常の癒やし用途が支持されている。",
+        "why_it_matters": "クッションは単価が低く買い回りしやすいカテゴリで、触感や癒やしといった感性価値が購買の決め手になる典型例だ。レビューで『手放せない』という情緒的な評価が広がるほど、口コミ経由の新規来店を生みやすい。感性訴求型の商品をSPAの企画力で素早く市場投入できるかが、今後のヒット創出の鍵となる。",
+        "tags": [
+          "ニトリ",
+          "クッション",
+          "口コミ",
+          "ヒット商品"
+        ],
+        "search_terms": [
+          "モチモチクッション",
+          "squishy cushion",
+          "Nitori cushion review",
+          "癒やしクッション 口コミ"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE9NVFZhVkVMVmdXUlA4VWYwZkRwRFFFX1JpUGdNWDlDUU5BYzJUaFVpSTdBdFRfdXZHa0xtcmJlUWU1SlJRc0h1aGZyYnQzV3owZ0FGWXBNRFpIeXFIa3FjNWUteVhqME5mbTI3S2JvU0tMc2lCWTY2YncyaTMySDQ?oc=5",
+        "source_pub_ts": 1797054900
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "毎日のサラダ作りに活躍、599円の軽くて使いやすい野菜水切りが人気",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-13",
+        "summary": "ニトリの599円の野菜水切りが、「毎日のサラダ作りに活躍」と紹介され人気を集めている。軽い力で回転でき使い心地が良い、という評価が目立つ。低価格ながら日常的に使う調理道具として支持されており、食卓まわりの小物で使い勝手を重視する生活者の関心を捉えている。",
+        "why_it_matters": "600円前後の調理小物は、ついで買いや買い替えが起きやすく、低単価・高頻度購買の入口商品として機能する。『軽い力で回る』という操作感の評価は、機能を一点に絞った設計がUXとして響いたことを示す。日々の調理動線に入り込むアイテムをPBで拡充できれば、店舗での回遊性向上にもつながるだろう。",
+        "tags": [
+          "ニトリ",
+          "キッチン",
+          "ヒット商品",
+          "低価格"
+        ],
+        "search_terms": [
+          "野菜水切り器",
+          "salad spinner",
+          "Nitori salad spinner",
+          "キッチン小物 人気"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTFBSQ3IySUlfWG1PSU8tV3gtalpzYnJvQXJlcUVtS0puaC0xTlNxLUtjT2hfWllKZjhtVGgyTFVXOWxOZklibzZLWE5sMkJ5MHkyckRnangzdDBQRm1QVDUtX3dFaHhjSjZoSHN6LUxfeUphZUV3YXc?oc=5",
+        "source_pub_ts": 1796962886
+      },
+      {
+        "region": "GLOBAL",
+        "category": "店舗展開・海外戦略",
+        "title": "フィリピンの住宅開発大手SMDC、分譲住宅にニトリなどのインテリアブランドを導入",
+        "original_title": "SMDC brings Nitori, SM Home and Our Home into residential developments",
+        "source": "Daily Tribune",
+        "source_id": "GL-02",
+        "summary": "フィリピンの不動産大手SMDCが、住宅開発事業にニトリ、SM Home、Our Homeを取り込むと報じられた。分譲住宅の中に家具・インテリアの提供を組み込む形で、入居者の生活空間づくりに関わる取り組みとみられる。ニトリにとっては、現地の住宅需要に直接触れられる新たな接点となる。",
+        "why_it_matters": "不動産デベロッパーの開発計画と組み合わせる形は、店舗を構えずとも現地の生活者と接点を持てる海外展開の新しいモデルだ。フィリピン市場での存在感拡大を示す動きで、家具・インテリアを住まいの初期段階から提案できる点が強みになる。今後は入居者の購買動向や、既存店舗網との相乗効果が注目される。",
+        "tags": [
+          "ニトリ",
+          "海外展開",
+          "フィリピン",
+          "不動産連携"
+        ],
+        "search_terms": [
+          "住宅開発 家具 提携",
+          "residential developer furniture partnership",
+          "Nitori Philippines expansion",
+          "SMDC Nitori"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxPQUk1ZjNuVDc1Wm5jY2xHVjdJa185UzN6X2F1WmlsWC1WdWpvX2Z1cEd5MnZiZ2prQmJ2SVRIR1BKajMyNWxoV2pBVnNmR0FuLXNoTmY5VDA4V0FjeGpjSWV5UEhwd084djVUMXJZanZ5Zm4zLWhEc0Ita21UMFRnWk5iQUF4SmdGdEpkdlprUG5lZmtFdDNCYW1RNDRoT3NhNzZCeUR3?oc=5",
+        "source_pub_ts": 1796991799
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「こびりつかなさに驚く」ニトリのガラスオーブンウェアがクリスマス調理で反響",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-04",
+        "summary": "ニトリの「こびりつきにくいガラスオーブンウェア」を使ったクリスマス料理の投稿が、約86いいねを集めた。投稿者は、クッキングシートなしでもするっと取り出せた点に驚き、調理・盛り付け・後片付けまで手間が少ないことを評価している。「手間はかけずに、華やかさは欲張って」という発信が、年末の家庭料理の時短ニーズと重なっている。",
+        "why_it_matters": "『クッキングシート不要』という一言が、後片付けの手間を減らしたい生活者の本音を捉えている。調理・盛り付け・洗い物を一つの器で完結させる使い方は、ガラス製品の『見せる器』としての価値も同時に訴求する。SPAとして素材選定と形状設計を一貫して手がける強みを、時短・映えの生活提案として発信できる好例といえる。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "キッチン",
+          "クリスマス"
+        ],
+        "search_terms": [
+          "ガラスオーブンウェア",
+          "glass oven dish",
+          "Nitori bakeware",
+          "クリスマス 時短 調理"
+        ],
+        "url": "https://x.com/oyone_mama/status/2131347906120778159",
+        "source_pub_ts": 1796986800
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "地元が本社のスーパーが自社以外の大型店を出店させないようにしたあまりに、愛知県なら当たり前にあるユニーはないし、しまむらもないし、ユニクロも...",
+        "platform": "x",
+        "author": "@azflashjp",
+        "url": "https://x.com/azflashjp/status/2131347333686440275",
+        "likes": 1306,
+        "retweets": 224,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 20:16",
+        "captured_at": "",
+        "text": "地元が本社のスーパーが自社以外の大型店を出店させないようにしたあまりに、愛知県なら当たり前にあるユニーはないし、しまむらもないし、ユニクロもGUもないしニトリもないという市が存在するんですよ。 更には少し前までケーズデンキも市内になかった。 それが愛知県の消滅可能性都市… x.com/higashinoneko3…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "ニトリのレストクッション！！ #FursuitsFriday #ミニもふ24 pic.x.com/gkm1vDWOCV",
+        "platform": "x",
+        "author": "@chanticotico",
+        "url": "https://x.com/chanticotico/status/2131306096803651617",
+        "likes": 143,
+        "retweets": 19,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 17:32",
+        "captured_at": "",
+        "text": "ニトリのレストクッション！！ #FursuitsFriday #ミニもふ24 pic.x.com/gkm1vDWOCV",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "ニトリ、、、相変わらず天才。1台6役ありがとう。 pic.x.com/cAgwoGdSKc",
+        "platform": "x",
+        "author": "@oniku117",
+        "url": "https://x.com/oniku117/status/2131392495380803903",
+        "likes": 87,
+        "retweets": 6,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 23:15",
+        "captured_at": "",
+        "text": "ニトリ、、、相変わらず天才。1台6役ありがとう。 pic.x.com/cAgwoGdSKc",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "こびりつかなさに驚く。 ニトリの「こびりつきにくいガラスオーブンウェア」で、爆速クリスマス🎄 クッキングシートなしでもするっと取り出せる！ ...",
+        "platform": "x",
+        "author": "@oyone_mama",
+        "url": "https://x.com/oyone_mama/status/2131347906120778159",
+        "likes": 86,
+        "retweets": 16,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 20:18",
+        "captured_at": "",
+        "text": "こびりつかなさに驚く。 ニトリの「こびりつきにくいガラスオーブンウェア」で、爆速クリスマス🎄 クッキングシートなしでもするっと取り出せる！ 調理も、盛り付けも、後片付けもラクラク◎ 手間はかけずに、華やかさは欲張って。 今年は作る人もクリスマスを楽しみましょー！ pic.x.com/K4WmCu9ILe",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "皆さぁ～ん、ニトリ不買だヨ💢 日本人が古古古米に踊らされた 原因作ったオヤジだからネ‼️‼️ pic.x.com/zqjCpvq0l1",
+        "platform": "x",
+        "author": "@xe1We9kDCrzonPB",
+        "url": "https://x.com/xe1We9kDCrzonPB/status/2131369040472109236",
+        "likes": 15,
+        "retweets": 8,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 21:42",
+        "captured_at": "",
+        "text": "皆さぁ～ん、ニトリ不買だヨ💢 日本人が古古古米に踊らされた 原因作ったオヤジだからネ‼️‼️ pic.x.com/zqjCpvq0l1",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261211",
     "title": "2026年12月11日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリは体感型の「シアターソファ」を全国219店舗で試せるようにし、大型家具を売り場で体験させて購入につなげる販売手法を強めている。 「けやき」監修のラーメン3種を発売するなど、家具・インテリアの枠を超えた食品分野での商品企画が広がっている。",

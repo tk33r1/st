@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 11 Dec 2026 17:24:30 +0900</lastBuildDate>
+    <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 12 Dec 2026 17:40:18 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月12日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261212/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261212/</guid>
+      <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
+      <description>学習机の昇降デスク4シリーズ展開や棚付きポールハンガーなど、成長や暮らしの変化に合わせた商品提案が続いている。 冬支度・衣替え向け商品の期間限定10%引きなど、季節需要を捉えた価格施策で年末商戦の購買を促す動きが見られる。</description>
+    </item>
     <item>
       <title>2026年12月11日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261211/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261127/</guid>
       <pubDate>Fri, 27 Nov 2026 08:00:00 +0900</pubDate>
       <description>電気を使わない「ポケットこたつ」や、Dolby Atmos対応の薄型サウンドバーなど、単身層や在宅層の暮らしの困りごとに応える新商品が相次いで登場した。 デコホームのブラシウォッシュトレーなど499円の実用品が、手入れの手間を減らす提案として注目を集めている。</description>
-    </item>
-    <item>
-      <title>2026年11月26日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261126/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261126/</guid>
-      <pubDate>Thu, 26 Nov 2026 08:00:00 +0900</pubDate>
-      <description>ニトリは自社ECの大改革としてマーケットプレイス拡大に動き、オンライン販売の取扱い商品と顧客接点を広げる戦略が注目されています。 使用済み家具の再資源化拠点を本庄に開設し、年間1万トン以上の再資源化を目指す計画が示され、物流網を活かした循環型の仕組みが強化されています。</description>
     </item>
   </channel>
 </rss>
