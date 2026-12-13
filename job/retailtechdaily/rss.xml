@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sat, 12 Dec 2026 17:33:51 +0900</lastBuildDate>
+    <pubDate>Sun, 13 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sun, 13 Dec 2026 15:43:26 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月13日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261213/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261213/</guid>
+      <pubDate>Sun, 13 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ローソンが茨城・新潟の27店舗でモバイルオーダーの実証実験を開始し、コンビニの事前注文モデルの検証が始まった。 セルフレジをめぐる生活者の反応が漫画を通じて広がっており、機械化と接客のバランスが改めて問われている。</description>
+    </item>
     <item>
       <title>2026年12月12日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261212/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261128/</guid>
       <pubDate>Sat, 28 Nov 2026 08:00:00 +0900</pubDate>
       <description>トライアル系列の西友がセルフレジ機能付きカートの小型モデルを初導入し、スマートカートの都市型店舗への展開が進んでいる ローソンがアバター接客を拡大する一方で、生成AIで代替せず人を採用する方針を示し、店舗接客の役割設計が問われている</description>
-    </item>
-    <item>
-      <title>2026年11月27日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261127/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261127/</guid>
-      <pubDate>Fri, 27 Nov 2026 08:00:00 +0900</pubDate>
-      <description>ローソンが「Lawson Go 県立広島病院店」で中国・四国初のウォークスルー決済を導入し、無人決済の店舗が病院など新たな生活接点に広がっている アサヒ、サッポロ、フマキラーなどメーカー各社がリテールメディアに購買データ、売り場連動、AIといった異なる強みを持ち込み、施策が多様化している</description>
     </item>
   </channel>
 </rss>

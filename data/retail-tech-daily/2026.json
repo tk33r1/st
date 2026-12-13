@@ -1,5 +1,113 @@
 [
   {
+    "date": "20261213",
+    "title": "2026年12月13日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "ローソンが茨城・新潟の27店舗でモバイルオーダーの実証実験を開始し、コンビニの事前注文モデルの検証が始まった。 セルフレジをめぐる生活者の反応が漫画を通じて広がっており、機械化と接客のバランスが改めて問われている。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ローソンが茨城・新潟の27店舗でモバイルオーダーの実証実験を開始し、コンビニの事前注文モデルの検証が始まった。",
+      "セルフレジをめぐる生活者の反応が漫画を通じて広がっており、機械化と接客のバランスが改めて問われている。",
+      "サンエーがAmazon上のネットスーパーを終了すると発表し、プラットフォーム依存のオンライン販売を見直す動きが見られる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "ローソン、茨城・新潟の27店舗でモバイルオーダー実証を開始",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-02",
+        "summary": "ローソンは茨城県と新潟県の計27店舗で「ローソンモバイルオーダー」の実証実験を開始した。スマートフォンから店舗の商品を事前に注文できる仕組みを、実際の店舗運営の中で検証する。地域の異なる2県で行うことで、利用状況や店舗オペレーションへの影響を確かめる狙いがあるとみられる。",
+        "why_it_matters": "注文から受け取りまでの動線を店舗側で無理なく処理できるかが、導入拡大の鍵となる。事前注文のデータは時間帯別の需要把握や発注精度の向上にも活用しうる。セルフレジや無人店舗などの省人化施策と組み合わせれば、ピーク時の待ち時間削減とスタッフ配置の最適化につながる可能性がある。実証結果の公表に注目したい。",
+        "tags": [
+          "モバイルオーダー",
+          "コンビニDX",
+          "実証実験"
+        ],
+        "search_terms": [
+          "ローソン モバイルオーダー",
+          "コンビニ 事前注文",
+          "mobile order convenience store",
+          "Lawson mobile ordering pilot"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTFBobHJBaWVlVXZZdU9yeWI5Z0lYNHZXZnpZblltZW5CQXFzQ1RhUDlDeW5Db1lfYTRDZmtaaEVYOWtYck9TTjl2UXRiY2JYY0JENkQ0?oc=5",
+        "source_pub_ts": 1797111275
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジ派？有人レジ派？販売員の苦労を描いた漫画を作者に聞く",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-03",
+        "summary": "ウォーカープラスは、セルフレジと有人レジのどちらを選ぶかをテーマにした漫画を紹介し、作者へのインタビューを掲載した。作品では、理不尽なクレームを受けても耐えるしかない販売員の立場が描かれている。店舗で客が直接接する機械化の是非を、生活者の視点から考えさせる内容となっている。",
+        "why_it_matters": "セルフレジの普及は省人化の成果である一方、客の操作負担や販売員の心理的負荷など、人手の役割の再定義を迫っている。店舗側は機械化とサービスのバランスを設計する必要がある。SNSや漫画で広がる生活者の反応は、セルフレジの案内文や有人対応の配置を見直す材料になる。レジ体験を従業員と顧客の双方の視点から検証することが重要だ。",
+        "tags": [
+          "セルフレジ",
+          "SNS話題",
+          "接客"
+        ],
+        "search_terms": [
+          "セルフレジ 有人レジ 比較",
+          "self-checkout vs cashier",
+          "レジ 接客 漫画",
+          "self-checkout customer reaction"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9Qd1BvV19VZlhzQ2VKOWt5Y2RoTUFOZmNxc0ZvdDYycUlERU8yX2dBMzFyS0N2WHZSdG00TldxMVFFNFNvZTFaMjJEdy1PZFBXVmZUWmJn0gFbQVVfeXFMUFVLUFFfbkR5MDM3bFA1MTZ0dFBqYWhRLTdMa093WGN4dmIxYWIxdnBQYzlGck9Tdno0UVV1dS13bjluV012b1VKWURFT21GVjVUaXFBbld6VHZWZw?oc=5",
+        "source_pub_ts": 1797069292
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "大行列のセルフレジで子どもに操作させる母親を描いた漫画、待つ客の心情に注目",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-04",
+        "summary": "ウォーカープラスは、混雑したセルフレジで母親が子どもに商品をピッと読み取らせる場面を描いた漫画を紹介した。ほほえましい光景である一方、後ろに並んで待つ人への配慮も問われる内容となっている。セルフレジの利用をめぐる客同士の受け止め方を示す一例として取り上げられた。",
+        "why_it_matters": "セルフレジは混雑時に客同士の時間感覚の差が表面化しやすく、操作に慣れない利用者が待ち行列の不満を生むこともある。店舗は、混雑時の有人レジの併設や、待ち状況を知らせる案内などで体験の質を保つ必要がある。生活者の『待たされる感覚』を捉え、レジ台数や誘導を最適化する視点が、今後のセルフレジ運用の要となる。",
+        "tags": [
+          "セルフレジ",
+          "SNS話題",
+          "混雑対策"
+        ],
+        "search_terms": [
+          "セルフレジ 混雑",
+          "self-checkout queue",
+          "レジ待ち 客の反応",
+          "checkout waiting time"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9TX3hGMFBYT3g5UFBoYmFUX1hqN2ZqaFdrSTNwQmlRbjFwc2dOY0hsTVExenJNOU1nVVVnT1ZZVnUydm1uaXd0eXd3b3hJSVNJTDZVV2VvVV96VjZWbXZKV2NZS3ZCaDhHdmxzVW5R?oc=5",
+        "source_pub_ts": 1797046322
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "サンエー、Amazon上のネットスーパーを2027年2月24日に終了",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-06",
+        "summary": "サンエーは、Amazon上で展開しているネットスーパーを2027年2月24日に終了すると発表した。オンライン食品販売の提供形態を見直す判断とみられる。終了日までの期間、既存の利用者への対応や代替手段の案内が注目される。ネット通販の大手プラットフォームを活用した食品販売は、集客力と配送体制の両面で課題を抱えやすい。",
+        "why_it_matters": "モールやマーケットプレイス上のネットスーパーは、手軽さで顧客を獲得できる一方、顧客データや販売ノウハウが自社に蓄積されにくい。撤退は、オンライン事業の収益モデルを再考する契機になる。流通企業にとっては、プラットフォーム依存を避け、自社アプリや会員基盤でどこまで購買データを持つかが、今後のデジタル戦略の重要な判断軸となる。",
+        "tags": [
+          "ネットスーパー",
+          "EC",
+          "流通DX"
+        ],
+        "search_terms": [
+          "ネットスーパー 終了",
+          "オンライン食品販売 撤退",
+          "online grocery Amazon exit",
+          "Amazon grocery marketplace"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE5nZ0NBN040Ym9NTldZWUtqbW9NTDQ0TldCdUtiV25NRHVPUXhzcFhJeWdSSEhWYWN0dnBvN3JWV1FNd2hlYXF4MzNUOTZEekdmNVVz?oc=5",
+        "source_pub_ts": 1797024046
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261212",
     "title": "2026年12月12日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "12月11日の国内リテールテック関連は、ローソンのモバイルオーダー実証（茨城・新潟27店舗）、岡山市役所新庁舎の無人コンビニ、ニシムタのAI人員計画といった既報テーマの後追い報道が中心で、新規の大型発表は限定的だった。 候補内で新規に確認できた材料は、需要予測システム「UMWELT」の料金・デモ・精度検証・システム連携といった導入検討の実務論点を整理した解説コンテンツのみ。大型の店舗イノベーション発表は本日は該当なし。",
