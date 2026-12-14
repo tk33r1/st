@@ -181,6 +181,9 @@ const PLACES = [
   ['game/reverse-recaptcha/', 'ゲーム「Reverse reCAPTCHA」'],
   ['workers/', 'サーバー（Workers）'],
   ['assets/vendor/', 'サイト（同梱の部品）'],
+  ['.github/scripts/search-reading-requirements.txt', 'サイト内検索の読み仮名づくり（サイトを公開するたびに動く）'],
+  ['.github/scripts/x-post-requirements.txt', '日刊の X への投稿と画像づくり'],
+  ['.github/workflows/', '自動作業（日刊の発行・サイトの公開など）'],
   ['.github/', '自動チェックの道具'],
 ];
 export function placesOf(sources) {

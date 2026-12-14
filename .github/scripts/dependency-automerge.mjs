@@ -205,7 +205,7 @@ const PLACES = {
   'magi-app/android': 'MAGI アプリ（Android）',
   'game/reverse-recaptcha': 'ゲーム「Reverse reCAPTCHA」',
   workers: 'サーバー（Workers）',
-  '.github/scripts': '自動チェックの道具',
+  '.github/scripts': 'サイトの自動作業（検査・日刊・検索の準備など）',
 };
 
 // Dependabot の英語の題名を、何をどう更新するかの日本語にする。
@@ -228,7 +228,10 @@ const CATEGORIES = [
   ['other', r => /Dependabot 以外|Dependabot の PR ではない|通常の PR|多すぎる|変更が無い/.test(r), '自動更新の仕組み（Dependabot）以外の変更が混ざっている', '中身を確かめてからマージする。'],
   ['android', r => /^magi-app\/android\//.test(r), 'Android アプリの部品の更新（次のアプリ配布に入る）', 'APK をビルドして実機で確かめてからマージする。急がない。'],
   ['actions', r => /^\.github\/workflows\//.test(r), '自動チェック（GitHub Actions）の部品の更新', 'リリースノートで破壊的変更を確かめ、検査が通ればマージする。'],
-  ['python', r => /requirements[^/]*\.txt/.test(r), 'サイト内検索の読み仮名づくりに使う部品（Python）の更新', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
+  // Python の部品は使い道ごとに分ける（読み仮名づくりはサイトの公開のたび、X 投稿は日刊の発行のたびに動く）。
+  ['python-search', r => /search-reading-requirements\.txt/.test(r), 'サイト内検索の読み仮名づくりに使う部品（Python。サイトを公開するたびに動く）の更新', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
+  ['python-x', r => /x-post-requirements\.txt/.test(r), '日刊の X への投稿と画像づくりに使う部品（Python）の更新', '`post-to-x.yml` を dry-run で実行し、本文と画像の生成が通るか確かめてマージする。'],
+  ['python', r => /requirements[^/]*\.txt/.test(r), 'Python の部品の更新', 'その requirements を使う workflow を手動で実行し、通るか確かめてマージする。'],
   ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトやアプリの中に組み込まれる部品の更新', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
   ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトやアプリのファイルを作る道具の更新', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
   ['major', r => /メジャー/.test(r), '大型の更新（これまでと互換性のない変更を含むことがある）', '変更点（破壊的変更）を確かめる。急がない。'],
@@ -245,7 +248,9 @@ const CATEGORIES = [
 export function summarize(pr, reasons) {
   let hit = CATEGORIES.filter(([, test]) => reasons.some(test));
   // Android・Actions・Python と分かったら、「npm 以外のファイル」は重ねて書かない。
-  if (hit.some(c => ['android', 'actions', 'python'].includes(c[0]))) hit = hit.filter(c => c[0] !== 'file');
+  if (hit.some(c => ['android', 'actions', 'python-search', 'python-x', 'python'].includes(c[0]))) hit = hit.filter(c => c[0] !== 'file');
+  // 使い道の分かった Python は、汎用の Python を重ねて書かない。
+  if (hit.some(c => c[0].startsWith('python-'))) hit = hit.filter(c => c[0] !== 'python');
   const cats = hit.length ? hit : [CATEGORIES[0]];
   // メジャーかつ本番の依存なら、両方を書く。直し方の目安は最初の（いちばん手間の大きい）ものに、メジャーの注意を足す。
   const todo = cats[0][3] + (cats[0][0] !== 'major' && cats.some(c => c[0] === 'major') ? ' メジャー更新なので変更点（破壊的変更）も確かめる。急がない。' : '');
@@ -273,7 +278,7 @@ export function issueBody(items) {
     ISSUE_MARKER,
     `<!-- fingerprint:${digest} -->`,
     `<!-- items:${JSON.stringify(items.map(i => i.number))} -->`,
-    `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件はサイトやアプリの動きに影響するおそれがあるため、自動では取り込んでいません。`,
+    `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件は自動では取り込めませんでした。理由は項目ごとに書いてあります。`,
     '',
     '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
     '',

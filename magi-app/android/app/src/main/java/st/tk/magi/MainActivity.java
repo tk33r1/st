@@ -20,7 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MagiLocationPlugin.class);
         registerPlugin(MagiScreenshotPlugin.class);
         super.onCreate(savedInstanceState);
-        // Android 7以降で共通に画面端まで描き、SystemBarsが余白を画面へ伝える。
+        // 対応する全版（Android 8以降）で共通に画面端まで描き、SystemBarsが余白を画面へ伝える。
         EdgeToEdge.enable(this);
     }
     @Override public void onStart() { super.onStart(); MagiConversationService.foreground = true; }

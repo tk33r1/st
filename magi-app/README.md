@@ -328,8 +328,8 @@ queues incoming intents until the screen is ready. The native article reader
 uses OkHttp 5.4.0 with no cookie jar, manually checked redirects (at most three),
 an overall 8-second deadline and a 2MiB limit on the decoded HTTP body. This
 replaces the proposed CapacitorHttp call because its response API cannot enforce
-the size limit while reading. Public HTTP URLs are supported through Android's
-cleartext setting; chat still uses its fixed HTTPS endpoint. Native builds do
+the size limit while reading. Public HTTP URLs are supported through the app's network security config
+(`res/xml/network_security_config.xml`, since 7.4); chat still uses its fixed HTTPS endpoint. Native builds do
 not register the PWA service worker and remove old app-shell registrations.
 
 Speech uses `@capacitor-community/speech-recognition` 8.0.0 (its Java source is identical to 7.0.1, so the same patch applies). The deterministic

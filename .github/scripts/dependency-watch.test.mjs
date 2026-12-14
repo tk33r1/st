@@ -183,4 +183,7 @@ test('部品を使っている場所は、ファイル名ではなく何の場�
   assert.equal(placesOf(['workers/package-lock.json', '.github/scripts/package-lock.json', 'assets/vendor/SOURCES.json']), 'サーバー（Workers）、自動チェックの道具、サイト（同梱の部品）');
   assert.equal(placesOf(['magi-app/package-lock.json', 'magi-app/package-lock.json']), 'MAGI アプリ');
   assert.equal(placesOf(['unknown/file']), 'unknown/file');
+  assert.equal(placesOf(['.github/scripts/search-reading-requirements.txt']), 'サイト内検索の読み仮名づくり（サイトを公開するたびに動く）');
+  assert.equal(placesOf(['.github/scripts/x-post-requirements.txt']), '日刊の X への投稿と画像づくり');
+  assert.equal(placesOf(['.github/workflows/sitemap.yml']), '自動作業（日刊の発行・サイトの公開など）');
 });

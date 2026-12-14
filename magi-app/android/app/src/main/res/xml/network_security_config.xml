@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 共有された公開ページ（http://）を記事リーダーで読むため、平文の通信を許す。
+     manifest の usesCleartextTraffic は Android 16 で非推奨になり、将来の targetSdk では無視されるので、
+     Capacitor 9 と同じくこの設定で許す。信頼する証明書は既定（システムのものだけ）のまま。
+     Capacitor の CLI は目印（capacitor:cleartext）の無いこのファイルを書き換えない。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
