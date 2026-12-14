@@ -202,7 +202,7 @@ export function alertFindings(alerts) {
     const fixed = a.security_vulnerability?.first_patched_version?.identifier;
     const kind = a.dependency.relationship === 'transitive' ? '間接的に使う部品' : a.dependency.relationship === 'direct' ? '直接使う部品' : '部品';
     const severity = a.security_advisory?.severity;
-    return `${pkg.name}（使っている場所: ${placesOf([a.dependency.manifest_path])}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — GitHub の警告 #${a.number}: [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
+    return `${pkg.name}（使っている場所: ${placesOf([a.dependency.manifest_path])}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — [GitHub の警告を見る](${a.html_url})`;
   }).sort();
 }
 

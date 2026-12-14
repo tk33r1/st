@@ -278,15 +278,17 @@ export function issueBody(items) {
     ISSUE_MARKER,
     `<!-- fingerprint:${digest} -->`,
     `<!-- items:${JSON.stringify(items.map(i => i.number))} -->`,
+    // 片付いたときのコメントに名前を出すため、番号と名前の対応を残す（HTML のコメントを閉じる -- は JSON のエスケープにする）。
+    `<!-- names:${JSON.stringify(Object.fromEntries(items.map(i => [i.number, i.what]))).replace(/--/g, '\\u002d\\u002d')} -->`,
     `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件は自動では取り込めませんでした。理由は項目ごとに書いてあります。`,
     '',
     '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
     '',
     ...items.flatMap(i => [
-      `### #${i.number} ${i.what}`, '',
+      `### ${i.what}`, '',
       `- 自動で取り込まなかった理由: ${i.why.join('、')}`,
       ...(/急がない/.test(i.todo) ? ['- 急ぎではありません（時間をとって確かめます）'] : []),
-      `- [更新の内容を GitHub で見る](${i.url})`, '',
+      `- [更新の提案を GitHub で見る](${i.url})`, '',
       '<details><summary>技術的な詳細（Claude が作業に使います）</summary>', '', ...detailLines(i.reasons), `- 作業の目安: ${i.todo}`, '', '</details>', '',
     ]),
     '自動で取り込む条件と手順（Claude 用の資料）は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、このお知らせは自動で閉じます。',
@@ -295,6 +297,27 @@ export function issueBody(items) {
 
 const issueNumbers = body => { try { return JSON.parse(/<!-- items:(\[[^\]]*\]) -->/.exec(body ?? '')?.[1] ?? '[]'); } catch { return []; } };
 const issueDigest = body => /<!-- fingerprint:([0-9a-f]+) -->/.exec(body ?? '')?.[1] ?? null;
+// 前の本文から番号と名前の対応を読む。目印が無い古い本文は、見出しの「### #番号 名前」から読む。
+export function issueNames(body) {
+  const names = {};
+  for (const m of (body ?? '').matchAll(/^### #(\d+) (.+)$/gm)) names[m[1]] = m[2];
+  try { Object.assign(names, JSON.parse(/<!-- names:(\{.*?\}) -->/.exec(body ?? '')?.[1] ?? '{}')); } catch { /* 読めなければ番号で書く */ }
+  return names;
+}
+
+// 変化を知らせるコメント。お知らせ自体の番号と紛らわしいので、提案は # の番号ではなく名前で書く。
+export function changeComment(beforeBody, items) {
+  const before = new Set(issueNumbers(beforeBody));
+  const now = new Set(items.map(i => i.number));
+  const names = issueNames(beforeBody);
+  const added = items.filter(i => !before.has(i.number)).map(i => `- ${i.what}（[提案を見る](${i.url})）`);
+  const gone = [...before].filter(n => !now.has(n)).map(n => `- ${names[n] ?? `以前の更新の提案（番号 ${n}）`}`);
+  return [
+    added.length ? `新しく確認が必要になったもの:\n${added.join('\n')}` : '',
+    gone.length ? `片付いたもの（取り込み済み、または不要になったもの）:\n${gone.join('\n')}` : '',
+    !added.length && !gone.length ? '内容を更新しました。' : '',
+  ].filter(Boolean).join('\n\n');
+}
 
 // 判断が要る PR を Issue 1件にまとめる。中身が変わったときだけ書き、通知が届くよう変化をコメントする。
 async function publishIssue(api, items, { dryRun, log }) {
@@ -320,15 +343,10 @@ async function publishIssue(api, items, { dryRun, log }) {
     if (issue.body !== body || issue.title !== ISSUE_TITLE) await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
     return;
   }
-  const before = new Set(issueNumbers(issue.body));
-  const now = new Set(items.map(i => i.number));
-  const added = items.filter(i => !before.has(i.number)).map(i => `#${i.number} ${i.what}`);
-  const gone = [...before].filter(n => !now.has(n)).map(n => `#${n}`);
+  const comment = changeComment(issue.body, items);
   // 題名を変えたときに、開いている Issue の題名も追いつかせる。
   await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
-  await api('POST', `{repo}/issues/${issue.number}/comments`, {
-    body: [added.length ? `新しく確認が必要になったもの: ${added.join('、')}` : '', gone.length ? `片付いたもの: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
-  });
+  await api('POST', `{repo}/issues/${issue.number}/comments`, { body: comment });
 }
 
 // dryRun は判定・検査の状態・Issue の本文を表示するだけで、書き込み・マージをしない。
