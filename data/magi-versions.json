@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.4",
+      "date": "2026-12-14",
+      "changes": {
+        "ja": [
+          "Android版の土台（Capacitor 9）を更新しました。Android 8.0以降で利用できます（Android 7のサポートを終了しました）。",
+          "Web版とiPhone（ホーム画面に追加したアプリ）の使い方は変わりません。"
+        ],
+        "en": [
+          "Updated the foundation of the Android app (Capacitor 9). The Android app now requires Android 8.0 or later (Android 7 is no longer supported).",
+          "Nothing changes for the web version or the iPhone app added to the Home Screen."
+        ]
+      }
+    },
+    {
       "version": "7.3.3",
       "date": "2026-12-10",
       "changes": {
