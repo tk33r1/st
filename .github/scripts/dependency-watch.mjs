@@ -11,6 +11,7 @@ export const NPM_DIRS = ['workers', 'magi-app', 'game/reverse-recaptcha', '.gith
 const PYTHON_REQUIREMENTS = ['.github/scripts/search-reading-requirements.txt', '.github/scripts/x-post-requirements.txt'];
 // Android（Gradle）。GitHub の依存グラフは Groovy の build.gradle を読まないので（Maven は0件）、ここで直接 OSV へ照合する。
 // 読めるのは build.gradle に書いた直接の依存と、Capacitor の Android 本体が variables.gradle の版で読む依存だけ（間接依存は対象外）。
+// cordovaAndroidVersion は Capacitor 9 で APK に入らなくなったので照合しない（Cordova のプラグインを足したら戻す）。
 const GRADLE_FILES = ['magi-app/android/build.gradle', 'magi-app/android/app/build.gradle'];
 const GRADLE_VARS = 'magi-app/android/variables.gradle';
 const CAPACITOR_GRADLE_VARS = {
@@ -18,7 +19,6 @@ const CAPACITOR_GRADLE_VARS = {
   androidxCoreVersion: 'androidx.core:core',
   androidxFragmentVersion: 'androidx.fragment:fragment',
   androidxWebkitVersion: 'androidx.webkit:webkit',
-  cordovaAndroidVersion: 'org.apache.cordova:framework',
 };
 const RELEASES = 'https://nodejs.org/dist/index.json';
 const SCHEDULE = 'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json';
@@ -282,7 +282,7 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
   try {
     const list = await watcher();
     if (list) { report.findings.push(...list); report.checked.push('自動チェックの見張り役が動いているか'); }
-  } catch (error) { report.errors.push(`見張りの見張りの稼働: ${error.message}`); }
+  } catch (error) { report.errors.push(`自動チェックの見張り役が動いているか: ${error.message}`); }
   report.findings.sort();
   return report;
 }

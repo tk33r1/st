@@ -70,7 +70,10 @@ assert "versionName='" + version + "'" in metadata
 assert "versionCode='" + str(version_code) + "'" in metadata
 variables = source_bytes('magi-app/android/variables.gradle').decode('utf-8')
 min_sdk = int(re.search(r'minSdkVersion\s*=\s*(\d+)', variables).group(1))
-target_sdk = int(re.search(r'targetSdkVersion\s*=\s*(\d+)', variables).group(1))
+# AGP 9 は app/build.gradle に targetSdk が無いと compileSdk を使う（Capacitor 9 の移行で外した）。
+# variables.gradle の targetSdkVersion は APK に効かないので、compileSdk とそろっていることだけ確かめる。
+target_sdk = int(re.search(r'compileSdkVersion\s*=\s*(\d+)', variables).group(1))
+assert int(re.search(r'targetSdkVersion\s*=\s*(\d+)', variables).group(1)) == target_sdk, 'variables.gradle の targetSdkVersion と compileSdkVersion がずれている'
 assert "sdkVersion:'" + str(min_sdk) + "'" in metadata
 assert "targetSdkVersion:'" + str(target_sdk) + "'" in metadata
 cert = certificate(args.apk, True)

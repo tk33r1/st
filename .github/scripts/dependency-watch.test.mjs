@@ -148,7 +148,8 @@ test('通知は新規・変化時だけ。検査エラーがあればIssueを閉
 test('Android: build.gradle の直接の依存と、Capacitor が variables.gradle で読む依存を OSV の Maven で照合する', () => {
   const deps = gradleDependencies();
   const names = deps.map(d => d.name);
-  for (const name of ['com.squareup.okhttp3:okhttp', 'com.android.tools.build:gradle', 'androidx.appcompat:appcompat', 'androidx.webkit:webkit', 'org.apache.cordova:framework']) assert.ok(names.includes(name), name);
+  for (const name of ['com.squareup.okhttp3:okhttp', 'com.android.tools.build:gradle', 'androidx.appcompat:appcompat', 'androidx.webkit:webkit']) assert.ok(names.includes(name), name);
+  assert.ok(!names.includes('org.apache.cordova:framework'), 'Capacitor 9 で APK に入らない Cordova は照合しない');
   assert.ok(deps.every(d => /^[\w.+-]+$/.test(d.version)), '変数は版に置き換わる');
   const all = inventory();
   assert.ok(all.some(p => p.ecosystem === 'Maven' && p.name === 'com.squareup.okhttp3:okhttp'));

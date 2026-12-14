@@ -13,7 +13,7 @@ GitHub Actionsの定期実行は遅れることがある。既定ブランチへ
 | 同梱ライブラリ | `assets/vendor/SOURCES.json` のパッケージ名と版、MAGIアプリに写した `magi-app/www/vendor/SOURCES.json`（Readability）と `magi-app/www/vendor/pdfjs/SOURCES.json`（pdfjs-dist）をOSVへ照合 | Issueから従来の取り込みスクリプトで対応 |
 | 固定Python依存 | `search-reading-requirements.txt`（読みの生成）と `x-post-requirements.txt`（日刊・X 投稿の Pillow）の固定した版をOSVへ照合 | Dependabotの週次PR（wheelのhashもレビュー） |
 | GitHub Actions | GitHubのDependabotの警告を読んでIssueに足す | 週次PR |
-| Android Gradle | `build.gradle` の直接の依存と、Capacitor の Android 本体が `variables.gradle` の版で読む依存（androidx の activity・core・fragment・webkit、Cordova）を OSV の Maven で照合（GitHub の依存グラフは Groovy の build.gradle を読まず、Maven は0件だったため。2026-12-06） | 週次PR。実機・ビルドの確認が必要 |
+| Android Gradle | `build.gradle` の直接の依存と、Capacitor の Android 本体が `variables.gradle` の版で読む依存（androidx の activity・core・fragment・webkit。Cordova は Capacitor 9 から APK に入らないので外した）を OSV の Maven で照合（GitHub の依存グラフは Groovy の build.gradle を読まず、Maven は0件だったため。2026-12-06） | 週次PR。実機・ビルドの確認が必要 |
 
 照合だけなのでnpm install・依存のスクリプト・ビルド・有料AI呼び出しは実行しない。
 OSVへ送るのはパッケージ名と版だけ。GitHub tokenやソースコードは送らない。

@@ -350,7 +350,7 @@ Deploy the Worker changes before distributing the APK. See
 [B1/B2 release verification](archive/B1B2公開評価20261020.md) for the 5.5 release record.
 
 B1 history storage, included in 5.5, uses pinned official plugins `@capacitor/filesystem`
-8.1.5 and `@capacitor/share` 8.0.3. Android history lives in `Directory.Data/magi/`:
+and `@capacitor/share` (9.0.0 and 9.0.2 since 7.4; the exact pins are in `package.json`). Android history lives in `Directory.Data/magi/`:
 an index, one JSON per conversation, current state, original images named by
 SHA-256, and migration metadata. Individual JSON files are written to temporary
 files and renamed; a pending journal recovers interrupted batches on startup.
