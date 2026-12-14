@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sun, 13 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sun, 13 Dec 2026 15:43:26 +0900</lastBuildDate>
+    <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Mon, 14 Dec 2026 15:55:33 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月14日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261214/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261214/</guid>
+      <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
+      <description>無人店舗が「点」から「面」へ広がり始めた。三洋堂書店が41店舗でHOUSEIの無人店舗ソリューションを導入し、ローソンも広島で病院職員向けのレジなし店舗を開店する。 無人化には後方業務の自動化が欠かせない。イオン北海道は無人店舗への自動運転配送を実証し、日本気象協会は需要予測サービス「サキミル」の受付を終了して予測基盤の見直しを迫っている。</description>
+    </item>
     <item>
       <title>2026年12月13日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261213/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261129/</guid>
       <pubDate>Sun, 29 Nov 2026 08:00:00 +0900</pubDate>
       <description>赤ちゃん本舗・森永乳業・東急ストアの連携により、顧客データを企業横断で結びつけて生活者像をとらえる動きが出てきました。流通DXにおけるデータ連携の実装例として注目されます。 フレスタが北広島町で小型無人店舗を開店し、無人店舗の出店が地方の食品スーパーにも広がっていることが示されました。</description>
-    </item>
-    <item>
-      <title>2026年11月28日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261128/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261128/</guid>
-      <pubDate>Sat, 28 Nov 2026 08:00:00 +0900</pubDate>
-      <description>トライアル系列の西友がセルフレジ機能付きカートの小型モデルを初導入し、スマートカートの都市型店舗への展開が進んでいる ローソンがアバター接客を拡大する一方で、生成AIで代替せず人を採用する方針を示し、店舗接客の役割設計が問われている</description>
     </item>
   </channel>
 </rss>

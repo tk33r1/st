@@ -1,5 +1,205 @@
 [
   {
+    "date": "20261214",
+    "title": "2026年12月14日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "無人店舗が「点」から「面」へ広がり始めた。三洋堂書店が41店舗でHOUSEIの無人店舗ソリューションを導入し、ローソンも広島で病院職員向けのレジなし店舗を開店する。 無人化には後方業務の自動化が欠かせない。イオン北海道は無人店舗への自動運転配送を実証し、日本気象協会は需要予測サービス「サキミル」の受付を終了して予測基盤の見直しを迫っている。",
+    "count": 8,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "無人店舗が「点」から「面」へ広がり始めた。三洋堂書店が41店舗でHOUSEIの無人店舗ソリューションを導入し、ローソンも広島で病院職員向けのレジなし店舗を開店する。",
+      "無人化には後方業務の自動化が欠かせない。イオン北海道は無人店舗への自動運転配送を実証し、日本気象協会は需要予測サービス「サキミル」の受付を終了して予測基盤の見直しを迫っている。",
+      "生活者の反応では、セルフレジの操作トラブルが有人対応の負担と顧客との摩擦を生むことがSNSで話題になった。体験型店舗の常設化も進み、接客設計の重要性が増している。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "無人店舗・決済",
+        "title": "三洋堂書店41店舗、HOUSEIの無人店舗ソリューションでスマート無人営業化",
+        "original_title": "",
+        "source": "みんかぶ",
+        "source_id": "JP-03",
+        "summary": "書店チェーンの三洋堂書店が、HOUSEIの無人店舗ソリューションを41店舗に導入し、スマート無人営業へ移行することが適時開示で明らかになった。別の報道では同社の店舗の6割がHOUSEIの無人化技術を導入したとされる。運営負荷の軽減が狙いとみられ、無人化の対象が単店から多店舗展開へ広がっている。",
+        "why_it_matters": "書店のように来店頻度の読みにくい業態でも、無人営業を面的に広げられれば人件費構造を変えられる。重要なのは導入店舗数の多さで、単店の実験から全店展開の段階に入った点だ。今後は無人運用時の防犯、在庫精度、顧客体験の数値が普及の判断材料になり、他業態への横展開も視野に入る。",
+        "tags": [
+          "無人店舗・決済",
+          "店舗自動化",
+          "書店"
+        ],
+        "search_terms": [
+          "無人店舗 導入",
+          "unmanned store rollout",
+          "HOUSEI Sanyodo bookstore",
+          "スマート無人営業"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiRkFVX3lxTFBqY2RaVG03RWZRbzlrRW52UnB6OFdXWUVJUnVXckd0cnFwQ1hTTjFEWUttTDRKb2hmV1ZHelc0YlhSbnBISGc?oc=5",
+        "source_pub_ts": 1797224400
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "イオン北海道、無人店舗への自動運転配送を実証",
+        "original_title": "",
+        "source": "LOGISTICS TODAY",
+        "source_id": "JP-04",
+        "summary": "イオン北海道が、無人店舗へ商品を届ける手段として自動運転による配送の実証を行うことが報じられた。無人店舗では商品補充を担う人手が課題になりやすく、搬送の自動化は店舗運営の省人化につながる。北海道の広域な地域特性を踏まえた検証となる点も注目される。",
+        "why_it_matters": "無人店舗の普及は入店や決済の仕組みだけでなく、補充や搬送といった後方業務の自動化とセットでないと運用が回らない。自動運転配送は店舗と物流拠点を結ぶ新しい経路として位置づけられる。実証で得られる走行の安定性、配送コスト、人手削減の効果が、次の投資判断の材料になるだろう。",
+        "tags": [
+          "サプライチェーン",
+          "自動配送",
+          "無人店舗"
+        ],
+        "search_terms": [
+          "自動運転配送 実証",
+          "autonomous delivery trial",
+          "unmanned store logistics",
+          "無人店舗 補充 自動化"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE5ISkhqaUk0c1hZYXZYZmtaYmF0cWZrOHlSV1VZTWkzbks5cXVkZHRGZlptTXR0TFdUT2J1ei1lNXZwMDBjY2ZrNTdR?oc=5",
+        "source_pub_ts": 1797224376
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "ローソン、レジなし店舗を広島に初出店　病院職員向けに12月開店",
+        "original_title": "",
+        "source": "食品新聞 WEB版",
+        "source_id": "JP-10",
+        "summary": "ローソンが広島県に初めてとなるレジなし店舗を、12月に開店することが報じられた。利用者は病院職員が中心とみられ、勤務先の施設内で買い物ができる環境を提供する。決済を店員の手を介さずに完結させる無人店舗の新たな拠点となる。",
+        "why_it_matters": "無人店舗は繁華街より、勤務時間が決まっている職員が集まる施設で需要を読みやすい。病院のように来店者の属性が明確な場所は、商品構成や時間帯別の需要を絞り込める。無人運用の成立条件を検証する場となり、地方都市への横展開を見据えた試金石としても注目される。",
+        "tags": [
+          "レジなし店舗",
+          "無人店舗",
+          "ローソン"
+        ],
+        "search_terms": [
+          "レジなし店舗",
+          "cashierless store",
+          "Lawson unmanned store Hiroshima",
+          "無人コンビニ 病院"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxQTlpGMGlFMFV3RzBQRHhhU1FmNzhHMHIzcWpPRmxLcExJUGd5QVhtNlUwbXBER20yVGNLb3NGSF9aUkZYbkxtbXU1cjhONFJfZEtPaE9jWWJScm5UN1ZlbS1kYUdCZUdkOXA5WHVmRV9uT0lRZTJSSWxGWE15VV9VVlN0SlRBdw?oc=5",
+        "source_pub_ts": 1797213477
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "日本気象協会の需要予測サービス「サキミル」受付終了、既存契約はどうなる",
+        "original_title": "",
+        "source": "DXマガジン",
+        "source_id": "JP-18",
+        "summary": "日本気象協会の需要予測サービス「サキミル」について、受付が終了し、サービスは順次終了する仕組みが伝えられた。既存契約の扱いや、予測を継続して利用する場合に確認すべき点が整理されている。小売の発注や在庫計画に関わる利用企業にとって、移行の判断が迫られる内容となっている。",
+        "why_it_matters": "需要予測は気象データを活用する小売現場の基盤機能であり、外部サービスの終了は発注精度や在庫計画に直結する。利用企業は契約条項やデータ連携の仕様を確認し、代替サービスの精度検証を前倒しで進める必要がある。ベンダーの統廃合が進む中で、予測を自社で持つか、複数ベンダーで冗長化するかが問われる。",
+        "tags": [
+          "AI需要予測",
+          "気象データ",
+          "サービス終了"
+        ],
+        "search_terms": [
+          "需要予測サービス 終了",
+          "demand forecasting service discontinued",
+          "AI demand forecast Japan",
+          "サキミル 既存契約"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1lQUg2RzYwOWNBU3ZKcndaaDVueG83QXk1MFBwSFQ5aUNoV1ZzSHNIYUU3cFBDbUZSMWxscFBZWF9SVnFYUm5WN204TnkwMUJxNkVWVw?oc=5",
+        "source_pub_ts": 1797148282
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "東京駅に体験型店舗「＆found」常設1号店　キャッシュレスセルフレジで「試してその場で買う」",
+        "original_title": "",
+        "source": "ペイメントナビ",
+        "source_id": "JP-14",
+        "summary": "東京駅に体験型店舗「＆found」の常設1号店が開業した。出展企業の商品を試したうえで、その場で購入できる仕組みを採用し、会計にはキャッシュレスのセルフレジを使う。来店者の声は出展企業へ還元される設計とされ、売り場と商品開発をつなぐ試みとなっている。",
+        "why_it_matters": "体験と即時購入を一体化した店舗は、EC送客型の売り場と比べて来店と購買の関係を捉えやすい。セルフレジの導入は省人化に加え、体験者の反応を出展企業の商品改良へ戻す循環を生む。通過型の駅という立地で、常設の体験店舗がどこまで成立するかが今後の検証点になる。",
+        "tags": [
+          "体験型店舗",
+          "セルフレジ",
+          "キャッシュレス"
+        ],
+        "search_terms": [
+          "体験型店舗 常設",
+          "experiential retail store",
+          "cashless self-checkout Tokyo Station",
+          "セルフレジ 試して買う"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9HZGppUkFXRU1JaWxkRFd5VlhKVjZHRHB2ak9oc1NPSTVJa2JGd3ZGTEFNMTdGMHhOdGxaSVdVS0dGdW9pLVFfd2FnLUQ5ZnM3a0phX0RNNzFjTmM?oc=5",
+        "source_pub_ts": 1797202800
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジで店員を怒鳴る客、連れが来た途端の態度変化に周囲があぜん",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-17",
+        "summary": "セルフレジで「使えないんだけど！」と店員に怒鳴る客の様子が話題になった。連れが現れた途端に態度が変わったことに、周囲があぜんとしたという内容である。セルフレジの操作トラブルが有人対応の負担として店員に集中する現場の実情を映す話題として、SNS上で反響を呼んでいる。",
+        "why_it_matters": "セルフレジは省人化の一方で、操作トラブルへの対応が店員に集中し、顧客との摩擦を生みやすい。こうした反応は、機械の使い勝手だけでなく有人フォローの設計が体験を左右することを示している。導入企業は、ヘルプ導線や問い合わせ窓口の整備を機器選定と同じ重みで検討すべきだ。",
+        "tags": [
+          "セルフレジ",
+          "SNS反響",
+          "接客"
+        ],
+        "search_terms": [
+          "セルフレジ トラブル 接客",
+          "self-checkout customer complaints",
+          "セルフレジ 客の反応",
+          "SNS 生活者 反響"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiogFBVV95cUxQMkVOU0VXVTM2S085dDlQNUFWWDF4MkJBWlV6S0UzeldTTlN4QTgtaGMzTkZwZHloV1BkSU91cVBETmplMDJfaFdDS2JMWi1tZDdPcS1ySGZkWWNpUlJXd1lDYVFBWU1rT2o0LWlETWluWXRLZXlOaXdzSHlQU2xzQnQ0ODdfQlhyM0VIVlNsX0ZJbl9xZmdSRW90WUx0VDB3dUHSAacBQVVfeXFMTWNOR0FLTHYxbF9KRjJ2WU1IVnVDc2x2OGRTVXliSjBpQWxtalA2cGJ0cGkxbDlyRnpXblFqMWtLaHZDcGw3TVBCN19ZVzd1WE16T0pDUDYtSDVXdnhodXRwT2xWeFk3UVJKWXdXN1NMU0dhd3ZfcDRjT3JwTHZvWFQwX1psWFFWeTlGc0JIUy1wQ09kYkpBV2NMNHRCdlpCSXB2WVJKXzg?oc=5",
+        "source_pub_ts": 1797150660
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "NVIDIA Nemotronで小売AIアシスタントを拡張し、多くの買い物客に同時対応",
+        "original_title": "Serve More Shoppers at Once: Scale Your Retail AI Assistant with NVIDIA Nemotron | NVIDIA Technical Blog",
+        "source": "NVIDIA Developer",
+        "source_id": "GL-02",
+        "summary": "NVIDIAの技術ブログで、小売向けAIアシスタントをNemotronで拡張し、同時に多くの買い物客へ対応する方法が紹介された。接客の自動化を大規模に運用するための考え方が中心テーマであり、問い合わせの増加に人手で応じにくい小売業の課題に焦点が当てられている。",
+        "why_it_matters": "店舗やECの問い合わせ対応をAIが担う流れは、人手に頼らず接客量を増やす現実的な手段になりつつある。大規模な同時対応を前提に設計できるかが、導入効果を左右する。国内小売でも、スタッフの負荷軽減とAI回答の品質管理を両立させるための検討材料になる。",
+        "tags": [
+          "生成AI",
+          "接客AI",
+          "NVIDIA"
+        ],
+        "search_terms": [
+          "小売向けAIアシスタント",
+          "retail AI assistant",
+          "NVIDIA Nemotron",
+          "generative AI customer service"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPQXRYTXRTNnV5TmNfNXZLNmZ4bXdVTWJDeF9RRjlVZHFJSlJGd3ZyUjVqajkzR0FSZllFWmZ5cFlIckNKNllybDJ3RGp6TjlVRW1lZDBtMUFLN3A3dW9fS1F5bzFBZ2M0d0xxYW4xUDV4RVlKUEJBZnNURi0yVURqVXlxSldSZXljV3pHUWJybWZIeUU5WXRUV2VkMS03cVE5YXFEd3AwNlRkNjBKcWZJcEljbTU?oc=5",
+        "source_pub_ts": 1797029501
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "M.M.LaFleur、Slackで顧客エンゲージメントとリアルイベントを強化",
+        "original_title": "How M.M.LaFleur uses Slack for customer engagement and IRL events",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "Modern Retailの記事で、ワーキングウェアを手がけるブランドM.M.LaFleurが、Slackを顧客との接点づくりやリアルイベントの運営にどう活用しているかが紹介された。オンラインの対話を実店舗やイベントの体験へつなぐ運用が、事例として示されている。",
+        "why_it_matters": "顧客との対話を既存のチャットツールで継続し、リアルイベントへ送客する手法は、店舗体験とオンラインを接続する実践例となる。専用アプリの開発に頼らず関係を深められる点は、国内の店舗DXでも参考になる。ただし、体験の中心をオンラインとリアルのどちらに置くかの設計が重要になる。",
+        "tags": [
+          "顧客エンゲージメント",
+          "リアルイベント",
+          "Slack"
+        ],
+        "search_terms": [
+          "顧客エンゲージメント 事例",
+          "customer engagement via Slack",
+          "in-person retail events",
+          "D2C brand community"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOZXhkNjY3VUdnclJLQ08xUHg0LWRTTV81alhxX0pDNGVnSVBGdzBzeC1QdGpmYnpYMjBfMXpyc0RYc0x5Y3lhR3BPY3dpVnVnRjRkdVc4dy1adVptWm5wZDd1aV9NVWpaTTNVOFpmTXhYZDhfQ3NaN2FlNjlSS2pkWHB5U1JzbjVBbVdkMUFsLTBTMnNzdlAyV2hEcGk2dlRYc1FBRTJkNA?oc=5",
+        "source_pub_ts": 1797224480
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261213",
     "title": "2026年12月13日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "ローソンが茨城・新潟の27店舗でモバイルオーダーの実証実験を開始し、コンビニの事前注文モデルの検証が始まった。 セルフレジをめぐる生活者の反応が漫画を通じて広がっており、機械化と接客のバランスが改めて問われている。",
