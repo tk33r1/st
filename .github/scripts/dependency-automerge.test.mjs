@@ -340,3 +340,20 @@ test('wrangler: 直接の依存の minor と、間接の -beta・0.x の更新�
   majorWrangler.packages['node_modules/wrangler'].version = '5.0.0';
   assert.match(checkLockfile('workers/package-lock.json', base, majorWrangler).join(), /wrangler.*メジャー/);
 });
+
+test('Python の部品は使い道ごとに説明する（読み仮名づくりと X 投稿を取り違えない）', () => {
+  const pr = n => ({ number: n, html_url: `u${n}`, title: 't' });
+  const search = summarize(pr(1), ['.github/scripts/search-reading-requirements.txt は npm の依存のファイルではない']);
+  assert.deepEqual(search.why, ['サイト内検索の読み仮名づくりに使う部品（Python。サイトを公開するたびに動く）の更新']);
+  assert.match(search.todo, /DICT_HASH/);
+  const x = summarize(pr(2), ['.github/scripts/x-post-requirements.txt は npm の依存のファイルではない']);
+  assert.deepEqual(x.why, ['日刊の X への投稿と画像づくりに使う部品（Python）の更新']);
+  assert.doesNotMatch(x.todo, /DICT_HASH/);
+  assert.deepEqual(summarize(pr(3), ['tools/new-requirements.txt は npm の依存のファイルではない']).why, ['Python の部品の更新']);
+});
+
+test('お知らせの冒頭は理由を決めつけない（理由は項目ごと）', () => {
+  const body = issueBody([summarize({ number: 9, html_url: 'u', title: 't' }, ['PR の検査が失敗した（検査が失敗）'])]);
+  assert.match(body, /自動では取り込めませんでした。理由は項目ごとに書いてあります。/);
+  assert.doesNotMatch(body, /影響するおそれがあるため/);
+});
