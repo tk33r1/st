@@ -69,13 +69,13 @@ npm run open:ios     # or: npm run open:android  → build & run from the IDE
 - **Android** requires Android Studio (any OS).
 - Capacitor **9.1.0** (2026-12-14), Node **24+**,
   Android Studio **2026.1.4+** with JDK **21**, Android SDK **37** (compile and target),
-  AGP **9.4.1**, Gradle **9.8.2**. Android **8.0 / API 26+** is required (Capacitor 9 dropped Android 7).
+  AGP **9.4.1**, Gradle **9.9.3**. Android **8.0 / API 26+** is required (Capacitor 9 dropped Android 7).
   Migration follows the official [6→7](https://capacitorjs.com/docs/updating/7-0),
   [7→8](https://capacitorjs.com/docs/updating/8-0) and [8→9](https://capacitorjs.com/docs/updating/9-0) guides in order.
   For 9: the Cordova layer is no longer bundled (no Cordova plugins are used), `insetsHandling` stays `css`
   (the app's CSS still reads `--safe-area-inset-*`), edge-to-edge was already enabled in `MainActivity`,
   and R8 stays off (`minifyEnabled false`) until release builds are checked with it.
-  The Gradle wrapper scripts were kept; the wrapper downloads 9.8.2 on first build.
+  The Gradle wrapper scripts were kept; the wrapper downloads the version in `gradle-wrapper.properties` on first build.
 - After changing `www/`, re-run `npm run sync`.
   Sync now targets Android only; no iOS project is generated or updated.
 - The native Android shell uses the built-in SystemBars insets and the official
