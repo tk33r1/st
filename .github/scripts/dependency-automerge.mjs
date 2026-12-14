@@ -17,7 +17,7 @@
 //      main がその候補の親のままのときだけ、main を候補へ早送りする（PR はマージ済みになる）。
 //      main が先に進んだら候補を作り直す（PR の検査は古い main に対する結果なので、それだけでは入れない）。
 //
-// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「依存の更新: 確認が必要なもの」1件にまとめる
+// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「外部の部品の更新: 確認が必要なもの」1件にまとめる
 // （GitHub の通知メールは英語だけなので、Watch を Issues だけにすれば届くのは日本語の Issue になる）。
 // Issue はメールで本人に届くので、見出し・理由・お願いは技術に詳しくない人にも分かる言葉で書く。
 // 判定の生の理由と作業の目安（Claude が使う）は「技術的な詳細」に分けて置く。
@@ -205,7 +205,7 @@ const PLACES = {
   'magi-app/android': 'MAGI アプリ（Android）',
   'game/reverse-recaptcha': 'ゲーム「Reverse reCAPTCHA」',
   workers: 'サーバー（Workers）',
-  '.github/scripts': '自動チェックの道具',
+  '.github/scripts': 'サイトの自動作業（検査・日刊・検索の準備など）',
 };
 
 // Dependabot の英語の題名を、何をどう更新するかの日本語にする。
@@ -228,7 +228,10 @@ const CATEGORIES = [
   ['other', r => /Dependabot 以外|Dependabot の PR ではない|通常の PR|多すぎる|変更が無い/.test(r), '自動更新の仕組み（Dependabot）以外の変更が混ざっている', '中身を確かめてからマージする。'],
   ['android', r => /^magi-app\/android\//.test(r), 'Android アプリの部品の更新（次のアプリ配布に入る）', 'APK をビルドして実機で確かめてからマージする。急がない。'],
   ['actions', r => /^\.github\/workflows\//.test(r), '自動チェック（GitHub Actions）の部品の更新', 'リリースノートで破壊的変更を確かめ、検査が通ればマージする。'],
-  ['python', r => /requirements[^/]*\.txt/.test(r), 'サイト内検索の読み仮名づくりに使う部品（Python）の更新', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
+  // Python の部品は使い道ごとに分ける（読み仮名づくりはサイトの公開のたび、X 投稿は日刊の発行のたびに動く）。
+  ['python-search', r => /search-reading-requirements\.txt/.test(r), 'サイト内検索の読み仮名づくりに使う部品（Python。サイトを公開するたびに動く）の更新', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
+  ['python-x', r => /x-post-requirements\.txt/.test(r), '日刊の X への投稿と画像づくりに使う部品（Python）の更新', '`post-to-x.yml` を dry-run で実行し、本文と画像の生成が通るか確かめてマージする。'],
+  ['python', r => /requirements[^/]*\.txt/.test(r), 'Python の部品の更新', 'その requirements を使う workflow を手動で実行し、通るか確かめてマージする。'],
   ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトやアプリの中に組み込まれる部品の更新', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
   ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトやアプリのファイルを作る道具の更新', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
   ['major', r => /メジャー/.test(r), '大型の更新（これまでと互換性のない変更を含むことがある）', '変更点（破壊的変更）を確かめる。急がない。'],
@@ -245,7 +248,9 @@ const CATEGORIES = [
 export function summarize(pr, reasons) {
   let hit = CATEGORIES.filter(([, test]) => reasons.some(test));
   // Android・Actions・Python と分かったら、「npm 以外のファイル」は重ねて書かない。
-  if (hit.some(c => ['android', 'actions', 'python'].includes(c[0]))) hit = hit.filter(c => c[0] !== 'file');
+  if (hit.some(c => ['android', 'actions', 'python-search', 'python-x', 'python'].includes(c[0]))) hit = hit.filter(c => c[0] !== 'file');
+  // 使い道の分かった Python は、汎用の Python を重ねて書かない。
+  if (hit.some(c => c[0].startsWith('python-'))) hit = hit.filter(c => c[0] !== 'python');
   const cats = hit.length ? hit : [CATEGORIES[0]];
   // メジャーかつ本番の依存なら、両方を書く。直し方の目安は最初の（いちばん手間の大きい）ものに、メジャーの注意を足す。
   const todo = cats[0][3] + (cats[0][0] !== 'major' && cats.some(c => c[0] === 'major') ? ' メジャー更新なので変更点（破壊的変更）も確かめる。急がない。' : '');
@@ -265,7 +270,7 @@ export function detailLines(reasons) {
 }
 
 const ISSUE_MARKER = '<!-- dependency-automerge-issue -->';
-export const ISSUE_TITLE = '依存の更新: 確認が必要なもの';
+export const ISSUE_TITLE = '外部の部品の更新: 確認が必要なもの';
 
 export function issueBody(items) {
   const digest = createHash('sha256').update(JSON.stringify(items.map(i => [i.number, i.what, i.why]))).digest('hex');
@@ -273,23 +278,46 @@ export function issueBody(items) {
     ISSUE_MARKER,
     `<!-- fingerprint:${digest} -->`,
     `<!-- items:${JSON.stringify(items.map(i => i.number))} -->`,
-    `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件はサイトやアプリの動きに影響するおそれがあるため、自動では取り込んでいません。`,
+    // 片付いたときのコメントに名前を出すため、番号と名前の対応を残す（HTML のコメントを閉じる -- は JSON のエスケープにする）。
+    `<!-- names:${JSON.stringify(Object.fromEntries(items.map(i => [i.number, i.what]))).replace(/--/g, '\\u002d\\u002d')} -->`,
+    `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件は自動では取り込めませんでした。理由は項目ごとに書いてあります。`,
     '',
-    '**お願いしたいこと**: Claude に「依存の Issue を直して」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
+    '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
     '',
     ...items.flatMap(i => [
-      `### #${i.number} ${i.what}`, '',
+      `### ${i.what}`, '',
       `- 自動で取り込まなかった理由: ${i.why.join('、')}`,
       ...(/急がない/.test(i.todo) ? ['- 急ぎではありません（時間をとって確かめます）'] : []),
-      `- [更新の内容を GitHub で見る](${i.url})`, '',
+      `- [更新の提案を GitHub で見る](${i.url})`, '',
       '<details><summary>技術的な詳細（Claude が作業に使います）</summary>', '', ...detailLines(i.reasons), `- 作業の目安: ${i.todo}`, '', '</details>', '',
     ]),
-    '自動で取り込む条件と手順は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、この Issue は自動で閉じます。',
+    '自動で取り込む条件と手順（Claude 用の資料）は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、このお知らせは自動で閉じます。',
   ].join('\n');
 }
 
 const issueNumbers = body => { try { return JSON.parse(/<!-- items:(\[[^\]]*\]) -->/.exec(body ?? '')?.[1] ?? '[]'); } catch { return []; } };
 const issueDigest = body => /<!-- fingerprint:([0-9a-f]+) -->/.exec(body ?? '')?.[1] ?? null;
+// 前の本文から番号と名前の対応を読む。目印が無い古い本文は、見出しの「### #番号 名前」から読む。
+export function issueNames(body) {
+  const names = {};
+  for (const m of (body ?? '').matchAll(/^### #(\d+) (.+)$/gm)) names[m[1]] = m[2];
+  try { Object.assign(names, JSON.parse(/<!-- names:(\{.*?\}) -->/.exec(body ?? '')?.[1] ?? '{}')); } catch { /* 読めなければ番号で書く */ }
+  return names;
+}
+
+// 変化を知らせるコメント。お知らせ自体の番号と紛らわしいので、提案は # の番号ではなく名前で書く。
+export function changeComment(beforeBody, items) {
+  const before = new Set(issueNumbers(beforeBody));
+  const now = new Set(items.map(i => i.number));
+  const names = issueNames(beforeBody);
+  const added = items.filter(i => !before.has(i.number)).map(i => `- ${i.what}（[提案を見る](${i.url})）`);
+  const gone = [...before].filter(n => !now.has(n)).map(n => `- ${names[n] ?? `以前の更新の提案（番号 ${n}）`}`);
+  return [
+    added.length ? `新しく確認が必要になったもの:\n${added.join('\n')}` : '',
+    gone.length ? `片付いたもの（取り込み済み、または不要になったもの）:\n${gone.join('\n')}` : '',
+    !added.length && !gone.length ? '内容を更新しました。' : '',
+  ].filter(Boolean).join('\n\n');
+}
 
 // 判断が要る PR を Issue 1件にまとめる。中身が変わったときだけ書き、通知が届くよう変化をコメントする。
 async function publishIssue(api, items, { dryRun, log }) {
@@ -310,16 +338,15 @@ async function publishIssue(api, items, { dryRun, log }) {
     return;
   }
   if (!issue) { await api('POST', '{repo}/issues', { title: ISSUE_TITLE, body }); return; }
-  if (issueDigest(issue.body) === issueDigest(body)) return;
-  const before = new Set(issueNumbers(issue.body));
-  const now = new Set(items.map(i => i.number));
-  const added = items.filter(i => !before.has(i.number)).map(i => `#${i.number} ${i.what}`);
-  const gone = [...before].filter(n => !now.has(n)).map(n => `#${n}`);
+  if (issueDigest(issue.body) === issueDigest(body)) {
+    // 中身が同じでも文面（言い回し）や題名を直したときは、通知せずに差し替える。
+    if (issue.body !== body || issue.title !== ISSUE_TITLE) await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
+    return;
+  }
+  const comment = changeComment(issue.body, items);
   // 題名を変えたときに、開いている Issue の題名も追いつかせる。
   await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
-  await api('POST', `{repo}/issues/${issue.number}/comments`, {
-    body: [added.length ? `追加: ${added.join('、')}` : '', gone.length ? `解消: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
-  });
+  await api('POST', `{repo}/issues/${issue.number}/comments`, { body: comment });
 }
 
 // dryRun は判定・検査の状態・Issue の本文を表示するだけで、書き込み・マージをしない。

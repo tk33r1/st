@@ -110,6 +110,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # Gradle の部品を実行のあいだで使い回す。毎回 Maven Central から取り直すと、push と PR の2本が重なったときに
+          # 429（アクセスが多すぎる）で落ちる（2026-12-14 に2回）。鍵は Android のビルド設定と Gradle の版。
+          cache: gradle
+          cache-dependency-path: |
+            magi-app/android/*.gradle
+            magi-app/android/app/*.gradle
+            magi-app/android/gradle/wrapper/gradle-wrapper.properties
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
       - uses: actions/setup-python@v7
         with:
@@ -117,7 +124,10 @@ jobs:
       - name: Build a separate app with the real native receiver
         run: |
           # API 37 の SDK は版の付け方（android-37 / android-37.0 など）が変わりうるので、一覧から実際の名前を引く。
-          platform=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -uV | tail -1 || true)
+          # compileSdk 37 が使う基本の版（android-37 か android-37.0）を優先し、無いときだけ一覧の最新の小版を使う。
+          platforms=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -uV || true)
+          platform=$(printf '%s\n' "$platforms" | grep -xE 'platforms;android-37(\.0)?' | head -1 || true)
+          [ -n "$platform" ] || platform=$(printf '%s\n' "$platforms" | tail -1)
           if [ -z "$platform" ]; then echo '::error::Android SDK の一覧に API 37 の platform が無い'; exit 1; fi
           echo "Android SDK: $platform"
           sdkmanager "$platform" 'build-tools;36.1.0'

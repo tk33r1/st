@@ -11,6 +11,7 @@ export const NPM_DIRS = ['workers', 'magi-app', 'game/reverse-recaptcha', '.gith
 const PYTHON_REQUIREMENTS = ['.github/scripts/search-reading-requirements.txt', '.github/scripts/x-post-requirements.txt'];
 // Android（Gradle）。GitHub の依存グラフは Groovy の build.gradle を読まないので（Maven は0件）、ここで直接 OSV へ照合する。
 // 読めるのは build.gradle に書いた直接の依存と、Capacitor の Android 本体が variables.gradle の版で読む依存だけ（間接依存は対象外）。
+// cordovaAndroidVersion は Capacitor 9 で APK に入らなくなったので照合しない（Cordova のプラグインを足したら戻す）。
 const GRADLE_FILES = ['magi-app/android/build.gradle', 'magi-app/android/app/build.gradle'];
 const GRADLE_VARS = 'magi-app/android/variables.gradle';
 const CAPACITOR_GRADLE_VARS = {
@@ -18,7 +19,6 @@ const CAPACITOR_GRADLE_VARS = {
   androidxCoreVersion: 'androidx.core:core',
   androidxFragmentVersion: 'androidx.fragment:fragment',
   androidxWebkitVersion: 'androidx.webkit:webkit',
-  cordovaAndroidVersion: 'org.apache.cordova:framework',
 };
 const RELEASES = 'https://nodejs.org/dist/index.json';
 const SCHEDULE = 'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json';
@@ -49,7 +49,7 @@ export function nodeFindings(current, releases, schedule, today = new Date().toI
   const newer = available.filter(r => compare(r.version, current) > 0);
   if (newer.length) {
     const security = newer.some(r => r.security === true);
-    findings.push(`Node.js（サイトやアプリを作る道具の土台）に${security ? 'セキュリティ修正を含む' : ''}新しい版が出ています: ${current} → ${available[0].version.slice(1)}（同じ系列の小さな更新）。[公式の案内](https://nodejs.org/en/blog/release/${available[0].version})`);
+    findings.push(`Node.js に${security ? 'セキュリティ修正を含む' : ''}新しい版が出ています: ${current} → ${available[0].version.slice(1)}（同じ系列の小さな更新）。[公式の案内](https://nodejs.org/en/blog/release/${available[0].version})`);
   }
   const days = Math.ceil((Date.parse(line.end) - Date.parse(today)) / 86400000);
   if (!Number.isFinite(days)) throw new Error('Node.js のサポート期限が不正です');
@@ -166,11 +166,29 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
       if (ids.size) {
         const pkg = batch[i];
         const links = [...ids].sort().map(id => `[${id}](https://osv.dev/vulnerability/${id})`).join(', ');
-        findings.push(`セキュリティ上の問題が報告された部品: ${pkg.name} ${pkg.version}（${pkg.ecosystem}。使っている場所: ${pkg.sources.join('、')}）— ${links}`);
+        findings.push(`${pkg.name} ${pkg.version}（使っている場所: ${placesOf(pkg.sources)}）— 問題の説明（英語）: ${links}`);
       }
     }
   }
   return findings.sort();
+}
+
+// 部品を使っている場所を、ファイル名ではなく何の場所かで書く（受け取る本人が読めるように）。前から順に照合する。
+const PLACES = [
+  ['magi-app/android/', 'MAGI アプリ（Android）'],
+  ['magi-app/www/vendor/', 'MAGI アプリ（同梱の部品）'],
+  ['magi-app/', 'MAGI アプリ'],
+  ['game/reverse-recaptcha/', 'ゲーム「Reverse reCAPTCHA」'],
+  ['workers/', 'サーバー（Workers）'],
+  ['assets/vendor/', 'サイト（同梱の部品）'],
+  ['.github/scripts/search-reading-requirements.txt', 'サイト内検索の読み仮名づくり（サイトを公開するたびに動く）'],
+  ['.github/scripts/x-post-requirements.txt', '日刊の X への投稿と画像づくり'],
+  ['.github/workflows/', '自動作業（日刊の発行・サイトの公開など）'],
+  ['.github/', '自動チェックの道具'],
+];
+export function placesOf(sources) {
+  const names = sources.map(source => PLACES.find(([prefix]) => source.startsWith(prefix))?.[1] ?? source);
+  return [...new Set(names)].join('、');
 }
 
 // GitHub の Dependabot の警告。日次の OSV 照合の対象外（GitHub Actions・Android Gradle など）は、
@@ -184,7 +202,7 @@ export function alertFindings(alerts) {
     const fixed = a.security_vulnerability?.first_patched_version?.identifier;
     const kind = a.dependency.relationship === 'transitive' ? '間接的に使う部品' : a.dependency.relationship === 'direct' ? '直接使う部品' : '部品';
     const severity = a.security_advisory?.severity;
-    return `GitHub のセキュリティ警告 #${a.number}: ${pkg.name}（${pkg.ecosystem}。${a.dependency.manifest_path}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
+    return `${pkg.name}（使っている場所: ${placesOf([a.dependency.manifest_path])}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — [GitHub の警告を見る](${a.html_url})`;
   }).sort();
 }
 
@@ -247,34 +265,34 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
       for (const file of ['package.json', 'package-lock.json']) {
         const pkg = readJSON(path.join(root, dir, file));
         const engines = file === 'package.json' ? pkg.engines : pkg.packages?.['']?.engines;
-        if (engines?.node !== `>=${current}`) report.findings.push(`設定のずれ: ${dir}/${file} の Node.js の版の指定（engines.node）が .node-version（>=${current}）と合っていません。`);
+        if (engines?.node !== `>=${current}`) report.findings.push(`設定の食い違い: ${placesOf([`${dir}/`])}で指定している Node.js の版が、全体の指定（${current} 以上）と合っていません（\`${dir}/${file}\` の engines.node）。`);
       }
     }
-    report.checked.push('Node.js: 公式リリース・サポート期限・engines の整合性');
+    report.checked.push('Node.js（土台）の新しい版・サポート期限・設定の食い違い');
   } catch (error) { report.errors.push(`Node.js: ${error.message}`); }
   try {
     const packages = inventory(root);
     report.findings.push(...await vulnerabilityFindings(packages, request));
-    report.checked.push(`OSV: npmの間接依存・同梱ライブラリ・固定Python依存・Androidの直接依存、計${packages.length}組`);
+    report.checked.push(`外部の部品 ${packages.length} 件の安全上の問題（照合先: OSV）`);
   } catch (error) { report.errors.push(`脆弱性照合: ${error.message}`); }
   try {
     const list = await alerts();
     if (list) {
       report.findings.push(...alertFindings(list));
-      report.checked.push('Dependabot の警告: GitHub Actions・Android など日次照合の対象外の分');
+      report.checked.push('GitHub のセキュリティ警告（上の照合の対象外の GitHub Actions・Android など）');
     }
   } catch (error) { report.errors.push(`Dependabot の警告: ${error.message}`); }
   try {
     const list = await watcher();
-    if (list) { report.findings.push(...list); report.checked.push('見張りの見張りの稼働'); }
-  } catch (error) { report.errors.push(`見張りの見張りの稼働: ${error.message}`); }
+    if (list) { report.findings.push(...list); report.checked.push('自動チェックの見張り役が動いているか'); }
+  } catch (error) { report.errors.push(`自動チェックの見張り役が動いているか: ${error.message}`); }
   report.findings.sort();
   return report;
 }
 
 // Issue はメールで本人に届くので、技術に詳しくない人にも分かる言葉で書く。指摘は種類ごとに見出しを分ける。
 const SECTIONS = [
-  ['セキュリティ上の問題が報告された部品', x => /^セキュリティ上の問題|^GitHub のセキュリティ警告/.test(x)],
+  ['セキュリティ上の問題が報告された部品', x => /^[^（]+（使っている場所: /.test(x)],
   ['Node.js（サイトやアプリを作る道具の土台）の更新・サポート期限', x => /^Node\.js/.test(x)],
   ['自動チェックの停止', x => /^自動チェックの見張り役/.test(x)],
   ['そのほか', () => true],
@@ -288,16 +306,16 @@ export function markdown(report) {
     ? `今回、対応が必要なものが ${findings.length} 件見つかりました${errors.length ? `。また、点検の一部（${errors.length} 件）が途中で失敗しました` : ''}。`
     : errors.length ? `今回、対応が必要なものは見つかりませんでした。ただし、点検の一部（${errors.length} 件）が途中で失敗したため、問題が無いとは言い切れません。` : '今回、対応が必要なものは見つかりませんでした。';
   return [
-    '## 外部の部品（依存関係）の定期点検', '',
+    '## 外部の部品の定期点検', '',
     'サイトやアプリが使っている外部の部品（ライブラリ）と、それを動かす土台（Node.js）に、セキュリティ上の問題や古くなったものが無いかを毎日点検しています。',
     summary, '',
-    '**お願いしたいこと**: Claude に「依存の Issue を直して」と伝えてください。Claude が1件ずつ調べて直します。修正版がまだ無いものは、影響があるかを調べてここに書き残します。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。', '',
-    ...groups.filter(([, list]) => list.length).flatMap(([title, list]) => [`### ${title}`, '', ...list.map(x => `- ${x}`), '']),
+    '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ調べて直します。修正版がまだ無いものは、影響があるかを調べてここに書き残します。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。', '',
+    ...groups.filter(([, list]) => list.length).flatMap(([title, list]) => [`### ${title}`, '', ...(list.some(x => x.includes('深刻度')) ? ['深刻度は 低・中・高・緊急 の4段階です。', ''] : []), ...list.map(x => `- ${x}`), '']),
     ...(errors.length ? ['### 点検できなかったもの', '', '次の点検は途中で失敗しました（点検の仕組みや通信の不具合）。この部分は確かめられていません。', '', ...errors.map(x => `- ${x}`), ''] : []),
     '<details><summary>今回点検した範囲</summary>', '',
     ...(report.checked.length ? report.checked.map(x => `- ${x}`) : ['- 完了した点検はありません。']), '',
     '</details>', '',
-    '点検の範囲と更新の手順は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、この Issue は自動で閉じます。',
+    '点検の範囲と更新の手順（Claude 用の資料）は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、このお知らせは自動で閉じます。',
   ].join('\n');
 }
 

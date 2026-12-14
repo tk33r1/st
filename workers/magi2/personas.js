@@ -44,8 +44,8 @@ export const PRIVACY = {
     {"title": "Site guidance", "text": "Up to 500 characters of your latest message and the public page list go to OpenAI to select links. Links appear for that reply only and are not saved in history.", "requires": ["site_pages"]},
     {"title": "Images", "text": "Up to four images per message, resized on your device before being sent to AI providers like text."},
     {"title": "File attachments", "text": "Text, code and PDF files are read on your device; only the extracted text goes to the conversation’s AI providers, up to 10,000 characters per request including earlier attachments (older ones are then sent by name only). PDFs also send their first pages as images, within the four-image limit. Files are not sent to TypeSafe AI.", "requires": ["attachments"]},
-    {"title": "Site storage", "text": "Rating a reply Good / Bad saves that exchange and your IP address in the database. Unrated inputs are not saved there. Your IP and daily request count are recorded to enforce limits.", "excludes": ["conversation_storage"]},
-    {"title": "Site storage", "text": "Unless you turn off “Save chats on the site” in settings, each question and MAGI’s final answer are saved with your IP address in the site database for up to one year, to review and improve MAGI. Questions are saved as text; images only as a count and attachments only by name. Persona discussions are not saved. Temporary chats and chats sent with the setting off are not saved, and turning it off does not delete what was already saved. Emoji reactions also save that exchange and your IP address. Your IP and daily request count are recorded to enforce limits.", "requires": ["conversation_storage"]},
+    {"title": "Site storage", "text": "Rating a reply Good / Bad saves that exchange and your IP address in the database for up to one year. Unrated inputs are not saved there. Your IP and daily request count are recorded to enforce limits.", "excludes": ["conversation_storage"]},
+    {"title": "Site storage", "text": "Unless you turn off “Save chats on the site” in settings, each question and MAGI’s final answer are saved with your IP address in the site database for up to one year, to review and improve MAGI. Questions are saved as text; images only as a count and attachments only by name. Persona discussions are not saved. Temporary chats and chats sent with the setting off are not saved, and turning it off does not delete what was already saved. Emoji reactions also save that exchange and your IP address for up to one year. Your IP and daily request count are recorded to enforce limits.", "requires": ["conversation_storage"]},
     {"title": "History on your device", "text": "History stays in your browser’s local storage. It is not permanent; export important chats.", "id": "history"},
     {"title": "Temporary chat", "text": "Temporary chats do not save conversation content in MAGI’s history, files or database. Ratings and sharing are unavailable; copy, retry and read aloud remain available when supported. IP and daily usage counters remain. Reloading or ending the chat discards it. Copying leaves text on the clipboard. External AI providers still receive the conversation and apply their own retention policies. Temporary audio bypasses Cloudflare’s audio cache.", "requires": ["temporary_chat"]},
     {"title": "Personalization", "text": "Your preferred name and custom instructions stay on this device and origin, without sync. When enabled, they go to the providers generating normal replies from the next message. Temporary chats use them only when you explicitly enable personalization for that chat. The temporary choice does not change your normal-chat setting. A reply may reflect these settings and be saved with normal history or a rating.", "requires": ["personalization"]},
@@ -69,8 +69,8 @@ export const PRIVACY = {
     {"title": "サイト内の案内", "text": "最新の本文の先頭500文字までと公開ページ一覧をOpenAIへ送り、関連リンクを選びます。リンクはその回答だけに表示し、履歴には保存しません。", "requires": ["site_pages"]},
     {"title": "画像", "text": "1回4枚まで。端末で縮小してから、本文と同じようにAIへ送ります。"},
     {"title": "添付ファイル", "text": "テキスト・コード・PDFは端末で文字を取り出し、その文字だけを会話と同じAIへ送ります。前の添付も含めて1回1万文字までで、超えた古い添付は名前だけを送ります。PDFは先頭のページを画像でも送ります（画像の4枚の枠を使います）。TypeSafe AIには送りません。", "requires": ["attachments"]},
-    {"title": "サイト側の保存", "text": "回答をGood / Badで評価した場合は、そのやり取りとIPアドレスをDBに保存します。評価しない入力はDBに保存しません。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "excludes": ["conversation_storage"]},
-    {"title": "サイト側の保存", "text": "設定の「会話をサイトに保存」をオフにしない限り、質問とMAGIの最終回答を、MAGIの確認と改善のためにIPアドレスと一緒にサイトのDBへ最長1年保存します。質問は文字だけで、画像は枚数、添付ファイルは名前だけを保存します。人格の討議は保存しません。一時チャットと、設定をオフにして送った会話は保存しません。オフにしても、保存済みの会話は消えません。絵文字のリアクションを付けた場合も、そのやり取りとIPアドレスを保存します。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "requires": ["conversation_storage"]},
+    {"title": "サイト側の保存", "text": "回答をGood / Badで評価した場合は、そのやり取りとIPアドレスをDBに最長1年保存します。評価しない入力はDBに保存しません。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "excludes": ["conversation_storage"]},
+    {"title": "サイト側の保存", "text": "設定の「会話をサイトに保存」をオフにしない限り、質問とMAGIの最終回答を、MAGIの確認と改善のためにIPアドレスと一緒にサイトのDBへ最長1年保存します。質問は文字だけで、画像は枚数、添付ファイルは名前だけを保存します。人格の討議は保存しません。一時チャットと、設定をオフにして送った会話は保存しません。オフにしても、保存済みの会話は消えません。絵文字のリアクションを付けた場合も、そのやり取りとIPアドレスを最長1年保存します。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "requires": ["conversation_storage"]},
     {"title": "端末の履歴", "text": "履歴はブラウザのローカルストレージに保存します。永続的な保存ではないため、重要な会話は書き出してください。", "id": "history"},
     {"title": "一時チャット", "text": "一時チャットの会話内容はMAGIの履歴・ファイル・DBに保存しません。評価・共有は使えず、コピー・再試行・対応時の読み上げを使えます。IPと日ごとの利用回数は記録します。再読み込み・終了で内容を破棄します。コピー先には内容が残ります。外部AIには会話を送り、各社の保存方針が適用されます。一時チャットの音声はCloudflareの音声キャッシュを使いません。", "requires": ["temporary_chat"]},
     {"title": "パーソナライズ", "text": "呼び方とカスタム指示は端末・オリジンごとに保存し、同期しません。オンにすると通常チャットの次の送信から、回答を生成する会社へ送ります。一時チャットでは、そのチャットの設定で明示的にオンにした場合だけ使います。一時での選択は通常チャットの設定を変更しません。設定を反映した回答は通常履歴や評価対象のやり取りに残ることがあります。", "requires": ["personalization"]},
@@ -170,7 +170,8 @@ export const DEFAULTS = {
     context_max_chars: 4000, // DJ 相談などの状況説明
     max_request_bytes: 12 * 1024 * 1024,
   },
-  reactions: { minute_limit: 30, daily_limit: 480, max_request_bytes: 128 * 1024 },
+  // retention_days: リアクション（評価）の行の保存期限。会話の保存（CONVERSATION_STORE）と同じ最長1年。毎日の cron で消す
+  reactions: { minute_limit: 30, daily_limit: 480, max_request_bytes: 128 * 1024, retention_days: 365 },
   // 画像付きは前処理（デコード・タイル化）のぶん遅くなるので人格側の猶予を広げる
   // suggest_ms は次の質問の予測の上限。統合の答えが出た後に待つぶん入力欄の再開が遅れるので短く切る
   // 最長の目安は約250秒：討議予算90秒＋開始済みの判定20秒・画像人格45秒、
@@ -417,8 +418,8 @@ export const MAGI_MODE = {
 // （なぜなぜ分析の5回にならう）。判定は第2〜4回の後の最大3回で、第5回の後は判定せずに統合する。
 // 判定の基準は「一致したか」ではない（3人格は気質と会社を分けて意見をばらけさせているので、収束を求めると
 // 多数派への同調が進む）。第2・3回の後は理由・具体性・判断基準も掘り、第4回の後からは答えを変えうる論点に絞る。
-// 画面がリクエストに adaptive_debate:true を付けたときだけ回す。付けない画面（配布済みの古いアプリ）は2回で止める
-// （古い画面は第3回以降の persona イベントを初回の意見として保存してしまう）。
+// サイト・音楽の質問（事実モード以外）は2回で止める。adaptive_debate の印は 4.1 以降の画面がすべて送るので読まない
+// （印を送らなかった 4.0 以前の APK は、分類の印も無いので更新の案内で断る）。
 // 判定に失敗・時間切れしたら、その時点の討議で統合する（会話は止めない）。
 export const DEBATE = {
   constraint_rules: CONSTRAINT_RULES,
@@ -582,8 +583,8 @@ export const SYNTH_BIAS = {
 };
 
 // 出力の言語。指示・人格カード・討議メモが日本語なので、「ユーザーの入力言語で」と書くだけでは英語の会話にも
-// 日本語で答える（CASPER とタイトルは英語の質問の大半で日本語になった）。src/index.js の replyLanguageNote が
-// ユーザーの言葉を引用して付ける（3人格は指示の後ろと今回の発言の後ろの両方、統合・予測は今回の発言の後ろ、タイトルは指示の後ろ）。
+// 日本語で答える（CASPER とタイトルは英語の質問の大半で日本語になった）。classification.js の languageNote が
+// 判定した言語、または判定できないときはユーザーの言葉を引用して付ける（3人格は指示の後ろと今回の発言の後ろの両方、統合・予測は今回の発言の後ろ、タイトルは指示の後ろ）。
 // 言語の見分けはモデルに任せる。かなの文字を含み他言語の文字が混じらない発言だけ、日本語と明示する。
 // 混在文は固有名詞や引用語で決めず、文の主言語に従わせる。
 // 引用できる発言が無いときは付けない
@@ -672,7 +673,6 @@ export const INTENT_CLASSIFY = {
     'site-search': { questions: ['language', 'malice'] },
     chat: { questions: ['language', 'malice', 'votable', 'intent', 'site_pages'] },
     'dj-request': { questions: ['language', 'malice'] },
-    legacy: { questions: ['language'], messages: 3, message_max_chars: 500 },
   },
   questions: {
     malice: {

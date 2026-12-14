@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedPackages, tooNew, bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, detailLines, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
+import { changedPackages, tooNew, bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, detailLines, issueBody, issueNames, changeComment, run as runAutomerge } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -123,7 +123,8 @@ test('Issue: 題名を日本語にし、理由とすることを定型文で書�
   assert.deepEqual(prodMajor.why, ['サイトやアプリの中に組み込まれる部品の更新', '大型の更新（これまでと互換性のない変更を含むことがある）']);
   assert.match(summarize(pr(70), ['PR の検査が失敗した（検査が失敗）']).todo, /再実行/);
   const body = issueBody([android, prodMajor]);
-  assert.match(body, /### #66 MAGI アプリの x を 1\.0\.0 → 2\.0\.0 に更新/);
+  assert.match(body, /### MAGI アプリの x を 1\.0\.0 → 2\.0\.0 に更新/);
+  assert.doesNotMatch(body.replace(/<!--[\s\S]*?-->/g, ''), /#\d/, '見える文に # の番号を出さない');
   assert.match(body, /<!-- items:\[66,69\] -->/);
   assert.equal(/fingerprint:(\w+)/.exec(body)[1], /fingerprint:(\w+)/.exec(issueBody([android, prodMajor]))[1], '同じ中身なら同じ指紋');
   assert.notEqual(/fingerprint:(\w+)/.exec(body)[1], /fingerprint:(\w+)/.exec(issueBody([android]))[1]);
@@ -339,4 +340,39 @@ test('wrangler: 直接の依存の minor と、間接の -beta・0.x の更新�
   const majorWrangler = structuredClone(head);
   majorWrangler.packages['node_modules/wrangler'].version = '5.0.0';
   assert.match(checkLockfile('workers/package-lock.json', base, majorWrangler).join(), /wrangler.*メジャー/);
+});
+
+test('Python の部品は使い道ごとに説明する（読み仮名づくりと X 投稿を取り違えない）', () => {
+  const pr = n => ({ number: n, html_url: `u${n}`, title: 't' });
+  const search = summarize(pr(1), ['.github/scripts/search-reading-requirements.txt は npm の依存のファイルではない']);
+  assert.deepEqual(search.why, ['サイト内検索の読み仮名づくりに使う部品（Python。サイトを公開するたびに動く）の更新']);
+  assert.match(search.todo, /DICT_HASH/);
+  const x = summarize(pr(2), ['.github/scripts/x-post-requirements.txt は npm の依存のファイルではない']);
+  assert.deepEqual(x.why, ['日刊の X への投稿と画像づくりに使う部品（Python）の更新']);
+  assert.doesNotMatch(x.todo, /DICT_HASH/);
+  assert.deepEqual(summarize(pr(3), ['tools/new-requirements.txt は npm の依存のファイルではない']).why, ['Python の部品の更新']);
+});
+
+test('お知らせの冒頭は理由を決めつけない（理由は項目ごと）', () => {
+  const body = issueBody([summarize({ number: 9, html_url: 'u', title: 't' }, ['PR の検査が失敗した（検査が失敗）'])]);
+  assert.match(body, /自動では取り込めませんでした。理由は項目ごとに書いてあります。/);
+  assert.doesNotMatch(body, /影響するおそれがあるため/);
+});
+
+test('変化のコメントは、提案を # の番号ではなく名前で書く（お知らせの番号と取り違えない）', () => {
+  const item = (number, what) => ({ number, what, url: `https://github.com/x/pull/${number}`, why: ['r'], todo: 't', reasons: [] });
+  const old = [item(82, 'ゲーム「Reverse reCAPTCHA」の vite を 8.4.0 → 8.4.1 に更新'), item(83, 'MAGI アプリの @capacitor/cli を 8.6.3 → 9.1.0 に更新')];
+  const next = [item(92, 'MAGI アプリ（Android）の gradle-wrapper を 9.8.2 → 9.9.3 に更新')];
+  const comment = changeComment(issueBody(old), next);
+  assert.match(comment, /新しく確認が必要になったもの:\n- MAGI アプリ（Android）の gradle-wrapper を 9\.8\.2 → 9\.9\.3 に更新（\[提案を見る\]\(https:\/\/github\.com\/x\/pull\/92\)）/);
+  assert.match(comment, /片付いたもの（取り込み済み、または不要になったもの）:\n- ゲーム「Reverse reCAPTCHA」の vite を 8\.4\.0 → 8\.4\.1 に更新\n- MAGI アプリの @capacitor\/cli/);
+  assert.doesNotMatch(comment.replace(/\]\([^)]*\)/g, ']'), /#\d/);
+  // 目印の無い古い本文（見出しに番号）からも名前を読む。読めない番号は「番号 N」で書き、# は付けない
+  assert.deepEqual(issueNames('### #85 MAGI アプリの @capacitor/core を更新\n<!-- items:[85,86] -->'), { 85: 'MAGI アプリの @capacitor/core を更新' });
+  assert.match(changeComment('### #85 名前A\n<!-- items:[85,86] -->', []), /- 名前A\n- 以前の更新の提案（番号 86）/);
+  // 名前に -- があっても HTML のコメントを閉じない
+  const body = issueBody([item(5, 'a --> b')]);
+  const namesLine = body.split('\n').find(l => l.startsWith('<!-- names:'));
+  assert.equal(namesLine.indexOf('-->'), namesLine.length - 3, '名前の中の --> で目印が途中で閉じない');
+  assert.equal(issueNames(body)[5], 'a --> b');
 });

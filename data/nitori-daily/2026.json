@@ -1,5 +1,349 @@
 [
   {
+    "date": "20261214",
+    "title": "2026年12月14日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "冬の室内干しや軽量食器など、季節需要と日常の使い勝手を捉えた低価格の定番商品が、SNSや口コミで「この値段でこの品質」と評価を広げている。 大規模クリアランス（最大約1000アイテム・最大40％OFF）や島忠の「爆安挑戦セール」第12弾など、価格施策を重ねて在庫回転と会員接点の強化を図る動きが目立つ。",
+    "count": 8,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "冬の室内干しや軽量食器など、季節需要と日常の使い勝手を捉えた低価格の定番商品が、SNSや口コミで「この値段でこの品質」と評価を広げている。",
+      "大規模クリアランス（最大約1000アイテム・最大40％OFF）や島忠の「爆安挑戦セール」第12弾など、価格施策を重ねて在庫回転と会員接点の強化を図る動きが目立つ。",
+      "海外ではフィリピンの住宅開発大手SMDCが、内覧を入居後の暮らしを体験できる場に変える取り組みで、ニトリを含むインテリアブランドと連携している。国内SNSでは、クッションや整理トレーの実例投稿が生活空間の提案として反響を集めている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "最大約1000アイテム・最大40％OFF、商品入れ替えに伴うクリアランスを開始",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-05",
+        "summary": "ニトリは商品入れ替えに伴い、クリアランスセールを開始した。対象は最大約1000アイテムで、最大40％OFFとなる。新旧商品の切り替えを進める中で在庫を効率よく消化する施策で、対象商品の範囲が広いのが特徴だ。年末の買い物需要とも重なる時期の販売施策となる。",
+        "why_it_matters": "大規模な入れ替えを価格施策と組み合わせて回転を高める手法は、在庫リスクを抑えつつ売場を刷新するSPAならではの運営力を示す。値引き頼みにならないよう、新商品への誘導と定価販売の維持をどう両立させるかが鍵となる。割引対象の広さは、顧客の定番品への信頼が前提となる点も読み取れる。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "クリアランス",
+          "在庫"
+        ],
+        "search_terms": [
+          "クリアランス 最大40%OFF",
+          "clearance sale",
+          "在庫処分 商品入れ替え",
+          "inventory markdown retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTFBLZ21kbzhsUHZleUJFUTJKWXJHTjhIbjdIS2ZKcld2QUtybWVpOFpEaUJ1aVdjN2t1WHJFZ3owSjBfUmJRdXVJ?oc=5",
+        "source_pub_ts": 1797213602
+      },
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "島忠「爆安挑戦セール」第12弾、12月21日まで年末の価格訴求を展開",
+        "original_title": "",
+        "source": "DXマガジン",
+        "source_id": "JP-26",
+        "summary": "ニトリグループの島忠は、価格訴求の企画「爆安挑戦セール」の第12弾を12月21日まで実施している。まとめ買い価格やアプリクーポン価格、日用品のポイントバックなど複数の仕組みを組み合わせた。来店と会員接点を広げる狙いがうかがえ、年末の需要期に合わせた施策である。",
+        "why_it_matters": "島忠のシリーズ施策を通じて、ニトリグループ内で価格と会員施策を連動させる動きが見える。アプリクーポンやポイントバックは、店舗とデジタルを橋渡しする仕組みとして機能しやすい。年末の大量購入需要を取り込む一方、粗利確保とのバランスが今後の注目点になる。",
+        "tags": [
+          "島忠",
+          "ニトリグループ",
+          "価格戦略",
+          "年末セール"
+        ],
+        "search_terms": [
+          "爆安挑戦セール 第12弾",
+          "Shimachu sale",
+          "島忠 アプリクーポン",
+          "retail year-end promotion"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE45WlN6T01nbU1CSFlVTVgyZEIxTUxhQ0VmWmlJQks1NEJXanlWVlE3d25wZkxDdUFFaWxqNmdqNVBIYlZlV2tVUUFfRkNXZw?oc=5",
+        "source_pub_ts": 1796987514
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "2490円の室内物干しが高評価、3人分の洗濯物も干せるコンパクト設計に反響",
+        "original_title": "",
+        "source": "ねとらぼ",
+        "source_id": "JP-01",
+        "summary": "ニトリの2490円の室内物干しが、SNSで高評価を集めている。「3人分の洗濯物が干せる」「コンパクトで軽い」との声があり、薄手の掛け布団やシーツも広げたまま干せる点が支持されている。価格に対する品質の高さを評価する投稿も目立っている。室内干しが多い冬場の需要とも重なり、日常の使い勝手を支える商品として注目が集まっている。",
+        "why_it_matters": "室内干しの定番商品を低価格で提示できる点は、SPAによる企画・調達力の強みを示す。冬場の需要期に「省スペースで実用的」という明確な価値訴求が、ヒットにつながりやすい。今後は寝具対応など用途の広がりを、売場やECの訴求文言にどう反映するかが課題となる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "室内物干し",
+          "冬物"
+        ],
+        "search_terms": [
+          "室内物干し 2490円",
+          "indoor drying rack",
+          "洗濯物 室内干し 省スペース",
+          "home laundry drying"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE5WdFFoUHZaM2NaUzJWNjFiempPSkdjd3BlamliUTlXSEhjd1FXX3dSRmxjd0tOYUtJRU1jRGlva3VNWGk5U2RBR054cDltRmdRclg2TjJ0WG1Zb1d4Yl9NaWJMQQ?oc=5",
+        "source_pub_ts": 1797227224
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "399円の美濃焼マグカップ、家族で色違いに揃える声が広がる",
+        "original_title": "",
+        "source": "ねとらぼ",
+        "source_id": "JP-04",
+        "summary": "ニトリの399円美濃焼マグカップが、家族で色違いに揃える用途で好評を得ている。店頭で実物を見て衝動買いしたという声や、「一生使うつもり」といったコメントが寄せられた。低価格ながら質感や使い心地が評価され、日常使いの定番として支持を広げている。カフェで気に入り入手先を尋ねたという反響にも広がっている。",
+        "why_it_matters": "399円という価格帯で「色違いで揃える」という楽しみ方を提案できる点は、ニトリの商品企画の強みである。店頭での実物確認が購買を後押ししており、店舗での体験価値がECを上回る効果を示している。陶器の質感を伝える売場演出やSNS投稿との連動が、同様の定番品の拡販に応用できる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "マグカップ",
+          "食器"
+        ],
+        "search_terms": [
+          "美濃焼マグカップ 399円",
+          "Mino ware mug",
+          "ニトリ 色違い 食器",
+          "ceramic mug set home"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE1URVZHYmJqNE55Nm9ibVk1MGJWaldKdGE0UllnOG1sSE1qd0tNZmh4SnVla05iUGJ4cHYyWFZWUkc4Q0RSTVBUMUdVNFBpeTNpSExnOE9CakVEZ0pMbVpueXpDc3llS2xj0gFoQVVfeXFMTVRFVkdiYmo0Tnk2b2JtWTUwYlZqV0p0YTRSWWc4bWxITWp3S01maHhKdWVrTmJQYnhwdjJYVlZSRzhDRFJNUFQxR1U0UGl5M2lITGc4T0JqRURnSkxtWm55ekNzeWVLbGM?oc=5",
+        "source_pub_ts": 1797218400
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホーム「バンブータオル」累計10万枚突破、新色3色と新サイズを発売",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-06",
+        "summary": "デコホームのシリーズ「バンブータオル」の累計販売枚数が10万枚を突破した。なめらかな肌触りが支持され、新たに3色の新色と新サイズが登場した。定番シリーズとして継続的に支持を集めていることを示す発表で、ラインナップの拡充により選択肢が広がっている。プレスリリースで発表された。",
+        "why_it_matters": "累計10万枚は、単発のヒットではなく定番化の証左である。色とサイズを追加する「シリーズ拡張」は、既存顧客の買い足しと新規層の獲得を同時に狙える手法だ。素材の肌触りという体験価値を軸に、ブランド内での横展開を進めやすい点も示唆に富む。",
+        "tags": [
+          "ニトリ",
+          "デコホーム",
+          "タオル",
+          "商品開発"
+        ],
+        "search_terms": [
+          "バンブータオル 累計10万枚",
+          "bamboo towel",
+          "デコホーム 新色 タオル",
+          "bamboo fiber towel home textile"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9uWWV2NFU3T3FycW9IZlRIZTBWT0c1ejl2VVhrdmNXSnp5aXdjZVQxb3JaZ0JSdlF1TGExNF9Oc29QUk5VQXhRNGZscXRzSmNIZ1FKNnQxUEIyOVRKRGhBeWVsVEQ4VTAtblE?oc=5",
+        "source_pub_ts": 1797210002
+      },
+      {
+        "region": "GLOBAL",
+        "category": "店舗展開・海外戦略",
+        "title": "SMDC、分譲マンションの内覧をニトリなどと入居イメージ体験に変換へ",
+        "original_title": "SMDC to turn condo viewings into move-in previews with Nitori, Our Home and SM Home",
+        "source": "Inquirer.net",
+        "source_id": "GL-02",
+        "summary": "フィリピンの不動産開発大手SMDCは、分譲マンションの内覧を入居後のイメージを体感できる「入居プレビュー」に置き換える取り組みを進める。インテリアブランドとして、ニトリのほか、Our Home、SM Homeと連携する。家具や生活空間を具体的に見せることで、購入検討者の理解を深める狙いがある。既報の提携の具体的な展開にあたる。",
+        "why_it_matters": "海外の住宅開発で、家具ブランドが完成後の暮らしを提案する接点に入ったことは、ニトリの海外展開における新たな形を示す。インテリアを内覧の段階で体験させることは、物件販売と家具販売の双方に効く。現地パートナーとの共同提案が、海外進出の成果を測る指標になる。",
+        "tags": [
+          "ニトリ",
+          "海外展開",
+          "フィリピン",
+          "不動産連携"
+        ],
+        "search_terms": [
+          "SMDC 入居プレビュー 内覧",
+          "Philippines condo move-in preview",
+          "Nitori Philippines interior",
+          "real estate furniture partnership"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxQU014TE8yeVc0WGx6eXg5RWtrNmZ3RFlhLUpqR083dGFUbjlsWUdjaENlVHZsY3ZkUXVpUWlaTVZ6dmZrX19fZmRkeVBScDRDRXdKNHh4c3JYSmNmaFNOZDlxMjhOc3AwZWtqYmpMeC1VNGc5UjhSa1dHVXE5Y2M1LW1qV0l5WjJhTmlZZFZIaDUxbGZGc19JZlFha0lmY05HVDZzVUFrZVVzNm5KeFZZWUFOM3hwRno4MmJ5N2FnV0RCZVlXbVZXRGRQTTlWdXZWbEhvR19R0gHbAUFVX3lxTE9QOEh0U1BKeVJnck9rUGVmeFZwT1lNOWp1NmVjRXp2RXlvOWRYVlRUYnJRTVN6MWdXWS1mVVVNZTVoUDNtZmphVlMtbXF2VndjbXBtUnk0Qy03SXRCY0Rpek93a3JXckowUXFFSEZDRlRFa01WSURFWkdNN1JNSWJzN1Fxd1NSM3BjV2xjY0dRekFxVGZtalJkbkN0d0R2VzRGWmhwMG81MFN0cFpCeG9BNGxtelhVTWtRdUs4VS1iekY3RW0wRVhVaFNfM3BZcnVwVEgzWGxtSFhGWQ?oc=5",
+        "source_pub_ts": 1797216960
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "新作の餃子モチーフクッションがTikTokで21万回再生、「かわいい」と保存行動が広がる",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-06",
+        "summary": "TikTokでニトリのクッションを紹介する投稿が、21.7万回再生を記録した。新作の餃子など食べ物モチーフのクッションが中心で、ユニークな形とシンプルなデザインを両方紹介している。「売り切れ前にチェック」「模様替えの参考に」といった呼びかけと保存の促しが、反響を広げた要因とみられる。",
+        "why_it_matters": "食べ物モチーフは、部屋に置くだけで会話や気分の変化を生む話題性のある小物として機能する。コスパの良さと遊び心を両立させる商品は、模様替えの入口商品として強い。保存されやすい情報設計が、購買検討の再訪を促す点も示唆となる。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "クッション",
+          "新作"
+        ],
+        "search_terms": [
+          "餃子モチーフ クッション",
+          "food shaped cushion",
+          "ニトリ クッション 新作",
+          "TikTok home decor haul"
+        ],
+        "url": "https://www.tiktok.com/@mumu___media/video/7718630692019522837",
+        "source_pub_ts": 1797133760.0
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "高さ5.8cmの引き出しを整理トレーで整える、浅型収納の実例が反響",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-07",
+        "summary": "高さ5.8cmの浅い引き出しを、ニトリの整理トレーS・M・Lで整える実例投稿が1万回再生を記録した。お弁当グッズやクリップ、計量スプーンなどを種類ごとに分けて収納する使い方が紹介されている。ケースが合わない浅い引き出しでも、トレーのサイズ違いを組み合わせれば見やすく取り出しやすくなる点が共感を集めた。",
+        "why_it_matters": "サイズ展開の豊富さが、住まいの寸法に合わせた収納提案につながることを示す。高さのない場所をどう使うかという生活課題に、シリーズ内の組み合わせで答えを出せる点は商品力の表れである。実例投稿を通じて、収納アイテムを複数買いさせる導線としても機能しうる。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "収納",
+          "整理トレー"
+        ],
+        "search_terms": [
+          "整理トレー 浅型引き出し収納",
+          "drawer organizer tray",
+          "引き出し 収納 実例",
+          "Nitori storage tray"
+        ],
+        "url": "https://www.tiktok.com/@elmo_home__/video/7717639014660214023",
+        "source_pub_ts": 1796902875.0
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "ニトリで4歳の娘が展示品のベッドに登ったところ店員から注意され親が激怒… pic.x.com/YHA1KNM1NL",
+        "platform": "x",
+        "author": "@twf003",
+        "url": "https://x.com/twf003/status/2132010751988818079",
+        "likes": 14042,
+        "retweets": 1074,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 16:12",
+        "captured_at": "",
+        "text": "ニトリで4歳の娘が展示品のベッドに登ったところ店員から注意され親が激怒… pic.x.com/YHA1KNM1NL",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "返信先:@twf003うちの最寄りのニトリはハシゴが付いてるけどハシゴに「上らないように」との注意書きが貼られています。 こちらは、注意書き...",
+        "platform": "x",
+        "author": "@frigibax0996",
+        "url": "https://x.com/frigibax0996/status/2132036444407709845",
+        "likes": 763,
+        "retweets": 10,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 17:54",
+        "captured_at": "",
+        "text": "返信先:@twf003うちの最寄りのニトリはハシゴが付いてるけどハシゴに「上らないように」との注意書きが貼られています。 こちらは、注意書きはないけれども、そもそも上らないようにハシゴが付いてないじゃないかー。 まさかベッド下の棚をハシゴとして使って上ったの？？",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "しあわせ(ニトリのスローケット)に包まれたなら… pic.x.com/XCCdxAdi82",
+        "platform": "x",
+        "author": "@seedregs",
+        "url": "https://x.com/seedregs/status/2132030510964871385",
+        "likes": 345,
+        "retweets": 12,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 17:30",
+        "captured_at": "",
+        "text": "しあわせ(ニトリのスローケット)に包まれたなら… pic.x.com/XCCdxAdi82",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "高崎電気館に備えるため、ニトリのジェルクッションを試した所、お尻と腰の疲労感がいつもを100とすると30位まで減った。これは良い。普段も使う...",
+        "platform": "x",
+        "author": "@rat_hiro",
+        "url": "https://x.com/rat_hiro/status/2132114981009420467",
+        "likes": 229,
+        "retweets": 48,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 23:06",
+        "captured_at": "",
+        "text": "高崎電気館に備えるため、ニトリのジェルクッションを試した所、お尻と腰の疲労感がいつもを100とすると30位まで減った。これは良い。普段も使う。 ジェルシートクッションポータブル(GL003) 999円 nitori-net.jp/ec/product/211… x.com/rat_hiro/statu…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "返信先:@twf003まぁニトリが悪いと思うわ この商品に触れるな、寝るな、登るな 注意書き書いとけよって思うわ ベッドじゃなくてソファとか...",
+        "platform": "x",
+        "author": "@9repe_ma2a",
+        "url": "https://x.com/9repe_ma2a/status/2132041358785622284",
+        "likes": 157,
+        "retweets": 4,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:14",
+        "captured_at": "",
+        "text": "返信先:@twf003まぁニトリが悪いと思うわ この商品に触れるな、寝るな、登るな 注意書き書いとけよって思うわ ベッドじゃなくてソファとか 試しに座ったら怒られるみたいなこと あったら意味不明やろ",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-06",
+        "title": "ニトリのクッションこんなにコスパ良くて かわいいの、知ってた？🥟🤍 特に新作の餃子をはじめとした食べ物モチーフが 可愛すぎて、絶対ゲットした...",
+        "platform": "tiktok",
+        "author": "@むむ🌙0時の夜更かしちゃん",
+        "url": "https://www.tiktok.com/@mumu___media/video/7718630692019522837",
+        "likes": 7638,
+        "retweets": 726,
+        "views": 217200,
+        "comments": 26,
+        "posted_on": "2026-12-13 12:49",
+        "captured_at": "2026-12-14T04:42:55.427579+09:00",
+        "text": "ニトリのクッションこんなにコスパ良くて かわいいの、知ってた？🥟🤍 特に新作の餃子をはじめとした食べ物モチーフが 可愛すぎて、絶対ゲットしたい🤤꙳.⋆ ユニークな形のクッションから、 お部屋にすっと馴染むシンプルなデザインまで 幅広く集めてみたよ🌿 売り切れ前にチェックしたい人や模様替えの参考に、 ぜひ【保存】して見返してみてね📌 #ニトリ #ニトリ購入品 #ニトリ新作 #クッション #部屋作り",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      },
+      {
+        "source_id": "SNS-07",
+        "title": "高さのない引き出し収納はこれが正解✨️ こんばんは🌙えるもです𓂃🎀𓈒𓏸 高さが5.8cmしかない引き出し ケースがなかなか合わなくてごちゃつ...",
+        "platform": "tiktok",
+        "author": "@えるも⌇ 置き場所に迷わない収納と暮らし",
+        "url": "https://www.tiktok.com/@elmo_home__/video/7717639014660214023",
+        "likes": 163,
+        "retweets": 4,
+        "views": 10400,
+        "comments": 1,
+        "posted_on": "2026-12-10 20:41",
+        "captured_at": "2026-12-14T04:42:55.427579+09:00",
+        "text": "高さのない引き出し収納はこれが正解✨️ こんばんは🌙えるもです𓂃🎀𓈒𓏸 高さが5.8cmしかない引き出し ケースがなかなか合わなくてごちゃついてた… 今回は、ニトリのアイテムを使って 高さのない引き出しもスッキリ見やすくサッと取り出せる 浅型引き出し収納をまとめました✨️ ＼紹介したアイテムはこちら👇🏻／ 1. ニトリ / 整理トレーS ・お弁当グッズを種類ごとに分けてスッキリ収納！ ・スポンジをカットして入れれば、ピックもひと目で分かって取りやすい◎ 2. ニトリ / 整理トレーM ・クリップや計量スプーン、ハサミなどをまとめて収納 定位置を決めておけば探す手間もなくなる！ 3. ニトリ / 整理トレーL ・型抜きやワックスペーパーなどの細長いものもピッタリ収まる！ 高さがないからこそ ひと目で見渡せて取りやすさも抜群！ スペースも無駄なく使えるよ🙌🏻💓 みんなも保存して真似してみてね🎀 ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈ このアカウントでは ‎⟡ 1分で分かる整う暮らし術 ‎⟡ 子どもも片付けやすい工夫 ⟡ 好きも叶えるこだわりアイテム ＼笑顔あつまる“快適おうち時間”／ をテーマに発信しています🫶🏻 いいね・フォローしていただけると嬉しいです🤍 #キッチン収納 #ニトリ購入品 #お弁当グッズ収納 #暮らしを整える",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ],
+    "x_post_id": "2132371760121319722",
+    "x_posted_at": "2026-12-14T16:07:00+09:00"
+  },
+  {
     "date": "20261213",
     "title": "2026年12月13日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "トライアル西友 光が丘店内への「ニトリ EXPRESS」出店が明らかになり、生活圏での店舗接点を広げる動きが続いている。 699円の食器、土鍋風卓上鍋、コンパクトソファなど、低価格と機能性を両立した商品が「買い足し」や「贈り直し」を生んでいる。",

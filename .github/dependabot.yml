@@ -105,13 +105,6 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 3
-    ignore:
-      # AGP 8.x は Gradle 9.6 以降で動かない（Gradle 9.6 で内部APIが消えた）。AGP 9 へ移すまで 9.5 系に留める。
-      - dependency-name: gradle-wrapper
-        versions: ['>=9.6']
-      # OkHttp 5.5 以降は compileSdk 37 を要求し、AGP 8.13・Capacitor 8 の上限（36）を超える。AGP 9 へ移すまで 5.4 系に留める。
-      - dependency-name: com.squareup.okhttp3:*
-        versions: ['>=5.5']
     commit-message:
       prefix: update
 

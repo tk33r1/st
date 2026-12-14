@@ -8,7 +8,7 @@ module.exports = async ({ github, context, core }) => {
   const report = fs.existsSync(process.env.DEPENDENCY_REPORT)
     ? JSON.parse(fs.readFileSync(process.env.DEPENDENCY_REPORT, 'utf8'))
     : { findings: [], checked: [], errors: ['点検の結果のファイルがありません。Actions のログを確認してください。'] };
-  const title = '依存関係の更新・脆弱性の確認';
+  const title = '外部の部品の安全点検';
   // 指紋は指摘と検査エラーだけで作る（照合した件数などが変わっただけでは通知しない）。
   const digest = createHash('sha256').update(JSON.stringify({ findings: report.findings, errors: report.errors })).digest('hex');
   const fingerprint = `<!-- fingerprint:${digest} -->`;
@@ -22,13 +22,21 @@ module.exports = async ({ github, context, core }) => {
     }
     return;
   }
-  if (issue?.body?.includes(fingerprint)) {
-    core.info('指摘に変化なし。通知を省略しました。');
-    return;
-  }
   const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
   // GitHubのIssue本文の上限内に収め、全件はartifactに残す。
-  const body = `${marker}\n${fingerprint}\n${markdown(report).slice(0, 55000)}\n\n[実行の記録（全件の結果ファイルもここ）](${run})`;
+  const text = markdown(report).slice(0, 55000);
+  // 文面の指紋。指摘が同じでも文面（言い回し）を直したときは、通知せずに本文と題名だけ差し替える。
+  const wording = `<!-- text:${createHash('sha256').update(text).digest('hex')} -->`;
+  const body = `${marker}\n${fingerprint}\n${wording}\n${text}\n\n[実行の記録（全件の結果ファイルもここ）](${run})`;
+  if (issue?.body?.includes(fingerprint)) {
+    if (issue.body.includes(wording) && issue.title === title) {
+      core.info('指摘に変化なし。通知を省略しました。');
+    } else {
+      await github.rest.issues.update({ ...context.repo, issue_number: issue.number, title, body });
+      core.info('指摘に変化なし。文面だけ差し替えました（通知なし）。');
+    }
+    return;
+  }
   if (issue) {
     await github.rest.issues.update({ ...context.repo, issue_number: issue.number, title, body });
     await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `点検の結果が変わったので、本文を更新しました。\n\n[実行の記録](${run})\n${fingerprint}` });

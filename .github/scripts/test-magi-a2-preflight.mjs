@@ -41,7 +41,7 @@ test('複数質問3件未満と不正な選択肢を拒否する', () => {
   assert.throws(() => validateFixture(wrong), /question\/options/);
 });
 
-test('候補の6問を組み立ててもA1の本番・旧契約の問いは変わらない', () => {
+test('候補の6問を組み立ててもA1の本番の問いは変わらない', () => {
   const input = fixture.cases[0];
   const before = payloadFor(input, {baseline: true});
   const proposed = payloadFor(input);
@@ -51,7 +51,6 @@ test('候補の6問を組み立ててもA1の本番・旧契約の問いは変�
   assert.equal(before.questions.intent.criteria.research, undefined);
   assert.deepEqual(payloadFor(input, {baseline: true}), before);
   assert.equal(baselineConfig.min_confidence.malice, 0.55);
-  assert.deepEqual(baselineConfig.profiles.legacy.questions, ['language']);
   for (const name of ['language', 'malice', 'votable', 'site_pages']) assert.deepEqual(proposed.questions[name], before.questions[name]);
 });
 

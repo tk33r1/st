@@ -109,7 +109,10 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   `build.sh` がビルドした結果（`assets/index-*.js` を読む `index.html`）を同じ場所（`/game/reverse-recaptcha/`）に置く。
   `src/` から import していないファイルや `public/` の未参照ファイルは置かない。
 - 公開されるものを手元で確かめるには `bash build.sh` → `python3 -m http.server --directory _site`。
-- **テストスイートも存在しない**。検証は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
+- **共通のテストスイートは無いが、MAGI には試験がある**。MAGI（`workers/magi2`・トップページの MAGI・`magi-app/`）を変えたら、
+  手元で `node --test --test-force-exit .github/scripts/test-magi2.mjs` を流す。push すると MAGI Chat Gate（`magi-chat-validation.yml`）が
+  ブラウザと Android で検査し、Pages と magi2 の公開はその成功を待つ（後述「MAGI の公開前必須検査」）。
+  それ以外の区画は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
   下の script 抽出＋`node --check` で構文を確かめるのがこのリポジトリの習慣:
   ```bash
   # Worker の構文チェック
@@ -201,7 +204,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     `/models` APIから更新候補を検知する。スモークテストは毎週回し、候補が通ればレビュー用PRへ出し、
     失敗したらIssueで通知する。自動マージ・自動デプロイはしない。運用詳細は `.github/AI_MODELS.md`。
   - `dependency-watch.yml`（毎日09:17 JST＋手動）: Node.jsの公式更新・サポート期限、npmのlockfileと同梱ライブラリ（MAGIアプリに写したものも）・固定Python依存・Androidの直接の依存（build.gradle。GitHubの依存グラフは読まない）の既知の脆弱性を点検し、GitHubのDependabotの警告（Actionsなど照合の対象外の分。Secret `DEPENDABOT_ALERTS_TOKEN`）も読み、見張りの見張りの稼働も見て、変化があったときだけIssueを更新する。通信・解析エラーも通知し、検査失敗にする。`.github/dependabot.yml`はnpm・GitHub Actions・pip・Android Gradleの更新PRを毎週月曜に作り、脆弱性の修正PRは随時作る。範囲・GitHub設定・更新手順は`.github/DEPENDENCIES.md`。
-  - `dependency-automerge.yml`（MAGI Chat Gate・Dependency Update Check の完了時＋毎時＋手動）: Dependabot の PR のうち、`workers/`・`.github/scripts/` の開発用の npm 依存（lockfile で変わった項目がすべて `dev: true`）で、直接指定した依存が patch / minor（間接の依存は版の形を問わない）、lockfile で変わった版がすべて公開から7日以上たち、PR の検査（MAGI Chat Gate と `dependency-update-check.yml`）がすべて成功したものを、いまの main に合わせた候補（ブランチ `automerge/<番号>`）で同じ検査に通し、main が候補の親のままなら早送りで入れる（2026-11-05 本人承認、候補の検査は 2026-12-06 のレビューで追加）。1回に1件。対象外の PR は日本語の Issue「依存の更新: 確認が必要なもの」1件にまとめる（GitHub の英語のメールの代わり。本人は Watch を Issues だけにしている）。サイト・APK に入る依存とそれを作る道具（reverse-recaptcha・magi-app）、メジャー、Actions・Android・pip・同梱ライブラリは人が判断する。条件は `dependency-automerge.mjs` の冒頭。
+  - `dependency-automerge.yml`（MAGI Chat Gate・Dependency Update Check の完了時＋毎時＋手動）: Dependabot の PR のうち、`workers/`・`.github/scripts/` の開発用の npm 依存（lockfile で変わった項目がすべて `dev: true`）で、直接指定した依存が patch / minor（間接の依存は版の形を問わない）、lockfile で変わった版がすべて公開から7日以上たち、PR の検査（MAGI Chat Gate と `dependency-update-check.yml`）がすべて成功したものを、いまの main に合わせた候補（ブランチ `automerge/<番号>`）で同じ検査に通し、main が候補の親のままなら早送りで入れる（2026-11-05 本人承認、候補の検査は 2026-12-06 のレビューで追加）。1回に1件。対象外の PR は日本語の Issue「外部の部品の更新: 確認が必要なもの」1件にまとめる（GitHub の英語のメールの代わり。本人は Watch を Issues だけにしている）。サイト・APK に入る依存とそれを作る道具（reverse-recaptcha・magi-app）、メジャー、Actions・Android・pip・同梱ライブラリは人が判断する。条件は `dependency-automerge.mjs` の冒頭。
   - `automation-watch.yml`（毎日 08:50 JST＋手動）: 見張りの見張り。cron を持つ workflow をすべて自動で拾い、最新の定期実行の結果（✓ 正常・✗ 失敗・⚠ 予定の2倍＋3時間（最低12時間）を過ぎても動かない・無効。失敗の後に main での手動実行が成功していれば ✓）を固定の Issue「自動チェックの状態」に一覧で書く。失敗・停止の組が変わったときだけコメントで知らせる。**定期実行の workflow を足したら、`automation-watch.mjs` の `DESCRIPTIONS` に日本語の説明を足す**（無いと試験で止まる）。
   - `dependency-update-check.yml`（npm の依存を変える PR）: reverse-recaptcha のビルド、全 Worker の `wrangler deploy --dry-run`、magi-app・`.github/scripts` の `npm ci` を流す。
   - **bot のコミットの決まり**:
@@ -338,9 +341,9 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     会社ごとの推論の切り方やトークン上限の名前の違いは `src/index.js` の `requestBody` に閉じている。
     1人格が失敗しても（障害・安全フィルター・キー未設定・時間切れ）その人格を `[NO RESPONSE]` にして
     残りで討議と統合を続け、全員が失敗したときだけエラーにする。
-  - **討議の回数**: `fact_mode:true`の新画面はresearch・siteを討議なしで答え、musicは曲案内として最大5回。印のない新契約のsite・musicは第2回で統合する。consultと旧契約は、第2回の後から統合人格が判定し（`DEBATE`、両テーマHaiku・medium。失敗時だけLuna・mediumへ1回、同じ20秒以内）、答えを変えうる論点が残っていれば
+  - **討議の回数**: `fact_mode:true`の新画面はresearch・siteを討議なしで答え、musicは曲案内として最大5回。fact_modeの印のないsite・musicは第2回で統合する。consultは、第2回の後から統合人格が判定し（`DEBATE`、両テーマHaiku・medium。失敗時だけLuna・mediumへ1回、同じ20秒以内）、答えを変えうる論点が残っていれば
     答えられる人格にだけ聞き返して最大5回まで回す。基準は「一致したか」ではない（価値観の違いは統合で本人が決める）。
-    第3回以降は、リクエストに `adaptive_debate: true` を付けた画面だけ（配布済みの古いアプリは2回のまま）。
+    `adaptive_debate` の印は読まない（4.1 以降の画面はすべて付ける）。`classification_state` を付けない 4.0 以前の APK は、Worker が 409 の更新案内で断る。
     MAGI を使う画面を足すときは、`ask` イベントと履歴の `followups` に対応してから付ける（詳細は magi2 の README.md）。
   - **A5の404会話（5.2、2026-10-16公開）**: `site_debate=1&site_chat=1`でJSONの会話を継続する。Jevは初回の言語・悪意、継続の悪意だけを判定し、種別はsite固定。直近3往復だけを送信し、履歴・言語・終了状態はページ内のメモリに持つ。履歴付き③は64KiB、②と旧③は4KiB。旧入口のmode付き本文と新入口5scopeの②は会話処理より先に分ける。公開確認と品質の限界は`workers/magi2/archive/A5公開評価.md`。
   - **A3の確認質問**: `clarify:true`の通常チャットは判定と質問を同じJSONで生成し、必要時に1〜3問を`clarify`→`done`で送る。MAGI・DJ・404・印のない画面は利用者へ確認しない。直前のassistantが`clarify`なら再確認せず、回答の分類時だけ元の相談・質問と選択肢・直前のintent/freshをJevへ渡す。通常のAI回答・討議・カード・状況説明はJevへ送らない。

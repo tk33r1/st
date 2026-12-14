@@ -69,13 +69,13 @@ npm run open:ios     # or: npm run open:android  → build & run from the IDE
 - **Android** requires Android Studio (any OS).
 - Capacitor **9.1.0** (2026-12-14), Node **24+**,
   Android Studio **2026.1.4+** with JDK **21**, Android SDK **37** (compile and target),
-  AGP **9.4.1**, Gradle **9.8.2**. Android **8.0 / API 26+** is required (Capacitor 9 dropped Android 7).
+  AGP **9.4.1**, Gradle **9.9.3**. Android **8.0 / API 26+** is required (Capacitor 9 dropped Android 7).
   Migration follows the official [6→7](https://capacitorjs.com/docs/updating/7-0),
   [7→8](https://capacitorjs.com/docs/updating/8-0) and [8→9](https://capacitorjs.com/docs/updating/9-0) guides in order.
   For 9: the Cordova layer is no longer bundled (no Cordova plugins are used), `insetsHandling` stays `css`
   (the app's CSS still reads `--safe-area-inset-*`), edge-to-edge was already enabled in `MainActivity`,
   and R8 stays off (`minifyEnabled false`) until release builds are checked with it.
-  The Gradle wrapper scripts were kept; the wrapper downloads 9.8.2 on first build.
+  The Gradle wrapper scripts were kept; the wrapper downloads the version in `gradle-wrapper.properties` on first build.
 - After changing `www/`, re-run `npm run sync`.
   Sync now targets Android only; no iOS project is generated or updated.
 - The native Android shell uses the built-in SystemBars insets and the official
@@ -328,8 +328,8 @@ queues incoming intents until the screen is ready. The native article reader
 uses OkHttp 5.4.0 with no cookie jar, manually checked redirects (at most three),
 an overall 8-second deadline and a 2MiB limit on the decoded HTTP body. This
 replaces the proposed CapacitorHttp call because its response API cannot enforce
-the size limit while reading. Public HTTP URLs are supported through Android's
-cleartext setting; chat still uses its fixed HTTPS endpoint. Native builds do
+the size limit while reading. Public HTTP URLs are supported through the app's network security config
+(`res/xml/network_security_config.xml`, since 7.4); chat still uses its fixed HTTPS endpoint. Native builds do
 not register the PWA service worker and remove old app-shell registrations.
 
 Speech uses `@capacitor-community/speech-recognition` 8.0.0 (its Java source is identical to 7.0.1, so the same patch applies). The deterministic
@@ -350,7 +350,7 @@ Deploy the Worker changes before distributing the APK. See
 [B1/B2 release verification](archive/B1B2公開評価20261020.md) for the 5.5 release record.
 
 B1 history storage, included in 5.5, uses pinned official plugins `@capacitor/filesystem`
-8.1.5 and `@capacitor/share` 8.0.3. Android history lives in `Directory.Data/magi/`:
+and `@capacitor/share` (9.0.0 and 9.0.2 since 7.4; the exact pins are in `package.json`). Android history lives in `Directory.Data/magi/`:
 an index, one JSON per conversation, current state, original images named by
 SHA-256, and migration metadata. Individual JSON files are written to temporary
 files and renamed; a pending journal recovers interrupted batches on startup.
