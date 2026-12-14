@@ -116,7 +116,11 @@ jobs:
           python-version: '3.13'
       - name: Build a separate app with the real native receiver
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;36.1.0'
+          # API 37 の SDK は版の付け方（android-37 / android-37.0 など）が変わりうるので、一覧から実際の名前を引く。
+          platform=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -uV | tail -1 || true)
+          if [ -z "$platform" ]; then echo '::error::Android SDK の一覧に API 37 の platform が無い'; exit 1; fi
+          echo "Android SDK: $platform"
+          sdkmanager "$platform" 'build-tools;36.1.0'
           npm --prefix magi-app ci --no-audit --no-fund
           npm --prefix .github/scripts ci --no-audit --no-fund
           (cd magi-app && npx cap sync android)

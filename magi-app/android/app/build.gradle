@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+// Gradle 10 では親のプロジェクトの変数を暗黙に引けなくなるので、使う版を明示する（Capacitor 9 の移行手順）。
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 // Load release signing config from keystore.properties (gitignored, never committed).
 // Falls back gracefully so debug builds work without it.
 def keystorePropsFile = rootProject.file('keystore.properties')
@@ -16,7 +24,6 @@ android {
     defaultConfig {
         applicationId "st.tk.magi"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 733
         versionName "7.3.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -28,7 +35,7 @@ android {
     }
     signingConfigs {
         release {
-            // minSdk 24でも従来の配布検査（v1/v2署名）を維持する。
+            // minSdk 26でも従来の配布検査（v1/v2署名）を維持する。
             enableV1Signing = true
             enableV2Signing = true
             if (keystorePropsFile.exists()) {
@@ -46,8 +53,9 @@ android {
         }
         release {
             buildConfigField 'boolean', 'MAGI_B3_PROBE', 'false'
+            // R8（縮小・難読化）は入れない。入れると release だけで壊れうるので、配布の検査を別に整えてから判断する。
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (keystorePropsFile.exists()) {
                 signingConfig signingConfigs.release
             }
@@ -56,12 +64,6 @@ android {
     buildFeatures { buildConfig = true }
     // 検査用の別IDは名前を「MAGI b3」にして、端末で本番のMAGIと取り違えないようにする。
     if (magiB3Probe) sourceSets.debug.res.srcDirs += 'src/b3probe/res'
-}
-
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
 }
 
 dependencies {
@@ -75,7 +77,6 @@ dependencies {
     testImplementation 'com.squareup.okhttp3:mockwebserver:5.4.0'
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
