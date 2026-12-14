@@ -2396,6 +2396,11 @@
     /* 次の質問の予測：空の入力欄に薄く重ね、右の › で入れる。文字は入力欄と同じ位置・大きさに揃える */
     #agent-input-wrap { position: relative; min-width: 0; display: flex }
     #agent-input-wrap #agent-input { width: 100%; min-width: 0 }
+    /* 1行に収まらなくなったら（fitAgentInput が is-expanded を付ける）、入力欄を上の段の横いっぱいに出し、
+       ＋は下の段の左、返答のモード・音声・送信は下の段の右に並べる。ボタンの間の狭い幅で折り返して縦長にならないようにする */
+    #agent-composer.is-expanded { flex-wrap: wrap }
+    #agent-composer.is-expanded #agent-input-wrap { order: -1; flex: 1 1 100%; padding: 0 0.4rem }
+    #agent-composer.is-expanded #agent-mode { margin-left: auto }
     /* 案内文は狭い画面でも折り返さず省略し、1行の高さを保つ */
     #agent-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
     #agent-input.has-suggest::placeholder { color: transparent }
@@ -9771,7 +9776,18 @@ function magiAcronymController(el) {
     let updateSendState = () => {};
     function fitAgentInput() {
       updateSendState();
+      // 1行に収まるかは、ボタンと同じ段に置いたときの幅で決める。今の形に依らない判定なので、形を変えた幅で行き来しない。
+      // 外して測り、付け直すまでは同じ処理の中なので、画面には出ない
+      const composer = document.getElementById('agent-composer');
+      composer.classList.remove('is-expanded');
       agentInput.style.height = 'auto';
+      const cs = getComputedStyle(agentInput);
+      const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+      const oneLine = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + line * 1.5;
+      if (agentInput.value && agentInput.scrollHeight > oneLine) {
+        composer.classList.add('is-expanded');
+        agentInput.style.height = 'auto';
+      }
       const border = agentInput.offsetHeight - agentInput.clientHeight; // box-sizing: border-box なので枠を足す
       const max = parseFloat(getComputedStyle(agentInput).maxHeight) || Infinity;
       const want = agentInput.scrollHeight + border;

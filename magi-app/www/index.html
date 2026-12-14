@@ -512,6 +512,11 @@
     /* 次の質問の予測：空の入力欄に薄く重ね、右の › で入れる。文字は入力欄と同じ位置・大きさに揃える */
     #agent-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
     #agent-input-wrap #agent-input { width: 100%; min-width: 0; }
+    /* 1行に収まらなくなったら（fitAgentInput が is-expanded を付ける）、入力欄を上の段の横いっぱいに出し、
+       ＋は下の段の左、返答のモード・音声・送信は下の段の右に並べる。ボタンの間の狭い幅で折り返して縦長にならないようにする */
+    #agent-composer.is-expanded { flex-wrap: wrap; }
+    #agent-composer.is-expanded #agent-input-wrap { order: -1; flex: 1 1 100%; padding: 0 0.4rem; }
+    #agent-composer.is-expanded #agent-mode { margin-left: auto; }
     /* 案内文は狭い画面でも折り返さず省略し、1行の高さを保つ */
     #agent-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #agent-input.has-suggest::placeholder { color: transparent; }
@@ -994,6 +999,6 @@
   <script src="native-location.js?v=20261025_2"></script>
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261214_1"></script>
+  <script src="app.js?v=20261215_1"></script>
 </body>
 </html>

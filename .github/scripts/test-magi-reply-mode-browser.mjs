@@ -1,5 +1,6 @@
 // 返答のモード（討議 / 高速）・回答を待つ間の考え直し・話題の絵文字の実画面。トップページ（1280px）とアプリ（390px・320px）で、
 // 固定のSSEとWorkerの模擬を使い、次を確かめる。AI・計測は呼ばない。
+// - 1行に収まらない質問は入力欄を上の段の横いっぱいに出し、ボタンの間の狭い幅で折り返さない
 // - 入力欄の「討議 ∨」でモードを選べ、選んだモードを端末に保存する。高速の送信は reply_mode:'fast' を送り、人格の枠を出さず、
 //   履歴に mode:'fast' を残す（開き直しても人格の枠を出さない）
 // - 回答を待つ間も入力欄に打て、文字があれば■が送信ボタンに替わる。押すと今の回答を止め、送信中の質問と追加の文を1つにまとめて送り直す
@@ -71,6 +72,25 @@ try {
       return { inside: m.left >= c.left && m.right <= c.right && m.bottom <= c.bottom + 1, beforeSend: m.right <= s.left + 1, overflow: document.documentElement.scrollWidth > innerWidth };
     });
     assert.deepEqual(box, { inside: true, beforeSend: true, overflow: false }, name);
+
+    // 1行に収まらない質問は、入力欄を上の段の横いっぱいに出し、ボタンは下の段に並べる。＋と「討議 ∨」の間の狭い幅で折り返して
+    // 縦長にならない（7.4のAndroidで報告、2026-12-15）。短い質問はボタンと同じ段のまま、消すと元の1行に戻る
+    const composerShape = async () => page.evaluate(() => {
+      const c = document.getElementById('agent-composer'), r = c.getBoundingClientRect(), i = document.getElementById('agent-input').getBoundingClientRect(), m = document.getElementById('agent-mode').getBoundingClientRect(), s = document.getElementById('agent-send').getBoundingClientRect();
+      return { expanded: c.classList.contains('is-expanded'), wide: i.width >= r.width * 0.85, above: i.bottom <= m.top + 1, sendRight: s.right >= r.right - 12, height: Math.round(i.height), overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    const input = page.locator('#agent-input');
+    await input.fill('短い質問');
+    const short = await composerShape();
+    assert.equal(short.expanded, false, name + ' short ' + JSON.stringify(short));
+    await input.fill('1990年代のBurberrysのコットンギャバジンのトレンチコートの見分け方と、当時の値段や今の相場、手入れの仕方を詳しく教えてほしい');
+    const long = await composerShape();
+    assert.deepEqual({ expanded: long.expanded, wide: long.wide, above: long.above, sendRight: long.sendRight, overflow: long.overflow },
+      { expanded: true, wide: true, above: true, sendRight: true, overflow: false }, name + ' long ' + JSON.stringify(long));
+    if (shots) await page.locator('#agent-composer').screenshot({ path: resolve(captures, name + '-composer-long.png') });
+    await input.fill('');
+    const cleared = await composerShape();
+    assert.deepEqual({ expanded: cleared.expanded, height: cleared.height }, { expanded: false, height: short.height }, name + ' cleared');
 
     // 討議：人格の枠を出し、reply_mode は送らない。絵文字は一覧の外（🎃）でも付く
     await page.locator('#agent-input').fill('ハロウィンの仮装を相談したい');

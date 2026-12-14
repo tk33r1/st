@@ -1389,7 +1389,18 @@ function updateSendState() {
 }
 function fitAgentInput() {
   updateSendState();
+  // 1行に収まるかは、ボタンと同じ段に置いたときの幅で決める。今の形に依らない判定なので、形を変えた幅で行き来しない。
+  // 外して測り、付け直すまでは同じ処理の中なので、画面には出ない
+  var composer = document.getElementById('agent-composer');
+  composer.classList.remove('is-expanded');
   agentInput.style.height = 'auto';
+  var cs = getComputedStyle(agentInput);
+  var line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+  var oneLine = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + line * 1.5;
+  if (agentInput.value && agentInput.scrollHeight > oneLine) {
+    composer.classList.add('is-expanded');
+    agentInput.style.height = 'auto';
+  }
   var border = agentInput.offsetHeight - agentInput.clientHeight; // box-sizing: border-box なので枠を足す
   var max = parseFloat(getComputedStyle(agentInput).maxHeight) || Infinity;
   var want = agentInput.scrollHeight + border;
