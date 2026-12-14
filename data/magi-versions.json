@@ -2,7 +2,7 @@
   "versions": [
     {
       "version": "7.4",
-      "date": "2026-12-14",
+      "date": "2026-12-15",
       "changes": {
         "ja": [
           "Android版の土台（Capacitor 9）を更新しました。Android 8.0以降で利用できます（Android 7のサポートを終了しました）。",
