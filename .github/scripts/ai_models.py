@@ -899,7 +899,10 @@ def update_registry(summary_path=None):
             current = model_id(provider, channel, registry)
             live = by_id.get(current)
             if not live:
-                problems.append(('missing', label, f'{label}: 現在のモデル {current} が一覧にありません'))
+                # 料金表を一覧にしている会社は、表が古い・形が違うことがあるので、見えた ID を残して原因を追えるようにする
+                seen = sorted(m for m in by_id if pattern and pattern.fullmatch(m)) if pconf.get('models_doc_url') else None
+                where = f'（料金表で見えた同じ系列: {", ".join(seen) or "なし"}）' if seen is not None else ''
+                problems.append(('missing', label, f'{label}: 現在のモデル {current} が一覧にありません{where}'))
             elif live.get('shutdown_date') or live.get('retires_at'):
                 retirement = live.get('shutdown_date') or live['retires_at']
                 problems.append(('retire', label, f'{label}: {current} の停止予定日は {retirement}'))
