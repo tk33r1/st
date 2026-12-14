@@ -54,8 +54,8 @@ function corsHeaders(origin) {
 // stage は auth / bad_request / rate_limit / persona_call / synthesizer_call / upstream / internal
 // 作った段階とコードは、新契約のログに出してよい語として覚える（privateLog）。どちらもコードが決めた値で、本文を含まない
 const STAGE_LOG_WORDS = new Set();
-// 4.0 以前の配布済み APK へ返す案内。旧アプリは error.message をそのまま表示する
-const APP_UPDATE_REQUIRED = 'このアプリは古いため使えなくなりました。https://tk.st/magi-app/android/ から最新版を入れてください。';
+// 4.0 以前の配布済み APK へ返す案内。旧アプリは error.message をそのまま表示する（画面の言語を送らないので日英を並べる）
+const APP_UPDATE_REQUIRED = 'このアプリは古いため使えなくなりました。https://tk.st/magi-app/android/ から最新版を入れてください。 / This app is too old. Please install the latest version from https://tk.st/magi-app/android/';
 function stageError(stage, code, message, extra = {}) {
   STAGE_LOG_WORDS.add(stage).add(code);
   const e = new Error(message);
