@@ -27,6 +27,19 @@ const APP_ORIGIN_RE = /^(https?|capacitor|ionic):\/\/localhost(:\d+)?$/;
 const isAllowedOrigin = (o) => ALLOWED_ORIGINS.includes(o) || APP_ORIGIN_RE.test(o);
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const requestIP = request => request.headers.get('CF-Connecting-IP') || 'unknown';
+// 回数の制限に使う鍵。IPv6 は1回線に /64 がまるごと割り当てられ、その中のアドレスを替えるだけで別人として数えられるので、
+// 先頭64ビット（/64）でまとめる。IPv4（IPv6 に埋めた ::ffff:a.b.c.d も）はそのまま。保存する IP（会話・リアクション）は変えない
+function quotaKey(request) {
+  const ip = requestIP(request);
+  if (!ip.includes(':')) return ip;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (mapped) return mapped[1];
+  const [head, tail = null] = ip.toLowerCase().split('::');
+  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const groups = tail === null ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  if (groups.length < 4 || groups.slice(0, 4).some(g => !/^[0-9a-f]{1,4}$/.test(g))) return ip;
+  return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
 
 function corsHeaders(origin) {
   const allow = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0];
@@ -127,7 +140,7 @@ async function handleBugReport(request, env, { requestId, cors, log = () => {} }
     const day = utcDay();
     // 匿名の入口なので、IPごと5通・全体20通/日に制限する。Origin は名乗れるので、全体の上限は Resend の無料枠（100通/日）より
     // 十分に低くし、同じキーで送る残高切れ・上限の通知（sendAlert）の枠を報告で使い切らせない
-    if (await countUp(env.DB, `bug-report:${requestIP(request)}`, day, 5) == null
+    if (await countUp(env.DB, `bug-report:${quotaKey(request)}`, day, 5) == null
       || await countUp(env.DB, 'bug-report:global', day, 20) == null) {
       return httpError(429, { stage: 'rate_limit', code: 'report_limit', message: '送信の上限に達しました。時間を置いてお試しください', retryable: true }, requestId, cors);
     }
@@ -730,7 +743,7 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
       const [pages, cards] = await Promise.all([getSitePages(ctx, body.locale, signal), getPersonaCards(ctx, () => {})]);
       if (signal.aborted) throw searchFailure('cancelled');
       const day = utcDay();
-      const ip = requestIP(request);
+      const ip = quotaKey(request);
       // 続きの質問は通常チャットの回数、初回は AI 検索の回数で数える
       const quota = history.length > 0
         ? { ipKey: ip, globalKey: 'global', ipLimit: DEFAULTS.daily_limit, globalLimit: DEFAULTS.global_daily_limit,
@@ -855,7 +868,7 @@ async function handleSiteRank(request, env, ctx, { requestId, cors, log }, body,
       // 新契約は版の照合の時点で数えてある
       if (daily && !contract) { info.total = filterRankItems(snapshot, scope, filters).length; info.generation = snapshot.generation; }
       // 回数は IP → 全体の順。IP で断った要求は全体を進めない。キャッシュから返すときも数える（キャッシュで上限を避けられない）
-      const day = utcDay(), ip = requestIP(request);
+      const day = utcDay(), ip = quotaKey(request);
       if (await countUp(env.DB, 'rank:' + ip, day, SITE_RANK.daily_limit) == null) return fail('rate_limited', 429);
       stopped();
       if (await countUp(env.DB, 'rank:global', day, SITE_RANK.global_daily_limit) == null) {
@@ -903,7 +916,7 @@ async function handleSearchClick(request, env, { requestId, cors, log }) {
     || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(query)) return fail(400, 'invalid_click');
   const day = utcDay(), ip = requestIP(request);
   try {
-    if (await countUp(env.DB, `click:${ip}`, day, SEARCH_CLICK.ip_daily_limit) == null
+    if (await countUp(env.DB, `click:${quotaKey(request)}`, day, SEARCH_CLICK.ip_daily_limit) == null
       || await countUp(env.DB, 'click:global', day, SEARCH_CLICK.global_daily_limit) == null) return fail(429, 'click_limit_exceeded');
     // 同じ人の重複は集計で除く。IP は secret を混ぜたハッシュの先頭だけを残す（日をまたいでも1人と数え、IP へは戻せない）。
     const visitor = (await sha256(`${env.SEARCH_CLICK_SALT}:${ip}`)).slice(0, 16);
@@ -1676,7 +1689,7 @@ async function handleReaction(request, env, { requestId, cors, log }) {
   const now = new Date().toISOString();
   // 形の誤りは回数を使わずに返す。回数は登録と取り消しで別の枠（consumeReactionLimit）
   const limited = async () => {
-    try { await consumeReactionLimit(env.DB, op, ip, now); return null; }
+    try { await consumeReactionLimit(env.DB, op, quotaKey(request), now); return null; }
     catch (err) { return httpError(err.envelope?.http_status || 500, toEnvelope(err, requestId), requestId, cors); }
   };
 
@@ -2215,7 +2228,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
   const { messages, plainMessages, fullMessages, discussMessages, searchText, context, shared, theme, wantSuggest, wantSitePages, adaptive, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page, newContract, factMode, clarify, magiPanel, entry, replyLanguage, seed, uiLanguage } = input;
   let langNote = input.langNote;
   // 送り手の IP と今回の発言（添付を外した形）。回数・回答・保存・タイトル・絵文字で同じものを使う
-  const ip = requestIP(request), lastPlain = plainMessages.at(-1);
+  // 回数は quota（IPv6 は /64）で数え、会話の保存には元の IP を使う
+  const ip = requestIP(request), quota = quotaKey(request), lastPlain = plainMessages.at(-1);
   const qa = await qaGuard(env, () => {
     const last = fullMessages.at(-1).content;
     return { kind: 'chat', text: contentText(last), images: contentImages(last).map(p => p.image_url.url), historyMessages: plainMessages.length - 1 };
@@ -2251,7 +2265,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       log('client', 'stopped');
       return refuse(httpError(499, { stage: 'bad_request', code: 'cancelled', message: '要求が取り消されました', retryable: true }, requestId, cors));
     }
-    const limited = await chatQuotaError(env, ctx, ip, { requestId, cors, log });
+    const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log });
     if (limited) return refuse(limited);
   } else {
     log('rate_limit', 'skipped (no DB binding)');
@@ -2358,7 +2372,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         const common = { upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page,
           personalization: input.personalization, rich: richReply, reaction, signal: stop.signal, send, log };
         const answer = factAnswer
-          ? await runFactAnswer({ ...common, research, replyLanguage: classification.reply_language, uiLanguage, ip, place,
+          ? await runFactAnswer({ ...common, research, replyLanguage: classification.reply_language, uiLanguage, ip: quota, place,
               onWeb: () => { webAnswered = true; } })
           : fast
           ? await runDirectAnswer({ ...common, music })
@@ -2545,7 +2559,7 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
   // 回数は Fish Audio へ実際に送る区切りだけを数える（チャットの回数とは別。設計§5.5）
   if (env.DB) {
     try {
-      const ip = requestIP(request), day = utcDay();
+      const ip = quotaKey(request), day = utcDay();
       if (await countUp(env.DB, 'speech:' + ip, day, SPEECH.ip_daily_limit) == null) {
         log('speech', 'ip_limit', day);
         return fail(429, 'rate_limit', 'speech_limit_exceeded', '本日の読み上げの上限に達しました');
@@ -2711,7 +2725,7 @@ async function handleUsage(request, env, ctx, { requestId, cors, log, authorized
   try {
     const day = utcDay(), limit = DEFAULTS.daily_limit;
     const read = key => env.DB.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
-    const [row, total] = await Promise.all([read(requestIP(request)), read('global')]);
+    const [row, total] = await Promise.all([read(quotaKey(request)), read('global')]);
     const resets = new Date(day + 'T00:00:00Z'); resets.setUTCDate(resets.getUTCDate() + 1);
     return jsonResponse({ used: Math.min(row ? row.count : 0, limit), limit, day, resets_at: resets.toISOString(),
       global_full: !!total && total.count >= DEFAULTS.global_daily_limit }, noStore);
