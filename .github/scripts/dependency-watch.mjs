@@ -49,11 +49,11 @@ export function nodeFindings(current, releases, schedule, today = new Date().toI
   const newer = available.filter(r => compare(r.version, current) > 0);
   if (newer.length) {
     const security = newer.some(r => r.security === true);
-    findings.push(`${security ? 'セキュリティ更新' : '更新あり'}: Node.js ${current} → ${available[0].version.slice(1)}（同じメジャー版）。[公式リリース](https://nodejs.org/en/blog/release/${available[0].version})`);
+    findings.push(`Node.js（サイトやアプリを作る道具の土台）に${security ? 'セキュリティ修正を含む' : ''}新しい版が出ています: ${current} → ${available[0].version.slice(1)}（同じ系列の小さな更新）。[公式の案内](https://nodejs.org/en/blog/release/${available[0].version})`);
   }
   const days = Math.ceil((Date.parse(line.end) - Date.parse(today)) / 86400000);
   if (!Number.isFinite(days)) throw new Error('Node.js のサポート期限が不正です');
-  if (days <= 90) findings.push(`Node.js ${major} のサポート${days <= 0 ? 'は終了済み' : '終了まで90日以内'}（${line.end}）。[移行先を確認](https://nodejs.org/en/about/previous-releases)`);
+  if (days <= 90) findings.push(`Node.js ${major} の公式サポートが${days <= 0 ? '終了しました' : '90日以内に終わります'}（${line.end}）。新しい系列への移行が必要です。[移行先を確認](https://nodejs.org/en/about/previous-releases)`);
   return findings;
 }
 
@@ -166,7 +166,7 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
       if (ids.size) {
         const pkg = batch[i];
         const links = [...ids].sort().map(id => `[${id}](https://osv.dev/vulnerability/${id})`).join(', ');
-        findings.push(`${pkg.ecosystem}: ${pkg.name}@${pkg.version} — ${links}（${pkg.sources.join(', ')}）`);
+        findings.push(`セキュリティ上の問題が報告された部品: ${pkg.name} ${pkg.version}（${pkg.ecosystem}。使っている場所: ${pkg.sources.join('、')}）— ${links}`);
       }
     }
   }
@@ -177,12 +177,14 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
 // 修正版が無い・Dependabot が上げられないと PR にならず気づけないので、警告の一覧から拾う。
 // OSV で照合しているファイル（npm 4か所と固定 Python 依存）の警告は重ねて書かない。ほかの場所に依存のファイルが増えたら、警告から拾う。
 export const OSV_MANIFESTS = new Set([...NPM_DIRS.flatMap(d => [`${d}/package.json`, `${d}/package-lock.json`]), ...PYTHON_REQUIREMENTS]);
+const SEVERITY = { critical: '緊急', high: '高', medium: '中', moderate: '中', low: '低' };
 export function alertFindings(alerts) {
   return alerts.filter(a => a.state === 'open' && !OSV_MANIFESTS.has(a.dependency?.manifest_path)).map(a => {
     const pkg = a.dependency.package;
     const fixed = a.security_vulnerability?.first_patched_version?.identifier;
-    const kind = a.dependency.relationship === 'transitive' ? '間接依存' : a.dependency.relationship === 'direct' ? '直接依存' : '依存';
-    return `Dependabot の警告 #${a.number}: ${pkg.ecosystem} の ${pkg.name}（${a.dependency.manifest_path}、${kind}）— 重大度 ${a.security_advisory?.severity ?? '不明'}、${fixed ? `修正版 ${fixed}` : '修正版なし'} — [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
+    const kind = a.dependency.relationship === 'transitive' ? '間接的に使う部品' : a.dependency.relationship === 'direct' ? '直接使う部品' : '部品';
+    const severity = a.security_advisory?.severity;
+    return `GitHub のセキュリティ警告 #${a.number}: ${pkg.name}（${pkg.ecosystem}。${a.dependency.manifest_path}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
   }).sort();
 }
 
@@ -232,7 +234,7 @@ export async function watcherFindings({ token = process.env.GH_TOKEN, repo = pro
   const row = judge({ file, name: wf.name, cronList, state: wf.state, runs, manual, createdAt: wf.created_at, now, outside: true });
   if (!row.problem) return [];
   const url = row.done?.html_url ?? row.latest?.html_url;
-  return [`見張りの見張り（${file}）: ${row.problem.text}${url ? `（[実行の記録](${url})）` : ''}`];
+  return [`自動チェックの見張り役（${file}）に問題があります: ${row.problem.text}${url ? `（[実行の記録](${url})）` : ''}`];
 }
 
 export async function scan({ root = ROOT, request = requestJSON, alerts = fetchAlerts, watcher = watcherFindings } = {}) {
@@ -245,7 +247,7 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
       for (const file of ['package.json', 'package-lock.json']) {
         const pkg = readJSON(path.join(root, dir, file));
         const engines = file === 'package.json' ? pkg.engines : pkg.packages?.['']?.engines;
-        if (engines?.node !== `>=${current}`) report.findings.push(`${dir}/${file}: engines.node を .node-version（>=${current}）とそろえてください。`);
+        if (engines?.node !== `>=${current}`) report.findings.push(`設定のずれ: ${dir}/${file} の Node.js の版の指定（engines.node）が .node-version（>=${current}）と合っていません。`);
       }
     }
     report.checked.push('Node.js: 公式リリース・サポート期限・engines の整合性');
@@ -270,16 +272,32 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
   return report;
 }
 
+// Issue はメールで本人に届くので、技術に詳しくない人にも分かる言葉で書く。指摘は種類ごとに見出しを分ける。
+const SECTIONS = [
+  ['セキュリティ上の問題が報告された部品', x => /^セキュリティ上の問題|^GitHub のセキュリティ警告/.test(x)],
+  ['Node.js（サイトやアプリを作る道具の土台）の更新・サポート期限', x => /^Node\.js/.test(x)],
+  ['自動チェックの停止', x => /^自動チェックの見張り役/.test(x)],
+  ['そのほか', () => true],
+];
+
 export function markdown(report) {
+  const { findings, errors } = report;
+  const groups = SECTIONS.map(([title, test]) => [title, []]);
+  for (const x of findings) groups[SECTIONS.findIndex(([, test]) => test(x))][1].push(x);
+  const summary = findings.length
+    ? `今回、対応が必要なものが ${findings.length} 件見つかりました${errors.length ? `。また、点検の一部（${errors.length} 件）が途中で失敗しました` : ''}。`
+    : errors.length ? `今回、対応が必要なものは見つかりませんでした。ただし、点検の一部（${errors.length} 件）が途中で失敗したため、問題が無いとは言い切れません。` : '今回、対応が必要なものは見つかりませんでした。';
   return [
-    '## 依存関係の定期点検', '',
-    ...report.checked.map(x => `- 確認完了: ${x}`), '',
-    '### 対応候補', '',
-    ...(report.findings.length ? report.findings.map(x => `- ${x}`) : ['今回完了した照合では対応候補なし。']), '',
-    '### 検査エラー', '',
-    ...(report.errors.length ? report.errors.map(x => `- ${x}`) : ['なし。']), '',
-    '**すること**: Claude に「依存の Issue を直して」と伝える。Claude が各項目を調べて直す（修正版が無いものは影響を調べて結果をここに残す。APK の配布だけはあなたに確認する）。',
-    '監視範囲と更新手順: `.github/DEPENDENCIES.md`。',
+    '## 外部の部品（依存関係）の定期点検', '',
+    'サイトやアプリが使っている外部の部品（ライブラリ）と、それを動かす土台（Node.js）に、セキュリティ上の問題や古くなったものが無いかを毎日点検しています。',
+    summary, '',
+    '**お願いしたいこと**: Claude に「依存の Issue を直して」と伝えてください。Claude が1件ずつ調べて直します。修正版がまだ無いものは、影響があるかを調べてここに書き残します。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。', '',
+    ...groups.filter(([, list]) => list.length).flatMap(([title, list]) => [`### ${title}`, '', ...list.map(x => `- ${x}`), '']),
+    ...(errors.length ? ['### 点検できなかったもの', '', '次の点検は途中で失敗しました（点検の仕組みや通信の不具合）。この部分は確かめられていません。', '', ...errors.map(x => `- ${x}`), ''] : []),
+    '<details><summary>今回点検した範囲</summary>', '',
+    ...(report.checked.length ? report.checked.map(x => `- ${x}`) : ['- 完了した点検はありません。']), '',
+    '</details>', '',
+    '点検の範囲と更新の手順は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、この Issue は自動で閉じます。',
   ].join('\n');
 }
 

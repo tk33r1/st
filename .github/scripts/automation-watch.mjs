@@ -17,16 +17,16 @@ const SLACK_HOURS = 3;
 const MIN_LIMIT_HOURS = 12;
 
 export const DESCRIPTIONS = {
-  'dependency-watch.yml': '依存の脆弱性・Node.js の点検',
-  'dependency-automerge.yml': '開発用の依存の自動マージ',
-  'ai-model-watch.yml': 'AI モデルの更新・動作の確認',
+  'dependency-watch.yml': '外部の部品のセキュリティ・Node.js の点検',
+  'dependency-automerge.yml': '開発用の部品の更新の自動取り込み',
+  'ai-model-watch.yml': 'AI モデルの新しい版と動作の確認',
   'retail-tech-daily.yml': '日刊リテールテック',
   'nitori-daily.yml': '日刊ニトリ',
   'nitori-tiktok-fetch.yml': 'TikTok の人気動画の取得（日刊ニトリ用）',
-  'search-boost.yml': '検索の候補クリックの集計',
-  'magi-x-posts.yml': 'X の投稿の取り込み（MAGI の人格カード）',
+  'search-boost.yml': 'サイト内検索でよく選ばれるページの集計',
+  'magi-x-posts.yml': 'X の投稿の取り込み（MAGI の性格づけの材料）',
   'oil-price.yml': 'ガソリン価格の更新',
-  [SELF]: 'この一覧の更新（見張りの見張り）',
+  [SELF]: 'この一覧の更新（自動チェックの見張り役）',
 };
 
 // workflow の YAML から cron の式を拾う（on.schedule の `- cron: '...'`）。
@@ -73,12 +73,12 @@ export function judge({ file, name, cronList, state, runs, manual = [], createdA
   const done = runs.find(r => r.status === 'completed') ?? null;
   const row = { file, name, what: DESCRIPTIONS[file] ?? name, schedule: cronList.map(scheduleLabel).join('・'), latest, done, problem: null };
   if (state !== 'active') {
-    row.problem = { kind: 'disabled', text: `GitHub で無効になっている（${state}）`, todo: 'Actions の画面でこの workflow を開き「Enable workflow」を押す。' };
+    row.problem = { kind: 'disabled', text: `GitHub 側で無効にされている（${state}）`, todo: 'Actions の画面でこの workflow を開き「Enable workflow」を押す。' };
   } else if ((!latest && !young) || (latest && Number.isFinite(hours) && now - Date.parse(latest.created_at) > limit)) {
-    row.problem = { kind: 'stale', text: latest ? `予定どおり動いていない（最後は ${jst(latest.created_at)}）` : 'まだ一度も定期実行されていない', todo: 'Actions の画面で無効になっていないか、cron の書き方が正しいかを確かめる。' };
+    row.problem = { kind: 'stale', text: latest ? `予定どおり動いていない（最後に動いたのは ${jst(latest.created_at)}）` : 'まだ一度も予定どおりに動いていない', todo: 'Actions の画面で無効になっていないか、cron の書き方が正しいかを確かめる。' };
   } else if (done && !['success', 'skipped', 'neutral'].includes(done.conclusion)
     && !manual.some(r => r.status === 'completed' && r.conclusion === 'success' && Date.parse(r.created_at) > Date.parse(done.created_at))) {
-    row.problem = { kind: 'failed', text: `最新の実行が${done.conclusion === 'cancelled' ? '取り消された' : '失敗した'}（${jst(done.created_at)}）`, todo: 'ログを開いて原因を見て直す。' };
+    row.problem = { kind: 'failed', text: `最新の実行が${done.conclusion === 'cancelled' ? '途中で取り消された' : '失敗した'}（${jst(done.created_at)}）`, todo: 'ログを開いて原因を見て直す。' };
   }
   if (file === SELF && !outside) row.problem = null; // 自分が止まったことは自分では書けない（dependency-watch が見る）
   return row;
@@ -95,25 +95,25 @@ export function issueBody(rows, now = Date.now()) {
     MARKER,
     `<!-- problems:${digest} -->`,
     `<!-- keys:${JSON.stringify(problems.map(problemKey).sort())} -->`,
-    `定期実行している自動チェックの一覧です。毎日 08:50 ごろに書き換えます（最終更新: ${jst(new Date(now).toISOString())}）。`,
-    '失敗・停止が増えたり減ったりしたときだけ、コメントで知らせます。',
+    `サイトの裏側で決まった時刻に動いている自動作業（日刊の発行、価格の更新、部品の点検など）が、予定どおり動いているかの一覧です。毎日 08:50 ごろに更新します（最終更新: ${jst(new Date(now).toISOString())}）。`,
+    '止まったり失敗したりしたものが出たとき、またはそれが直ったときだけ、コメントでお知らせします。',
     '',
-    problems.length ? `## 対応が要るもの（${problems.length}件）` : '## 対応が要るもの: なし',
+    problems.length ? `## 対応が必要なもの（${problems.length}件）` : '## 対応が必要なもの: ありません（すべて予定どおり動いています）',
     '',
-    ...(problems.length ? ['**すること**: Claude に「自動チェックの Issue を直して」と伝える。', ''] : []),
+    ...(problems.length ? ['**お願いしたいこと**: Claude に「自動チェックの Issue を直して」と伝えてください。Claude が原因を調べて直します。', ''] : []),
     ...problems.flatMap(r => {
       const url = r.done?.html_url ?? r.latest?.html_url;
-      return [`- ${icon(r)} **${r.what}**: ${r.problem.text}（${url ? `${link('実行の記録', url)}。` : ''}直し方の目安: ${r.problem.todo}）`];
+      return [`- ${icon(r)} **${r.what}**: ${r.problem.text}（${url ? `${link('実行の記録', url)}。` : ''}作業の目安: ${r.problem.todo}）`];
     }),
     ...(problems.length ? [''] : []),
-    '## すべての自動チェック',
+    '## すべての自動作業',
     '',
-    '| 状態 | 内容 | 頻度（日本時間） | 最新の定期実行 | workflow |',
+    '| 状態 | 内容 | 頻度（日本時間） | 最近の実行 | 設定ファイル |',
     '| --- | --- | --- | --- | --- |',
     ...rows.map(r => `| ${icon(r)} | ${r.what} | ${r.schedule} | ${r.latest ? link(`${jst(r.latest.created_at)}${r.latest.status === 'completed' ? '' : '（実行中）'}`, r.latest.html_url) : '—'} | \`${r.file}\` |`),
     '',
-    '✓ 正常 ／ ✗ 失敗 ／ ⚠ 止まっている・無効。失敗の後に main での手動実行が成功していれば ✓ にする。push や PR のたびに動く検査はこの一覧に入れていない（結果はその都度 PR・コミットに出る）。',
-    '仕組み: `.github/scripts/automation-watch.mjs`。この Issue は閉じずに固定しておく。',
+    '✓ 正常 ／ ✗ 失敗 ／ ⚠ 止まっている・無効にされている。失敗のあとに手動でやり直して成功していれば ✓ にしています。サイトを更新するたびに動く検査はこの一覧に入れていません（結果はその都度 GitHub に出ます）。',
+    '仕組み: `.github/scripts/automation-watch.mjs`。この Issue は閉じずに置いておきます。',
   ].join('\n');
 }
 
@@ -168,7 +168,7 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
     const added = now2.filter(r => !before.includes(problemKey(r))).map(r => `${icon(r)} ${r.what}: ${r.problem.text}`);
     const fixed = before.filter(k => !now2.some(r => problemKey(r) === k)).map(k => DESCRIPTIONS[k.split('|')[0]] ?? k.split('|')[0]);
     await api(token, repo, 'POST', `issues/${issue.number}/comments`, {
-      body: [added.length ? `新たに対応が要るもの:\n${added.map(a => `- ${a}`).join('\n')}` : '', fixed.length ? `直ったもの: ${fixed.join('、')}` : ''].filter(Boolean).join('\n\n') || '状態が変わりました。',
+      body: [added.length ? `新しく対応が必要になったもの:\n${added.map(a => `- ${a}`).join('\n')}` : '', fixed.length ? `直ったもの: ${fixed.join('、')}` : ''].filter(Boolean).join('\n\n') || '状態が変わりました。',
     });
   }
   return { rows, issue: issue.number };
