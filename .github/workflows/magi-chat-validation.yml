@@ -117,7 +117,10 @@ jobs:
       - name: Build a separate app with the real native receiver
         run: |
           # API 37 の SDK は版の付け方（android-37 / android-37.0 など）が変わりうるので、一覧から実際の名前を引く。
-          platform=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -uV | tail -1 || true)
+          # compileSdk 37 が使う基本の版（android-37 か android-37.0）を優先し、無いときだけ一覧の最新の小版を使う。
+          platforms=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -uV || true)
+          platform=$(printf '%s\n' "$platforms" | grep -xE 'platforms;android-37(\.0)?' | head -1 || true)
+          [ -n "$platform" ] || platform=$(printf '%s\n' "$platforms" | tail -1)
           if [ -z "$platform" ]; then echo '::error::Android SDK の一覧に API 37 の platform が無い'; exit 1; fi
           echo "Android SDK: $platform"
           sdkmanager "$platform" 'build-tools;36.1.0'
