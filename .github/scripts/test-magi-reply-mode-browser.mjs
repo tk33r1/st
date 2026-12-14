@@ -1,6 +1,6 @@
 // 返答のモード（討議 / 高速）・回答を待つ間の考え直し・話題の絵文字の実画面。トップページ（1280px）とアプリ（390px・320px）で、
 // 固定のSSEとWorkerの模擬を使い、次を確かめる。AI・計測は呼ばない。
-// - 1行に収まらない質問は入力欄を上の段の横いっぱいに出し、ボタンの間の狭い幅で折り返さない
+// - 入力欄はタップする前は1段（返答のモードは隠す）、タップすると2段で入力欄を横いっぱいに使う（長い質問も縦長にならない）
 // - 入力欄の「討議 ∨」でモードを選べ、選んだモードを端末に保存する。高速の送信は reply_mode:'fast' を送り、人格の枠を出さず、
 //   履歴に mode:'fast' を残す（開き直しても人格の枠を出さない）
 // - 回答を待つ間も入力欄に打て、文字があれば■が送信ボタンに替わる。押すと今の回答を止め、送信中の質問と追加の文を1つにまとめて送り直す
@@ -62,6 +62,29 @@ try {
     const mode = page.locator('#agent-mode'), menu = page.locator('#agent-mode-menu');
     const done = async label => until(async () => (await page.locator('.agent-reply.streaming').count()) === 0 && !(await page.locator('#agent-send').getAttribute('data-stop')), label);
 
+    // 入力欄の形（Claude のアプリと同じ）。タップする前は1段（＋・入力欄・音声・送信）で返答のモードは隠し、
+    // 入力欄をタップすると2段（上に入力欄を横いっぱい、下に＋・返答のモードと音声・送信）。長い質問も＋と「討議 ∨」の間の
+    // 狭い幅で折り返して縦長にならない（7.4のAndroidで報告、2026-12-15）。枠の外に焦点が移ると1段に戻る
+    const input = page.locator('#agent-input');
+    const composerShape = async () => page.evaluate(() => {
+      const c = document.getElementById('agent-composer'), r = c.getBoundingClientRect(), i = document.getElementById('agent-input').getBoundingClientRect(), mEl = document.getElementById('agent-mode'), m = mEl.getBoundingClientRect(), s = document.getElementById('agent-send').getBoundingClientRect(), a = document.getElementById('agent-attach').getBoundingClientRect();
+      return { expanded: c.classList.contains('is-expanded'), modeHidden: getComputedStyle(mEl).display === 'none', sameRow: i.top < s.bottom && i.bottom > s.top && i.left >= a.right - 1 && i.right <= s.left + 1,
+        wide: i.width >= r.width * 0.85, above: i.bottom <= m.top + 1 && i.bottom <= s.top + 1, modeLeft: m.right <= r.left + r.width / 2, sendRight: s.right >= r.right - 12,
+        height: Math.round(i.height), overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    await input.waitFor();
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await until(async () => !(await composerShape()).expanded, name + ' collapsed');
+    const flat = await composerShape();
+    assert.deepEqual({ modeHidden: flat.modeHidden, sameRow: flat.sameRow, overflow: flat.overflow }, { modeHidden: true, sameRow: true, overflow: false }, name + ' flat ' + JSON.stringify(flat));
+    if (shots) await page.locator('#agent-composer').screenshot({ path: resolve(captures, name + '-composer-flat.png') });
+    await input.focus();
+    await until(async () => (await composerShape()).expanded, name + ' expanded');
+    const tapped = await composerShape();
+    assert.deepEqual({ modeHidden: tapped.modeHidden, wide: tapped.wide, above: tapped.above, modeLeft: tapped.modeLeft, sendRight: tapped.sendRight, overflow: tapped.overflow },
+      { modeHidden: false, wide: true, above: true, modeLeft: true, sendRight: true, overflow: false }, name + ' tapped ' + JSON.stringify(tapped));
+    if (shots) await page.locator('#agent-composer').screenshot({ path: resolve(captures, name + '-composer-tapped.png') });
+
     // 既定は「討議」。入力欄の中に収まり、ページを横に溢れさせない（文言は画面の言語に従う）
     await mode.waitFor();
     const ja = (await page.evaluate(() => document.documentElement.lang)) === 'ja';
@@ -73,24 +96,15 @@ try {
     });
     assert.deepEqual(box, { inside: true, beforeSend: true, overflow: false }, name);
 
-    // 1行に収まらない質問は、入力欄を上の段の横いっぱいに出し、ボタンは下の段に並べる。＋と「討議 ∨」の間の狭い幅で折り返して
-    // 縦長にならない（7.4のAndroidで報告、2026-12-15）。短い質問はボタンと同じ段のまま、消すと元の1行に戻る
-    const composerShape = async () => page.evaluate(() => {
-      const c = document.getElementById('agent-composer'), r = c.getBoundingClientRect(), i = document.getElementById('agent-input').getBoundingClientRect(), m = document.getElementById('agent-mode').getBoundingClientRect(), s = document.getElementById('agent-send').getBoundingClientRect();
-      return { expanded: c.classList.contains('is-expanded'), wide: i.width >= r.width * 0.85, above: i.bottom <= m.top + 1, sendRight: s.right >= r.right - 12, height: Math.round(i.height), overflow: document.documentElement.scrollWidth > innerWidth };
-    });
-    const input = page.locator('#agent-input');
-    await input.fill('短い質問');
-    const short = await composerShape();
-    assert.equal(short.expanded, false, name + ' short ' + JSON.stringify(short));
     await input.fill('1990年代のBurberrysのコットンギャバジンのトレンチコートの見分け方と、当時の値段や今の相場、手入れの仕方を詳しく教えてほしい');
     const long = await composerShape();
-    assert.deepEqual({ expanded: long.expanded, wide: long.wide, above: long.above, sendRight: long.sendRight, overflow: long.overflow },
-      { expanded: true, wide: true, above: true, sendRight: true, overflow: false }, name + ' long ' + JSON.stringify(long));
+    assert.deepEqual({ expanded: long.expanded, wide: long.wide, above: long.above, grew: long.height > tapped.height, overflow: long.overflow },
+      { expanded: true, wide: true, above: true, grew: true, overflow: false }, name + ' long ' + JSON.stringify(long));
     if (shots) await page.locator('#agent-composer').screenshot({ path: resolve(captures, name + '-composer-long.png') });
     await input.fill('');
-    const cleared = await composerShape();
-    assert.deepEqual({ expanded: cleared.expanded, height: cleared.height }, { expanded: false, height: short.height }, name + ' cleared');
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await until(async () => !(await composerShape()).expanded, name + ' collapsed again');
+    assert.equal((await composerShape()).height, flat.height, name + ' back to one line');
 
     // 討議：人格の枠を出し、reply_mode は送らない。絵文字は一覧の外（🎃）でも付く
     await page.locator('#agent-input').fill('ハロウィンの仮装を相談したい');
@@ -126,7 +140,7 @@ try {
     assert.equal(bodies.length, sentBefore, name + ' nothing sent');
 
     // 高速を選ぶ：メニューから選んで印が替わり、端末に保存する
-    await mode.click(); await menu.waitFor();
+    await input.focus(); await mode.click(); await menu.waitFor();
     if (shots) await page.screenshot({ path: resolve(captures, name + '-menu.png') });
     await menu.locator('[data-mode="fast"]').click();
     assert.equal(await menu.isHidden(), true); assert.equal((await mode.innerText()).trim(), label('高速', 'Fast'), name);
@@ -205,6 +219,7 @@ try {
     if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
     await until(async () => (await page.locator('.agent-turn').count()) === 3, name + ' restored');
     assert.deepEqual(await page.locator('.agent-turn').evaluateAll(list => list.map(t => t.querySelectorAll('.persona-card').length)), [3, 0, 0], name);
+    await input.focus();
     assert.equal((await page.locator('#agent-mode').innerText()).trim(), label('高速', 'Fast'), name + ' mode kept');
     // 重ねた絵文字は開き直しても「🎃 2」のまま
     assert.equal(await page.locator('.agent-user').first().locator('.prompt-reaction').evaluate(el => getComputedStyle(el, '::before').content.replaceAll(String.fromCharCode(160), ' ') + el.getAttribute('aria-pressed')), '"🎃 2"true', name + ' joined restored');

@@ -2396,11 +2396,13 @@
     /* 次の質問の予測：空の入力欄に薄く重ね、右の › で入れる。文字は入力欄と同じ位置・大きさに揃える */
     #agent-input-wrap { position: relative; min-width: 0; display: flex }
     #agent-input-wrap #agent-input { width: 100%; min-width: 0 }
-    /* 1行に収まらなくなったら（fitAgentInput が is-expanded を付ける）、入力欄を上の段の横いっぱいに出し、
-       ＋は下の段の左、返答のモード・音声・送信は下の段の右に並べる。ボタンの間の狭い幅で折り返して縦長にならないようにする */
+    /* 入力欄の形（Claude のアプリと同じ）。タップする前は1段：＋・入力欄・音声・送信で、返答のモードは隠す。
+       入力欄をタップすると（syncAgentComposer が is-expanded を付ける）2段：上の段は入力欄を横いっぱいに使い、
+       下の段は左に＋と返答のモード、右に音声と送信。ボタンの間の狭い幅で折り返して縦長にならない */
+    #agent-composer:not(.is-expanded) #agent-mode { display: none }
     #agent-composer.is-expanded { flex-wrap: wrap }
     #agent-composer.is-expanded #agent-input-wrap { order: -1; flex: 1 1 100%; padding: 0 0.4rem }
-    #agent-composer.is-expanded #agent-mode { margin-left: auto }
+    #agent-composer.is-expanded #agent-mode { margin-right: auto }
     /* 案内文は狭い画面でも折り返さず省略し、1行の高さを保つ */
     #agent-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
     #agent-input.has-suggest::placeholder { color: transparent }
@@ -9776,17 +9778,12 @@ function magiAcronymController(el) {
     let updateSendState = () => {};
     function fitAgentInput() {
       updateSendState();
-      // 1行に収まるかは、ボタンと同じ段に置いたときの幅で決める。今の形に依らない判定なので、形を変えた幅で行き来しない。
-      // 外して測り、付け直すまでは同じ処理の中なので、画面には出ない
-      const composer = document.getElementById('agent-composer');
-      composer.classList.remove('is-expanded');
       agentInput.style.height = 'auto';
-      const cs = getComputedStyle(agentInput);
-      const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
-      const oneLine = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + line * 1.5;
-      if (agentInput.value && agentInput.scrollHeight > oneLine) {
-        composer.classList.add('is-expanded');
-        agentInput.style.height = 'auto';
+      // 1段のときは1行の高さのまま（rows=1）。打った量に合わせて伸ばすのは2段のときだけ
+      if (!document.getElementById('agent-composer').classList.contains('is-expanded')) {
+        agentInput.style.overflowY = 'hidden';
+        agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
+        return;
       }
       const border = agentInput.offsetHeight - agentInput.clientHeight; // box-sizing: border-box なので枠を足す
       const max = parseFloat(getComputedStyle(agentInput).maxHeight) || Infinity;
@@ -9798,6 +9795,30 @@ function magiAcronymController(el) {
       agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
     }
     agentInput.addEventListener('input', fitAgentInput);
+    // 入力欄の形。タップする前は1段（返答のモードは隠す）、入力欄に焦点が来たら2段にして、入力欄を横いっぱいに使う。
+    // 2段のあいだは、枠の中のボタン・メニューに焦点が移っても2段のまま。枠の外に移ったら1段に戻す。
+    // 押している間と離した直後は1段に戻さない（指の下のボタンが動いて、押した物と違う物が押されるのを防ぐ）
+    const agentComposer = document.getElementById('agent-composer');
+    let agentComposerPressing = false, agentComposerRelease = 0;
+    function syncAgentComposer() {
+      const open = agentComposer.classList.contains('is-expanded');
+      const menuOpen = !document.getElementById('agent-mode-menu').hidden || !document.getElementById('agent-attach-menu').hidden;
+      const want = document.activeElement === agentInput || (open && (agentComposerPressing || menuOpen || agentComposer.contains(document.activeElement)));
+      if (want !== open) { agentComposer.classList.toggle('is-expanded', want); fitAgentInput(); }
+    }
+    agentInput.addEventListener('focus', syncAgentComposer);
+    document.addEventListener('focusin', syncAgentComposer);
+    agentComposer.addEventListener('focusout', function () { setTimeout(syncAgentComposer, 0); });
+    agentComposer.addEventListener('pointerdown', function () { agentComposerPressing = true; clearTimeout(agentComposerRelease); });
+    function releaseAgentComposer() {
+      if (!agentComposerPressing) return;
+      clearTimeout(agentComposerRelease);
+      agentComposerRelease = setTimeout(function () { agentComposerPressing = false; syncAgentComposer(); }, 300);
+    }
+    document.addEventListener('pointerup', releaseAgentComposer, true);
+    document.addEventListener('pointercancel', releaseAgentComposer, true);
+    document.addEventListener('pointerdown', function (e) { if (!agentComposer.contains(e.target)) setTimeout(syncAgentComposer, 0); }, true);
+    syncAgentComposer();
     // 幅が変わると折り返しも変わる（ドックの幅の変更・画面の回転）。高さの変化では呼ばないよう幅だけを見る
     let agentInputWidth = 0;
     new ResizeObserver(([entry]) => {

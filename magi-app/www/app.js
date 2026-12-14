@@ -1389,17 +1389,12 @@ function updateSendState() {
 }
 function fitAgentInput() {
   updateSendState();
-  // 1行に収まるかは、ボタンと同じ段に置いたときの幅で決める。今の形に依らない判定なので、形を変えた幅で行き来しない。
-  // 外して測り、付け直すまでは同じ処理の中なので、画面には出ない
-  var composer = document.getElementById('agent-composer');
-  composer.classList.remove('is-expanded');
   agentInput.style.height = 'auto';
-  var cs = getComputedStyle(agentInput);
-  var line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
-  var oneLine = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + line * 1.5;
-  if (agentInput.value && agentInput.scrollHeight > oneLine) {
-    composer.classList.add('is-expanded');
-    agentInput.style.height = 'auto';
+  // 1段のときは1行の高さのまま（rows=1）。打った量に合わせて伸ばすのは2段のときだけ
+  if (!document.getElementById('agent-composer').classList.contains('is-expanded')) {
+    agentInput.style.overflowY = 'hidden';
+    agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
+    return;
   }
   var border = agentInput.offsetHeight - agentInput.clientHeight; // box-sizing: border-box なので枠を足す
   var max = parseFloat(getComputedStyle(agentInput).maxHeight) || Infinity;
@@ -1411,6 +1406,30 @@ function fitAgentInput() {
   agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
 }
 agentInput.addEventListener('input', fitAgentInput);
+// 入力欄の形。タップする前は1段（返答のモードは隠す）、入力欄に焦点が来たら2段にして、入力欄を横いっぱいに使う。
+// 2段のあいだは、枠の中のボタン・メニューに焦点が移っても2段のまま。枠の外に移ったら1段に戻す。
+// 押している間と離した直後は1段に戻さない（指の下のボタンが動いて、押した物と違う物が押されるのを防ぐ）
+var agentComposer = document.getElementById('agent-composer');
+var agentComposerPressing = false, agentComposerRelease = 0;
+function syncAgentComposer() {
+  var open = agentComposer.classList.contains('is-expanded');
+  var menuOpen = !document.getElementById('agent-mode-menu').hidden || !document.getElementById('agent-attach-menu').hidden;
+  var want = document.activeElement === agentInput || (open && (agentComposerPressing || menuOpen || agentComposer.contains(document.activeElement)));
+  if (want !== open) { agentComposer.classList.toggle('is-expanded', want); fitAgentInput(); }
+}
+agentInput.addEventListener('focus', syncAgentComposer);
+document.addEventListener('focusin', syncAgentComposer);
+agentComposer.addEventListener('focusout', function () { setTimeout(syncAgentComposer, 0); });
+agentComposer.addEventListener('pointerdown', function () { agentComposerPressing = true; clearTimeout(agentComposerRelease); });
+function releaseAgentComposer() {
+  if (!agentComposerPressing) return;
+  clearTimeout(agentComposerRelease);
+  agentComposerRelease = setTimeout(function () { agentComposerPressing = false; syncAgentComposer(); }, 300);
+}
+document.addEventListener('pointerup', releaseAgentComposer, true);
+document.addEventListener('pointercancel', releaseAgentComposer, true);
+document.addEventListener('pointerdown', function (e) { if (!agentComposer.contains(e.target)) setTimeout(syncAgentComposer, 0); }, true);
+syncAgentComposer();
 // 末尾から十分離れたときだけ案内を出す。表示/非表示の閾値を分け、境目でちらつかせない。
 var agentScrollBottom = document.getElementById('agent-scroll-bottom');
 var agentScrollBottomFrame = 0;
