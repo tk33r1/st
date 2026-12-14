@@ -17,8 +17,10 @@
 //      main がその候補の親のままのときだけ、main を候補へ早送りする（PR はマージ済みになる）。
 //      main が先に進んだら候補を作り直す（PR の検査は古い main に対する結果なので、それだけでは入れない）。
 //
-// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「依存の更新: 判断が要るもの」1件にまとめる
+// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「依存の更新: 確認が必要なもの」1件にまとめる
 // （GitHub の通知メールは英語だけなので、Watch を Issues だけにすれば届くのは日本語の Issue になる）。
+// Issue はメールで本人に届くので、見出し・理由・お願いは技術に詳しくない人にも分かる言葉で書く。
+// 判定の生の理由と作業の目安（Claude が使う）は「技術的な詳細」に分けて置く。
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -197,33 +199,47 @@ function client(token, repo) {
 }
 
 // Dependabot の英語の題名を、日本語の「何の更新か」にする（読めない形はそのまま）。
+// 場所の呼び名（Dependabot の題名の in /<場所>）。無いものはそのまま出す。
+const PLACES = {
+  'magi-app': 'MAGI アプリ',
+  'magi-app/android': 'MAGI アプリ（Android）',
+  'game/reverse-recaptcha': 'ゲーム「Reverse reCAPTCHA」',
+  workers: 'サーバー（Workers）',
+  '.github/scripts': '自動チェックの道具',
+};
+
+// Dependabot の英語の題名を、何をどう更新するかの日本語にする。
 export function describeTitle(title) {
   const t = String(title ?? '').replace(/^update:\s*/i, '');
-  const where = dir => (!dir || dir === '/' ? 'ルート' : dir.replace(/^\//, ''));
-  let m = /^bump (\S+) from (\S+) to (\S+)(?: in (\S+))?$/i.exec(t);
-  if (m) return `${where(m[4])} の ${m[1]} ${m[2]} → ${m[3]}`;
+  const where = dir => {
+    const d = String(dir ?? '').replace(/^\/|\/$/g, '');
+    return d ? `${PLACES[d] ?? d}の` : '';
+  };
+  // 「in the <group> group across N directory」が後ろに付く題名もある（グループの中の1件だけの更新）。
+  let m = /^bump (\S+) from (\S+) to (\S+)(?: in (\S+))?(?: in the \S+ group)?(?: across \d+ director(?:y|ies))?$/i.exec(t);
+  if (m) return `${where(m[4]) ? `${where(m[4])} ` : ''}${m[1]} を ${m[2]} → ${m[3]} に更新`;
   m = /^bump the (\S+) group(?: in (\S+))?(?: across \d+ director(?:y|ies))? with (\d+) updates?/i.exec(t);
-  if (m) return `${m[2] ? `${where(m[2])} の` : ''}まとめた更新「${m[1]}」（${m[3]}件）`;
+  if (m) return `${where(m[2])}部品 ${m[3]} 件をまとめて更新`;
   return t;
 }
 
 // 判断が要る理由の分類と、直し方の目安（定型文。外から取ってきた文章は使わない）。Issue を読んだ Claude が使う。
 const CATEGORIES = [
-  ['other', r => /Dependabot 以外|Dependabot の PR ではない|通常の PR|多すぎる|変更が無い/.test(r), 'Dependabot 以外の変更が混ざっている', '中身を確かめてからマージする。'],
-  ['android', r => /^magi-app\/android\//.test(r), 'Android の更新（次の APK に入る）', 'APK をビルドして実機で確かめてからマージする。急がない。'],
-  ['actions', r => /^\.github\/workflows\//.test(r), 'GitHub Actions の更新', 'リリースノートで破壊的変更を確かめ、検査が通ればマージする。'],
-  ['python', r => /requirements[^/]*\.txt/.test(r), 'Python の依存（サイトの読みの生成に使う）', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
-  ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトか APK に入る依存', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
-  ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトか APK に出すファイルを作る道具', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
-  ['major', r => /メジャー/.test(r), 'メジャー更新（互換性が崩れうる）', '変更点（破壊的変更）を確かめる。急がない。'],
-  ['unusual', r => /版が下がる|付け外し|読めない版の書き方/.test(r), '自動では入れない版の変わり方（下げる・プレリリース・範囲の書き方の変更）', '変わり方が意図どおりかを確かめてからマージする。'],
-  ['registry', r => /公式の置き場以外|ハッシュが無い/.test(r), 'npm の公式の置き場以外から取る依存', '取る場所（resolved）とハッシュ（integrity）が正しいかを確かめる。心当たりが無ければマージしない。'],
-  ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の依存が増えた・減った', '何のための依存かを確かめてからマージする。'],
-  ['file', r => /依存のファイルではない|\.json が増減した/.test(r), 'npm 以外のファイルの変更', '中身を確かめてからマージする。'],
-  ['conflict', r => /main と衝突/.test(r), '最新の main と衝突した', 'PR に「@dependabot rebase」とコメントする。作り直された PR は次の実行で自動マージの対象になる。'],
-  ['error', r => /判定できなかった/.test(r), '判定できなかった（GitHub の応答のエラー）', '次の実行で直ることが多い。続くなら GitHub の応答を調べる。'],
-  ['stale', r => /検査が止まった/.test(r), '自動マージの対象だが検査が始まらない・終わらない', 'Actions の画面で検査が待ちのままになっていないか見て、再実行する。進めば次の実行で自動マージされる。'],
-  ['checks', r => /検査が失敗/.test(r), '自動マージの対象だが検査が失敗した', '検査のログを見る。不安定な試験なら再実行すれば、次の実行で自動マージされる。直らなければ PR に「@dependabot rebase」とコメントする。'],
+  ['other', r => /Dependabot 以外|Dependabot の PR ではない|通常の PR|多すぎる|変更が無い/.test(r), '自動更新の仕組み（Dependabot）以外の変更が混ざっている', '中身を確かめてからマージする。'],
+  ['android', r => /^magi-app\/android\//.test(r), 'Android アプリの部品の更新（次のアプリ配布に入る）', 'APK をビルドして実機で確かめてからマージする。急がない。'],
+  ['actions', r => /^\.github\/workflows\//.test(r), '自動チェック（GitHub Actions）の部品の更新', 'リリースノートで破壊的変更を確かめ、検査が通ればマージする。'],
+  ['python', r => /requirements[^/]*\.txt/.test(r), 'サイト内検索の読み仮名づくりに使う部品（Python）の更新', '`bash build.sh` で読みの生成が通るか確かめてマージする。辞書を上げたときは `japanese_search.py` の `DICT_HASH` も直す。'],
+  ['runtime', r => /本番の依存|devDependencies 以外/.test(r), 'サイトやアプリの中に組み込まれる部品の更新', '使っている場所（magi-app なら APK、reverse-recaptcha ならサイト）で動きを確かめてからマージする。'],
+  ['shipped', r => /サイトか APK に出すファイルを作る道具/.test(r), 'サイトやアプリのファイルを作る道具の更新', 'reverse-recaptcha は `npm run build` の結果をサイトで、magi-app は APK で動きを確かめてからマージする。Capacitor は本体と同じ版に、Readability は vendor-readability.cjs でそろえる。'],
+  ['major', r => /メジャー/.test(r), '大型の更新（これまでと互換性のない変更を含むことがある）', '変更点（破壊的変更）を確かめる。急がない。'],
+  ['unusual', r => /版が下がる|付け外し|読めない版の書き方/.test(r), '版の変わり方がいつもと違う（版が下がる・試験版など）', '変わり方が意図どおりかを確かめてからマージする。'],
+  ['registry', r => /公式の置き場以外|ハッシュが無い/.test(r), '公式以外の配布元から取る部品が含まれる', '取る場所（resolved）とハッシュ（integrity）が正しいかを確かめる。心当たりが無ければマージしない。'],
+  ['added', r => /開発用の依存 .+ が増減した/.test(r), '開発用の部品が増えた・減った', '何のための依存かを確かめてからマージする。'],
+  ['file', r => /依存のファイルではない|\.json が増減した/.test(r), '部品の一覧以外のファイルの変更が含まれる', '中身を確かめてからマージする。'],
+  ['conflict', r => /main と衝突/.test(r), 'その後のサイトの変更と食い違いが出た', 'PR に「@dependabot rebase」とコメントする。作り直された PR は次の実行で自動マージの対象になる。'],
+  ['error', r => /判定できなかった/.test(r), 'GitHub の応答エラーで判定できなかった', '次の実行で直ることが多い。続くなら GitHub の応答を調べる。'],
+  ['stale', r => /検査が止まった/.test(r), '自動で取り込む予定だったが、検査が始まらない・終わらない', 'Actions の画面で検査が待ちのままになっていないか見て、再実行する。進めば次の実行で自動マージされる。'],
+  ['checks', r => /検査が失敗/.test(r), '自動で取り込む予定だったが、検査が通らなかった', '検査のログを見る。不安定な試験なら再実行すれば、次の実行で自動マージされる。直らなければ PR に「@dependabot rebase」とコメントする。'],
 ];
 
 export function summarize(pr, reasons) {
@@ -236,8 +252,20 @@ export function summarize(pr, reasons) {
   return { number: pr.number, url: pr.html_url, what: describeTitle(pr.title), why: cats.map(c => c[2]), todo, reasons };
 }
 
+// 技術的な詳細の行。package.json と lockfile で同じ理由が並ぶので、ファイルを1行にまとめる。
+export function detailLines(reasons) {
+  const groups = new Map();
+  for (const r of reasons) {
+    const m = /^([^\s:]+): (.+)$/.exec(r);
+    const [file, text] = m ? [m[1], m[2]] : ['', r];
+    if (!groups.has(text)) groups.set(text, []);
+    if (file && !groups.get(text).includes(file)) groups.get(text).push(file);
+  }
+  return [...groups].map(([text, files]) => `- ${files.length ? `${files.join('・')}: ` : ''}${text}`);
+}
+
 const ISSUE_MARKER = '<!-- dependency-automerge-issue -->';
-export const ISSUE_TITLE = '依存の更新: 判断が要るもの';
+export const ISSUE_TITLE = '依存の更新: 確認が必要なもの';
 
 export function issueBody(items) {
   const digest = createHash('sha256').update(JSON.stringify(items.map(i => [i.number, i.what, i.why]))).digest('hex');
@@ -245,17 +273,18 @@ export function issueBody(items) {
     ISSUE_MARKER,
     `<!-- fingerprint:${digest} -->`,
     `<!-- items:${JSON.stringify(items.map(i => i.number))} -->`,
-    '自動マージ（開発用の npm 依存の patch / minor）の対象外になった Dependabot の PR です。',
+    `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件はサイトやアプリの動きに影響するおそれがあるため、自動では取り込んでいません。`,
     '',
-    '**すること**: Claude に「依存の Issue を直して」と伝える。Claude が各 PR を確かめてマージする（APK の配布だけはあなたに確認する）。',
+    '**お願いしたいこと**: Claude に「依存の Issue を直して」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
     '',
     ...items.flatMap(i => [
       `### #${i.number} ${i.what}`, '',
-      `- 理由: ${i.why.join('・')}`,
-      `- [PR を開く](${i.url})`, '',
-      '<details><summary>判定の詳細と直し方の目安</summary>', '', ...i.reasons.map(r => `- ${r}`), `- 直し方の目安: ${i.todo}`, '', '</details>', '',
+      `- 自動で取り込まなかった理由: ${i.why.join('、')}`,
+      ...(/急がない/.test(i.todo) ? ['- 急ぎではありません（時間をとって確かめます）'] : []),
+      `- [更新の内容を GitHub で見る](${i.url})`, '',
+      '<details><summary>技術的な詳細（Claude が作業に使います）</summary>', '', ...detailLines(i.reasons), `- 作業の目安: ${i.todo}`, '', '</details>', '',
     ]),
-    '条件と手順: `.github/DEPENDENCIES.md`「自動マージ」。この Issue は、判断が要る PR が無くなると自動で閉じます。',
+    '自動で取り込む条件と手順は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、この Issue は自動で閉じます。',
   ].join('\n');
 }
 
@@ -272,10 +301,10 @@ async function publishIssue(api, items, { dryRun, log }) {
     if (list.length < 100) break;
   }
   const body = issueBody(items);
-  if (dryRun) { log(`--- Issue（確認だけ。書き込まない）---\n${items.length ? body : '判断が要る PR は無い'}`); return; }
+  if (dryRun) { log(`--- Issue（確認だけ。書き込まない）---\n${items.length ? body : '確認が必要な更新は無い'}`); return; }
   if (!items.length) {
     if (issue) {
-      await api('POST', `{repo}/issues/${issue.number}/comments`, { body: '判断が要る PR は無くなりました。' });
+      await api('POST', `{repo}/issues/${issue.number}/comments`, { body: '確認が必要な更新はなくなりました。' });
       await api('PATCH', `{repo}/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' });
     }
     return;
@@ -286,9 +315,10 @@ async function publishIssue(api, items, { dryRun, log }) {
   const now = new Set(items.map(i => i.number));
   const added = items.filter(i => !before.has(i.number)).map(i => `#${i.number} ${i.what}`);
   const gone = [...before].filter(n => !now.has(n)).map(n => `#${n}`);
-  await api('PATCH', `{repo}/issues/${issue.number}`, { body });
+  // 題名を変えたときに、開いている Issue の題名も追いつかせる。
+  await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
   await api('POST', `{repo}/issues/${issue.number}/comments`, {
-    body: [added.length ? `追加: ${added.join('、')}` : '', gone.length ? `解消: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容が変わりました。' : ''].filter(Boolean).join('\n'),
+    body: [added.length ? `追加: ${added.join('、')}` : '', gone.length ? `解消: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
   });
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedPackages, tooNew, bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
+import { changedPackages, tooNew, bumpKind, safeBump, checkPackageJson, checkLockfile, evaluate, checksState, describeTitle, summarize, detailLines, issueBody, run as runAutomerge } from './dependency-automerge.mjs';
 
 const repo = 'tk33r1/st';
 const pr = { user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { repo: { full_name: repo } } };
@@ -31,7 +31,7 @@ test('版の上がり方: 下げる・プレリリース・複合の範囲・書
   assert.equal(bumpKind('1.65.1', '^1.65.2'), '^ や ~ の付け外し');
   assert.match(bumpKind('^7.1.0', '^7.2.0-beta.1'), /プレリリース/);
   assert.equal(bumpKind('7.1.0', '8.0.0'), 'メジャー');
-  assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, ['a/package-lock.json: x が 7.2.0 → 7.1.0（版が下がる）']).why, ['自動では入れない版の変わり方（下げる・プレリリース・範囲の書き方の変更）']);
+  assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, ['a/package-lock.json: x が 7.2.0 → 7.1.0（版が下がる）']).why, ['版の変わり方がいつもと違う（版が下がる・試験版など）']);
 });
 
 test('lockfile: 開発用の項目の minor は通し、本番の依存・直接の依存のメジャー・先頭の変更は止める', () => {
@@ -81,7 +81,7 @@ test('PR: 作者・コミット・ファイルの範囲', () => {
   assert.match(evaluate({ pr, repo, commits, files: rr }).join(), /サイトか APK に出すファイルを作る道具（Vite/, 'Vite のポリフィルなどがサイトに入る');
   const app = { 'magi-app/package-lock.json': files['workers/package-lock.json'] };
   assert.match(evaluate({ pr, repo, commits, files: app }).join(), /APK に入る/);
-  assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, evaluate({ pr, repo, commits, files: rr })).why, ['サイトか APK に出すファイルを作る道具']);
+  assert.deepEqual(summarize({ number: 1, html_url: 'u', title: 't' }, evaluate({ pr, repo, commits, files: rr })).why, ['サイトやアプリのファイルを作る道具の更新']);
   assert.deepEqual(evaluate({ pr, repo, commits, files: { '.github/scripts/package-lock.json': files['workers/package-lock.json'] } }), []);
   assert.match(evaluate({ pr: { ...pr, head: { repo: { full_name: 'fork/st' } } }, repo, commits, files }).join(), /通常の PR/);
 });
@@ -109,19 +109,21 @@ test('検査: PR の実行だけを見て、確かめた失敗は先に返し、
 });
 
 test('Issue: 題名を日本語にし、理由とすることを定型文で書く', () => {
-  assert.equal(describeTitle('update: bump @capacitor/core from 8.5.3 to 9.0.0 in /magi-app'), 'magi-app の @capacitor/core 8.5.3 → 9.0.0');
-  assert.equal(describeTitle('update: bump actions/checkout from 6 to 7'), 'ルート の actions/checkout 6 → 7');
-  assert.equal(describeTitle('update: bump the dev-minor-and-patch group in /workers with 3 updates'), 'workers のまとめた更新「dev-minor-and-patch」（3件）');
-  assert.equal(describeTitle('update: bump the actions group across 1 directory with 6 updates'), 'まとめた更新「actions」（6件）');
+  assert.equal(describeTitle('update: bump @capacitor/core from 8.5.3 to 9.0.0 in /magi-app'), 'MAGI アプリの @capacitor/core を 8.5.3 → 9.0.0 に更新');
+  assert.equal(describeTitle('update: bump actions/checkout from 6 to 7'), 'actions/checkout を 6 → 7 に更新');
+  assert.equal(describeTitle('update: bump the dev-minor-and-patch group in /workers with 3 updates'), 'サーバー（Workers）の部品 3 件をまとめて更新');
+  assert.equal(describeTitle('update: bump the actions group across 1 directory with 6 updates'), '部品 6 件をまとめて更新');
+  assert.equal(describeTitle('update: bump vite from 8.4.0 to 8.4.1 in /game/reverse-recaptcha in the minor-and-patch group across 1 directory'), 'ゲーム「Reverse reCAPTCHA」の vite を 8.4.0 → 8.4.1 に更新', 'グループの中の1件');
+  assert.deepEqual(detailLines(['a/package.json: x', 'a/package-lock.json: x', 'a/package-lock.json: y', 'PR の検査が失敗した']), ['- a/package.json・a/package-lock.json: x', '- a/package-lock.json: y', '- PR の検査が失敗した']);
   const pr = n => ({ number: n, html_url: `https://github.com/tk33r1/st/pull/${n}`, title: 'update: bump x from 1.0.0 to 2.0.0 in /magi-app' });
   const android = summarize(pr(66), ['magi-app/android/build.gradle は npm の依存のファイルではない']);
-  assert.deepEqual(android.why, ['Android の更新（次の APK に入る）']);
+  assert.deepEqual(android.why, ['Android アプリの部品の更新（次のアプリ配布に入る）']);
   assert.match(android.todo, /APK/);
   const prodMajor = summarize(pr(69), ['magi-app/package-lock.json: @capacitor/core は本番の依存（サイトか APK に入る）', 'magi-app/package-lock.json: @capacitor/core が 8.5.3 → 9.0.0（メジャー）']);
-  assert.deepEqual(prodMajor.why, ['サイトか APK に入る依存', 'メジャー更新（互換性が崩れうる）']);
+  assert.deepEqual(prodMajor.why, ['サイトやアプリの中に組み込まれる部品の更新', '大型の更新（これまでと互換性のない変更を含むことがある）']);
   assert.match(summarize(pr(70), ['PR の検査が失敗した（検査が失敗）']).todo, /再実行/);
   const body = issueBody([android, prodMajor]);
-  assert.match(body, /### #66 magi-app の x 1\.0\.0 → 2\.0\.0/);
+  assert.match(body, /### #66 MAGI アプリの x を 1\.0\.0 → 2\.0\.0 に更新/);
   assert.match(body, /<!-- items:\[66,69\] -->/);
   assert.equal(/fingerprint:(\w+)/.exec(body)[1], /fingerprint:(\w+)/.exec(issueBody([android, prodMajor]))[1], '同じ中身なら同じ指紋');
   assert.notEqual(/fingerprint:(\w+)/.exec(body)[1], /fingerprint:(\w+)/.exec(issueBody([android]))[1]);
@@ -144,10 +146,10 @@ test('レビューの指摘: 0.0.x・必須の検査の skipped・依存の増�
   assert.equal(checksState([r(gate, 'skipped'), r(check, 'success')]), 'failure', '必須の検査が流れていない');
   assert.equal(checksState([r(gate, 'success'), r(check, 'success'), r('.github/workflows/other.yml', 'skipped')]), 'success');
   const pr = { number: 1, html_url: 'u', title: 't' };
-  assert.deepEqual(summarize(pr, ['workers/package.json: 開発用の依存 x が増減した']).why, ['開発用の依存が増えた・減った']);
-  assert.deepEqual(summarize(pr, ['workers/package.json が増減した']).why, ['npm 以外のファイルの変更']);
-  assert.deepEqual(summarize(pr, ['最新の main と衝突した']).why, ['最新の main と衝突した']);
-  assert.deepEqual(summarize(pr, ['最新の main と合わせた検査が 6 時間たってもそろわない（検査が止まった）']).why, ['自動マージの対象だが検査が始まらない・終わらない']);
+  assert.deepEqual(summarize(pr, ['workers/package.json: 開発用の依存 x が増減した']).why, ['開発用の部品が増えた・減った']);
+  assert.deepEqual(summarize(pr, ['workers/package.json が増減した']).why, ['部品の一覧以外のファイルの変更が含まれる']);
+  assert.deepEqual(summarize(pr, ['最新の main と衝突した']).why, ['その後のサイトの変更と食い違いが出た']);
+  assert.deepEqual(summarize(pr, ['最新の main と合わせた検査が 6 時間たってもそろわない（検査が止まった）']).why, ['自動で取り込む予定だったが、検査が始まらない・終わらない']);
 });
 
 // 偽の GitHub。候補のブランチ・マージ・検査の実行・main の早送りだけをまねる。
