@@ -1,10 +1,10 @@
-import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, REPLY_LANGUAGE, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
+import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
 import { cleanMotion, parseVote, magiTally, cleanMagiHistory, magiHistoryNote } from '../magi-mode.js';
 import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule } from '../reactions.js';
 import { billingFailureBody, chatPageEvent, getSitePages, getSiteSnapshot, isBillingFailure, readLimited, resolveSiteHistory, searchDeadline, searchFailure, searchSlice, selectSitePages, sha256, siteGuide, snapshotHash } from '../site-search.js';
 import { rankCandidateHash, rankQuery, rankSearch, rankSiteUrl } from '../site-rank.js';
 import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSearchScope, normalizeScopeFilters, rankScopeConfig, rankScopeEnabled, scopeGeneration, searchScope } from '../search-scope.js';
-import { classifyQuery, cleanReplyLanguage, classifySlice, exactKeys, languageNote, isLanguageLetter, isKanaLetter, isJapaneseLetter } from '../classification.js';
+import { classifyQuery, cleanReplyLanguage, classifySlice, exactKeys, languageNote } from '../classification.js';
 import { devicePlace, readResearchResponse, requestPlace, researchLabelLanguage, researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult, withSourceIcons } from '../research.js';
 import { qaBudgetEnv } from '../qa-budget.js';
 import { sameSecret } from '../secret.js';
@@ -54,6 +54,8 @@ function corsHeaders(origin) {
 // stage は auth / bad_request / rate_limit / persona_call / synthesizer_call / upstream / internal
 // 作った段階とコードは、新契約のログに出してよい語として覚える（privateLog）。どちらもコードが決めた値で、本文を含まない
 const STAGE_LOG_WORDS = new Set();
+// 4.0 以前の配布済み APK へ返す案内。旧アプリは error.message をそのまま表示する
+const APP_UPDATE_REQUIRED = 'このアプリは古いため使えなくなりました。https://tk.st/magi-app/android/ から最新版を入れてください。';
 function stageError(stage, code, message, extra = {}) {
   STAGE_LOG_WORDS.add(stage).add(code);
   const e = new Error(message);
@@ -991,28 +993,6 @@ ${[contentText(lastContent).trim(), ...mediaNotes('', attachments, true)].filter
   raw => raw.replace(/[\r\n"'`「」『』]/g, '').trim().slice(0, 40), signal, log);
 }
 
-// 出力の言語の指定（personas.js の REPLY_LANGUAGE）。言語の名前はコードで決めず、ユーザーの言葉を引用して
-// 「この言語で書く」とだけ伝える（どの言語でもモデルが見分ける）。コードが選ぶのは引用する発言だけ：
-// 画面が付けた状況説明を足す前の会話を新しい順に見て、言語が読み取れる最初の発言を使う。
-// 英字だけの発言は3語以上、それ以外の文字（かな・漢字・ハングル・アラビア文字・エチオピア文字など）は2字以上で読み取れるとみなす。
-// 「OK」や曲名だけ・画像だけの発言は飛ばす（日本語の会話の「Daft Punk?」で英語に切り替わらないように）。無ければ null。
-// かなの文字があり、他言語の文字が混じらない発言だけは「日本語」と書く（漢字の多い日本語を中国語と取り違えないため）。
-// 混在文は固有名詞だけで言語を決めず、引用した文の主言語をモデルに判断させる。
-// 「・」「ー」や濁点など、Common/Inheritedの文字・記号は言語の根拠に数えない。
-function replyLanguageNote(messages) {
-  for (const m of [...messages].reverse()) {
-    if (m.role !== 'user') continue;
-    const text = contentText(m.content).trim();
-    const words = (text.match(/[A-Za-z]+/g) || []).length;
-    const languageLetters = [...text].filter(isLanguageLetter);
-    const letters = languageLetters.filter(ch => ch.codePointAt(0) > 127).length;
-    if (words >= 3 || letters >= 2) {
-      if (languageLetters.some(isKanaLetter) && languageLetters.every(isJapaneseLetter)) return REPLY_LANGUAGE.ja;
-      return REPLY_LANGUAGE.note(text.slice(0, REPLY_LANGUAGE.sample_chars));
-    }
-  }
-  return null;
-}
 const withLangNote = (prompt, langNote) => langNote ? `${prompt}\n\n${langNote}` : prompt;
 
 
@@ -1773,8 +1753,6 @@ async function readChatInput(request, parsed = null) {
   const theme = (body.theme === 'light' || body.theme === 'dark') ? body.theme : null;
   const wantSuggest = body.suggest === true;
   const wantSitePages = body.site_pages === true;
-  // 討議の回数を判定で増やすか（DEBATE）。付けない画面は2回で止める
-  const adaptive = body.adaptive_debate === true;
   // 統合人格の答えを Markdown（段落・太字・見出し・箇条書き・表）で書かせるか（SYNTHESIZER.rich_rules）。
   // 描ける画面（トップページ・アプリ）だけが送る。付けない画面（配布済みの古いアプリ・DJ・404）は従来の短い平文のまま
   const richReply = body.rich_reply === true;
@@ -1810,9 +1788,9 @@ async function readChatInput(request, parsed = null) {
   const plainMessages = messages.map(withoutAttachments), fullMessages = messages.map(expandAttachments);
   messages = fullMessages;
   const shared = cleanShared(body.shared);
-  const newContract = body.classification_state === true;
-  const factMode = newContract && body.fact_mode === true;
-  const langNote = newContract ? null : replyLanguageNote(plainMessages);
+  // 分類の印（classification_state）を送らないのは 4.0 以前の配布済み APK だけ。旧契約の分岐は持たず、更新を案内して断る
+  if (body.classification_state !== true) throw stageError('bad_request', 'app_update_required', APP_UPDATE_REQUIRED, { retryable: false, http_status: 409 });
+  const factMode = body.fact_mode === true;
   let context = null;
   if (body.context != null) {
     if (typeof body.context !== 'string') throw stageError('bad_request', 'invalid_context', 'context は文字列である必要があります', { retryable: false });
@@ -1823,18 +1801,18 @@ async function readChatInput(request, parsed = null) {
   const withContext = list => context === null ? list : list.map((m, i) => i === first ? { ...m, content: prependText(context + '\n', m.content) } : m);
   messages = withContext(messages);
   const entry = body.entry === 'dj-request' ? 'dj-request' : 'chat';
-  const replyLanguage = newContract ? cleanReplyLanguage(body.reply_language) : null;
-  const seed = newContract && !replyLanguage
+  const replyLanguage = cleanReplyLanguage(body.reply_language);
+  const seed = !replyLanguage
     ? typeof body.language_seed === 'string' ? body.language_seed : classifySlice(contentText(plainMessages.find(m => m.role === 'user').content), INTENT_CLASSIFY.language_seed_max_chars)
     : null;
   if (seed !== null) checkText(seed, INTENT_CLASSIFY.language_seed_max_chars, counters);
   // 共有資料は最後の発言の頭に添える。討議・議題は状況説明なしの会話に添え、サイト検索の語には含めない。
   const withShared = list => shared ? list.map((m, i) => i === list.length - 1 ? { ...m, content: prependText(sharedNote(shared), m.content) } : m) : list;
   const searchText = contentText(withContext(plainMessages).at(-1).content);
-  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, langNote, theme, wantSuggest, wantSitePages, adaptive, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page,
+  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page,
     ...privacy, locationEnabled: body.location_enabled !== false,
     devicePlace: body.location_enabled === false ? null : devicePlace(body.device_location),
-    shared, newContract, factMode, clarify: newContract && body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
+    shared, factMode, clarify: body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
 }
 
 function siteSelectionNote(choice) {
@@ -1937,7 +1915,7 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
 }
 
 async function runDiscussion({ upstream, cards, plainMessages, messages = plainMessages, context = null, langNote,
-  theme = null, adaptive = false, shortDebate = true, newContract = true, guide = null, pageChoice = null,
+  theme = null, shortDebate = true, guide = null, pageChoice = null,
   pagesPromise = null, page = null, music = false, motion = null, clarification = null, personalization = null, rich = false, reaction = null, signal, send, log }) {
   const history = messages.slice(0, -1);
   const lastContent = messages.at(-1).content;
@@ -1989,7 +1967,6 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   r1.forEach((r, i) => {
     if (r.status === 'fulfilled') { opinions.push(r.value); return; }
     absent(personas[i], 1, r.reason);
-    if (!newContract) absent(personas[i], 2);
   });
   // 全員が失敗したときだけエラーにする（時間切れなら外側の catch が upstream timeout にする）
   if (!opinions.length) throw r1[0].reason;
@@ -2014,7 +1991,7 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   log('persona_call', 'round2 start');
   await runRound(2, opinions.map(p => ({ p })), p => {
     const others = othersText(p, o => o.views[0]);
-    if (!others) { if (!newContract) absent(p, 2); return null; }
+    if (!others) return null;
     return rebuttalText(lastUser, motion, votedText(p.views[0]), others);
   });
   log('persona_call', 'round2 ok', `personas=${opinions.filter(o => o.views.length > 1).length}`);
@@ -2022,8 +1999,8 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   // --- 第3回以降: 統合人格が回ごとの基準で判定し、掘る論点に答えられる人格にだけ聞き返す ---
   // 対応を宣言した画面だけ（DEBATE）。判定は第2〜4回の後で、第5回の後は判定せずに統合する。
   // 時間の予算を過ぎたら次の回を始めない。判定に失敗したらその時点の討議で統合する
-  const longDebate = !!motion || adaptive && !shortDebate;
-  const maxRounds = longDebate && (!newContract || opinions.length > 1) ? DEBATE.max_rounds : 2;
+  const longDebate = !!motion || !shortDebate;
+  const maxRounds = longDebate && opinions.length > 1 ? DEBATE.max_rounds : 2;
   let assessment = '', lastRound = opinions.length > 1 ? 2 : 1;
   for (let round = 3; round <= maxRounds && !signal.aborted; round++) {
     if (Date.now() - debateStarted > DEBATE.budget_ms) { log('debate', `r${round}`, 'over budget'); break; }
@@ -2093,16 +2070,16 @@ async function runDirectAnswer({ upstream, cards, messages, langNote, theme = nu
 // サイトの索引（data/site-search.json）は、ページ選びとサイト案内で同じものを使う。カードを待つ前に取り始める。
 // 停止フラグ（SITE_SEARCH_ENABLED）が true でなければ索引を読まない（サイト案内は場面の説明だけになる）
 // signal は会話全体の停止、pageSignal はページ選びの停止（会話の終わりでも止める）。
-async function chatSitePages({ env, ctx, log, cardsPromise, classification, motion, newContract, entry, page, wantSitePages, searchText, signal, pageSignal }) {
+async function chatSitePages({ env, ctx, log, cardsPromise, classification, motion, entry, page, wantSitePages, searchText, signal, pageSignal }) {
   const searchOn = env.SITE_SEARCH_ENABLED === 'true';
-  const allowPages = !motion && (!newContract || (entry !== 'dj-request' && classification.intent !== 'music' && classification.site_pages !== 'no' && wantSitePages));
+  const allowPages = !motion && entry !== 'dj-request' && classification.intent !== 'music' && classification.site_pages !== 'no' && wantSitePages;
   const wantPages = allowPages && wantSitePages && searchOn && env.DB && searchText.trim();
-  const indexPromise = searchOn && (!newContract || env.DB) && ((allowPages && page) || wantPages) ? getSitePages(ctx, 'ja', pageSignal).catch(() => null) : null;
+  const indexPromise = searchOn && env.DB && ((allowPages && page) || wantPages) ? getSitePages(ctx, 'ja', pageSignal).catch(() => null) : null;
   const cards = await cardsPromise;
   // サイト案内（画面が page を送ったときだけ）。3人格を長く待たせないよう、索引は短い期限で待つ。
   // 取れなければ一覧なしで、場面の説明だけを足す
   let guide = null;
-  if (!motion && page && (!newContract || classification.intent !== 'music')) {
+  if (!motion && page && classification.intent !== 'music') {
     let pages = null;
     try { pages = await searchDeadline(SITE_GUIDE.wait_ms, () => indexPromise, signal); } catch (_) {}
     if (signal.aborted) throw searchFailure('cancelled');
@@ -2114,19 +2091,18 @@ async function chatSitePages({ env, ctx, log, cardsPromise, classification, moti
   if (wantPages) {
     const searchEnv = searchUpstream(env, ctx, log, 'チャットのページ選び');
     pagesPromise = (async () => {
-      const locale = newContract ? classification.reply_language.code === 'ja' ? 'ja' : 'en'
-        : /[\u3040-\u30ff\u3400-\u9fff]/.test(searchText) ? 'ja' : 'en';
+      const locale = classification.reply_language.code === 'ja' ? 'ja' : 'en';
       // 索引は日英の名前でキャッシュしてある。取得は上の1回で済んでいるので、ここは言語を選ぶだけ
       if (!await indexPromise) throw searchFailure('list_fetch');
       const pages = await getSitePages(ctx, locale, pageSignal);
       return selectSitePages({ query: searchSlice(searchText, SITE_SEARCH.chat_query_max_chars), locale, pages, current: guide && guide.current,
-        purpose: newContract && classification.intent === 'site' ? 'requested' : 'auxiliary',
+        purpose: classification.intent === 'site' ? 'requested' : 'auxiliary',
         signal: pageSignal, log, call: opts => callModel({ ...opts, env: searchEnv }) });
     })().catch(() => { log('site_search', 'omitted'); return null; });
   }
   // サイトを尋ねた質問だけは、選んだページを待ってから答える。
   let pageChoice = null;
-  if (!motion && newContract && classification.intent === 'site' && pagesPromise) {
+  if (!motion && classification.intent === 'site' && pagesPromise) {
     pageChoice = await pagesPromise || { status: 'failed', results: [] };
     pagesPromise = null;
   }
@@ -2231,8 +2207,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
     || input.personalization && !features.personalization
     || input.temporaryPersonalization && !features.temporary_personalization)) return httpError(409, { stage: 'bad_request', code: 'privacy_feature_unavailable', message: 'この会話機能は現在利用できません', retryable: true }, requestId, cors);
   place = input.locationEnabled ? input.devicePlace || place : null;
-  const { messages, plainMessages, fullMessages, discussMessages, searchText, context, shared, theme, wantSuggest, wantSitePages, adaptive, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page, newContract, factMode, clarify, magiPanel, entry, replyLanguage, seed, uiLanguage } = input;
-  let langNote = input.langNote;
+  const { messages, plainMessages, fullMessages, discussMessages, searchText, context, shared, theme, wantSuggest, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page, factMode, clarify, magiPanel, entry, replyLanguage, seed, uiLanguage } = input;
+  let langNote = null;
   // 送り手の IP と今回の発言（添付を外した形）。回数・回答・保存・タイトル・絵文字で同じものを使う
   // 回数は quota（IPv6 は /64）で数え、会話の保存には元の IP を使う
   const ip = requestIP(request), quota = quotaKey(request), lastPlain = plainMessages.at(-1);
@@ -2280,8 +2256,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
   const previousClarify = plainMessages.at(-2)?.role === 'assistant' ? plainMessages.at(-2).clarify : null;
   const originalQuestion = previousClarify && [...plainMessages.slice(0, -2)].reverse().find(m => m.role === 'user');
   const classifyPromise = withTimeout(INTENT_CLASSIFY.timeout_ms, signal => classifyQuery(upstream, {
-    profile: newContract ? entry : 'legacy', texts: plainMessages.filter(m => m.role === 'user').map(m => contentText(m.content)),
-    seed, replyLanguage, uiLanguage, fallback: langNote, factMode, sharedTitle: shared?.title,
+    profile: entry, texts: plainMessages.filter(m => m.role === 'user').map(m => contentText(m.content)),
+    seed, replyLanguage, uiLanguage, factMode, sharedTitle: shared?.title,
     clarification: originalQuestion ? { original_question: classifySlice(contentText(originalQuestion.content), INTENT_CLASSIFY.latest_max_chars),
       questions: previousClarify.questions, prior: { intent: previousClarify.intent, fresh: previousClarify.fresh } } : null,
   }, signal, log), stop.signal).then(value => ({ value }), error => ({ error }));
@@ -2327,9 +2303,9 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         langNote = classified.langNote;
         const classification = classified.classification;
         // 高速モードは討議をしないので、採決（MAGI）にもしない
-        if (classification) classification.magi_candidate = !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && newContract && magiPanel
+        if (classification) classification.magi_candidate = !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
           && entry === 'chat' && classification.votable === 'yes' && !!contentText(lastPlain.content).trim();
-        if (newContract) send('classification', classification);
+        send('classification', classification);
         if (classified.malice) {
           log('malice', classified.malice, classified.maliceConfidence);
           const cards = await cardsPromise;
@@ -2368,13 +2344,13 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         if (stop.signal.aborted) throw searchFailure('cancelled');
         if (motionEvent) send('motion', motionEvent);
         const motion = motionEvent?.votable ? motionEvent.text : null;
-        const shortDebate = !motion && newContract && !factMode && ['site', 'music'].includes(classification.intent);
+        const shortDebate = !motion && !factMode && ['site', 'music'].includes(classification.intent);
 
-        const { cards, guide, pageChoice, pagesPromise } = await chatSitePages({ env, ctx, log, cardsPromise, classification, motion, newContract,
+        const { cards, guide, pageChoice, pagesPromise } = await chatSitePages({ env, ctx, log, cardsPromise, classification, motion,
           entry, page, wantSitePages, searchText, signal: stop.signal, pageSignal: pageStop.signal });
         // 回答の経路は 事実回答 → 高速 → 討議 の順に決める（事実の問いは高速の指定より優先する。保存する mode も同じ判定を使う）
         const factAnswer = factMode && classification.mode === 'fact';
-        const music = newContract && classification?.intent === 'music';
+        const music = classification?.intent === 'music';
         const common = { upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page,
           personalization: input.personalization, rich: richReply, reaction, signal: stop.signal, send, log };
         const answer = factAnswer
@@ -2382,7 +2358,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
               onWeb: () => { webAnswered = true; } })
           : fast
           ? await runDirectAnswer({ ...common, music })
-          : await runDiscussion({ ...common, plainMessages: discussMessages, context, adaptive, shortDebate, newContract, motion,
+          : await runDiscussion({ ...common, plainMessages: discussMessages, context, shortDebate, motion,
               music: !motion && music,
               clarification: clarify && entry === 'chat' && !motion && !previousClarify
                 ? { intent: classification.intent, fresh: classification.fresh || 'no' } : null });

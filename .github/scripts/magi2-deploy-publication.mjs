@@ -18,6 +18,8 @@ export function publicationRequests() {
     post('origin_rejected',api+'/magi2/chat','{}',401,'unauthorized',{Origin:'https://example.invalid'}),
     post('json_rejected',api+'/magi2/chat','{',400,'invalid_json'),
     post('old_404_rejected',api+'/magi2/site-search',JSON.stringify({query:'PDF',locale:'ja'}),409,'site_search_update_required'),
+    // 分類の印のない 4.0 以前の APK は、上流も回数も使わずに更新を案内して断る
+    post('old_apk_rejected',api+'/magi2/chat',JSON.stringify({messages:[{role:'user',content:'x'}]}),409,'app_update_required'),
     // DEFAULTSを変えるPRはAで扱わない。1,001文字は現在の公開契約の上限超。
     post('length_rejected',api+'/magi2/chat',JSON.stringify({messages:[{role:'user',content:'x'.repeat(1001)}]}),400,'text_too_long'),
     // siteのgenerationは公開索引のSHA-256。全0は仕込み用の不一致値。

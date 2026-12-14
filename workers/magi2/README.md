@@ -81,7 +81,7 @@ npx wrangler deploy --config magi2/wrangler.toml --message "$(node ../.github/sc
 
 ## 討議の回数（最大5回）
 
-`classification_state:true`と`fact_mode:true`の画面では、research・siteは討議なしのlow回答、musicは曲の案内としてadaptive_debateに従い最大5回。印のない新契約のsite・musicは第2回で統合する。consultと旧契約は、その後も統合人格（本人）が判定して回数を決める。新契約で第1回に1人だけ答えた場合は第2回を省き、呼んでいない回の欠席通知は送らない。
+`classification_state:true`と`fact_mode:true`の画面では、research・siteは討議なしのlow回答、musicは曲の案内として最大5回。fact_modeの印のないsite・musicは第2回で統合する。consultは、その後も統合人格（本人）が判定して回数を決める。第1回に1人だけ答えた場合は第2回を省き、呼んでいない回の欠席通知は送らない。
 値と判定のプロンプトは `personas.js` の `DEBATE`。両テーマとも`DEFAULTS.models.judge`（Haiku・medium）で判定と質問を1回のJSONで生成する。HTTP失敗・不正JSON・未完了時だけ`judge_fallback`（Luna・medium）へ1回切り替え、同じ20秒の期限を共有する。両社失敗なら現在の討議で統合する。
 
 ## A3の確認質問（5.0・2026-10-15公開）
@@ -149,9 +149,9 @@ Webの原案は表示せず、`research.js`のネイティブ引用から最大5
 - 討議の開始から `budget_ms`（90秒）を過ぎたら次の回を始めない（判定の前と、判定の後に聞き返す前の2か所で確かめる）。判定の失敗・時間切れ（`judge_ms`）は「答える」として扱う。
 - 変更前の実測（2026-10-04、手元から本番の API）：判定は1回 約2.5秒（推論トークン 60〜170）。ふだんの質問は第2回の後の判定で答えに進んでいた。
 
-通常経路では、画面がリクエストに `adaptive_debate: true` を付けたときだけ第3回以降を行う（トップページ・アプリ・`dj/request/` は付けている）。
+通常経路では、第2回の後に統合人格が判定して第3回以降を行う。`adaptive_debate: true` の印は 4.1 以降の画面（トップページ・アプリ・`dj/request/`）がすべて付けるので、Worker は読まない。
 第2回を省いた経路は、第1回の意見だけが残り、第2回の枠を出さず、考え中を解除して統合回答を表示する。設計§9.4の「第1回から統合へ進んだことが分かる表示」はこの組合せを指し、追加のラベルは設けない。
-付けない画面は第2回で止め、判定もしない。配布済みの古いアプリは第3回以降の `persona` イベントを初回の意見として保存してしまうため。
+印を付けない 4.0 以前の APK は分類の印（`classification_state`）も付けないので、討議の前に更新の案内（HTTP 409、`app_update_required`）で断る。
 
 ストリームのイベント（第3回以降）:
 
@@ -167,7 +167,7 @@ Webの原案は表示せず、`research.js`のネイティブ引用から最大5
 `personas.js` の `INTENT_CLASSIFY` と `classification.js` を本番・実装前確認・週次smokeで共有する。
 `classification_state: true` のトップページ・アプリでは、対話改修A1で初回にlanguage/malice/votable/intent/site_pagesの5問、継続では言語を省いた4問をJevへ1回で送る（2026-10-14にWorker公開。実測と公開確認は[対話改修評価](archive/対話改修評価.md)）。
 分類は最新本文全体（1,000文字まで）と直近2件までのユーザー本文、言語は最初のユーザー本文（500文字まで）を使う。画像・AI回答・状況説明は分類に送らない。
-DJは `entry: dj-request` によりmusic/no/no固定で、初回は言語とmaliceの2問、以後はmaliceだけ。毎回の本文と直近2件のユーザー本文を使い、状況説明とAIの返答は渡さない。古い契約（classification_stateなし）は従来のリクエストごとの言語1問を使う。
+DJは `entry: dj-request` によりmusic/no/no固定で、初回は言語とmaliceの2問、以後はmaliceだけ。毎回の本文と直近2件のユーザー本文を使い、状況説明とAIの返答は渡さない。`classification_state` を付けない 4.0 以前の APK は、分類も上流の呼び出しもせず、回数も数えずに HTTP 409（`app_update_required`）で更新を案内する。旧アプリは `error.message` をそのまま表示する。
 
 - 問いごとに選択肢と有限の0〜1のconfidenceを検査し、language/intent/site_pagesは0.5、votableは0.7以上を採用する。
 - 言語を引き継ぐ `reply_language` はversion・code・sourceを検査する。初回に失敗しても日本語の規則、固定した短いsample、UI言語で確定し、次のターンには再判定しない。
