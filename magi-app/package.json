@@ -24,7 +24,7 @@
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
     "@capacitor/filesystem": "8.1.6",
-    "@capacitor/ios": "8.6.3",
+    "@capacitor/ios": "9.1.0",
     "@capacitor/share": "8.0.3"
   },
   "engines": {
