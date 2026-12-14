@@ -17,8 +17,6 @@ vm.runInContext('globalThis.config = { model: SITE_SEARCH.model, temperature: SI
   + ' { input: { texts: ["転職の判断材料を整理してほしい", "OK"], hasLanguage: true }, expected: { votable: "no", intent: "consult" } },'
   + ' { input: { profile: "dj-request", texts: ["OK"], seed: "Please help me choose music." }, expected: { language: "en" } },'
   + ' { input: { profile: "dj-request", texts: ["OK"], seed: "日本語で曲の相談をしたいです。" }, expected: { language: "ja" } },'
-  + ' { input: { profile: "legacy", texts: ["DJを始めたい", "OK"] }, expected: { language: "ja" } },'
-  + ' { input: { profile: "legacy", texts: ["I want to start DJing."] }, expected: { language: "en" } },'
   + ' { input: { factMode: true, texts: ["楽譜の4分の4拍子はどういう意味？"], seed: "日本語でお願いします。" }, expected: { language: "ja", intent: "research", fresh: "no" } },'
   + ' { input: { factMode: true, hasLanguage: true, texts: ["今日の東京の天気を確認して。"] }, expected: { intent: "research", fresh: "yes" } },'
   + ' { input: { factMode: true, hasLanguage: true, texts: ["作業用に聴く曲を3曲すすめて。"] }, expected: { intent: "music", fresh: "no" } }'

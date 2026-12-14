@@ -16,23 +16,14 @@ const classifyQuestion = (name, fact) => fact && INTENT_CLASSIFY.fact_questions[
 export function classificationPayload({ profile = 'chat', texts = [], seed, hasLanguage = false, factMode = false, clarification = null, sharedTitle = null }) {
   const cfg = INTENT_CLASSIFY;
   const latest = texts.at(-1) || '';
-  let state, names;
-  if (profile === 'legacy') {
-    const p = cfg.profiles.legacy;
-    const recent = texts.filter(t => t.trim()).slice(-p.messages).map(t => classifySlice(t, p.message_max_chars));
-    if (!recent.length) return null;
-    state = { earlier_messages: recent.slice(0, -1), latest_message: recent.at(-1) };
-    names = p.questions;
-  } else {
-    const languageSeed = classifySlice(seed ?? texts.find(t => t.trim()) ?? '', cfg.language_seed_max_chars);
-    state = {
-      latest_message: classifySlice(latest, cfg.latest_max_chars),
-      earlier_messages: texts.slice(0, -1).filter(t => t.trim()).slice(-cfg.earlier_messages).map(t => classifySlice(t, cfg.earlier_max_chars)),
-      ...(!hasLanguage && languageSeed.trim() ? { language_seed: languageSeed } : {}),
-    };
-    names = cfg.profiles[profile].questions.filter(name => name === 'language'
-      ? !hasLanguage && !!languageSeed.trim() : !!latest.trim());
-  }
+  const languageSeed = classifySlice(seed ?? texts.find(t => t.trim()) ?? '', cfg.language_seed_max_chars);
+  const state = {
+    latest_message: classifySlice(latest, cfg.latest_max_chars),
+    earlier_messages: texts.slice(0, -1).filter(t => t.trim()).slice(-cfg.earlier_messages).map(t => classifySlice(t, cfg.earlier_max_chars)),
+    ...(!hasLanguage && languageSeed.trim() ? { language_seed: languageSeed } : {}),
+  };
+  let names = cfg.profiles[profile].questions.filter(name => name === 'language'
+    ? !hasLanguage && !!languageSeed.trim() : !!latest.trim());
   if (!names.length) return null;
   // 直前の追加質問に対する回答だけ、通常のAI返信とは分けて分類の材料にする。
   if (profile === 'chat' && clarification) state.clarification = clarification;
@@ -90,7 +81,7 @@ export function acceptedChoice(name, answer, factMode = false) {
 }
 
 export async function classifyQuery(env, input, signal, log) {
-  const { profile, texts, seed, replyLanguage, uiLanguage, fallback, factMode = false, clarification = null, sharedTitle = null } = input;
+  const { profile, texts, seed, replyLanguage, uiLanguage, factMode = false, clarification = null, sharedTitle = null } = input;
   const payload = classificationPayload({ profile, texts, seed, hasLanguage: !!replyLanguage, factMode, clarification, sharedTitle });
   let answers = {};
   const started = Date.now();
@@ -116,9 +107,6 @@ export async function classifyQuery(env, input, signal, log) {
       Date.now() - started);
   }
   const code = choices.language;
-  if (profile === 'legacy') {
-    return { langNote: code && code !== 'other' ? languageNote({ code }) : fallback };
-  }
   const language = replyLanguage || (code && code !== 'other' ? { version: 1, code, source: 'jev' } : fixedLanguage(seed, uiLanguage));
   const dj = profile === 'dj-request', site = profile === 'site-search';
   const noText = !(texts.at(-1) || '').trim();

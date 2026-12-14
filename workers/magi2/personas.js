@@ -418,8 +418,8 @@ export const MAGI_MODE = {
 // （なぜなぜ分析の5回にならう）。判定は第2〜4回の後の最大3回で、第5回の後は判定せずに統合する。
 // 判定の基準は「一致したか」ではない（3人格は気質と会社を分けて意見をばらけさせているので、収束を求めると
 // 多数派への同調が進む）。第2・3回の後は理由・具体性・判断基準も掘り、第4回の後からは答えを変えうる論点に絞る。
-// 画面がリクエストに adaptive_debate:true を付けたときだけ回す。付けない画面（配布済みの古いアプリ）は2回で止める
-// （古い画面は第3回以降の persona イベントを初回の意見として保存してしまう）。
+// サイト・音楽の質問（事実モード以外）は2回で止める。adaptive_debate の印は 4.1 以降の画面がすべて送るので読まない
+// （印を送らなかった 4.0 以前の APK は、分類の印も無いので更新の案内で断る）。
 // 判定に失敗・時間切れしたら、その時点の討議で統合する（会話は止めない）。
 export const DEBATE = {
   constraint_rules: CONSTRAINT_RULES,
@@ -583,8 +583,8 @@ export const SYNTH_BIAS = {
 };
 
 // 出力の言語。指示・人格カード・討議メモが日本語なので、「ユーザーの入力言語で」と書くだけでは英語の会話にも
-// 日本語で答える（CASPER とタイトルは英語の質問の大半で日本語になった）。src/index.js の replyLanguageNote が
-// ユーザーの言葉を引用して付ける（3人格は指示の後ろと今回の発言の後ろの両方、統合・予測は今回の発言の後ろ、タイトルは指示の後ろ）。
+// 日本語で答える（CASPER とタイトルは英語の質問の大半で日本語になった）。classification.js の languageNote が
+// 判定した言語、または判定できないときはユーザーの言葉を引用して付ける（3人格は指示の後ろと今回の発言の後ろの両方、統合・予測は今回の発言の後ろ、タイトルは指示の後ろ）。
 // 言語の見分けはモデルに任せる。かなの文字を含み他言語の文字が混じらない発言だけ、日本語と明示する。
 // 混在文は固有名詞や引用語で決めず、文の主言語に従わせる。
 // 引用できる発言が無いときは付けない
@@ -673,7 +673,6 @@ export const INTENT_CLASSIFY = {
     'site-search': { questions: ['language', 'malice'] },
     chat: { questions: ['language', 'malice', 'votable', 'intent', 'site_pages'] },
     'dj-request': { questions: ['language', 'malice'] },
-    legacy: { questions: ['language'], messages: 3, message_max_chars: 500 },
   },
   questions: {
     malice: {

@@ -45,7 +45,7 @@ function transport(patch=()=>null) {
 }
 test('固定の拒否要求と新旧の履歴を検査し、結果に入力本文やカタログ本文を残さない',async()=>{
   const report=await verifyPublication({fetcher:transport(),readDeployment:version,expected});
-  assert.equal(report.ok,true);assert.equal(report.cases.length,10);
+  assert.equal(report.ok,true);assert.equal(report.cases.length,11);
   assert.doesNotMatch(JSON.stringify(report),/x{30}|description|素材|MELCHIOR/);
 });
 test('版IDとSHAが異なれば最初に止まり、確認中の割り込みも不合格になる',async()=>{
