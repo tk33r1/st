@@ -8,21 +8,27 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
+  pull-requests: write  # 以前の運用のレビュー用PRが残っていたら閉じる
   issues: write
+  actions: write        # MAGI Chat Gate の起動（push-with-retry.sh。Pages の公開条件）
 
 concurrency:
   group: ai-model-update-watch
   cancel-in-progress: false
 
 env:
-  UPDATE_BRANCH: automation/ai-model-update
+  OLD_PR_BRANCH: automation/ai-model-update
   ALERT_FROM: ${{ secrets.ALERT_FROM }}
   ALERT_TO: ${{ secrets.ALERT_TO }}
 
+# 新しいモデルは、検査（スモークテスト）に合格したら確認なしで main に入れ、関係する Worker を公開する（本人指定 2026-12-15）。
+# 人に知らせるのは、検査の不合格・停止予定・公開の失敗など、人の判断か調査が要るときだけ（Issue）。
 jobs:
   watch:
     runs-on: ubuntu-latest
+    outputs:
+      workers: ${{ steps.apply.outputs.workers }}
+      sha: ${{ steps.apply.outputs.sha }}
     steps:
     - name: Checkout main
       uses: actions/checkout@v7
@@ -56,12 +62,12 @@ jobs:
         {
           echo "## 現在のモデルのスモークテスト"
           echo
-          python .github/scripts/ai_models.py smoke
+          python .github/scripts/ai_models.py smoke --summary-out "$RUNNER_TEMP/smoke.json"
           echo
         } 2>&1 | tee "$RUNNER_TEMP/smoke.md"
 
-    # モデルID・エイリアスの表示名はスモークテストに通ったものだけが正本に書かれる。停止予定などの要確認事項が
-    # あると失敗扱いになるが、書かれた候補のPRはそれとは別に作る。
+    # モデルID・表示名はスモークテストに通ったものだけが正本に書かれる。停止予定などの要確認事項が
+    # あると失敗扱いになるが、書かれた切り替えはそれとは別に反映する。
     - name: Discover model updates
       id: discover
       continue-on-error: true
@@ -69,63 +75,105 @@ jobs:
         ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}  # 新しい無料版の検査に使う。無ければ切り替えを見送る
       run: |
         set -o pipefail
-        status=0
-        python .github/scripts/ai_models.py update 2>&1 | tee "$RUNNER_TEMP/ai-model-report.md" || status=$?
-        { echo; cat "$RUNNER_TEMP/smoke.md"; } >> "$RUNNER_TEMP/ai-model-report.md"
-        exit "$status"
+        python .github/scripts/ai_models.py update --summary-out "$RUNNER_TEMP/update.json" 2>&1 | tee "$RUNNER_TEMP/update.md"
 
-    - name: Create or update review PR
-      id: review_pr
+    - name: Apply model updates to main
+      id: apply
+      if: ${{ always() }}
       continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        if git diff --quiet; then
+        if git diff --quiet -- config/ai-models.json; then
           echo "変更なし"
           exit 0
         fi
-        pr_number="$(gh pr list --state open --head "$UPDATE_BRANCH" --json number --jq '.[0].number // empty')"
-        if [ -n "$pr_number" ]; then
-          # 人が互換性の修正などを足したPRは上書きしない。候補の情報だけコメントで伝える
-          human_commits="$(gh pr view "$pr_number" --json commits --jq '[.commits[].authors[].email | select(contains("github-actions") | not)] | length')"
-          if [ "$human_commits" != "0" ]; then
-            gh pr comment "$pr_number" --body-file "$RUNNER_TEMP/ai-model-report.md"
-            echo "::warning::PR #$pr_number に人のコミットがあるため、ブランチを上書きしませんでした"
-            exit 0
-          fi
-        fi
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git switch -c "$UPDATE_BRANCH"
-        git commit -am "update AI models"
-        # ボットのコミットしかないブランチは、毎回 main から作り直して上書きしてよい
-        git push --force origin "HEAD:refs/heads/$UPDATE_BRANCH"
+        git commit -m "Update AI models" -- config/ai-models.json
+        bash .github/scripts/push-with-retry.sh
+        echo "applied=true" >> "$GITHUB_OUTPUT"
+        echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        echo "workers=$(python -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["workers"]))' "$RUNNER_TEMP/update.json")" >> "$GITHUB_OUTPUT"
+        # 以前の運用（レビュー用PR）のPRが残っていれば、もう要らないので閉じる
+        pr_number="$(gh pr list --state open --head "$OLD_PR_BRANCH" --json number --jq '.[0].number // empty')"
         if [ -n "$pr_number" ]; then
-          gh pr edit "$pr_number" --title "Update AI models" --body-file "$RUNNER_TEMP/ai-model-report.md"
-        else
-          gh pr create --base main --head "$UPDATE_BRANCH" --title "Update AI models" --body-file "$RUNNER_TEMP/ai-model-report.md"
+          gh pr close "$pr_number" --delete-branch --comment "新しいモデルは確認なしで main に反映する運用に変えたので閉じます（$(git rev-parse --short HEAD) に反映済み）。" || true
         fi
 
-    - name: Report failure
-      if: ${{ always() && (steps.smoke.outcome == 'failure' || steps.discover.outcome == 'failure' || steps.review_pr.outcome == 'failure') }}
+    - name: Report problems
+      if: ${{ always() && (steps.smoke.outcome == 'failure' || steps.discover.outcome == 'failure' || steps.apply.outcome == 'failure') }}
       env:
         GH_TOKEN: ${{ github.token }}
-        PR_OUTCOME: ${{ steps.review_pr.outcome }}
+        APPLIED: ${{ steps.apply.outputs.applied }}
       run: |
-        touch "$RUNNER_TEMP/ai-model-report.md"
-        if [ "$PR_OUTCOME" = failure ]; then
-          title="AIモデル更新PRの作成に失敗"
-          printf '\nPR作成に失敗しました。ActionsがPull Requestを作成できるリポジトリ設定か確認してください。\n' >> "$RUNNER_TEMP/ai-model-report.md"
-        else
-          title="AIモデル更新監視で確認が必要"
-        fi
-        printf '\n実行: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/ai-model-report.md"
+        body="$RUNNER_TEMP/issue.md"
+        python .github/scripts/ai_models.py report \
+          --update "$RUNNER_TEMP/update.json" --smoke "$RUNNER_TEMP/smoke.json" \
+          --update-log "$RUNNER_TEMP/update.md" --smoke-log "$RUNNER_TEMP/smoke.md" \
+          ${APPLIED:+--applied} > "$body"
+        printf '\n実行の記録: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$body"
+        # 同じ題の Issue が開いていればコメントで足す（題で探すので、題は変えない）
+        title="AIモデル更新監視で確認が必要"
         issue_number="$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')"
         if [ -n "$issue_number" ]; then
-          gh issue comment "$issue_number" --body-file "$RUNNER_TEMP/ai-model-report.md"
+          gh issue comment "$issue_number" --body-file "$body"
         else
-          gh issue create --title "$title" --body-file "$RUNNER_TEMP/ai-model-report.md"
+          gh issue create --title "$title" --body-file "$body"
         fi
         exit 1
+
+  # 切り替えたモデルを本番の Worker へ出す。手動の公開（deploy-worker.yml）と同じ部品を使うので、
+  # magi2 は同じ SHA の MAGI Chat Gate に通ってから公開される
+  deploy:
+    needs: watch
+    if: ${{ !cancelled() && needs.watch.outputs.workers != '' && needs.watch.outputs.workers != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJSON(needs.watch.outputs.workers) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-worker-core.yml
+    with:
+      worker: ${{ matrix.worker }}
+      sha: ${{ needs.watch.outputs.sha }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+
+  deploy-failed:
+    needs: [watch, deploy]
+    if: ${{ always() && needs.deploy.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+    - name: Report deploy failure
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        WORKERS: ${{ join(fromJSON(needs.watch.outputs.workers), '・') }}
+        SHA: ${{ needs.watch.outputs.sha }}
+      run: |
+        body="$RUNNER_TEMP/issue.md"
+        cat > "$body" <<EOF
+        # AIモデルの切り替えの公開に失敗
+
+        **結論: 対応が必要です。新しいモデルは main に入りましたが、Worker（${WORKERS}）の公開に失敗したので、本番は前のモデルのままです。**
+
+        ## やること
+
+        1. **公開が止まった理由を調べる**
+            - 下の実行の記録で、失敗した Worker と段階（MAGI Chat Gate か公開か）を見る（このお知らせを Claude Code に渡して調べさせればよい）
+            - 直したら、Actions の「Deploy Worker」で同じ Worker を選んで公開する
+
+        反映したコミット: ${SHA}
+        実行の記録: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+        EOF
+        gh issue create --title "AIモデルの切り替えの公開に失敗" --body-file "$body"

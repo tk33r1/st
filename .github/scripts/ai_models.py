@@ -30,7 +30,7 @@ MODEL_LITERAL_RE = re.compile(
     r'gpt-[0-9][a-z0-9._-]*|o[1-9](?:-(?:mini|pro|preview)[a-z0-9._-]*)?|'
     r'deepseek-[a-z0-9._-]+|claude-[a-z0-9._-]+|gemini-[a-z0-9._-]+|'
     r'mistral-[a-z0-9._-]+|grok-[a-z0-9._-]+|command-r[a-z0-9._-]*|llama-[a-z0-9._-]+|jev-[a-z0-9._-]+|'
-    r's[12](?:[.][0-9]+)?-pro(?:-free)?|drama-[0-9]+'
+    r's[1-9](?:[.][0-9]+)?-pro(?:-free)?|drama-[0-9]+'
     r')(?![\w.-])',
     re.IGNORECASE,
 )
@@ -613,8 +613,8 @@ PROVIDERS = {
         'channels': {'flash': None},
         'smoke': smoke_deepseek,
     },
-    # 判定専用のモデル（文章を生成しない）。モデル一覧の API が無く、jev-latest は版を追う固定のエイリアスなので、
-    # 更新の監視はせず、スモークテストだけを毎週行う。chat_url は判定の口（スモークテストの呼び出し先）
+    # 判定専用のモデル（文章を生成しない）。jev-latest は「最新の正式版」を指すエイリアスで、新しい版が出ると
+    # TypeSafe 側で自動的に移る（docs.typesafe.ai/models）。こちらで切り替える物が無いので、スモークテストだけを毎週行う。chat_url は判定の口（スモークテストの呼び出し先）
     'typesafe': {
         'key_env': 'TYPESAFE_API_KEY',
         'chat_url': 'https://api.typesafe.ai/v1/systemone',
@@ -622,14 +622,16 @@ PROVIDERS = {
         'watch': False,
         'smoke': smoke_typesafe,
     },
-    # 読み上げ（Fish Audio）。無料版のエイリアスを使い、モデル一覧の API が無いので更新の監視はしない。
-    # キー（リポジトリ Secret の FISH_AUDIO_API_KEY）が無い間は smoke を飛ばす（読み上げを有効にする前の準備期間のため）
+    # 読み上げ（Fish Audio）。モデル一覧の API が無いので、公式の料金表（Markdown 版）に載っている ID を一覧として読む。
+    # 費用を 0 に保つため、無料版（`s<版>-pro-free`）の中で一番新しいものを使う（本人の方針は「新しいモデルを使う」。2026-12-15）。
+    # キー（リポジトリ Secret の FISH_AUDIO_API_KEY）が無い間は smoke を飛ばし、新しい版への切り替えも検査できないので止める
     'fishaudio': {
         'key_env': 'FISH_AUDIO_API_KEY',
         'key_optional': True,
+        'models_doc_url': 'https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits.md',
         'chat_url': 'https://api.fish.audio/v1/tts',
-        'channels': {'tts': None},
-        'watch': False,
+        'channels': {'tts': re.compile(r's(\d+(?:\.\d+)*)-pro-free')},
+        'display_name_template': 'Fish Audio S{version}-Pro Free',
         'smoke': smoke_fishaudio,
     },
 }
@@ -746,6 +748,22 @@ def fetch_models_page(provider, url, headers):
     return body
 
 
+def fetch_doc_models(provider, pconf):
+    """モデル一覧の API が無い会社は、公式の料金表に `ID` の形で載っているものを一覧として扱う。"""
+    request = urllib.request.Request(pconf['models_doc_url'], headers={
+        'Accept': 'text/markdown, text/plain', 'User-Agent': 'tk.st-ai-model-watch/1.0',
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            text = response.read().decode('utf-8')
+    except (OSError, UnicodeError) as e:
+        raise RuntimeError(f'{provider}: 公式の料金表の取得に失敗: {e}') from e
+    ids = set(re.findall(r'`([a-z0-9][a-z0-9.-]*)`', text))
+    if not any(pattern.fullmatch(m) for pattern in pconf['channels'].values() if pattern for m in ids):
+        raise RuntimeError(f'{provider}: 公式の料金表から使えるモデルを読み取れません（表の形が変わった可能性）')
+    return {m: {} for m in ids}
+
+
 def version_key(pattern, model):
     parts = [int(part) for part in re.split(r'[.-]', pattern.fullmatch(model).group(1))]
     while len(parts) > 1 and parts[-1] == 0:  # gpt-6 と gpt-6.0 を同じ版として扱う
@@ -836,7 +854,7 @@ def fetch_deepseek_display_name(url, model):
     return parse_deepseek_display_name(html, model)
 
 
-def update_registry():
+def update_registry(summary_path=None):
     """新しい版を探し、スモークテストに通った候補だけを正本へ書く。
 
     確認が必要な事柄（一覧の取得失敗、停止予定、候補の不合格）は最後に例外で知らせるが、
@@ -854,19 +872,24 @@ def update_registry():
         '',
     ]
     changes = []
-    problems = []
+    change_items = []  # 本文の「やること」用（changes は詳しい記録用）
+    problems = []  # (種類, 対象, 文)。種類は report の UPDATE_PROBLEMS を参照
     workers_to_deploy = set()
 
     for provider, pconf in PROVIDERS.items():
         if not pconf.get('watch', True):
-            report.extend(f'- {provider}.{channel}: エイリアス `{model_id(provider, channel, registry)}`（更新の監視なし。スモークテストのみ）'
+            report.extend(f'- {provider}.{channel}: エイリアス `{model_id(provider, channel, registry)}`（常に最新の正式版を指すので、自動で最新版になる。スモークテストのみ）'
                           for channel in pconf['channels'])
             continue
         try:
-            api_key = api_key_for(provider, pconf)
-            by_id = fetch_models(provider, pconf, api_key)
+            if pconf.get('models_doc_url'):
+                api_key = os.environ.get(pconf['key_env'], '').strip()
+                by_id = fetch_doc_models(provider, pconf)
+            else:
+                api_key = api_key_for(provider, pconf)
+                by_id = fetch_models(provider, pconf, api_key)
         except RuntimeError as e:
-            problems.append(str(e))
+            problems.append(('list', provider, str(e)))
             report.append(f'- {provider}: 未確認（{e}）')
             continue
 
@@ -876,10 +899,10 @@ def update_registry():
             current = model_id(provider, channel, registry)
             live = by_id.get(current)
             if not live:
-                problems.append(f'{label}: 現在のモデル {current} が一覧にありません')
+                problems.append(('missing', label, f'{label}: 現在のモデル {current} が一覧にありません'))
             elif live.get('shutdown_date') or live.get('retires_at'):
                 retirement = live.get('shutdown_date') or live['retires_at']
-                problems.append(f'{label}: {current} の停止予定日は {retirement}')
+                problems.append(('retire', label, f'{label}: {current} の停止予定日は {retirement}'))
             status = '' if live else '（⚠ 一覧にない）'
             if pattern is None:
                 report.append(f'- {label}: エイリアス `{current}`{status}')
@@ -890,11 +913,13 @@ def update_registry():
                     if display_name != entry.get('display_name'):
                         detail = pconf['smoke'](pconf['chat_url'], api_key, current)
                         changes.append(f'{label}: 表示名 `{entry.get("display_name")}` → `{display_name}`（スモークテスト合格: {detail}）')
+                        change_items.append({'label': label, 'kind': 'display_name',
+                                             'before': entry.get('display_name'), 'after': display_name})
                         entry['display_name'] = display_name
                         workers_to_deploy.add('magi2')
                     report.append(f'- {label}: 実モデル `{display_name}`（出典: {pconf["display_names_url"]}）')
                 except RuntimeError as e:
-                    problems.append(str(e))
+                    problems.append(('display', label, str(e)))
                     report.append(f'- {label}: 表示名の更新を見送り（{e}）。前回の表示名を保持します。')
                 continue
 
@@ -905,20 +930,25 @@ def update_registry():
                 report.append(f'- {label}: 最新 `{current}`{status}')
                 continue
             candidate = max(newer, key=lambda m: version_key(pattern, m))
+            if not api_key:
+                problems.append(('nokey', label, f'{label}: 新しい版 {candidate} があるが、{pconf["key_env"]} が未設定で検査できない'))
+                report.append(f'- {label}: 更新候補 `{candidate}` は検査できないため見送り（現在 `{current}`{status}）')
+                continue
             try:
                 display_name = versioned_display_name(pconf, channel, candidate)
                 detail = pconf['smoke'](pconf['chat_url'], api_key, candidate)
             except RuntimeError as e:
-                problems.append(f'{label}: 更新候補 {candidate} がスモークテストに失敗: {e}')
+                problems.append(('candidate', label, f'{label}: 更新候補 {candidate} がスモークテストに失敗: {e}'))
                 report.append(f'- {label}: 更新候補 `{candidate}` はスモークテスト失敗のため見送り（現在 `{current}`{status}）')
                 continue
             entry['id'] = candidate
             entry['display_name'] = display_name
             if provider == 'openai':
                 workers_to_deploy.update(('magi2', 'games', 'dj-request'))
-            elif provider == 'anthropic':
+            elif provider in ('anthropic', 'fishaudio'):
                 workers_to_deploy.add('magi2')
             changes.append(f'{label}: `{current}` → `{candidate}`（スモークテスト合格: {detail}）')
+            change_items.append({'label': label, 'kind': 'model', 'before': current, 'after': candidate})
             report.append(f'- {label}: 更新候補 `{current}` → `{candidate}`')
 
     report.extend(['', '## 変更', ''])
@@ -946,52 +976,211 @@ def update_registry():
         report.append('- 変更なし')
     if problems:
         report.extend(['', '## 要確認', ''])
-        report.extend(f'- {problem}' for problem in problems)
+        report.extend(f'- {text}' for _, _, text in problems)
 
     print('\n'.join(report))
+    write_summary(summary_path, {
+        'changes': change_items,
+        'workers': sorted(workers_to_deploy),
+        'problems': [{'kind': kind, 'label': label, 'text': text} for kind, label, text in problems],
+    })
     if problems:
-        raise RuntimeError('; '.join(problems))
+        raise RuntimeError('; '.join(text for _, _, text in problems))
 
 
-def smoke_test():
+def write_summary(path, data):
+    """週次の見張りの本文（report）に渡す結果。書き出し先が無ければ何もしない（手元の実行）。"""
+    if path:
+        Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+def smoke_test(summary_path=None):
     registry = load_registry()
     failures = []
+    skipped = []
     for provider, pconf in PROVIDERS.items():
         if pconf.get('key_optional') and not os.environ.get(pconf['key_env'], '').strip():
             print(f'[SKIP] {provider}: {pconf["key_env"]} が未設定のため、スモークテストを飛ばします')
+            skipped.append({'label': provider, 'reason': f'{pconf["key_env"]} が未設定'})
             continue
         try:
             api_key = api_key_for(provider, pconf)
         except RuntimeError as e:
-            failures.append(str(e))
+            failures.append({'label': provider, 'model': '', 'name': '', 'error': str(e)})
             continue
         for channel in pconf['channels']:
             model = model_id(provider, channel, registry)
             try:
                 detail = pconf['smoke'](pconf['chat_url'], api_key, model)
             except Exception as e:  # 1社の失敗（検査の不合格・応答の形の崩れも含む）で、残りの会社の確認を止めない
-                failures.append(f'{provider}.{channel} ({model}): {type(e).__name__ + ": " if not isinstance(e, RuntimeError) else ""}{e}')
+                error = f'{type(e).__name__ + ": " if not isinstance(e, RuntimeError) else ""}{e}'
+                failures.append({'label': f'{provider}.{channel}', 'model': model,
+                                 'name': registry[provider][channel].get('display_name') or model, 'error': error})
                 continue
             print(f'[OK] {provider}.{channel}: {model}（{detail}）')
+    write_summary(summary_path, {'failures': failures, 'skipped': skipped})
     if failures:
-        raise RuntimeError('; '.join(failures))
+        raise RuntimeError('; '.join(f'{f["label"]} ({f["model"]}): {f["error"]}' if f['model'] else f['error']
+                                     for f in failures))
+
+
+# ---- 週次の見張りの本文（PR・Issue。通知メールにもなる） ----
+# 読む人が最初の数行で「何をすればよいか」を分かるように、結論 → やること → 様子見 → 詳しい記録 の順に書く。
+# 詳しい記録（各社の結果・スモークテストのログ）は従来の出力をそのまま折りたたんで末尾に付ける。
+
+# 混雑・障害による失敗。post_json は再試行してから諦めるので、それでも残ったものを「様子見」にする
+TRANSIENT_RE = re.compile(r'HTTP (?:408|429|5\d\d)\b|TypeSafe HTTP (?:429|5\d\d)\b|接続エラー|timed out|タイムアウト')
+
+# スモークテストのエラー文の手がかり → 本番で同じ呼び出しをしている機能（AI_MODELS.md「スモークテストの中身」の要約）
+SMOKE_AREAS = (
+    ('--validate-verifier-smoke', 'MAGI の Web 検索の答えを出典と照合する処理'),
+    ('--validate-research-smoke', 'MAGI の Web 検索'),
+    ('--validate-site-smoke', 'MAGI と 404 のページ選び'),
+    ('議題化', 'MAGI の採決の議題づくり'),
+    ('討議の判定', 'MAGI の討議を続けるかの判定'),
+)
+
+# 更新の確認で見つかった事柄。(様子見なら True, 見出し, 説明)
+UPDATE_PROBLEMS = {
+    'missing': (False, '使っているモデルが各社の一覧から消えた',
+                'まもなく呼べなくなる可能性が高い。後継のモデルへ切り替える'),
+    'retire': (False, '使っているモデルに停止予定日が付いた',
+               '停止日までに後継のモデルへ切り替える'),
+    'list': (True, 'モデルの一覧を取れなかった',
+             '各社の一時的な障害のことが多い。今回は新しい版の有無を確かめられていない'),
+    'candidate': (True, '新しい版が検査に通らなかったので見送った',
+                  'いまのモデルはそのまま動いている。来週もう一度試す'),
+    'display': (True, 'DeepSeek の表示名を確かめられなかった',
+                '前回の表示名のまま。公式ページの形が変わった可能性がある'),
+    'nokey': (False, '新しい版があるが、検査用のキーが無いので切り替えられない',
+              'リポジトリの Secret にキーを登録する（Worker の secret と同じ値でよい）。登録すれば次の確認で自動で切り替わる'),
+}
+
+
+def read_summary(path):
+    """書き出された結果を読む。無い・壊れているときは None（その段階が途中で止まった）。"""
+    try:
+        return json.loads(Path(path).read_text(encoding='utf-8')) if path else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
+    """結果から本文を組み立てる。update・smoke は書き出された結果（途中で止まったら None）。
+    applied は、検査に合格した切り替えを main へ反映できたか（本人指定 2026-12-15: 新しいモデルへは確認なしで切り替える）。"""
+    todo, watch, done, fine = [], [], [], []
+
+    if update is None:
+        todo.append(('新しい版の確認が途中で止まった',
+                     ['正本の形式の誤りなどで最後まで動かなかった。下の「詳しい記録」の最後のエラーを見る'
+                      '（このお知らせを Claude Code に渡して調べさせればよい）']))
+    elif update['changes']:
+        lines = []
+        for c in update['changes']:
+            what = '表示名' if c['kind'] == 'display_name' else 'モデル'
+            lines.append(f'{c["label"]} の{what}: `{c["before"]}` → `{c["after"]}`（新しい方で検査に合格済み）')
+        names = '・'.join(update['workers'])
+        if applied:
+            lines.append(f'main に反映し、{names} の公開を始めた。公開に失敗したら別にお知らせする' if names
+                         else 'main に反映した（GitHub Actions の処理は次の実行から新しい設定を使う）')
+            done.append(('新しいモデルへ切り替えた', lines))
+        else:
+            lines.append('この実行の記録（下の URL）で、main への push で止まった理由を見る'
+                         '（このお知らせを Claude Code に渡して調べさせればよい）')
+            todo.append(('新しいモデルへの切り替えを main に反映できなかった', lines))
+
+    if smoke is None:
+        todo.append(('いまのモデルの検査が途中で止まった',
+                     ['下の「詳しい記録」の最後のエラーを見る（このお知らせを Claude Code に渡して調べさせればよい）']))
+    else:
+        for f in smoke['failures']:
+            who = f'{f["name"]}（`{f["model"]}`）' if f['model'] else f['label']
+            error = f['error'] if len(f['error']) <= 600 else f['error'][:600] + '…'
+            if TRANSIENT_RE.search(f['error']):
+                watch.append((f'{who} の検査が混雑・障害で失敗した',
+                              ['再試行しても通らなかった。来週も同じなら調べる。急ぐなら Actions から再実行する',
+                               f'エラー: `{error}`']))
+                continue
+            area = next((name for key, name in SMOKE_AREAS if key in f['error']), None)
+            impact = (f'本番の「{area}」で同じ失敗が起きうる' if area
+                      else '本番で同じ呼び出しをしている機能で失敗が起きうる（どこかは .github/AI_MODELS.md の表）')
+            todo.append((f'{who} がいまの検査に通らない → 原因を調べる',
+                         [impact, 'このお知らせを Claude Code に渡して調べさせればよい', f'エラー: `{error}`']))
+        fine.extend(f'{s["label"]}: {s["reason"]}のため検査を省略' for s in smoke['skipped'])
+
+    for p in (update or {}).get('problems', []):
+        transient, heading, note = UPDATE_PROBLEMS.get(p['kind'], (False, '確認が必要', ''))
+        item = (f'{p["label"]}: {heading}', [note, f'詳細: {p["text"]}'] if note else [f'詳細: {p["text"]}'])
+        (watch if transient else todo).append(item)
+
+    if todo:
+        verdict = f'対応が必要なものが {len(todo)} 件あります' + (f'（ほかに様子見 {len(watch)} 件）' if watch else '')
+    elif watch:
+        verdict = f'すぐの対応は不要です。様子見が {len(watch)} 件あります'
+    else:
+        verdict = '対応は不要です'
+
+    out = ['# AIモデルの週次確認', '', f'**結論: {verdict}。**', '']
+    if todo:
+        out += ['## やること', '']
+        for i, (heading, lines) in enumerate(todo, 1):
+            out.append(f'{i}. **{heading}**')
+            out += [f'    - {line}' for line in lines]
+        out.append('')
+    if watch:
+        out += ['## 様子見でよいもの（来週も続いたら対応）', '']
+        for heading, lines in watch:
+            out.append(f'- **{heading}**')
+            out += [f'    - {line}' for line in lines]
+        out.append('')
+    if done:
+        out += ['## 自動で済んだこと（対応不要）', '']
+        for heading, lines in done:
+            out.append(f'- **{heading}**')
+            out += [f'    - {line}' for line in lines]
+        out.append('')
+    if fine:
+        out += ['## 参考', ''] + [f'- {line}' for line in fine] + ['']
+    log = '\n\n'.join(part.strip() for part in (update_log, smoke_log) if part and part.strip())
+    if log:
+        # 記録の見出し（#）が本文の見出しと並ばないように、一段下げる
+        log = re.sub(r'^(#+) ', lambda m: '#' * min(len(m.group(1)) + 2, 6) + ' ', log, flags=re.MULTILINE)
+        out += ['<details><summary>詳しい記録（各社の結果とスモークテストのログ）</summary>', '', log, '', '</details>', '']
+    return '\n'.join(out)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('check', help='正本の形式と、モデルIDの直書きがないことを検査する')
-    sub.add_parser('update', help='モデル一覧と公式のモデル詳細から新しい版・表示名を探し、スモークテストに通れば正本を更新する')
-    sub.add_parser('smoke', help='正本のモデルで実運用の呼び出し方を最小リクエストで試す')
+    update = sub.add_parser('update', help='モデル一覧と公式のモデル詳細から新しい版・表示名を探し、スモークテストに通れば正本を更新する')
+    update.add_argument('--summary-out', help='週次の見張り用に、結果を JSON で書き出す先')
+    smoke = sub.add_parser('smoke', help='正本のモデルで実運用の呼び出し方を最小リクエストで試す')
+    smoke.add_argument('--summary-out', help='週次の見張り用に、結果を JSON で書き出す先')
+    report = sub.add_parser('report', help='update・smoke の結果から、結論を先頭に置いた PR・Issue の本文を出す')
+    report.add_argument('--update', help='update --summary-out の JSON')
+    report.add_argument('--smoke', help='smoke --summary-out の JSON')
+    report.add_argument('--update-log', help='update の出力（詳しい記録として末尾に付ける）')
+    report.add_argument('--smoke-log', help='smoke の出力（同上）')
+    report.add_argument('--applied', action='store_true', help='検査に合格した切り替えを main へ反映できた')
     args = parser.parse_args()
 
     try:
         if args.command == 'check':
             return run_check()
         if args.command == 'update':
-            update_registry()
+            update_registry(args.summary_out)
             return run_check(quiet=True)
-        smoke_test()
+        if args.command == 'report':
+            def text(path):
+                try:
+                    return Path(path).read_text(encoding='utf-8') if path else ''
+                except OSError:
+                    return ''
+            print(build_report(read_summary(args.update), read_summary(args.smoke), args.applied,
+                               text(args.update_log), text(args.smoke_log)))
+            return 0
+        smoke_test(args.summary_out)
         return 0
     except RuntimeError as e:
         print(f'[ERROR] {e}', file=sys.stderr)

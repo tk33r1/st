@@ -6,12 +6,13 @@ MAGIの3社の画面は `display_name` を使い、APIには `id` を送る。�
 実運用で直接モデルを選ぶプロバイダーは Anthropic・OpenAI・DeepSeek の3社と、magi2 の言語の判定に使う
 TypeSafe AI（Jev。magi2の発言分類・初回言語判定、日刊ニトリのSNS採否、日刊ニトリ・リテールテックのニュース採否に使う、文章を生成しない判定専用のモデル）で、旧MAGIの `magi.tk.st` は
 外部バックエンドへの中継だけなので、この仕組みからは背後のモデルを確認・変更できない。
-Jev はモデル一覧の API が無く、`jev-latest` は版を追う固定のエイリアスなので、更新の監視はせずスモークテストだけを行う（`PROVIDERS` の `watch: False`）。
+Jev は `jev-latest`（TypeSafe の「最新の正式版」を指すエイリアス。新しい版が出ると TypeSafe 側で移る）を使うので、こちらで切り替える物が無い。更新の監視はせずスモークテストだけを行う（`PROVIDERS` の `watch: False`）。
 Jev の API の形・料金・規約・使い方の知見は [JEV.md](JEV.md) にまとめてある。
-magi2 の読み上げには Fish Audio（`fishaudio.tts`。無料版の `s2.1-pro-free`）を使う。モデル一覧の API が無いので更新の監視はせず（`watch: False`）、
+magi2 の読み上げには Fish Audio（`fishaudio.tts`）の無料版（`s<版>-pro-free`）のうち一番新しいものを使う（2026-12-15 に `s2.1-pro-free` が料金表から消え、`s3-pro-free` へ替えた）。
+モデル一覧の API が無いので、[料金の文書](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits.md)（Markdown 版）に `ID` の形で載っているものを一覧として読み、より新しい無料版があれば候補にする（`models_doc_url`）。
+有料版（`s3-pro` など）へは切り替えない（費用を 0 に保つ）。
 週次のスモークテストで `personas.js` の `SPEECH.voice_id` の声を使って短い文を1回読み、MP3 が返ることを確かめる（費用 0）。
-キーはリポジトリ Secret の `FISH_AUDIO_API_KEY`（Worker の secret `MAGI_FISH_AUDIO_API_KEY` と同じキーでよい）。未設定の間はスモークテストを飛ばす（`key_optional`）。
-料金・新しいモデルは [料金の文書](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits.md) を手で確かめる。
+キーはリポジトリ Secret の `FISH_AUDIO_API_KEY`（Worker の secret `MAGI_FISH_AUDIO_API_KEY` と同じキーでよい）。未設定の間はスモークテストを飛ばし、新しい版への切り替えも検査できないので見送って Issue で知らせる（`key_optional`）。
 
 ## 仕組み
 
@@ -44,18 +45,20 @@ magi2 の読み上げには Fish Audio（`fishaudio.tts`。無料版の `s2.1-pr
    使用中のエイリアスの実モデル名を取得する。表示名が変わった場合もスモークテストに通ったものだけを
    正本の `display_name` に書く。取得失敗・表の形式変更・対応が曖昧な場合は前回の表示名を保持し、Issueで知らせる。
    確認日時だけでは正本を更新しないので、版が同じなら毎週PRは増えない。
-3. **レビュー用PR**。正本が変わっていればPRを作る（ブランチ `automation/ai-model-update`）。
-   ほかの要確認事項（停止予定、DeepSeekの一覧取得失敗など）があってもPRは止めない。
-   PRに人のコミットがある場合はブランチを上書きせず、レポートをコメントするだけにする。
-4. **Issue**。スモークテストの失敗、現在のモデルが一覧にない、停止予定日がある、候補が不合格、
-   PRの作成失敗のいずれかがあれば、Issueを作成または追記する。
-
-自動マージとWorkerの自動デプロイはしない。PRをマージするとGitHub Actionsの生成処理は更新される。
-MAGI本体・ゲーム共通API・DJ ブースの曲の背景カードは `workers/magi2`・`workers/games`・`workers/dj-request` を
-手動デプロイして本番へ反映する。
-表示名だけの変更は `workers/magi2` の再デプロイでトップページと配布済みのMAGIアプリに反映される。
-`/magi2/models` の `model` は3社共通で画面用の表示名、`model_id` は実際にAPIへ指定するIDを返す。
-PR本文にも同じ手順を出す。
+3. **確認なしで切り替える**（本人指定 2026-12-15。「基本的に新しいモデルを使う。新しいモデルがあれば確認不要で替える」）。
+   正本が変わっていれば、PR を作らずに main へコミットし（`push-with-retry.sh`）、関係する Worker を同じ実行の中で公開する
+   （`deploy` ジョブ。手動の公開と同じ `deploy-worker-core.yml` なので、magi2 は同じ SHA の MAGI Chat Gate に通ってから出る）。
+   OpenAI の変更は `magi2`・`games`・`dj-request`、Anthropic・DeepSeek・Fish Audio は `magi2`。
+   ほかの要確認事項（停止予定、一覧の取得失敗など）があっても切り替えは止めない。以前の運用のレビュー用PR（ブランチ `automation/ai-model-update`）が残っていれば閉じる。
+   GitHub Actions の生成処理は main への反映の後から新しい設定を使う。表示名だけの変更も `workers/magi2` の公開でトップページと配布済みのMAGIアプリに反映される。
+   `/magi2/models` の `model` は3社共通で画面用の表示名、`model_id` は実際にAPIへ指定するIDを返す。
+4. **Issue**（人の判断か調査が要るときだけ）。スモークテストの失敗、現在のモデルが一覧にない、停止予定日がある、候補が不合格、
+   キーが無くて候補を検査できない、main への反映の失敗があれば、Issue「AIモデル更新監視で確認が必要」を作成または追記する。
+   Worker の公開に失敗したときは Issue「AIモデルの切り替えの公開に失敗」を作る。
+   本文は通知メールで最初の数行だけ読んでも分かるように、**結論 → やること → 様子見でよいもの → 自動で済んだこと → 詳しい記録（折りたたみ）** の順に書く
+   （`ai_models.py report`。`update`・`smoke` が `--summary-out` で書き出した結果から組み立てる）。
+   混雑・障害（HTTP 429・5xx・接続エラー）による失敗は、再試行しても残ったものでも「様子見」に分ける。
+   スモークテストの失敗には、本番で同じ呼び出しをしている機能を添える（`SMOKE_AREAS`）。
 
 ### スモークテストの中身
 

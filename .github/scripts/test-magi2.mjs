@@ -247,6 +247,8 @@ test('一時/設定: 通常v2署名の読み上げと旧v1の互換を保つ', a
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = p => readFileSync(join(root, p), 'utf8');
+// 読み上げのモデルは週次の見張りが新しい無料版へ自動で切り替える（ai_models.py）。直書きせず正本から読み、無料版であることだけを確かめる
+const FISH_MODEL = JSON.parse(read('config/ai-models.json')).fishaudio.tts.id;
 const mobile = read('magi-app/www/app.js');
 const home = read('index.html');
 const dj = read('dj/request/index.html');
@@ -6654,7 +6656,7 @@ test('読み上げ計画§1.3: 正しい要求は無料版・本人の声・設�
   assert.deepEqual([...new Uint8Array(await res.arrayBuffer())], [0xff, 0xfb, 1, 2, 3]);
   await Promise.all(w.waits);
   const call = w.fishCalls[0];
-  assert.equal(call.headers.model, 's2.1-pro-free');
+  assert.equal(call.headers.model, FISH_MODEL); assert.match(FISH_MODEL, /-free$/);
   assert.equal(call.headers.Authorization, 'Bearer fish-test');
   assert.deepEqual(call.body, { text: '予定 明日は晴れです。傘は要りません。', reference_id: 'c9eb5405fa784e61ae9b3b22621e9f6f',
     format: 'mp3', mp3_bitrate: 64, latency: 'balanced', normalize: true, prosody: { speed: 1 }, language: 'ja' });
@@ -6710,7 +6712,7 @@ test('読み上げ計画§1.3: 上流の401は通知して502、429は1秒後に
   const twice = speechWorker(() => new Response('busy', { status: 429 }));
   speechConfig(twice, 'SPEECH.retry_429_ms = 10');
   assert.equal((await twice.speak({ text, sig, part: 0 })).status, 502); assert.equal(twice.fishCalls.length, 2);
-  for (const c of [...w.fishCalls, ...busy.fishCalls, ...twice.fishCalls]) assert.equal(c.headers.model, 's2.1-pro-free');
+  for (const c of [...w.fishCalls, ...busy.fishCalls, ...twice.fishCalls]) assert.equal(c.headers.model, FISH_MODEL);
 });
 
 test('読み上げ計画§1.3: 声のモデルが無い（400 Reference not found）ときは通知して502、ほかの400は通知しない', async () => {

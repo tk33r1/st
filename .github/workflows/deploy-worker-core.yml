@@ -1,6 +1,6 @@
 name: Deploy Worker Core
 
-# 本人の手動公開（deploy-worker.yml）から呼ぶ。対象は確定したコミットに固定する。
+# 本人の手動公開（deploy-worker.yml）と、新しいAIモデルへの自動の切り替え（ai-model-watch.yml）から呼ぶ。対象は確定したコミットに固定する。
 on:
   workflow_call:
     inputs:
