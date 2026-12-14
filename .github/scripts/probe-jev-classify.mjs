@@ -24,7 +24,7 @@ const cases = [
   { seed: '判断材料を整理したいです。', texts: ['このサイトのツールを探したい', 'Which songs would you recommend for a DJ set?'], language: 'ja', intent: 'music' },
 ];
 const reports = [];
-for (const profile of ['first', 'continuing', 'dj-request', 'legacy']) {
+for (const profile of ['first', 'continuing', 'dj-request']) {
   const times = [], usages = [];
   const n = ['first', 'continuing'].includes(profile) ? count : 2;
   for (let i = 0; i < n; i++) {
