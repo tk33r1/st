@@ -166,11 +166,26 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
       if (ids.size) {
         const pkg = batch[i];
         const links = [...ids].sort().map(id => `[${id}](https://osv.dev/vulnerability/${id})`).join(', ');
-        findings.push(`セキュリティ上の問題が報告された部品: ${pkg.name} ${pkg.version}（${pkg.ecosystem}。使っている場所: ${pkg.sources.join('、')}）— ${links}`);
+        findings.push(`セキュリティ上の問題が報告された部品: ${pkg.name} ${pkg.version}（使っている場所: ${placesOf(pkg.sources)}）— ${links}`);
       }
     }
   }
   return findings.sort();
+}
+
+// 部品を使っている場所を、ファイル名ではなく何の場所かで書く（受け取る本人が読めるように）。前から順に照合する。
+const PLACES = [
+  ['magi-app/android/', 'MAGI アプリ（Android）'],
+  ['magi-app/www/vendor/', 'MAGI アプリ（同梱の部品）'],
+  ['magi-app/', 'MAGI アプリ'],
+  ['game/reverse-recaptcha/', 'ゲーム「Reverse reCAPTCHA」'],
+  ['workers/', 'サーバー（Workers）'],
+  ['assets/vendor/', 'サイト（同梱の部品）'],
+  ['.github/', '自動チェックの道具'],
+];
+export function placesOf(sources) {
+  const names = sources.map(source => PLACES.find(([prefix]) => source.startsWith(prefix))?.[1] ?? source);
+  return [...new Set(names)].join('、');
 }
 
 // GitHub の Dependabot の警告。日次の OSV 照合の対象外（GitHub Actions・Android Gradle など）は、
@@ -250,23 +265,23 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
         if (engines?.node !== `>=${current}`) report.findings.push(`設定のずれ: ${dir}/${file} の Node.js の版の指定（engines.node）が .node-version（>=${current}）と合っていません。`);
       }
     }
-    report.checked.push('Node.js: 公式リリース・サポート期限・engines の整合性');
+    report.checked.push('Node.js（土台）の新しい版・サポート期限・設定の食い違い');
   } catch (error) { report.errors.push(`Node.js: ${error.message}`); }
   try {
     const packages = inventory(root);
     report.findings.push(...await vulnerabilityFindings(packages, request));
-    report.checked.push(`OSV: npmの間接依存・同梱ライブラリ・固定Python依存・Androidの直接依存、計${packages.length}組`);
+    report.checked.push(`外部の部品 ${packages.length} 件の安全上の問題（照合先: OSV）`);
   } catch (error) { report.errors.push(`脆弱性照合: ${error.message}`); }
   try {
     const list = await alerts();
     if (list) {
       report.findings.push(...alertFindings(list));
-      report.checked.push('Dependabot の警告: GitHub Actions・Android など日次照合の対象外の分');
+      report.checked.push('GitHub のセキュリティ警告（上の照合の対象外の GitHub Actions・Android など）');
     }
   } catch (error) { report.errors.push(`Dependabot の警告: ${error.message}`); }
   try {
     const list = await watcher();
-    if (list) { report.findings.push(...list); report.checked.push('見張りの見張りの稼働'); }
+    if (list) { report.findings.push(...list); report.checked.push('自動チェックの見張り役が動いているか'); }
   } catch (error) { report.errors.push(`見張りの見張りの稼働: ${error.message}`); }
   report.findings.sort();
   return report;
@@ -288,16 +303,16 @@ export function markdown(report) {
     ? `今回、対応が必要なものが ${findings.length} 件見つかりました${errors.length ? `。また、点検の一部（${errors.length} 件）が途中で失敗しました` : ''}。`
     : errors.length ? `今回、対応が必要なものは見つかりませんでした。ただし、点検の一部（${errors.length} 件）が途中で失敗したため、問題が無いとは言い切れません。` : '今回、対応が必要なものは見つかりませんでした。';
   return [
-    '## 外部の部品（依存関係）の定期点検', '',
+    '## 外部の部品の定期点検', '',
     'サイトやアプリが使っている外部の部品（ライブラリ）と、それを動かす土台（Node.js）に、セキュリティ上の問題や古くなったものが無いかを毎日点検しています。',
     summary, '',
-    '**お願いしたいこと**: Claude に「依存の Issue を直して」と伝えてください。Claude が1件ずつ調べて直します。修正版がまだ無いものは、影響があるかを調べてここに書き残します。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。', '',
+    '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ調べて直します。修正版がまだ無いものは、影響があるかを調べてここに書き残します。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。', '',
     ...groups.filter(([, list]) => list.length).flatMap(([title, list]) => [`### ${title}`, '', ...list.map(x => `- ${x}`), '']),
     ...(errors.length ? ['### 点検できなかったもの', '', '次の点検は途中で失敗しました（点検の仕組みや通信の不具合）。この部分は確かめられていません。', '', ...errors.map(x => `- ${x}`), ''] : []),
     '<details><summary>今回点検した範囲</summary>', '',
     ...(report.checked.length ? report.checked.map(x => `- ${x}`) : ['- 完了した点検はありません。']), '',
     '</details>', '',
-    '点検の範囲と更新の手順は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、この Issue は自動で閉じます。',
+    '点検の範囲と更新の手順は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、このお知らせは自動で閉じます。',
   ].join('\n');
 }
 

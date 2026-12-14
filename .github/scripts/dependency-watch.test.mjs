@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inventory, nodeFindings, vulnerabilityFindings, scan, alertFindings, fetchAlerts, gradleDependencies, watcherFindings } from './dependency-watch.mjs';
+import { inventory, nodeFindings, vulnerabilityFindings, scan, alertFindings, fetchAlerts, gradleDependencies, watcherFindings, placesOf } from './dependency-watch.mjs';
 
 const schedule = { v24: { end: '2028-04-30' } };
 const releases = [
@@ -175,4 +175,11 @@ test('見張りの見張り: 止まっている・失敗・無効を指摘し、
   assert.match((await check('active', [run(20, 'failure')], [run(22)])).join(), /失敗した/);
   assert.match((await check('disabled_inactivity', [run(20)])).join(), /無効/);
   assert.equal(await watcherFindings({ token: '', repo: 'x/y' }), null);
+});
+
+test('部品を使っている場所は、ファイル名ではなく何の場所かで書く（重複はまとめる）', () => {
+  assert.equal(placesOf(['magi-app/package-lock.json', 'magi-app/android/variables.gradle', 'magi-app/www/vendor/SOURCES.json']), 'MAGI アプリ、MAGI アプリ（Android）、MAGI アプリ（同梱の部品）');
+  assert.equal(placesOf(['workers/package-lock.json', '.github/scripts/package-lock.json', 'assets/vendor/SOURCES.json']), 'サーバー（Workers）、自動チェックの道具、サイト（同梱の部品）');
+  assert.equal(placesOf(['magi-app/package-lock.json', 'magi-app/package-lock.json']), 'MAGI アプリ');
+  assert.equal(placesOf(['unknown/file']), 'unknown/file');
 });

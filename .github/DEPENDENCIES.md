@@ -22,7 +22,7 @@ PRではネットワークなしの監視器テストだけを行い、Issue書�
 
 ## 通知とGitHub設定
 
-対応候補または検査エラーがあると、`依存関係の更新・脆弱性の確認` というIssueを1件作る。
+対応候補または検査エラーがあると、`外部の部品の安全点検` というIssueを1件作る。
 内容に変化があったときだけ本文とコメントを更新し、同じ指摘で毎日通知しない。
 全検査が成功して対応候補がなくなったら閉じる。未解決のまま手動で閉じると次回は新しいIssueになる。
 全件のJSONはActionsのartifactに30日保存し、要約は実行画面にも残す。
@@ -33,9 +33,9 @@ Dependency graph・Dependabot alerts・Dependabot security updatesも有効に�
 既知の脆弱性の修正PRが作られる。通知先・メール配信はGitHubのWatch/Notifications設定に従う。
 GitHub の通知メールは英語だけなので、日本語の知らせだけを受けるよう、本人は次のように設定している（2026-12-06）。
 リポジトリの Watch は Custom の Issues だけ（Dependabot の PR のメールは来ない）、Settings → Notifications の Dependabot alerts のメールは切る。
-届くのは日本語の Issue 3件（「依存関係の更新・脆弱性の確認」「依存の更新: 確認が必要なもの」「自動チェックの状態」）の更新だけになる。
+届くのは日本語の Issue 3件（「外部の部品の安全点検」「外部の部品の更新: 確認が必要なもの」「自動チェックの状態」）の更新だけになる。
 Dependabot の警告のメールを切っても、警告は次のように日本語の Issue に出る（どれも最大1日遅れる）。
-- npm 4か所・同梱ライブラリ・固定 Python 依存・Android の直接の依存・Node.js は、dependency-watch が OSV へ照合して Issue「依存関係の更新・脆弱性の確認」に出す。
+- npm 4か所・同梱ライブラリ・固定 Python 依存・Android の直接の依存・Node.js は、dependency-watch が OSV へ照合して Issue「外部の部品の安全点検」に出す。
 - それ以外（GitHub Actions など）は、dependency-watch が GitHub の Dependabot の警告の一覧を読み、同じ Issue に足す（2026-12-06）。
   修正版が無い・Dependabot が上げられないため PR にならない警告も、ここで拾う。npm・pip の警告は OSV の照合と重なるので足さない。
   Actions の GITHUB_TOKEN では警告を読めない（`security-events: read` を付けても 403 になることを 2026-12-06 に確かめた）。
@@ -48,7 +48,8 @@ Dependabot の警告のメールを切っても、警告は次のように日本
 2. Repository access は Only select repositories で `tk33r1/st` だけ。Permissions は Repository permissions の **Dependabot alerts: Read-only** だけ（ほかは付けない）。
 3. 作った値を `gh secret set DEPENDABOT_ALERTS_TOKEN --repo tk33r1/st` に貼る（または Settings → Secrets and variables → Actions）。
 
-本人がすることは、Issue が届いたら Claude に「依存の Issue を直して」と伝えることだけ（2026-12-06 本人の希望。各 Issue の冒頭にも書いてある）。
+本人がすることは、Issue が届いたら Claude に「部品のお知らせを片付けて」と伝えることだけ（2026-12-06 本人の希望。各 Issue の冒頭にも書いてある）。
+本人へは「依存」「Issue」の語を使わず、「外部の部品」「お知らせ」と言う（2026-12-14 本人の指摘。通知の題名と本文も同じ）。
 Claude は各項目を調べ、版を上げて検査を通してマージする。APK に入るものは APK を作るところまで進め、配布だけ本人に確かめる。
 修正版が無いものは、使っている機能が影響を受けるかを調べて結果を Issue に残し、修正版が出たら直す。
 Workerの自動デプロイは行わない。
@@ -78,7 +79,7 @@ Workerの自動デプロイは行わない。
 - 確かめた失敗は、ほかの検査を待たずに先に扱う（片方が失敗していれば、もう片方の記録が無くても Issue に出す）。
 
 サイト・APK に入る依存とそれを作る道具、メジャー更新、GitHub Actions・Android・pip・同梱ライブラリ・Node.js は人が判断する。
-対象外の PR と、対象なのに検査が失敗・停止した PR は、日本語の Issue「依存の更新: 確認が必要なもの」1件にまとめる（何の更新か・理由・お願いを、技術に詳しくない人にも分かる定型文で書き、判定の詳細と作業の目安は「技術的な詳細」に分ける）。
+対象外の PR と、対象なのに検査が失敗・停止した PR は、日本語の Issue「外部の部品の更新: 確認が必要なもの」1件にまとめる（何の更新か・理由・お願いを、技術に詳しくない人にも分かる定型文で書き、判定の詳細と作業の目安は「技術的な詳細」に分ける）。
 中身が変わったときだけ本文を直し、追加・解消をコメントして通知する。判断が要る PR が無くなったら閉じる。
 判定と Issue の本文だけを見るには Actions の **Dependency Auto-merge → Run workflow** で `dry-run` を選ぶ（手元では `GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=tk33r1/st node .github/scripts/dependency-automerge.mjs --dry-run`）。
 Dependabot の npm のまとめ方（`groups`）は開発用と本番用を分けてある。混ぜると対象外になるので、同じ PR にまとめない。
@@ -93,9 +94,9 @@ Umbrel は、本人がときどき Umbrel の画面を開き、OS の更新と�
 
 この範囲での完了条件:
 
-- 毎日: `dependency-watch.yml` が日次照合の対象を照合し、対応が要るものを Issue「依存関係の更新・脆弱性の確認」に出す。
+- 毎日: `dependency-watch.yml` が日次照合の対象を照合し、対応が要るものを Issue「外部の部品の安全点検」に出す。
 - 毎週と随時: Dependabot が版の更新 PR と脆弱性の修正 PR を作る。
-- 検査の完了時と毎時: `dependency-automerge.yml` が上の条件の PR を main に入れ、それ以外を Issue「依存の更新: 確認が必要なもの」に出す。
+- 検査の完了時と毎時: `dependency-automerge.yml` が上の条件の PR を main に入れ、それ以外を Issue「外部の部品の更新: 確認が必要なもの」に出す。
 - 毎日: `automation-watch.yml` が、これらの定期実行が失敗・停止していないかを固定の Issue「自動チェックの状態」に出す（遅れを見込んで少なくとも12時間は待つ。失敗の後に main での手動実行が成功していれば直ったとみなす）。dependency-watch が逆に automation-watch を見る。
 - 本人がすることは、この3つの日本語の Issue が届いたら Claude に「直して」と伝えることだけ。
 
