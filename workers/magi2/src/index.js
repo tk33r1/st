@@ -1081,6 +1081,12 @@ async function cleanupConversationTurns(env, now) {
   const cutoff = new Date(now - (CONVERSATION_STORE.retention_days - 1) * 864e5).toISOString();
   await env.DB.prepare('DELETE FROM conversations WHERE created_at <= ?1').bind(cutoff).run();
 }
+// リアクション（評価）の行も、会話と同じく期限を迎えたものを毎日消す（IP と発言を期限なしに残さない）
+async function cleanupReactions(env, now) {
+  if (!env.DB) return;
+  const cutoff = new Date(now - (DEFAULTS.reactions.retention_days - 1) * 864e5).toISOString();
+  await env.DB.prepare('DELETE FROM reactions WHERE created_at <= ?1').bind(cutoff).run();
+}
 // rate_limit の古い行を消す（生の IP を日ごとに残し続けない）。day は 'YYYY-MM-DD' か分単位の 'YYYY-MM-DDTHH:MM' で、
 // 日付の文字列で比べれば両方に効く。本番確認の予算ガード（qa:）は残す（DEFAULTS.rate_limit_retention_days）
 async function cleanupRateLimits(env, now) {
@@ -2755,11 +2761,11 @@ const POST_ROUTES = new Map([
 ]);
 
 export default {
-  // 会話と利用回数の削除は独立に両方とも走らせ（片方の失敗で、もう片方を止めない）、それぞれの結果をログに残す。
+  // 会話・リアクション・利用回数の削除は独立に両方とも走らせ（片方の失敗で、もう片方を止めない）、それぞれの結果をログに残す。
   // どちらかが失敗したら最後に例外で終え、Cron の実行結果も失敗にする（migration 0003 の未適用・D1 の一時的な失敗を、
   // ログを読まなくても見つけられるようにする。黙って成功扱いにすると、会話や IP が保持期限を超えて残る）
   async scheduled(event, env, _ctx) {
-    const jobs = [['conversation_cleanup', cleanupConversationTurns], ['rate_limit_cleanup', cleanupRateLimits]];
+    const jobs = [['conversation_cleanup', cleanupConversationTurns], ['reaction_cleanup', cleanupReactions], ['rate_limit_cleanup', cleanupRateLimits]];
     const results = await Promise.allSettled(jobs.map(([, job]) => job(env, event.scheduledTime)));
     const failed = [];
     results.forEach((r, i) => {

@@ -1452,8 +1452,8 @@ test('会話の期限切れ削除は利用の無い日と新規保存の停止�
   w.env.CONVERSATION_STORE_ENABLED='false';
   w.env.DB={prepare(sql){return {bind(cutoff){return {async run(){calls.push({sql,cutoff});}};}};}};
   await w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil(){}});
-  // 2本目は rate_limit の整理（下の別のテスト）
-  assert.equal(calls.length,2);assert.match(calls[0].sql,/^DELETE FROM conversations/);assert.match(calls[1].sql,/^DELETE FROM rate_limit/);
+  // 2本目はリアクションの整理（下の別のテスト）、3本目は rate_limit の整理（下の別のテスト）
+  assert.equal(calls.length,3);assert.match(calls[0].sql,/^DELETE FROM conversations/);assert.match(calls[1].sql,/^DELETE FROM reactions/);assert.match(calls[2].sql,/^DELETE FROM rate_limit/);
   assert.equal(Date.parse(calls[0].cutoff),now-364*864e5);
   assert.match(read('workers/magi2/wrangler.toml'),/\[triggers\]\s+crons = \["17 15 \* \* \*"\]/);
   const dir=mkdtempSync(join(tmpdir(),'magi2-expiry-')),file=join(dir,'db.sqlite');
@@ -1470,16 +1470,34 @@ test('会話の期限切れ削除は利用の無い日と新規保存の停止�
   w.ctx.console.error=(...a)=>errors.push(a);
   const log=w.ctx.console.log; w.ctx.console.log=(...a)=>{logs.push(a);};
   w.env.DB={prepare(){throw new Error('synthetic DB failure');}};
-  await assert.rejects(w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil(){}}),/conversation_cleanup, rate_limit_cleanup/);
-  assert.deepEqual(errors,[['conversation_cleanup','failed','synthetic DB failure'],['rate_limit_cleanup','failed','synthetic DB failure']]);
+  await assert.rejects(w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil(){}}),/conversation_cleanup, reaction_cleanup, rate_limit_cleanup/);
+  assert.deepEqual(errors,[['conversation_cleanup','failed','synthetic DB failure'],['reaction_cleanup','failed','synthetic DB failure'],['rate_limit_cleanup','failed','synthetic DB failure']]);
   // 片方だけの失敗でも、もう片方は実行して成功を記録し、Cron は失敗にする
   errors.length=0; calls.length=0;
   w.env.DB={prepare(sql){if(/conversations/.test(sql))throw new Error('synthetic DB failure');return {bind(cutoff){return {async run(){calls.push({sql,cutoff});}};}};}};
   await assert.rejects(w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil(){}}),/scheduled cleanup failed: conversation_cleanup$/);
-  assert.equal(calls.length,1); assert.match(calls[0].sql,/^DELETE FROM rate_limit/);
+  assert.equal(calls.length,2); assert.match(calls[0].sql,/^DELETE FROM reactions/); assert.match(calls[1].sql,/^DELETE FROM rate_limit/);
   assert.deepEqual(errors,[['conversation_cleanup','failed','synthetic DB failure']]);
+  assert.ok(logs.some(a=>a[0]==='reaction_cleanup'&&a[1]==='ok'));
   assert.ok(logs.some(a=>a[0]==='rate_limit_cleanup'&&a[1]==='ok'));
   w.ctx.console.log=log;
+});
+
+test('リアクションの整理: 会話と同じく最長1年で、次の定期処理までに期限を迎える行も消す', async () => {
+  const w=worker(), now=Date.parse('2026-11-02T15:17:00Z'), calls=[];
+  w.env.DB={prepare(sql){return {bind(cutoff){return {async run(){calls.push({sql,cutoff});}};}};}};
+  await w.ctx.worker.scheduled({scheduledTime:now},w.env,{waitUntil(){}});
+  const cleanup=calls.find(c=>/reactions/.test(c.sql));
+  assert.equal(Date.parse(cleanup.cutoff),now-364*864e5);
+  const dir=mkdtempSync(join(tmpdir(),'magi2-react-expiry-')),file=join(dir,'db.sqlite');
+  try {
+    sqlite(file,read('workers/magi2/schema.sql'));
+    for(const [days,name] of [[366,'expired'],[364,'next-run-expiry'],[363,'fresh']])
+      sqlite(file,'INSERT INTO reactions (created_at,ip,target,reaction,request,response) VALUES (?,?,?,?,?,?)',[new Date(now-days*864e5).toISOString(),'192.0.2.1','integrated','👍',name,'synthetic']);
+    sqlite(file,cleanup.sql.replace(/\?1/g,'?'),[cleanup.cutoff]);
+    assert.equal(sqlite(file,'SELECT COUNT(*) AS n FROM reactions',[]).row.n,1);
+    assert.equal(sqlite(file,'SELECT request FROM reactions',[]).row.request,'fresh');
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
 test('rate_limitの整理: 7日より前の日次・分単位の行を消し、当日まで7日分と本番確認の予算ガード（qa:）は残す', async () => {
