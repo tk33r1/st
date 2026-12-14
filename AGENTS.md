@@ -109,7 +109,10 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   `build.sh` がビルドした結果（`assets/index-*.js` を読む `index.html`）を同じ場所（`/game/reverse-recaptcha/`）に置く。
   `src/` から import していないファイルや `public/` の未参照ファイルは置かない。
 - 公開されるものを手元で確かめるには `bash build.sh` → `python3 -m http.server --directory _site`。
-- **テストスイートも存在しない**。検証は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
+- **共通のテストスイートは無いが、MAGI には試験がある**。MAGI（`workers/magi2`・トップページの MAGI・`magi-app/`）を変えたら、
+  手元で `node --test --test-force-exit .github/scripts/test-magi2.mjs` を流す。push すると MAGI Chat Gate（`magi-chat-validation.yml`）が
+  ブラウザと Android で検査し、Pages と magi2 の公開はその成功を待つ（後述「MAGI の公開前必須検査」）。
+  それ以外の区画は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
   下の script 抽出＋`node --check` で構文を確かめるのがこのリポジトリの習慣:
   ```bash
   # Worker の構文チェック
