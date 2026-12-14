@@ -67,11 +67,15 @@ npm run open:ios     # or: npm run open:android  → build & run from the IDE
 
 - **iOS** requires macOS with Xcode.
 - **Android** requires Android Studio (any OS).
-- B0 (5.3): Capacitor **8.5.3**, Node **22+**,
-  Android Studio **Otter 2025.2.1+** with JDK **21**, Android SDK **36**,
-  AGP **8.13.0**, Gradle **9.5.1** (the last Gradle line that AGP 8.x supports; Gradle 9.6+ needs AGP 9). Android **7.0 / API 24+** is required.
-  Migration follows the official [6→7](https://capacitorjs.com/docs/updating/7-0)
-  and [7→8](https://capacitorjs.com/docs/updating/8-0) guides in order.
+- Capacitor **9.1.0** (2026-12-14), Node **24+**,
+  Android Studio **2026.1.4+** with JDK **21**, Android SDK **37** (compile and target),
+  AGP **9.4.1**, Gradle **9.8.2**. Android **8.0 / API 26+** is required (Capacitor 9 dropped Android 7).
+  Migration follows the official [6→7](https://capacitorjs.com/docs/updating/7-0),
+  [7→8](https://capacitorjs.com/docs/updating/8-0) and [8→9](https://capacitorjs.com/docs/updating/9-0) guides in order.
+  For 9: the Cordova layer is no longer bundled (no Cordova plugins are used), `insetsHandling` stays `css`
+  (the app's CSS still reads `--safe-area-inset-*`), edge-to-edge was already enabled in `MainActivity`,
+  and R8 stays off (`minifyEnabled false`) until release builds are checked with it.
+  The Gradle wrapper scripts were kept; the wrapper downloads 9.8.2 on first build.
 - After changing `www/`, re-run `npm run sync`.
   Sync now targets Android only; no iOS project is generated or updated.
 - The native Android shell uses the built-in SystemBars insets and the official
@@ -328,7 +332,7 @@ the size limit while reading. Public HTTP URLs are supported through Android's
 cleartext setting; chat still uses its fixed HTTPS endpoint. Native builds do
 not register the PWA service worker and remove old app-shell registrations.
 
-Speech uses `@capacitor-community/speech-recognition` 7.0.1. The deterministic
+Speech uses `@capacitor-community/speech-recognition` 8.0.0 (its Java source is identical to 7.0.1, so the same patch applies). The deterministic
 `postinstall` script `scripts/patch-speech.cjs` adds final-result and error events,
 tags events with the recognition session ID, and resolves the stop promise
 in its Android implementation; run it after any install that used

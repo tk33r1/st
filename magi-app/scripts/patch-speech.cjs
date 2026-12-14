@@ -1,8 +1,8 @@
-// 7.0.1に確定・エラー・認識回の印を追加し、stopのPromiseを解決する。
+// 8.0.0（Java のソースは 7.0.1 と同じ）に確定・エラー・認識回の印を追加し、stopのPromiseを解決する。
 // npm ciのたび同じパッチを当て、対応しない版・変更済みのソースでは止める。
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const base = path.resolve(__dirname, '../node_modules/@capacitor-community/speech-recognition');
-if (JSON.parse(fs.readFileSync(path.join(base, 'package.json'))).version !== '7.0.1') throw new Error('Unexpected speech plugin version');
+if (JSON.parse(fs.readFileSync(path.join(base, 'package.json'))).version !== '8.0.0') throw new Error('Unexpected speech plugin version');
 const file = path.join(base, 'android/src/main/java/com/getcapacitor/community/speechrecognition/SpeechRecognition.java');
 let source = fs.readFileSync(file, 'utf8');
 const marker = '// MAGI: distinguish final results and recognition errors';

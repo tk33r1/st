@@ -12,7 +12,7 @@
 - **Workers** (`workers/`): 認証・DB・AI 呼び出しなどのサーバーサイド機能。Cloudflare Workers + D1 (SQLite)。
   入口は各 Worker の `src/index.js`（`export default { async fetch(request, env) {...} }` の標準形）。
   共通モデル設定は `config/ai-models.json`、magi2 の設定は `personas.js`、サイト案内の処理は `site-search.js`。
-- **MAGI アプリ** (`magi-app/`): MAGI チャットのモバイル版。PWA + Capacitor 8。同期はAndroidのみ。iPhoneはPWAで配布する。
+- **MAGI アプリ** (`magi-app/`): MAGI チャットのモバイル版。PWA + Capacitor 9。同期はAndroidのみ。iPhoneはPWAで配布する。
 - **GitHub Actions** (`.github/`): 日刊ブリーフの生成と X 投稿、MAGI の人格カード、サイトマップ、ガソリン価格、
   AI モデルの検査、Worker のデプロイ（後述「デプロイ」）。
 
