@@ -49,7 +49,7 @@ export function nodeFindings(current, releases, schedule, today = new Date().toI
   const newer = available.filter(r => compare(r.version, current) > 0);
   if (newer.length) {
     const security = newer.some(r => r.security === true);
-    findings.push(`Node.js（サイトやアプリを作る道具の土台）に${security ? 'セキュリティ修正を含む' : ''}新しい版が出ています: ${current} → ${available[0].version.slice(1)}（同じ系列の小さな更新）。[公式の案内](https://nodejs.org/en/blog/release/${available[0].version})`);
+    findings.push(`Node.js に${security ? 'セキュリティ修正を含む' : ''}新しい版が出ています: ${current} → ${available[0].version.slice(1)}（同じ系列の小さな更新）。[公式の案内](https://nodejs.org/en/blog/release/${available[0].version})`);
   }
   const days = Math.ceil((Date.parse(line.end) - Date.parse(today)) / 86400000);
   if (!Number.isFinite(days)) throw new Error('Node.js のサポート期限が不正です');
@@ -166,7 +166,7 @@ export async function vulnerabilityFindings(packages, request = requestJSON) {
       if (ids.size) {
         const pkg = batch[i];
         const links = [...ids].sort().map(id => `[${id}](https://osv.dev/vulnerability/${id})`).join(', ');
-        findings.push(`セキュリティ上の問題が報告された部品: ${pkg.name} ${pkg.version}（使っている場所: ${placesOf(pkg.sources)}）— ${links}`);
+        findings.push(`${pkg.name} ${pkg.version}（使っている場所: ${placesOf(pkg.sources)}）— 問題の説明（英語）: ${links}`);
       }
     }
   }
@@ -199,7 +199,7 @@ export function alertFindings(alerts) {
     const fixed = a.security_vulnerability?.first_patched_version?.identifier;
     const kind = a.dependency.relationship === 'transitive' ? '間接的に使う部品' : a.dependency.relationship === 'direct' ? '直接使う部品' : '部品';
     const severity = a.security_advisory?.severity;
-    return `GitHub のセキュリティ警告 #${a.number}: ${pkg.name}（${pkg.ecosystem}。${a.dependency.manifest_path}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
+    return `${pkg.name}（使っている場所: ${placesOf([a.dependency.manifest_path])}、${kind}）— 深刻度 ${SEVERITY[severity] ?? severity ?? '不明'}、${fixed ? `修正版 ${fixed} あり` : '修正版はまだ無い'} — GitHub の警告 #${a.number}: [${a.security_advisory?.ghsa_id ?? '詳細'}](${a.html_url})`;
   }).sort();
 }
 
@@ -262,7 +262,7 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
       for (const file of ['package.json', 'package-lock.json']) {
         const pkg = readJSON(path.join(root, dir, file));
         const engines = file === 'package.json' ? pkg.engines : pkg.packages?.['']?.engines;
-        if (engines?.node !== `>=${current}`) report.findings.push(`設定のずれ: ${dir}/${file} の Node.js の版の指定（engines.node）が .node-version（>=${current}）と合っていません。`);
+        if (engines?.node !== `>=${current}`) report.findings.push(`設定の食い違い: ${placesOf([`${dir}/`])}で指定している Node.js の版が、全体の指定（${current} 以上）と合っていません（\`${dir}/${file}\` の engines.node）。`);
       }
     }
     report.checked.push('Node.js（土台）の新しい版・サポート期限・設定の食い違い');
@@ -289,7 +289,7 @@ export async function scan({ root = ROOT, request = requestJSON, alerts = fetchA
 
 // Issue はメールで本人に届くので、技術に詳しくない人にも分かる言葉で書く。指摘は種類ごとに見出しを分ける。
 const SECTIONS = [
-  ['セキュリティ上の問題が報告された部品', x => /^セキュリティ上の問題|^GitHub のセキュリティ警告/.test(x)],
+  ['セキュリティ上の問題が報告された部品', x => /^[^（]+（使っている場所: /.test(x)],
   ['Node.js（サイトやアプリを作る道具の土台）の更新・サポート期限', x => /^Node\.js/.test(x)],
   ['自動チェックの停止', x => /^自動チェックの見張り役/.test(x)],
   ['そのほか', () => true],
@@ -307,12 +307,12 @@ export function markdown(report) {
     'サイトやアプリが使っている外部の部品（ライブラリ）と、それを動かす土台（Node.js）に、セキュリティ上の問題や古くなったものが無いかを毎日点検しています。',
     summary, '',
     '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ調べて直します。修正版がまだ無いものは、影響があるかを調べてここに書き残します。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。', '',
-    ...groups.filter(([, list]) => list.length).flatMap(([title, list]) => [`### ${title}`, '', ...list.map(x => `- ${x}`), '']),
+    ...groups.filter(([, list]) => list.length).flatMap(([title, list]) => [`### ${title}`, '', ...(list.some(x => x.includes('深刻度')) ? ['深刻度は 低・中・高・緊急 の4段階です。', ''] : []), ...list.map(x => `- ${x}`), '']),
     ...(errors.length ? ['### 点検できなかったもの', '', '次の点検は途中で失敗しました（点検の仕組みや通信の不具合）。この部分は確かめられていません。', '', ...errors.map(x => `- ${x}`), ''] : []),
     '<details><summary>今回点検した範囲</summary>', '',
     ...(report.checked.length ? report.checked.map(x => `- ${x}`) : ['- 完了した点検はありません。']), '',
     '</details>', '',
-    '点検の範囲と更新の手順は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、このお知らせは自動で閉じます。',
+    '点検の範囲と更新の手順（Claude 用の資料）は `.github/DEPENDENCIES.md` にあります。対応が必要なものと点検の失敗がなくなると、このお知らせは自動で閉じます。',
   ].join('\n');
 }
 

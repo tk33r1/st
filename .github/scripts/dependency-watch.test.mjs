@@ -91,8 +91,8 @@ test('Dependabot の警告: 日次照合の対象外だけを、修正版の有�
   const found = alertFindings([alert(1, 'maven'), at(alert(2, 'npm'), 'workers/package-lock.json'), at(alert(3, 'pip'), '.github/scripts/search-reading-requirements.txt'), alert(4, 'actions', { security_vulnerability: { first_patched_version: { identifier: '2.0.1' } } }), alert(5, 'maven', { state: 'fixed' })]);
   assert.equal(found.length, 2, 'OSV で照合しているファイルの警告は除く');
   assert.equal(alertFindings([at(alert(6, 'npm'), 'tools/new/package-lock.json')]).length, 1, 'OSV の照合に無い場所の npm は拾う');
-  assert.match(found[0], /#1: pkg1（maven。magi-app\/android\/app\/build\.gradle、間接的に使う部品）— 深刻度 高、修正版はまだ無い/);
-  assert.match(found[1], /#4: .*（actions。.*修正版 2\.0\.1 あり/);
+  assert.match(found[0], /^pkg1（使っている場所: MAGI アプリ（Android）、間接的に使う部品）— 深刻度 高、修正版はまだ無い — GitHub の警告 #1: /);
+  assert.match(found[1], /^pkg4（.*修正版 2\.0\.1 あり — GitHub の警告 #4: /);
   assert.equal(await fetchAlerts({ token: '', repo: 'x/y', required: false }), null, '手元ではトークンが無ければ読まない');
   await assert.rejects(fetchAlerts({ token: '', repo: 'x/y', required: true }), /DEPENDABOT_ALERTS_TOKEN が無い/, 'Actions では Secret が消えたら検査エラー');
   const pages = { a: { list: [alert(1, 'maven')], link: '<https://api.github.com/b>; rel="next"' }, b: { list: [alert(4, 'actions')], link: '' } };

@@ -103,17 +103,17 @@ export function issueBody(rows, now = Date.now()) {
     ...(problems.length ? ['**お願いしたいこと**: Claude に「自動チェックのお知らせを直して」と伝えてください。Claude が原因を調べて直します。', ''] : []),
     ...problems.flatMap(r => {
       const url = r.done?.html_url ?? r.latest?.html_url;
-      return [`- ${icon(r)} **${r.what}**: ${r.problem.text}（${url ? `${link('実行の記録', url)}。` : ''}作業の目安: ${r.problem.todo}）`];
+      return [`- ${icon(r)} **${r.what}**: ${r.problem.text}${url ? `。${link('実行の記録', url)}` : ''}`, `  - Claude の作業の目安: ${r.problem.todo}`];
     }),
     ...(problems.length ? [''] : []),
     '## すべての自動作業',
     '',
-    '| 状態 | 内容 | 頻度（日本時間） | 最近の実行 | 設定ファイル |',
+    '| 状態 | 内容 | 頻度（日本時間） | 最近の実行 | 設定ファイル（Claude 用） |',
     '| --- | --- | --- | --- | --- |',
     ...rows.map(r => `| ${icon(r)} | ${r.what} | ${r.schedule} | ${r.latest ? link(`${jst(r.latest.created_at)}${r.latest.status === 'completed' ? '' : '（実行中）'}`, r.latest.html_url) : '—'} | \`${r.file}\` |`),
     '',
     '✓ 正常 ／ ✗ 失敗 ／ ⚠ 止まっている・無効にされている。失敗のあとに手動でやり直して成功していれば ✓ にしています。サイトを更新するたびに動く検査はこの一覧に入れていません（結果はその都度 GitHub に出ます）。',
-    '仕組み: `.github/scripts/automation-watch.mjs`。このお知らせは閉じずに置いておきます。',
+    'このお知らせは閉じずに置いておきます。仕組みの置き場所（Claude 用）: `.github/scripts/automation-watch.mjs`。',
   ].join('\n');
 }
 

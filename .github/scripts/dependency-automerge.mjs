@@ -284,7 +284,7 @@ export function issueBody(items) {
       `- [更新の内容を GitHub で見る](${i.url})`, '',
       '<details><summary>技術的な詳細（Claude が作業に使います）</summary>', '', ...detailLines(i.reasons), `- 作業の目安: ${i.todo}`, '', '</details>', '',
     ]),
-    '自動で取り込む条件と手順は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、このお知らせは自動で閉じます。',
+    '自動で取り込む条件と手順（Claude 用の資料）は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、このお知らせは自動で閉じます。',
   ].join('\n');
 }
 
@@ -322,7 +322,7 @@ async function publishIssue(api, items, { dryRun, log }) {
   // 題名を変えたときに、開いている Issue の題名も追いつかせる。
   await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
   await api('POST', `{repo}/issues/${issue.number}/comments`, {
-    body: [added.length ? `追加: ${added.join('、')}` : '', gone.length ? `解消: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
+    body: [added.length ? `新しく確認が必要になったもの: ${added.join('、')}` : '', gone.length ? `片付いたもの: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
   });
 }
 
