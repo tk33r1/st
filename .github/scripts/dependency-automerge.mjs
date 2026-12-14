@@ -17,7 +17,7 @@
 //      main がその候補の親のままのときだけ、main を候補へ早送りする（PR はマージ済みになる）。
 //      main が先に進んだら候補を作り直す（PR の検査は古い main に対する結果なので、それだけでは入れない）。
 //
-// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「依存の更新: 確認が必要なもの」1件にまとめる
+// 対象外の PR と、検査が失敗・停止した PR は、日本語の Issue「外部の部品の更新: 確認が必要なもの」1件にまとめる
 // （GitHub の通知メールは英語だけなので、Watch を Issues だけにすれば届くのは日本語の Issue になる）。
 // Issue はメールで本人に届くので、見出し・理由・お願いは技術に詳しくない人にも分かる言葉で書く。
 // 判定の生の理由と作業の目安（Claude が使う）は「技術的な詳細」に分けて置く。
@@ -265,7 +265,7 @@ export function detailLines(reasons) {
 }
 
 const ISSUE_MARKER = '<!-- dependency-automerge-issue -->';
-export const ISSUE_TITLE = '依存の更新: 確認が必要なもの';
+export const ISSUE_TITLE = '外部の部品の更新: 確認が必要なもの';
 
 export function issueBody(items) {
   const digest = createHash('sha256').update(JSON.stringify(items.map(i => [i.number, i.what, i.why]))).digest('hex');
@@ -275,7 +275,7 @@ export function issueBody(items) {
     `<!-- items:${JSON.stringify(items.map(i => i.number))} -->`,
     `サイトやアプリが使っている外部の部品（ライブラリ）に新しい版が出ています。小さな更新は自動で取り込んでいますが、次の ${items.length} 件はサイトやアプリの動きに影響するおそれがあるため、自動では取り込んでいません。`,
     '',
-    '**お願いしたいこと**: Claude に「依存の Issue を直して」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
+    '**お願いしたいこと**: Claude に「部品のお知らせを片付けて」と伝えてください。Claude が1件ずつ動作を確かめてから取り込みます。アプリ（APK）を配布し直すときだけ、事前にあなたに確認します。',
     '',
     ...items.flatMap(i => [
       `### #${i.number} ${i.what}`, '',
@@ -284,7 +284,7 @@ export function issueBody(items) {
       `- [更新の内容を GitHub で見る](${i.url})`, '',
       '<details><summary>技術的な詳細（Claude が作業に使います）</summary>', '', ...detailLines(i.reasons), `- 作業の目安: ${i.todo}`, '', '</details>', '',
     ]),
-    '自動で取り込む条件と手順は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、この Issue は自動で閉じます。',
+    '自動で取り込む条件と手順（Claude 用の資料）は `.github/DEPENDENCIES.md` の「自動マージ」にあります。確認が必要な更新がなくなると、このお知らせは自動で閉じます。',
   ].join('\n');
 }
 
@@ -310,7 +310,11 @@ async function publishIssue(api, items, { dryRun, log }) {
     return;
   }
   if (!issue) { await api('POST', '{repo}/issues', { title: ISSUE_TITLE, body }); return; }
-  if (issueDigest(issue.body) === issueDigest(body)) return;
+  if (issueDigest(issue.body) === issueDigest(body)) {
+    // 中身が同じでも文面（言い回し）や題名を直したときは、通知せずに差し替える。
+    if (issue.body !== body || issue.title !== ISSUE_TITLE) await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
+    return;
+  }
   const before = new Set(issueNumbers(issue.body));
   const now = new Set(items.map(i => i.number));
   const added = items.filter(i => !before.has(i.number)).map(i => `#${i.number} ${i.what}`);
@@ -318,7 +322,7 @@ async function publishIssue(api, items, { dryRun, log }) {
   // 題名を変えたときに、開いている Issue の題名も追いつかせる。
   await api('PATCH', `{repo}/issues/${issue.number}`, { title: ISSUE_TITLE, body });
   await api('POST', `{repo}/issues/${issue.number}/comments`, {
-    body: [added.length ? `追加: ${added.join('、')}` : '', gone.length ? `解消: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
+    body: [added.length ? `新しく確認が必要になったもの: ${added.join('、')}` : '', gone.length ? `片付いたもの: ${gone.join('、')}` : '', !added.length && !gone.length ? '内容を更新しました。' : ''].filter(Boolean).join('\n'),
   });
 }
 
