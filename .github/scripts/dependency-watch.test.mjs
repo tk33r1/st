@@ -19,14 +19,14 @@ const releases = [
 test('同じメジャーの最新版と途中のセキュリティ修正を検出し、未来の日付は除く', () => {
   const findings = nodeFindings('24.22.0', releases, schedule, '2026-10-24');
   assert.equal(findings.length, 1);
-  assert.match(findings[0], /セキュリティ更新.*24\.23\.0/);
+  assert.match(findings[0], /セキュリティ修正.*24\.23\.0/);
   assert.doesNotMatch(findings[0], /26\.10|24\.22\.2/);
   assert.deepEqual(nodeFindings('24.23.0', releases, schedule, '2026-10-24'), []);
 });
 
 test('期限90日前・終了済み・公式一覧にない版・不正な応答を区別する', () => {
-  assert.match(nodeFindings('24.23.0', releases, schedule, '2028-02-01')[0], /90日以内/);
-  assert.match(nodeFindings('24.23.0', releases, schedule, '2028-05-01')[0], /終了済み/);
+  assert.match(nodeFindings('24.23.0', releases, schedule, '2028-02-01')[0], /90日以内に終わります/);
+  assert.match(nodeFindings('24.23.0', releases, schedule, '2028-05-01')[0], /終了しました/);
   assert.throws(() => nodeFindings('24.99.0', releases, schedule, '2026-10-24'), /公式一覧/);
   assert.throws(() => nodeFindings('24', releases, schedule), /不正/);
   assert.throws(() => nodeFindings('24.23.0', releases, {}), /公式データ/);
@@ -91,8 +91,8 @@ test('Dependabot の警告: 日次照合の対象外だけを、修正版の有�
   const found = alertFindings([alert(1, 'maven'), at(alert(2, 'npm'), 'workers/package-lock.json'), at(alert(3, 'pip'), '.github/scripts/search-reading-requirements.txt'), alert(4, 'actions', { security_vulnerability: { first_patched_version: { identifier: '2.0.1' } } }), alert(5, 'maven', { state: 'fixed' })]);
   assert.equal(found.length, 2, 'OSV で照合しているファイルの警告は除く');
   assert.equal(alertFindings([at(alert(6, 'npm'), 'tools/new/package-lock.json')]).length, 1, 'OSV の照合に無い場所の npm は拾う');
-  assert.match(found[0], /#1: maven の pkg1（magi-app\/android\/app\/build\.gradle、間接依存）— 重大度 high、修正版なし/);
-  assert.match(found[1], /#4: actions .*修正版 2\.0\.1/);
+  assert.match(found[0], /#1: pkg1（maven。magi-app\/android\/app\/build\.gradle、間接的に使う部品）— 深刻度 高、修正版はまだ無い/);
+  assert.match(found[1], /#4: .*（actions。.*修正版 2\.0\.1 あり/);
   assert.equal(await fetchAlerts({ token: '', repo: 'x/y', required: false }), null, '手元ではトークンが無ければ読まない');
   await assert.rejects(fetchAlerts({ token: '', repo: 'x/y', required: true }), /DEPENDABOT_ALERTS_TOKEN が無い/, 'Actions では Secret が消えたら検査エラー');
   const pages = { a: { list: [alert(1, 'maven')], link: '<https://api.github.com/b>; rel="next"' }, b: { list: [alert(4, 'actions')], link: '' } };
@@ -166,7 +166,7 @@ test('見張りの見張り: 止まっている・失敗・無効を指摘し、
   const check = (state, runs, manual, created) => watcherFindings({ token: 't', repo: 'x/y', fetcher: fake(state, runs, manual, created), now });
   assert.deepEqual(await check('active', [run(20)]), []);
   assert.match((await check('active', [run(60)])).join(), /予定どおり動いていない/);
-  assert.match((await check('active', [])).join(), /一度も定期実行されていない/);
+  assert.match((await check('active', [])).join(), /一度も予定どおりに動いていない/);
   // 作ったばかりで、最初の定期実行の時間がまだ来ていないものは問題にしない（本番の Issue #75 の誤検知）
   assert.deepEqual(await check('active', [], [], 5), []);
   assert.match((await check('active', [run(20, 'failure')])).join(), /失敗した/);

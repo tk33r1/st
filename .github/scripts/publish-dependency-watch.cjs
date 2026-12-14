@@ -7,7 +7,7 @@ module.exports = async ({ github, context, core }) => {
   const marker = '<!-- tk-st-dependency-watch -->';
   const report = fs.existsSync(process.env.DEPENDENCY_REPORT)
     ? JSON.parse(fs.readFileSync(process.env.DEPENDENCY_REPORT, 'utf8'))
-    : { findings: [], checked: [], errors: ['監視レポートがありません。Actionsのログを確認してください。'] };
+    : { findings: [], checked: [], errors: ['点検の結果のファイルがありません。Actions のログを確認してください。'] };
   const title = '依存関係の更新・脆弱性の確認';
   // 指紋は指摘と検査エラーだけで作る（照合した件数などが変わっただけでは通知しない）。
   const digest = createHash('sha256').update(JSON.stringify({ findings: report.findings, errors: report.errors })).digest('hex');
@@ -17,7 +17,7 @@ module.exports = async ({ github, context, core }) => {
   const actionable = report.findings.length || report.errors.length;
   if (!actionable) {
     if (issue) {
-      await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: '今回の全監視が完了し、対応候補と検査エラーがなくなりました。' });
+      await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: '今回の点検はすべて完了し、対応が必要なものと点検の失敗はなくなりました。' });
       await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed', state_reason: 'completed' });
     }
     return;
@@ -28,10 +28,10 @@ module.exports = async ({ github, context, core }) => {
   }
   const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
   // GitHubのIssue本文の上限内に収め、全件はartifactに残す。
-  const body = `${marker}\n${fingerprint}\n${markdown(report).slice(0, 55000)}\n\n[実行ログ・全件のartifact](${run})`;
+  const body = `${marker}\n${fingerprint}\n${markdown(report).slice(0, 55000)}\n\n[実行の記録（全件の結果ファイルもここ）](${run})`;
   if (issue) {
     await github.rest.issues.update({ ...context.repo, issue_number: issue.number, title, body });
-    await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `検出内容が変わりました。Issue本文を更新しました。\n\n[実行ログ](${run})\n${fingerprint}` });
+    await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `点検の結果が変わったので、本文を更新しました。\n\n[実行の記録](${run})\n${fingerprint}` });
   } else {
     await github.rest.issues.create({ ...context.repo, title, body });
   }

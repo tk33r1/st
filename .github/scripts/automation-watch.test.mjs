@@ -57,9 +57,9 @@ test('Issue の本文: 一覧と、問題の組が変わったときだけ変わ
   const ng = judge({ ...base, runs: [run(10, 'failure')] });
   const ngLater = judge({ ...base, runs: [run(2, 'failure')] });
   const digest = b => /problems:(\w+)/.exec(b)[1];
-  assert.match(issueBody([ok], NOW), /対応が要るもの: なし/);
-  assert.match(issueBody([ng], NOW), /✗ \*\*依存の脆弱性・Node\.js の点検\*\*: 最新の実行が失敗した/);
-  assert.match(issueBody([ok], NOW), /\| ✓ \| 依存の脆弱性・Node\.js の点検 \| 毎日 09:17 \|/);
+  assert.match(issueBody([ok], NOW), /対応が必要なもの: ありません/);
+  assert.match(issueBody([ng], NOW), /✗ \*\*外部の部品のセキュリティ・Node\.js の点検\*\*: 最新の実行が失敗した/);
+  assert.match(issueBody([ok], NOW), /\| ✓ \| 外部の部品のセキュリティ・Node\.js の点検 \| 毎日 09:17 \|/);
   assert.notEqual(digest(issueBody([ok], NOW)), digest(issueBody([ng], NOW)));
   assert.equal(digest(issueBody([ng], NOW)), digest(issueBody([ngLater], NOW)), '同じ workflow の同じ種類の問題なら通知しない');
   const never = judge({ ...base, runs: [] });
