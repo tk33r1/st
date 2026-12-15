@@ -1412,6 +1412,8 @@ agentInput.addEventListener('input', fitAgentInput);
 // 送信だけは押した時点で1段に戻す（回答の表示と追従が始まってから入力欄の高さを変えない）。
 // 形を変えるときに会話の末尾を見ていたら、末尾が入力欄の上に見えたままになるようスクロールを合わせる
 var agentComposer = document.getElementById('agent-composer');
+// 添付の札（×）など、入力欄の上に並ぶ物も入力欄の高さにつれて動くので、押している間の判定は入力の場所全体で見る
+var agentComposeArea = document.getElementById('agent-compose-area');
 var agentComposerPressing = false, agentComposerRelease = 0;
 function syncAgentComposer() {
   var open = agentComposer.classList.contains('is-expanded');
@@ -1427,10 +1429,10 @@ function settleAgentComposer() { clearTimeout(agentComposerRelease); agentCompos
 agentInput.addEventListener('focus', syncAgentComposer);
 document.addEventListener('focusin', syncAgentComposer);
 agentComposer.addEventListener('focusout', function () { setTimeout(syncAgentComposer, 0); });
-agentComposer.addEventListener('pointerdown', function () { agentComposerPressing = true; clearTimeout(agentComposerRelease); });
+agentComposeArea.addEventListener('pointerdown', function () { agentComposerPressing = true; clearTimeout(agentComposerRelease); });
 // 送信は、ボタンの処理（回答の枠を足す）より先に1段に戻す。ほかのボタンは、メニューを開くなどの処理の後で合わせる
 agentSendBtn.addEventListener('click', settleAgentComposer, true);
-agentComposer.addEventListener('click', function () { setTimeout(settleAgentComposer, 0); });
+agentComposeArea.addEventListener('click', function () { setTimeout(settleAgentComposer, 0); });
 function releaseAgentComposer() {
   if (!agentComposerPressing) return;
   clearTimeout(agentComposerRelease);
@@ -1438,7 +1440,7 @@ function releaseAgentComposer() {
 }
 document.addEventListener('pointerup', releaseAgentComposer, true);
 document.addEventListener('pointercancel', releaseAgentComposer, true);
-document.addEventListener('pointerdown', function (e) { if (!agentComposer.contains(e.target)) setTimeout(syncAgentComposer, 0); }, true);
+document.addEventListener('pointerdown', function (e) { if (!agentComposeArea.contains(e.target)) setTimeout(syncAgentComposer, 0); }, true);
 syncAgentComposer();
 // 末尾から十分離れたときだけ案内を出す。表示/非表示の閾値を分け、境目でちらつかせない。
 var agentScrollBottom = document.getElementById('agent-scroll-bottom');
