@@ -512,6 +512,13 @@
     /* 次の質問の予測：空の入力欄に薄く重ね、右の › で入れる。文字は入力欄と同じ位置・大きさに揃える */
     #agent-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
     #agent-input-wrap #agent-input { width: 100%; min-width: 0; }
+    /* 入力欄の形（Claude のアプリと同じ）。タップする前は1段：＋・入力欄・音声・送信で、返答のモードは隠す。
+       入力欄をタップすると（syncAgentComposer が is-expanded を付ける）2段：上の段は入力欄を横いっぱいに使い、
+       下の段は左に＋と返答のモード、右に音声と送信。ボタンの間の狭い幅で折り返して縦長にならない */
+    #agent-composer:not(.is-expanded) #agent-mode { display: none; }
+    #agent-composer.is-expanded { flex-wrap: wrap; }
+    #agent-composer.is-expanded #agent-input-wrap { order: -1; flex: 1 1 100%; padding: 0 0.4rem; }
+    #agent-composer.is-expanded #agent-mode { margin-right: auto; }
     /* 案内文は狭い画面でも折り返さず省略し、1行の高さを保つ */
     #agent-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #agent-input.has-suggest::placeholder { color: transparent; }
@@ -994,6 +1001,6 @@
   <script src="native-location.js?v=20261025_2"></script>
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261214_1"></script>
+  <script src="app.js?v=20261215_6"></script>
 </body>
 </html>

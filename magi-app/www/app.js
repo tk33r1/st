@@ -1390,6 +1390,12 @@ function updateSendState() {
 function fitAgentInput() {
   updateSendState();
   agentInput.style.height = 'auto';
+  // 1段のときは1行の高さのまま（rows=1）。打った量に合わせて伸ばすのは2段のときだけ
+  if (!document.getElementById('agent-composer').classList.contains('is-expanded')) {
+    agentInput.style.overflowY = 'hidden';
+    agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
+    return;
+  }
   var border = agentInput.offsetHeight - agentInput.clientHeight; // box-sizing: border-box なので枠を足す
   var max = parseFloat(getComputedStyle(agentInput).maxHeight) || Infinity;
   var want = agentInput.scrollHeight + border;
@@ -1400,6 +1406,40 @@ function fitAgentInput() {
   agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
 }
 agentInput.addEventListener('input', fitAgentInput);
+// 入力欄の形。タップする前は1段（返答のモードは隠す）、入力欄に焦点が来たら2段にして、入力欄を横いっぱいに使う。
+// 入力欄から焦点が離れたら1段に戻す。メニューを開いている間と、キーボードで枠の中のボタンに移ったとき（:focus-visible）は2段のまま。
+// 押している間は形を変えない（指の下のボタンが動いて、押した物と違う物が押されるのを防ぐ）。押し終わったら次の処理で合わせ、
+// 送信だけは押した時点で1段に戻す（回答の表示と追従が始まってから入力欄の高さを変えない）。
+// 形を変えるときに会話の末尾を見ていたら、末尾が入力欄の上に見えたままになるようスクロールを合わせる
+var agentComposer = document.getElementById('agent-composer');
+var agentComposerPressing = false, agentComposerRelease = 0;
+function syncAgentComposer() {
+  var open = agentComposer.classList.contains('is-expanded');
+  var menuOpen = !document.getElementById('agent-mode-menu').hidden || !document.getElementById('agent-attach-menu').hidden;
+  var want = document.activeElement === agentInput || (open && (agentComposerPressing || menuOpen || !!agentComposer.querySelector(':focus-visible')));
+  if (want === open) return;
+  var gap = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop;
+  agentComposer.classList.toggle('is-expanded', want);
+  fitAgentInput();
+  if (gap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - gap, behavior: 'instant' });
+}
+function settleAgentComposer() { clearTimeout(agentComposerRelease); agentComposerPressing = false; syncAgentComposer(); }
+agentInput.addEventListener('focus', syncAgentComposer);
+document.addEventListener('focusin', syncAgentComposer);
+agentComposer.addEventListener('focusout', function () { setTimeout(syncAgentComposer, 0); });
+// 押している間の判定は画面全体で見る。入力欄の高さが変わると、上に並ぶ添付の札（×）や会話の中のボタンも動くため
+document.addEventListener('pointerdown', function () { agentComposerPressing = true; clearTimeout(agentComposerRelease); }, true);
+// 送信は、ボタンの処理（回答の枠を足す）より先に1段に戻す。ほかのボタンは、メニューを開くなどの処理の後で合わせる
+agentSendBtn.addEventListener('click', settleAgentComposer, true);
+document.addEventListener('click', function () { setTimeout(settleAgentComposer, 0); }, true);
+function releaseAgentComposer() {
+  if (!agentComposerPressing) return;
+  clearTimeout(agentComposerRelease);
+  agentComposerRelease = setTimeout(settleAgentComposer, 300);
+}
+document.addEventListener('pointerup', releaseAgentComposer, true);
+document.addEventListener('pointercancel', releaseAgentComposer, true);
+syncAgentComposer();
 // 末尾から十分離れたときだけ案内を出す。表示/非表示の閾値を分け、境目でちらつかせない。
 var agentScrollBottom = document.getElementById('agent-scroll-bottom');
 var agentScrollBottomFrame = 0;
