@@ -60,6 +60,8 @@ try {
     await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
     if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
     const mode = page.locator('#agent-mode'), menu = page.locator('#agent-mode-menu');
+    // 1段のときは「討議 ∨」を隠すので、表示中の名前は出している方の札から読む
+    const modeLabel = async () => (await mode.locator('[data-mode-label]:not([hidden])').textContent()).trim();
     const done = async label => until(async () => (await page.locator('.agent-reply.streaming').count()) === 0 && !(await page.locator('#agent-send').getAttribute('data-stop')), label);
 
     // 入力欄の形（Claude のアプリと同じ）。タップする前は1段（＋・入力欄・音声・送信）で返答のモードは隠し、
@@ -89,7 +91,7 @@ try {
     await mode.waitFor();
     const ja = (await page.evaluate(() => document.documentElement.lang)) === 'ja';
     const label = (jaText, en) => ja ? jaText : en;
-    assert.equal((await mode.innerText()).trim(), label('討議', 'Debate'), name);
+    assert.equal(await modeLabel(), label('討議', 'Debate'), name);
     const box = await page.evaluate(() => {
       const c = document.getElementById('agent-composer').getBoundingClientRect(), m = document.getElementById('agent-mode').getBoundingClientRect(), s = document.getElementById('agent-send').getBoundingClientRect();
       return { inside: m.left >= c.left && m.right <= c.right && m.bottom <= c.bottom + 1, beforeSend: m.right <= s.left + 1, overflow: document.documentElement.scrollWidth > innerWidth };
@@ -143,7 +145,7 @@ try {
     await input.focus(); await mode.click(); await menu.waitFor();
     if (shots) await page.screenshot({ path: resolve(captures, name + '-menu.png') });
     await menu.locator('[data-mode="fast"]').click();
-    assert.equal(await menu.isHidden(), true); assert.equal((await mode.innerText()).trim(), label('高速', 'Fast'), name);
+    assert.equal(await menu.isHidden(), true); assert.equal(await modeLabel(), label('高速', 'Fast'), name);
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_reply_mode')), 'fast');
     await page.locator('#agent-input').fill('ジャズを聴き始めたい');
     await page.locator('#agent-send').click();
@@ -220,7 +222,7 @@ try {
     await until(async () => (await page.locator('.agent-turn').count()) === 3, name + ' restored');
     assert.deepEqual(await page.locator('.agent-turn').evaluateAll(list => list.map(t => t.querySelectorAll('.persona-card').length)), [3, 0, 0], name);
     await input.focus();
-    assert.equal((await page.locator('#agent-mode').innerText()).trim(), label('高速', 'Fast'), name + ' mode kept');
+    assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' mode kept');
     // 重ねた絵文字は開き直しても「🎃 2」のまま
     assert.equal(await page.locator('.agent-user').first().locator('.prompt-reaction').evaluate(el => getComputedStyle(el, '::before').content.replaceAll(String.fromCharCode(160), ' ') + el.getAttribute('aria-pressed')), '"🎃 2"true', name + ' joined restored');
     assert.deepEqual(errors, [], name);

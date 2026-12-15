@@ -1407,14 +1407,15 @@ function fitAgentInput() {
 }
 agentInput.addEventListener('input', fitAgentInput);
 // 入力欄の形。タップする前は1段（返答のモードは隠す）、入力欄に焦点が来たら2段にして、入力欄を横いっぱいに使う。
-// 2段のあいだは、枠の中のボタン・メニューに焦点が移っても2段のまま。枠の外に移ったら1段に戻す。
+// 入力欄から焦点が離れたら1段に戻す（送信を押した後も）。メニューを開いている間と、キーボードで枠の中のボタンに移ったとき
+// （:focus-visible）は2段のまま。
 // 押している間と離した直後は1段に戻さない（指の下のボタンが動いて、押した物と違う物が押されるのを防ぐ）
 var agentComposer = document.getElementById('agent-composer');
 var agentComposerPressing = false, agentComposerRelease = 0;
 function syncAgentComposer() {
   var open = agentComposer.classList.contains('is-expanded');
   var menuOpen = !document.getElementById('agent-mode-menu').hidden || !document.getElementById('agent-attach-menu').hidden;
-  var want = document.activeElement === agentInput || (open && (agentComposerPressing || menuOpen || agentComposer.contains(document.activeElement)));
+  var want = document.activeElement === agentInput || (open && (agentComposerPressing || menuOpen || !!agentComposer.querySelector(':focus-visible')));
   if (want !== open) { agentComposer.classList.toggle('is-expanded', want); fitAgentInput(); }
 }
 agentInput.addEventListener('focus', syncAgentComposer);
