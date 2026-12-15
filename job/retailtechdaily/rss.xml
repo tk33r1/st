@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 14 Dec 2026 15:55:33 +0900</lastBuildDate>
+    <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Tue, 15 Dec 2026 22:08:52 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月15日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261215/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261215/</guid>
+      <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
+      <description>消費税減税を背景に、電子棚札が値札切り替えの効率化策として異業種からも注目されている 需要予測は精度向上の段階から、予測値を発注業務の成果へ結びつける段階に移りつつある</description>
+    </item>
     <item>
       <title>2026年12月14日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261214/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261130/</guid>
       <pubDate>Mon, 30 Nov 2026 08:00:00 +0900</pubDate>
       <description>家具大手のオカムラが電子棚札分野に参入し、食品減税に伴う値札切り替えの負担軽減を打ち出した。 ゲオアミューズメントが1回1000円からのカプセル自販機の新業態を世田谷区に出店し、非対面・無人販売の新たな形が示された。</description>
-    </item>
-    <item>
-      <title>2026年11月29日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261129/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261129/</guid>
-      <pubDate>Sun, 29 Nov 2026 08:00:00 +0900</pubDate>
-      <description>赤ちゃん本舗・森永乳業・東急ストアの連携により、顧客データを企業横断で結びつけて生活者像をとらえる動きが出てきました。流通DXにおけるデータ連携の実装例として注目されます。 フレスタが北広島町で小型無人店舗を開店し、無人店舗の出店が地方の食品スーパーにも広がっていることが示されました。</description>
     </item>
   </channel>
 </rss>

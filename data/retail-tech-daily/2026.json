@@ -1,5 +1,136 @@
 [
   {
+    "date": "20261215",
+    "title": "2026年12月15日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "消費税減税を背景に、電子棚札が値札切り替えの効率化策として異業種からも注目されている 需要予測は精度向上の段階から、予測値を発注業務の成果へ結びつける段階に移りつつある",
+    "count": 5,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "消費税減税を背景に、電子棚札が値札切り替えの効率化策として異業種からも注目されている",
+      "需要予測は精度向上の段階から、予測値を発注業務の成果へ結びつける段階に移りつつある",
+      "アバター接客やセルフレジのリニューアルなど、人手不足と顧客体験の両立をめぐる店舗運営の動きが広がっている"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "消費税減税を追い風に、オフィス家具大手が電子棚札市場へ",
+        "original_title": "",
+        "source": "NHKニュース",
+        "source_id": "JP-09",
+        "summary": "NHKニュースは、消費税減税に伴い値札を切り替える需要に商機があるとして、オフィス家具大手が電子棚札分野に乗り出す動きを報じた。紙の値札を手作業で貼り替える作業は店舗にとって負担が大きく、電子棚札は価格変更を効率的に反映する手段として注目されている。非小売企業の参入という点でも、今後の市場動向が注目される。",
+        "why_it_matters": "電子棚札は価格変更を一括で反映できるため、税制変更のたびに発生する値札の貼り替えにかかる人件費と時間を削減できる。オフィス家具大手のような異業種の参入は、什器や売場設計と電子棚札を一体で提案する新たな競争軸が生まれつつあることを示している。小売企業は導入コストと既存POSとの連携の両面から比較検討を進める必要がある。",
+        "tags": [
+          "電子棚札",
+          "値札切り替え",
+          "消費税減税"
+        ],
+        "search_terms": [
+          "電子棚札・デジタル値札",
+          "electronic shelf label",
+          "消費税減税と値札変更",
+          "価格表示の切り替え"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5YQjl6NVk2RGgyT1FobXJwbVlzR09JaHFVOEpKN2xPUHkwUHQyTUVEdHRCNGVkMXFpVTdrbHE5TmZDdGY3cHhHQXFFai0zZGxpZmVONGxFWnlRNkc3Zzlz?oc=5",
+        "source_pub_ts": 1797278375
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "TDSE、需要予測×AIエージェントで店舗発注の高度化ウェビナーを開催",
+        "original_title": "",
+        "source": "日本経済新聞",
+        "source_id": "JP-02",
+        "summary": "TDSEは2026年12月15日の適時開示で、店舗発注業務の高度化をテーマにしたウェビナーの開催を発表した。需要予測の結果をAIエージェントによって実際の発注業務の成果につなげる方法がテーマとされている。予測精度の向上だけでなく、予測値を現場の発注行動にどう結びつけるかという課題に対する同社の取り組みが注目される。",
+        "why_it_matters": "需要予測は精度競争から、予測値を発注・在庫の業務成果へ転換する段階に移りつつある。AIエージェントが発注判断を補助する形が広がれば、経験や勘に頼っていた発注業務の標準化が進む可能性がある。小売企業は予測システムの効果を予測精度ではなく、欠品率や廃棄率といった業務KPIで測る設計を意識することが重要になる。",
+        "tags": [
+          "AI需要予測",
+          "発注業務",
+          "AIエージェント"
+        ],
+        "search_terms": [
+          "AI需要予測・発注最適化",
+          "demand forecasting",
+          "AIエージェントによる発注支援",
+          "店舗発注の高度化"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE04SW1oQUlJVmY4WExpcmthYTNJVF9LWUxLVHh0bWZ5eEZURHhRUmo0Z2VjNkFleEl5dW1FSWtxWTBzRDdGVUJSR2VpRlNqQmY4am1JV2doeE82Ujd0NHQya01aVnpMb1FWU1E?oc=5",
+        "source_pub_ts": 1797316200
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "ローソン、アバター接客を千店へ拡大 人手不足対策に新モデル",
+        "original_title": "",
+        "source": "北國新聞",
+        "source_id": "JP-04",
+        "summary": "北國新聞の独自報道によると、ローソンはアバターを活用した接客の新しいモデルを、千店規模で展開する計画を進めている。人手不足への対策として位置づけられており、少人数で運営される店舗でも顧客対応の水準を保つことが狙いとみられる。チェーン全体で同じ仕組みを広げる点に特徴がある。",
+        "why_it_matters": "アバター接客を活用できれば、深夜や少人数の時間帯における接客を補完し、省人化と接客品質の維持を両立できる可能性がある。千店規模という規模感は、個別店舗の機器導入ではなく本部主導の標準仕様として展開されることを示唆し、チェーン全体の運営設計に影響を与える。一方で、顧客が人による接客とどう受け止めるかという点も、今後の効果検証の鍵となる。",
+        "tags": [
+          "アバター接客",
+          "人手不足対策",
+          "店舗自動化"
+        ],
+        "search_terms": [
+          "アバター接客・遠隔接客",
+          "store avatar customer service",
+          "コンビニ人手不足対策",
+          "チェーン店舗の省人化"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE91Ynltejktc1hrc095a2pBa3p2M3Y4RnhuMmtqdXJZak1yTGE4a2xFVHl3aVBwRzRVUllhLUpCVkFycHAycXJWT2VKSDVxSGNVLUtkbW1TRDdZQQ?oc=5",
+        "source_pub_ts": 1797314893
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "ファミマのセルフレジリニューアルに賛否 利用者の声がSNSで広がる",
+        "original_title": "",
+        "source": "X",
+        "source_id": "JP-18",
+        "summary": "SNS上では、ファミリーマートのセルフレジがリニューアルされたことに対して賛否の声が上がっている。投稿者は普段FamiPayで支払うことが多く、現時点では不便を感じていないと述べたうえで、セルフレジに詳しい人の意見を募っている。画面や決済手順の変化に対する受け止め方が、利用者の決済手段や利用頻度によって分かれている様子がうかがえる。",
+        "why_it_matters": "セルフレジは決済手段や利用頻度によって使いやすさの評価が大きく分かれる。キャッシュレス決済を中心に使う層には利便性が高くても、現金利用者や初めて利用する人には戸惑いにつながることがある。リニューアル時には、既存利用者と新規利用者の双方に配慮した画面設計や案内が求められる。",
+        "tags": [
+          "セルフレジ",
+          "賛否",
+          "利用者の声"
+        ],
+        "search_terms": [
+          "セルフレジの使い勝手・反応",
+          "self-checkout user feedback",
+          "コンビニ セルフレジ リニューアル",
+          "キャッシュレス決済と操作性"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE01WC1UM0NQYTdVMm5kRlctSUdBZ1hTTS1nZmVmLWE1WVg1anlwNDhKSGtwYUZjeGpmMW9PRTBVN0hnQnltSlZ6N0djWGpzM01EZm5IVHcweU9nQjhzalpkVg?oc=5",
+        "source_pub_ts": 1797217202
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "リテールメディアは「本格的な広告媒体」になれるか ATSTokyo2026から",
+        "original_title": "",
+        "source": "Exchangewire Japan",
+        "source_id": "JP-06",
+        "summary": "Exchangewire JapanのATSTokyo2026セッションレポートでは、リテールメディアが本格的な広告媒体として認められるかが論点として取り上げられた。小売企業が持つ購買データを活用した広告は、購買に近いタイミングで消費者に届けられる点が強みとされる。一方、広告媒体としての効果計測や評価の仕組みが今後の課題として示されている。",
+        "why_it_matters": "リテールメディアが広告主の予算配分の中で定着するには、売上への貢献を測る計測の標準化が欠かせない。購買データを持つ小売側と広告主の間で、評価指標や透明性をどう担保するかが競争力を左右する。自社の会員データをどのように広告価値へ転換するかを、媒体としての価値の観点から整理する好機となる。",
+        "tags": [
+          "リテールメディア",
+          "広告計測",
+          "購買データ"
+        ],
+        "search_terms": [
+          "リテールメディア・小売広告",
+          "retail media measurement",
+          "購買データを活用した広告",
+          "小売媒体の広告価値"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE44ODlsVVF4X05hX05FTDBFVmFLMllPaHA5Y0xtODZFaHFLVFpRTXhnckthZjB6R0RkOWZvVzRLV0FSaXE3QnlkbTZmUVE3WDNZaDc1VjR4dTdKRlNzSkxjZlhYRFhLMmNDQXZCZnduWGxzUQ?oc=5",
+        "source_pub_ts": 1797301833
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261214",
     "title": "2026年12月14日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "無人店舗が「点」から「面」へ広がり始めた。三洋堂書店が41店舗でHOUSEIの無人店舗ソリューションを導入し、ローソンも広島で病院職員向けのレジなし店舗を開店する。 無人化には後方業務の自動化が欠かせない。イオン北海道は無人店舗への自動運転配送を実証し、日本気象協会は需要予測サービス「サキミル」の受付を終了して予測基盤の見直しを迫っている。",
