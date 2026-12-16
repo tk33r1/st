@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Tue, 15 Dec 2026 22:08:52 +0900</lastBuildDate>
+    <pubDate>Wed, 16 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 16 Dec 2026 16:51:55 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月16日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261216/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261216/</guid>
+      <pubDate>Wed, 16 Dec 2026 08:00:00 +0900</pubDate>
+      <description>店内リテールメディアが参加型の仕組みやカテゴリ拡張へ進み、広告主と店舗の双方に新たな収益機会を生み出している 無人店舗が空港や大学構内など人流の読みやすい施設へ広がり、省人化型の店舗モデルの検証が進んでいる</description>
+    </item>
     <item>
       <title>2026年12月15日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261215/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261201/</guid>
       <pubDate>Tue, 01 Dec 2026 08:00:00 +0900</pubDate>
       <description>店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。</description>
-    </item>
-    <item>
-      <title>2026年11月30日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261130/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261130/</guid>
-      <pubDate>Mon, 30 Nov 2026 08:00:00 +0900</pubDate>
-      <description>家具大手のオカムラが電子棚札分野に参入し、食品減税に伴う値札切り替えの負担軽減を打ち出した。 ゲオアミューズメントが1回1000円からのカプセル自販機の新業態を世田谷区に出店し、非対面・無人販売の新たな形が示された。</description>
     </item>
   </channel>
 </rss>
