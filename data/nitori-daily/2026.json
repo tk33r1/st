@@ -1,5 +1,306 @@
 [
   {
+    "date": "20261217",
+    "title": "2026年12月17日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリの座椅子・ソファベッドは「ソファ級のくつろぎ」や「昼はソファ、夜はベッド」といった多機能性で、狭小住宅に住む単身者の空間課題に応える提案が目立った。 デコホームの正月雑貨や掛け布団カバーなど、季節行事や冬の暮らしに低価格で寄り添う商品が話題になり、日常の買い足し需要を取り込む動きが見られた。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリの座椅子・ソファベッドは「ソファ級のくつろぎ」や「昼はソファ、夜はベッド」といった多機能性で、狭小住宅に住む単身者の空間課題に応える提案が目立った。",
+      "デコホームの正月雑貨や掛け布団カバーなど、季節行事や冬の暮らしに低価格で寄り添う商品が話題になり、日常の買い足し需要を取り込む動きが見られた。",
+      "SNSでは、9畳の一人暮らしのランドリー周りやキッチンに敷いたフロアマットなど、生活空間の中での使用シーンに共感が集まり、商品単体より暮らし全体の文脈が反響を生んでいる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "デジタル・EC・アプリ",
+        "title": "進化著しい「ニトリアプリ」と入社時年収1300万円の賃金体系について聞いた",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-23",
+        "summary": "ウォーカープラスの取材記事で、進化が続くニトリアプリの現状と、入社時年収1300万円とされる賃金体系について話を聞いた内容が紹介された。アプリの進化は顧客接点を広げる取り組みとして、人材面では高水準の報酬制度が組織の成長を支える仕組みとして、それぞれ取り上げられている。デジタル活用と人への投資の両面に焦点を当てた内容である。",
+        "why_it_matters": "アプリは店舗・EC・会員を接続する顧客データ基盤として機能しており、その進化は来店促進や購買データの活用に直結する。一方で高水準の報酬制度は、SPAの企画・開発人材の確保と定着に効く人材投資として読める。デジタルと人への投資を並行させる姿勢は、小売業の持続的成長を考える上で重要な論点だ。",
+        "tags": [
+          "ニトリ",
+          "ニトリアプリ",
+          "DX",
+          "人材"
+        ],
+        "search_terms": [
+          "ニトリアプリ 進化 DX",
+          "入社時年収 賃金体系 小売",
+          "Nitori app digital transformation",
+          "retail talent compensation Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1FU3ZDMWtZWFloN1pFTV9MRFlsSkJFZ0FHWXhab0xPWGdlcjRwWlVPVWllOE16TGZPNFMxSDc0Q3VOVGNjR0lpWU1Ncm9xbExRcjhGOS0wU3gwVHdGZVc5TlNSWWoycU5uVG9nN3ZB?oc=5",
+        "source_pub_ts": 1797374450
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ソファ級の極厚くつろぎ設計「つながるハイバック座椅子」、今なら8,991円",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-03",
+        "summary": "ニトリの「つながるハイバック座椅子」が今なら8,991円で紹介され、ソファのような極厚のクッションによるくつろぎ設計が注目されている。複数台を連結できる仕様で、収納時もコンパクトにまとまる点が特徴とされる。リピート購入する人もいる商品として取り上げられ、限られた居住空間でも使いやすい座椅子として関心を集めている。",
+        "why_it_matters": "連結とコンパクト収納を両立させ、ソファに近い座り心地を低価格で提供する設計は、自社企画力を生かした好例だ。『ソファ級』という訴求は、住空間の小型化に伴うソファ購入の代替ニーズに直結する。リピート購入が見られる定番商品は、販促や売場提案の軸として強化できる余地がある。",
+        "tags": [
+          "ニトリ",
+          "座椅子",
+          "商品開発",
+          "ヒット商品"
+        ],
+        "search_terms": [
+          "連結座椅子 ハイバック",
+          "ハイバック座椅子 連結 ニトリ",
+          "reclining chair sofa-like Nitori",
+          "modular floor chair Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE1xUHQ1WHl6U19lN3Z2T1E4M2l1aWJXVldkWUU4Sjh1TzFLb1MtTW90Y3E2Z3VxWVZWNTNmYmcweFdXei1xZXJ6QVZVN3M?oc=5",
+        "source_pub_ts": 1797428700
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "昼はソファ、夜はベッド。持ち運べるソファベッド「モチファ」が単身世帯で注目",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-05",
+        "summary": "ニトリの持ち運べるソファベッド「モチファ」が、昼はソファ、夜はベッドとして使える2WAY仕様として紹介された。ソファかベッドかで迷う一人暮らしの住まいにおいて、限られた床面積を有効に使える点が評価されている。複数の解説記事で取り上げられており、コンパクトなワンルームに適した家具として関心が広がっている。",
+        "why_it_matters": "一台で二役を担う多機能家具は、単身世帯の住空間制約に対する明快な解決策となる。『ソファかベッドか』という購買の迷いを解消するストーリーは、売場での比較提案やコーディネート訴求に展開しやすい。持ち運びやすさは引っ越しや模様替えの多い層への訴求ポイントとして活用できる。",
+        "tags": [
+          "ニトリ",
+          "ソファベッド",
+          "商品開発",
+          "一人暮らし"
+        ],
+        "search_terms": [
+          "ソファベッド 2WAY 一人暮らし",
+          "持ち運べるソファベッド モチファ",
+          "sofa bed 2-in-1 compact Japan",
+          "multifunctional furniture small apartment"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTFBoRGNpeUNudzVpSy13MGNoanFSakJwdFJoeHFKSmk5S3ZrMGptb1k0aEZFYXExWWN3SWxOZzN5MWlLRE05WTdQOUVtS3c?oc=5",
+        "source_pub_ts": 1797427800
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホームのシマエナガだるま299円、お正月の食卓に使える3選",
+        "original_title": "",
+        "source": "えんウチ",
+        "source_id": "JP-06",
+        "summary": "デコホームで販売されるシマエナガだるまは299円で、折り鶴の箸置きや椿のお皿とともに、お正月の食卓を彩るアイテムとして紹介された。和のモチーフを手軽な価格で取り入れられる点が特徴で、年末年始の食卓を簡単に演出したい生活者に向けた提案となっている。",
+        "why_it_matters": "季節行事向けの低価格雑貨は、来店動機を生む入口商品として機能する。キャラクター性のある愛らしいモチーフは写真映えや贈答需要にも波及しやすく、SNSでの拡散と結びつく余地がある。デコホーム業態の『ハレの日』提案を、ワンアイテムから食卓全体へ広げる展開が考えられる。",
+        "tags": [
+          "デコホーム",
+          "ニトリ",
+          "正月",
+          "季節商品"
+        ],
+        "search_terms": [
+          "シマエナガ だるま 正月 雑貨",
+          "お正月 食卓 小物 デコホーム",
+          "New Year tableware Japan cute",
+          "Japanese new year decor low price"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5mdE1NNURoYzNOREVaQnprcGxVemRJRlM4SFRyLXlhMXpCTk1NemhERjFycmVYcGkwbHhZd0tsVFk3c1h1WDkwaVk0QVRmQ3dzUVFhMklvdEhtekh0OER4dWtQOTltdHJtNy0zX1ZnMNIBdEFVX3lxTE1OYWp2RHpOXzJVR1Q4aGh1OUN4Y1ZhelBlNTFWX0s0Mmt6a1FiOFd1UVJFTy1CcWxicnhKTkxIMlpwYnc1Wm5EQTdUY3VyenJFc3I4aWdCLXpJV0lrMGtWWE5zNGpJVXFoc3FodEpqSXJ4M2Zf?oc=5",
+        "source_pub_ts": 1797426000
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "Nウォームの掛け布団カバー、毛布としても使える2通りの活用で冬の寝床を提案",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-10",
+        "summary": "ニトリのNウォームで、掛け布団カバーとして使うほか毛布としても使える2通りの活用ができる商品が紹介された。とろりとした手触りで程よい暖かさが得られるとされ、冬の寝床をアップデートする寝具として取り上げられている。一枚で二役を果たす点が、お得感につながっている。",
+        "why_it_matters": "一枚で掛け布団カバーと毛布を兼ねる仕様は、寝具の買い足しを抑える価値提案として明快だ。Nウォームは冬の防寒ニーズを支える商品群であり、機能を組み合わせた提案は客単価向上にもつながる。素材や仕様を自社で企画できる体制が、価格と機能の両立を支えている点も見逃せない。",
+        "tags": [
+          "ニトリ",
+          "Nウォーム",
+          "寝具",
+          "冬物"
+        ],
+        "search_terms": [
+          "掛け布団カバー 毛布 2WAY 冬",
+          "Nウォーム 寝具 ニトリ",
+          "winter bedding duvet cover blanket Japan",
+          "warm bedding 2-in-1 cover"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxPV1JrUDhKM0FNY1ZUc2NrNW5kWEFIR2pCU2JZTEk0WGNzeUhLbHZzcW9Ua1JabGp2enJXci0yRTdqRVpObE11RktXanVKay1HSy04LWVtNlEzYldYN2pENURnWXBPMF9KMmVCdmdNX0ppTjdjdXRfc2w5TUJiM2Z3RXFQTdIBiAFBVV95cUxQdkZ6RWNkcGNKTVJnUmR4REliTkxwdnZMWFlnaXpVeXZ2NS1tcnJBYmhqM2hObFV0YnNFSmw0NzFQNlBodFRZcEZ3TmprcmN6UHhJV2VrdHlMUzktVmlsZlRMdEgzVDFXRlViTGdtbXZZX3pTR1dQQmo5ZDRFdTZPQ2gtb1dTVXFx?oc=5",
+        "source_pub_ts": 1797413400
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "9畳一人暮らしのランドリー周り動画が約7.5万回再生、ニトリ品で整える4年目の住まい",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-06",
+        "summary": "一人暮らし4年目の9畳の部屋で、ランドリー周りを紹介した動画が約7.5万回再生を記録した。投稿には#ニトリのタグが付けられ、ニトリ商品を使った生活空間に共感が集まっている。日々の家事動線を整える工夫が、同じような住環境で暮らす生活者の関心を引いたとみられる。",
+        "why_it_matters": "9畳・一人暮らしという限られた空間で、ランドリー周りを暮らしの一部として見せる投稿は、商品単体より生活シーン全体への共感を生む。生活者は商品を単品ではなく『使い続けた結果の暮らし』として評価しており、長期使用の事例発信が購買動機に効く。収納やランドリー関連商品の提案に、実生活の文脈を添える示唆になる。",
+        "tags": [
+          "SNS",
+          "TikTok",
+          "一人暮らし",
+          "ランドリー",
+          "ニトリ"
+        ],
+        "search_terms": [
+          "ランドリー周り 一人暮らし 9畳",
+          "ニトリ 収納 暮らしの実例",
+          "laundry corner small apartment Japan",
+          "TikTok room tour Nitori"
+        ],
+        "url": "https://www.tiktok.com/@sora4home/video/7719111266370931974",
+        "source_pub_ts": 1797245653.0
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "キッチンに敷いたニトリのフロアマット、猫好きの投稿が共感を集める",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-05",
+        "summary": "ニトリのフロアマットをキッチンに敷いた投稿が、146いいね・56リポストを集めた。可愛らしいデザインへの好感とともに、飼い猫に爪研ぎされないかという懸念も語られ、ペットとの暮らしに配慮した素材選びへの関心が示された。実際の使用シーンを伴う投稿が反響を広げている。",
+        "why_it_matters": "ペットと暮らす家庭では、デザイン性と耐久性の両立が購買判断の鍵になる。キッチンという生活動線に敷く用途は、インテリアと実用性を兼ね備えた提案余地を示す。ペット同居世帯に向けて耐久性の情報を分かりやすく示すことが、共感を購入行動へつなげる一助になる。",
+        "tags": [
+          "SNS",
+          "X",
+          "フロアマット",
+          "ペット",
+          "ニトリ"
+        ],
+        "search_terms": [
+          "フロアマット 猫 キッチン 爪研ぎ",
+          "ペット 対応 マット ニトリ",
+          "pet-friendly floor mat kitchen Japan",
+          "cat scratch resistant rug"
+        ],
+        "url": "https://x.com/missileman1025/status/2133198490792595536",
+        "source_pub_ts": 1797418800
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "ごめん、またニトリで買ってくるね😹 まさか4匹入ると思わないじゃん pic.x.com/8Wj5cLc7fC",
+        "platform": "x",
+        "author": "@graiai_y",
+        "url": "https://x.com/graiai_y/status/2133130133536137715",
+        "likes": 7806,
+        "retweets": 643,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:20",
+        "captured_at": "",
+        "text": "ごめん、またニトリで買ってくるね😹 まさか4匹入ると思わないじゃん pic.x.com/8Wj5cLc7fC",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "無印にもニトリにもこれはなかった。 ……マットなグラス可愛すぎませんか？￼ pic.x.com/kAO90DbNoY x.com/iro_t...",
+        "platform": "x",
+        "author": "@iro_to_kurashi",
+        "url": "https://x.com/iro_to_kurashi/status/2133036642914980208",
+        "likes": 555,
+        "retweets": 34,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 12:09",
+        "captured_at": "",
+        "text": "無印にもニトリにもこれはなかった。 ……マットなグラス可愛すぎませんか？￼ pic.x.com/kAO90DbNoY x.com/iro_to_kurashi…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-03",
+        "title": "YouTubeに動画をUPしました！！ よければ見てください💃✨ ボーナス出たので業務スーパーとニトリで散財しまくったらクオリティー高くて楽...",
+        "platform": "x",
+        "author": "@momoko_zubora",
+        "url": "https://x.com/momoko_zubora/status/2133125229023301744",
+        "likes": 367,
+        "retweets": 13,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:01",
+        "captured_at": "",
+        "text": "YouTubeに動画をUPしました！！ よければ見てください💃✨ ボーナス出たので業務スーパーとニトリで散財しまくったらクオリティー高くて楽しすぎた！ youtu.be/ISDWuWUycGE pic.x.com/3yWsRF578R",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-04",
+        "title": "フィーリンきっちん観た！ 大橋くん酵素玄米のおにぎりニトリのフリーザーバッグに入れてて可愛い😭😭😭😭😭😭😭 おにぎりはアルミホイルに包む派な...",
+        "platform": "x",
+        "author": "@bump8981_kzy",
+        "url": "https://x.com/bump8981_kzy/status/2133151844025467120",
+        "likes": 169,
+        "retweets": 12,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 19:46",
+        "captured_at": "",
+        "text": "フィーリンきっちん観た！ 大橋くん酵素玄米のおにぎりニトリのフリーザーバッグに入れてて可愛い😭😭😭😭😭😭😭 おにぎりはアルミホイルに包む派なのかな？ pic.x.com/GEQCgtN9TI",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-05",
+        "title": "ニトリのフロアマット🐈️🐈‍⬛🐈️🐈‍⬛ キッチンに敷きました、可愛い！🥰 ただ一つ懸念なのは ウチの猫に爪研ぎされないかどうか…(^o^;...",
+        "platform": "x",
+        "author": "@missileman1025",
+        "url": "https://x.com/missileman1025/status/2133198490792595536",
+        "likes": 146,
+        "retweets": 56,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 22:52",
+        "captured_at": "",
+        "text": "ニトリのフロアマット🐈️🐈‍⬛🐈️🐈‍⬛ キッチンに敷きました、可愛い！🥰 ただ一つ懸念なのは ウチの猫に爪研ぎされないかどうか…(^o^; いつまでもつか楽しみです😁👍️ お、ねこだん以上。ニャトリでした🐾😺 pic.x.com/Zu8EvjEfLx",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-06",
+        "title": "9畳1人暮らし4年目のランドリー周り🫧 #1人暮らし #ランドリー #ニトリ",
+        "platform": "tiktok",
+        "author": "@sora",
+        "url": "https://www.tiktok.com/@sora4home/video/7719111266370931974",
+        "likes": 3043,
+        "retweets": 42,
+        "views": 75400,
+        "comments": 2,
+        "posted_on": "2026-12-14 19:54",
+        "captured_at": "2026-12-17T00:47:39.728644+09:00",
+        "text": "9畳1人暮らし4年目のランドリー周り🫧 #1人暮らし #ランドリー #ニトリ",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261216",
     "title": "2026年12月16日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "フィリピン10店舗目の「NITORI ロビンソン マグノリア店」が12月17日にオープンし、海外店舗網の拡大が続いている。 迎春食器、2WAYワンタッチエプロン、回転座椅子など、年末年始の需要や生活課題に応える商品開発が並行して進んでいる。",
