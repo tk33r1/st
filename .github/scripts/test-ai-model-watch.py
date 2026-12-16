@@ -101,7 +101,7 @@ class Report(unittest.TestCase):
         text = m.build_report(update, smoke, applied=True)
         heads = [line for line in text.splitlines() if line.startswith(('**結論', '## '))]
         self.assertEqual(heads, ['**結論: 対応が必要なものが 1 件あります（ほかに様子見 1 件）。**', '## やること',
-                                 '## 様子見でよいもの（来週も続いたら対応）', '## 自動で済んだこと（対応不要）'])
+                                 '## 様子見でよいもの（対応不要。来週もう一度確かめる）', '## 自動で済んだこと（対応不要）'])
         self.assertIn('Web 検索の答えを出典と照合する処理', text)
         # 本人に向けた文では「Issue」と言わない（2026-12-15）
         self.assertNotIn('Issue', text)
@@ -113,6 +113,74 @@ class Report(unittest.TestCase):
     def test_stopped_midway(self):
         text = m.build_report(None, None)
         self.assertIn('途中で止まった', text)
+        self.assertNotIn('Issue', text)
+
+
+class WorkersAndRetry(unittest.TestCase):
+    def test_workers_follow_the_code(self):
+        # games と dj-request も Haiku を読む（2026-12-16 まで Anthropic の変更で magi2 しか公開していなかった）
+        self.assertEqual(m.workers_using('anthropic'), ['dj-request', 'games', 'magi2'])
+        self.assertEqual(m.workers_using('openai'), ['dj-request', 'games', 'magi2'])
+        self.assertEqual(m.workers_using('deepseek'), ['magi2'])
+        self.assertEqual(m.workers_using('fishaudio'), ['magi2'])
+
+    def smoke(self, outcomes):
+        calls = []
+        def run(url, key, model):
+            calls.append(model)
+            outcome = outcomes[len(calls) - 1]
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+        return {'chat_url': 'mock', 'smoke': run}, calls
+
+    def test_content_failure_is_retried_once(self):
+        pconf, calls = self.smoke([RuntimeError('照合が不合格'), 'ok'])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(m.run_smoke(pconf, 'k', 'model-x'), ('ok', '照合が不合格'))
+        self.assertEqual(len(calls), 2)
+
+    def test_two_content_failures_fail(self):
+        pconf, calls = self.smoke([RuntimeError('照合が不合格'), RuntimeError('照合が不合格')])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(RuntimeError, '2回とも不合格'):
+            m.run_smoke(pconf, 'k', 'model-x')
+        self.assertEqual(len(calls), 2)
+
+    def test_outage_is_not_retried_again(self):
+        # 混雑・障害は post_json が再試行済み
+        pconf, calls = self.smoke([RuntimeError('HTTP 503: busy'), 'ok'])
+        with self.assertRaisesRegex(RuntimeError, 'HTTP 503'):
+            m.run_smoke(pconf, 'k', 'model-x')
+        self.assertEqual(len(calls), 1)
+
+
+class Classify(unittest.TestCase):
+    def test_watch_only_does_not_notify(self):
+        update = {'changes': [], 'workers': [], 'problems': [{'kind': 'list', 'label': 'openai', 'text': 'openai: モデル一覧が HTTP 503: x'}]}
+        smoke = {'failures': [{'label': 'deepseek.flash', 'model': 'm', 'name': 'M', 'error': 'HTTP 503: busy'}], 'skipped': [],
+                 'retried': [{'label': 'anthropic.haiku', 'model': 'm2', 'name': 'M2', 'error': '照合が不合格'}]}
+        todo, watch, done, fine = m.classify(update, smoke)
+        self.assertEqual(todo, [])
+        self.assertEqual(len(watch), 2)
+        self.assertTrue(any('やり直しで合格' in line for line in fine))
+
+    def test_candidate_failure_needs_action(self):
+        update = {'changes': [], 'workers': [], 'problems': [{'kind': 'candidate', 'label': 'openai.luna', 'text': 'openai.luna: 更新候補 x がスモークテストに失敗: 2回とも不合格: y'}]}
+        todo, watch, _, _ = m.classify(update, {'failures': [], 'skipped': []})
+        self.assertEqual(len(todo), 1)
+        self.assertEqual(watch, [])
+
+
+class DeployNotice(unittest.TestCase):
+    def test_each_reason_is_explained(self):
+        held = [{'worker': 'magi2', 'reason': 'pending', 'files': ['data/magi-versions.json']},
+                {'worker': 'games', 'reason': 'unknown', 'files': []}]
+        text = m.build_deploy_notice(held, ['dj-request'], True, 'abc', 'https://example.invalid/run')
+        self.assertIn('**結論: 対応が必要です。', text)
+        self.assertIn('`data/magi-versions.json`', text)
+        self.assertIn('公開したコミットを読めなかった', text)
+        self.assertIn('dj-request の公開が途中で失敗した', text)
+        self.assertIn('どの Worker も公開していない', text)
         self.assertNotIn('Issue', text)
 
 

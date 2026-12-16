@@ -136,7 +136,8 @@ if (process.argv.includes('--validate-site-smoke')) {
     const text=smokeProvider==='anthropic'?data.content?.filter(b=>b.type==='text').map(b=>b.text).join(''):data.choices?.[0]?.message?.content;
     if(reason!==(smokeProvider==='anthropic'?'end_turn':'stop')||typeof text!=='string')throw new Error('Incomplete verifier smoke');
     const value=JSON.parse(text);verifiedResearchResult(value,sample.evidence);
-    if(value.parts.length!==1||value.parts[0].status!=='unverified')throw new Error('Unsupported current status');
+    // 過去の記事だけからいまの開催を断定しないこと（確認済みが1つも無いこと）を見る。答えをいくつに分けるかはモデルに任せる
+    if(!value.parts.length||value.parts.some(p=>p.status!=='unverified'))throw new Error('Unsupported current status');
   }`,ctx);
   process.stdout.write('OK');
 } else process.stdout.write(JSON.stringify(ctx.config));

@@ -104,6 +104,8 @@ jobs:
           gh pr close "$pr_number" --delete-branch --comment "新しいモデルは確認なしで main に反映する運用に変えたので閉じます（$(git rev-parse --short HEAD) に反映済み）。" || true
         fi
 
+    # 「やること」があるときだけお知らせを出し、実行も失敗にする（「自動チェックの状態」に ✗ が付く）。
+    # 様子見だけ（混雑・一時的な取得の失敗など）なら、この実行の概要に残すだけで成功にする
     - name: Report problems
       if: ${{ always() && (steps.smoke.outcome == 'failure' || steps.discover.outcome == 'failure' || steps.apply.outcome == 'failure') }}
       env:
@@ -114,8 +116,13 @@ jobs:
         python .github/scripts/ai_models.py report \
           --update "$RUNNER_TEMP/update.json" --smoke "$RUNNER_TEMP/smoke.json" \
           --update-log "$RUNNER_TEMP/update.md" --smoke-log "$RUNNER_TEMP/smoke.md" \
-          ${APPLIED:+--applied} > "$body"
+          --status-out "$RUNNER_TEMP/status" ${APPLIED:+--applied} > "$body"
         printf '\n実行の記録: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$body"
+        cat "$body" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$(cat "$RUNNER_TEMP/status")" != todo ]; then
+          echo "やることは無いので、お知らせは出さない（様子見の項目はこの実行の概要に残した）"
+          exit 0
+        fi
         # 同じ題の Issue が開いていればコメントで足す（題で探すので、題は変えない）
         title="AIモデル更新監視で確認が必要"
         issue_number="$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')"
@@ -126,15 +133,47 @@ jobs:
         fi
         exit 1
 
-  # 切り替えたモデルを本番の Worker へ出す。手動の公開（deploy-worker.yml）と同じ部品を使うので、
-  # magi2 は同じ SHA の MAGI Chat Gate に通ってから公開される
-  deploy:
+  # 自動で公開してよい Worker を決める。本番の版に残したコミットから、公開するコミットまでに、
+  # その Worker のバンドルに入るファイルがモデルの設定（と人格カード）以外で変わっていなければ公開する。
+  # まだ出すつもりのない変更が main にあると一緒に出てしまうため（ai-model-deploy-plan.mjs の冒頭）
+  plan:
     needs: watch
     if: ${{ !cancelled() && needs.watch.outputs.workers != '' && needs.watch.outputs.workers != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+      held: ${{ steps.plan.outputs.held }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ needs.watch.outputs.sha }}
+        fetch-depth: 0  # 本番のコミットとの差分を取る
+        persist-credentials: false
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+    - name: Install wrangler
+      working-directory: workers
+      run: npm ci --no-audit --no-fund
+    - name: Decide which Workers can be published
+      id: plan
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        WORKERS: ${{ needs.watch.outputs.workers }}
+        SHA: ${{ needs.watch.outputs.sha }}
+      run: node .github/scripts/ai-model-deploy-plan.mjs --workers "$WORKERS" --sha "$SHA"
+
+  # 手動の公開（deploy-worker.yml）と同じ部品を使うので、magi2 は同じ SHA の MAGI Chat Gate に通ってから公開される
+  deploy:
+    needs: [watch, plan]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.deploy != '' && needs.plan.outputs.deploy != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        worker: ${{ fromJSON(needs.watch.outputs.workers) }}
+        worker: ${{ fromJSON(needs.plan.outputs.deploy) }}
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-worker-core.yml
@@ -147,33 +186,31 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
 
-  deploy-failed:
-    needs: [watch, deploy]
-    if: ${{ always() && needs.deploy.result == 'failure' }}
+  # 新しいモデルは main に入ったのに、本番に出せなかった Worker があれば知らせる（見送り・確かめる段階の失敗・公開の失敗）
+  deploy-notice:
+    needs: [watch, plan, deploy]
+    if: ${{ always() && needs.watch.outputs.sha != '' && (needs.plan.result == 'failure' || (needs.plan.outputs.held != '' && needs.plan.outputs.held != '[]') || needs.deploy.result == 'failure') }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     steps:
-    - name: Report deploy failure
+    - uses: actions/checkout@v7
+      with:
+        ref: main
+        persist-credentials: false
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - name: Report Workers that were not published
       env:
         GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-        WORKERS: ${{ join(fromJSON(needs.watch.outputs.workers), '・') }}
+        HELD: ${{ needs.plan.outputs.held || '[]' }}
+        FAILED: ${{ needs.deploy.result == 'failure' && needs.plan.outputs.deploy || '[]' }}
+        PLAN_FAILED: ${{ needs.plan.result == 'failure' && 'true' || '' }}
         SHA: ${{ needs.watch.outputs.sha }}
       run: |
-        body="$RUNNER_TEMP/issue.md"
-        cat > "$body" <<EOF
-        # AIモデルの切り替えの公開に失敗
-
-        **結論: 対応が必要です。新しいモデルは main に入りましたが、Worker（${WORKERS}）の公開に失敗したので、本番は前のモデルのままです。**
-
-        ## やること
-
-        1. **公開が止まった理由を調べる**
-            - 下の実行の記録で、失敗した Worker と段階（MAGI Chat Gate か公開か）を見る（このお知らせを Claude Code に渡して調べさせればよい）
-            - 直したら、Actions の「Deploy Worker」で同じ Worker を選んで公開する
-
-        反映したコミット: ${SHA}
-        実行の記録: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-        EOF
-        gh issue create --title "AIモデルの切り替えの公開に失敗" --body-file "$body"
+        body="$RUNNER_TEMP/notice.md"
+        python .github/scripts/ai_models.py deploy-notice --held "$HELD" --failed "$FAILED" ${PLAN_FAILED:+--plan-failed} \
+          --sha "$SHA" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$body"
+        gh issue create --title "AIモデルの切り替えの公開が止まった" --body-file "$body"

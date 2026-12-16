@@ -855,6 +855,46 @@ def fetch_deepseek_display_name(url, model):
     return parse_deepseek_display_name(html, model)
 
 
+# 正本のモデルを読む Worker を、コードから決める（会社 → Worker の表を手で持たない）。
+# workers/<名前>/ の .js が aiModels.<会社>.… で読むか、aiModels[…] で会社を動的に選ぶ（magi2）なら対象
+WORKER_MODEL_RE = re.compile(r'aiModels(?:\.([a-z]+)\b|\[)')
+
+
+def workers_using(provider, root=REPO_ROOT):
+    found = set()
+    for toml in sorted((root / 'workers').glob('*/wrangler.toml')):
+        for path in toml.parent.rglob('*.js'):
+            if any(part in ('node_modules', '.wrangler') for part in path.parts):
+                continue
+            for match in WORKER_MODEL_RE.finditer(path.read_text(encoding='utf-8', errors='replace')):
+                if match.group(1) in (None, provider):
+                    found.add(toml.parent.name)
+    return sorted(found)
+
+
+def error_text(e):
+    return f'{type(e).__name__ + ": " if not isinstance(e, RuntimeError) else ""}{e}'
+
+
+def run_smoke(pconf, api_key, model):
+    """スモークテストを1回やり直してよい形で走らせる。戻り値は (結果, 1回目の不合格の理由または None)。
+
+    実物のモデルの答えは揺れるので、応答の中身の検査が不合格なら1回だけやり直し、2回とも不合格のときだけ失敗にする
+    （2026-12-14〜16、本番に関係ない揺れで3回知らせた）。混雑・障害は post_json が再試行済みなので、やり直さない。
+    """
+    try:
+        return pconf['smoke'](pconf['chat_url'], api_key, model), None
+    except Exception as e:  # 検査の不合格・応答の形の崩れも含む
+        first = error_text(e)
+        if TRANSIENT_RE.search(first):
+            raise
+        print(f'[RETRY] {model}: 1回目は不合格のため、もう1回試します: {first[:300]}', file=sys.stderr)
+    try:
+        return pconf['smoke'](pconf['chat_url'], api_key, model), first
+    except Exception as e:
+        raise RuntimeError(f'2回とも不合格: {error_text(e)}') from e
+
+
 def update_registry(summary_path=None):
     """新しい版を探し、スモークテストに通った候補だけを正本へ書く。
 
@@ -917,12 +957,12 @@ def update_registry(summary_path=None):
                 try:
                     display_name = fetch_deepseek_display_name(pconf['display_names_url'], current)
                     if display_name != entry.get('display_name'):
-                        detail = pconf['smoke'](pconf['chat_url'], api_key, current)
+                        detail, _ = run_smoke(pconf, api_key, current)
                         changes.append(f'{label}: 表示名 `{entry.get("display_name")}` → `{display_name}`（スモークテスト合格: {detail}）')
                         change_items.append({'label': label, 'kind': 'display_name',
                                              'before': entry.get('display_name'), 'after': display_name})
                         entry['display_name'] = display_name
-                        workers_to_deploy.add('magi2')
+                        workers_to_deploy.update(workers_using(provider))
                     report.append(f'- {label}: 実モデル `{display_name}`（出典: {pconf["display_names_url"]}）')
                 except RuntimeError as e:
                     problems.append(('display', label, str(e)))
@@ -942,17 +982,14 @@ def update_registry(summary_path=None):
                 continue
             try:
                 display_name = versioned_display_name(pconf, channel, candidate)
-                detail = pconf['smoke'](pconf['chat_url'], api_key, candidate)
+                detail, _ = run_smoke(pconf, api_key, candidate)
             except RuntimeError as e:
                 problems.append(('candidate', label, f'{label}: 更新候補 {candidate} がスモークテストに失敗: {e}'))
                 report.append(f'- {label}: 更新候補 `{candidate}` はスモークテスト失敗のため見送り（現在 `{current}`{status}）')
                 continue
             entry['id'] = candidate
             entry['display_name'] = display_name
-            if provider == 'openai':
-                workers_to_deploy.update(('magi2', 'games', 'dj-request'))
-            elif provider in ('anthropic', 'fishaudio'):
-                workers_to_deploy.add('magi2')
+            workers_to_deploy.update(workers_using(provider))
             changes.append(f'{label}: `{current}` → `{candidate}`（スモークテスト合格: {detail}）')
             change_items.append({'label': label, 'kind': 'model', 'before': current, 'after': candidate})
             report.append(f'- {label}: 更新候補 `{current}` → `{candidate}`')
@@ -998,6 +1035,7 @@ def smoke_test(summary_path=None):
     registry = load_registry()
     failures = []
     skipped = []
+    retried = []  # 1回目は不合格で、やり直しで合格したもの（答えの揺れ。知らせない）
     for provider, pconf in PROVIDERS.items():
         if pconf.get('key_optional') and not os.environ.get(pconf['key_env'], '').strip():
             print(f'[SKIP] {provider}: {pconf["key_env"]} が未設定のため、スモークテストを飛ばします')
@@ -1010,15 +1048,16 @@ def smoke_test(summary_path=None):
             continue
         for channel in pconf['channels']:
             model = model_id(provider, channel, registry)
+            name = registry[provider][channel].get('display_name') or model
             try:
-                detail = pconf['smoke'](pconf['chat_url'], api_key, model)
-            except Exception as e:  # 1社の失敗（検査の不合格・応答の形の崩れも含む）で、残りの会社の確認を止めない
-                error = f'{type(e).__name__ + ": " if not isinstance(e, RuntimeError) else ""}{e}'
-                failures.append({'label': f'{provider}.{channel}', 'model': model,
-                                 'name': registry[provider][channel].get('display_name') or model, 'error': error})
+                detail, first = run_smoke(pconf, api_key, model)
+            except Exception as e:  # 1社の失敗で、残りの会社の確認を止めない
+                failures.append({'label': f'{provider}.{channel}', 'model': model, 'name': name, 'error': error_text(e)})
                 continue
-            print(f'[OK] {provider}.{channel}: {model}（{detail}）')
-    write_summary(summary_path, {'failures': failures, 'skipped': skipped})
+            if first:
+                retried.append({'label': f'{provider}.{channel}', 'model': model, 'name': name, 'error': first})
+            print(f'[OK] {provider}.{channel}: {model}（{detail}）' + (f'（1回目は不合格: {first[:200]}）' if first else ''))
+    write_summary(summary_path, {'failures': failures, 'skipped': skipped, 'retried': retried})
     if failures:
         raise RuntimeError('; '.join(f'{f["label"]} ({f["model"]}): {f["error"]}' if f['model'] else f['error']
                                      for f in failures))
@@ -1048,8 +1087,9 @@ UPDATE_PROBLEMS = {
                '停止日までに後継のモデルへ切り替える'),
     'list': (True, 'モデルの一覧を取れなかった',
              '各社の一時的な障害のことが多い。今回は新しい版の有無を確かめられていない'),
-    'candidate': (True, '新しい版が検査に通らなかったので見送った',
-                  'いまのモデルはそのまま動いている。来週もう一度試す'),
+    'candidate': (False, '新しい版が検査に通らず、切り替えられていない',
+                  'いまのモデルはそのまま動いている。新しい版に合わせて検査か呼び出し方を直す必要があるか調べる'
+                  '（このお知らせを Claude Code に渡して調べさせればよい）'),
     'display': (True, 'DeepSeek の表示名を確かめられなかった',
                 '前回の表示名のまま。公式ページの形が変わった可能性がある'),
     'nokey': (False, '新しい版があるが、検査用のキーが無いので切り替えられない',
@@ -1065,9 +1105,10 @@ def read_summary(path):
         return None
 
 
-def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
-    """結果から本文を組み立てる。update・smoke は書き出された結果（途中で止まったら None）。
-    applied は、検査に合格した切り替えを main へ反映できたか（本人指定 2026-12-15: 新しいモデルへは確認なしで切り替える）。"""
+def classify(update, smoke, applied=False):
+    """結果を「やること・様子見・自動で済んだこと・参考」に分ける。update・smoke は書き出された結果（途中で止まったら None）。
+    applied は、検査に合格した切り替えを main へ反映できたか（本人指定 2026-12-15: 新しいモデルへは確認なしで切り替える）。
+    お知らせを出すのは「やること」があるときだけ（様子見だけなら記録に残すだけ）。"""
     todo, watch, done, fine = [], [], [], []
 
     if update is None:
@@ -1081,7 +1122,7 @@ def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
             lines.append(f'{c["label"]} の{what}: `{c["before"]}` → `{c["after"]}`（新しい方で検査に合格済み）')
         names = '・'.join(update['workers'])
         if applied:
-            lines.append(f'main に反映し、{names} の公開を始めた。公開に失敗したら別にお知らせする' if names
+            lines.append(f'main に反映し、{names} の公開を始めた。公開できなかったら別にお知らせする' if names
                          else 'main に反映した（GitHub Actions の処理は次の実行から新しい設定を使う）')
             done.append(('新しいモデルへ切り替えた', lines))
         else:
@@ -1098,7 +1139,7 @@ def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
             error = f['error'] if len(f['error']) <= 600 else f['error'][:600] + '…'
             if TRANSIENT_RE.search(f['error']):
                 watch.append((f'{who} の検査が混雑・障害で失敗した',
-                              ['再試行しても通らなかった。来週も同じなら調べる。急ぐなら Actions から再実行する',
+                              ['再試行しても通らなかった。各社の一時的な障害のことが多いので、来週もう一度確かめる',
                                f'エラー: `{error}`']))
                 continue
             area = next((name for key, name in SMOKE_AREAS if key in f['error']), None)
@@ -1107,11 +1148,21 @@ def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
             todo.append((f'{who} がいまの検査に通らない → 原因を調べる',
                          [impact, 'このお知らせを Claude Code に渡して調べさせればよい', f'エラー: `{error}`']))
         fine.extend(f'{s["label"]}: {s["reason"]}のため検査を省略' for s in smoke['skipped'])
+        fine.extend(f'{r["name"]}（`{r["model"]}`）: 1回目は不合格、やり直しで合格（答えの揺れ）: `{r["error"][:300]}`'
+                    for r in smoke.get('retried', []))
 
     for p in (update or {}).get('problems', []):
         transient, heading, note = UPDATE_PROBLEMS.get(p['kind'], (False, '確認が必要', ''))
+        if TRANSIENT_RE.search(p['text']):  # 混雑・障害で確かめられなかったものは、種類を問わず様子見
+            transient, heading, note = True, '混雑・障害で確かめられなかった', '再試行しても通らなかった。来週もう一度確かめる'
         item = (f'{p["label"]}: {heading}', [note, f'詳細: {p["text"]}'] if note else [f'詳細: {p["text"]}'])
         (watch if transient else todo).append(item)
+    return todo, watch, done, fine
+
+
+def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
+    """結果から本文を組み立てる（結論 → やること → 様子見 → 自動で済んだこと → 参考 → 詳しい記録）。"""
+    todo, watch, done, fine = classify(update, smoke, applied)
 
     if todo:
         verdict = f'対応が必要なものが {len(todo)} 件あります' + (f'（ほかに様子見 {len(watch)} 件）' if watch else '')
@@ -1128,7 +1179,7 @@ def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
             out += [f'    - {line}' for line in lines]
         out.append('')
     if watch:
-        out += ['## 様子見でよいもの（来週も続いたら対応）', '']
+        out += ['## 様子見でよいもの（対応不要。来週もう一度確かめる）', '']
         for heading, lines in watch:
             out.append(f'- **{heading}**')
             out += [f'    - {line}' for line in lines]
@@ -1149,6 +1200,43 @@ def build_report(update, smoke, applied=False, update_log='', smoke_log=''):
     return '\n'.join(out)
 
 
+def build_deploy_notice(held, failed, plan_failed, sha, run_url):
+    """新しいモデルは main に入ったが、Worker を本番に出せなかったときのお知らせの本文。
+
+    held は ai-model-deploy-plan.mjs が見送った Worker（理由 pending: 本番に出していない変更が main にある、
+    unknown: 本番の版から公開したコミットを読めない）、failed は公開の途中で失敗した Worker。
+    """
+    deploy_hint = '出してよければ、Actions の「Deploy Worker」で選んで公開する（新しいモデルも一緒に出る）'
+    todo = []
+    if plan_failed:
+        todo.append(('自動で公開してよいかを確かめられなかったので、どの Worker も公開していない',
+                     ['本番の版を Cloudflare から読む段階か、組み立ての段階で止まった。実行の記録を見る'
+                      '（このお知らせを Claude Code に渡して調べさせればよい）', deploy_hint]))
+    for h in held:
+        if h['reason'] == 'pending':
+            files = '、'.join(f'`{f}`' for f in h['files'])
+            todo.append((f'{h["worker"]} に、まだ本番に出していない変更があるので、自動では公開しなかった',
+                         [f'その変更: {files}', 'まだ出せない変更なら、出せるようになったときに公開すればよい。' + deploy_hint]))
+        else:
+            todo.append((f'{h["worker"]} の本番の版から、公開したコミットを読めなかったので、自動では公開しなかった',
+                         ['手元から公開した版などで記録が無いため、出すつもりのない変更が混ざらないか確かめられない',
+                          'main のいまの状態を出してよければ公開する。「Deploy Worker」で出せば記録が残り、次からは自動で公開できる']))
+    if failed:
+        # 公開は Worker ごとに並べて走るが、結果はまとめてしか受け取れないので、どれが失敗したかは実行の記録で見る
+        todo.append((f'{"・".join(failed)} の公開が途中で失敗した（{"どれが失敗したかは" if len(failed) > 1 else "失敗した段階は"}実行の記録で見る）',
+                     ['MAGI Chat Gate か公開のどちらで止まったかを見る（このお知らせを Claude Code に渡して調べさせればよい）',
+                      '直したら、Actions の「Deploy Worker」で公開する']))
+    names = '・'.join(sorted({h['worker'] for h in held} | set(failed))) or '関係する Worker'
+    out = ['# AIモデルの切り替えの公開', '',
+           f'**結論: 対応が必要です。新しいモデルは main に入りましたが、{names} は本番に出ていません（本番は前のモデルのまま）。**',
+           '', '## やること', '']
+    for i, (heading, lines) in enumerate(todo, 1):
+        out.append(f'{i}. **{heading}**')
+        out += [f'    - {line}' for line in lines]
+    out += ['', f'反映したコミット: {sha}', f'実行の記録: {run_url}', '']
+    return '\n'.join(out)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -1163,6 +1251,13 @@ def main():
     report.add_argument('--update-log', help='update の出力（詳しい記録として末尾に付ける）')
     report.add_argument('--smoke-log', help='smoke の出力（同上）')
     report.add_argument('--applied', action='store_true', help='検査に合格した切り替えを main へ反映できた')
+    report.add_argument('--status-out', help='知らせるか（todo: やることがある／quiet: 様子見だけか無し）を書き出す先')
+    notice = sub.add_parser('deploy-notice', help='Worker を本番に出せなかったときのお知らせの本文を出す')
+    notice.add_argument('--held', default='[]', help='ai-model-deploy-plan.mjs の held（JSON）')
+    notice.add_argument('--failed', default='[]', help='公開に失敗した Worker（JSON）')
+    notice.add_argument('--plan-failed', action='store_true', help='公開してよいかを確かめる段階が失敗した')
+    notice.add_argument('--sha', default='')
+    notice.add_argument('--run-url', default='')
     args = parser.parse_args()
 
     try:
@@ -1177,8 +1272,14 @@ def main():
                     return Path(path).read_text(encoding='utf-8') if path else ''
                 except OSError:
                     return ''
-            print(build_report(read_summary(args.update), read_summary(args.smoke), args.applied,
-                               text(args.update_log), text(args.smoke_log)))
+            update, smoke = read_summary(args.update), read_summary(args.smoke)
+            print(build_report(update, smoke, args.applied, text(args.update_log), text(args.smoke_log)))
+            if args.status_out:
+                Path(args.status_out).write_text('todo' if classify(update, smoke, args.applied)[0] else 'quiet', encoding='utf-8')
+            return 0
+        if args.command == 'deploy-notice':
+            print(build_deploy_notice(json.loads(args.held or '[]'), json.loads(args.failed or '[]'),
+                                      args.plan_failed, args.sha, args.run_url))
             return 0
         smoke_test(args.summary_out)
         return 0

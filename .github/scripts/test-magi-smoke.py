@@ -276,6 +276,20 @@ class MagiSmokeTest(unittest.TestCase):
                 with self.subTest(provider=provider, invalid=invalid), patch.object(ai_models, 'post_json', return_value=response), self.assertRaisesRegex(RuntimeError, "不合格"):
                     ai_models.smoke_magi_discussion('mock', 'private', 'candidate-for-test', provider, config)
 
+    def test_verifier_accepts_split_answer_when_every_part_is_unverified(self):
+        # 2026-12-16、Haiku が答えを2つに分けてどちらも未確認にした正しい答えを、部分の数だけで不合格にしていた
+        for provider in ['openai', 'anthropic']:
+            sample = next(v for v in self.config['verify_smoke'] if v['provider'] == provider)
+            value = json.loads(verifier_reply('openai')['choices'][0]['message']['content'])
+            value['parts'] = [copy.deepcopy(value['parts'][0]), copy.deepcopy(value['parts'][0])]
+            config = {'discussion': {'personas': [], 'synthesizer': {'provider': 'none'}, 'synthesizer_dark': {'provider': 'none'}, 'malice_reply': []},
+                      'fact_smoke': [], 'research_smoke': [], 'verify_smoke': [sample]}
+            with self.subTest(provider=provider, split='unverified'), patch.object(ai_models, 'post_json', return_value=verifier_reply(provider, value)):
+                ai_models.smoke_magi_discussion('mock', 'private', 'candidate-for-test', provider, config)
+            value['parts'][0]['status'] = 'verified'
+            with self.subTest(provider=provider, split='one verified'), patch.object(ai_models, 'post_json', return_value=verifier_reply(provider, value)), self.assertRaisesRegex(RuntimeError, '不合格'):
+                ai_models.smoke_magi_discussion('mock', 'private', 'candidate-for-test', provider, config)
+
     def test_magi_schema_smoke_uses_production_request_body(self):
         for provider, name in [('anthropic', 'motion'), ('openai', 'motion_fallback')]:
             config = copy.deepcopy(self.config['magi'])

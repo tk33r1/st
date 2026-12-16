@@ -35,7 +35,9 @@ jobs:
 
     # 週次の見張りの判定（料金表を一覧にする会社）と通知の本文の並び。外部へは送らない
     - name: Check model watch decisions and notice wording
-      run: python .github/scripts/test-ai-model-watch.py
+      run: |
+        python .github/scripts/test-ai-model-watch.py
+        node --test .github/scripts/test-ai-model-deploy-plan.mjs
 
     - name: Check game AI limits without paid requests
       run: node --test .github/scripts/test-game-ai-limits.mjs .github/scripts/test-auxiliary-ai.mjs

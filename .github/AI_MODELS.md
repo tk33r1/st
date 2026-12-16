@@ -46,19 +46,31 @@ magi2 の読み上げには Fish Audio（`fishaudio.tts`）の無料版（`s<版
    正本の `display_name` に書く。取得失敗・表の形式変更・対応が曖昧な場合は前回の表示名を保持し、Issueで知らせる。
    確認日時だけでは正本を更新しないので、版が同じなら毎週PRは増えない。
 3. **確認なしで切り替える**（本人指定 2026-12-15。「基本的に新しいモデルを使う。新しいモデルがあれば確認不要で替える」）。
-   正本が変わっていれば、PR を作らずに main へコミットし（`push-with-retry.sh`）、関係する Worker を同じ実行の中で公開する
-   （`deploy` ジョブ。手動の公開と同じ `deploy-worker-core.yml` なので、magi2 は同じ SHA の MAGI Chat Gate に通ってから出る）。
-   OpenAI の変更は `magi2`・`games`・`dj-request`、Anthropic・DeepSeek・Fish Audio は `magi2`。
-   ほかの要確認事項（停止予定、一覧の取得失敗など）があっても切り替えは止めない。以前の運用のレビュー用PR（ブランチ `automation/ai-model-update`）が残っていれば閉じる。
-   GitHub Actions の生成処理は main への反映の後から新しい設定を使う。表示名だけの変更も `workers/magi2` の公開でトップページと配布済みのMAGIアプリに反映される。
+   正本が変わっていれば、PR を作らずに main へコミットする（`push-with-retry.sh`）。ほかの要確認事項（停止予定、一覧の取得失敗など）があっても切り替えは止めない。
+   以前の運用のレビュー用PR（ブランチ `automation/ai-model-update`）が残っていれば閉じる。
+   GitHub Actions の生成処理は main への反映の後から新しい設定を使う。
+4. **関係する Worker を公開する**（`plan` → `deploy` ジョブ）。公開する Worker は会社 → Worker の表を手で持たず、
+   `workers/<名前>/` の .js が `aiModels.<会社>` か `aiModels[…]`（会社を動的に選ぶ magi2）で読んでいるかから決める（`workers_using`）。
+   いまは Anthropic・OpenAI が `magi2`・`games`・`dj-request`、DeepSeek・Fish Audio が `magi2`。
+   main の最新をそのまま出すので、まだ公開するつもりのない変更が main にあると一緒に出てしまう（2026-12-15、MAGI の更新履歴の追記も出た）。
+   そこで `ai-model-deploy-plan.mjs` が、本番の版に残したコミット（`wrangler deploy --message`。Cloudflare の API で読むだけ）から
+   公開するコミットまでに、その Worker のバンドルに入るファイル（wrangler の試し組み立ての metafile）と `wrangler.toml`・`migrations/` が、
+   モデルの設定と人格カード（`data/magi-context.json`）以外で変わっていないときだけ公開する。ほかの変更があるとき、本番のコミットが読めないとき
+   （手元から注記なしで出した版・`-dirty`）は公開を見送って知らせる。見送った Worker は、その変更を出してよくなったときに「Deploy Worker」で出す
+   （新しいモデルも一緒に出る。Actions から出せば記録が残り、次からは自動で公開できる）。
+   公開は手動と同じ `deploy-worker-core.yml` なので、magi2 は同じ SHA の MAGI Chat Gate に通ってから出る。
+   表示名だけの変更も `workers/magi2` の公開でトップページと配布済みのMAGIアプリに反映される。
    `/magi2/models` の `model` は3社共通で画面用の表示名、`model_id` は実際にAPIへ指定するIDを返す。
-4. **Issue**（人の判断か調査が要るときだけ）。スモークテストの失敗、現在のモデルが一覧にない、停止予定日がある、候補が不合格、
-   キーが無くて候補を検査できない、main への反映の失敗があれば、Issue「AIモデル更新監視で確認が必要」を作成または追記する。
-   Worker の公開に失敗したときは Issue「AIモデルの切り替えの公開に失敗」を作る。
-   本文は通知メールで最初の数行だけ読んでも分かるように、**結論 → やること → 様子見でよいもの → 自動で済んだこと → 詳しい記録（折りたたみ）** の順に書く
-   （`ai_models.py report`。`update`・`smoke` が `--summary-out` で書き出した結果から組み立てる）。
-   混雑・障害（HTTP 429・5xx・接続エラー）による失敗は、再試行しても残ったものでも「様子見」に分ける。
+5. **知らせる**のは、人の判断か調査が要るときだけ。スモークテストの失敗、現在のモデルが一覧にない、停止予定日がある、新しい版が検査に通らない、
+   キーが無くて新しい版を検査できない、main への反映の失敗があれば、Issue「AIモデル更新監視で確認が必要」を作成または追記し、実行も失敗にする。
+   Worker を本番に出せなかったとき（見送り・確かめる段階の失敗・公開の失敗）は Issue「AIモデルの切り替えの公開が止まった」を作る。
+   **様子見だけ**（混雑・障害（HTTP 429・5xx・接続エラー）で確かめられなかった、DeepSeek の表示名が読めなかった）のときは知らせず、実行の概要に残して成功にする。
+   実物のモデルの答えは揺れるので、応答の中身の検査が不合格なら同じ会社だけ1回やり直し、2回とも不合格のときだけ失敗にする（`run_smoke`。
+   2026-12-14〜16 に、本番に関係ない揺れで3回知らせたため）。やり直しで合格したものは「参考」に残す。混雑・障害は `post_json` が再試行済みなので、やり直さない。
+   本文は通知メールで最初の数行だけ読んでも分かるように、**結論 → やること → 様子見でよいもの → 自動で済んだこと → 参考 → 詳しい記録（折りたたみ）** の順に書く
+   （`ai_models.py report`・`deploy-notice`。`update`・`smoke` が `--summary-out` で書き出した結果から組み立てる）。本人に向けた文では「Issue」と書かない。
    スモークテストの失敗には、本番で同じ呼び出しをしている機能を添える（`SMOKE_AREAS`）。
+   判定と本文は `test-ai-model-watch.py`・`test-ai-model-deploy-plan.mjs` が外部へ送らずに確かめる（`ai-models.yml`）。
 
 ### スモークテストの中身
 
