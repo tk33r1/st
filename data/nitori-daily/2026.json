@@ -1,5 +1,165 @@
 [
   {
+    "date": "20261216",
+    "title": "2026年12月16日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "フィリピン10店舗目の「NITORI ロビンソン マグノリア店」が12月17日にオープンし、海外店舗網の拡大が続いている。 迎春食器、2WAYワンタッチエプロン、回転座椅子など、年末年始の需要や生活課題に応える商品開発が並行して進んでいる。",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "フィリピン10店舗目の「NITORI ロビンソン マグノリア店」が12月17日にオープンし、海外店舗網の拡大が続いている。",
+      "迎春食器、2WAYワンタッチエプロン、回転座椅子など、年末年始の需要や生活課題に応える商品開発が並行して進んでいる。",
+      "店舗の売場動線やラグの見立てなど、生活シーンに寄り添う提案が来店と共感の接点として反響を広げている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "フィリピン10店舗目「NITORI ロビンソン マグノリア店」12月17日オープン",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-03",
+        "summary": "ニトリは、フィリピンで10店舗目となる「NITORI ロビンソン マグノリア店」を12月17日（木）にオープンすると発表した。同国では店舗網の拡大が着実に進んでおり、海外事業の成長を示す節目となる。ショッピングモール内への出店により、現地の生活者に家具・インテリア商品を届ける拠点が一つ増える。",
+        "why_it_matters": "アジアでの店舗数を10店舗まで積み上げたことは、SPAモデルの海外展開が再現可能な段階に入ったことを示す。モール内出店は来店のハードルを下げつつ認知を広げる戦略として読み取れる。今後は現地の住環境に合わせた商品構成と価格設定が、次の店舗拡大の鍵になるだろう。",
+        "tags": [
+          "ニトリ",
+          "海外展開",
+          "フィリピン",
+          "店舗展開"
+        ],
+        "search_terms": [
+          "フィリピン出店 ニトリ",
+          "Nitori Philippines store opening",
+          "海外店舗拡大 Nitori expansion",
+          "ロビンソン マグノリア Robinsons Magnolia"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9oWUk2OE5US3VNa2FWeVY4M2VaVGFqWXQ0enoxV0pyVkhrOFBhNlF1V2VxVWZHbGtqY0VjblhTeHVRVFdmMzVER2thQlFzblA1RnI1TVZDa1RuRTJRMVFRdVRlSlF0VnY0Mnc?oc=5",
+        "source_pub_ts": 1797390002
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "縁起のよいモチーフの「迎春食器」登場、ハレの食卓を彩る",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-02",
+        "summary": "デコホームは、縁起のよいモチーフをやさしく上品なデザインに落とし込んだ「迎春食器」を発表した。ハレの日の食卓を華やかに演出するアイテムとして、年始の需要を取り込む狙いとみられる。季節の行事に合わせた食卓提案を広げる商品である。",
+        "why_it_matters": "季節行事に合わせた食器は、普段使いと特別な日を両立させる提案型商品として機能する。デコホームのブランドで季節ごとに食卓の物語を用意することは、リピート購入や贈答需要の創出につながる。年末年始の需要期に合わせた投入タイミングには、SPAならではの企画スピードが表れている。",
+        "tags": [
+          "デコホーム",
+          "迎春",
+          "食器",
+          "季節商品"
+        ],
+        "search_terms": [
+          "迎春食器 新商品",
+          "New Year tableware Decohome",
+          "縁起物 食器 seasonal dishware",
+          "年始 食卓 提案 holiday tableware"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFBHTl91Rjk5bVVMdzAtN2h1dXl0dUVOSXJJeUMyVEZ0X2NtamtwSTZvMGFTWTRRbm5XalpxQTNWNEQ5cEVfdUVoN0JqNXFQMFBxTnUtVkdkYjM0dTk1clI4NG1SdFZXeDltZWhMUG5fWkZTcUlnMFN4TWZUdw?oc=5",
+        "source_pub_ts": 1797390928
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "2WAYワンタッチエプロンを一部店舗とニトリネットで発売",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-06",
+        "summary": "ニトリは、2WAY仕様のワンタッチエプロンを一部店舗とニトリネットで発売した。ワンタッチで身につけられる構造により、調理や家事の合間に素早く使える点が特徴とされる。年末の調理需要が高まる時期に、キッチン周りの実用アイテムを拡充する取り組みである。",
+        "why_it_matters": "調理や家事の動作を妨げない実用性は、日常のストレスを減らす機能価値として訴求しやすい。一部店舗とネット通販の同時展開は、店舗在庫とネット販路を組み合わせた販売モデルを示している。小型で話題化しやすい日用品は、関心を購買へつなぐ入口として有効だ。",
+        "tags": [
+          "ニトリ",
+          "エプロン",
+          "キッチン",
+          "新商品"
+        ],
+        "search_terms": [
+          "ワンタッチエプロン 新商品",
+          "Nitori one-touch apron",
+          "キッチン用品 kitchen apparel",
+          "2WAY エプロン 発売"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTE9jNGttYlI4c0dMZ3FHSFZBV21udEphVmdWRVMxNkJmX3BzXzVoUkFyN2hLa2J5LWl0b2ZZQUJiUEl0eUtwQW9r?oc=5",
+        "source_pub_ts": 1797386402
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "「ニトリなのに入ってすぐに服」、世界最大の店舗が1階に家具を置かない理由",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-17",
+        "summary": "ねとらぼが伝えた記事では、世界最大級とされるニトリの店舗で、1階にソファやベッドを置かず、入ってすぐに衣料品が並ぶ売場構成が注目された。家具中心のイメージを崩す動線設計が、来店客の関心を集めている。店舗レイアウトの意図を探る内容である。",
+        "why_it_matters": "家具を主役にせず、衣料など日常的なカテゴリーを玄関口に置く構成は、来店頻度を高める回遊設計として理解できる。衣料の強化と連動すれば、ライフスタイル提案型の店舗像を体現する事例になる。売場の入口設計が新たな客層の取り込みを左右するという示唆がある。",
+        "tags": [
+          "ニトリ",
+          "店舗レイアウト",
+          "衣料",
+          "売場設計"
+        ],
+        "search_terms": [
+          "店舗レイアウト 1階 売場",
+          "Nitori store layout apparel",
+          "大型店舗 動線設計 store floor plan",
+          "ニトリ 世界最大店舗 Nitori largest store"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1objNPV3FVVGRVa3NyNXBJQjE4c3ZRT3ZFZ0d6X0UzNlRiVnhsYTlEam1ORE1udEFHNUhnOFk3YzZ4Mjc3M2VYcTZkWjNwNkxlMUMwWmlDdGJYSlJTR192NDEzS0xhVnY1OU1ITUdmSmV4OTV2OGJlcXg3SmNreEE?oc=5",
+        "source_pub_ts": 1797286200
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ソファのような座り心地の回転座椅子、1万9990円で360°回転・14段調整",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-11",
+        "summary": "LIMOが紹介したニトリの「ポケットコイルハンモック回転座椅子」は、価格1万9990円で、ポケットコイルを使った座面が特徴である。360度回転し、頭と脚をそれぞれ14段階で調整できる。「ソファほど場所をとらない」という声も紹介され、限られた空間で座り心地を求める層に響いている。",
+        "why_it_matters": "ソファに近い座り心地を省スペースで実現する提案は、狭小住宅に暮らす生活者の課題に直結する。機能調整の多さを価格以下で示すことで、ソファ代替需要を取り込む商品力が読み取れる。座り心地と設置面積の両面を伝えることが、購入判断を後押しするだろう。",
+        "tags": [
+          "ニトリ",
+          "座椅子",
+          "ポケットコイル",
+          "省スペース"
+        ],
+        "search_terms": [
+          "回転座椅子 ポケットコイル",
+          "Nitori swivel floor chair",
+          "省スペース 座り心地 compact seating",
+          "ソファ代替 sofa alternative"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9taTA1RlhBWS04WFlVdm9YSG5Kd0g4ejRQZGhqWm1BVlpQZk5CWUdyVFpaMDlaT29pbFl2R2NYd3ZoYmtYclE2VWhWRGM?oc=5",
+        "source_pub_ts": 1797324300
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリのラグに愛犬が寝そべった写真が4.6万いいね、「枯ワン水」の光景が話題",
+        "original_title": "",
+        "source": "Excite エキサイト",
+        "source_id": "JP-21",
+        "summary": "エキサイトが伝えた話題では、ニトリのラグに真っ白な愛犬が寝そべった写真が、まるで日本庭園のような光景として4.6万いいねを集めた。ラグの柄と色味が愛犬の白い毛並みと組み合わさり、自然を思わせる情景を生んだ。写真の見立てが多くの共感を呼んだ事例である。",
+        "why_it_matters": "ラグという日用品が、ペットとの暮らしの情景を映す背景として生活者に受け止められている。商品を主役にせず、暮らしのシーンの中で価値を感じさせる提案は、生活空間提案の有効な手法である。SNSでの見立て投稿を商品訴求の文脈につなげる視点も示唆に富む。",
+        "tags": [
+          "ニトリ",
+          "ラグ",
+          "ペット",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "ラグ 愛犬 見立て",
+          "Nitori rug dog photo viral",
+          "日本庭園 風景 Japanese garden aesthetic",
+          "ペットと暮らす interior pet lifestyle"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE40V3NPYjdCUXFFZ1Z4YkJOcUFoRjRjMXpXM3dDT1JsQnZ2ZmJTcjRPV2ZSVG5WMFBVTnZxeWtYMk5GaTZqZWZuMTVJNFVFNHFhbWNDY0h0Rmg2UTJEN0I3enlR?oc=5",
+        "source_pub_ts": 1797375000
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261215",
     "title": "2026年12月15日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリが臼式ミル搭載の全自動コーヒーメーカーを14,900円で発売し、家電カテゴリーでも価格訴求と小型設計を両立させる商品開発を進めています。 「けやき」監修のラーメンや江坂店・DORA内出店など、家具専門の枠を超えた食品コラボと出店拡大が同時に報じられました。",
