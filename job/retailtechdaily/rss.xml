@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Wed, 16 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Wed, 16 Dec 2026 16:51:55 +0900</lastBuildDate>
+    <pubDate>Thu, 17 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Thu, 17 Dec 2026 08:19:11 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月17日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261217/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261217/</guid>
+      <pubDate>Thu, 17 Dec 2026 08:00:00 +0900</pubDate>
+      <description>消費税率引き下げが決まり、レジや基幹システムの税率対応が小売現場の実務課題として浮上している ローソンはアバター接客の導入店舗を地域別に広げており、人手不足対策として段階的な展開が進んでいる</description>
+    </item>
     <item>
       <title>2026年12月16日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261216/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261202/</guid>
       <pubDate>Wed, 02 Dec 2026 08:00:00 +0900</pubDate>
       <description>店頭デジタルサイネージやアプリを軸に、リテールメディアが広告収益の枠を超えて商品開発やデータ活用へと役割を広げている スマートカートの海外展開や、セルフレジの未精算対策など、店内DXの運用課題と進化が同時に表面化している</description>
-    </item>
-    <item>
-      <title>2026年12月1日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261201/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261201/</guid>
-      <pubDate>Tue, 01 Dec 2026 08:00:00 +0900</pubDate>
-      <description>店頭広告とリテールメディアが「購買データを活用した運用型」へと進化し、小売事業者の新たな収益モデルをめぐる議論が本格化している。 店舗DXは、デジタル試着やAIによるテナント支援、越境決済の基盤整備など体験と基盤の両面で広がる一方、AI需要予測サービスの新規受付終了のように提供体制が変わる動きもある。</description>
     </item>
   </channel>
 </rss>

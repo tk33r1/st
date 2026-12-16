@@ -1,5 +1,69 @@
 [
   {
+    "date": "20261217",
+    "title": "2026年12月17日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "消費税率引き下げが決まり、レジや基幹システムの税率対応が小売現場の実務課題として浮上している ローソンはアバター接客の導入店舗を地域別に広げており、人手不足対策として段階的な展開が進んでいる",
+    "count": 2,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "消費税率引き下げが決まり、レジや基幹システムの税率対応が小売現場の実務課題として浮上している",
+      "ローソンはアバター接客の導入店舗を地域別に広げており、人手不足対策として段階的な展開が進んでいる",
+      "本日の国内候補は既報の話題との重複が多く、新規性のある動向は限られた。海外候補は本日は該当がなかった"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "バルテス、消費税率引き下げに伴うシステム改修の支援サービスを開始",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-07",
+        "summary": "バルテスは、消費税率引き下げに伴うシステム改修を支援するサービスの提供を開始した。税率変更への対応には、レジや販売管理などの業務システムで税率設定や計算処理を見直す必要があり、小売・流通事業者にとって実務負担が大きい。同社はこの改修作業を支援することで、税率変更時の対応漏れや業務混乱の回避を狙う。",
+        "why_it_matters": "消費税減税は価格表示やレジ、POSの改修を一斉に伴うため、店舗DXの前提となる基幹システムの保守体制が問われる。改修を外部に任せられるサービスは、人員の限られる中小店舗や多店舗チェーンの双方にとって、対応コストと期限リスクを抑える選択肢になる。流通各社は、税率変更を機にレジや電子棚札など周辺システムの更新計画も見直す必要がある。",
+        "tags": [
+          "消費税",
+          "システム改修",
+          "POS",
+          "流通DX"
+        ],
+        "search_terms": [
+          "消費税減税 システム改修",
+          "consumer tax cut system update",
+          "レジ 税率対応 支援",
+          "retail POS tax rate change"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE9DckFoMmpWTmlRbkd0LWxHVkgzX0xMNHdUX2gzTFFPcDFXN0JfN1hMcmxXWGVSTzc5RTQ1SWlubmt5T0p5aTluajBiUFZCWDdT?oc=5",
+        "source_pub_ts": 1797383400
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "ローソン、福井・富山・長崎・静岡の一部店舗にアバター接客を導入",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-02",
+        "summary": "ローソンは、福井県・富山県・長崎県・静岡県の一部店舗にアバター接客を導入した。アバターはセルフレジの操作説明や売り場案内を担い、人手不足への対応策と位置づけられている。同社は2027年度末までに1000店舗規模へ拡大する方針を示しており、今回の導入は地域別の展開が具体化したことを示す。",
+        "why_it_matters": "アバター接客は人手不足の下で、セルフレジ周りの案内や売り場誘導を補完する現場施策として広がりつつある。地方県の店舗から段階的に広げる方式は、全店一斉展開より低リスクで、効果や顧客の反応を検証しながら店舗を増やせる点が特徴だ。小売各社にとって、接客の省人化と顧客満足の両立をどう評価するかが今後の判断材料になる。",
+        "tags": [
+          "アバター接客",
+          "人手不足",
+          "セルフレジ",
+          "コンビニ"
+        ],
+        "search_terms": [
+          "アバター接客 店舗導入",
+          "avatar customer service convenience store",
+          "セルフレジ 案内 省人化",
+          "Lawson avatar retail staffing"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9scXY0UHlOM0EtdjI5RlJYZzkzZHJvaUUtb1luTG5ZQ005Zkxvdl96UHNRcHB0UGYyZmhGWmQ4Mnh3d19uY3FwSW5vSVFVSmZ1VTBCeXRoYWNNLXFacVZ2TXVBYTJDdHZP?oc=5",
+        "source_pub_ts": 1797407837
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261216",
     "title": "2026年12月16日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "店内リテールメディアが参加型の仕組みやカテゴリ拡張へ進み、広告主と店舗の双方に新たな収益機会を生み出している 無人店舗が空港や大学構内など人流の読みやすい施設へ広がり、省人化型の店舗モデルの検証が進んでいる",
