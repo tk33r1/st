@@ -360,7 +360,8 @@ def smoke_magi_motion(url, api_key, model, config, provider='openai', name='moti
         raise RuntimeError('MAGI議題化のスキーマ疎通に失敗しました')
     motion = value['motion'].strip()
     if len(motion) > 120 or (not motion if value['votable'] else bool(motion)):
-        raise RuntimeError('MAGI議題化の本文形式が不正です')
+        # 答えの形だけを残す（本文は載せない）。本番はこの答えを採決にせず、通常の回答で進む
+        raise RuntimeError(f'MAGI議題化の本文形式が不正です（votable={str(value["votable"]).lower()}、議題={len(motion)}文字）')
     print(f'MAGI議題化schema smoke ({name}): ' + json.dumps({'votable': value['votable'], 'motion_chars': len(motion)}))
 
 
