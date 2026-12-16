@@ -12,9 +12,11 @@ const SELF = 'automation-watch.yml';
 const MARKER = '<!-- automation-watch -->';
 export const TITLE = '自動チェックの状態';
 // GitHub の定期実行は混雑で遅れる（このリポジトリでは6〜7.5時間の遅れを実測）。予定の間隔の2倍に余裕を足し、
-// 少なくとも12時間は待ってから「止まっている」とみなす（毎時の workflow が遅れのたびに ⚠ にならないように）。
+// 少なくとも24時間は待ってから「止まっている」とみなす（毎時の workflow が遅れのたびに ⚠ にならないように）。
+// 毎時の dependency-automerge は、GitHub が実際には12〜18時間に1回しか起こさない（2026-12-06〜16 の実測。
+// 間隔は 5.6〜18.0 時間）。12時間では間引きだけで ⚠ と ✓ を繰り返したので、24時間に上げた（2026-12-16）。
 const SLACK_HOURS = 3;
-const MIN_LIMIT_HOURS = 12;
+const MIN_LIMIT_HOURS = 24;
 
 export const DESCRIPTIONS = {
   'dependency-watch.yml': '外部の部品のセキュリティ・Node.js の点検',
