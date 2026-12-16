@@ -897,8 +897,10 @@ def update_registry(summary_path=None):
             label = f'{provider}.{channel}'
             entry = registry[provider][channel]
             current = model_id(provider, channel, registry)
-            live = by_id.get(current)
-            if not live:
+            # 料金表から作った一覧は中身が空の辞書なので、真偽ではなく「載っているか」で判定する
+            listed = current in by_id
+            live = by_id.get(current) or {}
+            if not listed:
                 # 料金表を一覧にしている会社は、表が古い・形が違うことがあるので、見えた ID を残して原因を追えるようにする
                 seen = sorted(m for m in by_id if pattern and pattern.fullmatch(m)) if pconf.get('models_doc_url') else None
                 where = f'（料金表で見えた同じ系列: {", ".join(seen) or "なし"}）' if seen is not None else ''
@@ -906,10 +908,10 @@ def update_registry(summary_path=None):
             elif live.get('shutdown_date') or live.get('retires_at'):
                 retirement = live.get('shutdown_date') or live['retires_at']
                 problems.append(('retire', label, f'{label}: {current} の停止予定日は {retirement}'))
-            status = '' if live else '（⚠ 一覧にない）'
+            status = '' if listed else '（⚠ 一覧にない）'
             if pattern is None:
                 report.append(f'- {label}: エイリアス `{current}`{status}')
-                if not live:
+                if not listed:
                     continue
                 try:
                     display_name = fetch_deepseek_display_name(pconf['display_names_url'], current)
@@ -964,14 +966,8 @@ def update_registry(summary_path=None):
             'GitHub Actionsの生成処理はmainへの反映後から新設定を使います。表示名だけの変更ではAPI用のIDは変わりません。',
         ])
         if workers_to_deploy:
-            report.extend([
-                '変更が関係するCloudflare Workerを手動デプロイしてください（正本のJSONはデプロイ時に取り込まれる）。',
-                '',
-                '```bash',
-                'cd workers',
-                *(f'npx wrangler deploy --config {worker}/wrangler.toml' for worker in sorted(workers_to_deploy)),
-                '```',
-            ])
+            report.append(f'関係する Worker（{"・".join(sorted(workers_to_deploy))}）は、この実行の中で公開する'
+                          '（正本のJSONは公開時に取り込まれる）。')
         REGISTRY_PATH.write_text(
             json.dumps(registry, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline=''
         )
