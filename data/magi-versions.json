@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.4.1",
+      "date": "2026-12-16",
+      "changes": {
+        "ja": [
+          "入力欄をすっきりさせました。タップする前は1段で、入力するときは2段になり、文字を横いっぱいに書けます。",
+          "送信すると1段に戻り、会話の最後が見えたままになります。"
+        ],
+        "en": [
+          "Simplified the message box. It stays on one row until you tap it, then opens into two rows so your text can use the full width.",
+          "After you send, it folds back to one row and the latest messages stay in view."
+        ]
+      }
+    },
+    {
       "version": "7.4",
       "date": "2026-12-15",
       "changes": {
