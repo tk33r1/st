@@ -1,5 +1,113 @@
 [
   {
+    "date": "20261218",
+    "title": "2026年12月18日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "ビジコムのPOSレジ『BCPOS』が三井住友カードの決済端末『stera terminal unit』と連動を開始し、POSと決済端末の一体化が進んでいる。 セルフレジを見守る店員の業務量が『暇そう』という見え方とのギャップとしてSNSで話題になり、省人化の進め方には生活者への伝え方も設計課題になっている。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ビジコムのPOSレジ『BCPOS』が三井住友カードの決済端末『stera terminal unit』と連動を開始し、POSと決済端末の一体化が進んでいる。",
+      "セルフレジを見守る店員の業務量が『暇そう』という見え方とのギャップとしてSNSで話題になり、省人化の進め方には生活者への伝え方も設計課題になっている。",
+      "リテールメディアは、AIによる最短購買が広がるなかで広告が『寄り道』になれるかが問われ、量の拡大から差別化の段階へ移りつつある。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "ビジコムのPOSレジ『BCPOS』、三井住友カードの決済端末と連動開始",
+        "original_title": "",
+        "source": "テクノエッジ TechnoEdge",
+        "source_id": "JP-02",
+        "summary": "ビジコムのPOSレジ『BCPOS』が、三井住友カードの決済端末『stera terminal unit』との連動を2026年12月17日に開始した。POSレジと決済端末が連携することで、会計と決済の処理を一体的に扱える運用が可能になる。レジ周りを統合したい小売・飲食店にとって、導入や運用の選択肢を広げる動きとして注目される。",
+        "why_it_matters": "POSと決済端末の連動は、会計時の二重入力や確認作業の負担軽減につながりやすく、中小事業者のレジ刷新需要を後押しする要素になる。決済ベンダーとPOSベンダーの接続が進めば、特定のレジ製品に縛られない選択肢も広がる。一方で、対応機種や導入費用、既存POSからの移行条件など、現場が個別に確認すべき点も少なくない。",
+        "tags": [
+          "POSレジ",
+          "決済連携",
+          "店舗DX"
+        ],
+        "search_terms": [
+          "POSレジ 決済端末 連携",
+          "POS integration payment terminal",
+          "BCPOS stera",
+          "store payment integration Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE5EdTZBU2pxVkEwWGpQMnBHcGJSWFA2dzlINjZUZWt6LUswRGlUSzVKRmNoUlVvOEdZSUZ3LVYyb2s4ZTBHMEVsNnJONURnZHNJSTZpUTNobU8zU0o4OGRFNVQ0MUVNZ3Z0ZVdUdUNLVmhJZw?oc=5",
+        "source_pub_ts": 1797487200
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジを見守る店員は『暇そう』？作者に聞く、想像以上の忙しさ",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-05",
+        "summary": "セルフレジを見守る店員が『暇そうに見える』という描写をめぐり、SNSで反響が広がっている。ウォーカープラスは作者に話を聞く形で、実際の店員の業務が想像以上に忙しいことを紹介している。セルフレジの普及が進むなかで、店員の役割が利用者からどう見えているかという認識のギャップが浮き彫りになった。",
+        "why_it_matters": "セルフレジは省人化の象徴として語られがちだが、利用者からは店員の業務が見えにくく、誤解も生まれやすい。店舗側は、セルフレジ導入の目的や見守り業務の実態を伝えることで、顧客の理解と受容を得る必要がある。無人化・省人化を進める際は、オペレーションだけでなく生活者からの見え方も設計要素に含めるべきである。",
+        "tags": [
+          "セルフレジ",
+          "生活者の声",
+          "省人化"
+        ],
+        "search_terms": [
+          "セルフレジ 店員 業務",
+          "self-checkout staff perception",
+          "セルフレジ SNS 反響",
+          "self-checkout customer reaction"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE82azNXQ0VoRTBlNXRZRXhZaGVEYVhPVklPZmQyRW51NlFiWG5CSUlIWVlQOW9DaURpTWVRSHRVWXN3MGZCakJHSngzRXo2Z1p0QUF4Wmx30gFbQVVfeXFMT25tOTloWFVhZVE0dlJvcDgwNTJiVVJFVTV5SUZtM2lLeHhlVEZPNTN3MHJXSGp2U0JldUNTb2c2S1BLRFR1ckRPV08yN3NFakZQOU1zV1VDLWVqQQ?oc=5",
+        "source_pub_ts": 1797483958
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "AIが買い物を最短にする時代、広告は『寄り道』になれるか",
+        "original_title": "",
+        "source": "Exchangewire Japan",
+        "source_id": "JP-07",
+        "summary": "AIが買い物を最短にする時代に、広告が購買動線の『寄り道』になれるかを問う記事である。Supershipのサイト内商品広告ソリューション『S4Ads』の視点から、リテールメディアの現在地を整理している。広告の役割が単に見せることから、購買体験の一部になることへ移るなかで、その価値をどう設計するかが論点となっている。",
+        "why_it_matters": "AIによる最短購買が広がると、商品を探す過程で偶然接触する広告の機会は減るとみられる。そのためリテールメディアは、既存の購買導線の中で違和感なく提示される『寄り道』をどう設計するかが問われる。小売企業にとっては、広告収益だけでなく購買体験の質を損なわない運用が、今後の差別化要因になる。",
+        "tags": [
+          "リテールメディア",
+          "サイト内広告",
+          "購買体験"
+        ],
+        "search_terms": [
+          "リテールメディア 広告 購買導線",
+          "retail media on-site ads",
+          "AI shopping ad discovery",
+          "S4Ads Supership"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE1pc01yMkVsckR1b3lCaFJtbVFOTjNuSm9pS3lNaTE3Z0VBWFh1bXRYTUVXV3hoTWhTY2R2cWNFUW12TWZTdUZvanZ2WFUwRF9zZllMckJQS0dRcUN6MXpXdnpyUGwxT3E1cG1fY0gzRWo5N1VEbm5zTjV3?oc=5",
+        "source_pub_ts": 1797468789
+      },
+      {
+        "region": "GLOBAL",
+        "category": "リテールメディア・広告",
+        "title": "リテールメディア、差別化の時代へ",
+        "original_title": "Retail Media Is Entering Its Differentiation Era",
+        "source": "ADWEEK",
+        "source_id": "GL-02",
+        "summary": "ADWEEKの記事は、リテールメディアが『差別化の時代（Differentiation Era）』に入ったとする論考である。各社が広告媒体を整備するなかで、競争の軸が量から独自性へ移りつつあることを論点として示している。小売事業者が自社ならではの強みをどう広告価値に結びつけるかが、今後の焦点として浮かび上がっている。",
+        "why_it_matters": "リテールメディアの参入が増えるほど、広告枠の数や購買データの規模だけでは差がつきにくくなる。小売各社は、自社の顧客基盤や店舗接点、オンラインとオフラインの連動といった独自資産をどう広告価値に変えるかが問われる。日本の小売企業にとっても、自社の強みを明確にした媒体設計が今後の要点になる。",
+        "tags": [
+          "リテールメディア",
+          "差別化",
+          "広告戦略"
+        ],
+        "search_terms": [
+          "リテールメディア 差別化",
+          "retail media differentiation",
+          "retail media strategy",
+          "retailer advertising competition"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxQTjBZbUVYQXh2Q2U2X3FLZ1F4bXBFekxqZ1JVT0FJUEtVT2xzdVFrTDM0MGotVFRhTGFCWTFnenBKdi11dnViQVFXQ2NkYWgtbm04Wi1lU0JoTHpoQlNiRkU5TE1zWWVMMGR5LVN0MlJwWjhuRU13aGJoVDFaQVFhYkp6NkdhYjNNWVN3X1lrbThoQQ?oc=5",
+        "source_pub_ts": 1797457727
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261217",
     "title": "2026年12月17日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "消費税率引き下げが決まり、レジや基幹システムの税率対応が小売現場の実務課題として浮上している ローソンはアバター接客の導入店舗を地域別に広げており、人手不足対策として段階的な展開が進んでいる",

@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Thu, 17 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Thu, 17 Dec 2026 08:19:11 +0900</lastBuildDate>
+    <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 18 Dec 2026 05:54:12 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月18日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261218/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261218/</guid>
+      <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ビジコムのPOSレジ『BCPOS』が三井住友カードの決済端末『stera terminal unit』と連動を開始し、POSと決済端末の一体化が進んでいる。 セルフレジを見守る店員の業務量が『暇そう』という見え方とのギャップとしてSNSで話題になり、省人化の進め方には生活者への伝え方も設計課題になっている。</description>
+    </item>
     <item>
       <title>2026年12月17日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261217/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261204/</guid>
       <pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate>
       <description>AI需要予測が、アパレルなど個別業種の現場へ広がり始めた（両備システムズとセンシーの提携） リテールメディアは店頭サンプリングの体験をデータで結ぶ段階に入り、試験導入が進んでいる（TOKiMEKiONのイオン九州3店舗導入）</description>
-    </item>
-    <item>
-      <title>2026年12月2日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261202/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261202/</guid>
-      <pubDate>Wed, 02 Dec 2026 08:00:00 +0900</pubDate>
-      <description>店頭デジタルサイネージやアプリを軸に、リテールメディアが広告収益の枠を超えて商品開発やデータ活用へと役割を広げている スマートカートの海外展開や、セルフレジの未精算対策など、店内DXの運用課題と進化が同時に表面化している</description>
     </item>
   </channel>
 </rss>
