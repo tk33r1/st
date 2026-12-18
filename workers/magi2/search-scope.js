@@ -157,7 +157,7 @@ export function filterDailyItems(snapshot, filters) {
 }
 
 async function dailyText(url, signal, budget) {
-  const response = await fetch(url, { signal, headers: { 'Cache-Control': 'no-cache' } });
+  const response = await fetch(url, { signal, headers: { 'Cache-Control': 'no-cache' }, cache: 'no-cache' });
   return readSearchText(response, signal, SITE_RANK.daily_index_max_bytes, budget);
 }
 
@@ -168,7 +168,9 @@ async function fetchDailySnapshot(scope, signal, shared = false, lease = null, c
     const { media } = searchScope(scope), base = `https://tk.st/job/${media}/`, budget = { bytes: 0 };
     const text = async url => {
       if (!shared) return dailyText(url,s,budget);
-      const value=await fetchSearchSource(url,{signal:s,refresh:true,maxBytes:SITE_RANK.daily_index_max_bytes,ctx});
+      // shared は getRankSnapshot からの更新で、間隔は update.retryAt が守る。年別の索引は本体の後に取るので、ソースの間隔を
+      // 重ねるとその起点が update.retryAt より遅れ、60秒後の再試行で古い本文が返って世代の不一致のままさらに60秒止まる
+      const value=await fetchSearchSource(url,{signal:s,refresh:true,cooldown:false,maxBytes:SITE_RANK.daily_index_max_bytes,ctx});
       budget.bytes+=utf8Length(value);
       if(budget.bytes>SITE_RANK.daily_index_max_bytes) throw searchFailure('index_unavailable');
       return value;
@@ -287,6 +289,9 @@ export async function getRankSnapshot(scope,{ctx,generation,signal}={}) {
   if(fresh && !rankSnapshotUpdates.get(scope)?.blocked && await matches(snapshot)) return {snapshot,generation:await version(snapshot),updating:false};
   if(!rankSnapshotUpdates.has(scope)) rankSnapshotUpdates.set(scope,{pending:null,retryAt:0,blocked:false});
   const update=rankSnapshotUpdates.get(scope);
+  // 共通の索引（site-search.json と一覧）は、scope をまたいで共有するので URL ごとの60秒の間隔を残す（scope を切り替えるたびに
+  // 取り直さない。取り直しが失敗しても、間隔の中なら手元の正常な本文を使う）。日刊の索引は scope ごとの URL なので、
+  // fetchDailySnapshot が cooldown:false で取り、ここの update.retryAt だけで間隔を守る
   if(!update.pending && Date.now()>=update.retryAt) {
     update.retryAt=Date.now()+SITE_SEARCH.list_retry_ms;
     update.pending=(async()=>{

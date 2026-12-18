@@ -143,13 +143,15 @@ export function researchReader(provider, onText, maxSources) {
 }
 
 // 出典は公開ホストのみ。リダイレクトも各段で検査し、認証・Cookie・APIキーを付けずに読む。
+// ポートは既定だけ（URL は既定のポートを空にするので、http の :443 のような別のポートは断る）。
+// 最後のラベルは英字か xn-- の TLD に限る（127.1.. や 0x7f.1.. のような、URL が IPv4 と読まない数字の省略形も断る）。
+// 末尾のドットは1つまで許し、空のラベル（..）は断る
 export function researchSourceUrl(value) {
   try {
-    const u = new URL(value), host = u.hostname.toLowerCase().replace(/\.+$/, '');
-    return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password
-      && (!u.port || ['80', '443'].includes(u.port)) && host.includes('.')
-      && !host.includes(':') && !/^\d+(?:\.\d+){3}$/.test(host)
-      && !/(?:^|\.)(?:localhost|local|internal|invalid|test|onion)$/.test(host) ? u.href : null;
+    const u = new URL(value), host = u.hostname.toLowerCase().replace(/\.$/, '');
+    return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password && !u.port
+      && !host.startsWith('.') && !host.includes('..') && /\.(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(host)
+      && !/(?:^|\.)(?:localhost|local|localdomain|internal|invalid|test|onion|arpa)$/.test(host) ? u.href : null;
   } catch { return null; }
 }
 
@@ -175,31 +177,45 @@ function binaryString(bytes) {
 }
 
 // <main>・<article> の区画の中身を、いちばん外側の区画ごとに取り出す。入れ子の <article>（記事の中のコメント・関連記事など）で
-// 最初の閉じタグに当たっても切らない。開きと閉じの数が合わない壊れたページは、従来どおり最も近い閉じタグまでを読む
+// 最初の閉じタグに当たっても切らない。開いたタグは種類ごとに積み、開いていない種類の閉じタグ（壊れた HTML の余分な
+// </article>）は数えない（数えると <main> がそこで閉じ、後半を落とす）。閉じタグは、間で閉じ忘れたタグも一緒に閉じる。
+// タグの名前は空白・/・> で終わるものだけを数える（<main-menu>・<article-card> などのカスタム要素を区画にしない）。
+// 最後まで閉じない区画が残る壊れたページは、従来どおり最も近い閉じタグまでを読む。
+// ただし外側の区画の閉じタグが後ろに無い（1MiB の上限で読むのをやめた大きなページ）は、閉じた区画に続けて末尾までを読む
+// （最も近い閉じタグまでにすると、<main> の冒頭の <article> だけを拾い、その後ろの本文を落とす）
 function htmlSections(raw) {
-  const out = [];
-  let depth = 0, start = 0;
-  for (const m of raw.matchAll(/<(\/?)(?:main|article)\b[^>]*>/gi)) {
-    if (!m[1]) { if (!depth) start = m.index + m[0].length; depth++; }
-    else if (depth && !--depth) out.push(raw.slice(start, m.index));
+  const out = [], open = [];
+  let start = 0;
+  for (const m of raw.matchAll(/<(\/?)(main|article)(?=[\s/>])[^>]*>/gi)) {
+    const name = m[2].toLowerCase();
+    if (!m[1]) { if (!open.length) start = m.index + m[0].length; open.push(name); continue; }
+    const at = open.lastIndexOf(name);
+    if (at < 0) continue;
+    open.length = at;
+    if (!open.length) out.push(raw.slice(start, m.index));
   }
-  if (depth) return [...raw.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)].map(m => m[2]);
+  if (open.length && !new RegExp(`</${open[0]}\\s*>`, 'i').test(raw.slice(start))) return [...out, raw.slice(start)];
+  if (open.length) return [...raw.matchAll(/<(main|article)(?=[\s/>])[^>]*>([\s\S]*?)<\/\1\s*>/gi)].map(m => m[2]);
   return out;
 }
 
 export function researchSourceBlocks(raw, html) {
   if (html) {
-    // コメントも先に外す（コメントアウトした <article> などを、区画の開き・閉じとして数えない）
-    raw = raw.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+    // コメントも先に外す（コメントアウトした <article> などを、区画の開き・閉じとして数えない）。
+    // コメントと script などは1回の置き換えで前から外す（別々に外すと、script の文字列の "<!--" から後ろのコメントの "-->" までを、本文ごと消す）。
+    // 閉じが無ければ末尾まで外す（1MiB の上限で script・style・コメントの途中で切れたページで、JS や CSS を本文に混ぜない。ブラウザも同じく読む）。
+    // タグの名前は空白・/・> で終わるものだけ（\b だと <style-switcher> などのカスタム要素に当たり、閉じが無いので本文を末尾まで消す）。
+    // 自己終了の <style/>（SVG の中など）は中身が無いので、そのタグだけを外す
+    raw = raw.replace(/<!--[\s\S]*?(?:-->|$)|<(script|style|noscript)(?=[\s/>])(?:[^>]*?\/>|[^>]*>[\s\S]*?(?:<\/\1\s*>|$))/gi, ' ');
     // 本文の区画はすべて読み、記事の見出し（公開日・更新日を置くことが多い）を残す。区画が無いページは周りの部品を外して全体を読む。
     // 区画の本文がごく短いページ（天気予報の表が区画の外にある tenki.jp など。2026-10-24）も全体を読む
     const sections = htmlSections(raw).filter(t => t.trim());
-    const picked = sections.length ? decodeSourceHtml(sections.join(' ').replace(/<nav\b[^>]*>[\s\S]*?<\/nav\s*>/gi, ' ')) : '';
+    const picked = sections.length ? decodeSourceHtml(sections.join(' ').replace(/<nav(?=[\s/>])[^>]*>[\s\S]*?<\/nav\s*>/gi, ' ')) : '';
     const size = s => s.replace(/\s+/g, '').length;
     if (size(picked) >= RESEARCH.verify.section_min_chars) raw = picked;
     else {
       // 区画の外にも本文がある（全体が区画の倍を超える）ときだけ全体を読む。短い記事は区画の見出し（更新日など）を残す
-      const all = decodeSourceHtml(raw.replace(/<(nav|header|footer)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' '));
+      const all = decodeSourceHtml(raw.replace(/<(nav|header|footer)(?=[\s/>])[^>]*>[\s\S]*?<\/\1\s*>/gi, ' '));
       raw = size(all) > size(picked) * 2 ? all : picked;
     }
   }
@@ -355,7 +371,8 @@ async function fetchSourceIcon(hrefs, signal) {
     return await searchDeadline(SOURCE_ICON.ms, async stop => {
       for (const first of hrefs) {
         let url = first;
-        for (let redirects = 0; url; redirects++) {
+        // 1つの候補の接続の失敗では止めず、次の候補（apple-touch-icon・/favicon.ico）を試す。期限・切断なら止める
+        try { for (let redirects = 0; url; redirects++) {
           const res = await fetch(url, { redirect: 'manual', signal: stop, headers: { Accept: 'image/*', 'User-Agent': RESEARCH.user_agent } });
           if ([301, 302, 303, 307, 308].includes(res.status)) {
             res.body?.cancel().catch(() => {});
@@ -372,7 +389,7 @@ async function fetchSourceIcon(hrefs, signal) {
           const icon = sourceIconFit(bytes);
           if (icon) return `data:${icon.type};base64,${btoa(binaryString(icon.bytes))}`;
           break;
-        }
+        } } catch (e) { if (stop.aborted) throw e; }
       }
       return null;
     }, signal);
@@ -487,7 +504,8 @@ export function researchVerificationRequest(cfg,messages,verifiedNow,result,evid
   const input = [{role:'system', content:RESEARCH.verify_prompt + language
       + `\nChecked at: ${verifiedNow.toISOString()} (UTC). Current date in Japan: ${researchLocalDate(verifiedNow)} (${RESEARCH.location.timezone}).`},
     {role:'user', content:JSON.stringify({conversation,question:text(turns[latest]?.content),draft:result.text,evidence,
-      estimated_place:place ? placeName(place) : null,
+      // 座標だけの端末の所在地は名前が空なので、指示の説明（都市名など、または null）と回答の指示に合わせて null にする
+      estimated_place:place ? placeName(place) || null : null,
       ...(place?.source === 'device' ? { device_coordinates: place.coordinates } : {})})}];
   return {cfg:{...cfg,max_tokens:RESEARCH.verify.max_tokens}, messages:input, response_format:researchVerificationFormat(evidence)};
 }
@@ -506,8 +524,17 @@ function placeFields(value) {
     if (typeof value[key] === 'string' && /^[\p{L}\p{M}0-9 .'’-]{1,60}$/u.test(value[key].trim())) place[key] = value[key].trim();
   }
   if (typeof value.country === 'string' && /^[A-Z]{2}$/.test(value.country)) place.country = value.country;
-  if (typeof value.timezone === 'string' && /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){1,2}$/.test(value.timezone)) place.timezone = value.timezone;
+  const timezone = ianaTimezone(value.timezone);
+  if (timezone) place.timezone = timezone;
   return place;
+}
+
+// 端末が名乗るタイムゾーンは、長さと文字を絞ったうえで、実在する IANA の名前（Etc/GMT+9 のような数字入りも含む）だけを
+// 正規の表記で返す。無い名前（上流の 400 の原因）や長い値は落とし、検索の既定（RESEARCH.location.timezone）に任せる。
+// :を許さないので、Intl が受け付ける +09:00 のような時差の表記は通さない
+function ianaTimezone(value) {
+  if (typeof value !== 'string' || value.length > 64 || !/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(value)) return null;
+  try { return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone; } catch { return null; }
 }
 
 // 座標は検索用の構造化データに限定する。表示名に混ぜず、通常会話・保存用の履歴にも足さない。

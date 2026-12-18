@@ -10,6 +10,13 @@ export function classifySlice(text, limit) {
   return /[\uD800-\uDBFF]$/.test(out) ? out.slice(0, -1) : out;
 }
 
+// 末尾の limit 文字を残す。先頭が対の後ろ半分（下位サロゲート）になったら落とす（孤立サロゲートは上流のJSONで400になりうる）
+export function classifyTail(text, limit) {
+  if (!(limit > 0)) return ''; // slice(-0) は全文になる
+  const out = String(text || '').slice(-limit);
+  return /^[\uDC00-\uDFFF]/.test(out) ? out.slice(1) : out;
+}
+
 // 事実モードの一般会話だけ、同じ名前の問いをfact_questionsで差し替える。
 const classifyQuestion = (name, fact) => fact && INTENT_CLASSIFY.fact_questions[name] || INTENT_CLASSIFY.questions[name];
 
@@ -30,10 +37,10 @@ export function classificationPayload({ profile = 'chat', texts = [], seed, hasL
   const sharedChat = profile === 'chat' && !!sharedTitle;
   if (sharedChat) state.shared_title = classifySlice(sharedTitle, SHARED.title_max_chars);
   const fact = factMode && profile === 'chat';
-  if (fact && latest.trim()) names = [...names, 'fresh'];
+  if (fact && latest.trim()) names = [...names, 'fresh', 'place'];
   const questions = Object.fromEntries(names.map(name => [name, classifyQuestion(name, fact)]));
   if (sharedChat) {
-    for (const name of ['intent', 'fresh']) if (questions[name]) questions[name] = { ...questions[name], instructions: questions[name].instructions + cfg.shared_title_note };
+    for (const name of ['intent', 'fresh', 'place']) if (questions[name]) questions[name] = { ...questions[name], instructions: questions[name].instructions + cfg.shared_title_note };
   }
   return { model: cfg.model.model, state, questions };
 }
@@ -114,6 +121,8 @@ export async function classifyQuery(env, input, signal, log) {
   return {
     langNote: languageNote(language),
     malice: ['identity', 'extraction', 'extreme'].includes(choices.malice) ? choices.malice : null,
+    // Web検索へ所在地を渡すか（事実モードの一般会話だけ）。画面へ送る classification には入れない
+    place: choices.place || null,
     maliceConfidence: choices.malice ? answers.malice.confidence : null,
     classification: { version: 1, intent,
       ...(factMode || site ? { mode: ['research', 'site'].includes(intent) ? 'fact' : 'consult', fresh: choices.fresh === 'yes' ? 'yes' : 'no' } : {}),

@@ -450,6 +450,8 @@ function counts() {
     },
     async run() {
       if (sql.startsWith('DELETE')) rows.delete(args.join('|'));
+      // countDownPair: 利用者と全体を1つずつ戻す（0 より下げない）
+      if (sql.startsWith('UPDATE rate_limit SET count = count - 1')) for (const k of [args[0], args[1]]) { const id = k + '|' + args[2]; if (rows.get(id) > 0) rows.set(id, rows.get(id) - 1); }
       return { meta: { changes: 1 } };
     },
   }; } };
@@ -1255,22 +1257,23 @@ test('②：Jevの期限と、候補の変換の長さの規則', async () => {
     assert.equal(w.ctx.rankSiteUrl(url) !== null, ok, url);
 });
 
-test('②：要求全体の期限では、送った候補の数を返し、ログは site_rank の1行だけ。期限の後は回数も Jev も使わない', async () => {
+test('②：要求全体の期限では、送った候補の数を返し、ログは site_rank の1行だけ。期限の後は Jev を使わず、回数は利用者と全体を一緒に数える', async () => {
   // Jev の途中で全体の期限が来たら、candidates は送った数
   const slow = rankWorker((p, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))));
   Object.assign(slow.ctx.rankConfig, { jev_timeout_ms: 1000, request_timeout_ms: 60 });
   const late = await (await rankRequest(slow)).json();
   assert.equal(late.reason, 'timeout'); assert.equal(JSON.stringify(late.searched), JSON.stringify({ total: 35, candidates: 35, judged: 0 }));
-  // signal の効かない D1 の待ちの間に期限が来たら、その後の回数・Jev・ログを残さない（キャッシュに当たる検索語でも）
+  // signal の効かない D1 の待ちの間に期限が来たら、その後の Jev・ログを残さない（キャッシュに当たる検索語でも）。
+  // 回数は利用者と全体を1つの文で進めるので、待っていた文の分は両方に残る（片方だけ進んだままにしない）
   const logs = [], w = rankWorker(pdfOnly), db = w.env.DB, prepare = db.prepare;
   w.ctx.console.log = (...values) => logs.push(values);
   await rankRequest(w); assert.equal(w.jevCalls.length, 1); logs.length = 0;
   w.ctx.rankConfig.request_timeout_ms = 40;
-  w.env.DB = { ...db, prepare(sql) { const st = prepare.call(db, sql); const f = st.first; st.first = async () => { await new Promise(r => setTimeout(r, 80)); return f.call(st); }; return st; } };
+  w.env.DB = { ...db, prepare(sql) { const st = prepare.call(db, sql); for (const name of ['first', 'all']) { const f = st[name]; st[name] = async () => { await new Promise(r => setTimeout(r, 80)); return f.call(st); }; } return st; } };
   const data = await (await rankRequest(w)).json();
   await new Promise(r => setTimeout(r, 150));
   assert.equal(data.reason, 'timeout'); assert.equal(w.jevCalls.length, 1);
-  assert.equal(rankRows(w).find(([k]) => k.startsWith('rank:global'))[1], 1);
+  assert.deepEqual(rankRows(w).map(([, n]) => n), [2, 2]);
   assert.equal(logs.filter(l => l[1] === 'site_rank').length, 1); assert.equal(logs.filter(l => l[1] === 'site_search').length, 0);
   // 利用者の切断でも、③の行（site_search）を残さない
   const cut = rankWorker((p, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))));
@@ -5607,7 +5610,8 @@ test('補助の答え直し：HTTPと応答前の失敗・同じ期限・一回�
  await w.ctx.callAuxModel(opts,()=>{},'motion'); assert.equal(calls.length,2); assert.equal(calls[0].signal.aborted,true); assert.equal(calls[1].signal,signal);
  const b=JSON.parse(calls[1].body); assert.equal(b.reasoning_effort,'none');assert.equal(b.max_completion_tokens,400);
  status=200; await assert.rejects(w.ctx.callAuxModel(opts,()=>{},'motion'),SyntaxError); assert.equal(calls.length,3);
- const ac=new AbortController(); ac.abort(); status=503; await w.ctx.callAuxModel({...opts,signal:ac.signal},()=>{},'motion'); assert.equal(calls.length,4);
+ // 止めた後は送らず（実際の fetch と同じく中断の例外）、答え直しもしない
+ const ac=new AbortController(); ac.abort(); status=503; await assert.rejects(w.ctx.callAuxModel({...opts,signal:ac.signal},()=>{},'motion'),{name:'AbortError'}); assert.equal(calls.length,3);
  // 鍵の未設定・通信の失敗は応答の前の失敗なので、Lunaで一度呼び直す
  const logs=[], sent=[];
  const n=nativeWorker(undefined,(url,o)=>{sent.push({url,o});if(url.includes('api.anthropic.com'))throw new TypeError('fetch failed');return searchReply({motion:'test',votable:true});});
@@ -5899,7 +5903,7 @@ test('課金エラーの読み取り中に停止すると期限を待たずに�
 // A2の経路・通信形式。Jevと上流はすべて合成応答で、外部APIを呼ばない。
 const a2Messages = text => [{role:'user',content:'こんにちは'}, {role:'assistant',content:'こんにちは'}, {role:'user',content:text}];
 const a2Body = text => ({classification_state:true,fact_mode:true,adaptive_debate:true,magi_panel:true,messages:a2Messages(text)});
-function a2Worker(intent = 'research', fresh = 'no', replace = null, votable = 'no') {
+function a2Worker(intent = 'research', fresh = 'no', replace = null, votable = 'no', place = undefined) {
   const inputs=[];
   const w=worker(undefined,(url,o)=>{
     const body=o?.body && JSON.parse(o.body); inputs.push({url,body});
@@ -5909,7 +5913,7 @@ function a2Worker(intent = 'research', fresh = 'no', replace = null, votable = '
       const text=JSON.stringify({parts:[{label:'確認',text:'最新の答え',status:'verified',citations:[{n:1,blocks:[0]}]}]});
       return url.includes('anthropic')?nativeAnswer(text):searchReply(text);}
     if(url.includes('typesafe.ai'))return Response.json({answers:Object.fromEntries(Object.keys(body.questions).map(name=>[name,
-      {type:'choice',choice:{language:'ja',malice:'none',votable,intent,site_pages:'no',fresh}[name],confidence:1}]))});
+      {type:'choice',choice:{language:'ja',malice:'none',votable,intent,site_pages:'no',fresh,place}[name],confidence:1}]))});
     if(replace)return replace(url,o,body);
   },true);
   w.env.MAGI_TYPESAFE_API_KEY='test';return Object.assign(w,{inputs});
@@ -5971,7 +5975,8 @@ test('A2: 事実の確認はlowの1回答えで、votable=yesでも採決・人�
   assert.equal(w.calls.length,1);assert.equal(w.calls[0].reasoning_effort,'low');
   assert.ok(w.calls[0].messages.some(m=>m.role==='system'&&m.content.includes('この問いでは討議をしていない')));
   assert(!JSON.stringify(w.calls).includes('[内部討議メモ'));
-  const q=w.inputs.find(c=>c.url.includes('typesafe')).body.questions;assert.equal(Object.keys(q).length,6);
+  // 初回は language・malice・votable・intent・site_pages・fresh・place の7問
+  const q=w.inputs.find(c=>c.url.includes('typesafe')).body.questions;assert.deepEqual(Object.keys(q),['language','malice','votable','intent','site_pages','fresh','place']);
   assert.ok(q.intent.criteria.music.includes('Choosing') || q.intent.criteria.music.includes('Guidance for choosing'));
 });
 test('A2: fact_modeの印のない画面は5問で、新しい分類の値を通知しない。分類の印もない旧契約は分類せずに断る',async()=>{
@@ -6119,11 +6124,14 @@ const proofParts = () => ({parts:[{label:'項目',text:'確認した値😀',sta
 
 test('A2: 出典の取得は外部HTTP(S)だけで、IP表記・内部ホスト・認証・別ポートを拒否する',()=>{
   const w=worker();
-  for(const url of ['https://example.com/','http://9to5mac.com/','https://example.com:443/x'])assert.ok(w.ctx.researchSourceUrl(url));
+  for(const url of ['https://example.com/','http://9to5mac.com/','https://example.com:443/x','http://example.com:80/','https://xn--wgv71a.jp/','https://example.co.jp./'])assert.ok(w.ctx.researchSourceUrl(url));
   for(const url of ['javascript:alert(1)','file:///etc/passwd','https://u:p@example.com/','https://example.com:8080/',
     'http://localhost/','http://service.local/','http://metadata.google.internal/','http://127.0.0.1/','http://0x7f000001/',
     'http://2130706433/','http://[::1]/','http://169.254.169.254/','http://localhost./','http://service.local./',
-    'http://127.0.0.1./','http://metadata.google.internal./'])assert.equal(w.ctx.researchSourceUrl(url),null);
+    'http://127.0.0.1./','http://metadata.google.internal./',
+    // URL が IPv4 と読まない数字の省略形（末尾の ..）・空のラベル・既定でないポート・ローカル用の名前
+    'http://127.1../','http://0x7f.1../','http://a..b.example.com/','http://example.com..','http://example.com:443/','https://example.com:80/',
+    'http://localhost.localdomain/','http://router.home.arpa/','http://1.0.0.127.in-addr.arpa/'])assert.equal(w.ctx.researchSourceUrl(url),null);
 });
 
 test('A2: 出典本文のscript・style・ナビゲーションを根拠から外し、文字参照と表記を正規化する',()=>{
@@ -7489,13 +7497,13 @@ function placeRequest(w, body, cf) {
   if (cf) Object.defineProperty(req, 'cf', { value: cf });
   return w.ctx.worker.fetch(req, w.env, { waitUntil(p) { w.waits.push(p); } });
 }
-function placeWorker(placeUsed) {
+function placeWorker(placeUsed, place = undefined) {
   const searches = [];
   const w = a2Worker('research', 'yes', (url, o, b) => {
     if (b?.tools) { searches.push(b); return a2Web(url.includes('openai') ? 'openai' : 'anthropic'); }
     if (b?.response_format?.json_schema?.name === 'research_verified_reply' && placeUsed !== undefined)
       return searchReply(JSON.stringify({ parts: [{ label: '天気', text: '最新の答え', status: 'verified', citations: [{ n: 1, blocks: [0] }] }], place_used: placeUsed }));
-  });
+  }, 'no', place);
   return Object.assign(w, { searches });
 }
 
@@ -7997,9 +8005,10 @@ test('APIキーの照合: 同じ長さで先頭だけ合うキー・空・未設
     assert.equal(same(given, secret), false);
 });
 
-test('追加の見直し: 戻しの失敗・補助の名前をログに残し、コメントの中のタグを区画に数えず、空と名乗った音声は流す前に502で断る', async () => {
+test('追加の見直し: 補助の名前と未捕捉の例外の封筒をログに残し、コメントの中のタグを区画に数えず、空と名乗った音声は流す前に502で断る', async () => {
   const w = worker(), value = vm.runInContext('privateLogValue', w.ctx);
-  for (const v of ['refund_failed', 'reaction']) assert.equal(value(v), v);
+  for (const v of ['reaction', 'internal', 'internal_error']) assert.equal(value(v), v);
+  assert.equal(value('refund_failed'), '[redacted]'); // 使っていない語は残さない
   const sections = vm.runInContext('researchSourceBlocks', w.ctx);
   // 区画の前半は十分に長く（ページ全体を読む経路に落ちない）、入れ子の後ろに後半の本文がある。コメントの開きタグで数が狂うと後半を落とす
   const head = 'あ'.repeat(600), tail = '後半の本文';
@@ -8148,4 +8157,252 @@ test('第5の見直し: 画面が送り返す本文が読み上げの受付上�
   const cut = await ask();
   assert.ok(!cut.some(([name]) => name === 'speech')); assert.equal(cut.at(-1)[0], 'done');
   assert.ok(logs.some(l => l[1] === 'speech' && l[2] === 'request_too_large'));
+});
+
+test('第6の見直し: 出典の本文は script の文字列の "<!--" で本文を消さず、上限で切れて外側の閉じタグが無いページも後半を読む', () => {
+  const w = worker(), body = '本命の本文。'.repeat(100), notice = 'お知らせ。'.repeat(100);
+  const text = html => w.ctx.researchSourceBlocks(html, true).blocks.map(b => b.text).join('');
+  // コメントを先に別の置き換えで外すと、script の "<!--" から後ろのコメントの "-->" までを本文ごと消していた
+  const scripted = text(`<head><script>var s="<!--";</script></head><body><main><p>${body}</p></main><!-- footer --></body>`);
+  assert.match(scripted, /本命の本文/); assert.doesNotMatch(scripted, /var s/);
+  // コメントの中の script は、コメントとして外す（コメントの中の区画を数えない従来の扱いも保つ）
+  assert.doesNotMatch(text(`<!-- <script> --><main><p>${body}</p></main><!-- </script> -->`), /script/);
+  // 1MiB で切れて </main> が無い：冒頭の <article> だけで足りても、その後ろの本文を落とさない
+  const cut = text(`<main><article><p>${notice}</p></article><table><tr><td>本命の表</td></tr></table><p>${body}`);
+  assert.match(cut, /お知らせ/); assert.match(cut, /本命の表/); assert.match(cut, /本命の本文/);
+  // 閉じタグはあるが数が合わない壊れたページは、従来どおり最も近い閉じタグまで（後ろのフッターを読まない）
+  assert.doesNotMatch(text(`<main><article>A${'あ'.repeat(500)}</article><article>B</main><footer>フッター</footer>`), /フッター/);
+});
+
+test('第6の見直し: 文字数で切るところで絵文字のサロゲート対を割らない（上流の JSON と D1 の保存）', async () => {
+  const w = worker(), e = String.fromCodePoint(0x1f600);
+  const tail = vm.runInContext('tail', w.ctx), head = vm.runInContext('head', w.ctx);
+  assert.equal(tail('a' + e + 'b', 2), '…b'); assert.equal(head('a' + e + 'b', 2), 'a…');
+  assert.equal(tail('ab' + e, 2), '…' + e); assert.equal(head(e + 'ab', 2), e + '…');
+  const max = vm.runInContext('DEFAULTS.persona_history_max_chars', w.ctx), codename = vm.runInContext('PERSONAS[0].codename', w.ctx);
+  const debate = vm.runInContext('normaliseDebate', w.ctx)({ [codename]: { round1: 'あ'.repeat(max - 1) + e } });
+  assert.ok(debate[codename].isWellFormed()); assert.equal(debate[codename].length, max - 1);
+  const cards = vm.runInContext('cardsFrom', w.ctx)({ personas: { [codename]: { card: 'あ'.repeat(vm.runInContext('PERSONA_CONTEXT.max_chars', w.ctx) - 1) + e } } });
+  assert.ok(cards[codename].isWellFormed());
+  const saved = [], reqMax = vm.runInContext('CONVERSATION_STORE.request_max_chars', w.ctx), resMax = vm.runInContext('CONVERSATION_STORE.response_max_chars', w.ctx);
+  const env = { DB: { prepare() { return { bind(...args) { saved.push(args); return { run: async () => ({}) }; } }; } } };
+  await vm.runInContext('storeConversationTurn', w.ctx)(env, { message: { content: 'い'.repeat(reqMax - 1) + e }, answer: 'う'.repeat(resMax - 1) + e,
+    ip: '192.0.2.1', conversationId: 'c', theme: 'light', intent: 'consult', mode: 'debate' }, () => {});
+  assert.equal(saved.length, 1); assert.ok(saved[0][6].isWellFormed()); assert.ok(saved[0][7].isWellFormed());
+});
+
+test('第6の見直し: Anthropic 以外の会社を補助モデルの先に置いても、成功の本文を読み切ってから接続を片付ける', async () => {
+  const w = worker();
+  // 本文は少し遅れて届き、その前に接続が止められたら読めない（Workers の fetch と同じ）
+  w.ctx.fetch = async (url, options) => new Response(new ReadableStream({ async pull(c) {
+    await new Promise(r => setTimeout(r, 5));
+    if (options.signal.aborted) c.error(new DOMException('aborted', 'AbortError'));
+    else { c.enqueue(new TextEncoder().encode(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '題' } }] }))); c.close(); }
+  } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const cfg = vm.runInContext("({ ...DEFAULTS.models.titler, provider: 'deepseek' })", w.ctx);
+  const res = await vm.runInContext('callAuxModel', w.ctx)({ env: { MAGI_DEEPSEEK_API_KEY: 'synthetic' }, cfg, stream: false,
+    messages: [{ role: 'user', content: 'こんにちは' }] }, () => {}, 'title');
+  assert.equal((await res.json()).choices[0].message.content, '題');
+});
+
+test('第6の見直し: WebSocket の Upgrade は大文字小文字を区別しない', async () => {
+  const w = wsWorker();
+  assert.equal((await w.open({ Upgrade: 'WebSocket' })).wsStatus, 101);
+  assert.equal((await w.open({ Upgrade: 'h2c' })).status, 426);
+});
+
+test('第6の見直し: 読み上げの表は言語の句読点で「列名、値」をつなぐ（言語の無い旧画面は従来どおり日本語）', () => {
+  const w = worker(), md = '| Store | Price |\n| --- | --- |\n| Main | 30 |';
+  assert.equal(w.ctx.speechText(md, 'en'), 'Store, Main. Price, 30.');
+  assert.equal(w.ctx.speechText(md, 'zh'), 'Store，Main。Price，30。');
+  assert.equal(w.ctx.speechText(md, 'ja'), 'Store、Main。Price、30。');
+  assert.equal(w.ctx.speechText(md, null), 'Store、Main。Price、30。');
+});
+
+test('第7の見直し: 上限で切れた script・style・コメントは末尾まで外し、開いていない種類の閉じタグで区画を閉じない', () => {
+  const w = worker(), body = '本命の本文。'.repeat(100), sections = vm.runInContext('htmlSections', w.ctx);
+  const text = html => w.ctx.researchSourceBlocks(html, true).blocks.map(b => b.text).join('');
+  for (const cut of [`<script>window.__NEXT_DATA__={"a":"${'x'.repeat(50)}`, '<style>.a{color:red}', '<!-- 閉じないコメント'])
+    assert.doesNotMatch(text(`<main><p>${body}</p>${cut}`), /NEXT_DATA|color|閉じない/);
+  // <main> の中の余分な </article> で main を閉じない
+  assert.deepEqual([...sections('<main><p>前半</p></article><p>後半</p></main>')], ['<p>前半</p></article><p>後半</p>']);
+  // 閉じ忘れた内側の区画は、外側の閉じタグで一緒に閉じる
+  assert.deepEqual([...sections('<main>本文<article>記事</main><article>別</article>')], ['本文<article>記事', '別']);
+});
+
+test('第7の見直し: 第1回を待つ間に止められたら、第2回の上流の呼び出しへ進まない', async () => {
+  const ac = new AbortController(), after = [];
+  let stopped = false;
+  const w = worker(completion(), async (url, options) => {
+    if (stopped) after.push(String(url));
+    if (String(url).includes('deepseek')) {
+      // ほかの2人格が答え終わった後、遅い1人格を待つ間に利用者が止める
+      setTimeout(() => { stopped = true; ac.abort(); }, 30);
+      return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }));
+    }
+    return null;
+  });
+  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
+    headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
+    body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: '週末の過ごし方は？' }] }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  await res.text().catch(() => {});
+  await Promise.allSettled(w.waits);
+  assert.equal(stopped, true); assert.deepEqual(after, []);
+});
+
+test('第7の見直し: 補助モデルの HTTP 失敗の本文は閉じ、読み切った成功の本文は展開済みの見出しを引き継がない', async () => {
+  const w = worker();
+  let cancelled = 0;
+  const failing = () => new Response(new ReadableStream({ pull() {}, cancel() { cancelled++; } }), { status: 500 });
+  w.ctx.fetch = async () => failing();
+  const title = await vm.runInContext('fetchTitle', w.ctx)({ MAGI_ANTHROPIC_API_KEY: 'k', MAGI_OPENAI_API_KEY: 'k' }, 'こんにちは', '', undefined, () => {});
+  assert.equal(title, null); assert.equal(cancelled, 2); // 1社目と答え直し先の両方
+  w.ctx.fetch = async () => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '題' } }] }),
+    { headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Content-Length': '999' } });
+  const cfg = vm.runInContext("({ ...DEFAULTS.models.titler, provider: 'deepseek' })", w.ctx);
+  const res = await vm.runInContext('callAuxModel', w.ctx)({ env: { MAGI_DEEPSEEK_API_KEY: 'k' }, cfg, stream: false, messages: [{ role: 'user', content: 'x' }] }, () => {}, 'title');
+  assert.equal(res.headers.get('Content-Encoding'), null); assert.equal(res.headers.get('Content-Length'), null);
+  assert.equal((await res.json()).choices[0].message.content, '題');
+  assert.equal(vm.runInContext('classifyTail', w.ctx)('abc', 0), '');
+});
+
+test('第7の見直し: 先読みの取り消しがキャッシュの照会と重なった読み上げは、回数を使わずに499で返す', async () => {
+  const w = speechWorker(), ac = new AbortController(), text = '取り消す回答です。', sig = await w.ctx.speechSign(SPEECH_KEY, text);
+  w.ctx.caches.default.match = async () => { ac.abort(); return undefined; };
+  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
+    headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.9' },
+    body: JSON.stringify({ text, sig, part: 0 }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  assert.equal(res.status, 499); assert.equal(w.env.DB.rows.size, 0); assert.equal(w.fishCalls.length, 0);
+});
+
+test('第7の見直し: 出典のアイコンは1つ目の候補の接続の失敗で止めず、次の候補を試す。読み上げの表のすべて空の行は読まない', async () => {
+  const w = worker(), png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  w.ctx.fetch = async url => { if (url.endsWith('/broken.png')) throw new TypeError('network'); return new Response(png, { headers: { 'Content-Type': 'image/png' } }); };
+  const icon = await vm.runInContext('fetchSourceIcon', w.ctx)(['https://example.com/broken.png', 'https://example.com/favicon.ico'], undefined);
+  assert.match(icon, /^data:image\/png;base64,/);
+  assert.equal(w.ctx.speechText('| 店 | 価格 |\n| --- | --- |\n| | |\n| 本店 | 3,000円 |', 'ja'), '店、本店。価格、3,000円。');
+});
+
+test('第7の見直し: ②は全体の上限の後に、利用者ごとの回数を書き換えない', async () => {
+  const w = rankWorker(pdfOnly), day = new Date().toISOString().slice(0, 10);
+  w.env.DB.rows.set('rank:global|' + day, w.ctx.rankConfig.global_daily_limit);
+  assert.equal((await rankRequest(w, {}, '192.0.2.55')).status, 429);
+  assert.equal(w.env.DB.rows.has('rank:192.0.2.55|' + day), false); assert.equal(w.jevCalls.length, 0);
+});
+
+test('第8の見直し: 第3回以降を待つ間に止められたら、集計・討議の完了・統合へ進まない', async () => {
+  const ac = new AbortController(), after = [], logs = [];
+  let stopped = false;
+  const w = worker(completion(), async (url, options) => {
+    if (stopped) after.push(String(url));
+    if (isJudge(options)) return judgeReply({ assessment: 'メモ', next_step: 'ask_personas', questions: [], persona_questions: [{ target: 'CASPER-3', question: '第3回の問い' }] });
+    if (options.body.includes('第3回の問い')) {
+      // 聞き返した人格の答えを待つ間に利用者が止める
+      setTimeout(() => { stopped = true; ac.abort(); }, 10);
+      return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }));
+    }
+    return null;
+  });
+  w.ctx.console.log = (...values) => logs.push(values);
+  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
+    headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
+    body: JSON.stringify({ classification_state: true, adaptive_debate: true, messages: [{ role: 'user', content: 'q' }] }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  await res.text().catch(() => {});
+  await Promise.allSettled(w.waits);
+  assert.equal(stopped, true); assert.deepEqual(after, []);
+  assert.equal(logs.some(l => l[1] === 'discussion' && l[2] === 'complete'), false);
+});
+
+test('第8の見直し: 描画の HTTP の失敗はログに状態を残し、端末のタイムゾーンは実在する IANA の名前だけを使い、座標だけの所在地は名前を null にする', async () => {
+  const w = worker(), logs = [];
+  w.ctx.fetch = async () => new Response('busy', { status: 429 });
+  const thin = { html: true, textChars: 10, url: 'https://example.com/', finalUrl: 'https://example.com/' };
+  // 新契約のログ（privateLog）を通しても状態が残る
+  const log = vm.runInContext('privateLog', w.ctx)((...values) => logs.push(values));
+  await vm.runInContext('renderThinSource', w.ctx)({ BROWSER_RUN_API_TOKEN: 't', BROWSER_RUN_ACCOUNT_ID: 'a' }, [thin], new AbortController().signal, log);
+  assert.ok(logs.some(l => l[0] === 'research' && l[1] === 'render_failed' && l[2] === 'render_http_429'), JSON.stringify(logs));
+  const place = tz => w.ctx.requestPlace({ cf: { country: 'JP', city: 'Tokyo', timezone: tz } })?.timezone;
+  assert.equal(place('Asia/Tokyo'), 'Asia/Tokyo'); assert.equal(place('Etc/GMT+9'), 'Etc/GMT+9'); assert.equal(place('asia/tokyo'), 'Asia/Tokyo');
+  for (const bad of ['Foo/Bar', 'A/' + 'B'.repeat(70), '+09:00', '../x', 42]) assert.equal(place(bad), undefined, String(bad));
+  const coords = w.ctx.devicePlace({ latitude: 34.1, longitude: 135.1, accuracy: 10, age_ms: 0 });
+  assert.ok(coords && !coords.city);
+  const request = w.ctx.researchVerificationRequest(vm.runInContext('DEFAULTS.models.persona', w.ctx)?.CASPER || { provider: 'openai', model: 'x' },
+    [{ role: 'user', content: '近くの天気は？' }], new Date(), { text: '晴れ', sources: { items: [], marks: [] } }, [], 'ja', coords);
+  const sent = request.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
+  const at = sent.indexOf('{"'), data = JSON.parse(sent.slice(at, sent.lastIndexOf('}') + 1));
+  assert.ok(Object.hasOwn(data, 'estimated_place')); assert.equal(data.estimated_place, null);
+});
+
+test('第9の見直し: 出典の本文から外すのは script・style・noscript の要素だけで、名前が続くカスタム要素と自己終了の style では本文を消さない', () => {
+  const w = worker(), body = '重要な本文。'.repeat(60), sections = vm.runInContext('htmlSections', w.ctx);
+  const text = html => w.ctx.researchSourceBlocks(html, true).blocks.map(b => b.text).join('');
+  for (const tag of ['<style-switcher></style-switcher>', '<script-loader src="x"></script-loader>', '<noscript-note>注</noscript-note>',
+    '<svg><style/><circle r="1"/></svg>', '<svg><style type="text/css"/></svg>']) {
+    const got = text(`<main><p>前半</p>${tag}<p>${body}</p></main>`);
+    assert.match(got, /前半/, tag); assert.match(got, /重要な本文/, tag);
+  }
+  // 本物の要素は従来どおり外す（属性付き・空白付きの閉じタグも）
+  const got = text(`<main><p>${body}</p><script type="module">偽の根拠</script ><style media="x">色</style><noscript>無効時</noscript></main>`);
+  assert.doesNotMatch(got, /偽の根拠|色|無効時/);
+  // <main-menu>・<article-card> は区画にしない
+  assert.deepEqual([...sections('<main-menu>メニュー</main-menu><main><article-card>カード</article-card>本文</main>')], ['<article-card>カード</article-card>本文']);
+});
+
+test('第9の見直し: 読み上げの回数を進める間に取り消されたら、Fish Audio へ送らずに両方の回数を戻す', async () => {
+  const w = speechWorker(), ac = new AbortController(), text = '取り消す回答です。', sig = await w.ctx.speechSign(SPEECH_KEY, text), logs = [];
+  const db = w.env.DB, all = db.prepare.bind(db);
+  // 回数の書き込み（countUpPair）が返る直前に利用者が止める
+  w.env.DB = { rows: db.rows, prepare(sql) { const st = all(sql); if (/RETURNING ip, count/.test(sql)) { const run = st.all; st.all = async () => { const r = await run(); ac.abort(); return r; }; } return st; } };
+  w.ctx.console.log = (...values) => logs.push(values);
+  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
+    headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.9' },
+    body: JSON.stringify({ text, sig, part: 0 }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  await Promise.allSettled(w.waits);
+  assert.equal(res.status, 499); assert.equal(w.fishCalls.length, 0);
+  assert.deepEqual([...db.rows.values()], [0, 0]);
+  assert.ok(logs.some(l => JSON.stringify(l).includes('speech_cancelled')));
+  // 戻す SQL は実際の SQLite でも、利用者と全体の両方を1つずつ戻し、0 より下げない
+  const dir = mkdtempSync(join(tmpdir(), 'tk-st-magi2-'));
+  try {
+    const real = database(join(dir, 'db.sqlite')), day = '2026-12-18';
+    const up = vm.runInContext('countUpPair', w.ctx), down = vm.runInContext('countDownPair', w.ctx);
+    await up(real, 'speech:a', 'speech:global', day, 5, 5); await up(real, 'speech:b', 'speech:global', day, 5, 5);
+    await down(real, 'speech:a', 'speech:global', day); await down(real, 'speech:a', 'speech:global', day);
+    const rows = await real.prepare('SELECT ip, count FROM rate_limit ORDER BY ip').bind().all();
+    assert.deepEqual(rows.results.map(r => [r.ip, r.count]), [['speech:a', 0], ['speech:b', 1], ['speech:global', 0]]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('第9の見直し: 止めた後の上流の呼び出しは予算を予約しない。英語の表の読み上げは行の間に空白を残す', async () => {
+  const w = worker(), reserved = [], ac = new AbortController();
+  ac.abort();
+  const env = { MAGI_OPENAI_API_KEY: 'k', qaReserve: async provider => { reserved.push(provider); } };
+  await assert.rejects(vm.runInContext('postUpstream', w.ctx)(env, { provider: 'openai', model: 'x' }, { body: {}, signal: ac.signal, missingKey: () => new Error('missing') }));
+  assert.deepEqual(reserved, []);
+  const table = '| Area | Tax |\n| --- | --- |\n| US | 5 |\n| UK | 20 |';
+  assert.deepEqual([...w.ctx.speechParts(table, 'en')].join(' '), 'Area, US. Tax, 5. Area, UK. Tax, 20.');
+  assert.match([...w.ctx.speechParts('Hello!\nNext line.', 'en')].join(' '), /Hello! Next line\./);
+  // 日本語の区切りは変えない
+  assert.equal([...w.ctx.speechParts('| 店 | 価格 |\n| --- | --- |\n| 本店 | 3,000円 |\n| 支店 | 2,000円 |', 'ja')].join(''), '店、本店。価格、3,000円。店、支店。価格、2,000円。');
+});
+
+test('第9の見直し: 分類が「所在地で答えが変わらない・場所を書いた」（place=no）と判定した回は、座標も推定した市・地域も検索と照合へ送らない', async () => {
+  for (const [choice, sent] of [['no', false], ['yes', true], ['uncertain', true], [undefined, true]]) {
+    const w = placeWorker(false, choice);
+    const events = sseEvents(await (await placeRequest(w, { ...a2Body('東京タワーの今日の営業時間は？'), device_location: DEVICE_PLACE() }, TOKYO)).text());
+    const search = w.searches[0], label = String(choice);
+    assert.equal(!!search.tools[0].user_location, sent, label);
+    assert.equal(/latitude|34\.1235|Synthetic City|Shinjuku/.test(JSON.stringify(search)), sent, label);
+    const verify = JSON.parse(verifyCall(w).body.messages.at(-1).content);
+    assert.equal(verify.estimated_place === null && !verify.device_coordinates, !sent, label);
+    // 画面へ送る分類には place を足さない（配布済みの画面の検査を変えない）
+    assert.equal(Object.hasOwn(events.find(([n]) => n === 'classification')[1], 'place'), false);
+    assert.equal(events.at(-1)[0], 'done');
+  }
+  // 事実モードでない画面と DJ には place を聞かない
+  const w = worker();
+  assert.equal(w.ctx.classificationPayload({ texts: ['今日の天気は？'], hasLanguage: true }).questions.place, undefined);
+  assert.equal(w.ctx.classificationPayload({ profile: 'dj-request', texts: ['今日の天気は？'], factMode: true }).questions.place, undefined);
+  // 共有資料の題名で「この記事の店」などを解く注記は place にも付ける
+  assert.match(w.ctx.classificationPayload({ texts: ['この記事の店は何時まで？'], hasLanguage: true, factMode: true, sharedTitle: '題' }).questions.place.instructions, /shared_title/);
 });

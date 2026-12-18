@@ -47,7 +47,7 @@ export async function fetchSearchSource(url, {signal, refresh = false, cooldown 
 // 公開JSONの本文を上限付きで読み、UTF-8として厳密に解く。budget を渡すと複数ファイルの合計を上限で数える。
 // 失敗はindex_unavailable、signalで止まったらcancelled。止まった時点で上流の本文も閉じる。
 export async function readSearchText(response, signal, maxBytes, budget = { bytes: 0 }) {
-  if (!response.ok || !response.body) throw searchFailure('index_unavailable');
+  if (!response.ok || !response.body) { response.body?.cancel().catch(() => {}); throw searchFailure('index_unavailable'); }
   const reader = response.body.getReader(), chunks = [];
   const cancel = () => { reader.cancel().catch(() => {}); };
   signal.addEventListener('abort', cancel, { once: true });

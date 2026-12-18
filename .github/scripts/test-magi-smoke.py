@@ -199,8 +199,12 @@ class MagiSmokeTest(unittest.TestCase):
         self.assertEqual(questions[1], {'malice', 'votable', 'intent', 'site_pages'})
         self.assertEqual(questions[3:5], [questions[1], questions[1]])
         self.assertTrue(all(q == {'language', 'malice'} for q in questions[5:7]))
-        self.assertEqual(questions[7], questions[0] | {'fresh'})
-        self.assertEqual(questions[8:10], [questions[1] | {'fresh'}] * 2)
+        self.assertEqual(questions[7], questions[0] | {'fresh', 'place'})
+        self.assertEqual(questions[8:11], [questions[1] | {'fresh', 'place'}] * 3)
+        # 所在地を渡す側（yes）と渡さない側（no）の両方を週次で見る
+        expected_place = [c['expected'].get('place') for c in self.config['classify_smoke']]
+        self.assertIn('yes', expected_place)
+        self.assertIn('no', expected_place)
         # Jevの形式検査は閾値を使わず、0.68でも明確なchoiceなら受け付ける。
         sent = []
         def post(url, key, body):

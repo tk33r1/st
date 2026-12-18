@@ -23,7 +23,13 @@ function worker() {
   const ctx=loadMagiWorker(sandbox);
   vm.runInContext('globalThis.helpers={makeListSnapshot,fetchSearchSource,getRankSnapshot,rankSnapshotUpdates,listSnapshots,searchSources,cache,rankTargets};',ctx);
   const env={SITE_RANK_ENABLED:'true',SITE_RANK_SCOPES:'site,nitori,retail,tools,game',MAGI_TYPESAFE_API_KEY:'synthetic-key',
-    DB:{prepare(sql){return {bind(key,day,limit){return {async first(){assert.match(sql,/RETURNING count/);const id=key+'|'+day,n=counts.get(id)||0;if(n>=limit) return null;counts.set(id,n+1);return {count:n+1};}};}};}}};
+    DB:{prepare(sql){return {bind(...args){return {
+      async first(){if(sql.startsWith('SELECT count FROM rate_limit')){const n=counts.get(args.join('|'));return n==null?null:{count:n};}
+        assert.match(sql,/RETURNING count/);const [key,day,limit]=args,id=key+'|'+day,n=counts.get(id)||0;if(n>=limit) return null;counts.set(id,n+1);return {count:n+1};},
+      // 利用者と全体を1つの文で進める（countUpPair）。どちらかが上限なら、どちらも進めない
+      async all(){assert.match(sql,/RETURNING ip, count/);const [key,globalKey,day,limit,globalLimit]=args,a=key+'|'+day,b=globalKey+'|'+day;
+        if((counts.get(a)||0)>=limit||(counts.get(b)||0)>=globalLimit) return {results:[]};
+        counts.set(a,(counts.get(a)||0)+1);counts.set(b,(counts.get(b)||0)+1);return {results:[{ip:key,count:counts.get(a)},{ip:globalKey,count:counts.get(b)}]};}};}};}}};
   const request=(body,{path='/search/api/rank',method='POST',origin='https://tk.st',signal,headers={}}={})=>ctx.worker.fetch(new Request('https://tk.st'+path,
     {method,headers:{Origin:origin,'Content-Type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(body)}:{}),signal}),env,{waitUntil:p=>waits.push(p)});
   const body=(scope,extra={})=>({search_contract:1,mode:'rank',scope,locale:'ja',query:'検索したい',filters:{},generation:scope==='site'?digest(files.get('data/site-search.json')):scope==='tools'||scope==='game'?digest(files.get(`data/${scope}.json`)):JSON.parse(files.get(`job/${scope==='nitori'?'nitoridaily':'retailtechdaily'}/search-index.json`)).generation,...extra});
@@ -132,4 +138,32 @@ test('公開索引の混在を検知した後は、世代が同じ旧一覧キ�
   for(const state of w.ctx.helpers.searchSources.values()) state.retryAt=0;
   const r=await (await w.request(w.body('tools'))).json();assert.equal(r.reason,'index_updating');assert.equal(r.results.length,0);
   const n=w.requests.length;await w.request(w.body('tools'));assert.equal(w.requests.length,n);assert.equal(w.counts.size,0);assert.equal(w.jev.length,0);
+});
+test('60秒後の再試行は、年別の索引もその場で取り直す（ソースごとの間隔を重ねて、古い年の本文で世代の不一致を続けない）',async()=>{
+  const w=worker(),key='job/nitoridaily/',head=JSON.parse(w.files.get(key+'search-index.json'));
+  const old=head.records[0],record={...old,date:old.date.replace(/^2026/,'2025'),url:old.url.replace(/^2026/,'2025')};
+  const year=generation=>JSON.stringify({media:head.media,generation,year:'2025',records:[record]});
+  w.files.set(key+'search-index.json',JSON.stringify({...head,years:['2026','2025'],generation:'b2'}));
+  w.files.set(key+'search-index-2025.json',year('b1')); // 公開の途中：年別のファイルだけ古い世代
+  vm.runInContext('globalThis.fakeNow=Date.now();Date.now=()=>globalThis.fakeNow;',w.ctx);
+  const t0=w.ctx.fakeNow;let slow=true;
+  // 1回目は先頭の索引の応答が遅く、年別のファイルの取得は500ms後に始まる
+  w.setHook(url=>{if(slow && url.endsWith('/search-index.json')) w.ctx.fakeNow+=500;return null;});
+  const first=await (await w.request(w.body('nitori'))).json();
+  assert.equal(first.status,'failed');assert.equal(w.jev.length,0);
+  w.files.set(key+'search-index-2025.json',year('b2'));slow=false;w.ctx.fakeNow=t0+60000;
+  const second=await (await w.request(w.body('nitori'))).json();
+  assert.equal(second.status,'results');assert.equal(second.searched.generation,'b2');
+});
+test('共通の索引は scope をまたいで60秒に1回だけ取り、その間の取り直しの失敗で手元の正常な本文を捨てない',async()=>{
+  const w=worker(),site=()=>w.requests.filter(url=>url==='https://tk.st/data/site-search.json').length;
+  for(const scope of ['site','tools','game']) assert.equal((await (await w.request(w.body(scope))).json()).status,'results',scope);
+  assert.equal(site(),1);
+  // 初回の検索で世代が合わなくても、直後の更新で同じ索引を取り直さない
+  const x=worker(),xs=()=>x.requests.filter(url=>url==='https://tk.st/data/site-search.json').length;
+  assert.equal((await (await x.request(x.body('site',{generation:'f'.repeat(64)}))).json()).reason,'index_updating');assert.equal(xs(),1);
+  // 間隔の中で公開索引が503を返すようになっても、tools の初回の更新は手元の索引で照合して進む
+  const y=worker();assert.equal((await (await y.request(y.body('site'))).json()).status,'results');
+  y.setHook(url=>url==='https://tk.st/data/site-search.json'?new Response('',{status:503}):null);
+  assert.equal((await (await y.request(y.body('tools'))).json()).status,'results');
 });

@@ -18,7 +18,12 @@ function worker() {
   // 本番コードは src/index.js の import をたどって読む（依存を足しても、ここに一覧を書き足さずに済む）
   const ctx=loadMagiWorker(sandbox);
   const DB={prepare(sql){return {bind(...args){return {
-    async first(){assert.match(sql,/RETURNING count/);const [key,day,limit]=args,id=key+'|'+day,n=counts.get(id)||0;if(n>=limit) return null;counts.set(id,n+1);return {count:n+1};},
+    async first(){if(sql.startsWith('SELECT count FROM rate_limit')){const n=counts.get(args.join('|'));return n==null?null:{count:n};}
+      assert.match(sql,/RETURNING count/);const [key,day,limit]=args,id=key+'|'+day,n=counts.get(id)||0;if(n>=limit) return null;counts.set(id,n+1);return {count:n+1};},
+    // 利用者と全体を1つの文で進める（countUpPair）。どちらかが上限なら、どちらも書かない
+    async all(){assert.match(sql,/RETURNING ip, count/);const [key,globalKey,day,limit,globalLimit]=args,a=key+'|'+day,b=globalKey+'|'+day;
+      if((counts.get(a)||0)>=limit||(counts.get(b)||0)>=globalLimit) return {results:[]};
+      counts.set(a,(counts.get(a)||0)+1);counts.set(b,(counts.get(b)||0)+1);return {results:[{ip:key,count:counts.get(a)},{ip:globalKey,count:counts.get(b)}]};},
     async run(){assert.match(sql,/INSERT INTO search_clicks/);rows.push(args);return {success:true};}};}};}};
   const env={SEARCH_CLICK_ENABLED:'true',SEARCH_CLICK_SALT:'synthetic-salt',DB};
   const request=(body,{origin='https://tk.st',ip='203.0.113.1',raw}={})=>ctx.worker.fetch(new Request('https://tk.st/search/api/click',
@@ -70,6 +75,13 @@ test('Originを確かめ、IPごとの上限の後は書かない。停止中は
   assert.equal((await w.request(click(),{ip:'203.0.113.2'})).status,204);assert.equal(w.rows.length,101);
   w.env.SEARCH_CLICK_ENABLED='false';const before=w.counts.size;
   assert.equal((await w.request(click(),{ip:'203.0.113.3'})).status,204);assert.equal(w.rows.length,101);assert.equal(w.counts.size,before);
+});
+
+test('全体の上限の後は、利用者ごとの回数にもD1の書き込みを使わない',async()=>{
+  const w=worker(),day=new Date().toISOString().slice(0,10);
+  w.counts.set('click:global|'+day,10000);
+  assert.equal((await w.request(click(),{ip:'203.0.113.9'})).status,429);
+  assert.equal(w.counts.has('click:203.0.113.9|'+day),false);assert.equal(w.rows.length,0);
 });
 
 test('集計は公開中のページだけを出し、少ない組と個人情報らしい検索語を出さない',()=>{

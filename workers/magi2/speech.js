@@ -15,6 +15,9 @@ const graphemes = text => {
 
 // 表の1行を列に分ける（先頭と末尾の | は外す）
 const tableCells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+// 表の「列名、値」の区切り。日本語と中国語は全角の読点・句点、ほかの言語は半角のカンマ・ピリオド。
+// 言語が分からない（旧画面が reply_language を送らない）ときは、従来どおり日本語にする
+const tablePunct = lang => !lang || lang === 'ja' ? ['、', '。', '。'] : lang === 'zh' ? ['，', '。', '。'] : [', ', '. ', '.'];
 const isTableRule = line => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
 
 // 回答の Markdown を読み上げ用の文にする（設計§5.3）。改行は文の区切りとして残す
@@ -30,11 +33,12 @@ export function speechText(markdown, lang) {
   for (let i = 0; i < lines.length; i++) {
     // 表: 見出しの行と区切りの行がそろったら、各行を「列名、値」の文にする
     if (lines[i].includes('|') && i + 1 < lines.length && isTableRule(lines[i + 1])) {
-      const head = tableCells(lines[i]);
+      const head = tableCells(lines[i]), [comma, stop, end] = tablePunct(lang);
       i += 2;
       for (; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) {
         const cells = tableCells(lines[i]);
-        out.push(cells.map((c, k) => head[k] && c ? `${head[k]}、${c}` : c || '').filter(Boolean).join('。') + '。');
+        const said = cells.map((c, k) => head[k] && c ? `${head[k]}${comma}${c}` : c || '').filter(Boolean);
+        if (said.length) out.push(said.join(stop) + end); // すべて空の行は句点だけの行にしない
       }
       i--;
       continue;
@@ -96,7 +100,9 @@ export function speechParts(markdown, lang) {
   const limit = () => SPEECH.part_chars[Math.min(parts.length, SPEECH.part_chars.length - 1)];
   const flush = () => { const t = buf.join('').replace(/\s+/g, ' ').trim(); if (t) parts.push(t); buf = []; };
   for (const s of sentences(graphemes(speechText(markdown, lang)))) {
-    if (!s.join('').trim()) continue;
+    // 改行だけの文は捨てるが、半角の . ! ? で終わった文の後には空白を残す（"5.\nArea" を "5.Area" とつなげない。
+    // 全角の句点は空白なしでも読めるので、日本語の区切りは変えない）
+    if (!s.join('').trim()) { if (/^[.!?]$/.test(buf[buf.length - 1] || '')) buf.push(' '); continue; }
     if (buf.length && buf.length + s.length > limit()) flush();
     if (s.length > limit()) {
       for (const piece of splitLong(s, limit)) { buf = piece; flush(); }
