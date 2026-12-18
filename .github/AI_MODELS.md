@@ -6,7 +6,7 @@ MAGIの3社の画面は `display_name` を使い、APIには `id` を送る。�
 実運用で直接モデルを選ぶプロバイダーは Anthropic・OpenAI・DeepSeek の3社と、magi2 の言語の判定に使う
 TypeSafe AI（Jev。magi2の発言分類・初回言語判定、日刊ニトリのSNS採否、日刊ニトリ・リテールテックのニュース採否に使う、文章を生成しない判定専用のモデル）で、旧MAGIの `magi.tk.st` は
 外部バックエンドへの中継だけなので、この仕組みからは背後のモデルを確認・変更できない。
-Jev は `jev-latest`（TypeSafe の「最新の正式版」を指すエイリアス。新しい版が出ると TypeSafe 側で移る）を使うので、こちらで切り替える物が無い。更新の監視はせずスモークテストだけを行う（`PROVIDERS` の `watch: False`）。
+Jev は閾値を調整した判定が黙って変わらないよう、エイリアスではなくバージョン固定の ID（`jev-<版>`。2026-12-19 から LTSafe の `jev-1.16.0`）を使う。`GET /v1/models` はエイリアスしか返さないため、[公式のモデル一覧](https://docs.typesafe.ai/models.md)（Markdown 版）の `Current models` 表にある `Model ID` を一覧として読み、より新しい版があればスモークテストに通ったうえで自動で切り替える（`models_doc_url`・`models_doc_section`・`models_doc_table_key`）。
 Jev の API の形・料金・規約・使い方の知見は [JEV.md](JEV.md) にまとめてある。
 magi2 の読み上げには Fish Audio（`fishaudio.tts`）の無料版（`s<版>-pro-free`）のうち一番新しいものを使う（2026-12-15 に `s2.1-pro-free` が料金表から消え、`s3-pro-free` へ替えた）。
 モデル一覧の API が無いので、[料金の文書](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits.md)（Markdown 版）に `ID` の形で載っているものを一覧として読み、より新しい無料版があれば候補にする（`models_doc_url`）。
@@ -51,7 +51,7 @@ magi2 の読み上げには Fish Audio（`fishaudio.tts`）の無料版（`s<版
    GitHub Actions の生成処理は main への反映の後から新しい設定を使う。
 4. **関係する Worker を公開する**（`plan` → `deploy` ジョブ）。公開する Worker は会社 → Worker の表を手で持たず、
    `workers/<名前>/` の .js が `aiModels.<会社>` か `aiModels[…]`（会社を動的に選ぶ magi2）で読んでいるかから決める（`workers_using`）。
-   いまは Anthropic・OpenAI が `magi2`・`games`・`dj-request`、DeepSeek・Fish Audio が `magi2`。
+   いまは Anthropic・OpenAI が `magi2`・`games`・`dj-request`、TypeSafe が `magi2`・`dj-request`、DeepSeek・Fish Audio が `magi2`。
    main の最新をそのまま出すので、まだ公開するつもりのない変更が main にあると一緒に出てしまう（2026-12-15、MAGI の更新履歴の追記も出た）。
    そこで `ai-model-deploy-plan.mjs` が、本番の版に残したコミット（`wrangler deploy --message`。Cloudflare の API で読むだけ）から
    公開するコミットまでに、その Worker のバンドルに入るファイル（wrangler の試し組み立ての metafile）と `wrangler.toml`・`migrations/` が、
@@ -61,7 +61,7 @@ magi2 の読み上げには Fish Audio（`fishaudio.tts`）の無料版（`s<版
    公開は手動と同じ `deploy-worker-core.yml` なので、magi2 は同じ SHA の MAGI Chat Gate に通ってから出る。
    表示名だけの変更も `workers/magi2` の公開でトップページと配布済みのMAGIアプリに反映される。
    `/magi2/models` の `model` は3社共通で画面用の表示名、`model_id` は実際にAPIへ指定するIDを返す。
-5. **知らせる**のは、人の判断か調査が要るときだけ。スモークテストの失敗、現在のモデルが一覧にない、停止予定日がある、新しい版が検査に通らない、
+5. **知らせる**のは、人の判断か調査が要るときだけ。スモークテストの失敗、現在のモデルが一覧にない、停止予定日がある、公式ページから一覧を読み取れない、新しい版が検査に通らない、
    キーが無くて新しい版を検査できない、main への反映の失敗があれば、Issue「AIモデル更新監視で確認が必要」を作成または追記し、実行も失敗にする。
    Worker を本番に出せなかったとき（見送り・確かめる段階の失敗・公開の失敗）は Issue「AIモデルの切り替えの公開が止まった」を作る。
    **様子見だけ**（混雑・障害（HTTP 429・5xx・接続エラー）で確かめられなかった、DeepSeek の表示名が読めなかった）のときは知らせず、実行の概要に残して成功にする。

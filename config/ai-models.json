@@ -19,8 +19,8 @@
   },
   "typesafe": {
     "jev": {
-      "id": "jev-latest",
-      "display_name": "Jev"
+      "id": "jev-1.16.0",
+      "display_name": "Jev 1.16.0"
     }
   },
   "fishaudio": {

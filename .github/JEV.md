@@ -4,7 +4,7 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 「状態（`state`）」と「型の決まった問い（`questions`）」を送ると、問いごとに確率を返す。
 このリポジトリで Jev を使うときの共通の知識をここにまとめる。モデルの更新の管理は [AI_MODELS.md](AI_MODELS.md)。
 
-料金・上限・規約は 2026-10-06 に公式の資料で確かめた値。変わることがあるので、大きな判断の前には出典を見直す。
+料金・上限・規約は 2026-10-06 に公式の資料で確かめた値（モデル一覧・LTSafe・リージョンは 2026-12-19 に確認）。変わることがあるので、大きな判断の前には出典を見直す。
 
 ## いまの利用箇所
 
@@ -21,8 +21,9 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 
 ## キーと設定
 
-- **モデル ID**：正本は `config/ai-models.json` の `typesafe.jev`（`jev-latest`。版を追うエイリアス）。
-  - 応答の `model` に実際の版（例：`jev-1.13.0`）が入る。評価の記録には、この版を書く。
+- **モデル ID**：正本は `config/ai-models.json` の `typesafe.jev`（バージョン固定の ID。2026-12-19 から LTSafe モデルの `jev-1.16.0`、24か月サポート）。
+  - 閾値を調整した本番用途ではエイリアス（`jev-latest` / `jev-preview`）ではなく版を固定する（公式推奨）。新しい版は週次の `ai-model-watch.yml` が `docs.typesafe.ai/models.md` の `Current models` 表から検知し、スモークテスト合格後に自動で切り替える。
+  - 応答の `model` にも実際の版（例：`jev-1.16.0`）が入る。評価の記録には、この版を書く。
 - **キー**：
   - magi2：Worker の secret `MAGI_TYPESAFE_API_KEY`。
   - dj-request：Worker の secret `TYPESAFE_API_KEY`（無ければ `MAGI_TYPESAFE_API_KEY`）。
@@ -37,7 +38,7 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 
 ```json
 {
-  "model": "jev-latest",
+  "model": "jev-1.16.0",
   "state": { "query": "…", "candidates": { "c01": { "title": "…" } } },
   "questions": {
     "c01": { "type": "noul", "instructions": "…", "criteria": { "true": "…", "false": "…" } }
@@ -45,7 +46,7 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 }
 ```
 
-応答は `{ "model": "jev-1.13.0", "usage": { "input_tokens": …, "output_tokens": … }, "answers": { "<問いの名前>": { … } } }`。
+応答は `{ "model": "jev-1.16.0", "usage": { "input_tokens": …, "output_tokens": … }, "answers": { "<問いの名前>": { … } } }`。
 
 | 型 | 使いどころ | 送るもの | 返るもの |
 | --- | --- | --- | --- |
@@ -60,7 +61,7 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 
 | 項目 | 内容 |
 | --- | --- |
-| 料金 | 入力トークン1M あたり $0.042。出力は無料 |
+| 料金 | 入力トークン1M あたり $0.042（`jev-1.16.0` は 2026-12-31 UTC まで半額の $0.021）。出力は無料 |
 | 1回の上限 | 6.4万トークン。`state` と一番長い問いで3.2万トークンまで |
 | 超えたとき | 400 `{"detail":{"error_type":"max_tokens_exceeded"}}` |
 | 問いの数 | 上限の決まりは無い。トークン数で決まる（実測で140問は通り、280問で上限を超えた） |
@@ -78,7 +79,7 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 | 学習 | 入力でモデルを学習・微調整しない | [プライバシーポリシー](https://typesafe.ai/legal/privacy-policy)（2025-11-19 更新） |
 | 保持期間 | 具体的な期間は書かれていない（「サービスの提供に合理的に必要な間」） | 同上、[データ処理契約](https://typesafe.ai/legal/data-processing)（2026-04-24 更新） |
 | 保持しない契約（ZDR） | 企業向けだけ。営業（sales@typesafe.ai）への問い合わせが要る | [Legal](https://docs.typesafe.ai/legal) |
-| 所在 | 米国でホストする | プライバシーポリシー |
+| 所在 | 既定の `api.typesafe.ai` は場所と負荷に応じて処理リージョンが変わりうる（米国限定は `api.us.typesafe.ai`、1.1倍課金） | [Models](https://docs.typesafe.ai/models)（2026-12-19 確認）、プライバシーポリシー |
 
 - 利用者の入力を送る画面では、この内容を送り先の説明に書く。いまは magi2 の「System & Privacy」に載っている。
 - Cloudflare のモデル一覧（[Jev](https://developers.cloudflare.com/ai/models/typesafe/jev/)）では「Zero data retention: Yes」と表示されている。Cloudflare を経由して呼ぶ場合の条件は、まだ確かめていない。

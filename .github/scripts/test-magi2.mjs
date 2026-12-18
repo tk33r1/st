@@ -247,8 +247,10 @@ test('一時/設定: 通常v2署名の読み上げと旧v1の互換を保つ', a
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = p => readFileSync(join(root, p), 'utf8');
-// 読み上げのモデルは週次の見張りが新しい無料版へ自動で切り替える（ai_models.py）。直書きせず正本から読み、無料版であることだけを確かめる
-const FISH_MODEL = JSON.parse(read('config/ai-models.json')).fishaudio.tts.id;
+// 読み上げ・Jev のモデルは週次の見張りが新しい版へ自動で切り替える（ai_models.py）。直書きせず正本から読む
+const AI_MODELS = JSON.parse(read('config/ai-models.json'));
+const FISH_MODEL = AI_MODELS.fishaudio.tts.id;
+const JEV_MODEL = AI_MODELS.typesafe.jev.id;
 const mobile = read('magi-app/www/app.js');
 const home = read('index.html');
 const dj = read('dj/request/index.html');
@@ -3661,7 +3663,7 @@ test('3画面は adaptive_debate を付け、聞き返しの枠を描き、履�
 });
 
 // 発言の言語の判定（personas.js の INTENT_CLASSIFY）。Jev の口だけを差し替える
-const jevReply = (choice, confidence = 0.99) => Response.json({ model: 'jev-1.13.0', answers: { language: { type: 'choice', choice, confidence, probabilities: { [choice]: confidence } } } });
+const jevReply = (choice, confidence = 0.99) => Response.json({ model: JEV_MODEL, answers: { language: { type: 'choice', choice, confidence, probabilities: { [choice]: confidence } } } });
 async function chatWithJev(reply, messages, extra = {}) {
   const sent = [];
   const w = worker(completion(), (url, options) => {
@@ -3683,7 +3685,7 @@ test('Jev で決めた出力の言語を全員に渡し、状況説明と AI の
     assert.match(text, /event: done/);
     assert.equal(sent.length, 1, '判定は1回だけ');
     assert.deepEqual(sent[0].state, { earlier_messages: ['DJを始めたい'], latest_message: 'PDFを結合する方法は？', language_seed: 'DJを始めたい' }); // 言語が未確定なら最初の発言を言語の種に添える
-    assert.equal(sent[0].model, 'jev-latest');
+    assert.equal(sent[0].model, JEV_MODEL);
     assert.ok(!JSON.stringify(sent[0]).includes('状況説明') && !JSON.stringify(sent[0]).includes('前の答え'));
     const note = expected(w);
     for (const call of w.calls) assert.ok(call.messages.some(m => typeof m.content === 'string' && m.content.includes(note)), `${choice}: 全員に同じ指定`);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """週次のAIモデルの見張り（ai_models.py の update・report）を、外部へ送らずに試す。
 
-料金表を一覧にする会社（Fish Audio）の判定と、通知の本文の並びを確かめる。
+公式ドキュメントを一覧にする会社（Fish Audio・TypeSafe）の判定と、通知の本文の並びを確かめる。
 2026-12-14、料金表から作った一覧の中身が空の辞書だったため、載っているモデルを「一覧に無い」と取り違えた。
 """
 
@@ -28,6 +28,14 @@ def paid(version):
 
 def shown(version):
     return f'Fish Audio S{version}-Pro Free'
+
+
+def jev(version):
+    return f'jev-{version}'
+
+
+def jev_shown(version):
+    return f'Jev {version}'
 
 
 class FishAudioWatch(unittest.TestCase):
@@ -91,6 +99,149 @@ class FishAudioWatch(unittest.TestCase):
         self.assertEqual(written, {'id': free('4'), 'display_name': shown('4')})
 
 
+class TypeSafeWatch(unittest.TestCase):
+    def setUp(self):
+        self.saved = (m.PROVIDERS, m.load_registry, m.REGISTRY_PATH, m.fetch_doc_models)
+        ts = dict(m.PROVIDERS['typesafe'])
+        ts['smoke'] = lambda url, key, model: '試験'
+        m.PROVIDERS = {'typesafe': ts}
+        self.registry = {'typesafe': {'jev': {'id': jev('1.14.0'), 'display_name': jev_shown('1.14.0')}}}
+        m.load_registry = lambda: json.loads(json.dumps(self.registry))
+        self.tmp = tempfile.TemporaryDirectory()
+        m.REGISTRY_PATH = Path(self.tmp.name) / 'ai-models.json'
+        self.summary = Path(self.tmp.name) / 'update.json'
+
+    def tearDown(self):
+        m.PROVIDERS, m.load_registry, m.REGISTRY_PATH, m.fetch_doc_models = self.saved
+        self.tmp.cleanup()
+
+    def run_update(self, doc_text, key=''):
+        m.fetch_doc_models = lambda provider, cfg: m.parse_doc_models(provider, cfg, doc_text)
+        env = m.os.environ
+        old = env.pop('TYPESAFE_API_KEY', None)
+        if key:
+            env['TYPESAFE_API_KEY'] = key
+        try:
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    m.update_registry(self.summary)
+                raised = None
+            except RuntimeError as e:
+                raised = str(e)
+        finally:
+            env.pop('TYPESAFE_API_KEY', None)
+            if old is not None:
+                env['TYPESAFE_API_KEY'] = old
+        return raised, json.loads(self.summary.read_text(encoding='utf-8'))
+
+    def test_parses_only_current_models_table_and_ignores_other_sections(self):
+        doc = '\n'.join([
+            '# Models',
+            '## Current models',
+            f'Note about `{jev("9.99.0")}` in prose outside table.',
+            '| | Jev 1.16 | Jev 1.14 |',
+            '| :- | :- | :- |',
+            f'| Model ID | `{jev("1.16.0")}` | `{jev("1.14.0")}` |',
+            '## Aliases',
+            '| Alias | Points to |',
+            '| :- | :- |',
+            f'| `{jev("preview")}` | `{jev("2.0.0")}` |',
+            '## Deprecated models',
+            '| Model ID | Status |',
+            '| :- | :- |',
+            f'| `{jev("1.12.0")}` | Retired |',
+        ])
+        parsed = m.parse_doc_models('typesafe', m.PROVIDERS['typesafe'], doc)
+        self.assertEqual(set(parsed), {jev('1.16.0'), jev('1.14.0')})
+
+    def test_parses_vertical_table_layout(self):
+        doc = '\n'.join([
+            '## Current models',
+            '| Model | Model ID | Price |',
+            '| :- | :- | :- |',
+            f'| Jev 1.16 | `{jev("1.16.0")}` | $0.042 |',
+            f'| Jev 1.14 | `{jev("1.14.0")}` | $0.042 |',
+        ])
+        parsed = m.parse_doc_models('typesafe', m.PROVIDERS['typesafe'], doc)
+        self.assertEqual(set(parsed), {jev('1.16.0'), jev('1.14.0')})
+
+    def test_missing_section_or_table_fails_loudly(self):
+        for bad in ['# Models\nNo section', '## Current models\nNo table here']:
+            with self.subTest(bad=bad), self.assertRaises(m.DocFormatError):
+                m.parse_doc_models('typesafe', m.PROVIDERS['typesafe'], bad)
+
+    def test_fenced_code_and_escaped_pipes_do_not_break_parsing(self):
+        doc = '\n'.join([
+            '# Models',
+            '## Current models',
+            '```markdown',
+            '## Fake heading inside fence',
+            '| Model ID |',
+            '| :- |',
+            f'| `{jev("9.99.0")}` |',
+            '```',
+            '| Model | Model ID | Price |',
+            '| :- | :- | :- |',
+            rf'| Jev 1.16 \| LTSafe | `{jev("1.16.0")}` | $0.042 |',
+            '# Appendix',
+            '| Model ID |',
+            '| :- |',
+            f'| `{jev("8.88.0")}` |',
+        ])
+        parsed = m.parse_doc_models('typesafe', m.PROVIDERS['typesafe'], doc)
+        self.assertEqual(set(parsed), {jev('1.16.0')})
+
+    def test_latest_jev_has_no_changes_or_problems(self):
+        self.registry['typesafe']['jev'] = {'id': jev('1.16.0'), 'display_name': jev_shown('1.16.0')}
+        doc = '\n'.join([
+            '## Current models',
+            '| | Jev 1.16 | Jev 1.14 |',
+            '| :- | :- | :- |',
+            f'| Model ID | `{jev("1.16.0")}` | `{jev("1.14.0")}` |',
+        ])
+        raised, summary = self.run_update(doc, key='k')
+        self.assertIsNone(raised)
+        self.assertEqual(summary['changes'], [])
+        self.assertEqual(summary['problems'], [])
+        self.assertEqual(summary['workers'], [])
+        self.assertFalse(m.REGISTRY_PATH.exists())
+
+    def test_doc_format_change_requires_action_not_watch(self):
+        raised, summary = self.run_update('# Models\n## Renamed section\n', key='k')
+        self.assertIsNotNone(raised)
+        self.assertEqual([p['kind'] for p in summary['problems']], ['parse'])
+        todo, watch, _, _ = m.classify(summary, {'failures': [], 'skipped': []})
+        self.assertEqual(len(todo), 1)
+        self.assertEqual(watch, [])
+
+    def test_newer_jev_updates_registry_and_schedules_both_workers(self):
+        doc = '\n'.join([
+            '## Current models',
+            '| | Jev 1.16 | Jev 1.14 |',
+            '| :- | :- | :- |',
+            f'| Model ID | `{jev("1.16.0")}` | `{jev("1.14.0")}` |',
+        ])
+        raised, summary = self.run_update(doc, key='k')
+        self.assertIsNone(raised)
+        self.assertEqual(summary['changes'], [{'label': 'typesafe.jev', 'kind': 'model',
+                                               'before': jev('1.14.0'), 'after': jev('1.16.0')}])
+        self.assertEqual(summary['workers'], ['dj-request', 'magi2'])
+        written = json.loads(m.REGISTRY_PATH.read_text(encoding='utf-8'))['typesafe']['jev']
+        self.assertEqual(written, {'id': jev('1.16.0'), 'display_name': jev_shown('1.16.0')})
+
+    def test_missing_current_model_reports_seen_models(self):
+        doc = '\n'.join([
+            '## Current models',
+            '| | Jev 1.16 |',
+            '| :- | :- |',
+            f'| Model ID | `{jev("1.16.0")}` |',
+        ])
+        raised, summary = self.run_update(doc, key='')
+        self.assertIn(jev('1.16.0'), raised)
+        self.assertEqual([p['kind'] for p in summary['problems']], ['missing', 'nokey'])
+        self.assertFalse(m.REGISTRY_PATH.exists())
+
+
 class Report(unittest.TestCase):
     def test_order_and_wording(self):
         update = {'changes': [{'label': 'deepseek.flash', 'kind': 'display_name', 'before': 'A', 'after': 'B'}],
@@ -122,6 +273,7 @@ class WorkersAndRetry(unittest.TestCase):
         self.assertEqual(m.workers_using('anthropic'), ['dj-request', 'games', 'magi2'])
         self.assertEqual(m.workers_using('openai'), ['dj-request', 'games', 'magi2'])
         self.assertEqual(m.workers_using('deepseek'), ['magi2'])
+        self.assertEqual(m.workers_using('typesafe'), ['dj-request', 'magi2'])
         self.assertEqual(m.workers_using('fishaudio'), ['magi2'])
 
     def smoke(self, outcomes):

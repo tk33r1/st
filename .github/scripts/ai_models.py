@@ -614,13 +614,18 @@ PROVIDERS = {
         'channels': {'flash': None},
         'smoke': smoke_deepseek,
     },
-    # 判定専用のモデル（文章を生成しない）。jev-latest は「最新の正式版」を指すエイリアスで、新しい版が出ると
-    # TypeSafe 側で自動的に移る（docs.typesafe.ai/models）。こちらで切り替える物が無いので、スモークテストだけを毎週行う。chat_url は判定の口（スモークテストの呼び出し先）
+    # 判定専用のモデル（文章を生成しない）。GET /v1/models はエイリアスしか返さないため、公式のモデル一覧（Markdown 版）の
+    # 「Current models」表にある Model ID を一覧として読む。閾値調整済みの判定が黙って変わらないようバージョン付き ID を固定し、
+    # 新しい版が出たらスモークテストに通してから切り替える。chat_url は判定の口（スモークテストの呼び出し先）
     'typesafe': {
         'key_env': 'TYPESAFE_API_KEY',
+        'models_doc_url': 'https://docs.typesafe.ai/models.md',
+        'models_doc_label': '公式のモデル一覧',
+        'models_doc_section': 'Current models',
+        'models_doc_table_key': 'Model ID',
         'chat_url': 'https://api.typesafe.ai/v1/systemone',
-        'channels': {'jev': None},
-        'watch': False,
+        'channels': {'jev': re.compile(r'jev-(\d+(?:\.\d+)*)')},
+        'display_name_template': 'Jev {version}',
         'smoke': smoke_typesafe,
     },
     # 読み上げ（Fish Audio）。モデル一覧の API が無いので、公式の料金表（Markdown 版）に載っている ID を一覧として読む。
@@ -749,8 +754,98 @@ def fetch_models_page(provider, url, headers):
     return body
 
 
+class DocFormatError(RuntimeError):
+    """公式ドキュメントの取得はできたが、見出しや表の形が想定と違って読み取れない。"""
+
+
+def _iter_unboxed_lines(text):
+    """コードフェンス（``` / ~~~）の外側にある行だけを順に返す。"""
+    fence = None
+    for line in text.splitlines():
+        if fence is None:
+            m = re.match(r'^ {0,3}(`{3,}|~{3,})', line)
+            if m and (m.group(1)[0] == '~' or '`' not in line[m.end():]):
+                fence = (m.group(1)[0], len(m.group(1)))
+                continue
+            yield line
+        elif re.match(rf'^ {{0,3}}{re.escape(fence[0])}{{{fence[1]},}}\s*$', line):
+            fence = None
+
+
+def _markdown_section(text, section):
+    """コードフェンス外の `## <section>` から次の `#` / `##` 見出し直前までの行を返す。"""
+    target = re.compile(rf'^##\s+{re.escape(section)}\s*$', re.IGNORECASE)
+    lines = None
+    for line in _iter_unboxed_lines(text):
+        if lines is None:
+            if target.match(line):
+                lines = []
+        elif re.match(r'^#{1,2}\s+', line):
+            break
+        else:
+            lines.append(line)
+    return lines
+
+
+def _markdown_table_ids(lines, key):
+    """Markdown 節内の表から、列見出しまたは行見出しが key のセルに含まれるバッククォート ID を集める。"""
+    key_lower = key.lower()
+
+    def clean(cell):
+        return re.sub(r'[*_`]+', '', cell).strip().lower()
+
+    tables, current = [], []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith('|'):
+            inner = stripped[1:-1] if stripped.endswith('|') and not stripped.endswith(r'\|') else stripped[1:]
+            cells = [cell.strip() for cell in re.split(r'(?<!\\)\|', inner)]
+            if cells and all(re.fullmatch(r':?-{1,}:?', cell) for cell in cells):
+                continue
+            current.append(cells)
+        elif current:
+            tables.append(current)
+            current = []
+    if current:
+        tables.append(current)
+    ids = set()
+    for table in tables:
+        if not table:
+            continue
+        header_cols = [i for i, cell in enumerate(table[0]) if clean(cell) == key_lower]
+        if header_cols:
+            for row in table[1:]:
+                for i in header_cols:
+                    if i < len(row):
+                        ids.update(re.findall(r'`([a-z0-9][a-z0-9.-]*)`', row[i]))
+        else:
+            for row in table:
+                if row and clean(row[0]) == key_lower:
+                    for cell in row[1:]:
+                        ids.update(re.findall(r'`([a-z0-9][a-z0-9.-]*)`', cell))
+    return ids
+
+
+def parse_doc_models(provider, pconf, text):
+    """公式の文書（Markdown）からモデル ID の一覧を読む。節・表の見出しの指定があればその範囲に絞る。"""
+    doc_label = pconf.get('models_doc_label', '公式の料金表')
+    section = pconf.get('models_doc_section')
+    if section:
+        lines = _markdown_section(text, section)
+        if lines is None:
+            raise DocFormatError(f'{provider}: {doc_label}に「{section}」節が見つかりません（表の形が変わった可能性）')
+        table_key = pconf.get('models_doc_table_key')
+        ids = _markdown_table_ids(lines, table_key) if table_key else set(re.findall(r'`([a-z0-9][a-z0-9.-]*)`', '\n'.join(lines)))
+    else:
+        ids = set(re.findall(r'`([a-z0-9][a-z0-9.-]*)`', text))
+    if not any(pattern.fullmatch(m) for pattern in pconf['channels'].values() if pattern for m in ids):
+        raise DocFormatError(f'{provider}: {doc_label}から使えるモデルを読み取れません（表の形が変わった可能性）')
+    return {m: {} for m in ids}
+
+
 def fetch_doc_models(provider, pconf):
-    """モデル一覧の API が無い会社は、公式の料金表に `ID` の形で載っているものを一覧として扱う。"""
+    """モデル一覧の API が無い会社は、公式の文書に `ID` の形で載っているものを一覧として扱う。"""
+    doc_label = pconf.get('models_doc_label', '公式の料金表')
     request = urllib.request.Request(pconf['models_doc_url'], headers={
         'Accept': 'text/markdown, text/plain', 'User-Agent': 'tk.st-ai-model-watch/1.0',
     })
@@ -758,11 +853,8 @@ def fetch_doc_models(provider, pconf):
         with urllib.request.urlopen(request, timeout=30) as response:
             text = response.read().decode('utf-8')
     except (OSError, UnicodeError) as e:
-        raise RuntimeError(f'{provider}: 公式の料金表の取得に失敗: {e}') from e
-    ids = set(re.findall(r'`([a-z0-9][a-z0-9.-]*)`', text))
-    if not any(pattern.fullmatch(m) for pattern in pconf['channels'].values() if pattern for m in ids):
-        raise RuntimeError(f'{provider}: 公式の料金表から使えるモデルを読み取れません（表の形が変わった可能性）')
-    return {m: {} for m in ids}
+        raise RuntimeError(f'{provider}: {doc_label}の取得に失敗: {e}') from e
+    return parse_doc_models(provider, pconf, text)
 
 
 def version_key(pattern, model):
@@ -929,6 +1021,10 @@ def update_registry(summary_path=None):
             else:
                 api_key = api_key_for(provider, pconf)
                 by_id = fetch_models(provider, pconf, api_key)
+        except DocFormatError as e:
+            problems.append(('parse', provider, str(e)))
+            report.append(f'- {provider}: 未確認（{e}）')
+            continue
         except RuntimeError as e:
             problems.append(('list', provider, str(e)))
             report.append(f'- {provider}: 未確認（{e}）')
@@ -942,9 +1038,10 @@ def update_registry(summary_path=None):
             listed = current in by_id
             live = by_id.get(current) or {}
             if not listed:
-                # 料金表を一覧にしている会社は、表が古い・形が違うことがあるので、見えた ID を残して原因を追えるようにする
+                # 公式文書を一覧にしている会社は、表が古い・形が違うことがあるので、見えた ID を残して原因を追えるようにする
                 seen = sorted(m for m in by_id if pattern and pattern.fullmatch(m)) if pconf.get('models_doc_url') else None
-                where = f'（料金表で見えた同じ系列: {", ".join(seen) or "なし"}）' if seen is not None else ''
+                doc_label = pconf.get('models_doc_label', '公式の料金表')
+                where = f'（{doc_label}で見えた同じ系列: {", ".join(seen) or "なし"}）' if seen is not None else ''
                 problems.append(('missing', label, f'{label}: 現在のモデル {current} が一覧にありません{where}'))
             elif live.get('shutdown_date') or live.get('retires_at'):
                 retirement = live.get('shutdown_date') or live['retires_at']
@@ -1087,6 +1184,9 @@ UPDATE_PROBLEMS = {
                '停止日までに後継のモデルへ切り替える'),
     'list': (True, 'モデルの一覧を取れなかった',
              '各社の一時的な障害のことが多い。今回は新しい版の有無を確かめられていない'),
+    'parse': (False, '公式ページからモデル一覧を読み取れなかった',
+              'ページの見出しや表の形が変わった可能性が高い。取り込み方を直す'
+              '（このお知らせを Claude Code に渡して調べさせればよい）'),
     'candidate': (False, '新しい版が検査に通らず、切り替えられていない',
                   'いまのモデルはそのまま動いている。新しい版に合わせて検査か呼び出し方を直す必要があるか調べる'
                   '（このお知らせを Claude Code に渡して調べさせればよい）'),
