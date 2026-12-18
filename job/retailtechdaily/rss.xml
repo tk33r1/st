@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 18 Dec 2026 05:54:12 +0900</lastBuildDate>
+    <pubDate>Sat, 19 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 19 Dec 2026 05:56:14 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月19日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261219/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261219/</guid>
+      <pubDate>Sat, 19 Dec 2026 08:00:00 +0900</pubDate>
+      <description>無人化・省人化の動きが店舗の現場と地域に広がっている。セントレアでのスタッフ専用無人店舗3拠点、岡山の買い物困難地域での無人販売、エディオンの人型ロボット実証が同時に進んでいる。 セルフレジ周辺の不満と工夫に生活者の関心が集まっている。3COINSの保冷セルフレジ用バッグが好評を集め、買い物客の使い勝手への反応がSNSで広がっている。</description>
+    </item>
     <item>
       <title>2026年12月18日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261218/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261205/</guid>
       <pubDate>Sat, 05 Dec 2026 08:00:00 +0900</pubDate>
       <description>需要予測AIが「導入」から「定常運用・全社展開」の段階へ移行しつつある。Deep Predictorの定期実行機能やタビオの協力工場への拡大がその例である。 無人店舗は公共施設にも広がる一方、セルフレジでは小銭投入など客側の使い方が店舗運営の負担となり、生活者の共感を集めている。</description>
-    </item>
-    <item>
-      <title>2026年12月4日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261204/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261204/</guid>
-      <pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate>
-      <description>AI需要予測が、アパレルなど個別業種の現場へ広がり始めた（両備システムズとセンシーの提携） リテールメディアは店頭サンプリングの体験をデータで結ぶ段階に入り、試験導入が進んでいる（TOKiMEKiONのイオン九州3店舗導入）</description>
     </item>
   </channel>
 </rss>

@@ -1,5 +1,182 @@
 [
   {
+    "date": "20261219",
+    "title": "2026年12月19日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "無人化・省人化の動きが店舗の現場と地域に広がっている。セントレアでのスタッフ専用無人店舗3拠点、岡山の買い物困難地域での無人販売、エディオンの人型ロボット実証が同時に進んでいる。 セルフレジ周辺の不満と工夫に生活者の関心が集まっている。3COINSの保冷セルフレジ用バッグが好評を集め、買い物客の使い勝手への反応がSNSで広がっている。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "無人化・省人化の動きが店舗の現場と地域に広がっている。セントレアでのスタッフ専用無人店舗3拠点、岡山の買い物困難地域での無人販売、エディオンの人型ロボット実証が同時に進んでいる。",
+      "セルフレジ周辺の不満と工夫に生活者の関心が集まっている。3COINSの保冷セルフレジ用バッグが好評を集め、買い物客の使い勝手への反応がSNSで広がっている。",
+      "流通プラットフォームの競争とリテールメディアの課題が浮き彫りになった。米国では宅配大手の再編とウォルマートの会員施策刷新が進み、広告主からはリテールメディアへの率直な指摘も出ている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "マックスバリュ東海、セントレアにスタッフ専用の無人店舗を3拠点出店",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-02",
+        "summary": "マックスバリュ東海は、中部国際空港セントレアにスタッフ専用の無人店舗を3拠点出店すると発表した。先に開業した無人店舗「Maxマート」に続く展開で、従業員が多く働く空港内で無人販売の仕組みを広げる動きだ。人手が限られる環境での業務効率化と、無人店舗の運用ノウハウの蓄積が狙いとみられる。",
+        "why_it_matters": "スタッフ専用という用途は、顧客向けの無人化より導入ハードルが低く、まず社内利用で無人店舗の運用を検証できる点が特徴だ。空港のような限られたスペースで複数拠点を展開することは、売場の省人化とオペレーション標準化の実証として参考になる。今後、一般客向けへの転用可能性も注目される。",
+        "tags": [
+          "無人店舗",
+          "省人化",
+          "空港"
+        ],
+        "search_terms": [
+          "無人店舗 空港",
+          "unmanned store airport",
+          "staff-only store Japan",
+          "Maxマート 展開"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE13RGxwSkZQNUlvcE9aSnEzMTVsN0tjNEtncXdEcHhsRzdrb0RhT3dNZWJSMTRONHVPa3hxcTMyckpWX2dMaEQ1S0hOQjY5bFpQZ2t3?oc=5",
+        "source_pub_ts": 1797603713
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "3COINSの保冷セルフレジ用買い物バッグが好評、底が広くピザも斜めにならないと話題",
+        "original_title": "",
+        "source": "All About ニュース",
+        "source_id": "JP-04",
+        "summary": "雑貨店3COINSの「保冷セルフレジ用買い物バッグ」が、価格に対して使い勝手が良いとして好評を得ている。記事では、底が広くピザなどの箱物も斜めにならず持ち運べる点が評価されていると紹介された。セルフレジで自分で商品を詰める場面が増えるなか、買い物客の実際の使い勝手への関心の高さがうかがえる。",
+        "why_it_matters": "セルフレジの普及に伴い、精算後の袋詰めやマイバッグの持ち運びが生活者の新たな不満点になりつつある。小売側は、レジ周辺の動線設計や袋詰めスペースの整備に加え、こうした生活者の小さな不便を捉えた商品やサービスの開発機会を見出せる。",
+        "tags": [
+          "セルフレジ",
+          "生活者の声",
+          "買い物バッグ"
+        ],
+        "search_terms": [
+          "セルフレジ 買い物バッグ",
+          "self-checkout shopping bag",
+          "consumer reaction self-checkout",
+          "保冷バッグ 雑貨"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTFBfRzkzLVhqVnpLaXE3QmZTNnJ0Y3B0T2NqQzlZaEtIcDRxRk85TWROR2F2Smk1MDJZOVIzTktvR3ZoMGcwT3haWHg1VUFFbGt2UVJKY2pHZUZlalB5Q1dsSy1BOA?oc=5",
+        "source_pub_ts": 1797580800
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "エディオンなんば本店、人型ロボットが商品説明などを行う実証実験を12月19日から開始",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-05",
+        "summary": "家電量販店のエディオンは、なんば本店で人型ロボットが商品説明などを行う実証実験を12月19日から始める。店頭業務の一部をロボットが担うことで、接客や案内の在り方を探る取り組みだ。人型ロボットの店頭活用の可能性を検証する動きとして注目される。",
+        "why_it_matters": "人型ロボットは、移動や対話を伴う店頭業務を担える点で、固定型の自動化機器とは異なる選択肢になる。説明が必要な家電のような商材で、商品理解の補助や来店客への案内にどこまで効果があるかを確かめることが、今後の導入判断の鍵となる。",
+        "tags": [
+          "人型ロボット",
+          "実証実験",
+          "家電量販"
+        ],
+        "search_terms": [
+          "人型ロボット 店頭",
+          "humanoid robot retail",
+          "家電量販店 実証実験",
+          "store service robot Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE54UFFGQkdzdXJoQ29BRVhoVHJkWlJkU29UbmhJU2NPdVRIMlAxM2hiOWVKUUhJMm8yUGotMUVUWUZJM19yVU9PTzBNdUYyZTZKZU9BNg?oc=5",
+        "source_pub_ts": 1797569940
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "買い物困難地域で無人販売店舗を設置、人口減少や高齢化が進む地域の課題解決へ（岡山）",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-06",
+        "summary": "岡山県で、人口減少や高齢化が進み買い物に不便を抱える地域に無人販売店舗が設置された。身近な場所で日常の買い物を済ませられる環境を整え、買い物困難地域の課題解決を図る取り組みだ。人手に頼らず営業できる仕組みは、採算が取りにくい地域で小売機能を維持する手段としても注目される。",
+        "why_it_matters": "無人販売は、人員配置が難しい過疎・高齢化地域で小売機能を維持する現実的な手段になり得る。自治体や地域企業との連携に加え、決済や在庫管理をどう遠隔化して組み合わせるかが、持続可能な運営のポイントになる。",
+        "tags": [
+          "無人販売",
+          "買い物困難地域",
+          "地域小売"
+        ],
+        "search_terms": [
+          "無人販売 過疎地",
+          "unmanned store rural Japan",
+          "買い物弱者 支援",
+          "grocery desert solution"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9vT3RGZXU0VV9YNmhQWUtfLTFhN2V4QnppVU1PQTI3Sk5kY0JSaEgtZGZQN2t4dWh5V2dMeDJtXzlqcFpKN3FCenIxaEtDY0k4SUdUSS1ua1I3cFVneXRwWHY2UTJhMkM4M2d1T3ZHM1RCSXNDcFHSAXZBVV95cUxPb090RmV1NFVfWDZoUFlLXy0xYTdleEJ6aVVNT0EyN0pOZGNCUmhILWRmUDdreHVoeVdnTHgybV85anBaSjdxQnpyMWhLQ2NJOElHVEktbmtSN3BVZ3l0cFh2NlEyYTJDODNndU92RzNUQklzQ3BR?oc=5",
+        "source_pub_ts": 1797568560
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "ドアダッシュがインスタカートを買収へ、ウォルマートは会員プログラムを一新",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-12",
+        "summary": "米宅配大手ドアダッシュが、食品宅配大手インスタカートの買収に向けて動いていると報じられた。同じ時期にウォルマートも会員プログラムを刷新しており、米国では宅配サービスと会員施策を巡る競争が激しさを増している。ネット注文と店舗を組み合わせた購買体験の強化が背景にあるとみられる。",
+        "why_it_matters": "食品EC・即日配送の主導権は、配送網と顧客接点を持つプラットフォームに集まりつつある。小売企業は自社の会員プログラムを通じて顧客データを囲い込み、外部プラットフォームへの依存度をどう下げるかが問われる。国内のネットスーパーや会員施策にも示唆が多い。",
+        "tags": [
+          "宅配",
+          "会員プログラム",
+          "EC"
+        ],
+        "search_terms": [
+          "宅配プラットフォーム 買収",
+          "DoorDash Instacart acquisition",
+          "Walmart membership program",
+          "quick commerce grocery delivery"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFBHYmZMSmpIbTRxSXJIYm13MGR4LWczNmFUMUl4V2VBNDY2c1NEdHBnNnNDcTRMaDRkX1lKRU5fRk0tTWJrZDRhR3VVdjZfei04ZkIxVUpva0NHLS1pakhERUNoYTjSAWpBVV95cUxPZk1iaFdocGI1UFJFenh6eW9BSlYwQWlXWmVlNF9TY3FtQlpNM3Atb1d2MHdjSHdOQ21melprRzlsNElZbV96ejNRcUoyQS1nZUpVdUdvazhiM2hJOHJuQjJNdEc3YlZJVktR?oc=5",
+        "source_pub_ts": 1797538500
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "広告主が本音で語る「リテールメディアのここが課題」、2つの指摘",
+        "original_title": "",
+        "source": "日経クロストレンド",
+        "source_id": "JP-14",
+        "summary": "日経クロストレンドは、ある広告主が本音として語ったリテールメディアの課題を伝えた。広告主の視点から2つの指摘がなされており、広告を出稿する側から見た率直な評価が示された。リテールメディアが本格的な広告媒体として定着するうえで、広告主の評価をどう高めるかが改めて問われている。",
+        "why_it_matters": "リテールメディアは購買データを活用できる強みがある一方、広告主からは効果測定や運用面での不満が出やすい。事業者は実際の売上貢献を可視化し、広告主の声をサービス設計に反映させることが、次の成長段階に進むための鍵になる。",
+        "tags": [
+          "リテールメディア",
+          "広告主の声",
+          "効果測定"
+        ],
+        "search_terms": [
+          "リテールメディア 課題",
+          "retail media advertiser challenges",
+          "小売広告 効果測定",
+          "retail media measurement"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE55Ynltc19xMHJKZkdKM2E1NjRNTW5SdFlOaHROaFZHNWtKNVN1SUpnSUNiNzU5dDMzZzhoM0tvZ1pzZktwYzNIZm04WVZBWWxKNWZjd2dINk9GWnZaY3dhQ0ljS05XdUNsQlRr?oc=5",
+        "source_pub_ts": 1797527136
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "カゴ落ち問題の解決策は「エージェント型コマース」か",
+        "original_title": "Unpacked: The cart abandonment crisis and how agentic commerce helps solve it",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "買い物かごに商品を入れたまま購入せず離脱する「カート放棄」が、小売にとって大きな課題になっている。この記事は、AIエージェントが購買の判断や手続きを代行する「エージェント型コマース」が、その解決に役立つ可能性を解説している。ユーザーの迷いを減らし購入までの手間を省く新しい購買体験として注目される。",
+        "why_it_matters": "AIエージェントが買い物を代行する時代になれば、店舗やECは人が見て選ぶことを前提にした売場設計を見直す必要がある。リテールメディアにとっても、広告が購買判断の前段で機能するか、エージェントに選ばれる情報設計が問われる。国内の店舗・EC双方で準備すべき論点だ。",
+        "tags": [
+          "AIエージェント",
+          "カート放棄",
+          "EC"
+        ],
+        "search_terms": [
+          "カート放棄 対策",
+          "agentic commerce AI shopping agent",
+          "cart abandonment retail",
+          "AIエージェント 購買"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxOUDl4VkVzMk5rclM2OXVfMlFaUDFObFhVMGpKdm9lMkNGRzlpek5ONE9nUW42OElZUEVWTmh1Mm9SUzFRdk5GSU9yOGZBWWg0Vm5PT1puMFRRcUwySGpCUTBKRGFqUEF5OXBWT25IeEZGWEFINUJNdkV2WjdRTlp2S2x2MXlzdHRrYTJjSkljRHJ5T3U3azZpNm5Zb2lTamtoRm54UVF1Tm9EdEViLWk5N1VNaVBJQQ?oc=5",
+        "source_pub_ts": 1797542426
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261218",
     "title": "2026年12月18日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "ビジコムのPOSレジ『BCPOS』が三井住友カードの決済端末『stera terminal unit』と連動を開始し、POSと決済端末の一体化が進んでいる。 セルフレジを見守る店員の業務量が『暇そう』という見え方とのギャップとしてSNSで話題になり、省人化の進め方には生活者への伝え方も設計課題になっている。",
