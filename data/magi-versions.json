@@ -5,10 +5,12 @@
       "date": "2026-12-19",
       "changes": {
         "ja": [
-          "Android アプリでも、7.5.2 の変更（モードを選んだ再生成、判断の分かれ目の表示、再生成中の追加送信の不具合修正など）を使えるようになりました。"
+          "Android アプリでも、回答の操作からモードを選んで再生成でき、3人格の比較に判断の分かれ目が出るようになりました。",
+          "Android アプリでも、再生成を待つ間に質問を追加したときに前の回答が消える・選んだモードが外れる不具合を修正しました。"
         ],
         "en": [
-          "The Android app now includes the 7.5.2 changes, such as regenerating in a chosen mode, showing the deciding factor and the fixes for adding to a question while it regenerates."
+          "The Android app can now regenerate an answer in a chosen mode, and persona comparisons show the deciding factor.",
+          "Fixed earlier answers being lost and the chosen mode being reset on Android when you add to a question while it regenerates."
         ]
       }
     },
