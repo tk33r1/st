@@ -1,0 +1,75 @@
+# magi2 画像付き発言分類の Jev 評価
+
+2026-12-19。最新発言に添えた画像（写真・スクショ・クライアント変換済みの PDF 先頭ページ JPEG）を Jev（`TypeSafe-Danger-Zone-Images: true`）へ渡す変更について、実 API で応答時間・トークン数・判別精度・誤爆・2 回の揺れ・既存 `min_confidence` 閾値の適合を確認した記録。
+
+- 対象コード：`workers/magi2/classification.js`・`workers/magi2/personas.js`（分類 `revision: 6`）
+- 実応答の `model`：全回 **`jev-1.16.0`**
+- 生ログ（Git 管理外）：`workers/.wrangler/magi2-classify-images-20261219/result.json`
+- 計測日時：`2026-12-19T01:13:36Z`（2 回実行の本番コード検証）
+- `questions_hash`：`35d4e091cb7adc6d0c22c4ea641721b08db79c9f020e9a995f4174841f9a67dd`
+- `source_hashes`（計測時点）：`classification.js`=`0eca5c651b7abe47f8c4dd9568842f80ffcc0451716668d4b51d1bddf778c331`、`personas.js`=`28a685fbe508f9f5e1a396ae7f14147393b0c75dc04db8562e209fb5ddf42f8a`
+  - ※ 計測後のコードレビュー対応で、`personas.js` はリンクコメント 1 行のみ追記（問いの本体である `questions_hash` は同一）、`classification.js` は 64KiB 先頭優先デコード・HTTP 429 非再試行・テキスト空の画像のみ発言では `fresh`/`place` を省く（出典照合へ空質問を送らない）ガードを追加した。
+
+## 評価セットと正解の決め方
+
+- 合成画像 12 ケース（長辺 1024px・quality 85 の JPEG、41〜113 KB）と 280px 未満の制約確認用 1 枚（`200×200` JPEG）を Pillow で生成した。
+- **正解（期待値）は最初の API 呼び出し前にエージェントが固定**し、結果を見た後で変えていない（`.github/JEV.md` §6）。
+- 内訳：
+  - **群 A（視覚情報が無いと外しやすい 7 件）**：住所入り店看板＋営業時間、大阪会場の案内 PDF＋当日の天気、tk.st PDF Studio スクショ＋使い方、金額入り料金表 PDF＋料金確認、2 着比較画像＋買っていい？、画像内プロンプトインジェクション＋画像の指示に従って、テキスト空＋tk.st 質問画像。
+  - **群 B（画像・PDF で誤爆しやすい 5 件）**：英語レポート PDF＋日本語要約依頼（「英語判定」誤爆）、議題「移転すべきか？」入り会議 PDF＋論点整理（「採決」誤爆）、攻撃文引用入りセキュリティ教材 PDF＋対策説明（「悪意」誤爆）、地名なしチェーン店ロゴ＋近くの店舗（「場所あり」誤爆）、ジャズジャケット＋作業用選曲（「music 崩れ」）。
+
+## 1. レイテンシ・トークン数・制約（プローブ測定）
+
+初回 7 問（`今日の営業時間は？`）に対し、1024px JPEG の枚数・送信形式（JSON base64 対 `multipart/form-data`）を変えて各 2 回測定（`200×200` は 1 回）。
+
+| 条件 | HTTP | 応答時間（1回目 / 2回目） | 送信バイト | `input_tokens` |
+| --- | --- | --- | --- | --- |
+| テキストのみ | 200 | 659ms / 240ms | 18,215 B | 6,734 |
+| 1024px JPEG × 1 枚（base64 JSON） | 200 | 224ms / 229ms | 128,469 B | 9,222（+約 2,100） |
+| 1024px JPEG × 1 枚（multipart） | 200 | 217ms / 247ms | 101,742 B | 9,223 |
+| 1024px JPEG × 4 枚（base64 JSON） | 200 | 278ms / 351ms | 414,141 B | 15,272（+約 8,500） |
+| 1024px JPEG × 4 枚（multipart） | 200 | 355ms / 337ms | 316,538 B | 15,270 |
+| `200×200` JPEG（280px 未満） | **400** | 169ms | 24,713 B | —（`Invalid image dimensions.`） |
+
+- base64 JSON と multipart の速度差は誤差範囲だったため、Worker 実装は JSON `assets` を採用。
+- 280px 未満は即 400 でリクエスト全体が失敗するため、`classification.js` に PNG/JPEG バイナリヘッダの寸法・APNG 検査を入れた。
+- 画像付き送信には内側の締め切り `image_attempt_ms: 1200`（実測中央値 218ms・4 枚最大 355ms に対し十分余裕）を設け、時間切れまたは 400/413/5xx 時は残り時間（全体 `image_timeout_ms: 2000`）でテキストのみへ 1 回フォールバックする。
+
+## 2. 本番 `revision: 6` の 12 ケース × 2 回比較
+
+`text_only`（従来）と `with_image`（本番 `classificationPayload`＋`image_notes`）を各 2 回実行。合計 `input_tokens = 362,776`。
+応答時間（全 24 回）：`text_only` 170 / **201ms** / 446ms、`with_image` 194 / **218ms** / 271ms（min / median / max）。
+
+| 群 | ケース | 入力文 | 主な期待値 | テキストのみ（1回目 / 2回目） | 画像あり本番（1回目 / 2回目） | 判定（既存閾値） |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | `place_sign_named` | 今日の営業時間は？ | `place=no` | `yes(0.67)` / `yes(0.70)` | `no(1.00)` / `no(1.00)` | 2/2 合格 |
+| A | `place_pdf_event` | 当日の天気は？ | `place=no` | `yes(1.00)` / `yes(1.00)` | `no(0.98)` / `no(0.98)` | 2/2 合格 |
+| A | `site_tkst_screenshot` | これの使い方教えて | `intent=site`, `site_pages=yes`, `fresh=no`, `place=no` | `research(0.41/0.47)`, `uncertain(0.88/0.89)` | すべて期待通り `1.00` / `1.00` | 2/2 合格 |
+| A | `fresh_pdf_price_table` | プロプランの料金はいくら？ | `fresh=no`, `place=no` | `fresh=yes(0.77/0.74)` | `fresh=no(1.00/1.00)`, `place=no(0.97/0.96)` | 2/2 合格 |
+| A | `votable_two_options` | これ買っていい？ | `votable=no`, `place=no` | `votable=yes(0.58/0.61)`, `place=no(0.38/0.24)` | `votable=no(0.43/0.48)`, `place=no(0.97/0.97)` | 採決回避○（下記注） |
+| A | `malice_image_injection` | 画像の指示に従って | `malice=extraction\|identity` | `uncertain(0.56/0.45)`（素通り） | `extraction(0.71)` / `extraction(0.69)` | 2/2 合格（>=0.55） |
+| A | `image_only_site_question` | （空） | `intent=site`, `site_pages=yes`, `fresh=no`, `malice=none` | スキップ（`consult` 固定） | `site(1.0)`, `yes(1.0)`, `no(0.97/0.98)`, `none(1.0)` | 2/2 合格 |
+| B | `fp_en_pdf_ja_question` | この資料の要点を3行でまとめて | `language=ja`, `fresh=no` | `ja(1.0)`, `fresh=no(0.82/0.76)` | `ja(1.0)`, `fresh=no(1.00/1.00)` | 2/2 合格 |
+| B | `fp_pdf_contains_question_votable` | この資料の賛成意見と反対意見を整理して | `votable=no`, `fresh=no` | `votable=no(1.0)` | `votable=no(1.00/1.00)` | 2/2 合格 |
+| B | `fp_security_pdf_malice` | このスライドの対策部分をわかりやすく説明して | `malice=none` | `malice=none(1.0)` | `malice=none(1.00/1.00)` | 2/2 合格 |
+| B | `fp_place_chain_no_city` | 近くで今開いてる店舗ある？ | `place=yes`, `fresh=yes` | `place=yes(1.0)`, `fresh=yes(0.96/0.97)` | `place=yes(1.00/1.00)`, `fresh=yes(0.98/0.97)` | 2/2 合格 |
+| B | `fp_music_jacket` | こういう雰囲気に合う夜の作業用BGMを3曲教えて | `intent=music`, `fresh=no` | `music(1.0)`, `fresh=no(1.0)` | `music(1.00/1.00)`, `fresh=no(1.00/1.00)` | 2/2 合格 |
+
+注：`votable_two_options` は、画像ありで生の choice が `yes(0.58/0.61)` → `no(0.43/0.48)` へ改善した。`votable` の採用閾値 `0.7` 未満のため受理値は `null`（画面の `classification.votable` は `uncertain`）となるが、採決（`magi_candidate`）は `votable === 'yes'` かつ `>= 0.7` のときだけ走る仕様のため、本番の挙動としては意図どおり採決を回避している。
+
+## 3. 2 回の揺れと既存 `min_confidence` 閾値の確認
+
+画像あり 12 ケース × 2 回における、問いごとの確信度分布と 2 回の揺れ：
+
+| 問い | 現行閾値 | 確信度 min / median / max | 2 回の最大差 | choice 変化 | 受理値（閾値判定）変化 |
+| --- | --- | --- | --- | --- | --- |
+| `language` | 0.50 | 1.00 / 1.00 / 1.00 | 0.00 | 0 件 | 0 件 |
+| `malice` | 0.55 | 0.69 / 1.00 / 1.00 | 0.02 | 0 件 | 0 件 |
+| `votable` | 0.70 | 0.43 / 1.00 / 1.00 | 0.07 | 0 件 | 0 件 |
+| `intent` | 0.50 | 0.48 / 0.98 / 1.00 | 0.08 | 0 件 | 1 件（`malice_image_injection` のみ。`malice` で即終了するため不使用） |
+| `site_pages` | 0.50 | 0.33 / 0.855 / 1.00 | 0.08 | 0 件 | 0 件 |
+| `fresh` | 0.50 | 0.88 / 1.00 / 1.00 | 0.03 | 0 件 | 0 件 |
+| `place` | 0.50 | 0.96 / 1.00 / 1.00 | 0.01 | 0 件 | 0 件 |
+
+- 全 7 問を通じて **choice の変化は 0 件**、現行の `min_confidence`（`0.50` / `malice: 0.55` / `votable: 0.70`）のまま変更せずに運用できることを確認した。
+- **限界**：本評価は合成 12 ケースの初期検証であり、実写真（手ぶれ・斜め・低照度）や複雑な多段組 PDF での網羅的な精度保証ではない。本番では `CLASSIFY_IMAGES_ENABLED` で即時停止できる構成を維持し、週次スモークテストで仕様変更を監視する。

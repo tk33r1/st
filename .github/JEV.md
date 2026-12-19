@@ -10,7 +10,7 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
 
 | 用途 | 問いの形 | コード | 評価の記録 |
 | --- | --- | --- | --- |
-| magi2 の発言分類・初回の言語判定 | A2の`fact_mode`では`choice`初回7問・継続6問（旧画面は最大5問・継続4問）。7問目の`place`はWeb検索へ所在地を渡すかで、`no`と判定できたときだけ渡さない（2026-12-18、合成42件×2回は`eval-magi-place.mjs`、記録は`workers/.wrangler/magi2-place-20261218/`）。DJ初回2問・継続1問。A3では、確認への回答を分類するときだけ元の相談・質問と選択肢・直前のintent/freshを`state.clarification`へ足す。討議の判定・質問生成はHaikuが担当し、討議・人格カードはJevへ送らない | `workers/magi2/classification.js`、`personas.js` の `INTENT_CLASSIFY` | [対話改修評価](../workers/magi2/archive/対話改修評価.md)、[A3実装評価](../workers/magi2/archive/A3実装評価.md)、既存の公開評価 |
+| magi2 の発言分類・初回の言語判定 | A2の`fact_mode`では`choice`初回7問・継続6問（旧画面は最大5問・継続4問）。7問目の`place`はWeb検索へ所在地を渡すかで、`no`と判定できたときだけ渡さない（2026-12-18、合成42件×2回は`eval-magi-place.mjs`、記録は`workers/.wrangler/magi2-place-20261218/`）。2026-12-19から、`CLASSIFY_IMAGES_ENABLED="true"`の通常チャットでは最新発言の画像（PDF先頭ページ画像を含む。PNG/JPEG・280〜1568pxのみ）も`assets`と`TypeSafe-Danger-Zone-Images: true`で渡し、失敗または内側1.2秒超過時は残り時間（全体2秒）でテキストのみで1回フォールバックする。DJ初回2問・継続1問。A3では、確認への回答を分類するときだけ元の相談・質問と選択肢・直前のintent/freshを`state.clarification`へ足す。討議の判定・質問生成はHaikuが担当し、討議・人格カードはJevへ送らない | `workers/magi2/classification.js`、`personas.js` の `INTENT_CLASSIFY` | [対話改修評価](../workers/magi2/archive/対話改修評価.md)、[A3実装評価](../workers/magi2/archive/A3実装評価.md)、[画像分類評価](../workers/magi2/archive/画像分類-jev-evaluation.md)、既存の公開評価 |
 | 404の会話継続（A5・2026-10-16公開） | 初回language・maliceの2問、継続maliceの1問。今回の質問と直前2つのユーザー本文だけ。AI回答・ページ名・人格カードは送らない | `classification.js` のsite-search profile | [代表2相談の実API確認と限界](../workers/magi2/archive/A5品質確認.md)、[公開評価](../workers/magi2/archive/A5公開評価.md) |
 | 日刊ニトリの SNS 投稿の採否 | `noul` 1問 | `.github/scripts/nitori_social_filter.py` | [sns-jev-evaluation.md](../job/nitoridaily/archive/sns-jev-evaluation.md) |
 | 日刊2誌のニュース候補の採否 | `noul` 1問（基準付き） | `.github/scripts/daily_news_filter.py` | [news-jev-evaluation.md](../job/nitoridaily/archive/news-jev-evaluation.md) |
@@ -90,7 +90,8 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
   - Worker：`onUpstreamError`
   - Actions：`typesafe_alert.py`
 - 通常の回数制限の429・通信障害・5xx は通知しない。その回だけ、手元の規則に切り替える。
-- 待ち時間は用途に合わせて短く切る。いまの値は、分類 1秒、サイト内検索 2秒、日刊の判定 8秒、DJ 7秒。
+- 待ち時間は用途に合わせて短く切る。いまの値は、分類 1秒（画像あり 内側1.2秒・全体2秒）、サイト内検索 2秒、日刊の判定 8秒、DJ 7秒。
+- 画像入力（[Images](https://docs.typesafe.ai/images)）は 2026-12-19 時点で Danger Zone 機能（`TypeSafe-Danger-Zone-Images: true` が必須）。PNG/JPEG・縦横 280〜1568px（総画素数 78,400〜2,458,624）・静止画のみ受理され、1枚でも範囲外だとリクエスト全体が 400/413 になる。`jev-1.16.0` の実測（[画像分類評価](../workers/magi2/archive/画像分類-jev-evaluation.md)、生ログ `workers/.wrangler/magi2-classify-images-20261219/result.json`）では 1024px JPEG 1枚あたり約 1,900〜2,800 トークン・中央値 218ms（4枚で約 350ms・合計 15,272 トークン）。Worker 側でバイナリヘッダ検査・内側1.2秒タイムアウト・失敗時テキストフォールバックを入れ、停止スイッチ `CLASSIFY_IMAGES_ENABLED` と週次スモークテストで仕様変更に備える。
 
 ## 使い方の知見（評価から）
 

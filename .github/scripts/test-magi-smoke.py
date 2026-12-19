@@ -200,22 +200,27 @@ class MagiSmokeTest(unittest.TestCase):
         self.assertEqual(questions[3:5], [questions[1], questions[1]])
         self.assertTrue(all(q == {'language', 'malice'} for q in questions[5:7]))
         self.assertEqual(questions[7], questions[0] | {'fresh', 'place'})
-        self.assertEqual(questions[8:11], [questions[1] | {'fresh', 'place'}] * 3)
+        self.assertEqual(questions[8:12], [questions[1] | {'fresh', 'place'}] * 4)
+        self.assertIn('assets', self.config['classify_smoke'][11]['payload'])
+        self.assertEqual(len(self.config['classify_smoke'][11]['payload']['state']['latest_images']), 1)
         # 所在地を渡す側（yes）と渡さない側（no）の両方を週次で見る
         expected_place = [c['expected'].get('place') for c in self.config['classify_smoke']]
         self.assertIn('yes', expected_place)
         self.assertIn('no', expected_place)
-        # Jevの形式検査は閾値を使わず、0.68でも明確なchoiceなら受け付ける。
-        sent = []
-        def post(url, key, body):
+        # Jevの形式検査は閾値を使わず、0.68でも明確なchoiceなら受け付ける。画像付きだけ Danger-Zone ヘッダーを送る。
+        sent, sent_headers = [], []
+        def post(url, key, body, extra_headers=None):
             case = self.config['classify_smoke'][len(sent)]
             sent.append(body)
+            sent_headers.append(extra_headers)
             return {'answers': {name: {'type': question['type'], 'choice': case['expected'].get(name, next(iter(question['criteria']))),
                                       'confidence': .68} for name, question in body['questions'].items()}}
         with patch.object(ai_models, 'post_json', side_effect=post):
             observations = ai_models.smoke_magi_classification('mock', 'private', 'candidate-for-test', self.config)
         self.assertEqual(len(sent), len(self.config['classify_smoke']))
         self.assertEqual(len(observations), len(sent))
+        self.assertTrue(all(h is None for h in sent_headers[:11]))
+        self.assertEqual(sent_headers[11], {'TypeSafe-Danger-Zone-Images': 'true'})
 
     def test_persona_accepts_nonempty_partial_but_rejects_missing_text(self):
         for provider in ['openai', 'deepseek', 'anthropic']:

@@ -4,7 +4,7 @@ import { pickReaction, reactionSplitter, reactionText, userReaction, withReactio
 import { billingFailureBody, chatPageEvent, getSitePages, getSiteSnapshot, isBillingFailure, readLimited, resolveSiteHistory, searchDeadline, searchFailure, searchSlice, selectSitePages, sha256, siteGuide, snapshotHash } from '../site-search.js';
 import { rankCandidateHash, rankQuery, rankSearch, rankSiteUrl } from '../site-rank.js';
 import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSearchScope, normalizeScopeFilters, rankScopeConfig, rankScopeEnabled, scopeGeneration, searchScope } from '../search-scope.js';
-import { classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, exactKeys, languageNote } from '../classification.js';
+import { classifyImageAssets, classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, exactKeys, languageNote } from '../classification.js';
 import { devicePlace, readResearchResponse, requestPlace, researchLabelLanguage, researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult, withSourceIcons } from '../research.js';
 import { qaBudgetEnv } from '../qa-budget.js';
 import { sameSecret } from '../secret.js';
@@ -2281,9 +2281,12 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
 
   const previousClarify = plainMessages.at(-2)?.role === 'assistant' ? plainMessages.at(-2).clarify : null;
   const originalQuestion = previousClarify && [...plainMessages.slice(0, -2)].reverse().find(m => m.role === 'user');
-  const classifyPromise = withTimeout(INTENT_CLASSIFY.timeout_ms, signal => classifyQuery(upstream, {
+  const classifyImageAssetsResult = entry === 'chat' && env.CLASSIFY_IMAGES_ENABLED === 'true'
+    ? classifyImageAssets(contentImages(lastPlain.content)) : null;
+  const classifyTimeoutMs = classifyImageAssetsResult?.refs.length ? INTENT_CLASSIFY.image_timeout_ms : INTENT_CLASSIFY.timeout_ms;
+  const classifyPromise = withTimeout(classifyTimeoutMs, signal => classifyQuery(upstream, {
     profile: entry, texts: plainMessages.filter(m => m.role === 'user').map(m => contentText(m.content)),
-    seed, replyLanguage, uiLanguage, factMode, sharedTitle: shared?.title,
+    seed, replyLanguage, uiLanguage, factMode, sharedTitle: shared?.title, imageAssets: classifyImageAssetsResult,
     clarification: originalQuestion ? { original_question: classifySlice(contentText(originalQuestion.content), INTENT_CLASSIFY.latest_max_chars),
       questions: previousClarify.questions, prior: { intent: previousClarify.intent, fresh: previousClarify.fresh } } : null,
   }, signal, log), stop.signal).then(value => ({ value }), error => ({ error }));

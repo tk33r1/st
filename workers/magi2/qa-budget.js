@@ -33,10 +33,11 @@ export function qaRequestCost(provider, body, plan, sample) {
   const text = JSON.stringify(body, (_key, value) => {
     if (value?.type === 'image_url') { images++; return { type: 'image_url', image_url: { url: '[image]' } }; }
     if (value?.type === 'image' && value.source?.type === 'base64') { images++; return { type: 'image', source: { type: 'base64', data: '[image]' } }; }
+    if (value?.type === 'image' && typeof value.data_base64 === 'string') { images++; return { type: 'image', format: value.format, data_base64: '[image]' }; }
     return value;
   });
   const bytes = encoder.encode(text).byteLength;
-  const input = bytes * 2 + 2048 + images * 32768;
+  const input = bytes * 2 + 2048 + images * (provider === 'typesafe' ? 8192 : 32768);
   const output = provider === 'typesafe' ? 0 : body.max_tokens || body.max_completion_tokens || body.max_output_tokens;
   if (bytes > 40000 || images > sample.images || input >= 100000 || provider === 'typesafe' && input > 64000
     || !Number.isInteger(output) || output < 0 || output > 8192 || provider !== 'typesafe' && !output) throw qaError('request_size');

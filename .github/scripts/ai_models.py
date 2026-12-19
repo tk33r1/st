@@ -75,7 +75,7 @@ def solid_png_data_url(size=32):
 SMOKE_RETRY_WAITS = (15, 45)
 
 
-def post_json(url, api_key, payload, stream=False):
+def post_json(url, api_key, payload, stream=False, extra_headers=None):
     if url == ANTHROPIC_ENDPOINT:
         result = post_messages(
             url, api_key, payload, 'tk.st-ai-model-smoke/1.0',
@@ -84,14 +84,17 @@ def post_json(url, api_key, payload, stream=False):
         if stream:
             validate_anthropic_stream(result)
         return result
+    headers = {
+        'Authorization': f'Bearer {api_key}',
+        'Content-Type': 'application/json',
+        'User-Agent': 'tk.st-ai-model-smoke/1.0',
+    }
+    if extra_headers:
+        headers.update(extra_headers)
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode('utf-8'),
-        headers={
-            'Authorization': f'Bearer {api_key}',
-            'Content-Type': 'application/json',
-            'User-Agent': 'tk.st-ai-model-smoke/1.0',
-        },
+        headers=headers,
     )
     for attempt in range(len(SMOKE_RETRY_WAITS) + 1):
         last = attempt == len(SMOKE_RETRY_WAITS)
@@ -442,10 +445,12 @@ def smoke_deepseek(url, api_key, model):
 def smoke_magi_classification(url, api_key, model, config=None):
     """分類のchoiceと形式を確認する。採用確信度の閾値は週次の合否に使わない。"""
     config = config if config is not None else magi_config()
+    image_header = config.get('classify', {}).get('image_header', 'TypeSafe-Danger-Zone-Images')
     observations = []
     for case in config['classify_smoke']:
         payload = {**case['payload'], 'model': model}
-        body = post_json(url, api_key, payload)
+        headers = {image_header: 'true'} if payload.get('assets') else None
+        body = post_json(url, api_key, payload, extra_headers=headers) if headers else post_json(url, api_key, payload)
         for name, question in payload['questions'].items():
             answer = body.get('answers', {}).get(name, {})
             if not isinstance(answer, dict) or answer.get('type') != question['type']:
@@ -559,7 +564,7 @@ def smoke_typesafe(url, api_key, model):
         scores.append(dj.parse_score(body)[0])
     if scores[0] <= scores[1]:
         raise RuntimeError('DJの実曲Scoreの順位が承認された比較と異なります')
-    return 'MAGI分類/初回4問・継続3問/votable yes・no、言語/日英・短い返事/DJ・旧画面、サイト内検索/noul/全候補・日英3問、SNS採否/noul/テレビ台・贈り物・PR・株、ニュース採否/noul/リテール技術・食品のみ・一般AI、ニトリ出店・N＋・投資・同名別物、DJ相性/score/BPM・キー・年代・ジャンル'
+    return 'MAGI分類/初回4問・継続3問/votable yes・no・画像付き分類、言語/日英・短い返事/DJ・旧画面、サイト内検索/noul/全候補・日英3問、SNS採否/noul/テレビ台・贈り物・PR・株、ニュース採否/noul/リテール技術・食品のみ・一般AI、ニトリ出店・N＋・投資・同名別物、DJ相性/score/BPM・キー・年代・ジャンル'
 
 
 def smoke_fishaudio(url, api_key, model):

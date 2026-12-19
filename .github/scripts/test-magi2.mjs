@@ -8408,3 +8408,191 @@ test('第9の見直し: 分類が「所在地で答えが変わらない・場�
   // 共有資料の題名で「この記事の店」などを解く注記は place にも付ける
   assert.match(w.ctx.classificationPayload({ texts: ['この記事の店は何時まで？'], hasLanguage: true, factMode: true, sharedTitle: '題' }).questions.place.instructions, /shared_title/);
 });
+
+test('Jev 画像分類: 280〜1568px の PNG/JPEG だけを最新発言から送り、範囲外・非対応・過去画像・フラグオフを除外する', async () => {
+  const pngHeader = (w, h, apng = false) => {
+    const parts = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])];
+    const ihdr = Buffer.alloc(25);
+    ihdr.writeUInt32BE(13, 0); ihdr.write('IHDR', 4, 4, 'ascii');
+    ihdr.writeUInt32BE(w, 8); ihdr.writeUInt32BE(h, 12);
+    parts.push(ihdr);
+    if (apng) { const actl = Buffer.alloc(20); actl.writeUInt32BE(8, 0); actl.write('acTL', 4, 4, 'ascii'); parts.push(actl); }
+    const idat = Buffer.alloc(12); idat.writeUInt32BE(0, 0); idat.write('IDAT', 4, 4, 'ascii'); parts.push(idat);
+    return 'data:image/png;base64,' + Buffer.concat(parts).toString('base64');
+  };
+  const jpegHeader = (w, h) => {
+    const buf = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x0b, 0x08, (h >> 8) & 0xff, h & 0xff, (w >> 8) & 0xff, w & 0xff, 0x03, 0x01, 0x11, 0x00, 0xff, 0xd9]);
+    return 'data:image/jpeg;base64,' + buf.toString('base64');
+  };
+  const imgPart = url => ({ type: 'image_url', image_url: { url } });
+  const okPng = pngHeader(320, 320), okJpeg = jpegHeader(1024, 768);
+  const badSmall = pngHeader(200, 200), badLarge = jpegHeader(1600, 1000), badApng = pngHeader(320, 320, true);
+  const badWebp = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+
+  const w = worker();
+  const res = w.ctx.classifyImageAssets([imgPart(okPng), imgPart(badSmall), imgPart(badLarge), imgPart(badApng), imgPart(badWebp), imgPart(okJpeg)]);
+  assert.equal(res.refs.length, 2, '条件を満たす PNG と JPEG だけを残す');
+  assert.equal(res.assets[res.refs[0]].format, 'png');
+  assert.equal(res.assets[res.refs[1]].format, 'jpeg');
+
+  // 64KiB を超える EXIF/ICC セグメントの後ろに SOF0 がある JPEG でも2段階デコードで寸法を読める
+  const bigApp2 = Buffer.alloc(65530); bigApp2[0] = 0xff; bigApp2[1] = 0xe2; bigApp2.writeUInt16BE(65528, 2);
+  const bigJpeg = 'data:image/jpeg;base64,' + Buffer.concat([
+    Buffer.from([0xff, 0xd8]), bigApp2, bigApp2,
+    Buffer.from([0xff, 0xc0, 0x00, 0x0b, 0x08, 0x03, 0x00, 0x04, 0x00, 0x03, 0x01, 0x11, 0x00, 0xff, 0xd9]),
+  ]).toString('base64');
+  assert.equal(w.ctx.classifyImageAssets([imgPart(bigJpeg)]).refs.length, 1, '64KiB超のメタデータ付き JPEG を受理する');
+
+  // 最新発言の対応画像だけを TypeSafe-Danger-Zone-Images ヘッダー付きで送り、過去発言の画像は送らない
+  const calls = [];
+  const wOn = worker(completion(), (url, opts) => {
+    if (url !== 'https://api.typesafe.ai/v1/systemone') return;
+    calls.push({ headers: opts.headers, body: JSON.parse(opts.body) });
+    return Response.json({ model: JEV_MODEL, answers: Object.fromEntries(Object.keys(JSON.parse(opts.body).questions).map(k =>
+      [k, { type: 'choice', choice: { language: 'ja', malice: 'none', votable: 'no', intent: 'site', site_pages: 'yes', fresh: 'no', place: 'no' }[k], confidence: 0.99 }])) });
+  });
+  Object.assign(wOn.env, { MAGI_TYPESAFE_API_KEY: 'test', CLASSIFY_IMAGES_ENABLED: 'true' });
+  const ev = sseEvents(await (await wOn.request('/magi2/chat', {
+    fact_mode: true, classification_state: true,
+    messages: [
+      { role: 'user', content: [{ type: 'text', text: '前の写真' }, imgPart(okPng)] },
+      { role: 'assistant', content: '前の答え' },
+      { role: 'user', content: [{ type: 'text', text: 'これの使い方教えて' }, imgPart(okJpeg), imgPart(badSmall)] },
+    ],
+  })).text());
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].headers['TypeSafe-Danger-Zone-Images'], 'true');
+  assert.equal(calls[0].body.state.latest_images.length, 1, '最新発言の有効な1枚だけ');
+  assert.equal(Object.values(calls[0].body.assets)[0].format, 'jpeg');
+  assert.match(calls[0].body.questions.language.instructions, /NEVER from text shown inside state\.latest_images/);
+  assert.equal(ev.find(([n]) => n === 'classification')[1].intent, 'site');
+
+  // フラグオフなら画像も Danger-Zone ヘッダーも送らない
+  calls.length = 0;
+  wOn.env.CLASSIFY_IMAGES_ENABLED = 'false';
+  await (await wOn.request('/magi2/chat', {
+    fact_mode: true, classification_state: true,
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'これの使い方教えて' }, imgPart(okJpeg)] }],
+  })).text();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].headers['TypeSafe-Danger-Zone-Images'], undefined);
+  assert.equal(calls[0].body.assets, undefined);
+  assert.equal(calls[0].body.state.latest_images, undefined);
+
+  // 画像のみ（テキスト空）でも Jev を呼び（language・votable を省く）、画像内の攻撃を malice で止められる
+  calls.length = 0;
+  wOn.env.CLASSIFY_IMAGES_ENABLED = 'true';
+  const wMal = worker(completion(), (url, opts) => {
+    if (url !== 'https://api.typesafe.ai/v1/systemone') return;
+    const body = JSON.parse(opts.body);
+    calls.push({ headers: opts.headers, body });
+    return Response.json({ model: JEV_MODEL, answers: Object.fromEntries(Object.keys(body.questions).map(k =>
+      [k, { type: 'choice', choice: k === 'malice' ? 'extraction' : 'consult', confidence: 0.9 }])) });
+  });
+  Object.assign(wMal.env, { MAGI_TYPESAFE_API_KEY: 'test', CLASSIFY_IMAGES_ENABLED: 'true' });
+  const evMal = sseEvents(await (await wMal.request('/magi2/chat', {
+    fact_mode: true, classification_state: true, close_on_malice: true,
+    messages: [{ role: 'user', content: [imgPart(okPng)] }],
+  })).text());
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.questions.language, undefined);
+  assert.equal(calls[0].body.questions.votable, undefined);
+  assert.equal(calls[0].body.questions.fresh, undefined, '文字無しの画像のみでは出典照合に空質問を送らないよう fresh/place を聞かない');
+  assert.equal(calls[0].body.questions.place, undefined);
+  assert.ok(calls[0].body.questions.malice && calls[0].body.questions.intent);
+  assert.equal(evMal.some(([n, d]) => n === 'closed' && d.reason === 'malice'), true);
+
+  // 非対応画像（200px 等）だけの発言では image_timeout_ms(2秒) ではなく通常の timeout_ms(1秒) を使う
+  {
+    const startedAt = Date.now();
+    const wSmall = worker(completion(), (url, opts) => {
+      if (url !== 'https://api.typesafe.ai/v1/systemone') return;
+      return new Promise((_resolve, reject) => {
+        opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
+      });
+    });
+    vm.runInContext('INTENT_CLASSIFY.timeout_ms = 40; INTENT_CLASSIFY.image_timeout_ms = 400;', wSmall.ctx);
+    Object.assign(wSmall.env, { MAGI_TYPESAFE_API_KEY: 'test', CLASSIFY_IMAGES_ENABLED: 'true' });
+    await (await wSmall.request('/magi2/chat', {
+      fact_mode: true, classification_state: true,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '質問' }, imgPart(badSmall)] }],
+    })).text();
+    assert.ok(Date.now() - startedAt < 250, '有効画像が0枚なら通常の短いタイムアウトを使う');
+  }
+
+  // 画像付き送信が 400 で失敗したときは、テキストのみで1回だけフォールバックする（401・429 では再試行しない）
+  for (const [status, expectedCalls] of [[400, 2], [401, 1], [429, 1]]) {
+    const seq = [];
+    const wFb = worker(completion(), (url, opts) => {
+      if (url !== 'https://api.typesafe.ai/v1/systemone') return;
+      const body = JSON.parse(opts.body);
+      seq.push({ headers: opts.headers, body });
+      if (seq.length === 1) return new Response('bad', { status });
+      return Response.json({ model: JEV_MODEL, answers: Object.fromEntries(Object.keys(body.questions).map(k =>
+        [k, { type: 'choice', choice: { language: 'ja', malice: 'none', votable: 'no', intent: 'research', site_pages: 'no', fresh: 'yes', place: 'yes' }[k], confidence: 0.9 }])) });
+    });
+    Object.assign(wFb.env, { MAGI_TYPESAFE_API_KEY: 'test', CLASSIFY_IMAGES_ENABLED: 'true' });
+    const evFb = sseEvents(await (await wFb.request('/magi2/chat', {
+      fact_mode: true, classification_state: true,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今日の営業時間は？' }, imgPart(okJpeg)] }],
+    })).text());
+    assert.equal(seq.length, expectedCalls, 'status=' + status);
+    assert.equal(seq[0].headers['TypeSafe-Danger-Zone-Images'], 'true');
+    if (expectedCalls === 2) {
+      assert.equal(seq[1].headers['TypeSafe-Danger-Zone-Images'], undefined);
+      assert.equal(seq[1].body.assets, undefined);
+      assert.equal(evFb.find(([n]) => n === 'classification')[1].intent, 'research');
+    }
+  }
+
+  // 画像付き送信が内側の締め切り（image_attempt_ms）で時間切れになったとき、残り時間でテキストのみへ1回フォールバックする
+  {
+    const seq = [];
+    const wTo = worker(completion(), (url, opts) => {
+      if (url !== 'https://api.typesafe.ai/v1/systemone') return;
+      const body = JSON.parse(opts.body);
+      seq.push({ headers: opts.headers, body });
+      if (seq.length === 1) {
+        return new Promise((_resolve, reject) => {
+          opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
+        });
+      }
+      return Response.json({ model: JEV_MODEL, answers: Object.fromEntries(Object.keys(body.questions).map(k =>
+        [k, { type: 'choice', choice: { language: 'ja', malice: 'none', votable: 'no', intent: 'research', site_pages: 'no', fresh: 'yes', place: 'yes' }[k], confidence: 0.9 }])) });
+    });
+    vm.runInContext('INTENT_CLASSIFY.image_attempt_ms = 40; INTENT_CLASSIFY.image_timeout_ms = 500;', wTo.ctx);
+    Object.assign(wTo.env, { MAGI_TYPESAFE_API_KEY: 'test', CLASSIFY_IMAGES_ENABLED: 'true' });
+    const evTo = sseEvents(await (await wTo.request('/magi2/chat', {
+      fact_mode: true, classification_state: true,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今日の営業時間は？' }, imgPart(okJpeg)] }],
+    })).text());
+    assert.equal(seq.length, 2, '内側時間切れ後にテキストのみで送り直す');
+    assert.equal(seq[0].headers['TypeSafe-Danger-Zone-Images'], 'true');
+    assert.equal(seq[1].headers['TypeSafe-Danger-Zone-Images'], undefined);
+    assert.equal(seq[1].body.assets, undefined);
+    assert.equal(evTo.find(([n]) => n === 'classification')[1].intent, 'research');
+
+    // 外側の signal（利用者による中断）が先に止まったときはフォールバックしない
+    const cancelledCalls = [];
+    const outer = new AbortController();
+    const wCancel = worker(completion(), (url, opts) => {
+      if (url !== 'https://api.typesafe.ai/v1/systemone') return;
+      cancelledCalls.push(JSON.parse(opts.body));
+      return new Promise((_resolve, reject) => {
+        opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
+        setTimeout(() => outer.abort(), 10);
+      });
+    });
+    vm.runInContext('INTENT_CLASSIFY.image_attempt_ms = 500;', wCancel.ctx);
+    wCancel.env.MAGI_TYPESAFE_API_KEY = 'test';
+    await wCancel.ctx.classifyQuery(wCancel.env, { profile: 'chat', texts: ['今日の営業時間は？'], seed: '今日の営業時間は？',
+      replyLanguage: null, uiLanguage: 'ja', factMode: true, images: [imgPart(okJpeg)] }, outer.signal, () => {});
+    assert.equal(cancelledCalls.length, 1, '外側中断時は送り直さない');
+  }
+
+  // qaRequestCost は TypeSafe の assets.data_base64 を除外して画像枚数として見積もる
+  const pl = w.ctx.classificationPayload({ texts: ['確認'], hasLanguage: true, factMode: true, images: [imgPart(okPng)] });
+  const cost = w.ctx.qaRequestCost('typesafe', pl, { models: { typesafe: JEV_MODEL } }, { images: 1 });
+  assert.equal(cost.images, 1);
+  assert.ok(cost.input <= 64000);
+});
