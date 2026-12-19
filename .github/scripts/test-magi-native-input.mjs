@@ -4,17 +4,17 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../../magi-app/www/native-input.js', import.meta.url), 'utf8');
 function fixture() {
-  const events = {}, calls = [], timers = new Map(); let generation = 0, draft = '', shared = null, interim = '', permission = 'granted';
+  const events = {}, calls = [], timers = new Map(); let now = 0; let generation = 0, draft = '', shared = null, interim = '', permission = 'granted';
   const cap = { Plugins: {
     MagiShare: { addListener: async () => ({ remove() {} }), takeShare: async () => ({}), releaseShare: async o => calls.push(['release', o]), getArticle: async () => { throw new Error('fixture unavailable'); } },
     SpeechRecognition: {
       available: async () => ({ available: true }), checkPermissions: async () => ({ speechRecognition: permission }), requestPermissions: async () => ({ speechRecognition: permission }),
       getSupportedLanguages: async () => { throw new Error('Android 13+'); },
-      start: async o => calls.push(['start', o]), stop: async () => calls.push(['stop']),
+      start: async o => calls.push(['start', o]), stop: async o => calls.push(['stop', o?.cancel]),
       addListener: async (name, fn) => { events[name] = event => fn({ sessionId: calls.filter(([n]) => n === 'start').at(-1)?.[1].sessionId, ...event }); return { remove() {} }; }
     }
   } };
-  const context = vm.createContext({ URL, Uint8Array, TextDecoder, atob, navigator: { language: 'ja-JP' }, setTimeout(fn) { const id = {}; timers.set(id, fn); return id; }, clearTimeout(id) { timers.delete(id); } });
+  const context = vm.createContext({ URL, Uint8Array, TextDecoder, atob, navigator: { language: 'ja-JP' }, Date: { now: () => now }, setTimeout(fn, ms) { const id = { ms }; timers.set(id, fn); return id; }, clearTimeout(id) { timers.delete(id); } });
   vm.runInContext(source, context);
   const input = context.MagiNativeInput.create({ cap,
     beginShare() { generation++; draft = ''; shared = null; }, generation: () => generation,
@@ -23,7 +23,14 @@ function fixture() {
     voiceSignal(phase, rms) { calls.push([phase, rms]); },
     interim(text) { interim = text; }, voiceState(on) { calls.push(['voiceState', on]); }
   });
-  return { input, cap, events, calls, timers, api: context.MagiNativeInput, get draft() { return draft; }, get shared() { return shared; }, get interim() { return interim; }, setPermission(value) { permission = value; } };
+  function advance(ms) {
+    now += ms;
+    for (const [id, fn] of [...timers]) {
+      id.ms -= ms;
+      if (id.ms <= 0 && timers.delete(id)) fn();
+    }
+  }
+  return { input, cap, events, calls, timers, advance, api: context.MagiNativeInput, get draft() { return draft; }, get shared() { return shared; }, get interim() { return interim; }, setPermission(value) { permission = value; } };
 }
 test('B2: URLは私用IPv4・IPv6・localhost・認証・別schemeを拒み公開URLは許す', () => {
   const { api } = fixture();
@@ -156,4 +163,46 @@ test('音量は現在の認識中だけ反映し、停止後や前の認識回�
   await f.input.startVoice();
   f.events.voiceSignal({ ...signal, sessionId: old });
   assert.equal(f.calls.filter(([n]) => n === 'level').length, 1);
+});
+
+for (const code of [6, 7, 8, 'empty']) test('発話前の1.5秒で終わっても次の認識で発話できる ' + code, async () => {
+  const f = fixture(); await f.input.init(); await f.input.startVoice();
+  const starts = () => f.calls.filter(([n]) => n === 'start');
+  const first = starts()[0][1].sessionId;
+  f.advance(1500);
+  if (code === 'empty') f.events.partialResults({ matches: [], final: true });
+  else await f.events.recognitionError({ code });
+  assert.equal(f.input.listening(), true);
+  assert.ok(!f.calls.some(([n]) => n === 'notice'));
+  f.advance(500);
+  assert.equal(starts().length, 2);
+  assert.notEqual(first, starts()[1][1].sessionId);
+  f.events.partialResults({ matches: ['前の回'], final: true, sessionId: first });
+  await f.events.recognitionError({ code: 7, sessionId: first });
+  f.events.partialResults({ matches: ['今の発話'], final: true });
+  assert.equal(f.draft, '今の発話'); assert.equal(f.timers.size, 0);
+});
+test('聞き直しの待機中に停止・中止すると再開しない。明示的な停止時は無音エラーを出さない', async () => {
+  for (const action of ['stopVoice', 'finishVoice']) {
+    const f = fixture(); await f.input.init(); await f.input.startVoice();
+    await f.events.recognitionError({ code: 6 });
+    await f.input[action](); f.advance(500);
+    assert.equal(f.calls.filter(([n]) => n === 'start').length, 1);
+    assert.equal(f.input.listening(), false); assert.equal(f.timers.size, 0);
+    assert.ok(f.calls.some(([n,cancel]) => n === 'stop' && cancel));
+  }
+  const f = fixture(); await f.input.init(); await f.input.startVoice();
+  await f.input.finishVoice(); await f.events.recognitionError({ code: 7 });
+  assert.equal(f.timers.size, 0); assert.ok(!f.calls.some(([n]) => n === 'notice'));
+});
+test('聞き直しは上限付き。無音が続く場合・権限不足・通信エラーで繰り返さない', async () => {
+  for (const [ms, code] of [[8100, 7], [1500, 9], [1500, 2]]) {
+    const f = fixture(); await f.input.init(); await f.input.startVoice();
+    f.advance(ms); await f.events.recognitionError({ code });
+    assert.equal(f.input.listening(), false); assert.equal(f.timers.size, 0);
+    assert.ok(f.calls.some(([n]) => n === 'notice'));
+  }
+  const f = fixture(); await f.input.init(); await f.input.startVoice();
+  for (let i = 0; i < 6; i++) { await f.events.recognitionError({ code: 7 }); f.advance(250); }
+  assert.equal(f.input.listening(), false); assert.equal(f.timers.size, 0);
 });

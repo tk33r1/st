@@ -278,10 +278,9 @@ try {
   await page.locator('#btn-history-agent').click();
   assert.match(await page.locator('#agent-history-panel').innerText(), /新しいチャット[\s\S]*チャット[\s\S]*保存した会話/);
   await page.locator('.session-load').click();
-  assert.equal(await page.locator('.debate-toggle').innerText(), '3人格の意見を比較');
-  assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'false');
-  await page.locator('.debate-toggle').click();
-  await page.locator('[data-debate-tab="rounds"]').click();
+  assert.equal(await page.locator('.debate-toggle').innerText(), '3人格の意見');
+  assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('[data-debate-tab], .chat-comparison').count(), 0);
   assert.match(await page.locator('#agent-log').innerText(), /初回[\s\S]*討議後/);
   // English に切り替える
   await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
@@ -290,10 +289,9 @@ try {
   l = await labels();
   assert.equal(l.lang, 'en'); assert.equal(l.placeholder, 'Ask MAGI'); assert.equal(l.chats, 'Chats'); assert.equal(l.attach, 'Add photos and files');
   assert.match(l.usage, /Today's usage: 7 of 60/); assert.match(l.menu, /Settings/); assert.match(l.menu, /Share conversation/);
-  assert.equal(await page.locator('.debate-toggle').innerText(), 'Compare three perspectives');
-  assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'false');
-  await page.locator('.debate-toggle').click();
-  await page.locator('[data-debate-tab="rounds"]').click();
+  assert.equal(await page.locator('.debate-toggle').innerText(), 'Three perspectives');
+  assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('[data-debate-tab], .chat-comparison').count(), 0);
   assert.match(await page.locator('#agent-log').innerText(), /Initial[\s\S]*After debate/);
   assert.equal(await page.evaluate(() => localStorage.getItem('magi_lang')), 'en');
   // 開き直しても選んだ言語のまま

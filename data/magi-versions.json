@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.6.7",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "討議の要約と表示切り替えを削除し、3人格の発言を各ラウンドそのまま表示します。回答後も討議を開いておく設定を初期状態でオンにしました。",
+          "Android版の波形を入力欄に移しました。左の×で中止、右の■で停止して下書きに追加できます。発話前に認識が途切れたときは自動で聞き直します。",
+          "設定画面の各カードの上下の余白をそろえました。"
+        ],
+        "en": [
+          "Debates now show each persona’s words in every round without a summary tab. Keep debates open is on by default.",
+          "On Android, the waveform appears inside the message box. Tap × to cancel or ■ to stop and add the transcript to your draft. Voice input retries if recognition ends before you speak.",
+          "Settings cards now have consistent vertical spacing."
+        ]
+      }
+    },
+    {
       "version": "7.6.6",
       "date": "2026-12-20",
       "changes": {

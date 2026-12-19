@@ -25,9 +25,19 @@ changes.push(
     ['public void onRmsChanged(float rmsdB) {}', 'public void onRmsChanged(float rmsdB) { voiceSignal("level", rmsdB); }'],
     ['public void onBeginningOfSpeech() {', 'public void onBeginningOfSpeech() {\n            voiceSignal("speech", 0);'],
     ['public void onEndOfSpeech() {', 'public void onEndOfSpeech() {\n            voiceSignal("end", 0);'],
-    ['stopListening();\n        } catch (Exception ex)', 'stopListening();\n            call.resolve();\n        } catch (Exception ex)'],
     ['event.put("code", error);', 'event.put("code", error); event.put("sessionId", this.call.getString("sessionId", ""));'],
     ['ret.put("final", true);', 'ret.put("final", true);\n                        ret.put("sessionId", this.call.getString("sessionId", ""));'],
+    // 前の認識回の終了通知で、次の認識器を停止したり状態を上書きしたりしない。
+    ['private SpeechRecognizer speechRecognizer;', 'private SpeechRecognizer speechRecognizer;\n    private SpeechRecognitionListener activeListener;'],
+    ['if (speechRecognizer != null) {', 'activeListener = null;\n                        if (speechRecognizer != null) {'],
+    ['listener.setCall(call);', 'activeListener = listener;\n                        previousPartialResults = new JSONArray();\n                        listener.setCall(call);'],
+    ['SpeechRecognition.this.lock.lock();\n                        SpeechRecognition.this.listening(false);', 'SpeechRecognition.this.lock.lock();\n                        if (activeListener != this) return;\n                        SpeechRecognition.this.listening(false);'],
+    ['public void onError(int error) {\n            ' + marker, 'public void onError(int error) {\n            if (activeListener != this) return;\n            ' + marker],
+    ['SpeechRecognition.this.stopListening();\n            String errorMssg', 'SpeechRecognition.this.listening(false);\n            String errorMssg'],
+    // 中止は確定結果を待たずに認識器をキャンセルする。停止は従来どおり結果を受け取る。
+    [/stopListening\(\);(?:\n            call\.resolve\(\);)?\n        } catch \(Exception ex\)/, 'stopListening(call.getBoolean("cancel", false));\n            call.resolve();\n        } catch (Exception ex)'],
+    ['private void stopListening() {', 'private void stopListening(boolean cancel) {'],
+    ['if (SpeechRecognition.this.listening) {', 'if (cancel && speechRecognizer != null) {\n                        activeListener = null;\n                        speechRecognizer.cancel();\n                        SpeechRecognition.this.listening(false);\n                    } else if (SpeechRecognition.this.listening) {'],
     ['ret.put("matches", previousPartialResults);', 'ret.put("matches", previousPartialResults);\n                    ret.put("sessionId", this.call.getString("sessionId", ""));']
 );
 for (const [from, to] of changes) {

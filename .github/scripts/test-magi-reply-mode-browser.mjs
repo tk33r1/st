@@ -121,18 +121,11 @@ try {
     assert.equal(bodies.at(-1).reply_mode, undefined); assert.equal(bodies.at(-1).prompt_reaction_open, true);
     assert.equal(await page.locator('.agent-turn').last().locator('.persona-card').count(), 3, name);
     const toggle = page.locator('.debate-toggle').last(), cards = page.locator('.agent-personas').last();
-    assert.equal(await cards.isVisible(), false, name);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await cards.locator('.persona-card:visible').count(), 3);
+    assert.equal(await cards.locator('[data-debate-tab], .chat-comparison, .debate-view-bar').count(), 0);
+    await toggle.click(); assert.equal(await cards.isVisible(), false, name);
     await toggle.click(); assert.equal(await cards.isVisible(), true, name);
-    assert.deepEqual(await cards.locator('[data-debate-tab]').evaluateAll(list => list.map(b => b.dataset.debateTab)), ['compare', 'rounds']);
-    assert.equal(await cards.getAttribute('data-debate-view'), 'compare');
-    assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' compare tab');
-    assert.equal(await cards.locator('.persona-card').first().isVisible(), false, name + ' compare hides cards');
-    await cards.locator('.debate-view-bar [data-debate-tab="rounds"]').click();
-    assert.equal(await cards.locator('.chat-comparison').isVisible(), false, name + ' rounds hides compare');
-    assert.equal(await cards.locator('.persona-card').first().isVisible(), true, name + ' rounds shows cards');
-    await cards.locator('[data-debate-tab="compare"]').click();
-    assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' back to compare');
-    assert.equal(await cards.locator('.persona-card').first().isVisible(), false, name + ' compare hides rounds');
     await toggle.click(); assert.equal(await cards.isVisible(), false, name);
     await until(async () => (await page.locator('.agent-user').last().locator('.prompt-reaction').count()) === 1, name + ' reaction');
     const badge = await page.locator('.agent-user').last().locator('.prompt-reaction').evaluate(el => el.outerHTML + getComputedStyle(el, '::before').content + getComputedStyle(el, '::after').content);
@@ -313,8 +306,7 @@ try {
     await title.click();
     assert.equal(await page.locator('.agent-turn').count(), 3);
     const last = page.locator('.agent-turn').last();
-    await last.locator('.debate-toggle').click();
-    await last.locator('[data-debate-tab="rounds"]').click();
+    assert.equal(await last.locator('.persona-card:visible').count(), 3, name + ' restored rounds');
     await last.locator('.persona-card .ask-persona').nth(1).click();
     assert.equal(await input.inputValue(), '@BALTHASAR-2 ');
     await input.pressSequentially('why?');
@@ -345,7 +337,24 @@ try {
     await mode.click(); await menu.locator('[data-mode="fast"]').click();
     assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' fast after vote');
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#debate-open-toggle').waitFor();
+    const keepOpen = page.locator('#debate-open-toggle');
+    await keepOpen.waitFor();
+    assert.equal(await keepOpen.getAttribute('aria-checked'), 'true');
+    await keepOpen.click();
+    assert.equal(await last.locator('.debate-toggle').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.evaluate(() => localStorage.getItem('magi_debate_open')), '0');
+    await keepOpen.click();
+    assert.equal(await last.locator('.debate-toggle').getAttribute('aria-expanded'), 'true');
+    const insets = await page.evaluate(() => {
+      const box = el => el.getBoundingClientRect();
+      const top = el => box(el).top - box(el.closest('.agent-settings-card')).top;
+      const theme = document.querySelector('#btn-theme-label');
+      const lang = document.querySelector('#btn-lang');
+      return [top(theme), top(document.querySelector('#debate-open-label')), top(document.querySelector('#personal-enabled-label')),
+        box(lang.closest('.agent-settings-card')).bottom - box(lang).bottom + parseFloat(getComputedStyle(lang).paddingBottom)];
+    });
+    assert.deepEqual(insets, [15, 15, 15, 15], name + ' card insets');
+
     assert.equal(await page.locator('#magi-mode-toggle').count(), 0, name + ' no duplicate vote setting');
     await page.locator('#agent-settings-panel .agent-page-back').click();
     await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded after settings');
@@ -407,15 +416,15 @@ try {
       }, selected);
       await until(() => bodies.length > count, 'retry ' + selected); await done(name + ' retry ' + selected);
       assert.equal(bodies.at(-1).magi_panel, selected === 'vote');
-      assert.equal(bodies.at(-1).decision_point, true);
+      assert.equal(bodies.at(-1).decision_point, undefined);
       assert.equal(bodies.at(-1).reply_mode === 'fast', selected === 'fast');
       assert.equal(await modeLabel(), label('討議', 'Debate'));
       assert.equal(await input.inputValue(), '次の質問の下書き');
     }
     assert.equal(await last.locator('.chat-versions').textContent(), '‹4 / 4›');
-    // 人格の意見は冒頭の文だけにせず全文を出す（後ろの条件を落とさない）。分かれ目は decision_point の値をそのまま出す
-    assert.equal(await last.locator('.chat-comparison > div p').first().textContent(), lead + '細かい手順は後で決めます。');
-    assert.equal(await last.locator('.chat-decision-point').textContent(), point);
+    // 以前のサーバーから分かれ目が届いても、各人格の意見を全文のまま表示する。
+    assert.ok((await last.locator('.persona-card').first().innerText()).includes(lead + '細かい手順は後で決めます。'));
+    assert.equal(await last.locator('.chat-decision-point, .chat-comparison').count(), 0);
     assert.equal(await last.locator('.agent-reply-body').textContent(), '私は外注を選びます。');
     await input.fill('');
 

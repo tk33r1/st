@@ -102,26 +102,18 @@ try {
             const turn=page.locator('.agent-turn').last(), cards=turn.locator(':scope > .agent-personas');
             assert.equal(await cards.count(),1);
             assert.equal(await cards.locator('.persona-card').count(),3);
-            assert.equal(await cards.isVisible(), false);
-            await turn.locator('.debate-toggle').evaluate(b => b.click());
-            assert.equal(await cards.locator('.chat-comparison > div').count(), 3);
-            await cards.locator('[data-debate-tab="rounds"]').evaluate(b => b.click());
+            assert.equal(await cards.isVisible(), true);
+            assert.equal(await cards.locator('.chat-comparison, [data-debate-tab]').count(), 0);
             for(const card of await cards.locator('.persona-card').all()) {
               assert.equal(await card.isVisible(),true);
               assert.match(await card.innerText(),/固定意見1/);assert.match(await card.innerText(),/固定意見2/);
             }
-            // 反対→賛成の人格だけに開閉式の理由を出す。同じ票と票の持越しは変化に数えない。
-            await cards.locator('[data-debate-tab="compare"]').evaluate(b => b.click());
-            const changes = cards.locator('.chat-vote-changes');
-            assert.equal(await changes.count(), 1);
-            assert.equal(await changes.evaluate(el => el.parentElement.querySelector('strong').textContent), 'MELCHIOR-1');
-            assert.equal(await changes.locator('dl').isVisible(), false);
-            await changes.locator('summary').evaluate(el => el.click());
-            assert.equal(await changes.locator('dl').isVisible(), true);
-            const terms = await changes.locator('dt').allTextContents();
-            assert.match(terms[0], /^(第1回 · 反対|Round 1 · No)$/);
-            assert.match(terms[1], /^(第2回 · 賛成|Round 2 · Yes)$/);
-            assert.deepEqual(await changes.locator('dd').allTextContents(), ['固定意見1', '固定意見2']);
+            const first = cards.locator('.persona-card[data-codename="MELCHIOR-1"]');
+            for (const round of [1, 2]) {
+              const row = first.locator('.persona-round[data-round="' + round + '"]');
+              assert.equal(await row.count(), 1);
+              assert.ok((await row.innerText()).includes('固定意見' + round));
+            }
             assert.deepEqual(await turn.evaluate(el=>[...el.children].map(child=>child.className)),['magi-panel','magi-motion','debate-toggle','agent-personas','agent-reply']);
           }
           await checkVotingRecord();

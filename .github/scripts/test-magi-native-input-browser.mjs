@@ -109,6 +109,14 @@ try {
    assert.ok(await meter.isVisible());
    await page.evaluate(() => voiceEvents.voiceSignal({ phase: 'ready' }));
    assert.match(await meter.innerText(), /聞き取り中/);
+   const stop = page.locator('#agent-voice-stop'), cancel = page.locator('#agent-voice-cancel');
+   async function checkVoiceLayout() {
+     const [box, left, wave, right] = await Promise.all([page.locator('#agent-composer'), cancel, page.locator('#agent-voice-wave'), stop].map(el => el.boundingBox()));
+     assert.ok(box.x < left.x && left.x + left.width < wave.x && wave.x + wave.width < right.x && right.x + right.width < box.x + box.width);
+     assert.ok(wave.y >= box.y && wave.y + wave.height <= box.y + box.height);
+     assert.equal(await page.locator('#agent-input:visible, #agent-send:visible, #agent-voice:visible, #agent-mode:visible, #agent-attach:visible').count(), 0);
+   }
+   await checkVoiceLayout();
    const amplitude = () => page.locator('#agent-voice-wave i').evaluateAll(bars => Math.max(...bars.map(b => parseFloat(b.style.height))));
    await page.evaluate(() => voiceEvents.voiceSignal({ phase: 'level', rms: -2 }));
    const quiet = await amplitude();
@@ -124,7 +132,7 @@ try {
    assert.match(await page.locator('#agent-input').inputValue(), /入力済み\n確定した声/);
    assert.equal(posts.length, 3);
    assert.equal(await meter.isVisible(), false);
-   // 音声入力の途中の送信は止めるだけ。確定した文を入力欄へ入れ、送らない。
+   // 右の停止ボタンで認識を終える。確定した文を入力欄へ入れ、送らない。
    await page.locator('#agent-voice').click(); await page.waitForFunction(() => voiceCalls.length === 2);
    // 正の大きな値を返すサービスでも、開始直後からすべて最大にはならない。
    await page.evaluate(() => voiceEvents.voiceSignal({ phase: 'level', rms: 15 }));
@@ -135,10 +143,11 @@ try {
    await page.waitForFunction(low => [...document.querySelectorAll('#agent-voice-wave i')].some(b => parseFloat(b.style.height) > low + 5), low);
    await page.setViewportSize({ width: 320, height: 280 });
    await page.evaluate(() => voiceEvents.partialResults({ matches: ['音声の途中'.repeat(90)] }));
+   await checkVoiceLayout();
    assert.ok((await meter.boundingBox()).y >= (await page.locator('#bar').boundingBox()).height);
    await page.setViewportSize({ width: 390, height: 844 });
    await page.evaluate(() => voiceEvents.partialResults({ matches: ['送信前の途中'] }));
-   await page.locator('#agent-send').click();
+   await stop.click();
    await page.evaluate(() => voiceEvents.partialResults({ matches: ['送信前の確定'], final: true }));
    assert.match(await page.locator('#agent-input').inputValue(), /確定した声\n送信前の確定$/);
    assert.equal(await page.locator('#agent-voice').getAttribute('aria-pressed'), 'false');
@@ -148,13 +157,22 @@ try {
    assert.equal(await amplitude(), quiet);
    await page.evaluate(() => voiceEvents.voiceSignal({ phase: 'level', rms: -18 }));
    assert.ok(await amplitude() > quiet);
-   await page.locator('#agent-voice').click();
+   await stop.click();
    assert.match(await meter.innerText(), /認識中/);
    await page.evaluate(() => voiceEvents.voiceSignal({ phase: 'level', rms: 10 }));
    assert.equal(await amplitude(), quiet);
    await page.evaluate(() => voiceEvents.partialResults({ matches: ['停止後の確定'], final: true }));
    assert.equal(await meter.isVisible(), false);
    assert.match(await page.locator('#agent-input').inputValue(), /停止後の確定$/);
+   const beforeCancel = await page.locator('#agent-input').inputValue();
+   await page.locator('#agent-voice').click(); await page.waitForFunction(() => voiceCalls.length === 4);
+   await page.evaluate(() => voiceEvents.recognitionError({ code: 7 }));
+   await page.waitForFunction(() => voiceCalls.length === 5);
+   await page.evaluate(() => voiceEvents.partialResults({ matches: ['取り消す声'] }));
+   await cancel.click();
+   await page.evaluate(() => voiceEvents.partialResults({ matches: ['遅れた結果'], final: true }));
+   assert.equal(await meter.isVisible(), false);
+   assert.equal(await page.locator('#agent-input').inputValue(), beforeCancel);
    assert.equal(posts.length, 3);
    await page.evaluate(() => { shareQueue.push({ text: '<script>表示文字列</script>'.repeat(80), images: [] }); shareSignal(); });
    await page.waitForFunction(() => !!agentShared && !sharedLoading);

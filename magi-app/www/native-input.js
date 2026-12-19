@@ -49,6 +49,7 @@
   function create(options) {
     var cap = options.cap, bridge = cap.Plugins.MagiShare, speech = cap.Plugins.SpeechRecognition;
     var draining = false, drainAgain = false, interimText = '', finishTimer = null, voiceGeneration = 0, recognitionId = 0, recording = false, starting = false, retried = false, language = '', voiceTimer = null;
+    var retryTimer = null, waitUntil = 0, restarts = 0;
     var permissionNotice = 'Microphone permission is required. You can enable it in Android Settings. / マイクの許可が必要です（設定から許可できます）。';
     var articleNotice = 'Could not read the article (only the URL will be sent). / 本文を読めませんでした（URLだけ送ります）。';
     var unavailableNotice = 'Voice input is not available here (no speech recognition service). / この端末では音声入力を使えません（音声認識のサービスがありません）。';
@@ -101,6 +102,7 @@
       } finally { draining = false; }
     }
     function endVoice() {
+      clearTimeout(retryTimer); retryTimer = null;
       recording = false; starting = false; clearTimeout(voiceTimer); voiceTimer = null; clearTimeout(finishTimer); finishTimer = null; interimText = '';
       options.voiceState(false); options.interim('');
     }
@@ -114,11 +116,11 @@
       voiceGeneration++;
       var wasRecording = recording;
       endVoice();
-      if (speech && wasRecording) await speech.stop().catch(function () {});
+      if (speech && wasRecording) await speech.stop({ cancel: true }).catch(function () {});
     }
     // 送信・画面の切替・時間切れでは、認識を止めて確定結果を入力欄へ入れる（送らない）。結果を捨てるのはstopVoice。
     async function finishVoice() {
-      if (!recording) { if (starting) await stopVoice(); return; }
+      if (!recording || retryTimer) { if (starting || retryTimer) await stopVoice(); return; }
       if (finishTimer) return;
       clearTimeout(voiceTimer); voiceTimer = null;
       options.voiceSignal('end');
@@ -127,10 +129,30 @@
       try { await speech.stop(); } catch (_) { if (token === voiceGeneration && recording) settle(); }
     }
     async function listen() {
+      var token = voiceGeneration, sessionId = String(++recognitionId);
+      try {
+        await speech.start({ language: language, maxResults: 1, partialResults: true, popup: false, sessionId: sessionId });
+      } catch (_) {
+        if (token !== voiceGeneration || sessionId !== String(recognitionId) || !recording) return;
+        if (!finishTimer) options.notice('Could not start voice input. / 音声入力を開始できませんでした。');
+        settle();
+      }
+    }
+    // 発話前に端末が無音(6)・候補なし(7)で終了する場合だけ、開始から8秒間は聞き直す。
+    // 起動競合(8)は1回まで。認識回を切り離し、停止・中止・画面切替や60秒上限をまたがせない。
+    function resumeIfQuiet(code) {
+      if (finishTimer || retryTimer || interimText || Date.now() >= waitUntil || restarts >= 5
+          || !(code === 6 || code === 7 || (code === 8 && restarts === 0))) return false;
+      restarts++;
+      recognitionId++;
+      options.voiceSignal('starting');
       var token = voiceGeneration;
-      if (retried) options.voiceSignal('starting');
-      await speech.start({ language: language, maxResults: 1, partialResults: true, popup: false, sessionId: String(++recognitionId) });
-      if (token === voiceGeneration && recording && !finishTimer) voiceTimer = setTimeout(function () { finishVoice(); options.notice('Voice input timed out. / 音声入力を終了しました。'); }, 60000);
+      retryTimer = setTimeout(function () {
+        if (token !== voiceGeneration || !recording || finishTimer) return;
+        retryTimer = null;
+        listen();
+      }, code === 8 ? 500 : 250);
+      return true;
     }
     function useEnglish() {
       language = 'en-US'; retried = true;
@@ -152,7 +174,7 @@
         if (token !== voiceGeneration) return;
         if (permission.speechRecognition !== 'granted') { options.notice(permissionNotice); return; }
         // 言語一覧を待つ間（最長1.5秒）も準備中と表示し、もう一度押せば取り消せるようにする。
-        options.voiceState(true); options.voiceSignal('starting');
+        options.voiceState(true);
         language = navigator.language || 'en-US'; retried = false;
         var languagesTimer;
         try {
@@ -165,7 +187,12 @@
         } catch (_) { /* Android 13以降は認識時の言語エラーで判定する */ }
         finally { clearTimeout(languagesTimer); }
         if (token !== voiceGeneration) return;
-        recording = true; await listen();
+        recording = true; restarts = 0; waitUntil = Date.now() + 8000;
+        voiceTimer = setTimeout(function () {
+          if (token !== voiceGeneration || !recording) return;
+          finishVoice(); options.notice('Voice input timed out. / 音声入力を終了しました。');
+        }, 60000);
+        await listen();
       } catch (_) { if (token === voiceGeneration) { options.notice('Could not start voice input. / 音声入力を開始できませんでした。'); endVoice(); } }
       finally { if (token === voiceGeneration) starting = false; }
     }
@@ -182,20 +209,22 @@
           });
           await speech.addListener('partialResults', function (event) {
             if (!recording || event.sessionId !== String(recognitionId)) return;
-            var text = event.matches && event.matches[0] || '';
-            if (event.final) settle(text);
-            else { interimText = text; options.interim(text); }
+            var text = (event.matches && event.matches[0] || '').trim();
+            if (event.final) {
+              if (!text && resumeIfQuiet(7)) return;
+              settle(text);
+            } else if (text) { interimText = text; options.interim(text); }
           });
           await speech.addListener('recognitionError', async function (event) {
             if (!recording || event.sessionId !== String(recognitionId)) return;
             if ((event.code === 12 || event.code === 13) && !retried && !finishTimer && !/^en\b/i.test(language)) {
-              clearTimeout(voiceTimer); useEnglish();
-              var token = voiceGeneration;
-              try { await listen(); } catch (_) { if (token === voiceGeneration) endVoice(); } return;
+              useEnglish(); options.voiceSignal('starting');
+              await listen(); return;
             }
-            var heard = !!interimText;
+            if (resumeIfQuiet(event.code)) return;
+            var quietStop = !!finishTimer || !!interimText;
             settle();
-            if (!heard) options.notice(event.code === 9 ? permissionNotice : 'Voice input ended without a result. / 音声を認識できませんでした。');
+            if (!quietStop) options.notice(event.code === 9 ? permissionNotice : 'Voice input ended without a result. / 音声を認識できませんでした。');
           });
         }
       }

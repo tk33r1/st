@@ -8801,7 +8801,7 @@ test('7.4.2-7.5レビュー修正: 事実回答・Web検索の話者維持、手
   }
 });
 
-test('比較は人格の意見の全文と、統合が印で送った判断の分かれ目だけを使う。履歴は固定・端末の日付でまとめる', async () => {
+test('旧画面の判断の分かれ目を維持し、新画面では要求しない。履歴は固定・端末の日付でまとめる', async () => {
   const w = worker();
   // 本文の書き出しに頼る旧規則は統合の system に残さない。人格に「最初の一文」を強いる指示も足さない
   for (const motion of [null, '実施する']) assert.doesNotMatch(w.ctx.discussionSynthesisMessages({ cards: {}, history: [], content: '相談', rich: true, motion })[0].content, /判断の分かれ目は|SPLIT/);
@@ -8875,31 +8875,17 @@ test('比較は人格の意見の全文と、統合が印で送った判断の�
   for (const [src, homePage] of [[home, true], [mobile, false]]) {
     const { ctx } = client(src, homePage);
     ctx.AGENT_PERSONAS = [{ codename: 'A' }, { codename: 'B' }];
-    const point = '人員を増やせるならA、増やせないならB';
-    const magi = { votes: { A: { vote: 'approve' }, B: { vote: 'approve' } } };
-    // 本文の書き出しは拾わない。印で届いた値だけを出す
-    assert.equal(ctx.agentDecisionPoint({ content: '判断の分かれ目は速さです。' }), '');
-    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point }), point);
-    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point, magi }), '');
-    magi.votes.B.vote = 'reject';
-    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point, magi }), point);
-    // 採決に向かないとして通常の討議になった回も出す
-    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point, magi: { motion: '', votable: false, reason: 'not_votable' } }), point);
-    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: 7 }), '');
     const today = new Date(2026, 0, 1, 0, 1);
     const group = (days, pinned = false) => ctx.agentChatGroup({ timestamp: +new Date(2026, 0, 1 - days, 23, 59), pinned }, today);
     assert.deepEqual([group(9, true), group(0), group(1), group(2), group(7), group(8)],
       ['Pinned', 'Today', 'Yesterday', '2–7 days ago', '2–7 days ago', 'Older']);
-    // 受け取り・保存・送信：保存はするが、次の質問の API へは送らない
-    assert.match(src, /decision_point: (?:\(d\) =>|function \(d\)) \{ if \(!dropped\(\) && d && typeof d\.text === 'string'\) decisionPoint = d\.text\.trim\(\); \}/);
-    assert.match(src, /if \(r\.decisionPoint && item\.debate\) item\.decision_point = r\.decisionPoint;/);
-    assert.match(src, /prompt_reaction_open: true, decision_point: true,/);
+    assert.doesNotMatch(src, /decision_point: true|agentComparison|agentDecisionPoint|setupDebateViewBar/);
     assert.ok(!/const keys = \[[^\]]*decision_point/.test(src));
     assert.ok(!src.includes('agentOpinionLead'));
   }
 });
 
-test('7.4.2-7.5第2レビュー修正: 個別対話のプライバシー・プロンプト・上限・D1保存、履歴洗浄・再生成・分岐・採決比較', async () => {
+test('7.4.2-7.5第2レビュー修正: 個別対話のプライバシー・プロンプト・上限・D1保存、履歴洗浄・再生成・分岐', async () => {
   // 1) Privacy & FAQ: 個別対話の送信先が PRIVACY とトップページ FAQ に載り、旧設定画面の案内が残らない
   {
     const w = worker();
@@ -8961,7 +8947,7 @@ test('7.4.2-7.5第2レビュー修正: 個別対話のプライバシー・プ�
     }
   }
 
-  // 3) クライアント両画面: alternatives 洗浄・重複/件数上限・画像再生成判定・trimAgentChats・setAgentReplyMode ロールバック・採決比較・再討議文言
+  // 3) クライアント両画面: alternatives 洗浄・重複/件数上限・画像再生成判定・trimAgentChats・setAgentReplyMode ロールバック・再討議文言
   for (const [src, isHome] of [[home, true], [mobile, false]]) {
     const c = client(src, isHome);
     // index.html にも cleanHistory を載せて両画面で同じ洗浄を検証
@@ -9015,40 +9001,6 @@ test('7.4.2-7.5第2レビュー修正: 個別対話のプライバシー・プ�
     assert.equal(store.get('magi_mode_enabled'), '0');
     assert.equal(store.get('magi_reply_mode'), 'debate');
     assert.equal(c.ctx.agentReplyMode(), 'debate');
-
-    // 採決比較: unreadable でも本文があれば「意見なし」にせず、2回翻意(1→2→3)でも第2回を重複表示しない
-    const makeEl = tag => {
-      const node = { tagName: tag.toUpperCase(), className: '', children: [], textContent: '',
-        append(...items) { items.forEach(x => this.children.push(x)); },
-        appendChild(x) { this.children.push(x); return x; },
-        prepend(x) { this.children.unshift(x); } };
-      return node;
-    };
-    c.ctx.document.createElement = makeEl;
-    c.ctx.AGENT_PERSONAS = [{ codename: 'MELCHIOR-1' }, { codename: 'BALTHASAR-2' }, { codename: 'CASPER-3' }];
-    c.ctx.tr = (_en, ja) => ja;
-    const cards = makeEl('div');
-    c.ctx.agentComparison(cards, {
-      debate: {
-        'MELCHIOR-1': { round1: '賛成理由1', round1Vote: 'approve', round2: '反対理由2', round2Vote: 'reject', followups: [{ round: 3, text: '再賛成3', vote: 'approve' }] },
-        'BALTHASAR-2': { round1: '札なしだが本文あり', round1Vote: null },
-        'CASPER-3': { round1: '[NO RESPONSE]', round1Vote: null },
-      },
-      magi: {
-        votes: {
-          'MELCHIOR-1': { vote: 'approve', round: 3, state: 'voted' },
-          'BALTHASAR-2': { vote: null, round: null, state: 'unreadable' },
-          'CASPER-3': { vote: null, round: null, state: 'absent' },
-        },
-      },
-    });
-    const review = cards.children[0];
-    const mRow = review.children[0], bRow = review.children[1], cRow = review.children[2];
-    const dlList = mRow.children.find(x => x.className === 'chat-vote-changes').children.filter(x => x.tagName === 'DL');
-    assert.equal(dlList.length, 1, 'single dl without duplicate middle round');
-    assert.deepEqual(dlList[0].children.filter(x => x.tagName === 'DT').map(x => x.textContent), ['第1回 · 賛成', '第2回 · 反対', '第3回 · 賛成']);
-    assert.equal(bRow.children.find(x => x.tagName === 'P').textContent, '札なしだが本文あり');
-    assert.equal(cRow.children.find(x => x.tagName === 'P').textContent, '意見なし');
 
     // 個別対話の classification 受信時点で reply-bar の data-target も speaker に切り替わる（完了前のリアクション消失防止）
     assert.match(src, /speaker = directPersona; replyEl\.querySelector\('\.agent-who'\)\.firstChild\.nodeValue = '⬡ ' \+ speaker;\s*\n\s*var rb = replyEl\.querySelector\('\.reply-bar'\); if \(rb\) rb\.dataset\.target = speaker;/);

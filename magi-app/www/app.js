@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.6.6';
+var APP_VERSION = '7.6.7';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -2873,9 +2873,9 @@ function showAgentSettings() {
     setLanguage(agentMenuJa() ? 'en' : 'ja');
     document.getElementById('btn-more-agent').focus();
   });
-  bindAgentFlagSetting(panel, 'debate-open', 'magi_debate_open', false);
+  bindAgentFlagSetting(panel, 'debate-open', 'magi_debate_open', true);
   panel.querySelector('#debate-open-toggle').addEventListener('click', function () {
-    agentLog.querySelectorAll('.debate-toggle').forEach(function (btn) { setDebateOpen(btn, agentFlag('magi_debate_open', false)); });
+    agentLog.querySelectorAll('.debate-toggle').forEach(function (btn) { setDebateOpen(btn, agentFlag('magi_debate_open', true)); });
   });
   initAgentManagement(panel).catch(function () { announceAgent(tr('Could not open app settings.', 'アプリの設定を開けませんでした。')); });
   var form = panel.querySelector('form'), enabled = panel.querySelector('#personal-enabled'), name = panel.querySelector('#personal-name'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
@@ -4702,40 +4702,14 @@ function setDebateOpen(button, open) {
   button.setAttribute('aria-expanded', String(open));
   button.nextElementSibling.hidden = !open;
 }
-function setupDebateViewBar(cards) {
-  if (!cards || cards.querySelector(':scope > .debate-view-bar')) return;
-  var bar = document.createElement('div');
-  bar.className = 'debate-view-bar';
-  bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
-  [
-    ['compare', tr('Summary', '比較')],
-    ['rounds', tr('All rounds', '全ラウンド')]
-  ].forEach(function (opt) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.debateTab = opt[0];
-    b.setAttribute('aria-pressed', String(opt[0] === 'compare'));
-    b.textContent = opt[1];
-    b.addEventListener('click', function () {
-      cards.dataset.debateView = opt[0];
-      bar.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn === b)); });
-    });
-    bar.appendChild(b);
-  });
-  cards.dataset.debateView = 'compare';
-  cards.prepend(bar);
-}
 function setupDebateToggle(turn, item) {
   var cards = turn.querySelector(':scope > .agent-personas');
   if (!cards || !item.debate || turn.querySelector('.debate-toggle')) return;
-  agentComparison(cards, item);
-  setupDebateViewBar(cards);
   var button = document.createElement('button');
   button.type = 'button'; button.className = 'debate-toggle';
-  button.textContent = item.magi?.votes ? tr('Compare votes and reasons', '票の推移と理由を比較') : tr('Compare three perspectives', '3人格の意見を比較');
+  button.textContent = item.magi?.votes ? tr('Votes and reasons', '各回の票と理由') : tr('Three perspectives', '3人格の意見');
   cards.before(button);
-  setDebateOpen(button, agentFlag('magi_debate_open', false) || cards.contains(document.activeElement));
+  setDebateOpen(button, agentFlag('magi_debate_open', true) || cards.contains(document.activeElement));
   button.addEventListener('click', function () { setDebateOpen(button, cards.hidden); });
 }
 
@@ -5144,101 +5118,6 @@ function setupAnswerVersions(turn, item) {
   turn.querySelector('.agent-reply').appendChild(nav);
 }
 
-// 判断の分かれ目は、統合人格が答えと一緒に書いた印（Worker が decision_point イベントで送る）だけを出す。
-// 本文の言い回しから拾わない（太字・別の言い方・ほかの言語で漏れる）。討議の内部判定や単なる票差からも推測しない。
-// 採決は票が割れたときだけ出す。採決に向かないとして通常の討議になった回（votable: false）は通常の討議と同じに扱う
-function agentDecisionPoint(item) {
-  var point = typeof item.decision_point === 'string' ? item.decision_point.trim() : '';
-  if (!point) return '';
-  if (item.magi && item.magi.votable !== false) {
-    var votes = AGENT_PERSONAS.map(function (p) { return item.magi.votes?.[p.codename]?.vote; });
-    if (!votes.includes('approve') || !votes.includes('reject')) return '';
-  }
-  return Array.from(point).slice(0, 300).join('');
-}
-// 票の推移は受信した票だけから作る。意見の抜粋と集計上の最終票を分けて表示する。
-function agentComparison(cards, item) {
-  var review = document.createElement('div');
-  review.className = 'chat-comparison';
-  function voteLabel(vote) {
-    return vote === 'approve' ? tr('Yes', '賛成') : vote === 'reject' ? tr('No', '反対') : tr('No vote', '票なし');
-  }
-  AGENT_PERSONAS.forEach(function (p, idx) {
-    var d = item.debate[p.codename] || {}, rounds = [];
-    [1, 2].forEach(function (n) {
-      if (typeof d['round' + n] === 'string') rounds.push({ round: n, text: d['round' + n], vote: d['round' + n + 'Vote'] });
-    });
-    rounds = rounds.concat(d.followups || []);
-    var final = item.magi?.votes?.[p.codename];
-    var latest = (final && final.round != null ? rounds.find(function (r) { return r.round === final.round; }) : null)
-      || rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
-    var row = document.createElement('div'), title = document.createElement('strong');
-    row.className = 'chat-comparison-row';
-    if (row.dataset) {
-      row.dataset.codename = p.codename;
-      row.dataset.index = '0' + (idx + 1);
-    }
-    title.textContent = p.codename;
-    row.appendChild(title);
-    if (p.name) {
-      var role = document.createElement('small');
-      role.className = 'chat-comparison-role';
-      role.textContent = p.name;
-      row.appendChild(role);
-    }
-    if (final) {
-      var votes = document.createElement('span');
-      votes.className = 'chat-comparison-vote';
-      votes.textContent = rounds.map(function (r) { return voteLabel(r.vote); }).join(' → ');
-      if (final.state === 'carried') votes.textContent += tr(' · carried ', ' ・持越し ') + voteLabel(final.vote);
-      if (!rounds.length) votes.textContent = voteLabel(final.vote);
-      row.appendChild(votes);
-    }
-    var phrase = latest && latest.text && latest.text !== '[NO RESPONSE]' && latest.text !== '…' ? latest.text : '';
-    var excerpt = document.createElement('p');
-    // 意見は2〜3文（採決の理由は120字）で書かせているので、抜粋せずに全文を出す（冒頭の文だけだと「ただし〜なら」の条件が落ちる）
-    excerpt.textContent = phrase.trim() || tr('No comment', '意見なし');
-    row.appendChild(excerpt);
-    if (final) {
-      // 欠席・無効票・前の票の持越しは賛否の変更に数えない。
-      var cast = rounds.filter(function (r) { return r.vote === 'approve' || r.vote === 'reject'; })
-        .sort(function (a, b) { return a.round - b.round; });
-      var changedRounds = [];
-      for (var i = 1; i < cast.length; i++) {
-        if (cast[i - 1].vote !== cast[i].vote) {
-          if (changedRounds.indexOf(cast[i - 1]) < 0) changedRounds.push(cast[i - 1]);
-          if (changedRounds.indexOf(cast[i]) < 0) changedRounds.push(cast[i]);
-        }
-      }
-      if (changedRounds.length) {
-        var details = document.createElement('details'), summary = document.createElement('summary');
-        details.className = 'chat-vote-changes';
-        summary.textContent = tr('Reasons before and after the vote changed', '票を変えた前後の理由');
-        details.appendChild(summary);
-        var reasons = document.createElement('dl');
-        changedRounds.forEach(function (r) {
-          var term = document.createElement('dt'), reason = document.createElement('dd');
-          term.textContent = tr('Round ' + r.round, '第' + r.round + '回') + ' · ' + voteLabel(r.vote);
-          var text = r.text.trim();
-          reason.textContent = text && text !== '…' && text !== '[NO RESPONSE]' ? text : tr('No reason recorded', '理由の記録なし');
-          reasons.append(term, reason);
-        });
-        details.appendChild(reasons);
-        row.appendChild(details);
-      }
-    }
-    review.appendChild(row);
-  });
-  var point = agentDecisionPoint(item);
-  if (point) {
-    var note = document.createElement('p');
-    note.className = 'chat-decision-point';
-    if (note.dataset) note.dataset.label = tr('Deciding factor', '判断の分かれ目');
-    note.textContent = point;
-    review.appendChild(note);
-  }
-  cards.prepend(review);
-}
 function agentBranchItem(el) {
   var turn = el.closest('.agent-turn');
   if (!turn || !turn.isConnected || agentTemporary() || agentBusy) return;
@@ -5572,10 +5451,6 @@ var AGENT_STOP_ICON = '<svg aria-hidden="true" width="16" height="16" viewBox="0
 function labelSendButton() {
   agentSendBtn.title = agentSendBtn.ariaLabel = agentSendBtn.dataset.stop ? (agentSendBtn.dataset.rethink ? tr('Send and rethink', '送信して考え直す') : tr('Stop', '停止')) : tr('Send', '送信');
 }
-function labelVoiceButton() {
-  var voice = document.getElementById('agent-voice');
-  voice.title = voice.ariaLabel = voice.getAttribute('aria-pressed') === 'true' ? tr('Stop voice input', '音声入力を止める') : tr('Voice input', '音声入力');
-}
 function setAgentStopMode(on) {
   if (agentPrivacyState) queueMicrotask(syncAgentPrivacyUI);
   agentSendBtn.innerHTML = on ? AGENT_STOP_ICON : AGENT_SEND_ICON;
@@ -5628,7 +5503,6 @@ function agentReplyItem(r) {
   }
   item.mid = r.mid; item.at = Date.now(); item.reactions = r.reactions;
   if (r.promptReaction) item.prompt_reaction = r.promptReaction;
-  if (r.decisionPoint && item.debate) item.decision_point = r.decisionPoint;
   return item;
 }
 
@@ -5723,7 +5597,7 @@ async function agentSend(recovered, retry) {
   // 回答を待つ間も入力欄は開けておく（打った文で考え直せる。agentRethink）
   agentBusy = true;
   setAgentStopMode(true);
-  var reply = '', errored = false, timedOut = false, suggestion = '', completed = false, sitePages = null, classified = false, promptReaction = null, decisionPoint = '';
+  var reply = '', errored = false, timedOut = false, suggestion = '', completed = false, sitePages = null, classified = false, promptReaction = null;
       var magiMeta = null, magiView = null, integratedEnd = false, magiRetained = false;
       var closedReply = false, factReply = false, replySources = null, clarifyReply = null, speechMeta = {};
       var sendId = ++agentSendSequence;
@@ -5768,7 +5642,7 @@ async function agentSend(recovered, retry) {
     var outbound = prepareAgentMessages(history, sendContent);
     var deviceLocation = !recovered ? await locationForMessage(ctrl.signal, turn) : null;
     if (dropped() || ctrl.signal.aborted) throw new DOMException('stopped', 'AbortError');
-    var requestBody = JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: 'app', adaptive_debate: true, rich_reply: true, code_blocks: true, prompt_reaction: true, prompt_reaction_open: true, decision_point: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), locationServiceEnabled() && deviceLocation ? { device_location: deviceLocation } : {}, classificationFields(history, agentReplyLanguage, isJa() ? 'ja' : 'en', 'chat', requestMagiPanel), nativeAndroid && agentShared ? { shared: agentShared } : {}, requestPrivacy || {}));
+    var requestBody = JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: 'app', adaptive_debate: true, rich_reply: true, code_blocks: true, prompt_reaction: true, prompt_reaction_open: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), locationServiceEnabled() && deviceLocation ? { device_location: deviceLocation } : {}, classificationFields(history, agentReplyLanguage, isJa() ? 'ja' : 'en', 'chat', requestMagiPanel), nativeAndroid && agentShared ? { shared: agentShared } : {}, requestPrivacy || {}));
     if (nativeRunId && nativeConversation && !recovered) { syncCurrentToSaved(); await nativeHistory.flush(); }
     if (dropped() || ctrl.signal.aborted) throw new DOMException('stopped', 'AbortError');
     var res = nativeRunId && nativeConversation ? await nativeConversation.open(requestBody, { id: nativeRunId, sessionId: conversationId, mid: mid, title: agentTitle || text.slice(0, 80), ctrl: ctrl, resume: !!recovered }) : await openAgentChat(AGENT_API, requestBody, ctrl.signal); // Android はネイティブ受信の SSE のまま、ブラウザは WebSocket（読み上げ設計§6.3）
@@ -5858,7 +5732,6 @@ async function agentSend(recovered, retry) {
           promptReaction = em; agentReactionBadge(u, 'prompt-reaction', em, true, tr('Reaction from Shinya Takeda', 'Shinya Takeda のリアクション'));
         },
         // 判断の分かれ目（統合人格が答えの最後の印に書いたもの。比較の欄に出す）
-        decision_point: function (d) { if (!dropped() && d && typeof d.text === 'string') decisionPoint = d.text.trim(); },
         pages: function (d) { if (!dropped()) sitePages = d; },
         sources: function (d) { if (!dropped()) replySources = d; },
         // 読み上げの署名（読み上げ設計§5.2）。Worker が書いた回答の本文に対するもので、履歴に保存する
@@ -5925,7 +5798,7 @@ async function agentSend(recovered, retry) {
     agentHistory.push(agentReplyItem({
       reply: reply, thinkingSeconds: thinking.finish(), closed: closedReply, fact: factReply, fast: fastReply, speaker: speaker, sources: replySources, debate: debateData,
       magi: magiMeta, clarify: clarifyReply, nativeRunId: nativeRunId, speech: speechMeta, completed: completed, mid: mid,
-      reactions: pendingReactions[mid] || {}, promptReaction: promptReaction, decisionPoint: decisionPoint,
+      reactions: pendingReactions[mid] || {}, promptReaction: promptReaction,
     }));
     if (previousPair.length) {
       keepAgentAnswer(previousPair, agentHistory.at(-2), agentHistory.at(-1));
@@ -7264,16 +7137,10 @@ function applyStaticLanguage() {
     });
   });
   agentClarifyPlaceholder(['補足があれば入力', 'Add details if needed'].indexOf(agentInput.placeholder) >= 0);
-  labelSendButton(); labelVoiceButton();
+  labelSendButton();
   renderAgentSuggest(); renderUsage();
   renderAgentReplyMode();
   agentLog.querySelectorAll('.md-code-copy').forEach(function (b) { clearTimeout(b._copyTimer); b.textContent = ja ? 'コピー' : 'Copy'; });
-  agentLog.querySelectorAll('.chat-decision-point').forEach(function (p) { p.dataset.label = tr('Deciding factor', '判断の分かれ目'); });
-  agentLog.querySelectorAll('.debate-view-bar').forEach(function (bar) {
-    bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
-    var labels = { compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
-    bar.querySelectorAll('button[data-debate-tab]').forEach(function (b) { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
-  });
   var mentionList = document.getElementById('agent-mention');
   if (mentionList) mentionList.setAttribute('aria-label', tr('Personas', '人格'));
   var banner = document.getElementById('app-update');
@@ -7446,7 +7313,7 @@ function labelAppUpdate(banner) {
 function createVoiceMeter() {
   var meter = document.getElementById('agent-voice-meter'), label = document.getElementById('agent-voice-state');
   var wave = document.getElementById('agent-voice-wave'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  var samples = new Array(13).fill(0), peak = 0, timer = null, phase = '';
+  var samples = new Array(21).fill(0), peak = 0, timer = null, phase = '';
   var floor = null, span = 6;
   // 認識器によって音量の基準と幅が違う。静かなときの値を基準に、直近の声の強さで感度を調整する。
   function relativeLevel(rms) {
@@ -7464,7 +7331,7 @@ function createVoiceMeter() {
     for (var i = 0; i < wave.children.length; i++) {
       var distance = Math.abs(i - samples.length + 1);
       var level = reduced.matches ? samples[0] : samples[distance];
-      wave.children[i].style.height = (3 + Math.round(25 * level * (1 - distance / 18))) + 'px';
+      wave.children[i].style.height = (3 + Math.round(25 * level * (1 - distance / 28))) + 'px';
     }
     if (Math.max.apply(null, samples) < 0.01) { clearInterval(timer); timer = null; }
   }
@@ -7481,6 +7348,9 @@ function createVoiceMeter() {
     }
     phase = next;
     meter.hidden = !phase;
+    wave.hidden = phase === 'starting' || phase === 'end';
+    label.classList.toggle('sr-only', !wave.hidden);
+    document.getElementById('agent-voice-stop').disabled = phase === 'end';
     label.textContent = !phase ? '' : phase === 'starting' ? tr('Starting…', '準備中…')
       : phase === 'end' ? tr('Processing…', '認識中…')
       : phase === 'speech' ? tr('Hearing you', '音声を検出') : tr('Listening', '聞き取り中');
@@ -7492,7 +7362,8 @@ async function initNativeInputs() {
   if (!cap.Plugins.MagiShare && !cap.Plugins.SpeechRecognition) return;
   if (cap.Plugins.MagiShare && AGENT_PRIVACY_FEATURES.indexOf('share') < 0) AGENT_PRIVACY_FEATURES.push('share');
   var readingShared = tr('Reading shared data…', '共有された内容を読み込み中…');
-  var voiceSignal = createVoiceMeter();
+  var voiceSignal = createVoiceMeter(), composer = document.getElementById('agent-composer');
+  var cancel = document.getElementById('agent-voice-cancel'), stop = document.getElementById('agent-voice-stop');
   nativeInput = window.MagiNativeInput.create({ cap: cap,
     generation: function () { return agentGen; },
     beginShare: function () { agentEndTemporary(); syncCurrentToSaved(); resetAgent(); sharedLoading = true; announceAgent(readingShared); },
@@ -7513,8 +7384,17 @@ async function initNativeInputs() {
     },
     voiceSignal: voiceSignal,
     voiceState: function (on) {
-      if (!on) voiceSignal('');
-      voice.setAttribute('aria-pressed', String(on)); labelVoiceButton();
+      var focused = document.activeElement;
+      composer.classList.toggle('is-recording', on);
+      if (on) {
+        voiceSignal('starting');
+        if (focused === voice || focused === agentInput) cancel.focus({ preventScroll: true });
+      } else {
+        voiceSignal('');
+        if (focused === cancel || focused === stop) voice.focus({ preventScroll: true });
+        fitAgentInput();
+      }
+      voice.setAttribute('aria-pressed', String(on));
     }
   });
   await nativeInput.init();
@@ -7522,6 +7402,8 @@ async function initNativeInputs() {
   // 音声認識のサービスが無い環境（セキュアフォルダなど）ではマイクを出さない。
   if (cap.Plugins.SpeechRecognition && await nativeInput.voiceAvailable()) {
     voice.hidden = false;
+    cancel.addEventListener('click', function () { nativeInput.stopVoice(); });
+    stop.addEventListener('click', function () { nativeInput.finishVoice(); });
     voice.addEventListener('click', function () {
       if (!agentTemporary() && !agentBusy && !agentDead && !agentClosed && !sharedLoading) nativeInput.startVoice();
     });
@@ -7593,7 +7475,7 @@ function loadNativeScripts() {
   // 履歴以外は個別に利用可否を判定する。任意の機能の読み込み失敗で保存済みの会話を開けなくしない。
   return Promise.allSettled([
     'native-history.js?v=20261025_2', 'vendor/Readability.js?v=0.6.0',
-    'native-input.js?v=20261220_1', 'native-widget.js?v=20261022_1',
+    'native-input.js?v=20261220_2', 'native-widget.js?v=20261022_1',
     'native-background.js?v=20261025_4', 'native-location.js?v=20261025_2'
   ].map(function (src) {
     return new Promise(function (resolve, reject) {

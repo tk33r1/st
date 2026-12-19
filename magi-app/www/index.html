@@ -193,19 +193,30 @@
     .shared-document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 12px; line-height: 1.7; }
     #agent-voice { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--composer-button); height: var(--composer-button); padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; }
     #agent-voice:active { background: var(--surface-hover); }
-    #agent-voice[aria-pressed="true"] { background: var(--primary-color); color: var(--surface-color); }
-    #agent-voice[aria-pressed="true"] svg { display: none; }
-    #agent-voice[aria-pressed="true"]::before { content: ''; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+    /* 録音中は同じ入力枠を使い、下書きと通常の操作を隠す。 */
+    #agent-composer.is-recording > :not(#agent-voice-meter) { display: none; }
     #agent-voice-meter:not([hidden]) {
-      display: flex; align-items: center; justify-content: center; gap: 12px;
-      width: fit-content; max-width: calc(100% - 24px); margin: 0 auto 4px; padding: 6px 16px;
-      border-radius: var(--radius-pill); background: var(--surface-color); color: var(--primary-color);
-      border: 1px solid var(--border-subtle); box-shadow: var(--shadow-sm); font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex: 1 1 100%; min-width: 0; color: var(--text-color);
     }
-    #agent-voice-wave { display: flex; align-items: center; gap: 3px; height: 28px; }
+    #agent-voice-meter button {
+      display: grid; place-items: center; flex: 0 0 44px; height: 44px; padding: 0;
+      border: 0; border-radius: 50%; color: inherit; background: transparent; cursor: pointer;
+    }
+    #agent-voice-meter button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    #agent-voice-cancel:active { background: var(--surface-hover); }
+    #agent-voice-stop::before {
+      content: ''; width: 14px; height: 14px; border-radius: 3px; background: var(--surface-color);
+    }
+    #agent-voice-meter #agent-voice-stop { background: var(--text-color); }
+    #agent-voice-stop:disabled { opacity: .45; }
+    .voice-track { flex: 1; min-width: 0; max-width: 380px; display: grid; justify-items: center; }
+    #agent-voice-state { color: var(--secondary-color); font-size: 13px; line-height: 28px; }
+    #agent-voice-wave { display: flex; width: 100%; justify-content: space-between; align-items: center; height: 28px; }
+    #agent-voice-wave[hidden] { display: none; }
     #agent-voice-wave i { width: 3px; height: 3px; border-radius: 2px; background: currentColor; transition: height 85ms linear; }
     @media (prefers-reduced-motion: reduce) { #agent-voice-wave i { transition: none; } }
-    #agent-voice-interim { max-height: min(7rem, 22dvh); overflow-y: auto; overflow-wrap: anywhere; padding: 0 12px; font-size: 12px; color: var(--secondary-color); opacity: .7; }
+    #agent-voice-interim { width: 100%; min-width: 0; max-height: 1.4em; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; color: var(--secondary-color); }
     #agent-voice-interim:empty { display: none; }
     .session-item { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; min-height: 52px; padding: 0.55rem 0.55rem 0.55rem 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); cursor: pointer; transition: background-color var(--duration-fast), border-color var(--duration-fast); }
     .session-item:hover, .session-item:active { background: var(--surface-alt); }
@@ -277,7 +288,6 @@
       #agent-compose-area > #agent-inputline,
       #agent-compose-area > #agent-attach-tray,
       #agent-compose-area > #agent-shared-tray,
-      #agent-compose-area > #agent-voice-interim,
       #agent-compose-area > #agent-degraded { max-width: 50rem; margin-inline: auto; width: 100%; }
     }
     /* 下端の余白もスクロール内容にする。IMEで画面が低くなってもログの高さを押し広げない。 */
@@ -314,13 +324,6 @@
     .prompt-select-text { overflow-y: auto; overscroll-behavior: contain; touch-action: auto; padding: 4px 2px 12px; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
     .agent-toast { position: absolute; z-index: 90; left: 50%; bottom: calc(96px + var(--magi-safe-bottom)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; background: var(--text-color); color: var(--surface-color); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: fadeIn var(--duration-fast) ease both; pointer-events: none; }
     .agent-personas { display: grid; gap: 1rem; margin: 0.45rem 0.05rem 1rem; }
-    .agent-personas[data-debate-view="compare"] > .persona-card { display: none; }
-    .agent-personas[data-debate-view="rounds"] > .chat-comparison { display: none; }
-    .debate-view-bar { display: inline-flex; align-items: center; gap: 2px; justify-self: start; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-alt); border: 1px solid var(--border-subtle); }
-    .debate-view-bar button { min-height: 30px; padding: 0 11px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--secondary-color); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color var(--duration-fast), color var(--duration-fast); }
-    .debate-view-bar button[aria-pressed="true"] { background: var(--surface-color); color: var(--primary-color); font-weight: 600; box-shadow: var(--shadow-sm); }
-    .debate-view-bar button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
-    @media (pointer: coarse) { .debate-view-bar button { min-height: 36px; padding: 0 13px; } }
     /* 雲は単一のSVG輪郭で塗りと枠線を描き、長文でも四辺の丸みを保つ。 */
     .persona-card { position: relative; isolation: isolate; min-width: 0; padding: 1.25rem 1.4rem; }
     .persona-cloud { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; fill: var(--surface-alt); stroke: var(--cloud-stroke); stroke-width: 1; stroke-linejoin: round; }
@@ -626,8 +629,7 @@
     #agent-mode-pill[hidden],
     #agent-composer.is-expanded #agent-mode-pill,
     #agent-attach-tray:not(.hidden) ~ #agent-inputline #agent-mode-pill,
-    #agent-shared-tray:not([hidden]) ~ #agent-inputline #agent-mode-pill,
-    #agent-voice-interim:not(:empty) ~ #agent-inputline #agent-mode-pill { display: none; }
+    #agent-shared-tray:not([hidden]) ~ #agent-inputline #agent-mode-pill { display: none; }
     #agent-composer:not(.is-expanded) #agent-mode-menu { left: 0; right: auto; bottom: calc(100% + 2.35rem); }
     #agent-composer:focus-within::after { background: var(--surface-color); border-color: color-mix(in srgb, var(--primary-color) 50%, var(--border-color)); box-shadow: var(--shadow-md), var(--glass-highlight); }
     #agent-input { flex: 1; font-family: inherit; font-size: 16px; background: transparent; border: 1px solid transparent; padding: 0.6rem 0.35rem; color: var(--text-color); outline: none; }
@@ -706,21 +708,7 @@
     .chat-versions { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); }
     .chat-versions button { border: 0; font-size: 20px; min-width: 36px; }
     .prompt-menu { max-height: 75dvh; overflow-y: auto; }
-    .chat-comparison { display: grid; gap: 8px; padding: 0; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
-    .chat-comparison-row { padding: 0.75rem 0.9rem; border-radius: var(--radius-md); background: var(--surface-alt); border: 1px solid var(--border-subtle); }
-    .chat-comparison-row::before { content: attr(data-index); display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; padding: 0 5px; height: 18px; border-radius: 5px; background: var(--primary-bg); color: var(--primary-color); font-family: var(--font-mono); font-size: 10px; font-weight: 700; vertical-align: 1px; }
-    .chat-comparison strong { font-family: var(--font-mono); color: var(--primary-color); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
-    .chat-comparison-role { margin-left: 6px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--secondary-color); }
-    .chat-comparison span { display: block; width: fit-content; margin-top: 6px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-hover); font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-color); }
-    .chat-comparison p { margin: 6px 0 0; }
-    .chat-comparison .chat-decision-point { order: -1; margin: 0; padding: 0.75rem 0.95rem; border-radius: var(--radius-md); background: var(--primary-bg); border: 1px solid var(--primary-bg-hover); border-left: 3px solid var(--primary-color); font-weight: 600; color: var(--text-color); }
-    .chat-comparison .chat-decision-point::before { content: '✦ ' attr(data-label); display: block; margin-bottom: 4px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--primary-color); }
     .chat-history-group { margin: 12px 0 2px; color: var(--primary-color); font-size: 12px; font-weight: 600; }
-    .chat-vote-changes { margin-top: 5px; }
-    .chat-vote-changes summary { cursor: pointer; }
-    .chat-vote-changes dl { margin: 5px 0 0; padding-left: 12px; }
-    .chat-vote-changes dt { font-weight: 600; }
-    .chat-vote-changes dd { margin: 0 0 5px; white-space: pre-wrap; }
     .persona-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
     .persona-card .ask-persona { margin-top: 10px; }
     .ask-persona { font-size: 12px; line-height: 1.5; }
@@ -987,7 +975,10 @@
     #agent-settings-panel .agent-settings-section { margin-top: 26px; }
     #agent-settings-panel .agent-settings-content > .agent-settings-section:first-child { margin-top: 0; }
     #agent-settings-panel h3 { margin: 0 0 12px; color: var(--text-color); font-size: 14px; font-weight: 650; letter-spacing: .02em; }
-    #agent-settings-panel .agent-settings-card { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 16px; background: transparent; }
+    #agent-settings-panel .agent-settings-card { --card-inset: 14px; margin-top: 10px; padding: var(--card-inset) 16px; border: 1px solid var(--border-color); border-radius: 16px; background: transparent; }
+    /* 操作行はタップ領域の内側に余白がある。カードの端ではその分を重ねない。 */
+    #agent-settings-panel .agent-settings-card > .native-settings-actions:only-child { margin-block: calc(-1 * var(--card-inset)); }
+    #agent-settings-panel .agent-settings-card > .agent-settings-meta:first-child { margin-top: 0; }
     #agent-settings-panel .agent-setting { gap: 16px; margin: 0; }
     #agent-settings-panel .agent-setting-copy { flex: 1; min-width: 0; }
     #agent-settings-panel .agent-setting-title { display: block; color: var(--text-color); font-size: 14px; line-height: 1.5; font-weight: 600; }
@@ -999,12 +990,15 @@
     #agent-settings-panel summary::-webkit-details-marker { display: none; }
     #agent-settings-panel summary:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; border-radius: 4px; }
     #agent-settings-panel .agent-setting-details > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: var(--primary-color); font-size: 12px; }
+    #agent-settings-panel .agent-setting-details:not([open]):last-child,
+    #agent-settings-panel .agent-setting-details:not([open]):has(+ [role="status"]:empty) { margin-bottom: -6px; }
     #agent-settings-panel .agent-setting-details > summary::after { content: '⌄'; }
     #agent-settings-panel .agent-setting-details[open] > summary::after { transform: rotate(180deg); }
     #agent-settings-panel .agent-setting-details > p { margin: 0 0 4px; }
     #agent-settings-panel .agent-personalization-form { display: block; font-size: 14px; }
     #agent-settings-panel .agent-settings-editor { margin-top: 6px; border-top: 1px solid var(--border-color); }
     #agent-settings-panel .agent-settings-editor > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding-top: 4px; font-size: 13px; }
+    #agent-settings-panel .agent-settings-editor:not([open]) { margin-bottom: -10px; }
     #agent-settings-panel .agent-settings-editor > summary span { flex-shrink: 0; color: var(--secondary-color); }
     #agent-settings-panel .agent-settings-fields { display: grid; gap: 10px; padding-top: 6px; }
     #agent-settings-panel .agent-settings-fields > label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
@@ -1015,7 +1009,7 @@
     #agent-settings-panel .personal-actions button[type="submit"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
     #agent-settings-panel [data-personal="delete"] { justify-self: start; min-height: 36px; padding: 4px 0; border: 0; color: var(--danger-color); font-size: 12px; }
     #agent-settings-panel .native-settings-actions { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; }
-    #agent-settings-panel .native-settings-actions button { position: relative; display: grid; gap: 4px; min-height: 44px; padding: 14px 22px 14px 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; font-weight: 550; text-align: left; cursor: pointer; }
+    #agent-settings-panel .native-settings-actions button { position: relative; display: grid; gap: 4px; min-height: 44px; padding: var(--card-inset) 22px var(--card-inset) 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; line-height: 1.5; font-weight: 550; text-align: left; cursor: pointer; }
     #agent-settings-panel .native-settings-actions button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     #agent-settings-panel .native-settings-actions button:disabled { opacity: .5; cursor: wait; }
     #agent-settings-panel .native-settings-actions button + button { border-top: 1px solid var(--border-color); }
@@ -1118,14 +1112,20 @@
 
       <div id="agent-attach-tray" class="hidden"></div>
       <div id="agent-shared-tray" hidden></div>
-      <div id="agent-voice-meter" hidden>
-        <span id="agent-voice-state" role="status"></span>
-        <span id="agent-voice-wave" aria-hidden="true"></span>
-      </div>
-      <div id="agent-voice-interim" aria-live="polite"></div>
       <div id="agent-inputline">
         <input type="file" id="agent-file" class="hidden" accept="image/*" multiple aria-hidden="true" tabindex="-1" />
         <div id="agent-composer">
+          <div id="agent-voice-meter" hidden>
+            <button type="button" id="agent-voice-cancel" aria-label="Cancel voice input" data-ja-aria="音声入力を中止">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M6 18L18 6"/></svg>
+            </button>
+            <div class="voice-track">
+              <span id="agent-voice-state" role="status"></span>
+              <span id="agent-voice-wave" aria-hidden="true"></span>
+              <div id="agent-voice-interim" aria-live="polite"></div>
+            </div>
+            <button type="button" id="agent-voice-stop" aria-label="Stop voice input" data-ja-aria="音声入力を停止"></button>
+          </div>
           <button id="agent-mode-pill" type="button" title="Reply mode" data-ja-title="返答のモード" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-mode-menu" hidden><span class="mode-pill-label"></span></button>
           <div id="agent-attach-menu" role="menu" aria-label="Add photos and files" data-ja-aria="写真やファイルを追加" hidden>
             <button type="button" role="menuitem" data-source="camera"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span data-ja="カメラ">Camera</span></button>
@@ -1161,6 +1161,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261220_2"></script>
+  <script src="app.js?v=20261220_3"></script>
 </body>
 </html>
