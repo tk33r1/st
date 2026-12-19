@@ -8784,3 +8784,159 @@ test('7.4.2-7.5レビュー修正: 事実回答・Web検索の話者維持、手
     assert.equal(c.ctx.magiModeEnabled(), false);
   }
 });
+
+test('7.4.2-7.5第2レビュー修正: 個別対話のプライバシー・プロンプト・上限・D1保存、履歴洗浄・再生成・分岐・採決比較', async () => {
+  // 1) Privacy & FAQ: 個別対話の送信先が PRIVACY とトップページ FAQ に載り、旧設定画面の案内が残らない
+  {
+    const w = worker();
+    const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/models', { headers: { Origin: 'https://tk.st' } }), w.env, { waitUntil() {} });
+    const models = await res.json();
+    for (const lang of ['en', 'ja']) {
+      const directRow = models.privacy[lang].find(r => r.requires?.includes('direct_persona'));
+      assert.ok(directRow, lang + ' direct_persona privacy row');
+      for (const word of ['MELCHIOR-1', 'DeepSeek', 'BALTHASAR-2', 'Anthropic', 'CASPER-3', 'OpenAI']) {
+        assert.ok(directRow.text.includes(word), `${lang} privacy missing ${word}`);
+      }
+      assert.ok(!/[<>]/.test(directRow.text));
+    }
+    for (const src of [home, mobile]) assert.ok(src.includes("'direct_persona'"));
+    assert.ok(!home.includes('MAGI mode turned on in MAGI’s settings'));
+    assert.ok(!home.includes('MAGIの設定で「MAGIモード」をオンにして'));
+  }
+
+  // 2) 個別対話: 120字カード指示を混ぜず、langNote を末尾に置き、出力上限を広げ、length 打ち切りに … を付け、D1 へ direct:<speaker> で保存する
+  {
+    for (const id of ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3']) {
+      const writes = [], captured = [];
+      const w = worker(undefined, (url, opts) => {
+        if (!opts?.body) return;
+        const body = JSON.parse(opts.body);
+        if (url.includes('api.anthropic.com')) {
+          const sys = (body.system || []).map(b => b.text).join('');
+          if (sys.includes('今回は利用者があなたの面だけ')) {
+            captured.push({ sys, cap: body.max_tokens });
+            return Response.json({ content: [{ type: 'text', text: '途中で切れた回答' }], stop_reason: 'max_tokens', usage: {} });
+          }
+        } else if (url.includes('deepseek.com') || url.includes('openai.com')) {
+          const sys = body.messages?.find(m => m.role === 'system')?.content || '';
+          if (typeof sys === 'string' && sys.includes('今回は利用者があなたの面だけ')) {
+            captured.push({ sys, cap: body.max_tokens || body.max_completion_tokens });
+            return Response.json({ choices: [{ finish_reason: 'length', message: { content: '途中で切れた回答' } }] });
+          }
+        }
+      });
+      const db = counts();
+      w.env.DB = { ...db, prepare(sql) { const st = db.prepare(sql); if (/conversations/.test(sql)) { const bind = st.bind; st.bind = (...args) => { writes.push(args); return bind.apply(st, args); }; } return st; } };
+      const text = await (await w.request('/magi2/chat', {
+        messages: [{ role: 'user', content: '@' + id + ' Please explain why.' }],
+        reply_mode: 'fast', direct_persona: id, conversation_storage: true, conversation_id: 'session_direct_1',
+      })).text();
+      await Promise.all(w.waits);
+      assert.match(text, /event: done/);
+      assert.equal(integratedText(text), '途中で切れた回答…');
+      assert.equal(captured.length, 1, `${id} direct call captured`);
+      const { sys, cap } = captured[0];
+      assert.ok(!sys.includes('カードに収まるよう'));
+      assert.ok(!sys.includes('ほかの2つの面と本人が読む'));
+      const directIdx = sys.indexOf('今回は利用者があなたの面だけ');
+      const langIdx = sys.indexOf('【Output language】');
+      assert.ok(directIdx >= 0 && langIdx > directIdx, 'langNote must follow direct role');
+      assert.ok(cap >= 1536, `${id} direct max_tokens=${cap}`);
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0][5], 'direct:' + id);
+    }
+  }
+
+  // 3) クライアント両画面: alternatives 洗浄・重複/件数上限・画像再生成判定・trimAgentChats・setAgentReplyMode ロールバック・採決比較・再討議文言
+  for (const [src, isHome] of [[home, true], [mobile, false]]) {
+    const c = client(src, isHome);
+    // index.html にも cleanHistory を載せて両画面で同じ洗浄を検証
+    if (isHome) {
+      vm.runInContext(between(src, 'function cleanAgentDebateItem(', '// MAGI_WEB_HISTORY_BEGIN') + '\nthis.cleanHistory = cleanHistory;', c.ctx);
+      c.ctx.isHistoryItem = m => !!m && (m.role === 'assistant' ? typeof m.content === 'string' : m.role === 'user');
+      c.ctx.cleanAgentClarifyItem = x => x; c.ctx.cleanAgentSpeechItem = x => x; c.ctx.cleanReactionsItem = x => x;
+    }
+    const alts = Array.from({ length: 12 }, (_, i) => ({
+      role: 'assistant', mid: 'm' + i, content: '案' + i,
+      debate: { 'MELCHIOR-1': { round1: i === 11 ? 999 : '意見' + i, followups: [null, { round: 3, text: '追記' }] } },
+    }));
+    alts.push({ role: 'assistant', mid: 'm11', content: '重複' });
+    alts.push({ role: 'assistant', mid: 'mNested', content: '入れ子', alternatives: [{ role: 'assistant', mid: 'x', content: 'x' }] });
+    const cleaned = c.ctx.cleanHistory([{ role: 'assistant', mid: 'mNow', content: '現在', selectedAnswer: 99, alternatives: alts }])[0];
+    assert.equal(cleaned.alternatives.length, 10, 'alternatives capped at 10');
+    assert.deepEqual(Array.from(cleaned.alternatives, a => a.mid), ['m2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11']);
+    assert.equal(cleaned.alternatives.at(-1).debate['MELCHIOR-1'].round1, undefined, 'invalid debate field stripped inside alternatives');
+    assert.equal(cleaned.alternatives.at(-1).debate['MELCHIOR-1'].followups.length, 1);
+    assert.equal(cleaned.selectedAnswer, 10);
+
+    // 画像のみ再生成＋考え直し（画像枚数変化）は別質問として alternatives に入れない
+    c.ctx.contentText = v => typeof v === 'string' ? v : Array.isArray(v) ? v.filter(p => p && p.type === 'text').map(p => p.text).join('\n') : '';
+    const img1 = { type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } };
+    const prevA = { role: 'assistant', mid: 'm1', content: '旧回答' };
+    const nextA = { role: 'assistant', mid: 'm2', content: '新回答' };
+    c.ctx.keepAgentAnswer([{ role: 'user', content: [img1] }, prevA], { role: 'user', content: [img1, img1] }, nextA);
+    assert.equal(nextA.alternatives, undefined, 'changed image count must not attach alternatives');
+    c.ctx.keepAgentAnswer([{ role: 'user', content: [img1] }, prevA], { role: 'user', content: [img1] }, nextA);
+    assert.equal(nextA.alternatives.length, 1, 'identical image-only prompt keeps alternatives');
+
+    // trimAgentChats は複数件の超過も limit まで削り、固定と分岐元を優先保護する
+    c.ctx.agentBranchOrigin = 'orig';
+    const rows = [{ id: 'new' }, { id: 'p1', pinned: true }, { id: 'a' }, { id: 'orig' }, { id: 'b' }];
+    c.ctx.trimAgentChats(rows, 3);
+    assert.deepEqual(rows.map(r => r.id), ['new', 'p1', 'orig']);
+
+    // setAgentReplyMode: 2個目の setItem が失敗しても 1個目とメモリ状態を元に戻す
+    const store = new Map([['magi_reply_mode', 'debate'], ['magi_mode_enabled', '0']]);
+    let failSecond = false;
+    c.ctx.localStorage = {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem(k, v) { if (failSecond && k === 'magi_reply_mode') throw new Error('quota'); store.set(k, String(v)); },
+      removeItem: k => store.delete(k),
+    };
+    c.ctx.document.getElementById = () => null;
+    c.ctx.agentToast = () => {};
+    c.ctx.agentReplyModeValue = 'debate';
+    failSecond = true;
+    c.ctx.setAgentReplyMode('vote');
+    assert.equal(store.get('magi_mode_enabled'), '0');
+    assert.equal(store.get('magi_reply_mode'), 'debate');
+    assert.equal(c.ctx.agentReplyMode(), 'debate');
+
+    // 採決比較: unreadable でも本文があれば「意見なし」にせず、2回翻意(1→2→3)でも第2回を重複表示しない
+    const makeEl = tag => {
+      const node = { tagName: tag.toUpperCase(), className: '', children: [], textContent: '',
+        append(...items) { items.forEach(x => this.children.push(x)); },
+        appendChild(x) { this.children.push(x); return x; },
+        prepend(x) { this.children.unshift(x); } };
+      return node;
+    };
+    c.ctx.document.createElement = makeEl;
+    c.ctx.AGENT_PERSONAS = [{ codename: 'MELCHIOR-1' }, { codename: 'BALTHASAR-2' }, { codename: 'CASPER-3' }];
+    c.ctx.tr = (_en, ja) => ja;
+    const cards = makeEl('div');
+    c.ctx.agentComparison(cards, {
+      debate: {
+        'MELCHIOR-1': { round1: '賛成理由1', round1Vote: 'approve', round2: '反対理由2', round2Vote: 'reject', followups: [{ round: 3, text: '再賛成3', vote: 'approve' }] },
+        'BALTHASAR-2': { round1: '札なしだが本文あり', round1Vote: null },
+        'CASPER-3': { round1: '[NO RESPONSE]', round1Vote: null },
+      },
+      magi: {
+        votes: {
+          'MELCHIOR-1': { vote: 'approve', round: 3, state: 'voted' },
+          'BALTHASAR-2': { vote: null, round: null, state: 'unreadable' },
+          'CASPER-3': { vote: null, round: null, state: 'absent' },
+        },
+      },
+    });
+    const review = cards.children[0];
+    const mRow = review.children[0], bRow = review.children[1], cRow = review.children[2];
+    const dlList = mRow.children.find(x => x.className === 'chat-vote-changes').children.filter(x => x.tagName === 'DL');
+    assert.equal(dlList.length, 1, 'single dl without duplicate middle round');
+    assert.deepEqual(dlList[0].children.filter(x => x.tagName === 'DT').map(x => x.textContent), ['第1回 · 賛成', '第2回 · 反対', '第3回 · 賛成']);
+    assert.equal(bRow.children.find(x => x.tagName === 'P').textContent, '札なしだが本文あり');
+    assert.equal(cRow.children.find(x => x.tagName === 'P').textContent, '意見なし');
+
+    // 個別対話の classification 受信時点で reply-bar の data-target も speaker に切り替わる（完了前のリアクション消失防止）
+    assert.match(src, /speaker = directPersona; replyEl\.querySelector\('\.agent-who'\)\.firstChild\.nodeValue = '⬡ ' \+ speaker;\s*\n\s*var rb = replyEl\.querySelector\('\.reply-bar'\); if \(rb\) rb\.dataset\.target = speaker;/);
+  }
+});

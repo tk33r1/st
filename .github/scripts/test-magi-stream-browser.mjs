@@ -48,10 +48,18 @@ try {
           if (!dj) assert.equal(sent.magi_panel,magi);
           const classification = { version:1, intent:dj?'music':'consult', votable:magi?'yes':'no', site_pages:'no', magi_candidate:magi, reply_language:{version:1,code:'ja',source:'ui'} };
           if(fact)Object.assign(classification,{intent:'research',mode:'fact',fresh:'yes'});
+          const voteAt = (codename, round) => {
+            if (codename === 'BALTHASAR-2' || (codename === 'MELCHIOR-1' && round === 1)) return 'reject';
+            if (codename === 'CASPER-3' && round === 2) return null;
+            return 'approve';
+          };
+          const finalVotes = Object.fromEntries(ids.map(codename => [codename, codename === 'CASPER-3'
+            ? {vote:'approve',round:1,state:'carried',issue:'unreadable'}
+            : {vote:voteAt(codename,2),round:2,state:'voted'}]));
           await route.fulfill({ contentType:'text/event-stream', headers:{'Access-Control-Allow-Origin':origin}, body:': padding\n\n' + event('classification',classification)
             + (magi ? event('motion',{text:'改修を進める',votable:true}) : '')
-            + (malice || fact ? '' : [1,2].flatMap(round => ids.map(codename => event('persona',{codename,round,text:'固定意見'+round,...(magi?{vote:codename==='BALTHASAR-2'?'reject':'approve',vote_state:'final'}:{})}))).join(''))
-            + (magi ? event('verdict',{motion:'改修を進める',result:'approve',tally:{approve:2,reject:1,none:0},rounds:2,reason_missing:false,votes:Object.fromEntries(ids.map(codename=>[codename,{vote:codename==='BALTHASAR-2'?'reject':'approve',round:2,state:'voted'}]))}) : '')
+            + (malice || fact ? '' : [1,2].flatMap(round => ids.map(codename => event('persona',{codename,round,text:'固定意見'+round,...(magi?{vote:voteAt(codename,round),vote_state:'final'}:{})}))).join(''))
+            + (magi ? event('verdict',{motion:'改修を進める',result:'approve',tally:{approve:2,reject:1,none:0},rounds:2,reason_missing:false,votes:finalVotes}) : '')
             + event('integrated',{delta:answer}) + (fact ? event('sources',{items:[{n:1,title:'<script>alert(1)</script>',url:'https://example.com/source'},{n:2,title:'unsafe',url:'javascript:alert(2)'}],marks:[{at:18,n:1},{at:10,n:2}]}) : '')
             + (magi ? event('integrated_end',{}) : '') + (malice ? event('closed',{reason:'malice'}) : event('suggest',{text:'次の相談'})) + event('done',{}) }); return;
         }
@@ -101,7 +109,17 @@ try {
               assert.equal(await card.isVisible(),true);
               assert.match(await card.innerText(),/固定意見1/);assert.match(await card.innerText(),/固定意見2/);
             }
-            assert.equal(await turn.locator('details').count(),0);
+            // 反対→賛成の人格だけに開閉式の理由を出す。同じ票と票の持越しは変化に数えない。
+            const changes = cards.locator('.chat-vote-changes');
+            assert.equal(await changes.count(), 1);
+            assert.equal(await changes.evaluate(el => el.parentElement.querySelector('strong').textContent), 'MELCHIOR-1');
+            assert.equal(await changes.locator('dl').isVisible(), false);
+            await changes.locator('summary').evaluate(el => el.click());
+            assert.equal(await changes.locator('dl').isVisible(), true);
+            const terms = await changes.locator('dt').allTextContents();
+            assert.match(terms[0], /^(第1回 · 反対|Round 1 · No)$/);
+            assert.match(terms[1], /^(第2回 · 賛成|Round 2 · Yes)$/);
+            assert.deepEqual(await changes.locator('dd').allTextContents(), ['固定意見1', '固定意見2']);
             assert.deepEqual(await turn.evaluate(el=>[...el.children].map(child=>child.className)),['magi-panel','magi-motion','debate-toggle','agent-personas','agent-reply']);
           }
           await checkVotingRecord();

@@ -3467,7 +3467,29 @@ function cleanHistory(history) {
           // 画像はこの画面が作る data: の URL だけ（トップページの isContentPart と同じ）。外部の URL は表示時に第三者へ通信し、Worker も断る
           : p.type === 'image_url' && p.image_url && typeof p.image_url.url === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+\/]+=*$/.test(p.image_url.url));
       })));
-  }).map(magiCleanItem).map(cleanAgentClarifyItem).map(cleanAgentSpeechItem).map(cleanReactionsItem).map(cleanAgentDebateItem) : [];
+  }).map(magiCleanItem).map(cleanAgentClarifyItem).map(cleanAgentSpeechItem).map(cleanReactionsItem).map(cleanAgentDebateItem).map(cleanAgentAlternativesItem) : [];
+}
+// 再生成前の回答（alternatives）も読み込み・インポート時に1段だけ洗浄し、重複 mid と件数超過を抑える。
+function cleanAgentAlternativesItem(item) {
+  if (item.alternatives === undefined && item.selectedAnswer === undefined) return item;
+  var out = Object.assign({}, item);
+  if (item.role !== 'assistant' || item.closed || !Array.isArray(item.alternatives)) {
+    delete out.alternatives; delete out.selectedAnswer; return out;
+  }
+  var seen = new Set(typeof item.mid === 'string' ? [item.mid] : []), cleaned = [];
+  item.alternatives.forEach(function (a) {
+    if (!a || a.role !== 'assistant' || typeof a.content !== 'string' || typeof a.mid !== 'string' || a.closed || a.alternatives || seen.has(a.mid)) return;
+    seen.add(a.mid);
+    var one = cleanAgentDebateItem(cleanReactionsItem(cleanAgentSpeechItem(cleanAgentClarifyItem(magiCleanItem(a)))));
+    delete one.alternatives; delete one.selectedAnswer;
+    cleaned.push(one);
+  });
+  if (!cleaned.length) { delete out.alternatives; delete out.selectedAnswer; return out; }
+  if (cleaned.length > 10) cleaned = cleaned.slice(-10);
+  out.alternatives = cleaned;
+  if (!Number.isInteger(out.selectedAnswer)) delete out.selectedAnswer;
+  else out.selectedAnswer = Math.max(0, Math.min(out.selectedAnswer, cleaned.length));
+  return out;
 }
 // 討議（debate）は3人格の名前の項目だけを残し、各回の本文は文字列、第3回以降（followups）は回が3〜5の整数で本文が文字列のものだけにする。
 // 読み込んだファイル・古い保存の形が違うと、討議の枠の描画（null の項目）や回の番号を入れたセレクタで例外になる（トップページとアプリで同じ規則）
@@ -4487,19 +4509,24 @@ function agentChatTools(list, sessions) {
       name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
       editor.appendChild(name);
       function update(change) {
-        var rows = agentStoredSessions().filter(function (row) { return row && row.mode !== 'temporary'; });
+        var rows;
+        try { rows = agentStoredSessions().filter(function (row) { return row && row.mode !== 'temporary'; }); }
+        catch (_) { agentToast(tr('Could not save this change.', '変更を保存できませんでした。')); return; }
         var n = rows.findIndex(function (s) { return session.id === s.id; });
         if (n < 0 || rows[n].timestamp !== session.timestamp || agentBusy && session.id === currentSessionId) {
           agentToast(tr('Chat changed or still replying. Try again.', '会話の更新後にもう一度お試しください。')); return;
         }
-        var record = Object.assign({}, rows[n], change, { timestamp: Math.max(Date.now(), session.timestamp + 1) });
+        // 更新時刻は +1ms だけ進め、一覧の並び・表示日時を動かさずに競合検知とインポート優先を保つ。
+        var record = Object.assign({}, rows[n], change, { timestamp: (Number(session.timestamp) || 0) + 1 });
         rows[n] = record;
         // 一時チャットからでも、明示的に変更した通常履歴の行だけを書き戻す。
-        agentNormalStorage(function () {
-          if (typeof writeSavedSessions === 'function') writeSavedSessions(rows);
-          else safeStore('magi_saved_sessions', rows);
-          if (change.title && safeGet('magi_current_session_id') === record.id) safeStore('magi_current_title', record.title);
-        });
+        try {
+          agentNormalStorage(function () {
+            if (typeof writeSavedSessions === 'function') writeSavedSessions(rows);
+            else safeStore('magi_saved_sessions', rows);
+            if (change.title && safeGet('magi_current_session_id') === record.id) safeStore('magi_current_title', record.title);
+          });
+        } catch (_) { agentToast(tr('Could not save this change.', '変更を保存できませんでした。')); return; }
         if (!agentTemporary() && currentSessionId === record.id) {
           if (change.title) setAgentTitle(record.title, record.custom_title === true);
         }
@@ -4527,12 +4554,15 @@ function agentChatTools(list, sessions) {
   });
 }
 function trimAgentChats(rows, limit) {
-  if (rows.length <= limit) return;
-  for (var i = rows.length - 1; i > 0; i--) {
-    if (!rows[i].pinned && rows[i].id !== agentBranchOrigin) { rows.splice(i, 1); return; }
+  while (rows.length > limit) {
+    var drop = -1;
+    for (var i = rows.length - 1; i > 0; i--) {
+      if (!rows[i].pinned && rows[i].id !== agentBranchOrigin) { drop = i; break; }
+    }
+    // 元の会話以外がすべて固定済みなら、元の会話を優先する。
+    if (drop < 0) drop = rows.at(-1).id === agentBranchOrigin ? rows.length - 2 : rows.length - 1;
+    rows.splice(drop, 1);
   }
-  // 元の会話以外がすべて固定済みなら、元の会話を優先する。
-  rows.splice(rows.at(-1).id === agentBranchOrigin ? -2 : -1, 1);
 }
 
 // 元の会話を残し、選んだ位置までを別IDで開く。評価の取り消しや受信の再開は元の会話だけで扱う。
@@ -4543,7 +4573,7 @@ function startAgentBranch(end, draft, overrideAnswer) {
     agentToast(tr('Finish your draft first.', '先に入力中のメッセージを送るか、下書きを消してください。')); return false;
   }
   syncCurrentToSaved();
-  var language = agentReplyLanguage, name = agentTitle || contentText(agentHistory[0].content).slice(0, 30);
+  var language = agentReplyLanguage, name = agentTitle || Array.from(contentText(agentHistory[0].content)).slice(0, 30).join('');
   var slice = agentHistory.slice(0, end);
   if (overrideAnswer && slice.length && slice[slice.length - 1].role === 'assistant') slice[slice.length - 1] = overrideAnswer;
   var prefix = cleanHistory(slice).map(function (m) {
@@ -4558,10 +4588,12 @@ function startAgentBranch(end, draft, overrideAnswer) {
   agentHistory = prefix; currentSessionId = null; agentSavedBase = null; agentLastSend = null;
   agentDead = false; agentClosed = false; agentDegraded.classList.add('hidden');
   ensureAgentConversation();
-  saveAgentLanguage(language, true);
-  setAgentTitle((tr('Branch · ', '分岐 · ') + name).slice(0, 100), false);
+  // 1問目の編集（履歴が空）では元会話の言語を固定せず、編集後の初回発言から再判定させる。
+  saveAgentLanguage(prefix.length ? language : null, true);
+  setAgentTitle(Array.from(tr('Branch · ', '分岐 · ') + name).slice(0, 100).join(''), false);
   renderHistoryToLog(agentHistory);
   persistReactions(); updateAgentActionButtons();
+  agentInput.value = '';
   if (draft) {
     attachments = draft.atts;
     if (typeof nativeHistory !== 'undefined' && nativeHistory && nativeHistory.active) {
@@ -4584,8 +4616,10 @@ function agentEditPrompt(el) {
 function addQuoteButton(box, close) {
   var button = document.createElement('button');
   button.type = 'button'; button.className = 'chat-inline-action'; button.textContent = tr('Quote selection', '選択部分を引用');
+  if (agentClosed || agentDead || agentInput.disabled) button.disabled = true;
   button.addEventListener('pointerdown', function (event) { event.preventDefault(); });
   button.addEventListener('click', function () {
+    if (agentClosed || agentDead || agentInput.disabled) return;
     var sel = window.getSelection();
     if (!sel || !sel.rangeCount || !box.contains(sel.getRangeAt(0).commonAncestorContainer) || !sel.toString().trim()) return;
     var quote = sel.toString().trim().split('\n').map(function (s) { return '> ' + s; }).join('\n') + '\n';
@@ -4597,20 +4631,30 @@ function addQuoteButton(box, close) {
   box.after(button);
 }
 // 再生成前の回答は画面専用。prepareAgentMessages の許可項目には含めない。
+var AGENT_MAX_ALTERNATIVES = 10;
 function agentAnswerVersions(item) {
   var current = Object.assign({}, item);
   delete current.alternatives; delete current.selectedAnswer;
+  var seen = new Set(typeof item.mid === 'string' ? [item.mid] : []);
   var others = Array.isArray(item.alternatives) ? item.alternatives.filter(function (a) {
-    return a && a.role === 'assistant' && typeof a.content === 'string' && typeof a.mid === 'string' &&
-      !a.closed && !a.alternatives && a.mid !== item.mid;
+    if (!a || a.role !== 'assistant' || typeof a.content !== 'string' || typeof a.mid !== 'string' || a.closed || a.alternatives || seen.has(a.mid)) return false;
+    seen.add(a.mid); return true;
   }) : [];
   var pos = Number.isInteger(item.selectedAnswer) ? Math.max(0, Math.min(item.selectedAnswer, others.length)) : others.length;
   others.splice(pos, 0, current);
   return { all: others, pos: pos };
 }
 function keepAgentAnswer(pair, user, answer) {
-  if (!pair.length || answer.closed || contentText(pair[0].content) !== contentText(user.content)) return;
-  answer.alternatives = agentAnswerVersions(pair[1]).all;
+  if (!pair.length || answer.closed) return;
+  function promptKey(c) {
+    if (typeof c === 'string') return JSON.stringify([c, 0, []]);
+    if (!Array.isArray(c)) return '';
+    var imgs = c.filter(function (p) { return p && p.type === 'image_url'; }).length;
+    var files = c.filter(function (p) { return p && p.type === 'attachment'; }).map(function (p) { return [p.name, p.text]; });
+    return JSON.stringify([contentText(c), imgs, files]);
+  }
+  if (promptKey(pair[0].content) !== promptKey(user.content)) return;
+  answer.alternatives = agentAnswerVersions(pair[1]).all.slice(-AGENT_MAX_ALTERNATIVES);
   if (pair[0].reactions) user.reactions = pair[0].reactions;
 }
 function setupAnswerVersions(turn, item) {
@@ -4706,8 +4750,8 @@ function agentComparison(cards, item) {
     });
     rounds = rounds.concat(d.followups || []);
     var final = item.magi?.votes?.[p.codename];
-    var latest = final ? rounds.find(function (r) { return r.round === final.round; }) :
-      rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
+    var latest = (final && final.round != null ? rounds.find(function (r) { return r.round === final.round; }) : null)
+      || rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
     var row = document.createElement('div'), title = document.createElement('strong');
     title.textContent = p.codename;
     row.appendChild(title);
@@ -4722,7 +4766,36 @@ function agentComparison(cards, item) {
     var chars = Array.from(phrase.trim());
     var excerpt = document.createElement('p');
     excerpt.textContent = chars.length ? chars.slice(0, 65).join('') + (chars.length > 65 ? '…' : '') : tr('No comment', '意見なし');
-    row.appendChild(excerpt); review.appendChild(row);
+    row.appendChild(excerpt);
+    if (final) {
+      // 欠席・無効票・前の票の持越しは賛否の変更に数えない。
+      var cast = rounds.filter(function (r) { return r.vote === 'approve' || r.vote === 'reject'; })
+        .sort(function (a, b) { return a.round - b.round; });
+      var changedRounds = [];
+      for (var i = 1; i < cast.length; i++) {
+        if (cast[i - 1].vote !== cast[i].vote) {
+          if (changedRounds.indexOf(cast[i - 1]) < 0) changedRounds.push(cast[i - 1]);
+          if (changedRounds.indexOf(cast[i]) < 0) changedRounds.push(cast[i]);
+        }
+      }
+      if (changedRounds.length) {
+        var details = document.createElement('details'), summary = document.createElement('summary');
+        details.className = 'chat-vote-changes';
+        summary.textContent = tr('Reasons before and after the vote changed', '票を変えた前後の理由');
+        details.appendChild(summary);
+        var reasons = document.createElement('dl');
+        changedRounds.forEach(function (r) {
+          var term = document.createElement('dt'), reason = document.createElement('dd');
+          term.textContent = tr('Round ' + r.round, '第' + r.round + '回') + ' · ' + voteLabel(r.vote);
+          var text = r.text.trim();
+          reason.textContent = text && text !== '…' && text !== '[NO RESPONSE]' ? text : tr('No reason recorded', '理由の記録なし');
+          reasons.append(term, reason);
+        });
+        details.appendChild(reasons);
+        row.appendChild(details);
+      }
+    }
+    review.appendChild(row);
   });
   cards.prepend(review);
 }
@@ -4747,6 +4820,7 @@ function setupPersonaActions(turn, item) {
     action.textContent = title; action.addEventListener('click', function () {
       if (agentBusy || agentClosed || agentDead || !turn.isConnected) return;
       if (agentInput.value.trim()) { agentToast(tr('Finish your draft first.', '先に入力中のメッセージを送るか、下書きを消してください。')); return; }
+      agentInput.value = '';
       run();
     });
     host.appendChild(action);
@@ -4775,7 +4849,7 @@ function setupPersonaActions(turn, item) {
   button(actions, tr('Discuss with all three', '3人格で再討議'), function () {
     var quote = Array.from(item.content).slice(0, 320).join('');
     setAgentReplyMode('debate');
-    insertAgentDraft(tr('Discuss this opinion from ', '次の意見を3人格で再討議して。') + speaker + '\n“' + quote + '”');
+    insertAgentDraft(tr('Discuss this opinion from ' + speaker, speaker + ' の次の意見を3人格で再討議して。') + '\n“' + quote + '”');
   });
   turn.querySelector('.agent-reply').appendChild(actions);
 }
@@ -4805,11 +4879,19 @@ function renderAgentReplyMode() {
 function setAgentReplyMode(mode) {
   if (AGENT_REPLY_MODES.indexOf(mode) < 0) return;
   // 既存の2つの設定を正本にして、旧版への書き出しにも対応する。
+  var next = mode === 'fast' ? 'fast' : 'debate', prevMode = null, prevMagi = null;
+  try { prevMode = localStorage.getItem('magi_reply_mode'); prevMagi = localStorage.getItem('magi_mode_enabled'); } catch (_) {}
   try {
     localStorage.setItem('magi_mode_enabled', mode === 'vote' ? '1' : '0');
-    agentReplyModeValue = mode === 'fast' ? 'fast' : 'debate';
-    localStorage.setItem('magi_reply_mode', agentReplyModeValue);
-  } catch (_) { agentToast(tr('Could not save the mode.', 'モードを保存できませんでした。')); }
+    localStorage.setItem('magi_reply_mode', next);
+    agentReplyModeValue = next;
+  } catch (_) {
+    try {
+      if (prevMagi === null) localStorage.removeItem('magi_mode_enabled'); else localStorage.setItem('magi_mode_enabled', prevMagi);
+      if (prevMode === null) localStorage.removeItem('magi_reply_mode'); else localStorage.setItem('magi_reply_mode', prevMode);
+    } catch (__) {}
+    agentToast(tr('Could not save the mode.', 'モードを保存できませんでした。'));
+  }
   renderAgentReplyMode();
 }
 function setAgentModeMenu(open) {
@@ -4999,7 +5081,7 @@ async function agentSend(recovered, retry) {
   var atts = recovered ? contentImages(savedUser.content).map(function (p) { return { url: p.image_url.url, thumb: p.image_url.url, file: p.file }; })
     .concat(agentAttachDraftItems(savedUser.content)) : retry && !retry.rethink ? retry.atts : attachments.slice();
   if (!text && !atts.length) return;
-  if (agentBareMention(text)) { agentToast(tr('Add a question after the name.', '人格名のあとに質問を書いてください。')); return; }
+  if (!recovered && agentBareMention(text)) { agentToast(tr('Add a question after the name.', '人格名のあとに質問を書いてください。')); return; }
   var retryOf = retry ? retry.mid : recovered && typeof savedUser.retry_of === 'string' ? savedUser.retry_of : null;
   agentRetryEls(retryOf).forEach(function (el) { el.hidden = true; });
   var sendHistory = function () { var pair = agentRetryPair(retryOf); return pair.length ? agentHistory.filter(function (it) { return pair.indexOf(it) < 0; }) : agentHistory; };
@@ -5120,6 +5202,7 @@ async function agentSend(recovered, retry) {
         classification: function (d) { if (!dropped()) { classified = true; saveAgentLanguage(d.reply_language); factReply = d.mode === "fact";
               if (directPersona && d.speaker === directPersona && !factReply) {
                 speaker = directPersona; replyEl.querySelector('.agent-who').firstChild.nodeValue = '⬡ ' + speaker;
+                var rb = replyEl.querySelector('.reply-bar'); if (rb) rb.dataset.target = speaker;
               }
               if (factReply) turn.querySelector(".agent-personas")?.remove(); } },
         title: function (d) { if (d && d.text && !dropped() && !(typeof agentTitleManual !== 'undefined' && agentTitleManual)) setAgentTitle(d.text); },
@@ -5239,7 +5322,13 @@ async function agentSend(recovered, retry) {
       magi: magiMeta, clarify: clarifyReply, nativeRunId: nativeRunId, speech: speechMeta, completed: completed, mid: mid,
       reactions: pendingReactions[mid] || {}, promptReaction: promptReaction,
     }));
-    if (previousPair.length) keepAgentAnswer(previousPair, agentHistory.at(-2), agentHistory.at(-1));
+    if (previousPair.length) {
+      keepAgentAnswer(previousPair, agentHistory.at(-2), agentHistory.at(-1));
+      var restoredPrompt = agentHistory.at(-2)?.reactions?.prompt, promptBar = u && u.querySelector('.reaction-bar');
+      if (promptBar && restoredPrompt && typeof agentRatingOf === 'function' && agentRatingOf(restoredPrompt) && typeof showRating === 'function') {
+        showRating(promptBar, agentRatingOf(restoredPrompt));
+      }
+    }
     delete pendingReactions[mid];
     // 受信復元のattsは保存用サムネイルなので、画像の再送には使わない。
     agentLastSend = !recovered && atts.length ? { mid: mid, atts: atts } : null;
@@ -5699,7 +5788,7 @@ function deleteSavedSession(id) {
 // AGENT_PRIVACY_BEGIN
 // 未対応・未知の機能の段落は表示しない。APIの文章はHTMLとして解釈しない。
 // data が undefined のときは取得中。null や形の違う応答は取得の失敗として案内を出す。
-var AGENT_PRIVACY_FEATURES = ['classification_state', 'magi_panel', 'site_pages', 'close_on_malice', 'fact_mode', 'clarify', 'speech', 'temporary_chat', 'personalization', 'attachments', 'conversation_storage', 'prompt_reaction', 'reply_mode'];
+var AGENT_PRIVACY_FEATURES = ['classification_state', 'magi_panel', 'site_pages', 'close_on_malice', 'fact_mode', 'clarify', 'speech', 'temporary_chat', 'personalization', 'attachments', 'conversation_storage', 'prompt_reaction', 'reply_mode', 'direct_persona'];
 function renderAgentPrivacy(list, lang, data, nativeRows = []) {
   if (!list || !list.isConnected) return;
   var fallback = lang === 'ja'

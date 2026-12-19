@@ -286,6 +286,7 @@ try {
     assert.equal(await last.locator('.reply-bar').getAttribute('data-target'), 'BALTHASAR-2');
     await last.locator('.persona-actions button').last().click();
     assert.equal(await modeLabel(), label('討議', 'Debate'));
+    assert.doesNotMatch(await input.inputValue(), /。BALTHASAR-2/);
     await page.locator('#agent-send').click();
     await last.locator('.debate-toggle').waitFor();
     assert.equal(bodies.at(-1).messages.at(-2).speaker, 'BALTHASAR-2');
@@ -329,9 +330,11 @@ try {
 
     await page.locator('#btn-history-agent').click();
     await page.locator('#magi-chat-search').fill('AI自動タイトル1');
+    const stampBeforeRename = await page.evaluate(() => agentStoredSessions().find(s => s.title === 'AI自動タイトル1').timestamp);
     await page.locator('.chat-options').first().click();
     await page.locator('.chat-editor input').fill('手動のチャット名');
     await page.locator('.chat-editor button').first().click();
+    assert.equal(await page.evaluate(() => agentStoredSessions().find(s => s.title === '手動のチャット名').timestamp), stampBeforeRename + 1, name + ' rename keeps chronological timestamp (+1ms)');
     await page.locator('#magi-chat-search').fill('');
     await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').click();
 
@@ -341,12 +344,20 @@ try {
     await until(async () => (await page.locator('.agent-turn').count()) === 1, name + ' reload after manual rename');
     assert.equal(await page.evaluate(() => agentTitle), '手動のチャット名', name + ' manual title restored on reload');
 
+    // 自分のプロンプトへリアクションを付けた状態で再生成しても、DOM のバッジが消えない
+    await page.evaluate(() => {
+      agentHistory[0].reactions = { prompt: '👍' };
+      showRating(document.querySelector('.agent-user .reaction-bar'), '👍');
+    });
+    assert.equal(await page.locator('.agent-user').first().locator('.prompt-reaction').count(), 1, name + ' prompt reaction before retry');
+
     prevBodies = sendCount();
     customReply = makeReply('再生成の回答B', '再生成討議キーワードB', 'AI上書きタイトル2');
     await page.locator('.agent-turn').last().locator('[data-act="retry"]').evaluate(b => b.click());
     await waitReply(prevBodies, name + ' rev-B');
     assert.equal(bodies.at(-1).title, false, name + ' skip auto title on manual name');
     assert.equal(await page.evaluate(() => agentTitle), '手動のチャット名', name + ' manual title kept after retry');
+    assert.equal(await page.locator('.agent-user').last().locator('.prompt-reaction').count(), 1, name + ' prompt reaction stays visible after retry');
 
     // 確認質問Cが返っても回答A・Bが消えず、‹ で回答B・Aに戻れる
     prevBodies = sendCount();
@@ -418,6 +429,14 @@ try {
     await sheet.locator('button', { hasText: /この回答から分岐|Branch from this answer/ }).click();
     assert.equal(await page.locator('.agent-turn').count(), 1, name + ' branched at turn 1');
     assert.match(await page.locator('.agent-reply-body').first().innerText(), /最初の回答A/, name + ' branched with selected answer A');
+
+    // 1問目の「別の会話で編集」では元会話の言語を固定引き継ぎせず、空白のみの下書きでも本文が落ちない
+    await input.fill('   ');
+    await page.evaluate(() => agentMenuItems(document.querySelector('.agent-user'), true).find(x => x.act === 'edit').run());
+    assert.equal(await page.locator('.agent-turn').count(), 0, name + ' edit first turn clears turns');
+    assert.equal(await input.inputValue(), 'レビュー検証の質問', name + ' edit first turn keeps exact prompt despite whitespace draft');
+    assert.equal(await page.evaluate(() => agentReplyLanguage), null, name + ' edit first turn resets reply_language');
+    await input.fill('');
 
     if (name === 'home') await page.locator('#btn-reset-agent').click();
     else { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }

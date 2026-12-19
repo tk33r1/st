@@ -952,7 +952,8 @@ async function handleSearchClick(request, env, { requestId, cors, log }) {
 // 1人格ぶんの呼び出し。空応答 / 5xx は1回だけ自動リトライ（リトライ後も不可なら throw）。
 // temperature はテーマ依存の「揺らぎ」（未指定なら DEFAULTS.temperature）。
 async function fetchPersonaText(env, p, messages, signal, log, round = 1, temperature) {
-  const cfg = DEFAULTS.models.persona[p.codename];
+  const baseCfg = DEFAULTS.models.persona[p.codename];
+  const cfg = p.direct ? { ...baseCfg, max_tokens: Math.max(baseCfg.max_tokens, DEFAULTS.direct_persona_max_tokens) } : baseCfg;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const res = await callModel({
       env, cfg, stream: false, signal, temperature,
@@ -971,7 +972,7 @@ async function fetchPersonaText(env, p, messages, signal, log, round = 1, temper
     // 採用するのは最後まで書いた（stop）か上限で切れた（length）本文だけ。安全フィルター（content_filter）や
     // 上流の資源不足などで打ち切られた途中の本文は、票の印を含んでいても意見・票にしない（欠席にする）
     const complete = choice.finish_reason === 'stop' || choice.finish_reason === 'length';
-    if (text && complete) return p.magi && choice.finish_reason === 'length' ? text + '…' : text;
+    if (text && complete) return (p.magi || p.direct) && choice.finish_reason === 'length' ? text + '…' : text;
     // 空応答・途中の打ち切りは1回だけ再試行。安全フィルターで止められたなら同じ結果になるので試さない
     if (attempt < 2 && choice.finish_reason !== 'content_filter') continue;
     throw stageError('persona_call', text ? 'incomplete_persona_output' : 'empty_persona_output', `${p.codename} が${text ? '途中で打ち切られた' : '空の'}応答を返しました (finish_reason=${choice.finish_reason})`, { persona: p.codename, round, retryable: true });
@@ -1927,10 +1928,11 @@ function resolveVotes(opinions, round, send) {
 }
 
 // 人格の入力だけを組み立てる。呼び出し・回数・期限はrunDiscussionで管理する。
-function discussionPersonas({ cards, motion, guide, music, pageChoice, personalization, langNote }) {
+function discussionPersonas({ cards, motion, direct = false, guide, music, pageChoice, personalization, langNote }) {
   const personaPageNote = pageChoice ? '\n\n' + siteSelectionNote(pageChoice) : '';
   return PERSONAS.map(p => {
-    const base = withCard({ ...p, magi: !!motion, system_prompt: p.system_prompt + '\n\n' + p.role[motion ? 'magi' : 'chat'] }, cards);
+    const base = withCard({ ...p, magi: !!motion, direct: !!direct,
+      system_prompt: (direct ? p.direct_system_prompt : p.system_prompt) + '\n\n' + p.role[direct ? 'direct' : motion ? 'magi' : 'chat'] }, cards);
     return { ...base, system_prompt: withLangNote(base.system_prompt
       + (guide ? '\n\n' + guide.persona : '')
       + (music ? '\n\n' + MUSIC_CONSULT.system_note : '')
@@ -2106,13 +2108,12 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
 // 個別対話。通常討議の人格カード・言語・添付・履歴・タイムアウトを共用し、統合を挟まない。
 async function runPersonaAnswer({ upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise,
   page, music, personalization, signal, send, log }, speaker) {
-  const person = discussionPersonas({ cards, guide, music, pageChoice, personalization, langNote }).find(p => p.codename === speaker);
+  const person = discussionPersonas({ cards, direct: true, guide, music, pageChoice, personalization, langNote }).find(p => p.codename === speaker);
   const content = messages.at(-1).content;
   const thread = personaThread(speaker, messages.slice(0, -1), langNote ? joinContent(content, langNote) : content);
   const timeout = contentImages(content).length ? DEFAULTS.timeouts.persona_vision_ms : DEFAULTS.timeouts.persona_ms;
   const answer = await withTimeout(timeout, child => fetchPersonaText(upstream,
-    { ...person, system_prompt: person.system_prompt + '\n' + person.role.direct },
-    thread, child, log, 1, theme ? PERSONA_TEMPERATURE[theme] : undefined), signal);
+    person, thread, child, log, 1, theme ? PERSONA_TEMPERATURE[theme] : undefined), signal);
   if (signal.aborted) throw searchFailure('cancelled');
   send('integrated', { delta: answer });
   sendPages(send, await settledPageChoice(pagesPromise, pageChoice, page, signal), signal);
@@ -2449,7 +2450,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         // 答えの後のページ選びの待ち（runFactAnswer）の間に切断されていても書く
         if (storeConversation && input.conversationMode !== 'temporary' && entry === 'chat' && typeof answer === 'string' && answer.trim()) {
           ctx.waitUntil(storeConversationTurn(env, { message: lastPlain, answer, ip, conversationId, theme,
-            intent: classification?.intent || null, mode: motion ? 'magi' : fast && !factAnswer ? 'fast' : classification?.mode || null }, log));
+            intent: classification?.intent || null, mode: motion ? 'magi' : speaker ? 'direct:' + speaker : fast && !factAnswer ? 'fast' : classification?.mode || null }, log));
         }
         // Webの回答は統合を通らないので、答えの後に別の呼び出しで絵文字を1回だけ選ぶ（予測と並列。done の前に待つ）
         const reactionPromise = reaction && webAnswered && !reacted && answer !== null

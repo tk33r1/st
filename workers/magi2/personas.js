@@ -31,13 +31,14 @@ export const PROVIDERS = {
 export const PRIVACY = {
   en: [
     {"title": "About MAGI", "text": "An experimental parody inspired by Evangelion’s MAGI: three personas draw on Shinya Takeda’s personality and summaries of tk.st, updated with the site. Not intended for practical work. Do not enter confidential or personal information."},
-    {"title": "Voting", "text": "Eligible yes/no questions trigger deliberation and a vote. Add “without taking a vote” for an explanation only.", "requires": ["magi_panel"]},
+    {"title": "Voting", "text": "When MAGI voting is selected in the composer, eligible yes/no questions trigger deliberation and a vote. Choose Debate, or add “without taking a vote”, for an explanation only.", "requires": ["magi_panel"]},
     {"title": "Limits", "text": "Up to 1,000 characters per input and 60 requests a day, with output length limits. Replies use the last 12 messages (about six exchanges)."},
     {"title": "AI recipients", "text": "Discussion inputs, including images, go to OpenAI, DeepSeek and Anthropic. Anthropic generates the post-debate decision and clarification questions; on failure, the same material may be retried once with OpenAI. This uses the current text, recent chat, debate, persona card and screen context. Final answers use OpenAI in Light and Anthropic in Dark."},
     {"title": "Provider retention and training", "text": "OpenAI: sent to the US, retained up to 30 days for abuse monitoring, with no training by default. Anthropic: no training by default; normally deleted within 30 days, with safety and legal exceptions. DeepSeek: stored in China and may be used for training."},
     {"title": "Request classification", "text": "The current and up to two previous user messages go to TypeSafe AI (Jev), along with images attached to your latest message (including rendered first pages of PDFs) when supported by size and format. The first message also sets the chat language. Earlier images, ordinary AI replies and DJ context are excluded. Language stays with the chat on your device; classification results are not stored in the site database. TypeSafe states that API inputs are not used for training.", "requires": ["classification_state"]},
     {"title": "Clarification", "text": "To classify a clarification answer, the original request, clarification questions and options, and previous classification also go to TypeSafe AI. Ordinary AI replies and debates are excluded. Questions and options stay with the chat on your device.", "requires": ["clarify"]},
-    {"title": "Fast mode", "text": "In Fast mode the three personas do not discuss, so your input is not sent to DeepSeek. The reply comes from OpenAI in Light or Anthropic in Dark (the other one once if it fails before replying). Chat titles, next-question suggestions, classification, Web search and site guidance work as usual.", "requires": ["reply_mode"]},
+    {"title": "Fast mode", "text": "In Fast mode (without addressing one persona directly), the three personas do not discuss, so your input is not sent to DeepSeek. The reply comes from OpenAI in Light or Anthropic in Dark (the other one once if it fails before replying). Chat titles, next-question suggestions, classification, Web search and site guidance work as usual.", "requires": ["reply_mode"]},
+    {"title": "Asking one persona directly", "text": "When you address one persona directly (such as @MELCHIOR-1), only that persona’s provider receives your input for the reply: DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, and OpenAI for CASPER-3. Factual questions and Web search retain priority. Chat titles, next-question suggestions, classification, site guidance and site storage work as usual.", "requires": ["direct_persona"]},
     {"title": "Facts and Web search", "text": "Factual questions and site guidance use OpenAI in Light or Anthropic in Dark, without debate. Current information uses OpenAI Web search in both themes, with one possible fallback to Anthropic before answer text begins. Cited pages are fetched and sent to the answering provider for checking; JavaScript pages may be read in Cloudflare’s browser. Music recommendations and personal advice use the three personas.", "requires": ["fact_mode"]},
     {"title": "Search location and limits", "text": "With location enabled, Android can send device coordinates and city/region to MAGI with your OS permission. If unavailable, your network-estimated city/region is used with a notice. Web and older apps use the network estimate. Turning location off disables both. The location is passed to the search provider only for questions that name no place and may depend on location (decided by the question classifier, and passed when it cannot decide), and is shown when used. Coordinates are not saved as history fields. Search is limited to 20 requests per IP and 300 site-wide per UTC day. Unavailable search and unsupported items are disclosed. Citations stay with the answer on your device.", "requires": ["fact_mode"]},
     {"title": "Emoji on your messages", "text": "Shinya Takeda chooses the emoji for your message while writing the reply, so nothing extra is sent. Only for answers that use Web search, up to 600 characters of your latest message (images and attachments only as counts) go to Anthropic after the reply to choose it. If that fails before a reply, OpenAI may be used once. The emoji is kept with the chat on your device.", "requires": ["prompt_reaction"]},
@@ -45,7 +46,7 @@ export const PRIVACY = {
     {"title": "Images", "text": "Up to four images per message, resized on your device before being sent to AI providers like text."},
     {"title": "File attachments", "text": "Text, code and PDF files are read on your device; only the extracted text goes to the conversation’s AI providers, up to 10,000 characters per request including earlier attachments (older ones are then sent by name only). PDFs also send their first pages as images, within the four-image limit. Extracted file text is not sent to TypeSafe AI, though PDF page images attached to your latest message may be sent for classification.", "requires": ["attachments"]},
     {"title": "Site storage", "text": "Rating a reply Good / Bad saves that exchange and your IP address in the database for up to one year. Unrated inputs are not saved there. Your IP and daily request count are recorded to enforce limits.", "excludes": ["conversation_storage"]},
-    {"title": "Site storage", "text": "Unless you turn off “Save chats on the site” in settings, each question and MAGI’s final answer are saved with your IP address in the site database for up to one year, to review and improve MAGI. Questions are saved as text; images only as a count and attachments only by name. Persona discussions are not saved. Temporary chats and chats sent with the setting off are not saved, and turning it off does not delete what was already saved. Emoji reactions also save that exchange and your IP address for up to one year. Your IP and daily request count are recorded to enforce limits.", "requires": ["conversation_storage"]},
+    {"title": "Site storage", "text": "Unless you turn off “Save chats on the site” in settings, each question and reply (including direct replies from one persona) are saved with your IP address in the site database for up to one year, to review and improve MAGI. Questions are saved as text; images only as a count and attachments only by name. Three-persona deliberation notes are not saved. Temporary chats and chats sent with the setting off are not saved, and turning it off does not delete what was already saved. Emoji reactions also save that exchange and your IP address for up to one year. Your IP and daily request count are recorded to enforce limits.", "requires": ["conversation_storage"]},
     {"title": "History on your device", "text": "History stays in your browser’s local storage. It is not permanent; export important chats.", "id": "history"},
     {"title": "Temporary chat", "text": "Temporary chats do not save conversation content in MAGI’s history, files or database. Ratings and sharing are unavailable; copy, retry and read aloud remain available when supported. IP and daily usage counters remain. Reloading or ending the chat discards it. Copying leaves text on the clipboard. External AI providers still receive the conversation and apply their own retention policies. Temporary audio bypasses Cloudflare’s audio cache.", "requires": ["temporary_chat"]},
     {"title": "Personalization", "text": "Your preferred name and custom instructions stay on this device and origin, without sync. When enabled, they go to the providers generating normal replies from the next message. Temporary chats use them only when you explicitly enable personalization for that chat. The temporary choice does not change your normal-chat setting. A reply may reflect these settings and be saved with normal history or a rating.", "requires": ["personalization"]},
@@ -56,13 +57,14 @@ export const PRIVACY = {
   ],
   ja: [
     {"title": "MAGIについて", "text": "武田 伸也の人格とtk.stの要約をもとに、3人格が議論する実験的なパロディです。「新世紀エヴァンゲリオン」のMAGIに着想を得ています。実務での利用は想定していません。機密情報や個人情報は入力しないでください。"},
-    {"title": "採決", "text": "賛否を問う質問では、自動で審議・採決します。説明だけがほしいときは「採決なしで」と添えてください。", "requires": ["magi_panel"]},
+    {"title": "採決", "text": "入力欄で「採決」を選んでいるとき、賛否を問う質問では自動で審議・採決します。説明だけがほしいときは「討議」を選ぶか、「採決なしで」と添えてください。", "requires": ["magi_panel"]},
     {"title": "利用上限", "text": "入力は1回1,000文字、1日60回まで。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
     {"title": "AIへの送信", "text": "討議する本文・画像はOpenAI・DeepSeek・Anthropicの3社へ送ります。討議後の判定と確認質問はAnthropicが生成し、失敗時は同じ材料をOpenAIへ1回送り直すことがあります。本文・直近の会話・討議・人格カード・画面の状況説明を使います。最終回答はライトがOpenAI、ダークがAnthropicです。"},
     {"title": "送信先での保存・学習", "text": "OpenAI：米国へ送信。不正利用監視のため最大30日保持し、既定では学習に使いません。Anthropic：既定では学習に使わず、通常30日以内に削除（安全管理・法令等の例外あり）。DeepSeek：中国のサーバーに保存し、学習に使うことがあります。"},
     {"title": "発言の分類", "text": "今回と直近2件までのユーザー本文に加え、最新の発言に添えた画像（PDFの先頭ページ画像を含む。対応形式・寸法のもの）をTypeSafe AI（Jev）へ送ります。初回は最初の発言から会話の言語も決めます。過去の画像・通常のAI回答・DJの状況説明は送りません。言語は端末の会話に保存し、分類結果はサイトのDBに保存しません。同社はAPI入力を学習に使わないとしています。", "requires": ["classification_state"]},
     {"title": "確認質問", "text": "確認への回答を分類するときは、元の相談・確認の質問と選択肢・直前の分類結果もTypeSafe AIへ送ります。通常のAI回答や討議は送りません。質問と選択肢は端末の会話に保存します。", "requires": ["clarify"]},
-    {"title": "高速モード", "text": "高速モードでは3人格の討議をしないため、DeepSeekへは送りません。回答はライトがOpenAI、ダークがAnthropicが書きます（応答前に失敗したときはもう一方へ1回）。会話の題・次の質問の候補・分類・Web検索・サイト案内は通常と同じです。", "requires": ["reply_mode"]},
+    {"title": "高速モード", "text": "高速モード（特定の人格への個別質問を除く）では3人格の討議をしないため、DeepSeekへは送りません。回答はライトがOpenAI、ダークがAnthropicが書きます（応答前に失敗したときはもう一方へ1回）。会話の題・次の質問の候補・分類・Web検索・サイト案内は通常と同じです。", "requires": ["reply_mode"]},
+    {"title": "1人格への個別質問", "text": "先頭に @MELCHIOR-1 などを付けて1人格へ直接質問すると、回答はその人格の会社だけに送ります（MELCHIOR-1 は DeepSeek、BALTHASAR-2 は Anthropic、CASPER-3 は OpenAI）。事実確認とWeb検索は従来の事実回答を優先します。会話の題・次の質問の候補・分類・サイト案内・サイト側の保存は通常と同じです。", "requires": ["direct_persona"]},
     {"title": "事実確認と検索", "text": "事実の質問とサイト案内は討議せず、ライトはOpenAI、ダークはAnthropicが答えます。最新情報の検索は両テーマともOpenAIを使い、本文開始前に失敗した場合はAnthropicへ1回切り替えることがあります。引用ページの本文を回答する会社へ送って照合し、JavaScriptで描くページはCloudflareのブラウザで読むことがあります。曲の推薦と個人的な相談は3人格で討議します。", "requires": ["fact_mode"]},
     {"title": "検索時の位置情報・上限", "text": "位置情報がオンのAndroidでは、OSの許可を得て端末の座標と市・地域をMAGIへ送ります。取得できなければ通信元から推定した市・地域を使い、その旨を表示します。Webと旧アプリは通信元の推定を使います。設定オフでは両方を使いません。検索する会社へ渡すのは、場所を指定していない、場所で答えが変わりうる質問だけです（質問の分類で判断し、判断できないときは渡します）。使った場所は回答に表示します。座標は履歴の項目として保存しません。検索はUTCの日ごとにIPあたり20回、全体300回まで。検索できない場合や裏付けのない項目は、その旨を伝えます。引用は回答と一緒に端末へ保存します。", "requires": ["fact_mode"]},
     {"title": "メッセージへの絵文字", "text": "Shinya Takedaがあなたのメッセージに付ける絵文字は、回答を書くときに一緒に選ぶため、追加の送信はありません。Web検索で答えた回だけ、絵文字を選ぶために回答の後で最新の発言の先頭600文字まで（画像・添付は件数だけ）をAnthropicへ送ります。応答前に失敗した場合はOpenAIへ1回切り替えることがあります。絵文字は端末の会話と一緒に保存します。", "requires": ["prompt_reaction"]},
@@ -70,7 +72,7 @@ export const PRIVACY = {
     {"title": "画像", "text": "1回4枚まで。端末で縮小してから、本文と同じようにAIへ送ります。"},
     {"title": "添付ファイル", "text": "テキスト・コード・PDFは端末で文字を取り出し、その文字だけを会話と同じAIへ送ります。前の添付も含めて1回1万文字までで、超えた古い添付は名前だけを送ります。PDFは先頭のページを画像でも送ります（画像の4枚の枠を使います）。取り出した文字はTypeSafe AIに送りませんが、最新の発言に添えたPDFのページ画像は発言の分類のため送ることがあります。", "requires": ["attachments"]},
     {"title": "サイト側の保存", "text": "回答をGood / Badで評価した場合は、そのやり取りとIPアドレスをDBに最長1年保存します。評価しない入力はDBに保存しません。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "excludes": ["conversation_storage"]},
-    {"title": "サイト側の保存", "text": "設定の「会話をサイトに保存」をオフにしない限り、質問とMAGIの最終回答を、MAGIの確認と改善のためにIPアドレスと一緒にサイトのDBへ最長1年保存します。質問は文字だけで、画像は枚数、添付ファイルは名前だけを保存します。人格の討議は保存しません。一時チャットと、設定をオフにして送った会話は保存しません。オフにしても、保存済みの会話は消えません。絵文字のリアクションを付けた場合も、そのやり取りとIPアドレスを最長1年保存します。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "requires": ["conversation_storage"]},
+    {"title": "サイト側の保存", "text": "設定の「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）を、MAGIの確認と改善のためにIPアドレスと一緒にサイトのDBへ最長1年保存します。質問は文字だけで、画像は枚数、添付ファイルは名前だけを保存します。3人格の討議内容は保存しません。一時チャットと、設定をオフにして送った会話は保存しません。オフにしても、保存済みの会話は消えません。絵文字のリアクションを付けた場合も、そのやり取りとIPアドレスを最長1年保存します。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "requires": ["conversation_storage"]},
     {"title": "端末の履歴", "text": "履歴はブラウザのローカルストレージに保存します。永続的な保存ではないため、重要な会話は書き出してください。", "id": "history"},
     {"title": "一時チャット", "text": "一時チャットの会話内容はMAGIの履歴・ファイル・DBに保存しません。評価・共有は使えず、コピー・再試行・対応時の読み上げを使えます。IPと日ごとの利用回数は記録します。再読み込み・終了で内容を破棄します。コピー先には内容が残ります。外部AIには会話を送り、各社の保存方針が適用されます。一時チャットの音声はCloudflareの音声キャッシュを使いません。", "requires": ["temporary_chat"]},
     {"title": "パーソナライズ", "text": "呼び方とカスタム指示は端末・オリジンごとに保存し、同期しません。オンにすると通常チャットの次の送信から、回答を生成する会社へ送ります。一時チャットでは、そのチャットの設定で明示的にオンにした場合だけ使います。一時での選択は通常チャットの設定を変更しません。設定を反映した回答は通常履歴や評価対象のやり取りに残ることがあります。", "requires": ["personalization"]},
@@ -156,6 +158,7 @@ export const DEFAULTS = {
   history_max_messages: 12, // サーバ側の防御的 trim
   persona_history_max_chars: 400, // 人格の履歴に入れる、過去の回の自分の意見1件あたりの上限（意見は120字以内の指定）
   persona_response_max_chars: 4000, // 120字の指示を大きく外した応答が討議の入力を膨らませないための保険
+  direct_persona_max_tokens: 1536, // 1人格への個別質問は本回答なので、討議カード（512）より出力上限に余裕を持たせる
   daily_limit: 60,  // IP×日次の上限（メッセージ数）
   global_daily_limit: 300, // 全利用者の合計の日次の上限。ふだんは多い日でも30回ほどなので、その10倍
   // rate_limit の行（IP・全体の回数、通知を送った印）を残す日数。どの上限も当日（UTC）の行しか読まない。
@@ -276,15 +279,24 @@ const EVIDENCE_RULES = [
   '他の人格の発言を参照するときは、渡された記録にその内容があり、誰がどの回に述べたかが一致する場合だけ引用・要約する。記録にない賛同・反論・理由を作らず、自分の新しい考えとして述べる。',
 ].join('\n');
 PERSONAS.forEach(p => {
-  p.system_prompt = [
-    `あなたは、Shinya Takeda という一人の人間の中にある3つの面の1つ「${p.name}」（${p.codename}）。`,
-    'このチャット（MAGI）では、3つの面（Enthusiast・Humanist・Strategist）がそれぞれ意見を出し、それを読んだ Shinya Takeda 本人が利用者に答える。',
-    `この呼び出しで頼むのは、${p.name} としてのあなたの意見・感想・問いだけ。書いた文章はそのまま画面の ${p.name} のカードに出て、ほかの2つの面と本人が読む。`,
+  const temperament = [
     '',
     '【気質と話し方】',
     ...p.temperament,
     `一人称は「${p.first_person}」。`,
     EVIDENCE_RULES,
+  ];
+  p.system_prompt = [
+    `あなたは、Shinya Takeda という一人の人間の中にある3つの面の1つ「${p.name}」（${p.codename}）。`,
+    'このチャット（MAGI）では、3つの面（Enthusiast・Humanist・Strategist）がそれぞれ意見を出し、それを読んだ Shinya Takeda 本人が利用者に答える。',
+    `この呼び出しで頼むのは、${p.name} としてのあなたの意見・感想・問いだけ。書いた文章はそのまま画面の ${p.name} のカードに出て、ほかの2つの面と本人が読む。`,
+    ...temperament,
+  ].join('\n');
+  p.direct_system_prompt = [
+    `あなたは、Shinya Takeda という一人の人間の中にある3つの面の1つ「${p.name}」（${p.codename}）。`,
+    'このチャット（MAGI）では通常、3つの面（Enthusiast・Humanist・Strategist）が議論し Shinya Takeda 本人が答えるが、今回は利用者があなたの面だけに直接質問している。',
+    '書いた文章はそのまま利用者への回答になる。名前は画面が出すので、本文から書き始める。',
+    ...temperament,
   ].join('\n');
 });
 
@@ -354,7 +366,7 @@ const chatPersonaRole = [
   'カードに収まるよう、2〜3文（日本語なら120字、英語なら40語ほど）で書く。名前は画面が出すので、本文から書き始める。',
 ].join('\n');
 PERSONAS.forEach(p => {
-  p.role = { chat: chatPersonaRole, direct: '今回は利用者があなたの面だけに質問している。先頭の @ は宛先。自分のこれまでの発言と他の面の言葉を区別し、自分の判断と根拠を直接答える。他の面の発言や採決結果を作らない。', magi: '【書き方】\n' + magiPersonaRole };
+  p.role = { chat: chatPersonaRole, direct: '今回は利用者があなたの面だけに質問している。先頭の @ は宛先。自分のこれまでの発言と他の面の言葉を区別し、自分の判断と根拠を直接、簡潔かつ十分に答える。他の面の発言や採決結果を作らない。', magi: '【書き方】\n' + magiPersonaRole };
 });
 
 // 双方向制御文字（正規表現の文字クラスの中身）。言語サンプルと議題の入力検査で共有する
