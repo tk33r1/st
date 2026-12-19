@@ -229,6 +229,19 @@ try {
     assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' mode kept');
     // 重ねた絵文字は開き直しても「🎃 2」のまま
     assert.equal(await page.locator('.agent-user').first().locator('.prompt-reaction').evaluate(el => getComputedStyle(el, '::before').content.replaceAll(String.fromCharCode(160), ' ') + el.getAttribute('aria-pressed')), '"🎃 2"true', name + ' joined restored');
+    await mode.click(); await menu.locator('[data-mode="vote"]').click();
+    assert.equal(await modeLabel(), label('採決', 'Vote'));
+    await page.locator('#btn-history-agent').click();
+    const search = page.locator('#magi-chat-search');
+    await search.fill('どこにもない語'); assert.equal(await page.locator('.chat-options').count(), 0);
+    await search.fill('討議後'); await page.locator('.chat-options').first().click();
+    await page.locator('.chat-editor input').fill('予定 <test>');
+    await page.locator('.chat-editor button').first().click();
+    await search.fill('予定 <test>'); await page.locator('.chat-options').first().click();
+    await page.locator('.chat-editor button').last().click();
+    const title = page.locator('.agent-history-title, .session-title').first();
+    assert.equal(await title.innerText(), '📌 予定 <test>');
+    await title.click();
     assert.deepEqual(errors, [], name);
     await context.close();
     checked++;

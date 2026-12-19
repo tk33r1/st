@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.4.2';
+var APP_VERSION = '7.4.3';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -2308,6 +2308,7 @@ function agentImportSession(row, fallbackTime) {
   var history = cleanHistory(row.history);
   if (history.length !== row.history.length) throw agentImportError('invalid');
   var session = { id: row.id, timestamp: time, title: row.title || '', history: history };
+  if (row.pinned === true) session.pinned = true;
   if (row.reply_language != null && typeof cleanReplyLanguage === 'function') { var language = cleanReplyLanguage(row.reply_language); if (language) session.reply_language = language; }
   if (row.shared != null && typeof cleanAgentShared === 'function') { var shared = cleanAgentShared(row.shared); if (shared) session.shared = shared; }
   return session;
@@ -3315,8 +3316,8 @@ function syncCurrentToSaved() {
     safeStore('magi_current_history', agentHistory); // 本文を、この ID と組にし直す
   }
   var stamp = Date.now();
-  sessions.unshift({ id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
-  if (!nativeAndroid && sessions.length > 50) sessions.pop();
+  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
+  if (!nativeAndroid) trimAgentChats(sessions, 50);
   writeSavedSessions(sessions);
   agentSavedBase = { id: currentSessionId, stamp: stamp, text: JSON.stringify(agentHistory) };
   if (document.getElementById('agent-history-list')) renderSavedSessionsList();
@@ -4400,6 +4401,88 @@ function setupDebateToggle(turn, item) {
   setDebateOpen(button, agentFlag('magi_debate_open', false) || cards.contains(document.activeElement));
   button.addEventListener('click', function () { setDebateOpen(button, cards.hidden); });
 }
+
+// 一覧の並べ替えは表示用の写しだけ。検索語は保存・送信しない。
+function filterAgentChats(list, sessions) {
+  var search = list.parentNode.querySelector('#magi-chat-search');
+  if (!search) {
+    search = document.createElement('input'); search.type = 'search'; search.id = 'magi-chat-search';
+    search.autocomplete = 'off'; search.spellcheck = false;
+    search.placeholder = tr('Search chats on this device', '端末内のチャットを検索');
+    search.setAttribute('aria-label', search.placeholder);
+    list.before(search);
+    search.addEventListener('input', renderSavedSessionsList);
+  }
+  function normalize(s) { return String(s || '').normalize('NFKC').toLowerCase(); }
+  var key = normalize(search.value.trim());
+  function matches(m) {
+    if (normalize(contentText(m.content)).includes(key)) return true;
+    return m.debate && Object.values(m.debate).some(function (d) {
+      return [d.round1, d.round2].concat((d.followups || []).map(function (f) { return f.text; })).some(function (s) { return normalize(s).includes(key); });
+    });
+  }
+  return sessions.filter(function (s) {
+    return s.mode !== 'temporary' && (!key || normalize(s.title).includes(key) || (s.history || []).some(matches));
+  }).sort(function (a, b) { return Number(b.pinned === true) - Number(a.pinned === true); });
+}
+function agentChatTools(list, sessions) {
+  list.querySelectorAll('.session-item, .agent-history-row').forEach(function (row, i) {
+    var session = sessions[i], more = document.createElement('button');
+    more.type = 'button'; more.className = 'chat-options'; more.textContent = '⋯';
+    more.setAttribute('aria-label', tr('Manage chat', 'チャットの管理'));
+    more.setAttribute('aria-expanded', 'false');
+    if (session.pinned === true) row.querySelector('.session-title, .agent-history-title').prepend('📌 ');
+    row.lastElementChild.before(more);
+    more.addEventListener('click', function () {
+      var open = more.getAttribute('aria-expanded') === 'true';
+      list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
+      list.querySelectorAll('.chat-options').forEach(function (el) { el.setAttribute('aria-expanded', 'false'); });
+      if (open) return;
+      var editor = document.createElement('div'); editor.className = 'chat-editor';
+      var name = document.createElement('input'); name.value = session.title; name.maxLength = 100;
+      name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
+      editor.appendChild(name);
+      function update(change) {
+        var rows = typeof loadSavedSessions === 'function' ? loadSavedSessions() : readSavedSessions();
+        var n = rows.findIndex(function (s) { return session.id === s.id; });
+        if (n < 0 || rows[n].timestamp !== session.timestamp || agentBusy && session.id === currentSessionId) {
+          agentToast(tr('Chat changed or still replying. Try again.', '会話の更新後にもう一度お試しください。')); return;
+        }
+        var record = Object.assign({}, rows[n], change, { timestamp: Math.max(Date.now(), session.timestamp + 1) });
+        rows[n] = record;
+        if (typeof writeSavedSessions === 'function') writeSavedSessions(rows);
+        else safeStore('magi_saved_sessions', rows);
+        if (!agentTemporary() && currentSessionId === record.id) {
+          if (change.title) setAgentTitle(record.title);
+          if (agentSavedBase && agentSavedBase.id === record.id && agentSavedBase.stamp === session.timestamp) agentSavedBase.stamp = record.timestamp;
+        }
+        renderSavedSessionsList();
+        var target = Array.from(list.querySelectorAll('.session-item, .agent-history-row')).find(function (el) { return el.dataset.id === session.id; });
+        (target ? target.querySelector('.chat-options') : document.getElementById('magi-chat-search')).focus();
+      }
+      function action(label, click) {
+        var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = label;
+        btn.addEventListener('click', click); editor.appendChild(btn);
+      }
+      function rename() { if (name.value.trim()) update({ title: name.value.trim() }); else name.focus(); }
+      action(tr('Rename', '名前を変更'), rename);
+      action(session.pinned ? tr('Unpin', '固定解除') : tr('Pin', '固定'), function () { update({ pinned: !session.pinned }); });
+      editor.addEventListener('keydown', function (e) {
+        if (e.isComposing) return;
+        if (e.key === 'Enter' && e.target === name) { e.preventDefault(); rename(); }
+        if (e.key === 'Escape') { e.stopPropagation(); more.click(); more.focus(); }
+      });
+      more.setAttribute('aria-expanded', 'true'); row.after(editor);
+    });
+  });
+}
+function trimAgentChats(rows, limit) {
+  if (rows.length <= limit) return;
+  for (var i = rows.length - 1; i > 0; i--) {
+    if (!rows[i].pinned) { rows.splice(i, 1); return; }
+  }
+  rows.pop();
+}
 // MAGI_CHAT_TOOLS_END
 
 // AGENT_REPLY_MODE_BEGIN
@@ -5243,8 +5326,8 @@ var ICON_TRASH = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24
 function renderSavedSessionsList() {
   var list = document.getElementById('agent-history-list');
   if (!list) return;
-  var sessions = readSavedSessions();
-  if (!sessions.length) { list.innerHTML = '<div class="agent-panel-empty">' + tr('No saved conversations.', '保存したチャットはありません。') + '</div>'; return; }
+  var sessions = filterAgentChats(list, readSavedSessions());
+  if (!sessions.length) { list.innerHTML = '<div class="agent-panel-empty">' + (document.getElementById('magi-chat-search').value.trim() ? tr('No matches', '一致する会話がありません') : tr('No saved conversations.', '保存したチャットはありません。')) + '</div>'; return; }
   list.innerHTML = sessions.map(function (s) {
     return '<div class="session-item" data-id="' + esc(s.id) + '">'
       + '<button type="button" class="session-load" data-id="' + esc(s.id) + '">'
@@ -5253,6 +5336,7 @@ function renderSavedSessionsList() {
       + '<button type="button" class="session-del" data-id="' + esc(s.id) + '" title="' + tr('Delete chat', 'チャットを削除') + '">' + ICON_TRASH + '</button>'
       + '</div>';
   }).join('');
+  agentChatTools(list, sessions);
   list.querySelectorAll('.session-load').forEach(function (el) {
     el.addEventListener('click', function () { loadSavedSession(el.dataset.id); closeAgentPanels(); });
   });

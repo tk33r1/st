@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.4.3",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "端末内でチャットのタイトル・質問・回答・討議を検索できます。",
+          "よく使う会話を先頭に固定したり、名前を変更したりできます。"
+        ],
+        "en": [
+          "Search titles, messages and debates on this device.",
+          "Pin important chats and rename them in your history."
+        ]
+      }
+    },
+    {
       "version": "7.4.2",
       "date": "2026-12-19",
       "changes": {
