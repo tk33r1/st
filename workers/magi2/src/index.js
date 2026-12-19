@@ -1428,8 +1428,16 @@ function factAnswerMessages({ cards, messages, langNote, theme = null, guide = n
     { role: 'system', content: SYNTHESIZER.voice_rules },
     // Webの回答は出典の照合の契約（RESEARCH.answer_rules）を優先し、書式の指示を足さない
     ...(research ? [] : [{ role: 'system', content: rich ? SYNTHESIZER.rich_rules : SYNTHESIZER.brief_rule }]),
-    ...synthHistoryMessages(messages),
+    ...synthHistoryMessages(imageOnlyLast(messages)),
   ];
+}
+
+// 画像だけの発言（本文が空）は、高速モードと同じ文（FAST_REPLY.image_only）を本文に置き、何を答えるかを渡す。
+// 分類は画像から目的（research・site）を決めるので、事実回答にも空の本文が届きうる（Web検索には入らない。fresh を聞かないため）
+function imageOnlyLast(messages) {
+  const last = messages.at(-1);
+  if (!last || last.role !== 'user' || contentText(last.content).trim() || !contentImages(last.content).length) return messages;
+  return [...messages.slice(0, -1), { ...last, content: prependText(FAST_REPLY.image_only, last.content) }];
 }
 
 // 討議メモを渡さず、本人のカード・言語・検証済みページと会話だけで答える。
