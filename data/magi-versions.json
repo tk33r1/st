@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.6",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "チャット画面のデザインを刷新しました。本文を読みやすい書体と枠なしのレイアウトにし、見出しや出典、コードブロック（コピーボタン付き）を見やすく整えました。",
+          "3人格の比較をカードで見やすく整理し、比較と全ラウンドの討議ログを切り替えて読めるようにしました。",
+          "ヘッダーや入力欄、メニューにすりガラス調の質感を取り入れ、既定以外のモードを選んでいるときは閉じた入力欄の上にも表示します。"
+        ],
+        "en": [
+          "Redesigned the chat interface with a cleaner reading font, borderless replies, source pills and copyable code blocks.",
+          "Organized the three-persona comparison into clean cards with a toggle between summary comparison and all rounds.",
+          "Added translucent glass styling to the header, composer and menus, and a compact mode indicator when a non-default mode is selected."
+        ]
+      }
+    },
+    {
       "version": "7.5.3",
       "date": "2026-12-19",
       "changes": {

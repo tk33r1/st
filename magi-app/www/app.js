@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.5.3';
+var APP_VERSION = '7.6';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -4515,10 +4515,36 @@ function setDebateOpen(button, open) {
   button.setAttribute('aria-expanded', String(open));
   button.nextElementSibling.hidden = !open;
 }
+function setupDebateViewBar(cards) {
+  if (!cards || cards.querySelector(':scope > .debate-view-bar')) return;
+  var bar = document.createElement('div');
+  bar.className = 'debate-view-bar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
+  [
+    ['all', tr('All', 'すべて')],
+    ['compare', tr('Summary', '比較')],
+    ['rounds', tr('All rounds', '全ラウンド')]
+  ].forEach(function (opt) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.debateTab = opt[0];
+    b.setAttribute('aria-pressed', String(opt[0] === 'all'));
+    b.textContent = opt[1];
+    b.addEventListener('click', function () {
+      cards.dataset.debateView = opt[0];
+      bar.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn === b)); });
+    });
+    bar.appendChild(b);
+  });
+  cards.dataset.debateView = 'all';
+  cards.prepend(bar);
+}
 function setupDebateToggle(turn, item) {
   var cards = turn.querySelector(':scope > .agent-personas');
   if (!cards || !item.debate || turn.querySelector('.debate-toggle')) return;
   agentComparison(cards, item);
+  setupDebateViewBar(cards);
   var button = document.createElement('button');
   button.type = 'button'; button.className = 'debate-toggle';
   button.textContent = item.magi?.votes ? tr('Compare votes and reasons', '票の推移と理由を比較') : tr('Compare three perspectives', '3人格の意見を比較');
@@ -4851,14 +4877,18 @@ function agentComparison(cards, item) {
       || rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
     var row = document.createElement('div'), title = document.createElement('strong');
     row.className = 'chat-comparison-row';
-    row.dataset.codename = p.codename;
-    row.dataset.index = '0' + (idx + 1);
+    if (row.dataset) {
+      row.dataset.codename = p.codename;
+      row.dataset.index = '0' + (idx + 1);
+    }
     title.textContent = p.codename;
     row.appendChild(title);
-    var role = document.createElement('small');
-    role.className = 'chat-comparison-role';
-    role.textContent = p.name;
-    row.appendChild(role);
+    if (p.name) {
+      var role = document.createElement('small');
+      role.className = 'chat-comparison-role';
+      role.textContent = p.name;
+      row.appendChild(role);
+    }
     if (final) {
       var votes = document.createElement('span');
       votes.className = 'chat-comparison-vote';
@@ -4906,33 +4936,11 @@ function agentComparison(cards, item) {
   if (point) {
     var note = document.createElement('p');
     note.className = 'chat-decision-point';
-    note.dataset.label = tr('Deciding factor', '判断の分かれ目');
+    if (note.dataset) note.dataset.label = tr('Deciding factor', '判断の分かれ目');
     note.textContent = point;
     review.appendChild(note);
   }
-  var bar = document.createElement('div');
-  bar.className = 'debate-view-bar';
-  bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
-  [
-    ['all', tr('All', 'すべて')],
-    ['compare', tr('Summary', '比較')],
-    ['rounds', tr('All rounds', '全ラウンド')]
-  ].forEach(function (opt) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.debateTab = opt[0];
-    b.setAttribute('aria-pressed', String(opt[0] === 'all'));
-    b.textContent = opt[1];
-    b.addEventListener('click', function () {
-      cards.dataset.debateView = opt[0];
-      bar.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn === b)); });
-    });
-    bar.appendChild(b);
-  });
-  cards.dataset.debateView = 'all';
   cards.prepend(review);
-  cards.prepend(bar);
 }
 function agentBranchItem(el) {
   var turn = el.closest('.agent-turn');
