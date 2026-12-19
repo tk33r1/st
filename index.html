@@ -71,6 +71,20 @@
       --duration-fast: calc(0.1s * var(--phi));
       --duration-normal: calc(0.162s * var(--phi));
       --duration-slow: calc(0.262s * var(--phi));
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --border-subtle: rgba(0, 0, 0, 0.06);
+      --glass-bg: rgba(243, 244, 246, 0.8);
+      --glass-surface: rgba(255, 255, 255, 0.86);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06);
       --music-color: #8b5cf6;
       /* 文字・アイコンに使う色は、明るい背景（#f3f4f6〜#ffffff）で 4.5:1 以上にする。ダークは下で明るい色に替える */
       --bike-color: #c2410c;
@@ -91,6 +105,13 @@
       --secondary-color: #888888;
       --dim-color: #8f8f8f;
       --border-color: #333333;
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --glass-bg: rgba(12, 12, 12, 0.78);
+      --glass-surface: rgba(26, 26, 30, 0.86);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.48);
+      --shadow-lg: 0 18px 54px rgba(0, 0, 0, 0.62);
       --music-color: #c084fc;
       --bike-color: #fb923c;
       --error-color: #ef4444;
@@ -1922,10 +1943,12 @@
       max-height: calc(100dvh - 100px);
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: var(--surface-color);
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
       border: 1px solid var(--border-color);
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md), var(--glass-highlight);
       z-index: 50;
       display: flex;
       flex-direction: column;
@@ -1945,7 +1968,11 @@
     /* #agentdock-resizer geometry + :hover live with #sidebar-resizer (same control). */
 
     #agent-log {
-      background:var(--bg-color);color:var(--text-color);
+      background: var(--bg-color); color: var(--text-color);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.68;
+      -webkit-font-smoothing: antialiased;
       scroll-padding-bottom: calc(var(--agent-compose-height, 4rem) + 4.25rem);
       scroll-behavior: smooth;
       display: flex;
@@ -1968,9 +1995,9 @@
     .agent-user>span {
       display: inline-block;
       max-width: 85%;
-      padding: 0.5rem 0.8rem;
-      border-radius: 1.35rem;
-      line-height: 1.6;
+      padding: 0.6rem 0.95rem;
+      border-radius: var(--radius-lg) var(--radius-lg) 6px var(--radius-lg);
+      line-height: 1.65;
       background: var(--surface-hover);
       color: var(--text-color);
       word-break: break-word;
@@ -1996,9 +2023,9 @@
       .agent-reply.is-pressed, .persona-card.is-pressed { opacity: 0.78 }
     }
     /* 会話を始めた時刻（最初のプロンプトを送った時刻）。PC だけ会話の最上部に出す */
-    .agent-started { text-align: center; font-size: 11px; color: var(--secondary-color); margin: 0.1rem 0 0.4rem; font-variant-numeric: tabular-nums }
-    .prompt-menu { position: fixed; z-index: 9500; min-width: 220px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); font-size: 14px }
-    .prompt-menu-time { padding: 8px 12px 4px; font-size: 12px; color: var(--secondary-color); font-variant-numeric: tabular-nums }
+    .agent-started { text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--secondary-color); margin: 0.1rem 0 0.4rem; font-variant-numeric: tabular-nums }
+    .prompt-menu { position: fixed; z-index: 9500; min-width: 220px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); font-family: var(--font-sans); font-size: 14px }
+    .prompt-menu-time { padding: 8px 12px 4px; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); font-variant-numeric: tabular-nums }
     .prompt-menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer }
     .prompt-menu button:hover, .prompt-menu button:focus-visible, .prompt-menu button:active { background: var(--surface-hover); outline: none }
     .prompt-menu button svg { flex-shrink: 0 }
@@ -2015,36 +2042,57 @@
     .md > :first-child { margin-top: 0 }
     .md > :last-child { margin-bottom: 0 }
     .md .md-p { margin: 0 0 0.85em }
-    .md .md-h { margin: 1.1em 0 0.45em; font-weight: 700; line-height: 1.45; color: var(--text-color) }
+    .md .md-h { margin: 1.2em 0 0.45em; font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; color: var(--text-color) }
     .md h3.md-h { font-size: 1.18em }
     .md h4.md-h { font-size: 1.05em }
     .md strong { font-weight: 700; color: var(--text-color) }
-    .md code { padding: 0.1em 0.35em; border-radius: 4px; background: var(--surface-hover); font-size: 0.92em }
-    .md .md-list { margin: 0 0 0.85em; padding-left: 1.8em; list-style: revert }
-    .md .md-list li { margin: 0.25em 0 }
+    .md code { padding: 0.12em 0.4em; border-radius: 6px; background: var(--surface-hover); font-family: var(--font-mono); font-size: 0.88em }
+    .md .md-code { margin: 0.45em 0 0.95em; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-alt); overflow: hidden }
+    .md .md-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--border-subtle); background: var(--surface-hover) }
+    .md .md-code-lang { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--secondary-color); text-transform: lowercase }
+    .md .md-code-copy { position: relative; min-height: 28px; padding: 0 10px; border: 1px solid var(--border-color); border-radius: var(--radius-pill); background: var(--surface-color); color: var(--text-color); font-family: var(--font-sans); font-size: 11px; font-weight: 500; cursor: pointer; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast) }
+    .md .md-code-copy::after { content: ''; position: absolute; inset: -8px -4px }
+    .md .md-code-copy:hover, .md .md-code-copy:focus-visible { color: var(--primary-color); border-color: var(--primary-color); outline: none }
+    .md .md-code pre { margin: 0; padding: 0.85rem 0.95rem; overflow-x: auto; -webkit-overflow-scrolling: touch; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.6; color: var(--text-color) }
+    .md .md-code pre code { padding: 0; border-radius: 0; background: transparent; font-size: inherit }
+    .md .md-code-cites { display: flex; flex-wrap: wrap; gap: 4px; padding: 0.35rem 0.75rem; border-top: 1px solid var(--border-subtle) }
+    .md .md-list { margin: 0 0 0.85em; padding-left: 1.6em; list-style: revert }
+    .md .md-list li { margin: 0.3em 0 }
     .md .md-list li::marker { color: var(--primary-color) }
-    .md .md-hr { margin: 1em 0; border: 0; border-top: 1px solid var(--border-color) }
-    .md .md-quote { margin: 0 0 0.85em; padding: 0.1em 0 0.1em 0.8em; border-left: 3px solid var(--border-color); color: var(--secondary-color) }
-    .md .md-table { margin: 0.2em 0 0.95em; overflow-x: auto; -webkit-overflow-scrolling: touch }
-    .md table { width: 100%; border-collapse: collapse; font-size: 0.94em; line-height: 1.55 }
-    .md th, .md td { padding: 0.5em 0.65em; border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top }
-    .md th { font-weight: 700; white-space: nowrap }
-    .md .md-cite { margin-inline: 2px; text-decoration: underline; color: var(--primary-color) }
+    .md .md-hr { margin: 1.1em 0; border: 0; border-top: 1px solid var(--border-color) }
+    .md .md-quote { margin: 0 0 0.85em; padding: 0.2em 0 0.2em 0.9em; border-left: 3px solid var(--primary-color); color: var(--secondary-color) }
+    .md .md-table { margin: 0.3em 0 1em; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-alt) }
+    .md table { width: 100%; border-collapse: collapse; font-size: 0.92em; line-height: 1.55 }
+    .md th, .md td { padding: 0.55em 0.75em; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top }
+    .md tr:last-child td { border-bottom: 0 }
+    .md th { font-weight: 600; white-space: nowrap; background: var(--surface-hover); color: var(--text-color) }
+    .md .md-cite { display: inline-flex; align-items: center; justify-content: center; margin-inline: 2px; padding: 0 0.42em; min-height: 1.35em; border-radius: var(--radius-pill); background: var(--primary-bg); color: var(--primary-color); font-family: var(--font-mono); font-size: 0.76em; font-weight: 600; line-height: 1.3; text-decoration: none; vertical-align: 0.12em; transition: background-color var(--duration-fast) }
+    .md .md-cite:hover, .md .md-cite:focus-visible { background: var(--primary-bg-hover) }
 
-    .agent-personas { display: grid; gap: 1.25rem; margin: 0.5rem 0.1rem 1.25rem; }
+    .agent-personas { display: grid; gap: 0.95rem; margin: 0.45rem 0.05rem 1rem; }
+    .agent-personas[data-debate-view="compare"] > .persona-card { display: none; }
+    .agent-personas[data-debate-view="rounds"] > .chat-comparison { display: none; }
+    .debate-view-bar { display: inline-flex; align-items: center; gap: 2px; justify-self: start; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-alt); border: 1px solid var(--border-subtle); }
+    .debate-view-bar button { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--secondary-color); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; transition: background-color var(--duration-fast), color var(--duration-fast); }
+    .debate-view-bar button[aria-pressed="true"] { background: var(--surface-color); color: var(--primary-color); font-weight: 600; box-shadow: var(--shadow-sm); }
+    .debate-view-bar button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    @media (pointer: coarse) { .debate-view-bar button { min-height: 36px; padding: 0 13px; } }
     /* 雲は単一のSVG輪郭で塗りと枠線を描き、長文でも四辺の丸みを保つ。 */
-    .persona-card { position: relative; isolation: isolate; min-width: 0; padding: 1.65rem 1.8rem; }
+    .persona-card { position: relative; isolation: isolate; min-width: 0; padding: 1.2rem 1.35rem; }
     .persona-cloud { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; fill: var(--surface-alt); stroke: var(--border-color); stroke-width: 1; stroke-linejoin: round; }
     .persona-head::before, .persona-head::after { content: ''; position: absolute; border: 1px solid var(--border-color); border-radius: 50%; background: var(--surface-alt); pointer-events: none; }
     .persona-head::before { left: 15px; bottom: -7px; width: 11px; height: 11px; }
     .persona-head::after { left: 3px; bottom: -14px; width: 8px; height: 8px; }
-    .persona-card.thinking { animation: thinkingPulse calc(60s / var(--bpm)) ease-in-out infinite }
+    .persona-card.thinking { animation: thinkingPulse 1.8s ease-in-out infinite }
     .persona-card.thinking .persona-text { color: var(--secondary-color) }
 
     @keyframes thinkingPulse {
-        0%, 100% { opacity: 0.45 }
-        50% { opacity: 0.9 }
+        0%, 100% { opacity: 0.62 }
+        50% { opacity: 0.96 }
     }
+    @keyframes magiDotPulse { 0%, 100% { transform: scale(0.85); opacity: 0.45 } 50% { transform: scale(1.15); opacity: 1 } }
+    .magi-thinking.is-thinking::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--primary-color); animation: magiDotPulse 1.4s ease-in-out infinite }
+    @media (prefers-reduced-motion: reduce) { .persona-card.thinking, .magi-thinking.is-thinking::before { animation: none } }
 
     .persona-head {
       display: flex;
@@ -2054,36 +2102,39 @@
     }
 
     .persona-code {
-      font-size: 9px;
-      letter-spacing: 0.08em;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       color: var(--primary-color);
     }
 
     .persona-name {
-      font-size: 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       letter-spacing: 0.08em;
       color: var(--secondary-color);
     }
 
     .persona-text {
-      font-size: 11px;
+      font-size: 13px;
       color: var(--text-color);
-      line-height: 1.5;
+      line-height: 1.65;
       word-break: break-word;
       white-space: pre-wrap;
     }
 
-    .persona-round { margin-top: 0.25rem }
+    .persona-round { margin-top: 0.35rem }
 
     .persona-round:not([data-round="1"]) {
       border-top: 1px dashed var(--border-color);
-      padding-top: 0.25rem;
+      padding-top: 0.35rem;
     }
 
     /* 第3回以降：統合人格（本人）からこの人格への問い */
     .persona-ask {
-      font-size: 10px;
-      line-height: 1.5;
+      font-size: 12px;
+      line-height: 1.55;
       color: var(--primary-color);
       margin-bottom: 0.15rem;
       word-break: break-word;
@@ -2091,23 +2142,29 @@
 
     .persona-round-label {
       display: block;
-      font-size: 8px;
-      letter-spacing: 0.1em;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
       color: var(--dim-color);
-      margin-bottom: 0.1rem;
+      margin-bottom: 0.12rem;
     }
 
-    .agent-reply { margin-top: 0.8rem; padding: 0.9rem 1rem; border: 1px solid var(--primary-bg-hover); border-radius: 1.4rem; background: var(--primary-bg); color: var(--text-color); line-height: var(--phi); word-break: break-word; white-space: pre-wrap; }
+    .agent-reply { margin-top: 0.35rem; padding: 0.2rem 0.15rem 0.4rem; border: none; border-radius: 0; background: transparent; color: var(--text-color); line-height: 1.72; word-break: break-word; white-space: pre-wrap; }
 
     .agent-reply .agent-who {
-      display: block;
-      font-size: 9px;
-      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       color: var(--primary-color);
-      margin-bottom: 0.15rem;
+      margin-bottom: 0.4rem;
     }
 
-    .magi-thinking { display: inline-block; margin-inline-start: 8px; font-size: 10px; font-weight: 400; letter-spacing: 0; color: var(--secondary-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .magi-thinking { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 6px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--surface-alt); border: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0; color: var(--secondary-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     /* 書いている途中のカーソルは本文の末尾に付ける（操作列の下に出さない） */
     .agent-reply.streaming .agent-reply-body::after {
@@ -2253,7 +2310,7 @@
     .msg-reaction[aria-pressed="true"], .prompt-reaction[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); background: var(--primary-bg); }
     .msg-reaction:disabled, .prompt-reaction:disabled { opacity: 1; cursor: default; }
     .msg-reaction:focus-visible, .prompt-reaction:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    .agent-reply > .msg-reaction { right: calc(10px + var(--reaction-offset, 0px)); bottom: -15px; }
+    .agent-reply > .msg-reaction { right: calc(4px + var(--reaction-offset, 0px)); bottom: -10px; }
     .agent-reply.has-reaction { margin-bottom: 18px; }
     .agent-user > .prompt-reaction { right: calc(2px + var(--reaction-offset, 0px)); bottom: -15px; }
     .agent-user.has-reaction { margin-bottom: 16px; }
@@ -2322,15 +2379,17 @@
     .agent-err .agent-rid { color: var(--secondary-color) }
 
 
-    .agent-clarify { display:grid; gap:12px; margin-top:8px }
-    .agent-clarify fieldset { border:0; padding:0; margin:0; display:flex; flex-wrap:wrap; gap:6px; min-width:0 }
-    .agent-clarify legend { width:100%; margin-bottom:8px; white-space:pre-wrap }
-    .agent-clarify button,.agent-clarify input { font:inherit; color:inherit; background:transparent; border:1px solid currentColor; border-radius:6px; padding:8px; max-width:100%; overflow-wrap:anywhere }
-    .agent-clarify button { cursor:pointer; text-align:left }
-    .agent-clarify button[aria-pressed="true"] { background:var(--primary-color); color:var(--surface-color) }
-    .agent-clarify button:disabled { cursor:default; opacity:.6 }
-    .agent-clarify input { width:100%; box-sizing:border-box }
-    .agent-clarify input[hidden] { display:none }
+    .agent-clarify { display: grid; gap: 12px; margin-top: 10px; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-alt) }
+    .agent-clarify fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0 }
+    .agent-clarify legend { width: 100%; margin-bottom: 8px; font-weight: 600; font-size: 13.5px; color: var(--text-color); white-space: pre-wrap }
+    .agent-clarify button, .agent-clarify input { font: inherit; font-size: 13.5px; color: var(--text-color); background: var(--surface-color); border: 1px solid var(--border-color); border-radius: var(--radius-pill); min-height: 40px; padding: 7px 14px; max-width: 100%; overflow-wrap: anywhere; transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast) }
+    .agent-clarify button { cursor: pointer; text-align: left }
+    .agent-clarify button:hover:not(:disabled) { border-color: var(--primary-color); color: var(--primary-color) }
+    .agent-clarify button[aria-pressed="true"] { background: var(--primary-color); border-color: var(--primary-color); color: var(--surface-color); font-weight: 600 }
+    .agent-clarify button:disabled { cursor: default; opacity: .55 }
+    .agent-clarify input { width: 100%; box-sizing: border-box; border-radius: var(--radius-md); padding: 9px 12px }
+    .agent-clarify input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px }
+    .agent-clarify input[hidden] { display: none }
 
     /* 会話の上に入力欄を浮かせ、周囲はテーマの背景色へ滑らかに溶かす。 */
     #agent-compose-area {
@@ -2338,17 +2397,19 @@
       isolation: isolate; pointer-events: none;
     }
     #agent-compose-area::before {
-      content: ''; position: absolute; inset: -3.5rem 0 0; z-index: -1;
+      content: ''; position: absolute; inset: -3.5rem 0 0; z-index: -2;
       background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-color) 65%, transparent) 2.5rem, var(--bg-color) 5rem);
       pointer-events: none;
     }
     #agent-compose-area > * { pointer-events: auto }
     #agent-scroll-bottom {
       position: absolute; bottom: calc(100% + 0.65rem); left: 50%; transform: translateX(-50%);
-      display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+      display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
       border: 1px solid var(--border-color); border-radius: 50%;
-      background: color-mix(in srgb, var(--bg-color) 92%, transparent); color: var(--secondary-color);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.12); cursor: pointer;
+      background: var(--glass-surface); color: var(--secondary-color);
+      backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+      box-shadow: var(--shadow-sm), var(--glass-highlight); cursor: pointer;
+      transition: color var(--duration-fast), background-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring);
     }
     #agent-scroll-bottom[hidden] { display: none }
     #agent-scroll-bottom::after { content: ''; position: absolute; inset: -4px; border-radius: 50% }
@@ -2367,15 +2428,43 @@
       align-items: flex-end;
       gap: 0.15rem;
       padding: calc(0.2rem + 1px);
-      background: var(--surface-alt);
-      border: none;
+      background: transparent;
+      border: 1px solid transparent;
       pointer-events: auto;
       border-radius: calc(var(--composer-button) / 2 + 0.2rem);
-      transition: background-color var(--duration-fast);
+      font-family: var(--font-sans);
     }
+    #agent-composer::after {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      z-index: -1;
+      border-radius: inherit;
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm), var(--glass-highlight);
+      pointer-events: none;
+      transition: background-color var(--duration-fast), border-color var(--duration-fast), box-shadow var(--duration-fast);
+    }
+    #agent-composer:not(.is-expanded)[data-mode-indicator]::before {
+      content: '✦ ' attr(data-mode-indicator);
+      position: absolute; left: 12px; bottom: calc(100% + 6px);
+      max-width: calc(50% - 36px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 2px 10px; border-radius: var(--radius-pill);
+      background: var(--glass-surface); border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--primary-color);
+      pointer-events: none;
+    }
+    #agent-attach-tray:not(.hidden) ~ #agent-inputline #agent-composer::before { display: none; }
 
-    #agent-composer:focus-within {
-      background: var(--surface-hover);
+    #agent-composer:focus-within::after {
+      background: var(--surface-color);
+      border-color: color-mix(in srgb, var(--primary-color) 50%, var(--border-color));
+      box-shadow: var(--shadow-md), var(--glass-highlight);
     }
 
     /* 1行で始め、打った量に合わせて JS（fitAgentInput）が高さを伸ばす。7行を超えたら中でスクロール */
@@ -2463,10 +2552,12 @@
       z-index: 60;
       min-width: 9rem;
       padding: 0.25rem;
-      background: var(--surface-color);
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
       border: 1px solid var(--border-color);
-      border-radius: 10px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md), var(--glass-highlight);
     }
     #agent-attach-menu[hidden], #agent-attach-menu button[hidden] { display: none }
     #agent-attach-menu button {
@@ -2507,25 +2598,29 @@
       z-index: 60;
       width: min(16rem, calc(100vw - 2rem));
       padding: 0.25rem;
-      background: var(--surface-color);
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
       border: 1px solid var(--border-color);
-      border-radius: 10px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md), var(--glass-highlight);
     }
     .agent-personas[hidden] { display: none; }
-    .magi-starters { display: grid; gap: 6px; margin: 16px auto 12px; max-width: 340px; }
-    .magi-starter, .debate-toggle { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; text-align: left; line-height: 1.55; padding: 8px 12px; min-height: 40px; border: 1px solid var(--border-color); border-radius: 12px; color: var(--text-color); background: var(--surface-color); cursor: pointer; }
-    .magi-starter { width: 100%; overflow-wrap: anywhere; }
-    .magi-starter-label { display: block; color: var(--primary-color); font-size: 12px; }
-    .magi-starter-more { text-align: left; font-size: 13px; }
+    .magi-starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin: 16px auto 12px; max-width: 460px; }
+    .magi-starter { display: flex; align-items: flex-start; gap: 8px; width: 100%; font: inherit; font-size: 12.5px; text-align: left; line-height: 1.5; padding: 10px 13px; min-height: 42px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); color: var(--text-color); background: var(--surface-color); box-shadow: var(--shadow-sm); cursor: pointer; overflow-wrap: anywhere; transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast); }
+    .magi-starter > span { min-width: 0; flex: 1; }
+    .magi-starter-label { display: block; color: var(--primary-color); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+    .magi-starter-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--secondary-color); font-size: 12px; }
+    .magi-starter-more { grid-column: 1 / -1; text-align: left; font-size: 12.5px; }
     .magi-starter-more summary { cursor: pointer; padding: 8px 12px; color: var(--secondary-color); }
-    .magi-starter-list { display: grid; gap: 6px; }
-    .magi-starter::after { content: '↗'; margin-left: auto; color: var(--primary-color); }
-    .debate-toggle { background: transparent; color: var(--secondary-color); margin: 0 0 6px; border: 0; padding-left: 4px; }
-    .debate-toggle::before { content: '⬡'; color: var(--primary-color); }
-    .debate-toggle::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
-    .debate-toggle[aria-expanded=true]::after { transform: rotate(45deg); }
-    .magi-starter:hover, .debate-toggle:hover { color: var(--primary-color); border-color: currentColor; }
+    .magi-starter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 4px; }
+    .magi-starter::after { content: '↗'; margin-left: auto; color: var(--primary-color); font-family: var(--font-mono); font-size: 12.5px; }
+    .magi-starter:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .debate-toggle { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-alt); color: var(--secondary-color); margin: 0 0 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); padding: 6px 14px; min-height: 36px; font-size: 12.5px; font-weight: 500; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast); }
+    .debate-toggle::before { content: '⬡'; color: var(--primary-color); font-size: 13px; }
+    .debate-toggle::after { content: ''; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration-fast) var(--ease-spring); }
+    .debate-toggle[aria-expanded=true]::after { transform: translateY(-1.5px) rotate(45deg); }
+    .magi-starter:hover, .debate-toggle:hover { color: var(--primary-color); border-color: var(--primary-color); }
     #agent-mode-menu { max-height: 45dvh; overflow-y: auto; }
     #magi-chat-search, .chat-editor input { flex: none; box-sizing: border-box; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--surface-color); color: var(--text-color); font: inherit; font-size: 16px; margin: 0 0 10px; }
     .chat-options, .chat-editor button { background: transparent; color: var(--secondary-color); font: inherit; cursor: pointer; border: 0; padding: 6px; min-height: 40px; min-width: 36px; }
@@ -2534,16 +2629,21 @@
     .chat-editor { padding: 8px; border-radius: 10px; border: 1px solid var(--border-color); font-size: 14px; }
     .chat-editor input { margin: 0; }
     #agent-history-list > * { flex-shrink: 0; }
-    .chat-inline-action { border: 1px solid var(--border-color); border-radius: 12px; background: transparent; padding: 6px 12px; color: var(--primary-color); cursor: pointer; font: inherit; font-size: 13px; min-height: 36px; }
+    .chat-inline-action { border: 1px solid var(--border-color); border-radius: var(--radius-pill); background: transparent; padding: 6px 13px; color: var(--primary-color); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 500; min-height: 36px; transition: background-color var(--duration-fast), border-color var(--duration-fast); }
+    .chat-inline-action:hover:not(:disabled) { background: var(--primary-bg); border-color: var(--primary-color); }
     .chat-inline-action:disabled { opacity: .4; cursor: default; }
-    .chat-versions { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-color); }
+    .chat-versions { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); }
     .chat-versions button { border: 0; font-size: 20px; min-width: 36px; }
     .prompt-menu { max-height: 75dvh; overflow-y: auto; }
-    .chat-comparison { display: grid; gap: 10px; border-left: 2px solid var(--primary-color); padding: 4px 12px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-    .chat-comparison strong { color: var(--primary-color); font-size: 12px; }
-    .chat-comparison span { display: block; font-weight: 600; }
-    .chat-comparison p { margin: 2px 0 0; }
-    .chat-comparison .chat-decision-point { border-top: 1px solid var(--border-color); padding-top: 10px; font-weight: 600; }
+    .chat-comparison { display: grid; gap: 8px; padding: 0; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+    .chat-comparison-row { padding: 0.7rem 0.85rem; border-radius: var(--radius-md); background: var(--surface-alt); border: 1px solid var(--border-subtle); }
+    .chat-comparison-row::before { content: attr(data-index); display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; padding: 0 5px; height: 18px; border-radius: 5px; background: var(--primary-bg); color: var(--primary-color); font-family: var(--font-mono); font-size: 10px; font-weight: 700; vertical-align: 1px; }
+    .chat-comparison strong { font-family: var(--font-mono); color: var(--primary-color); font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; }
+    .chat-comparison-role { margin-left: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--secondary-color); }
+    .chat-comparison span { display: block; width: fit-content; margin-top: 6px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-hover); font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-color); }
+    .chat-comparison p { margin: 6px 0 0; }
+    .chat-comparison .chat-decision-point { order: -1; margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--radius-md); background: var(--primary-bg); border: 1px solid var(--primary-bg-hover); border-left: 3px solid var(--primary-color); font-weight: 600; color: var(--text-color); }
+    .chat-comparison .chat-decision-point::before { content: '✦ ' attr(data-label); display: block; margin-bottom: 4px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--primary-color); }
     .chat-history-group { margin: 12px 0 2px; color: var(--primary-color); font-size: 12px; font-weight: 600; }
     .chat-vote-changes { margin-top: 5px; }
     .chat-vote-changes summary { cursor: pointer; }
@@ -2675,12 +2775,12 @@
       position: relative;
       margin: auto 0;
       text-align: center;
-      padding: 1rem 0.5rem 2rem;
+      padding: 0.75rem 0.5rem 1.5rem;
     }
 
     .magi-emblem {
-      width: 96px;
-      height: 96px;
+      width: 82px;
+      height: 82px;
       display: inline-block;
     }
 
@@ -2702,14 +2802,15 @@
       will-change: stroke-dashoffset;
     }
 
-    .magi-emblem .hn {fill:var(--primary-color);font-size:13px;font-weight:700;}
+    .magi-emblem .hn {fill:var(--primary-color);font-family:var(--font-mono);font-size:13px;font-weight:700;}
 
-    .magi-title {font-size:1.6rem;font-weight:700;letter-spacing:0.35em;text-indent:0.35em;color:var(--primary-color);margin:0.6rem auto 0.2rem;width:fit-content;border-block:3px double var(--secondary-color);padding:0.1rem 0.35rem;}
+    .magi-title {font-family:var(--font-mono);font-size:1.55rem;font-weight:700;letter-spacing:0.35em;text-indent:0.35em;color:var(--primary-color);margin:0.45rem auto 0.25rem;width:fit-content;border-block:3px double var(--secondary-color);padding:0.08rem 0.35rem;}
 
     .magi-sub {
-      font-size: 10px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       letter-spacing: 0.12em;
-      color: var(--text-color);
+      color: var(--secondary-color);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -2733,20 +2834,21 @@
     @media (prefers-reduced-motion: reduce) { .magi-acr-slot > span { transition: none; } }
 
     .magi-ver {
-      font-size: 10px;
-      letter-spacing: 0.18em;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
       color: var(--secondary-color);
-      margin-top: 0.15rem;
+      margin-top: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 0.35rem;
-      padding: 0.2rem 0.45rem;
-      background: transparent;
-      border: 1px solid var(--border-color);
-      border-radius: 2px;
-      font-family: inherit;
+      padding: 0.2rem 0.65rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
       cursor: pointer;
+      transition: color var(--duration-fast), border-color var(--duration-fast);
     }
 
     .magi-ver::after { content:'▾'; }
@@ -2757,11 +2859,11 @@
       display: flex;
       justify-content: center;
       gap: 0.4rem;
-      margin-top: 0.9rem;
+      margin-top: 0.8rem;
       flex-wrap: wrap;
     }
 
-    .magi-node {background:var(--surface-alt);font-size:9px;letter-spacing:0.06em;color:var(--secondary-color);border:1px solid var(--border-color);border-radius:2px;padding:0.15rem 0.55rem;cursor:pointer;transition:color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);}
+    .magi-node {background:var(--surface-alt);font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.05em;color:var(--secondary-color);border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:0.25rem 0.68rem;cursor:pointer;transition:color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);}
 
     .magi-node:hover {
       color: var(--primary-color);
@@ -2830,40 +2932,45 @@
     }
 
     .magi-desc {
-      margin: 1rem auto 0;
+      margin: 0.85rem auto 0;
       width: calc(100% - 1rem);
-      max-width: 18rem;
-      font-size: 11px;
-      line-height: 1.6;
+      max-width: 22rem;
+      font-size: 12.5px;
+      line-height: 1.65;
       color: var(--text-color);
       text-align: left;
-      border-left: 2px solid var(--primary-color);
-      padding: 0.35rem 0.6rem;
+      border: 1px solid var(--primary-bg-hover);
+      border-left: 3px solid var(--primary-color);
+      border-radius: var(--radius-md);
+      padding: 0.65rem 0.85rem;
       background: var(--primary-bg);
       box-sizing: border-box;
     }
 
     .magi-desc-name {
       display: block;
-      font-size: 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
       letter-spacing: 0.08em;
       color: var(--primary-color);
-      margin-bottom: 0.2rem;
+      margin-bottom: 0.25rem;
     }
 
     .magi-desc-meta {
       display: grid;
       grid-template-columns: auto 1fr;
-      gap: 0.2rem 0.5rem;
+      gap: 0.25rem 0.55rem;
       margin: 0.45rem 0 0;
       padding-top: 0.4rem;
       border-top: 1px solid var(--border-color);
-      font-size: 10px;
+      font-size: 11.5px;
       color: var(--secondary-color);
     }
 
     .magi-desc-meta dt {
-      font-size: 9px;
+      font-family: var(--font-mono);
+      font-size: 10px;
       letter-spacing: 0.08em;
       color: var(--primary-color);
     }
@@ -2915,16 +3022,16 @@
         #agentdock.open { transform: translateX(0) }
         #agentdock-resizer, #btn-expand-agent { display: none }
 
-        /* スマホでは会話の文字をアプリ（magi-app）と同じ大きさにする。PC の幅では従来の小さな文字のまま */
-        #agent-log { font-size: 17px }
-        .agent-user>span { padding: 0.5rem 0.8rem; line-height: 1.6 }
-        .persona-card { padding: 1.15rem 1.6rem }
+        /* スマホでは会話の文字をアプリ（magi-app）と同じ大きさにする。PC の幅ではドック幅に合わせて調整 */
+        #agent-log { font-size: 16px }
+        .agent-user>span { padding: 0.65rem 1rem; line-height: 1.65 }
+        .persona-card { padding: 1.15rem 1.35rem }
         .persona-code, .persona-name, .persona-round-label, .agent-reply .agent-who, .magi-thinking { font-size: 12px }
-        .persona-text { font-size: 16px; line-height: 1.7 }
-        .persona-round { margin-top: 0.4rem }
-        .persona-round:not([data-round="1"]) { padding-top: 0.4rem }
+        .persona-text { font-size: 15px; line-height: 1.72 }
+        .persona-round { margin-top: 0.45rem }
+        .persona-round:not([data-round="1"]) { padding-top: 0.45rem }
         .persona-ask { font-size: 14px; line-height: 1.6 }
-        .agent-reply { padding: 0.9rem 1rem; line-height: 1.7 }
+        .agent-reply { padding: 0.25rem 0.15rem 0.45rem; line-height: 1.75 }
     }
 
     #cmd-palette {
@@ -5677,6 +5784,14 @@ function cleanAgentAlternativesItem(item) {
       // button labels (APK/App Download, etc.) are baked in via tr() at render
       // time, so a one-shot innerHTML never updates on a later language switch.
       if (splashOnly()) renderAgentSplash();
+      renderAgentReplyMode();
+      agentLog.querySelectorAll('.md-code-copy').forEach(b => { clearTimeout(b._copyTimer); b.textContent = currentLang === 'ja' ? 'コピー' : 'Copy'; });
+      agentLog.querySelectorAll('.chat-decision-point').forEach(p => { p.dataset.label = tr('Deciding factor', '判断の分かれ目'); });
+      agentLog.querySelectorAll('.debate-view-bar').forEach(bar => {
+        bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
+        const labels = { all: tr('All', 'すべて'), compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
+        bar.querySelectorAll('button[data-debate-tab]').forEach(b => { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
+      });
       // 一時チャットのボタンのラベルと見出し・案内も tr() で書いてあるので、書き直す
       syncAgentPrivacyUI();
       if (agentTemporary()) {
@@ -10374,10 +10489,10 @@ function agentRichCells(line) {
 var AGENT_RICH_TABLE_RULE = /^(?=[^|]*\|)\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 var AGENT_RICH_LIST = /^\s*(?:([-*+・•])|(\d{1,3})[.)])\s+(.*)$/;
 // ブロックの形の判定。段落を終える判定（agentRichBlockStart）と描画（agentRichFragment）で同じものを使う
-var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/;
+var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/, AGENT_RICH_FENCE = /^\s*(`{3,})([A-Za-z0-9_+#.-]*)\s*$/, AGENT_RICH_FENCE_CLOSE = /^\s*(`{3,})\s*$/;
 function agentRichTableStart(line, next) { return line.indexOf('|') >= 0 && next != null && AGENT_RICH_TABLE_RULE.test(next); }
 function agentRichBlockStart(line, next) {
-  return AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
+  return AGENT_RICH_FENCE.test(line) || AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
     || AGENT_RICH_LIST.test(line) || agentRichTableStart(line, next);
 }
 // 引用（>）の入れ子はこの深さまで。それより深い > は外して本文として描く（読み込んだ長い履歴の多段の > で再帰が尽きない）
@@ -10389,6 +10504,27 @@ function agentRichFragment(text, cite, depth) {
   while (i < lines.length) {
     var line = lines[i], next = lines[i + 1], m;
     if (!line.trim()) { i++; continue; }
+    if ((m = AGENT_RICH_FENCE.exec(line))) {
+      var fenceLen = m[1].length, lang = m[2] || '', clines = []; i++;
+      while (i < lines.length) {
+        var cm = AGENT_RICH_FENCE_CLOSE.exec(lines[i]);
+        if (cm && cm[1].length >= fenceLen) { i++; break; }
+        clines.push(lines[i++]);
+      }
+      var box = add('div', 'md-code'), head = document.createElement('div'); head.className = 'md-code-head';
+      var langEl = document.createElement('span'); langEl.className = 'md-code-lang'; langEl.textContent = lang || 'code';
+      var copyBtn = document.createElement('button'); copyBtn.type = 'button'; copyBtn.className = 'md-code-copy'; copyBtn.textContent = 'Copy';
+      head.appendChild(langEl); head.appendChild(copyBtn); box.appendChild(head);
+      var pre = document.createElement('pre'), codeEl = document.createElement('code'), rawCode = '', cmarks = [];
+      agentRichMarks(clines.join('\n'), function (seg) { rawCode += seg; }, function (n) { cmarks.push(n); });
+      codeEl.textContent = rawCode; pre.appendChild(codeEl); box.appendChild(pre);
+      if (cite && cmarks.length) {
+        var citeRow = document.createElement('div'); citeRow.className = 'md-code-cites';
+        cmarks.forEach(function (n) { citeRow.appendChild(cite(n)); });
+        box.appendChild(citeRow);
+      }
+      continue;
+    }
     if ((m = AGENT_RICH_HEADING.exec(line))) { agentRichInline(add(m[1].length <= 2 ? 'h3' : 'h4', 'md-h'), m[2].replace(/\s+#+\s*$/, ''), cite); i++; continue; }
     if (AGENT_RICH_HR.test(line)) { add('hr', 'md-hr'); i++; continue; }
     if (agentRichTableStart(line, next)) {
@@ -10442,6 +10578,9 @@ function renderAgentRich(body, text, raw, ja) {
   } : null;
   body.classList.add('md');
   body.replaceChildren(agentRichFragment(src, cite));
+  if (body.querySelectorAll) {
+    body.querySelectorAll('.md-code-copy').forEach(function (btn) { btn.textContent = ja ? 'コピー' : 'Copy'; });
+  }
 }
 // 受信中は描き直しを間引く（届くたびに全文を組み直すと、長い回答で重くなり、本文の選択も外れる）。
 // 最後に届いた全文だけを AGENT_RICH_STREAM_MS ごとに描く。完了時の renderAgentRich が待ちを取り消す
@@ -10452,14 +10591,24 @@ function renderAgentRichSoon(body, text, ja) {
   if (body.agentRichTimer) return;
   body.agentRichTimer = setTimeout(function () { body.agentRichTimer = 0; renderAgentRich(body, body.agentRichText, null, ja); }, AGENT_RICH_STREAM_MS);
 }
-// 共有画像・読み上げの通知に使う平文（記号を外し、表は「｜」で区切った行にする）
+// 共有画像・読み上げの通知に使う平文（記号を外し、表は「｜」で区切った行にする。フェンスコードの中身は記号を保つ）
 function agentRichPlain(text) {
-  return String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (line) { return !AGENT_RICH_TABLE_RULE.test(line); })
-    .map(function (line) {
-      if (line.indexOf('|') >= 0 && /^\s*\|/.test(line)) line = agentRichCells(line).join(' ｜ ');
-      return line.replace(/^#{1,4}\s+/, '').replace(AGENT_RICH_HR, '').replace(/^(\s*)[-*+]\s+/, '$1・')
-        .replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^\s*>\s?/, '');
-    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], inFence = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i], m;
+    if (inFence) {
+      m = AGENT_RICH_FENCE_CLOSE.exec(line);
+      if (m && m[1].length >= inFence) { inFence = 0; continue; }
+      out.push(line);
+      continue;
+    }
+    if ((m = AGENT_RICH_FENCE.exec(line))) { inFence = m[1].length; continue; }
+    if (AGENT_RICH_TABLE_RULE.test(line)) continue;
+    if (line.indexOf('|') >= 0 && /^\s*\|/.test(line)) line = agentRichCells(line).join(' ｜ ');
+    out.push(line.replace(/^#{1,4}\s+/, '').replace(AGENT_RICH_HR, '').replace(/^(\s*)[-*+]\s+/, '$1・')
+      .replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^\s*>\s?/, ''));
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // 共有用の本文と画像用の平文は、同じ出典付き本文から作る。
 function agentReplyShare(item, ja) {
@@ -12373,7 +12522,7 @@ function showAgentCamera() {
 
     // トップのインスクリプションとアプリ単体配布のため、4画面に同じ計時処理を内包する。
     function setMagiThinkingLabel(el, seconds, finished) {
-      el.className = 'magi-thinking';
+      el.className = 'magi-thinking' + (finished ? '' : ' is-thinking');
       el.dataset.en = finished ? 'Thought for ' + seconds + 's' : 'Thinking for ' + seconds + 's';
       el.dataset.ja = seconds + (finished ? '秒考えました' : '秒考え中');
       el.textContent = document.documentElement.lang === 'ja' ? el.dataset.ja : el.dataset.en;
@@ -13048,7 +13197,7 @@ function agentComparison(cards, item) {
   function voteLabel(vote) {
     return vote === 'approve' ? tr('Yes', '賛成') : vote === 'reject' ? tr('No', '反対') : tr('No vote', '票なし');
   }
-  AGENT_PERSONAS.forEach(function (p) {
+  AGENT_PERSONAS.forEach(function (p, idx) {
     var d = item.debate[p.codename] || {}, rounds = [];
     [1, 2].forEach(function (n) {
       if (typeof d['round' + n] === 'string') rounds.push({ round: n, text: d['round' + n], vote: d['round' + n + 'Vote'] });
@@ -13058,10 +13207,18 @@ function agentComparison(cards, item) {
     var latest = (final && final.round != null ? rounds.find(function (r) { return r.round === final.round; }) : null)
       || rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
     var row = document.createElement('div'), title = document.createElement('strong');
+    row.className = 'chat-comparison-row';
+    row.dataset.codename = p.codename;
+    row.dataset.index = '0' + (idx + 1);
     title.textContent = p.codename;
     row.appendChild(title);
+    var role = document.createElement('small');
+    role.className = 'chat-comparison-role';
+    role.textContent = p.name;
+    row.appendChild(role);
     if (final) {
       var votes = document.createElement('span');
+      votes.className = 'chat-comparison-vote';
       votes.textContent = rounds.map(function (r) { return voteLabel(r.vote); }).join(' → ');
       if (final.state === 'carried') votes.textContent += tr(' · carried ', ' ・持越し ') + voteLabel(final.vote);
       if (!rounds.length) votes.textContent = voteLabel(final.vote);
@@ -13106,10 +13263,33 @@ function agentComparison(cards, item) {
   if (point) {
     var note = document.createElement('p');
     note.className = 'chat-decision-point';
+    note.dataset.label = tr('Deciding factor', '判断の分かれ目');
     note.textContent = point;
     review.appendChild(note);
   }
+  var bar = document.createElement('div');
+  bar.className = 'debate-view-bar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
+  [
+    ['all', tr('All', 'すべて')],
+    ['compare', tr('Summary', '比較')],
+    ['rounds', tr('All rounds', '全ラウンド')]
+  ].forEach(function (opt) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.debateTab = opt[0];
+    b.setAttribute('aria-pressed', String(opt[0] === 'all'));
+    b.textContent = opt[1];
+    b.addEventListener('click', function () {
+      cards.dataset.debateView = opt[0];
+      bar.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn === b)); });
+    });
+    bar.appendChild(b);
+  });
+  cards.dataset.debateView = 'all';
   cards.prepend(review);
+  cards.prepend(bar);
 }
 function agentBranchItem(el) {
   var turn = el.closest('.agent-turn');
@@ -13185,8 +13365,18 @@ function renderAgentReplyMode() {
   var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return;
   var direct = agentMention(agentInput.value) || agentBareMention(agentInput.value);
-  btn.querySelectorAll('[data-mode-label]').forEach(function (el) { el.hidden = el.dataset.modeLabel !== (direct ? 'direct' : agentReplyMode()); });
+  var active = direct ? 'direct' : agentReplyMode(), activeText = '';
+  btn.querySelectorAll('[data-mode-label]').forEach(function (el) {
+    var show = el.dataset.modeLabel === active;
+    el.hidden = !show;
+    if (show) activeText = (el.textContent || '').trim();
+  });
   menu.querySelectorAll('[data-mode]').forEach(function (el) { el.setAttribute('aria-checked', String(el.dataset.mode === agentReplyMode())); });
+  var composer = document.getElementById('agent-composer');
+  if (composer && composer.dataset) {
+    if (active !== 'debate' && activeText) composer.dataset.modeIndicator = activeText;
+    else delete composer.dataset.modeIndicator;
+  }
 }
 function setAgentReplyMode(mode) {
   if (AGENT_REPLY_MODES.indexOf(mode) < 0) return;
@@ -13817,6 +14007,20 @@ async function unregisterReaction(bar, target) {
 }
     // agent-log 内の全クリックを1つのデリゲーションで処理（リアクション / info / 人格ノード）
     agentLog.addEventListener('click', (e) => {
+      const codeCopy = e.target.closest('.md-code-copy');
+      if (codeCopy) {
+        const codeEl = codeCopy.closest('.md-code')?.querySelector('pre code');
+        if (codeEl && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
+            codeCopy.textContent = document.documentElement.lang === 'ja' ? '✓ コピー済み' : '✓ Copied';
+            clearTimeout(codeCopy._copyTimer);
+            codeCopy._copyTimer = setTimeout(() => { codeCopy.textContent = document.documentElement.lang === 'ja' ? 'コピー' : 'Copy'; }, 1400);
+          }).catch(() => { agentToast(tr('Could not copy.', 'コピーできませんでした。')); });
+        } else if (codeEl) {
+          agentToast(tr('Could not copy.', 'コピーできませんでした。'));
+        }
+        return;
+      }
       // Android APK Download button
       const androidLink = e.target.closest('.magi-android[href$="/android/"]');
       if (androidLink) {

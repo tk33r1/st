@@ -318,10 +318,10 @@ function agentRichCells(line) {
 var AGENT_RICH_TABLE_RULE = /^(?=[^|]*\|)\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 var AGENT_RICH_LIST = /^\s*(?:([-*+・•])|(\d{1,3})[.)])\s+(.*)$/;
 // ブロックの形の判定。段落を終える判定（agentRichBlockStart）と描画（agentRichFragment）で同じものを使う
-var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/;
+var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/, AGENT_RICH_FENCE = /^\s*(`{3,})([A-Za-z0-9_+#.-]*)\s*$/, AGENT_RICH_FENCE_CLOSE = /^\s*(`{3,})\s*$/;
 function agentRichTableStart(line, next) { return line.indexOf('|') >= 0 && next != null && AGENT_RICH_TABLE_RULE.test(next); }
 function agentRichBlockStart(line, next) {
-  return AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
+  return AGENT_RICH_FENCE.test(line) || AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
     || AGENT_RICH_LIST.test(line) || agentRichTableStart(line, next);
 }
 // 引用（>）の入れ子はこの深さまで。それより深い > は外して本文として描く（読み込んだ長い履歴の多段の > で再帰が尽きない）
@@ -333,6 +333,27 @@ function agentRichFragment(text, cite, depth) {
   while (i < lines.length) {
     var line = lines[i], next = lines[i + 1], m;
     if (!line.trim()) { i++; continue; }
+    if ((m = AGENT_RICH_FENCE.exec(line))) {
+      var fenceLen = m[1].length, lang = m[2] || '', clines = []; i++;
+      while (i < lines.length) {
+        var cm = AGENT_RICH_FENCE_CLOSE.exec(lines[i]);
+        if (cm && cm[1].length >= fenceLen) { i++; break; }
+        clines.push(lines[i++]);
+      }
+      var box = add('div', 'md-code'), head = document.createElement('div'); head.className = 'md-code-head';
+      var langEl = document.createElement('span'); langEl.className = 'md-code-lang'; langEl.textContent = lang || 'code';
+      var copyBtn = document.createElement('button'); copyBtn.type = 'button'; copyBtn.className = 'md-code-copy'; copyBtn.textContent = 'Copy';
+      head.appendChild(langEl); head.appendChild(copyBtn); box.appendChild(head);
+      var pre = document.createElement('pre'), codeEl = document.createElement('code'), rawCode = '', cmarks = [];
+      agentRichMarks(clines.join('\n'), function (seg) { rawCode += seg; }, function (n) { cmarks.push(n); });
+      codeEl.textContent = rawCode; pre.appendChild(codeEl); box.appendChild(pre);
+      if (cite && cmarks.length) {
+        var citeRow = document.createElement('div'); citeRow.className = 'md-code-cites';
+        cmarks.forEach(function (n) { citeRow.appendChild(cite(n)); });
+        box.appendChild(citeRow);
+      }
+      continue;
+    }
     if ((m = AGENT_RICH_HEADING.exec(line))) { agentRichInline(add(m[1].length <= 2 ? 'h3' : 'h4', 'md-h'), m[2].replace(/\s+#+\s*$/, ''), cite); i++; continue; }
     if (AGENT_RICH_HR.test(line)) { add('hr', 'md-hr'); i++; continue; }
     if (agentRichTableStart(line, next)) {
@@ -386,6 +407,9 @@ function renderAgentRich(body, text, raw, ja) {
   } : null;
   body.classList.add('md');
   body.replaceChildren(agentRichFragment(src, cite));
+  if (body.querySelectorAll) {
+    body.querySelectorAll('.md-code-copy').forEach(function (btn) { btn.textContent = ja ? 'コピー' : 'Copy'; });
+  }
 }
 // 受信中は描き直しを間引く（届くたびに全文を組み直すと、長い回答で重くなり、本文の選択も外れる）。
 // 最後に届いた全文だけを AGENT_RICH_STREAM_MS ごとに描く。完了時の renderAgentRich が待ちを取り消す
@@ -396,14 +420,24 @@ function renderAgentRichSoon(body, text, ja) {
   if (body.agentRichTimer) return;
   body.agentRichTimer = setTimeout(function () { body.agentRichTimer = 0; renderAgentRich(body, body.agentRichText, null, ja); }, AGENT_RICH_STREAM_MS);
 }
-// 共有画像・読み上げの通知に使う平文（記号を外し、表は「｜」で区切った行にする）
+// 共有画像・読み上げの通知に使う平文（記号を外し、表は「｜」で区切った行にする。フェンスコードの中身は記号を保つ）
 function agentRichPlain(text) {
-  return String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (line) { return !AGENT_RICH_TABLE_RULE.test(line); })
-    .map(function (line) {
-      if (line.indexOf('|') >= 0 && /^\s*\|/.test(line)) line = agentRichCells(line).join(' ｜ ');
-      return line.replace(/^#{1,4}\s+/, '').replace(AGENT_RICH_HR, '').replace(/^(\s*)[-*+]\s+/, '$1・')
-        .replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^\s*>\s?/, '');
-    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], inFence = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i], m;
+    if (inFence) {
+      m = AGENT_RICH_FENCE_CLOSE.exec(line);
+      if (m && m[1].length >= inFence) { inFence = 0; continue; }
+      out.push(line);
+      continue;
+    }
+    if ((m = AGENT_RICH_FENCE.exec(line))) { inFence = m[1].length; continue; }
+    if (AGENT_RICH_TABLE_RULE.test(line)) continue;
+    if (line.indexOf('|') >= 0 && /^\s*\|/.test(line)) line = agentRichCells(line).join(' ｜ ');
+    out.push(line.replace(/^#{1,4}\s+/, '').replace(AGENT_RICH_HR, '').replace(/^(\s*)[-*+]\s+/, '$1・')
+      .replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^\s*>\s?/, ''));
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // 共有用の本文と画像用の平文は、同じ出典付き本文から作る。
 function agentReplyShare(item, ja) {
@@ -3408,7 +3442,7 @@ function personaCardsHTML(debate) {
 
 // トップのインスクリプションとアプリ単体配布のため、4画面に同じ計時処理を内包する。
 function setMagiThinkingLabel(el, seconds, finished) {
-  el.className = 'magi-thinking';
+  el.className = 'magi-thinking' + (finished ? '' : ' is-thinking');
   el.dataset.en = finished ? 'Thought for ' + seconds + 's' : 'Thinking for ' + seconds + 's';
   el.dataset.ja = seconds + (finished ? '秒考えました' : '秒考え中');
   el.textContent = document.documentElement.lang === 'ja' ? el.dataset.ja : el.dataset.en;
@@ -4806,7 +4840,7 @@ function agentComparison(cards, item) {
   function voteLabel(vote) {
     return vote === 'approve' ? tr('Yes', '賛成') : vote === 'reject' ? tr('No', '反対') : tr('No vote', '票なし');
   }
-  AGENT_PERSONAS.forEach(function (p) {
+  AGENT_PERSONAS.forEach(function (p, idx) {
     var d = item.debate[p.codename] || {}, rounds = [];
     [1, 2].forEach(function (n) {
       if (typeof d['round' + n] === 'string') rounds.push({ round: n, text: d['round' + n], vote: d['round' + n + 'Vote'] });
@@ -4816,10 +4850,18 @@ function agentComparison(cards, item) {
     var latest = (final && final.round != null ? rounds.find(function (r) { return r.round === final.round; }) : null)
       || rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
     var row = document.createElement('div'), title = document.createElement('strong');
+    row.className = 'chat-comparison-row';
+    row.dataset.codename = p.codename;
+    row.dataset.index = '0' + (idx + 1);
     title.textContent = p.codename;
     row.appendChild(title);
+    var role = document.createElement('small');
+    role.className = 'chat-comparison-role';
+    role.textContent = p.name;
+    row.appendChild(role);
     if (final) {
       var votes = document.createElement('span');
+      votes.className = 'chat-comparison-vote';
       votes.textContent = rounds.map(function (r) { return voteLabel(r.vote); }).join(' → ');
       if (final.state === 'carried') votes.textContent += tr(' · carried ', ' ・持越し ') + voteLabel(final.vote);
       if (!rounds.length) votes.textContent = voteLabel(final.vote);
@@ -4864,10 +4906,33 @@ function agentComparison(cards, item) {
   if (point) {
     var note = document.createElement('p');
     note.className = 'chat-decision-point';
+    note.dataset.label = tr('Deciding factor', '判断の分かれ目');
     note.textContent = point;
     review.appendChild(note);
   }
+  var bar = document.createElement('div');
+  bar.className = 'debate-view-bar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
+  [
+    ['all', tr('All', 'すべて')],
+    ['compare', tr('Summary', '比較')],
+    ['rounds', tr('All rounds', '全ラウンド')]
+  ].forEach(function (opt) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.debateTab = opt[0];
+    b.setAttribute('aria-pressed', String(opt[0] === 'all'));
+    b.textContent = opt[1];
+    b.addEventListener('click', function () {
+      cards.dataset.debateView = opt[0];
+      bar.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn === b)); });
+    });
+    bar.appendChild(b);
+  });
+  cards.dataset.debateView = 'all';
   cards.prepend(review);
+  cards.prepend(bar);
 }
 function agentBranchItem(el) {
   var turn = el.closest('.agent-turn');
@@ -4943,8 +5008,18 @@ function renderAgentReplyMode() {
   var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return;
   var direct = agentMention(agentInput.value) || agentBareMention(agentInput.value);
-  btn.querySelectorAll('[data-mode-label]').forEach(function (el) { el.hidden = el.dataset.modeLabel !== (direct ? 'direct' : agentReplyMode()); });
+  var active = direct ? 'direct' : agentReplyMode(), activeText = '';
+  btn.querySelectorAll('[data-mode-label]').forEach(function (el) {
+    var show = el.dataset.modeLabel === active;
+    el.hidden = !show;
+    if (show) activeText = (el.textContent || '').trim();
+  });
   menu.querySelectorAll('[data-mode]').forEach(function (el) { el.setAttribute('aria-checked', String(el.dataset.mode === agentReplyMode())); });
+  var composer = document.getElementById('agent-composer');
+  if (composer && composer.dataset) {
+    if (active !== 'debate' && activeText) composer.dataset.modeIndicator = activeText;
+    else delete composer.dataset.modeIndicator;
+  }
 }
 function setAgentReplyMode(mode) {
   if (AGENT_REPLY_MODES.indexOf(mode) < 0) return;
@@ -5640,6 +5715,20 @@ function flashReactBtn(btn, sym) {
 
 // ---- Click delegation -------------------------------------------------------
 agentLog.addEventListener('click', function (e) {
+  var codeCopy = e.target.closest('.md-code-copy');
+  if (codeCopy) {
+    var codeEl = codeCopy.closest('.md-code')?.querySelector('pre code');
+    if (codeEl && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(codeEl.textContent || '').then(function () {
+        codeCopy.textContent = isJa() ? '✓ コピー済み' : '✓ Copied';
+        clearTimeout(codeCopy._copyTimer);
+        codeCopy._copyTimer = setTimeout(function () { codeCopy.textContent = isJa() ? 'コピー' : 'Copy'; }, 1400);
+      }).catch(function () { agentToast(tr('Could not copy.', 'コピーできませんでした。')); });
+    } else if (codeEl) {
+      agentToast(tr('Could not copy.', 'コピーできませんでした。'));
+    }
+    return;
+  }
   if (e.target.closest('[data-install-agent]')) { showInstallPanel(); return; }
   // スプラッシュの版番号から更新履歴を開く
   if (e.target.closest('#btn-versions-agent')) { e.preventDefault(); showVersionInfoPanel(); return; }
@@ -6551,6 +6640,14 @@ function applyStaticLanguage() {
   agentClarifyPlaceholder(['補足があれば入力', 'Add details if needed'].indexOf(agentInput.placeholder) >= 0);
   labelSendButton(); labelVoiceButton();
   renderAgentSuggest(); renderUsage();
+  renderAgentReplyMode();
+  agentLog.querySelectorAll('.md-code-copy').forEach(function (b) { clearTimeout(b._copyTimer); b.textContent = ja ? 'コピー' : 'Copy'; });
+  agentLog.querySelectorAll('.chat-decision-point').forEach(function (p) { p.dataset.label = tr('Deciding factor', '判断の分かれ目'); });
+  agentLog.querySelectorAll('.debate-view-bar').forEach(function (bar) {
+    bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
+    var labels = { all: tr('All', 'すべて'), compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
+    bar.querySelectorAll('button[data-debate-tab]').forEach(function (b) { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
+  });
   var banner = document.getElementById('app-update');
   if (banner && banner.dataset.version) labelAppUpdate(banner);
 }

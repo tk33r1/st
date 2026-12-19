@@ -123,6 +123,15 @@ try {
     const toggle = page.locator('.debate-toggle').last(), cards = page.locator('.agent-personas').last();
     assert.equal(await cards.isVisible(), false, name);
     await toggle.click(); assert.equal(await cards.isVisible(), true, name);
+    await cards.locator('.debate-view-bar [data-debate-tab="compare"]').click();
+    assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' compare tab');
+    assert.equal(await cards.locator('.persona-card').first().isVisible(), false, name + ' compare hides cards');
+    await cards.locator('.debate-view-bar [data-debate-tab="rounds"]').click();
+    assert.equal(await cards.locator('.chat-comparison').isVisible(), false, name + ' rounds hides compare');
+    assert.equal(await cards.locator('.persona-card').first().isVisible(), true, name + ' rounds shows cards');
+    await cards.locator('.debate-view-bar [data-debate-tab="all"]').click();
+    assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' all tab');
+    assert.equal(await cards.locator('.persona-card').first().isVisible(), true, name + ' all shows cards');
     await toggle.click(); assert.equal(await cards.isVisible(), false, name);
     await until(async () => (await page.locator('.agent-user').last().locator('.prompt-reaction').count()) === 1, name + ' reaction');
     const badge = await page.locator('.agent-user').last().locator('.prompt-reaction').evaluate(el => el.outerHTML + getComputedStyle(el, '::before').content + getComputedStyle(el, '::after').content);
@@ -156,6 +165,7 @@ try {
     if (shots) await page.screenshot({ path: resolve(captures, name + '-menu.png') });
     await menu.locator('[data-mode="fast"]').click();
     assert.equal(await menu.isHidden(), true); assert.equal(await modeLabel(), label('高速', 'Fast'), name);
+    assert.equal(await page.locator('#agent-composer').getAttribute('data-mode-indicator'), label('高速', 'Fast'), name + ' mode indicator');
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_reply_mode')), 'fast');
     await page.locator('#agent-input').fill('ジャズを聴き始めたい');
     await page.locator('#agent-send').click();

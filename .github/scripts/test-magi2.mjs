@@ -1861,6 +1861,20 @@ test('回答のMarkdown: 単独の --- は区切り線のまま表にせず、�
   assert.equal(p.children[1].textContent,'code');assert.equal(p.textContent,'前 code[2] 後[3]');
   // 出典の無い描画（受信中）では、目印を文字に残さない
   const q=el('p');ctx.agentRichInline(q,'`x'+mark(1)+'`',null);assert.equal(q.textContent,'x');
+  // フェンスコードブロック：3連・4連バッククォート・未閉じ受信中・出典分離を描き、agentRichPlain はコード内の記号を壊さない
+  const fenced='前\n```js\n# keep\n---\n- flag\na ** 2 ** 3\n`tpl`\n| pipe\n```\n後';
+  const ffrag=ctx.agentRichFragment(fenced,null);
+  assert.deepEqual(ffrag.children.map(c=>c.tagName+':'+c.className),['P:md-p','DIV:md-code','P:md-p']);
+  assert.equal(ffrag.children[1].children[0].children[0].textContent,'js');
+  assert.equal(ffrag.children[1].children[1].children[0].textContent,'# keep\n---\n- flag\na ** 2 ** 3\n`tpl`\n| pipe');
+  assert.equal(ctx.agentRichPlain(fenced),'前\n# keep\n---\n- flag\na ** 2 ** 3\n`tpl`\n| pipe\n後');
+  const four='````md\n```js\n1\n```\n````';
+  const f4=ctx.agentRichFragment(four,null);
+  assert.equal(f4.children.length,1);assert.equal(f4.children[0].children[1].children[0].textContent,'```js\n1\n```');
+  assert.equal(ctx.agentRichPlain(four),'```js\n1\n```');
+  const fc=ctx.agentRichFragment('```\ncmd'+mark(4)+'\n```',n=>Object.assign(el('a'),{own:'['+n+']'}));
+  assert.equal(fc.children[0].children[1].children[0].textContent,'cmd');
+  assert.equal(fc.children[0].children[2].className,'md-code-cites');assert.equal(fc.children[0].children[2].textContent,'[4]');
 });
 
 test('絵文字の一覧: 黄色の親と肌の色の候補は一覧ごとに1回だけ作り、選んだ肌の色を親で置き換えるのは一覧・検索だけ', () => {

@@ -184,7 +184,7 @@ try {
     menu: document.getElementById('agent-more-dropdown').innerText, chats: document.getElementById('btn-history-agent').getAttribute('aria-label'),
     attach: document.getElementById('agent-attach').getAttribute('aria-label'), usage: document.getElementById('btn-usage').getAttribute('aria-label') }));
   let l = await labels();
-  assert.equal(l.lang, 'ja'); assert.equal(l.placeholder, 'MAGIに質問'); assert.equal(l.chats, 'チャット'); assert.equal(l.attach, '画像を追加');
+  assert.equal(l.lang, 'ja'); assert.equal(l.placeholder, 'MAGIに質問'); assert.equal(l.chats, 'チャット'); assert.equal(l.attach, '写真やファイルを追加');
   assert.match(l.usage, /今日の利用 7 \/ 60回/);
   await page.locator('#btn-more-agent').click();
   l = await labels();
@@ -205,7 +205,7 @@ try {
   // English に切り替える
   await page.locator('#btn-more-agent').click(); await page.locator('#btn-lang').click();
   l = await labels();
-  assert.equal(l.lang, 'en'); assert.equal(l.placeholder, 'Ask MAGI'); assert.equal(l.chats, 'Chats'); assert.equal(l.attach, 'Add an image');
+  assert.equal(l.lang, 'en'); assert.equal(l.placeholder, 'Ask MAGI'); assert.equal(l.chats, 'Chats'); assert.equal(l.attach, 'Add photos and files');
   assert.match(l.usage, /Today's usage: 7 of 60/); assert.match(l.menu, /Switch to Japanese/); assert.match(l.menu, /Share conversation/);
   assert.equal(await page.locator('.debate-toggle').innerText(), 'Compare three perspectives');
   assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'false');
