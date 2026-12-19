@@ -98,6 +98,10 @@ try {
     }, ids);
     await page.waitForFunction(() => !document.getElementById('agent-input').disabled);
     await assertVisibleTail('.agent-reply-body');
+    // 終わると回答の操作列が現れ、入力欄も2段に戻ることがある。どちらの後も末尾を追ったまま（文字の幅に左右されない確認）
+    await page.waitForTimeout(300);
+    const tailGap = await log.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
+    assert.ok(tailGap < 24, surface + '-' + width + ' tail gap after done ' + tailGap);
     assert.deepEqual(errors, []);
     const label = surface + '-' + width + '-' + theme;
     await page.screenshot({ path: resolve(out, label + '.png') });

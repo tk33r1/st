@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.6.3';
+var APP_VERSION = '7.6.4';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -5846,7 +5846,11 @@ async function agentSend(recovered, retry) {
     if (!dropped() || !agentBusy) setAgentStopMode(false);
     if (dropped()) delete pendingReactions[mid];
     if (!dropped()) {
+      // 送信中は回答の操作列を隠している。外すと列の高さだけ末尾が伸びるので、末尾を見ていたら末尾が見えたままになるよう合わせる
+      // （合わせないと、続く入力欄の2段化で末尾から24px以内の判定を外れ、回答の末尾が入力欄の下に隠れる）
+      var tailGap = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop;
       replyEl.classList.remove('streaming');
+      if (tailGap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - tailGap, behavior: 'instant' });
       agentBusy = false;
       loadUsage();
       // 短い返しで閉じる会話は、下の closeAgentConversation が閉じる。ここで開けてフォーカスすると

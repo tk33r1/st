@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.6.4",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "狭い画面で回答が終わったとき、回答の末尾が入力欄の下に隠れることがある不具合を直しました。",
+          "回答の後に操作ボタンが現れても、会話の末尾を見ている間は末尾を表示したままにします。"
+        ],
+        "en": [
+          "Fixed the end of a reply sometimes hiding behind the input on narrow screens when the reply finished.",
+          "When the reply buttons appear after a reply, the end of the conversation stays in view if you were reading it."
+        ]
+      }
+    },
+    {
       "version": "7.6.3",
       "date": "2026-12-19",
       "changes": {

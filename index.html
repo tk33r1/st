@@ -9905,7 +9905,7 @@ function magiAcronymController(el) {
 }
 // MAGI_ACRONYM_END
     // 版番号の正本。スプラッシュとアプリ情報の両方がこれを表示する（版の更新はこの1行だけを書き換える）
-    const AGENT_SCREEN_VERSION = '7.6.3';
+    const AGENT_SCREEN_VERSION = '7.6.4';
     const agentHintHTML = () => agentTemporary() ? agentTemporaryHintHTML() : '<div class="agent-splash">'
       + '<svg aria-hidden="true" class="magi-emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">'
       // 枠の形は表示とマスクで共用し、線と発光を半透明の枠の外だけに描く。
@@ -14175,7 +14175,11 @@ function sendAgentRetry(retry) { agentSend(retry); }
         // A dropped request leaves the dock to whoever took it over: resetAgent() has
         // already reset these, and a later send may be busy with them by now.
         if (!dropped()) {
+          // 送信中は回答の操作列を隠している。外すと列の高さだけ末尾が伸びるので、末尾を見ていたら末尾が見えたままになるよう合わせる
+          // （合わせないと、続く入力欄の2段化で末尾から24px以内の判定を外れ、回答の末尾が入力欄の下に隠れる）
+          var tailGap = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop;
           replyEl.classList.remove('streaming');
+          if (tailGap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - tailGap, behavior: 'instant' });
           agentBusy = false;
           // 短い返しで閉じる会話は、下の closeAgentConversation が閉じる。ここで開けてフォーカスすると
           // スマホでキーボードが一瞬開く
