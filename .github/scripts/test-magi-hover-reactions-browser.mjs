@@ -68,6 +68,7 @@ try {
       await palette.locator('[data-rate="❤️"]').click();
       await page.waitForFunction(() => document.querySelector('.persona-card[data-codename="BALTHASAR-2"] > .msg-reaction')?.dataset.emoji === '❤️');
       assert.equal(reactions.at(-1).target, 'BALTHASAR-2'); assert.equal(jsonRequests, 0);
+      await reply.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await reply.hover(); await palette.waitFor({ state: 'visible' });
       assert.equal(await palette.evaluate(el => el.agentBar.dataset.target), 'integrated');
       await palette.locator('[data-more]').click();
@@ -223,7 +224,7 @@ try {
         assert.equal(await page.locator('.message-actions-menu').count(), 0, 'ellipsis opens only on click');
         await more.click();
         const menu = page.locator('.message-actions-menu'); await menu.waitFor();
-        assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), [...(host === user ? ['edit'] : []), 'quote', 'copy', 'select', 'share']);
+        assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), [...(host === user ? ['edit'] : host === reply ? ['branch'] : []), 'quote', 'copy', 'select', 'share']);
         await menu.locator('[data-menu="copy"]').focus();
         await page.keyboard.press('Escape');
         assert.equal(await more.evaluate(el => el === document.activeElement), true, 'Escape returns focus to the ellipsis');

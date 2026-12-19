@@ -256,6 +256,13 @@ try {
     await page.evaluate(() => agentMenuItems(document.querySelectorAll('.agent-user')[1], true).find(x => x.act === 'edit').run());
     assert.equal(await page.locator('.agent-turn').count(), 1);
     assert.ok(await input.inputValue()); await input.fill('');
+    await page.evaluate(() => agentMenuItems(document.querySelector('.agent-reply'), true).find(x => x.act === 'branch').run());
+    assert.equal(await page.locator('.agent-turn').count(), 1);
+    await page.locator('#btn-history-agent').click();
+    assert.equal(await page.locator('.chat-options').count(), 3);
+    assert.equal(await title.innerText(), '📌 予定 <test>');
+    await title.click();
+    assert.equal(await page.locator('.agent-turn').count(), 3);
     assert.deepEqual(errors, [], name);
     await context.close();
     checked++;

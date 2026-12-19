@@ -90,22 +90,25 @@ try {
         const saved = await page.evaluate(dj => localStorage.getItem(dj ? 'tkdj.consults' : 'magi_current_history'), name === 'dj');
         assert.ok(saved?.includes(answer), name + ': 保存された回答'); assert.equal(errors.length,0,errors.join('\n'));
         if (mode.startsWith('magi')) {
-          async function assertOpenPersonas() {
+          async function checkVotingRecord() {
             const turn=page.locator('.agent-turn').last(), cards=turn.locator(':scope > .agent-personas');
             assert.equal(await cards.count(),1);
             assert.equal(await cards.locator('.persona-card').count(),3);
+            assert.equal(await cards.isVisible(), false);
+            await turn.locator('.debate-toggle').evaluate(b => b.click());
+            assert.equal(await cards.locator('.chat-comparison > div').count(), 3);
             for(const card of await cards.locator('.persona-card').all()) {
               assert.equal(await card.isVisible(),true);
               assert.match(await card.innerText(),/固定意見1/);assert.match(await card.innerText(),/固定意見2/);
             }
             assert.equal(await turn.locator('details').count(),0);
-            assert.deepEqual(await turn.evaluate(el=>[...el.children].map(child=>child.className)),['magi-panel','magi-motion','agent-personas','agent-reply']);
+            assert.deepEqual(await turn.evaluate(el=>[...el.children].map(child=>child.className)),['magi-panel','magi-motion','debate-toggle','agent-personas','agent-reply']);
           }
-          await assertOpenPersonas();
+          await checkVotingRecord();
           if(mode==='magi-full') {
             await page.reload({waitUntil:'domcontentloaded'});await page.clock.runFor(1000);
             await until(async()=>await page.locator('.agent-turn > .agent-personas .persona-card').count()===3);
-            await assertOpenPersonas();assert.equal(errors.length,0,errors.join('\n'));
+            await checkVotingRecord();assert.equal(errors.length,0,errors.join('\n'));
           }
         }
         if(fact) {

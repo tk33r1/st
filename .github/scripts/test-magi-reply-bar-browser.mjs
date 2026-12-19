@@ -179,9 +179,9 @@ try {
       await page.locator('#agent-input').focus();
       assert.equal(await bar.evaluate(b => b.getBoundingClientRect().width),1,name + ' bar hides after blur');
       await replyMenu();
-      assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['copy', 'select', 'share', 'speak', 'retry', 'sources'], name);
+      assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['branch', 'copy', 'select', 'share', 'speak', 'retry', 'sources'], name);
       const srcLabel = await bar.locator('[data-act="sources"]').getAttribute('aria-label');
-      assert.deepEqual(await page.locator('.prompt-menu [data-menu]').allTextContents(), lang === 'ja-JP' ? ['コピー', '選択', '共有', '読み上げ', 'もう一度', srcLabel] : ['Copy', 'Select', 'Share', 'Read aloud', 'Try again', srcLabel]);
+      assert.deepEqual(await page.locator('.prompt-menu [data-menu]').allTextContents(), lang === 'ja-JP' ? ['ここから会話を分岐', 'コピー', '選択', '共有', '読み上げ', 'もう一度', srcLabel] : ['Branch in new chat', 'Copy', 'Select', 'Share', 'Read aloud', 'Try again', srcLabel]);
       assert.deepEqual(await page.locator('.prompt-menu-rate > button').allTextContents(), ['👍', '❤️', '😂', '😮', '😢', '🙏', '+']);
       if (process.argv.includes('--screenshots')) { mkdirSync(captures, { recursive: true }); await page.screenshot({ path: resolve(captures, name + '-menu.png'), animations: 'disabled' }); }
       await page.keyboard.press('Escape');

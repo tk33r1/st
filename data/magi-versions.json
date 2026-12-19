@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.4.5",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "回答のメニューから、そこまでの会話を新しいチャットに分けて続けられます。",
+          "討議を開くと、3人格の意見の抜粋と採決時の票の変化を見比べられます。"
+        ],
+        "en": [
+          "Branch into a new chat from a reply.",
+          "Expand a debate to compare excerpts and see how the votes changed."
+        ]
+      }
+    },
+    {
       "version": "7.4.4",
       "date": "2026-12-19",
       "changes": {

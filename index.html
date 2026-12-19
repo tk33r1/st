@@ -2535,6 +2535,10 @@
     .chat-versions { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-color); }
     .chat-versions button { border: 0; font-size: 20px; min-width: 36px; }
     .prompt-menu { max-height: 75dvh; overflow-y: auto; }
+    .chat-comparison { display: grid; gap: 10px; border-left: 2px solid var(--primary-color); padding: 4px 12px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+    .chat-comparison strong { color: var(--primary-color); font-size: 12px; }
+    .chat-comparison span { display: block; font-weight: 600; }
+    .chat-comparison p { margin: 2px 0 0; }
     #agent-mode-menu[hidden] { display: none }
     #agent-mode-menu button {
       display: flex;
@@ -9698,7 +9702,7 @@ function magiAcronymController(el) {
 }
 // MAGI_ACRONYM_END
     // 版番号の正本。スプラッシュとアプリ情報の両方がこれを表示する（版の更新はこの1行だけを書き換える）
-    const AGENT_SCREEN_VERSION = '7.4.4';
+    const AGENT_SCREEN_VERSION = '7.4.5';
     const agentHintHTML = () => agentTemporary() ? agentTemporaryHintHTML() : '<div class="agent-splash">'
       + '<svg aria-hidden="true" class="magi-emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">'
       // 枠の形は表示とマスクで共用し、線と発光を半透明の枠の外だけに描く。
@@ -10700,15 +10704,18 @@ function agentMenuItems(el, compact) {
   var ja = agentMenuJa(), items = [];
   var label = function (en, jp) { return ja ? jp : en; };
   var user = el.classList.contains('agent-user');
+  if (!agentTemporary() && !agentBusy && el.classList.contains('agent-reply') && !agentItemFor(el)?.closed) {
+    items.push({ act: 'branch', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M6 4v16m0-7h6a6 6 0 0 0 6-6V4m-4 4 4-4 4 4"/></svg>', label: label('Branch in new chat', 'ここから会話を分岐'), run: function () { agentBranchItem(el); } });
+  }
   if (user || compact) {
     var content = el.agentContent, userBar = el.querySelector(':scope > .reaction-bar');
     var text = user ? (content == null ? '' : contentText(content).trim()) : userBar ? agentRichPlain(getReactionContext(userBar).response) : '';
     if (user && !compact && userBar && !agentTemporary()) items.push({ rate: userBar });
     if (user && !agentTemporary() && !agentBusy && el.nextElementSibling?.dataset.mid) {
-      items.push({ act: 'edit', icon: '✎', label: label('Edit in new chat', '別の会話で編集'), run: function () { agentEditPrompt(el); } });
+      items.push({ act: 'edit', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12 4 4-12 12H4zM14 6l4 4"/></svg>', label: label('Edit in new chat', '別の会話で編集'), run: function () { agentEditPrompt(el); } });
     }
     if (!text) return items;
-    if (compact) items.push({ act: 'quote', icon: '❞', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text); } });
+    if (compact) items.push({ act: 'quote', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6h5v6H5zM10 12q0 5-5 6M14 6h5v6h-5zM19 12q0 5-5 6"/></svg>', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text); } });
     items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () {
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { agentToast(label('Copied.', 'コピーしました')); }, function () { agentToast(label('Could not copy.', 'コピーできませんでした')); });
     } });
@@ -12598,10 +12605,11 @@ function setDebateOpen(button, open) {
 }
 function setupDebateToggle(turn, item) {
   var cards = turn.querySelector(':scope > .agent-personas');
-  if (!cards || !item.debate || item.magi || turn.querySelector('.debate-toggle')) return;
+  if (!cards || !item.debate || turn.querySelector('.debate-toggle')) return;
+  agentComparison(cards, item);
   var button = document.createElement('button');
   button.type = 'button'; button.className = 'debate-toggle';
-  button.textContent = tr('Three perspectives', '3人格の討議');
+  button.textContent = item.magi?.votes ? tr('Compare votes and reasons', '票の推移と理由を比較') : tr('Compare three perspectives', '3人格の意見を比較');
   cards.before(button);
   setDebateOpen(button, agentFlag('magi_debate_open', false) || cards.contains(document.activeElement));
   button.addEventListener('click', function () { setDebateOpen(button, cards.hidden); });
@@ -12798,6 +12806,47 @@ function setupAnswerVersions(turn, item) {
   nav.append((versions.pos + 1) + ' / ' + count);
   step(1, tr('Next answer', '次の回答'));
   turn.querySelector('.agent-reply').appendChild(nav);
+}
+
+// 票の推移は受信した票だけから作る。意見の抜粋と集計上の最終票を分けて表示する。
+function agentComparison(cards, item) {
+  var review = document.createElement('div');
+  review.className = 'chat-comparison';
+  function voteLabel(vote) {
+    return vote === 'approve' ? tr('Yes', '賛成') : vote === 'reject' ? tr('No', '反対') : tr('No vote', '票なし');
+  }
+  AGENT_PERSONAS.forEach(function (p) {
+    var d = item.debate[p.codename] || {}, rounds = [];
+    [1, 2].forEach(function (n) {
+      if (typeof d['round' + n] === 'string') rounds.push({ round: n, text: d['round' + n], vote: d['round' + n + 'Vote'] });
+    });
+    rounds = rounds.concat(d.followups || []);
+    var final = item.magi?.votes?.[p.codename];
+    var latest = final ? rounds.find(function (r) { return r.round === final.round; }) :
+      rounds.slice().reverse().find(function (r) { return r.text && r.text !== '…' && r.text !== '[NO RESPONSE]'; });
+    var row = document.createElement('div'), title = document.createElement('strong');
+    title.textContent = p.codename;
+    row.appendChild(title);
+    if (final) {
+      var votes = document.createElement('span');
+      votes.textContent = rounds.map(function (r) { return voteLabel(r.vote); }).join(' → ');
+      if (final.state === 'carried') votes.textContent += tr(' · carried ', ' ・持越し ') + voteLabel(final.vote);
+      if (!rounds.length) votes.textContent = voteLabel(final.vote);
+      row.appendChild(votes);
+    }
+    var phrase = latest && latest.text && latest.text !== '[NO RESPONSE]' && latest.text !== '…' ? latest.text : '';
+    var chars = Array.from(phrase.trim());
+    var excerpt = document.createElement('p');
+    excerpt.textContent = chars.length ? chars.slice(0, 65).join('') + (chars.length > 65 ? '…' : '') : tr('No comment', '意見なし');
+    row.appendChild(excerpt); review.appendChild(row);
+  });
+  cards.prepend(review);
+}
+function agentBranchItem(el) {
+  var turn = el.closest('.agent-turn');
+  if (!turn || !turn.isConnected || agentTemporary() || agentBusy) return;
+  var index = agentHistory.findIndex(function (m) { return m.role === 'assistant' && m.mid === turn.dataset.mid; });
+  if (index >= 0 && !agentHistory[index].closed) startAgentBranch(index + 1);
 }
 // MAGI_CHAT_TOOLS_END
 
@@ -13482,9 +13531,9 @@ async function unregisterReaction(bar, target) {
         const turn = agentTurnEl(item.mid, item.debate ? personaCardsHTML(item.debate) : '', item.content, false, item.thinkingSeconds);
         // 採決の説明（MAGI）は受信中と同じ平文のまま。Worker も採決には書式の指示を付けない
         if (item.mode !== 'magi') renderAgentRich(turn.querySelector(".agent-reply-body"), item.content, item.sources, currentLang === 'ja');
-        setupReplyBar(turn, item);
         if (item.clarify) { renderAgentClarify(turn, item.clarify, item === cleanHistoryLast); turn.querySelector('.agent-reply .reaction-bar')?.remove(); }
       if (item.magi) magiReplay(turn, item, { ja: currentLang === 'ja', id: item.mid, log: agentLog });
+        setupReplyBar(turn, item);
         agentLog.appendChild(turn);
         applyReactionsToTurn(turn, item.reactions); // プロンプトの操作列も参照できるよう、DOMへ追加した後に復元
         if (item.closed === true) closeAgentConversation(turn);
