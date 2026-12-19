@@ -114,6 +114,10 @@ try {
     await done(name + ' debate');
     assert.equal(bodies.at(-1).reply_mode, undefined); assert.equal(bodies.at(-1).prompt_reaction_open, true);
     assert.equal(await page.locator('.agent-turn').last().locator('.persona-card').count(), 3, name);
+    const toggle = page.locator('.debate-toggle').last(), cards = page.locator('.agent-personas').last();
+    assert.equal(await cards.isVisible(), false, name);
+    await toggle.click(); assert.equal(await cards.isVisible(), true, name);
+    await toggle.click(); assert.equal(await cards.isVisible(), false, name);
     await until(async () => (await page.locator('.agent-user').last().locator('.prompt-reaction').count()) === 1, name + ' reaction');
     const badge = await page.locator('.agent-user').last().locator('.prompt-reaction').evaluate(el => el.outerHTML + getComputedStyle(el, '::before').content + getComputedStyle(el, '::after').content);
     assert.ok(badge.includes('🎃'), name + ' 🎃 ' + badge);

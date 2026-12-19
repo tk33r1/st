@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.4.2",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "回答後は3人格の討議を折りたたみます。タップで全文を開けます。アプリ管理で常に表示することもできます。",
+          "入力欄で討議・高速・採決を選べます。最初の画面から質問例を試せます。"
+        ],
+        "en": [
+          "Open the debate after a reply or keep it expanded in App management.",
+          "Choose Debate, Fast or Vote in the composer and try a starter question."
+        ]
+      }
+    },
+    {
       "version": "7.4.1",
       "date": "2026-12-16",
       "changes": {

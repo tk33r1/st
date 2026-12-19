@@ -45,7 +45,7 @@ try {
       const turn = document.createElement('div'); turn.className = 'agent-turn'; turn.dataset.mid = item.mid;
       turn.innerHTML = personaCardsHTML(debate) + '<div class="agent-reply"><span class="agent-who">✦ Shinya Takeda</span><span class="agent-reply-body">' + item.content + '</span>' + replyBarHTML() + '</div>';
       log.appendChild((typeof userBubbleEl === 'function' ? userBubbleEl : agentUserEl)('週末、少し気分を変えたい。', Date.now()));
-      log.appendChild(turn); setupReplyBar(turn, item); log.scrollTop = 0;
+      log.appendChild(turn); setupReplyBar(turn, item); turn.querySelector(".debate-toggle").click(); log.scrollTop = 0;
     }, theme);
     const key = surface + '-' + width + '-' + theme, cards = page.locator('.persona-card'), reply = page.locator('.agent-reply');
     assert.equal(await cards.locator('[data-act="copy"]').count(), 0);
