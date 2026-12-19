@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.6.3",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "一時チャットの印を新しくし、新しいチャットで一時チャットを2回押すと何も表示されなくなる不具合を直しました。",
+          "保存した会話は、長押しでピン留め・名前の変更・未読にする・削除を選べるようにしました。",
+          "入力欄の先頭で @ を打つと、話しかける人格を候補から選べるようにしました。",
+          "︙ のメニューを「会話を共有」「設定」「MAGIについて」に整理しました。受信を復元した後の考え直しで高速モードが外れる不具合なども直しました。"
+        ],
+        "en": [
+          "New icon for temporary chats, and fixed a blank screen after turning a temporary chat on and off in a new chat.",
+          "Long-press a saved chat to pin, rename, mark as unread or delete it.",
+          "Type @ at the start of the input to pick a persona to talk to.",
+          "The ︙ menu now has Share conversation, Settings and About MAGI. Also fixed fast mode being dropped when rethinking a reply restored after reconnecting."
+        ]
+      }
+    },
+    {
       "version": "7.6.2",
       "date": "2026-12-19",
       "changes": {
