@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.4.4",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "通常チャットで送信済みの質問を編集し、元の会話を残して別の会話で送れます。",
+          "「もう一度試す」で回答を切り替えたり、発言の一部を引用して返信したりできます。"
+        ],
+        "en": [
+          "Edit a sent question in a new chat while keeping the original.",
+          "Switch between regenerated answers and quote a selected passage."
+        ]
+      }
+    },
+    {
       "version": "7.4.3",
       "date": "2026-12-19",
       "changes": {

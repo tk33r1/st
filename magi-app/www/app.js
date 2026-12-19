@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.4.3';
+var APP_VERSION = '7.4.4';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -1638,6 +1638,7 @@ function agentItemFor(el) {
 }
 function setupReplyBar(turn, item) {
   setupDebateToggle(turn, item);
+  setupAnswerVersions(turn, item);
   var bar = turn.querySelector('.agent-reply .reply-bar');
   if (!bar || !item) return;
   var speak = bar.querySelector('[data-act="speak"]'); if (speak) speak.hidden = !(agentSpeechOn && item.speech_sig);
@@ -1798,6 +1799,7 @@ function showPromptTextSheet(text) {
     + '<div class="agent-panel-head"><span class="t">' + tr('Select', '選択') + '</span><button type="button" class="agent-panel-close" aria-label="' + tr('Close', '閉じる') + '">✕</button></div>'
     + '<div class="prompt-select-text" tabindex="0"></div></div>';
   var box = panel.querySelector('.prompt-select-text'); box.textContent = text;
+  addQuoteButton(box, function () { removeAgentPanel(panel); });
   panel.addEventListener('click', function (e) { if (e.target === panel) removeAgentPanel(panel); });
   panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); removeAgentPanel(panel); } });
   panel.querySelector('.agent-panel-close').addEventListener('click', function () { removeAgentPanel(panel); });
@@ -1925,7 +1927,11 @@ function agentMenuItems(el, compact) {
     var content = el.agentContent, userBar = el.querySelector(':scope > .reaction-bar');
     var text = user ? (content == null ? '' : contentText(content).trim()) : userBar ? agentRichPlain(getReactionContext(userBar).response) : '';
     if (user && !compact && userBar && !agentTemporary()) items.push({ rate: userBar });
+    if (user && !agentTemporary() && !agentBusy && el.nextElementSibling?.dataset.mid) {
+      items.push({ act: 'edit', icon: '✎', label: label('Edit in new chat', '別の会話で編集'), run: function () { agentEditPrompt(el); } });
+    }
     if (!text) return items;
+    if (compact) items.push({ act: 'quote', icon: '❞', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text); } });
     items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () {
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { agentToast(label('Copied.', 'コピーしました')); }, function () { agentToast(label('Could not copy.', 'コピーできませんでした')); });
     } });
@@ -4483,6 +4489,117 @@ function trimAgentChats(rows, limit) {
   }
   rows.pop();
 }
+
+// 元の会話を残し、選んだ位置までを別IDで開く。評価の取り消しや受信の再開は元の会話だけで扱う。
+function startAgentBranch(end, draft) {
+  if (agentTemporary() || agentBusy || agentPrivacyState.preparing || agentPrivacyState.switching || end < 0) return;
+  if (agentInput.value.trim() || attachments.length) {
+    agentToast(tr('Finish your draft first.', '先に入力中のメッセージを送るか、下書きを消してください。')); return;
+  }
+  syncCurrentToSaved();
+  var language = agentReplyLanguage, name = agentTitle || contentText(agentHistory[0].content).slice(0, 30);
+  var prefix = cleanHistory(agentHistory.slice(0, end)).map(function (m) {
+    var copy = Object.assign({}, m);
+    delete copy.native_request; delete copy.retry_of; delete copy.reactions; delete copy.alternatives; delete copy.selectedAnswer;
+    if (copy.role === 'assistant') copy.mid = genMid();
+    return copy;
+  });
+  dropAgentRequest(); closeAgentPanels(); closeAgentEmojiPicker(false);
+  if (typeof nativeInput !== 'undefined' && nativeInput) nativeInput.stopVoice();
+  agentHistory = prefix; currentSessionId = null; agentSavedBase = null; agentLastSend = null;
+  agentDead = false; agentClosed = false; agentDegraded.classList.add('hidden');
+  ensureAgentConversation();
+  saveAgentLanguage(language, true);
+  setAgentTitle((tr('Branch · ', '分岐 · ') + name).slice(0, 100));
+  renderHistoryToLog(agentHistory);
+  persistReactions(); updateAgentActionButtons();
+  if (draft) {
+    attachments = draft.atts;
+    if (typeof nativeHistory !== 'undefined' && nativeHistory && nativeHistory.active) {
+      attachments.forEach(function (a) { if (a.file) nativeHistory.retainImage(a.file); });
+    }
+    renderAttachTray(); insertAgentDraft(draft.text);
+  } else agentInput.focus();
+  agentToast(tr('Original chat kept in history.', '元の会話は履歴に残っています。'));
+}
+function agentEditPrompt(el) {
+  var turn = el.nextElementSibling;
+  if (!el.isConnected || !turn || !turn.dataset.mid) return;
+  var i = agentHistory.findIndex(function (m) { return m.role === 'assistant' && m.mid === turn.dataset.mid; });
+  if (i < 1) return;
+  var draft = agentRetryInput(agentHistory[i - 1], turn.dataset.mid, agentLastSend);
+  if (!draft) { agentToast(tr('The original image is unavailable.', '元の画像を取得できないため編集できません。')); return; }
+  startAgentBranch(i - 1, draft);
+}
+function addQuoteButton(box, close) {
+  var button = document.createElement('button');
+  button.type = 'button'; button.className = 'chat-inline-action'; button.textContent = tr('Quote selection', '選択部分を引用');
+  button.addEventListener('pointerdown', function (event) { event.preventDefault(); });
+  button.addEventListener('click', function () {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !box.contains(sel.getRangeAt(0).commonAncestorContainer) || !sel.toString().trim()) return;
+    var quote = sel.toString().trim().split('\n').map(function (s) { return '> ' + s; }).join('\n') + '\n';
+    if (agentInput.value.length + quote.length + (agentInput.value ? 1 : 0) > agentInput.maxLength) {
+      button.textContent = tr('Choose a shorter passage', '引用範囲を短くしてください'); return;
+    }
+    close(); insertAgentDraft(quote);
+  });
+  box.after(button);
+}
+// 再生成前の回答は画面専用。prepareAgentMessages の許可項目には含めない。
+function agentAnswerVersions(item) {
+  var current = Object.assign({}, item);
+  delete current.alternatives; delete current.selectedAnswer;
+  var others = Array.isArray(item.alternatives) ? item.alternatives.filter(function (a) {
+    return a && a.role === 'assistant' && typeof a.content === 'string' && typeof a.mid === 'string' &&
+      !a.closed && !a.clarify && !a.alternatives && a.mid !== item.mid;
+  }) : [];
+  var pos = Number.isInteger(item.selectedAnswer) ? Math.max(0, Math.min(item.selectedAnswer, others.length)) : others.length;
+  others.splice(pos, 0, current);
+  return { all: others, pos: pos };
+}
+function keepAgentAnswer(pair, user, answer) {
+  if (!pair.length || answer.closed || answer.clarify || contentText(pair[0].content) !== contentText(user.content)) return;
+  answer.alternatives = agentAnswerVersions(pair[1]).all;
+  if (pair[0].reactions) user.reactions = pair[0].reactions;
+}
+function setupAnswerVersions(turn, item) {
+  if (!Array.isArray(item.alternatives) || item.closed || item.clarify) return;
+  var versions = agentAnswerVersions(item), count = versions.all.length;
+  if (count < 2) return;
+  var nav = document.createElement('div'); nav.className = 'chat-versions';
+  var preview = versions.pos;
+  function move(delta) {
+    var pos = preview + delta;
+    if (agentBusy || agentPrivacyState.preparing || !turn.isConnected || pos < 0 || pos >= count) return;
+    var last = agentHistory.at(-1);
+    if (!last || item.mid !== last.mid) {
+      // 途中の回答は続きの文脈を変えずに読み比べる。
+      preview = pos; nav.childNodes[1].textContent = (pos + 1) + ' / ' + count;
+      nav.firstChild.disabled = !pos; nav.lastChild.disabled = pos === count - 1;
+      showPromptTextSheet(versions.all[pos].content); return;
+    }
+    // 選んだ版だけを会話の続きに使用。読み込み時と同じ検査を通す。
+    var choices = agentAnswerVersions(last).all;
+    if (!choices[pos]) return;
+    var choice = cleanHistory([choices.splice(pos, 1)[0]])[0];
+    if (!choice) return;
+    choice.selectedAnswer = pos; choice.alternatives = choices;
+    if (agentLastSend && agentLastSend.mid === last.mid) agentLastSend.mid = choice.mid;
+    agentHistory[agentHistory.length - 1] = choice;
+    setAgentSuggestion(''); renderHistoryToLog(agentHistory); persistReactions();
+  }
+  function step(delta, label) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chat-inline-action';
+    b.textContent = delta < 0 ? '‹' : '›'; b.setAttribute('aria-label', label);
+    b.disabled = versions.pos + delta < 0 || versions.pos + delta >= count;
+    b.addEventListener('click', function () { move(delta); }); nav.appendChild(b);
+  }
+  step(-1, tr('Previous answer', '前の回答'));
+  nav.append((versions.pos + 1) + ' / ' + count);
+  step(1, tr('Next answer', '次の回答'));
+  turn.querySelector('.agent-reply').appendChild(nav);
+}
 // MAGI_CHAT_TOOLS_END
 
 // AGENT_REPLY_MODE_BEGIN
@@ -4920,12 +5037,14 @@ async function agentSend(recovered, retry) {
     Object.keys(debateData).forEach(function (cn) { if (debateData[cn].round2 === '…') delete debateData[cn].round2; });
     if (closedReply) closeAgentConversation(turn);
     if (clarifyReply) { renderAgentClarify(turn, clarifyReply, true); replyEl.querySelector('.reaction-bar')?.remove(); }
+    var previousPair = retryOf ? agentRetryPair(retryOf) : [];
     if (retryOf) { agentHistory = sendHistory(); agentRetryEls(retryOf).forEach(function (el) { el.remove(); }); delete userItem.retry_of; }
     agentHistory.push(agentReplyItem({
       reply: reply, thinkingSeconds: thinking.finish(), closed: closedReply, fact: factReply, fast: fastReply, sources: replySources, debate: debateData,
       magi: magiMeta, clarify: clarifyReply, nativeRunId: nativeRunId, speech: speechMeta, completed: completed, mid: mid,
       reactions: pendingReactions[mid] || {}, promptReaction: promptReaction,
     }));
+    if (previousPair.length) keepAgentAnswer(previousPair, agentHistory.at(-2), agentHistory.at(-1));
     delete pendingReactions[mid];
     // 受信復元のattsは保存用サムネイルなので、画像の再送には使わない。
     agentLastSend = !recovered && atts.length ? { mid: mid, atts: atts } : null;

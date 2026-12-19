@@ -223,7 +223,7 @@ try {
         assert.equal(await page.locator('.message-actions-menu').count(), 0, 'ellipsis opens only on click');
         await more.click();
         const menu = page.locator('.message-actions-menu'); await menu.waitFor();
-        assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['copy', 'select', 'share']);
+        assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), [...(host === user ? ['edit'] : []), 'quote', 'copy', 'select', 'share']);
         await menu.locator('[data-menu="copy"]').focus();
         await page.keyboard.press('Escape');
         assert.equal(await more.evaluate(el => el === document.activeElement), true, 'Escape returns focus to the ellipsis');
