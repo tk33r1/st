@@ -1405,6 +1405,15 @@ function sendPages(send, pageChoice, signal) {
   if (pageChoice?.results.length && !signal?.aborted) send('pages', chatPageEvent(pageChoice));
 }
 
+// 統合人格・事実回答の履歴。個別人格の回答や採決の結果を統合人格の発言と取り違えないよう、文頭に話者・決議の注記を付ける。
+function synthHistoryMessages(messages) {
+  return messages.map(m => {
+    if (m.role !== 'assistant') return m;
+    const note = m.speaker ? '〔個別回答 ' + m.speaker + '〕\n' : magiHistoryNote(m.magi);
+    return note ? { ...m, content: prependText(note, m.content) } : m;
+  });
+}
+
 // 事実回答の入力は、本番と保存済み出典の評価で同じ順序から作る。
 function factAnswerMessages({ cards, messages, langNote, theme = null, guide = null, personalization = null,
   pageChoice = null, siteOnly = false, research = false, rich = false }) {
@@ -1419,7 +1428,7 @@ function factAnswerMessages({ cards, messages, langNote, theme = null, guide = n
     { role: 'system', content: SYNTHESIZER.voice_rules },
     // Webの回答は出典の照合の契約（RESEARCH.answer_rules）を優先し、書式の指示を足さない
     ...(research ? [] : [{ role: 'system', content: rich ? SYNTHESIZER.rich_rules : SYNTHESIZER.brief_rule }]),
-    ...messages,
+    ...synthHistoryMessages(messages),
   ];
 }
 
@@ -1780,6 +1789,7 @@ async function readChatInput(request, parsed = null) {
   let messages = body.messages;
   const theme = (body.theme === 'light' || body.theme === 'dark') ? body.theme : null;
   const wantSuggest = body.suggest === true;
+  const wantTitle = body.title !== false;
   const wantSitePages = body.site_pages === true;
   // 統合人格の答えを Markdown（段落・太字・見出し・箇条書き・表）で書かせるか（SYNTHESIZER.rich_rules）。
   // 描ける画面（トップページ・アプリ）だけが送る。付けない画面（配布済みの古いアプリ・DJ・404）は従来の短い平文のまま
@@ -1841,7 +1851,7 @@ async function readChatInput(request, parsed = null) {
   // 共有資料は最後の発言の頭に添える。討議・議題は状況説明なしの会話に添え、サイト検索の語には含めない。
   const withShared = list => shared ? list.map((m, i) => i === list.length - 1 ? { ...m, content: prependText(sharedNote(shared), m.content) } : m) : list;
   const searchText = contentText(withContext(plainMessages).at(-1).content);
-  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page,
+  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantTitle, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page,
     ...privacy, locationEnabled: body.location_enabled !== false,
     devicePlace: body.location_enabled === false ? null : devicePlace(body.device_location),
     shared, directPersona, factMode, clarify: body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
@@ -1941,7 +1951,7 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
     // 採決の説明（MAGI）は従来の短い説明のまま
     ...(motion ? [] : [{ role: 'system', content: rich ? SYNTHESIZER.rich_rules : SYNTHESIZER.brief_rule }]),
     { role: 'system', content: SYNTHESIZER.constraint_rules + personalizationNote(personalization) },
-    ...history.map(m => ({ ...m, content: prependText(m.speaker ? '〔個別回答 ' + m.speaker + '〕\n' : magiHistoryNote(m.magi), m.content) })),
+    ...synthHistoryMessages(history),
     { role: 'user', content },
   ];
 }
@@ -2379,10 +2389,10 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           signal => createMotion(upstream, discussMessages, langNote, signal, log), stop.signal)
           .catch(() => notVotable('failed')) : null;
 
-        // --- タイトル要約：会話の初回ユーザー発言時のみ、本流と並列で生成 ---
+        // --- タイトル要約：会話の初回ユーザー発言時のみ（手動タイトル指定の再生成を除く）、本流と並列で生成 ---
         // 状況説明を足す前の発言から作る（足した後だと、状況説明の回答ルールに従って答えを書いてしまう）
         let titlePromise = null;
-        if (input.conversationMode !== 'temporary' && !plainMessages.some(m => m.role === 'assistant')) {
+        if (input.wantTitle && input.conversationMode !== 'temporary' && !plainMessages.some(m => m.role === 'assistant')) {
           const titleTimeoutMs = contentImages(lastPlain.content).length ? DEFAULTS.timeouts.persona_vision_ms : DEFAULTS.timeouts.persona_ms;
           // pageStop は終わり方（確認質問・失敗）を問わず finally で止まるので、捨てた題の呼び出しも残さない
           titlePromise = withTimeout(titleTimeoutMs, signal => fetchTitle(upstream, lastPlain.content, langNote, signal, log, lastPlain.attachments), pageStop.signal)

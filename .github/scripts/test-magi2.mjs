@@ -8625,3 +8625,117 @@ test('Jev 画像分類: 280〜1568px の PNG/JPEG だけを最新発言から送
   assert.equal(cost.images, 1);
   assert.ok(cost.input <= 64000);
 });
+
+test('7.4.2-7.5レビュー修正: 事実回答・Web検索の話者維持、手動タイトル時の生成スキップ、再生成・検索・モード連動', async () => {
+  // ⑤ 事実回答とWeb検索の経路でも個別人格の話者情報を落としにくくする（画像付き user に空テキストパートを足さない）
+  {
+    const w = worker();
+    const imgMsg = { role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }] };
+    const msgs = w.ctx.factAnswerMessages({
+      cards: {},
+      messages: [imgMsg, { role: 'assistant', content: '人文学の観点です', speaker: 'BALTHASAR-2' }, { role: 'user', content: 'それは事実？' }],
+    });
+    const nonSys = msgs.filter(m => m.role !== 'system');
+    assert.deepEqual(nonSys[0], imgMsg, 'user の画像配列に空パートを足さない');
+    assert.equal(nonSys[1].content, '〔個別回答 BALTHASAR-2〕\n人文学の観点です');
+
+    // Web検索＋照合の経路でも話者ラベルが上流の検索入力と照合入力に残る
+    const upstreamCalls = [];
+    const wFact = worker(undefined, (url, opts) => {
+      if (url.includes('api.typesafe.ai')) return classifiedReply({
+        intent: { choice: 'research', confidence: 0.95 }, fresh: { choice: 'no', confidence: 0.95 }, place: { choice: 'no', confidence: 0.95 },
+      });
+      if (url.includes('openai.com')) { upstreamCalls.push(JSON.parse(opts.body)); return new Response(completion('事実回答です')); }
+    });
+    wFact.env.MAGI_TYPESAFE_API_KEY = 'test';
+    const text = await (await wFact.request('/magi2/chat', {
+      fact_mode: true, classification_state: true, ui_language: 'ja',
+      messages: [
+        { role: 'user', content: '@BALTHASAR-2 意見を教えて' },
+        { role: 'assistant', content: '人文学の観点です', mode: 'fast', speaker: 'BALTHASAR-2' },
+        { role: 'user', content: 'それは事実？' },
+      ],
+    })).text();
+    assert.match(text, /event: done/);
+    const synthCall = upstreamCalls.find(c => c.stream === true);
+    assert.ok(synthCall && synthCall.messages.some(m => m.role === 'assistant' && m.content === '〔個別回答 BALTHASAR-2〕\n人文学の観点です'));
+
+    // Web検索の原案・照合リクエスト生成にも話者ラベルが渡る
+    const researchMsgs = w.ctx.factAnswerMessages({
+      cards: {}, research: true,
+      messages: [
+        { role: 'user', content: '@BALTHASAR-2 教えて' },
+        { role: 'assistant', content: 'BALTHASARの意見', speaker: 'BALTHASAR-2' },
+        { role: 'user', content: '最新情報を調べて' },
+      ],
+    });
+    const rBody = w.ctx.researchRequestBody({ provider: 'openai', model: 'gpt-5', reasoning_effort: 'medium', max_tokens: 1000 }, researchMsgs);
+    assert.ok(JSON.stringify(rBody.input).includes('〔個別回答 BALTHASAR-2〕\\nBALTHASARの意見'));
+    const vReq = w.ctx.researchVerificationRequest({ provider: 'openai', model: 'gpt-5', reasoning_effort: 'medium', max_tokens: 1000 }, researchMsgs, new Date('2026-12-19T00:00:00Z'), { text: 'draft' }, [], { code: 'ja' });
+    assert.ok(vReq.messages[1].content.includes('〔個別回答 BALTHASAR-2〕\\nBALTHASARの意見'));
+  }
+
+  // ② title: false を送った再生成ではタイトル生成をスキップし、省略時は従来どおり生成する
+  {
+    const wSkip = worker();
+    const skipEvents = sseEvents(await (await wSkip.request('/magi2/chat', {
+      title: false, classification_state: true, messages: [{ role: 'user', content: '再生成の質問' }],
+    })).text());
+    assert.equal(skipEvents.some(([ev]) => ev === 'title'), false);
+
+    const wNormal = worker();
+    const normalEvents = sseEvents(await (await wNormal.request('/magi2/chat', {
+      classification_state: true, messages: [{ role: 'user', content: '初回の質問' }],
+    })).text());
+    assert.equal(normalEvents.some(([ev]) => ev === 'title'), true);
+  }
+
+  // ①・⑥・⑦ クライアント共通部品の検証（両画面の一致を含む）
+  assert.equal(between(home, '// AGENT_MANAGEMENT_BEGIN', '// AGENT_MANAGEMENT_END').replaceAll('\r\n', '\n'),
+    between(mobile, '// AGENT_MANAGEMENT_BEGIN', '// AGENT_MANAGEMENT_END').replaceAll('\r\n', '\n'), '// AGENT_MANAGEMENT_BEGIN');
+  assert.equal(between(home, 'function agentEndTemporary(', 'function syncAgentPrivacyUI(').replaceAll('\r\n', '\n'),
+    between(mobile, 'function agentEndTemporary(', 'function syncAgentPrivacyUI(').replaceAll('\r\n', '\n'), 'toggleAgentTemporary');
+  for (const [src, isHome] of [[home, true], [mobile, false]]) {
+    const c = client(src, isHome);
+    c.ctx.contentText = v => typeof v === 'string' ? v : '';
+    const a = { role: 'assistant', mid: 'mA', content: '回答A', debate: { 'MELCHIOR-1': { round1: '過去の討議A', round2: '再討議A', followups: [] } } };
+    const b = { role: 'assistant', mid: 'mB', content: '回答B', alternatives: [a], debate: { 'MELCHIOR-1': { round1: '討議B', round2: '再討議B', followups: [] } } };
+    const clarifyAns = { role: 'assistant', mid: 'mC', content: '1. 予算は？', clarify: { questions: [{ question: '予算は？', options: ['安い', '普通', '高い'] }], intent: 'consult', fresh: 'no' } };
+    const u = { role: 'user', content: '質問1', reactions: { prompt: { em: '👍' } } };
+    const u2 = { role: 'user', content: '質問1' };
+    c.ctx.keepAgentAnswer([u, b], u2, clarifyAns);
+    assert.equal(clarifyAns.alternatives.length, 2, '確認質問が返っても回答A・Bを保持する');
+    assert.deepEqual(clarifyAns.alternatives.map(x => x.mid), ['mA', 'mB']);
+    assert.deepEqual(u2.reactions, { prompt: { em: '👍' } });
+    const vers = c.ctx.agentAnswerVersions(clarifyAns);
+    assert.deepEqual(vers.all.map(x => x.mid), ['mA', 'mB', 'mC']);
+    assert.equal(vers.pos, 2);
+    // 確認質問から回答Bに戻しても確認質問Cを alternatives に保ち、再び切り替えられる
+    const switchedB = Object.assign({}, b, { selectedAnswer: 1, alternatives: [a, { role: 'assistant', mid: 'mC', content: '1. 予算は？', clarify: clarifyAns.clarify }] });
+    assert.deepEqual(c.ctx.agentAnswerVersions(switchedB).all.map(x => x.mid), ['mA', 'mB', 'mC']);
+
+    // ⑥ 再生成前の討議内容が検索にヒットする
+    const searchInput = { value: '過去の討議A', setAttribute() {}, addEventListener() {} };
+    const list = { parentNode: { querySelector: () => searchInput }, before() {} };
+    const sessions = [{ id: 's1', title: '無関係', history: [u, b] }];
+    assert.equal(c.ctx.filterAgentChats(list, sessions).length, 1);
+    searchInput.value = 'ヒットしない語';
+    assert.equal(c.ctx.filterAgentChats(list, sessions).length, 0);
+
+    // ⑦ 採決→高速への変更で magi_mode_enabled も 0 になり、矛盾状態でも magiModeEnabled は false
+    const store = new Map();
+    c.ctx.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+    c.ctx.document.getElementById = () => null;
+    c.ctx.agentToast = () => {};
+    c.ctx.setAgentReplyMode('vote');
+    assert.equal(store.get('magi_mode_enabled'), '1');
+    assert.equal(c.ctx.magiModeEnabled(), true);
+    c.ctx.setAgentReplyMode('fast');
+    assert.equal(store.get('magi_mode_enabled'), '0');
+    assert.equal(store.get('magi_reply_mode'), 'fast');
+    assert.equal(c.ctx.magiModeEnabled(), false);
+    // 旧状態の矛盾（magi_reply_mode='fast' かつ magi_mode_enabled='1'）でも false
+    store.set('magi_mode_enabled', '1');
+    assert.equal(c.ctx.magiModeEnabled(), false);
+  }
+});

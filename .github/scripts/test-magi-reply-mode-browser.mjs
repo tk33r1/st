@@ -36,17 +36,23 @@ try {
     const page = await context.newPage(), errors = [], bodies = [];
     let hold = null; // 次の /magi2/chat を止めておく（回答を待つ間の状態を作る）
     let fail = 0; // 次の /magi2/chat を通信エラーにする回数
+    let customReply = null; // テスト用の個別応答（確認質問・識別付き討議など）
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => { localStorage.setItem('st-analytics', 'off'); sessionStorage.setItem('magi_transport', 'sse'); });
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       const headers = { 'Access-Control-Allow-Origin': origin };
-      if (url.pathname === '/magi2/models') { await route.fulfill({ json: { personas: {}, synthesizer: {}, features: { speech: false } }, headers }); return; }
+      if (url.pathname === '/magi2/models') { await route.fulfill({ json: { personas: {}, synthesizer: {}, features: { privacy_contract: 1, temporary_chat: true, personalization: true, temporary_personalization: true, speech: false } }, headers }); return; }
       if (url.pathname === '/magi2/usage') { await route.fulfill({ json: { used: 1, limit: 60, day: '2026-11-06', resets_at: '2026-11-07T00:00:00Z', global_full: false }, headers }); return; }
       if (url.pathname === '/magi2/chat') {
         const body = JSON.parse(route.request().postData()); bodies.push(body);
         if (hold) { const wait = hold; hold = null; await wait; await route.fulfill({ contentType: 'text/event-stream', headers, body: event('done', {}) }).catch(() => {}); return; }
         if (fail) { fail--; await route.abort('failed').catch(() => {}); return; }
+        if (customReply) {
+          const reply = customReply; customReply = null;
+          await route.fulfill({ contentType: 'text/event-stream', headers, body: ': padding\n\n' + reply(body) });
+          return;
+        }
         const fast = body.reply_mode === 'fast';
         const persona = fast ? '' : ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].map(codename => event('persona', { round: 1, codename, name: codename, text: '意見' })
           + event('persona', { round: 2, codename, name: codename, text: '討議後' })).join('');
@@ -284,6 +290,137 @@ try {
     await last.locator('.debate-toggle').waitFor();
     assert.equal(bodies.at(-1).messages.at(-2).speaker, 'BALTHASAR-2');
     assert.equal(bodies.at(-1).direct_persona, undefined);
+
+    // ⑦ 採決→高速へ変更したとき、設定画面のMAGIモードと実際の送信が連動し矛盾しない
+    await done(name + ' renew debate');
+    await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded for mode');
+    await mode.click(); await menu.locator('[data-mode="vote"]').click();
+    assert.equal(await modeLabel(), label('採決', 'Vote'), name + ' vote before fast');
+    await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded for fast');
+    await mode.click(); await menu.locator('[data-mode="fast"]').click();
+    assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' fast after vote');
+    await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
+    await page.locator('#magi-mode-toggle').waitFor();
+    assert.equal(await page.locator('#magi-mode-toggle').getAttribute('aria-checked'), 'false', name + ' magi mode off when fast');
+    await page.locator('#magi-mode-toggle').click();
+    assert.equal(await page.locator('#magi-mode-toggle').getAttribute('aria-checked'), 'true', name + ' magi mode toggled on');
+    await page.locator('#agent-settings-panel .agent-page-back').click();
+    await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded after settings');
+    assert.equal(await modeLabel(), label('採決', 'Vote'), name + ' composer synced to vote');
+    await mode.click(); await menu.locator('[data-mode="debate"]').click();
+
+    // ①・②・③・④・⑥ 新規チャットで再生成(確認質問)・手動タイトル保護・一時チャット中の履歴変更・途中回答の比較と分岐・過去討議検索を検証
+    if (name === 'home') await page.locator('#btn-reset-agent').click();
+    else { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }
+    const makeReply = (replyText, debateWord, titleText) => () =>
+      event('classification', classification)
+      + (titleText ? event('title', { text: titleText }) : '')
+      + ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].map(codename => event('persona', { round: 1, codename, name: codename, text: debateWord })
+        + event('persona', { round: 2, codename, name: codename, text: debateWord + '後' })).join('')
+      + event('integrated', { delta: replyText }) + event('done', {});
+
+    const sendCount = () => bodies.length;
+    const waitReply = async (prev, label) => { await until(() => bodies.length > prev, label + ' req'); await done(label); };
+
+    // 1問目→回答A→チャット名を手動変更→再生成で回答B（手動名維持＋title:false）→再生成で確認質問C（回答A・Bを保持）
+    let prevBodies = sendCount();
+    customReply = makeReply('最初の回答A', '初回討議キーワードA', 'AI自動タイトル1');
+    await input.fill('レビュー検証の質問');
+    await page.locator('#agent-send').click();
+    await waitReply(prevBodies, name + ' rev-A');
+
+    await page.locator('#btn-history-agent').click();
+    await page.locator('#magi-chat-search').fill('AI自動タイトル1');
+    await page.locator('.chat-options').first().click();
+    await page.locator('.chat-editor input').fill('手動のチャット名');
+    await page.locator('.chat-editor button').first().click();
+    await page.locator('#magi-chat-search').fill('');
+    await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').click();
+
+    // リロードしても手動設定の印が残り、再生成でAIタイトルに上書きされない
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    await until(async () => (await page.locator('.agent-turn').count()) === 1, name + ' reload after manual rename');
+    assert.equal(await page.evaluate(() => agentTitle), '手動のチャット名', name + ' manual title restored on reload');
+
+    prevBodies = sendCount();
+    customReply = makeReply('再生成の回答B', '再生成討議キーワードB', 'AI上書きタイトル2');
+    await page.locator('.agent-turn').last().locator('[data-act="retry"]').evaluate(b => b.click());
+    await waitReply(prevBodies, name + ' rev-B');
+    assert.equal(bodies.at(-1).title, false, name + ' skip auto title on manual name');
+    assert.equal(await page.evaluate(() => agentTitle), '手動のチャット名', name + ' manual title kept after retry');
+
+    // 確認質問Cが返っても回答A・Bが消えず、‹ で回答B・Aに戻れる
+    prevBodies = sendCount();
+    customReply = () => event('classification', classification)
+      + event('title', { text: 'AI上書きタイトル3' })
+      + ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].map(codename => event('persona', { round: 1, codename, name: codename, text: '確認前討議' })
+        + event('persona', { round: 2, codename, name: codename, text: '確認前討議2' })).join('')
+      + event('clarify', { questions: [{ question: '優先したいのは？', options: ['速度', '品質', '価格'] }], intent: 'consult', fresh: 'no' })
+      + event('done', {});
+    await page.locator('.agent-turn').last().locator('[data-act="retry"]').evaluate(b => b.click());
+    await waitReply(prevBodies, name + ' rev-C-clarify');
+    assert.equal(await page.evaluate(() => agentTitle), '手動のチャット名', name + ' manual title kept on clarify retry');
+    assert.equal(await page.locator('.agent-turn').last().locator('.chat-versions').textContent(), '‹3 / 3›', name + ' clarify keeps 3 versions');
+    await page.locator('.agent-turn').last().locator('.chat-versions button').first().click();
+    assert.match(await page.locator('.agent-reply-body').last().innerText(), /再生成の回答B/, name + ' back to B from clarify');
+    await page.locator('.agent-turn').last().locator('.chat-versions button').first().click();
+    assert.match(await page.locator('.agent-reply-body').last().innerText(), /最初の回答A/, name + ' back to A');
+    await page.locator('.agent-turn').last().locator('.chat-versions button').last().click();
+    assert.match(await page.locator('.agent-reply-body').last().innerText(), /再生成の回答B/, name + ' forward to B');
+
+    // ⑥ 再生成前の討議内容「初回討議キーワードA」が全文検索にヒットする
+    await page.locator('#btn-history-agent').click();
+    await page.locator('#magi-chat-search').fill('初回討議キーワードA');
+    assert.equal(await page.locator('.chat-options').count(), 1, name + ' old debate hits search');
+    await page.locator('#magi-chat-search').fill('');
+    await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').click();
+
+    // ③ 通常→一時チャット→履歴から元チャットをリネーム→通常に戻る→会話を続けても重複しない
+    const countBeforeTemp = await page.evaluate(() => agentStoredSessions().length);
+    await page.locator('#btn-temporary-agent').click();
+    await until(async () => (await page.locator('#btn-temporary-agent').getAttribute('aria-pressed')) === 'true', name + ' enter temp');
+    await page.locator('#btn-history-agent').click();
+    await page.locator('#magi-chat-search').fill('手動のチャット名');
+    await page.locator('.chat-options').first().click();
+    await page.locator('.chat-editor input').fill('一時中に変更した名前');
+    await page.locator('.chat-editor button').first().click();
+    await page.locator('#magi-chat-search').fill('');
+    await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').click();
+    await page.locator('#btn-temporary-agent').click();
+    await until(async () => (await page.locator('#btn-temporary-agent').getAttribute('aria-pressed')) === 'false', name + ' exit temp');
+    assert.equal(await page.evaluate(() => agentTitle), '一時中に変更した名前', name + ' restored renamed title');
+
+    // 続きの2問目を送信（重複せず countBeforeTemp のまま。さらに1問目が途中回答になる）
+    prevBodies = sendCount();
+    customReply = makeReply('2問目の回答', '2問目討議', null);
+    await input.fill('2問目の質問');
+    await page.locator('#agent-send').click();
+    await waitReply(prevBodies, name + ' rev-turn2');
+    const afterTempTitles = await page.evaluate(() => agentStoredSessions().map(s => s.title));
+    assert.equal(afterTempTitles.length, countBeforeTemp, name + ' no duplicate chat after temp rename');
+    assert.equal(afterTempTitles.filter(t => t === '一時中に変更した名前').length, 1, name + ' single renamed chat');
+
+    // ④ 途中回答(1問目: 2/3 が表示中)の ‹ でシートを開き、閉じても吹き出しと版番号(2/3)が一致し、シートから1番目(回答A)で直接分岐できる
+    const firstTurn = page.locator('.agent-turn').first();
+    assert.equal(await firstTurn.locator('.chat-versions').textContent(), '‹2 / 3›', name + ' mid-turn shows 2/3');
+    await firstTurn.locator('.chat-versions button').first().click();
+    const sheet = page.locator('#agent-prompt-text-panel, .prompt-sheet');
+    await sheet.waitFor();
+    assert.match(await sheet.locator('.prompt-select-text').innerText(), /最初の回答A/, name + ' sheet shows A');
+    assert.equal(await sheet.locator('.chat-versions').textContent(), '‹1 / 3›', name + ' sheet shows 1/3');
+    // シートを閉じても吹き出し側の版番号は吹き出しの内容(回答B = 2/3)と一致したまま
+    await sheet.locator('.agent-panel-close, .prompt-sheet-head button').click();
+    assert.equal(await sheet.count(), 0, name + ' sheet closed');
+    assert.equal(await firstTurn.locator('.chat-versions').textContent(), '‹2 / 3›', name + ' turn version matches bubble after close');
+    assert.match(await firstTurn.locator('.agent-reply-body').innerText(), /再生成の回答B/, name + ' bubble still B');
+    // もう一度 ‹ を開いて「この回答から分岐」を押すと、1番目の回答Aで分岐される
+    await firstTurn.locator('.chat-versions button').first().click();
+    await sheet.waitFor();
+    await sheet.locator('button', { hasText: /この回答から分岐|Branch from this answer/ }).click();
+    assert.equal(await page.locator('.agent-turn').count(), 1, name + ' branched at turn 1');
+    assert.match(await page.locator('.agent-reply-body').first().innerText(), /最初の回答A/, name + ' branched with selected answer A');
+
     assert.deepEqual(errors, [], name);
     await context.close();
     checked++;
