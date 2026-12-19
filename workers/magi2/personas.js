@@ -354,7 +354,7 @@ const chatPersonaRole = [
   'カードに収まるよう、2〜3文（日本語なら120字、英語なら40語ほど）で書く。名前は画面が出すので、本文から書き始める。',
 ].join('\n');
 PERSONAS.forEach(p => {
-  p.role = { chat: chatPersonaRole, magi: '【書き方】\n' + magiPersonaRole };
+  p.role = { chat: chatPersonaRole, direct: '今回は利用者があなたの面だけに質問している。先頭の @ は宛先。自分のこれまでの発言と他の面の言葉を区別し、自分の判断と根拠を直接答える。他の面の発言や採決結果を作らない。', magi: '【書き方】\n' + magiPersonaRole };
 });
 
 // 双方向制御文字（正規表現の文字クラスの中身）。言語サンプルと議題の入力検査で共有する

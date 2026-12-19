@@ -1629,6 +1629,33 @@ test('一覧の外の絵文字は、描ける画面（prompt_reaction_open）に
   assert.equal(w.ctx.pickReaction('🎷', true, false), null);
 });
 
+test('個別回答は指定した人格だけを使い、次の討議でも話者を分ける', async () => {
+  for (const id of ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3']) {
+    const w = worker();
+    const messages = [{ role: 'user', content: '週末の過ごし方を相談したい' },
+      { role: 'assistant', content: '散歩', debate: { [id]: { round1: '公園を勧める' } } },
+      { role: 'user', content: '@' + id + ' その理由は？' }];
+    const data = await (await w.request('/magi2/chat', { messages, reply_mode: 'fast', direct_persona: id })).text();
+    assert.match(data, /event: done/);
+    assert.equal(JSON.parse(data.match(/event: classification\ndata: (.*)/)[1]).speaker, id);
+    assert.doesNotMatch(data, /event: (persona|motion|judge|ask)/);
+    assert.ok(integratedText(data));
+    const calls = w.calls.filter(c => c.messages?.some(m => m.content?.includes?.('今回は利用者があなたの面だけ')));
+    assert.equal(calls.length, 1);
+    assert.ok(JSON.stringify(calls[0]).includes(id));
+    assert.equal(w.calls.filter(c => c.stream).length, 0);
+    const saved = w.ctx.normaliseMessage({ role: 'assistant', mode: 'fast', content: '散歩の理由', speaker: id }, { total: 0, text: 0 });
+    assert.equal(w.ctx.personaThread(id, [saved], '再討議')[0].role, 'assistant');
+    assert.ok(w.ctx.personaThread('another', [saved], '再討議')[0].content.includes(id));
+  }
+  for (const direct_persona of ['unknown', 'CASPER-3']) {
+    const w = worker();
+    const text = await (await w.request('/magi2/chat', { reply_mode: 'fast', direct_persona,
+      messages: [{ role: 'user', content: '@MELCHIOR-1 今後は？' }] })).text();
+    assert.doesNotMatch(text, /"speaker"/);
+  }
+});
+
 test('高速モードは3人格の討議と採決を省き、統合人格が推論 low で直接答える', async () => {
   for (const theme of ['light', 'dark']) {
     const w = worker(completionParts(['[REACTION:🎷]\n高速の答え']));
@@ -1777,6 +1804,8 @@ test('回答のMarkdown表示と共有画像は、トップページとアプリ
   const rich=[home,mobile].map(s=>between(s,'// AGENT_RICH_BEGIN','// AGENT_RICH_END').replaceAll('\r\n','\n'));
   assert.ok(rich[0].length>1000);assert.equal(rich[0],rich[1]);
   // 吹き出しの操作メニュー（プロンプトとAIの回答の長押し）も同じ中身。ラベルは短い「コピー」「選択」「共有」
+  const tools=[home,mobile].map(s=>between(s,'// MAGI_CHAT_TOOLS_BEGIN','// MAGI_CHAT_TOOLS_END').replaceAll('\r\n','\n'));
+  assert.equal(tools[0],tools[1]);
   const menu=[home,mobile].map(s=>between(s,'// AGENT_MSG_MENU_BEGIN','// AGENT_MSG_MENU_END').replaceAll('\r\n','\n'));
   assert.ok(menu[0].length>1000);assert.equal(menu[0],menu[1]);
   for(const word of ["'コピー'","'選択'","'共有'"]) assert.ok(menu[0].includes(word),word);

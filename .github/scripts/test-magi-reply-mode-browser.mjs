@@ -50,7 +50,7 @@ try {
         const fast = body.reply_mode === 'fast';
         const persona = fast ? '' : ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].map(codename => event('persona', { round: 1, codename, name: codename, text: '意見' })
           + event('persona', { round: 2, codename, name: codename, text: '討議後' })).join('');
-        await route.fulfill({ contentType: 'text/event-stream', headers, body: ': padding\n\n' + event('classification', classification) + persona
+        await route.fulfill({ contentType: 'text/event-stream', headers, body: ': padding\n\n' + event('classification', { ...classification, speaker: body.direct_persona }) + persona
           + event('prompt_reaction', { emoji: '🎃' }) + event('integrated', { delta: fast ? '高速の答え' : '討議の答え' }) + event('done', {}) });
         return;
       }
@@ -263,6 +263,27 @@ try {
     assert.equal(await title.innerText(), '📌 予定 <test>');
     await title.click();
     assert.equal(await page.locator('.agent-turn').count(), 3);
+    const last = page.locator('.agent-turn').last();
+    await last.locator('.debate-toggle').click();
+    await last.locator('.persona-card .ask-persona').nth(1).click();
+    assert.equal(await input.inputValue(), '@BALTHASAR-2 ');
+    await input.pressSequentially('why?');
+    await page.locator('#agent-send').click();
+    await last.locator('.persona-actions').waitFor();
+    assert.equal(bodies.at(-1).direct_persona, 'BALTHASAR-2');
+    assert.equal(bodies.at(-1).magi_panel, false);
+    assert.ok(!JSON.stringify(bodies.at(-1)).includes('alternatives'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    await last.locator('.persona-actions').waitFor();
+    assert.match(await last.locator('.agent-who').innerText(), /BALTHASAR-2/);
+    assert.equal(await last.locator('.reply-bar').getAttribute('data-target'), 'BALTHASAR-2');
+    await last.locator('.persona-actions button').last().click();
+    assert.equal(await modeLabel(), label('討議', 'Debate'));
+    await page.locator('#agent-send').click();
+    await last.locator('.debate-toggle').waitFor();
+    assert.equal(bodies.at(-1).messages.at(-2).speaker, 'BALTHASAR-2');
+    assert.equal(bodies.at(-1).direct_persona, undefined);
     assert.deepEqual(errors, [], name);
     await context.close();
     checked++;

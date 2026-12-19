@@ -211,6 +211,7 @@ try {
     assert.equal(await promptBadge.getAttribute('aria-pressed'), 'true');
     assert((await promptBadge.getAttribute('aria-label')).includes('Shinya Takeda'));
     if (!touch) {
+      await user.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await user.hover(); await palette.locator('[data-rate="❤️"]').hover();
       const selected = await palette.locator('[data-rate="👍"]').evaluate(el => ({
         transform: getComputedStyle(el).transform, shadow: getComputedStyle(el).boxShadow,

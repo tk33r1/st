@@ -300,6 +300,9 @@ function normaliseMessage(m, counters) {
     if (m.role === 'assistant') m = { ...m, content: classifySlice(m.content, DEFAULTS.input.assistant_max_chars) };
     checkText(m.content, m.role === 'user' ? DEFAULTS.input.user_max_chars : DEFAULTS.input.assistant_max_chars, counters);
     if (!m.content.trim()) throw stageError('bad_request', 'empty_content', 'メッセージが空です', { retryable: false });
+    if (m.role === 'assistant' && m.mode === 'fast' && PERSONAS.some(p => p.codename === m.speaker)) {
+      return { role: 'assistant', content: m.content, speaker: m.speaker };
+    }
     const opinions = m.role === 'assistant' && m.mode !== 'fact' ? normaliseDebate(m.debate) : null;
     if (opinions) for (const text of Object.values(opinions)) checkText(text, DEFAULTS.persona_history_max_chars, counters);
     const magi = m.role === 'assistant' && m.mode === 'magi' ? cleanMagiHistory(m.magi) : null;
@@ -398,6 +401,12 @@ function personaThread(codename, history, lastContent) {
   const withRecap = (c) => prependText(`${recap || ''}〔ユーザーの今回の発言〕\n`, c);
   for (const m of history) {
     if (m.role === 'user') { push('user', withRecap(m.content)); recap = null; continue; }
+    // 個別回答を統合人格の発言にしない。ほかの人格には、話した本人の名前を添える。
+    if (m.speaker) {
+      if (m.speaker === codename) push('assistant', m.content);
+      else recap = '〔前回の個別回答 ' + m.speaker + '〕\n' + contentText(m.content) + '\n\n';
+      continue;
+    }
     const own = m.opinions && m.opinions[codename];
     if (own) push('assistant', own);
     const others = PERSONAS.filter(p => p.codename !== codename && m.opinions && m.opinions[p.codename]);
@@ -1820,6 +1829,10 @@ async function readChatInput(request, parsed = null) {
   const withContext = list => context === null ? list : list.map((m, i) => i === first ? { ...m, content: prependText(context + '\n', m.content) } : m);
   messages = withContext(messages);
   const entry = body.entry === 'dj-request' ? 'dj-request' : 'chat';
+  // 明示された宛先と本文先頭のメンションが一致した一般会話だけ。任意のモデル名は受け付けない。
+  const mention = /^@(\S+)\s+\S/u.exec(contentText(plainMessages.at(-1).content).trim());
+  const directPersona = fast && entry === 'chat' && mention && mention[1] === body.direct_persona
+    && PERSONAS.some(p => p.codename === mention[1]) ? mention[1] : null;
   const replyLanguage = cleanReplyLanguage(body.reply_language);
   const seed = !replyLanguage
     ? typeof body.language_seed === 'string' ? body.language_seed : classifySlice(contentText(plainMessages.find(m => m.role === 'user').content), INTENT_CLASSIFY.language_seed_max_chars)
@@ -1831,7 +1844,7 @@ async function readChatInput(request, parsed = null) {
   return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page,
     ...privacy, locationEnabled: body.location_enabled !== false,
     devicePlace: body.location_enabled === false ? null : devicePlace(body.device_location),
-    shared, factMode, clarify: body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
+    shared, directPersona, factMode, clarify: body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
 }
 
 function siteSelectionNote(choice) {
@@ -1928,7 +1941,7 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
     // 採決の説明（MAGI）は従来の短い説明のまま
     ...(motion ? [] : [{ role: 'system', content: rich ? SYNTHESIZER.rich_rules : SYNTHESIZER.brief_rule }]),
     { role: 'system', content: SYNTHESIZER.constraint_rules + personalizationNote(personalization) },
-    ...history.map(m => ({ ...m, content: prependText(magiHistoryNote(m.magi), m.content) })),
+    ...history.map(m => ({ ...m, content: prependText(m.speaker ? '〔個別回答 ' + m.speaker + '〕\n' : magiHistoryNote(m.magi), m.content) })),
     { role: 'user', content },
   ];
 }
@@ -2069,6 +2082,22 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   log('synthesizer_call', 'ok');
   if (motion) send('integrated_end', {});
   sendPages(send, pageChoice, signal);
+  return answer;
+}
+
+// 個別対話。通常討議の人格カード・言語・添付・履歴・タイムアウトを共用し、統合を挟まない。
+async function runPersonaAnswer({ upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise,
+  page, music, personalization, signal, send, log }, speaker) {
+  const person = discussionPersonas({ cards, guide, music, pageChoice, personalization, langNote }).find(p => p.codename === speaker);
+  const content = messages.at(-1).content;
+  const thread = personaThread(speaker, messages.slice(0, -1), langNote ? joinContent(content, langNote) : content);
+  const timeout = contentImages(content).length ? DEFAULTS.timeouts.persona_vision_ms : DEFAULTS.timeouts.persona_ms;
+  const answer = await withTimeout(timeout, child => fetchPersonaText(upstream,
+    { ...person, system_prompt: person.system_prompt + '\n' + person.role.direct },
+    thread, child, log, 1, theme ? PERSONA_TEMPERATURE[theme] : undefined), signal);
+  if (signal.aborted) throw searchFailure('cancelled');
+  send('integrated', { delta: answer });
+  sendPages(send, await settledPageChoice(pagesPromise, pageChoice, page, signal), signal);
   return answer;
 }
 
@@ -2334,7 +2363,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         // 高速モードは討議をしないので、採決（MAGI）にもしない
         if (classification) classification.magi_candidate = !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
           && entry === 'chat' && classification.votable === 'yes' && !!contentText(lastPlain.content).trim();
-        send('classification', classification);
+        const speaker = !classified.malice && !(factMode && classification.mode === 'fact') ? input.directPersona : null;
+        send('classification', speaker ? { ...classification, speaker } : classification);
         if (classified.malice) {
           log('malice', classified.malice, classified.maliceConfidence);
           const cards = await cardsPromise;
@@ -2388,6 +2418,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
               // 所在地で答えが変わらない・場所を書いた質問（分類の place が no）では、座標も推定した市・地域も検索の会社へ送らない
               place: classified.place === 'no' ? null : place,
               onWeb: () => { webAnswered = true; } })
+          : speaker
+          ? await runPersonaAnswer({ ...common, music }, speaker)
           : fast
           ? await runDirectAnswer({ ...common, music })
           : await runDiscussion({ ...common, plainMessages: discussMessages, context, shortDebate, motion,
@@ -2417,7 +2449,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         if (titlePromise && !clarified) await titlePromise;
         if (reactionPromise) await reactionPromise;
         // 読み上げの署名（読み上げ設計§5.2）。確認質問・DJ の相談・読み上げを止めているときは送らない（ほかの条件は speechEvent）
-        if (speechReady(env) && entry !== 'dj-request' && !clarified && !stop.signal.aborted) {
+        if (!speaker && speechReady(env) && entry !== 'dj-request' && !clarified && !stop.signal.aborted) {
           const speech = await speechEvent(env, spoken, speechLanguage(classification?.reply_language?.code), input, log);
           if (speech) send('speech', speech);
         }

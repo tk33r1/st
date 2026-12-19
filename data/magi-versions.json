@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.5",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "討議を開き、各人格の「聞く」から個別に質問できます。先頭に @MELCHIOR-1 などを付けても指定できます。",
+          "個別の回答から、さらに同じ人格に聞いたり、3人格で再討議したりできます。事実確認では従来の回答を優先します。"
+        ],
+        "en": [
+          "Ask one persona a follow-up from a debate card or start a message with a name such as @MELCHIOR-1.",
+          "Follow up with the same persona or bring the answer back to all three. Fact checking retains priority."
+        ]
+      }
+    },
+    {
       "version": "7.4.5",
       "date": "2026-12-19",
       "changes": {

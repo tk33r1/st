@@ -574,6 +574,9 @@
     .chat-comparison strong { color: var(--primary-color); font-size: 12px; }
     .chat-comparison span { display: block; font-weight: 600; }
     .chat-comparison p { margin: 2px 0 0; }
+    .persona-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .persona-card .ask-persona { margin-top: 10px; }
+    .ask-persona { font-size: 12px; line-height: 1.5; }
     #agent-mode-menu[hidden] { display: none; }
     #agent-mode-menu button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem 0.5rem 2rem; border: none; border-radius: 8px; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
     #agent-mode-menu button[aria-checked="true"]::before { content: '✓'; position: absolute; left: 0.7rem; top: 0.5rem; font-size: 15px; color: var(--primary-color); }
@@ -1011,7 +1014,7 @@
             <button type="button" role="menuitemradio" data-mode="fast" aria-checked="false"><span class="agent-mode-name" data-ja="高速">Fast</span><span class="agent-mode-desc" data-ja="討議を省き、Shinya Takeda が直接答える">Skip the debate; Shinya Takeda replies directly</span></button>
                 <button type="button" role="menuitemradio" data-mode="vote" aria-checked="false"><span class="agent-mode-name" data-ja="採決">Vote</span><span class="agent-mode-desc" data-ja="賛否を問える相談で3人格が投票">Three personas vote on eligible decisions</span></button>
           </div>
-          <button id="agent-mode" type="button" title="Reply mode" data-ja-title="返答のモード" aria-haspopup="menu" aria-expanded="false"><span data-mode-label="debate" data-ja="討議">Debate</span><span data-mode-label="fast" data-ja="高速" hidden>Fast</span><span data-mode-label="vote" data-ja="採決" hidden>Vote</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button id="agent-mode" type="button" title="Reply mode" data-ja-title="返答のモード" aria-haspopup="menu" aria-expanded="false"><span data-mode-label="debate" data-ja="討議">Debate</span><span data-mode-label="fast" data-ja="高速" hidden>Fast</span><span data-mode-label="vote" data-ja="採決" hidden>Vote</span><span data-mode-label="direct" data-ja="個別" hidden>Direct</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
           <button id="agent-voice" type="button" title="Voice input" aria-label="Voice input" data-ja-aria="音声入力" aria-pressed="false" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button>
           <button id="agent-send" class="is-empty" title="Send" aria-label="Send">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -1029,6 +1032,6 @@
   <script src="native-location.js?v=20261025_2"></script>
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261219_4"></script>
+  <script src="app.js?v=20261219_5"></script>
 </body>
 </html>
