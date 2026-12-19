@@ -2203,31 +2203,6 @@ function magiModeEnabled() {
   try { return agentFlag('magi_mode_enabled', false) && localStorage.getItem('magi_reply_mode') !== 'fast'; }
   catch (_) { return false; }
 }
-function magiModeSettingHTML() {
-  return agentSettingCard('magi-mode', tr('MAGI mode', 'MAGIモード'), tr('Let three personas vote on a decision.', '3人格で相談を採決'),
-    tr('Allow three-persona voting when a question is judged suitable. Off by default. Saved on this device and applied from the next message, including temporary chats.', '相談内容に応じて、3人格による採決を使います。初期設定はオフです。この端末に保存し、通常・一時チャットとも次の送信から反映します。'));
-}
-function bindMagiModeSetting(panel) {
-  var toggle = panel.querySelector('#magi-mode-toggle'), status = panel.querySelector('#magi-mode-status');
-  if (!toggle) return;
-  toggle.dataset.flagKey = 'magi_mode_enabled'; toggle.dataset.flagDefault = '0';
-  toggle.setAttribute('aria-checked', String(magiModeEnabled()));
-  toggle.addEventListener('click', function () {
-    var next = !magiModeEnabled();
-    try {
-      localStorage.setItem('magi_mode_enabled', next ? '1' : '0');
-      if (next && localStorage.getItem('magi_reply_mode') === 'fast') {
-        localStorage.setItem('magi_reply_mode', 'debate');
-        if (typeof agentReplyModeValue !== 'undefined') agentReplyModeValue = 'debate';
-      }
-      toggle.setAttribute('aria-checked', String(magiModeEnabled())); if (status) status.textContent = '';
-      if (typeof renderAgentReplyMode === 'function') renderAgentReplyMode();
-    } catch (_) {
-      toggle.setAttribute('aria-checked', String(magiModeEnabled()));
-      if (status) status.textContent = tr('Could not save this setting.', '設定を保存できませんでした。');
-    }
-  });
-}
 function locationServiceEnabled() { return agentFlag('magi_location_enabled', true); }
 // 会話をサイト（D1）に保存するか。明示的にオフにしない限り保存する。設定を読めないときは保存しない側に倒す
 function conversationStorageEnabled() { return agentFlag('magi_conversation_storage', true); }
@@ -2436,8 +2411,7 @@ function agentImportMessage(error) {
 // 合わせないと画面は古い値のまま残り、パーソナライズの保存が「別のタブで設定が変更されました」で止まる。
 function agentRefreshImportedSettings(panel, keys) {
   panel.querySelectorAll('[data-flag-key]').forEach(function (toggle) {
-    var on = toggle.dataset.flagKey === 'magi_mode_enabled' ? magiModeEnabled() : agentFlag(toggle.dataset.flagKey, toggle.dataset.flagDefault === '1');
-    toggle.setAttribute('aria-checked', String(on));
+    toggle.setAttribute('aria-checked', String(agentFlag(toggle.dataset.flagKey, toggle.dataset.flagDefault === '1')));
   });
   if ((keys.indexOf('magi_reply_mode') >= 0 || keys.indexOf('magi_mode_enabled') >= 0) && typeof renderAgentReplyMode === 'function') { agentReplyModeValue = undefined; renderAgentReplyMode(); }
   if (keys.indexOf('magi_personalization_v1') >= 0) panel.dispatchEvent(new CustomEvent('agent-personalization-imported'));
@@ -2650,9 +2624,8 @@ function saveAgentPersonalization(value) {
 }
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('App management', 'アプリ管理'),
-    '<div class="agent-settings-content">' + agentSettingsSection(tr('Replies', '回答'), magiModeSettingHTML() + agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')) + agentPersonalizationFormHTML()) + '<div id="agent-native-settings"></div></div>');
+    '<div class="agent-settings-content">' + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')) + agentPersonalizationFormHTML()) + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
-  bindMagiModeSetting(panel);
   bindAgentFlagSetting(panel, 'debate-open', 'magi_debate_open', false);
   panel.querySelector('#debate-open-toggle').addEventListener('click', function () {
     agentLog.querySelectorAll('.debate-toggle').forEach(function (btn) { setDebateOpen(btn, agentFlag('magi_debate_open', false)); });
@@ -4420,16 +4393,29 @@ function agentAttachDocHTML(a) {
 // MAGI_CHAT_TOOLS_BEGIN
 function agentStartersHTML() {
   var examples = [
-    tr('Should I change jobs? Help me decide.', '転職すべきか、一緒に考えて。'),
-    tr('Find the weak points in my idea.', 'アイデアの弱点を3つの視点で探して。'),
-    tr('Help me compare two options.', '2つの選択肢を比べるのを手伝って。'),
-    tr('Help me plan a weekend trip.', '週末の旅行先を一緒に考えて。'),
-    tr('Should I buy this now or wait?', '今買うべきか、待つべきか相談したい。')
+    { mode: 'debate', label: tr('Compare three perspectives', '3人格の意見を比べる'),
+      prompt: tr('We’re looking for a new use for a former school. Would you start with a library, a play space for children, or a shared workshop?', '廃校の活用を考えています。図書室、子どもの遊び場、地域の工房なら、どれから始めるのがよさそう？') },
+    { mode: 'vote', label: tr('Put a proposal to a vote', '3人格に賛否を聞く'),
+      prompt: tr('AI transcription would make meeting notes easier, but some people might feel less comfortable speaking if they’re being recorded. Should we use it for every meeting?', 'AIで会議を文字起こしすれば議事録は作りやすくなりますが、録音されると話しづらい人もいそうです。毎回使った方がいい？') },
+    { label: tr('Ask the persona who focuses on people', '人の気持ちを重視する人格に聞く'),
+      prompt: tr('@BALTHASAR-2 A close friend asked for a favor I can only do by overextending myself. How can I say no while showing that I care about them?', '@BALTHASAR-2 親しい友人から、無理をしないと引き受けられない頼みごとをされた。相手を大切に思っていることも伝えながら、どう断る？') },
+    { label: tr('Search tk.st', 'サイト内を探す'),
+      prompt: tr('Find a tool on tk.st that can merge PDFs and give me the link.', 'tk.stでPDFを結合できるツールを探して、リンクを教えて。') },
+    { mode: 'fast', label: tr('Prepare for a debate in Fast mode', '高速で討議の準備をする'),
+      prompt: tr('I am considering replacing a weekly meeting with written updates. Ask me three questions that would help the personas debate it.', '毎週の定例会議を文章での報告に替えるか迷っている。3人格が討議する前に、私に確認したいことを3つ聞いて。') },
+    { mode: 'debate', label: tr('Attach a document to debate it', '資料を添付して討議する'),
+      prompt: tr('Read the attached proposal. Have each persona identify a different risk and suggest one way to test it before we commit.', '添付した企画書を読んで、3人格がそれぞれ気になるリスクと、実施前に確かめる方法を1つずつ挙げて。') },
+    { mode: 'debate', label: tr('Attach an image for three perspectives', '画像を添付して3人格に聞く'),
+      prompt: tr('Look at the attached event flyer. What would each persona notice first, and what single change would they make?', '添付したイベントのチラシを見て、3人格それぞれが最初に目に留めた点と、1か所だけ変えるならどこかを教えて。') }
   ];
-  var start = Math.floor(Math.random() * examples.length);
-  return '<div class="magi-starters">' + examples.concat(examples).slice(start, start + 3).map(function (s) {
-    return '<button type="button" class="magi-starter">' + esc(s) + '</button>';
-  }).join('') + '</div>';
+  function button(example) {
+    return '<button type="button" class="magi-starter"' + (example.mode ? ' data-starter-mode="' + example.mode + '"' : '') + '>'
+      + '<span><strong class="magi-starter-label">' + esc(example.label) + '</strong>'
+      + '<span class="magi-starter-prompt">' + esc(example.prompt) + '</span></span></button>';
+  }
+  return '<div class="magi-starters">' + examples.slice(0, 3).map(button).join('')
+    + '<details class="magi-starter-more"><summary>' + tr('More examples', 'ほかの質問例') + '</summary>'
+    + '<div class="magi-starter-list">' + examples.slice(3).map(button).join('') + '</div></details></div>';
 }
 function insertAgentDraft(text) {
   var value = (agentInput.value ? agentInput.value + '\n' : '') + text;
@@ -4824,8 +4810,6 @@ function setAgentReplyMode(mode) {
     agentReplyModeValue = mode === 'fast' ? 'fast' : 'debate';
     localStorage.setItem('magi_reply_mode', agentReplyModeValue);
   } catch (_) { agentToast(tr('Could not save the mode.', 'モードを保存できませんでした。')); }
-  var toggle = document.getElementById('magi-mode-toggle');
-  if (toggle) toggle.setAttribute('aria-checked', String(magiModeEnabled()));
   renderAgentReplyMode();
 }
 function setAgentModeMenu(open) {
@@ -4839,7 +4823,16 @@ function setAgentModeMenu(open) {
 function setupAgentReplyMode() {
   agentLog.addEventListener('click', function (event) {
     var starter = event.target.closest('.magi-starter');
-    if (starter) insertAgentDraft(starter.textContent);
+    if (!starter || agentBusy || agentInput.disabled) return;
+    var draft = agentInput.value.trim();
+    var prompts = starter.closest('.magi-starters').querySelectorAll('.magi-starter-prompt');
+    if (draft && !Array.from(prompts).some(function (prompt) { return prompt.textContent === draft; })) {
+      agentToast(tr('Finish your draft first.', '先に入力中のメッセージを送るか、下書きを消してください。'));
+      return;
+    }
+    agentInput.value = '';
+    if (starter.dataset.starterMode) setAgentReplyMode(starter.dataset.starterMode);
+    insertAgentDraft(starter.querySelector('.magi-starter-prompt').textContent);
   });
   var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return;
@@ -5843,7 +5836,7 @@ function showAboutPanel() {
 function showFAQPanel() {
   var rows = [
     [tr('What is MAGI?', 'MAGIとは？'), tr('An experimental parody inspired by Evangelion’s MAGI. Three personas draw on Shinya Takeda’s personality and tk.st to discuss questions and produce a final answer.', '「新世紀エヴァンゲリオン」のMAGIに着想を得た実験的なパロディです。武田伸也の人格とtk.stをもとにした3人格が討議し、回答をまとめます。') + '</p><p>' + magiAcronymAbout()],
-    [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose Vote in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
+    [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose MAGI in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
     [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 60 requests a day. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、1日60回までです。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
     [tr('How do I save a conversation?', '会話を残すには？'), tr('Use “Save as Markdown” in the more menu. History is stored on your device; keep a separate copy of important chats.', '︙の「Markdownで保存」から書き出せます。履歴は端末に保存されるため、重要な会話は別途控えを残してください。')],
     [tr('Can I trust the answers?', '回答は正しい？'), tr('AI can make mistakes, even when the answer sounds confident. Check sources and dates for important information. If your question is about a particular place or time, include those details.', 'AIは断定的に答えていても間違えることがあります。重要な情報は出典と日時を確認してください。特定の場所や時期について聞くときは、その条件も書くと伝わりやすくなります。')],

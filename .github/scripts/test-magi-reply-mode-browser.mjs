@@ -236,7 +236,7 @@ try {
     // 重ねた絵文字は開き直しても「🎃 2」のまま
     assert.equal(await page.locator('.agent-user').first().locator('.prompt-reaction').evaluate(el => getComputedStyle(el, '::before').content.replaceAll(String.fromCharCode(160), ' ') + el.getAttribute('aria-pressed')), '"🎃 2"true', name + ' joined restored');
     await mode.click(); await menu.locator('[data-mode="vote"]').click();
-    assert.equal(await modeLabel(), label('採決', 'Vote'));
+    assert.equal(await modeLabel(), label('採決', 'MAGI'));
     await page.locator('#btn-history-agent').click();
     const search = page.locator('#magi-chat-search');
     await search.fill('どこにもない語'); assert.equal(await page.locator('.chat-options').count(), 0);
@@ -291,22 +291,20 @@ try {
     assert.equal(bodies.at(-1).messages.at(-2).speaker, 'BALTHASAR-2');
     assert.equal(bodies.at(-1).direct_persona, undefined);
 
-    // ⑦ 採決→高速へ変更したとき、設定画面のMAGIモードと実際の送信が連動し矛盾しない
+    // 採決・高速は入力欄から選ぶ。設定画面には同じ切り替えを出さない。
     await done(name + ' renew debate');
     await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded for mode');
     await mode.click(); await menu.locator('[data-mode="vote"]').click();
-    assert.equal(await modeLabel(), label('採決', 'Vote'), name + ' vote before fast');
+    assert.equal(await modeLabel(), label('採決', 'MAGI'), name + ' vote before fast');
     await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded for fast');
     await mode.click(); await menu.locator('[data-mode="fast"]').click();
     assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' fast after vote');
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#magi-mode-toggle').waitFor();
-    assert.equal(await page.locator('#magi-mode-toggle').getAttribute('aria-checked'), 'false', name + ' magi mode off when fast');
-    await page.locator('#magi-mode-toggle').click();
-    assert.equal(await page.locator('#magi-mode-toggle').getAttribute('aria-checked'), 'true', name + ' magi mode toggled on');
+    await page.locator('#debate-open-toggle').waitFor();
+    assert.equal(await page.locator('#magi-mode-toggle').count(), 0, name + ' no duplicate vote setting');
     await page.locator('#agent-settings-panel .agent-page-back').click();
     await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded after settings');
-    assert.equal(await modeLabel(), label('採決', 'Vote'), name + ' composer synced to vote');
+    assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' fast retained after settings');
     await mode.click(); await menu.locator('[data-mode="debate"]').click();
 
     // ①・②・③・④・⑥ 新規チャットで再生成(確認質問)・手動タイトル保護・一時チャット中の履歴変更・途中回答の比較と分岐・過去討議検索を検証
@@ -421,6 +419,33 @@ try {
     assert.equal(await page.locator('.agent-turn').count(), 1, name + ' branched at turn 1');
     assert.match(await page.locator('.agent-reply-body').first().innerText(), /最初の回答A/, name + ' branched with selected answer A');
 
+    if (name === 'home') await page.locator('#btn-reset-agent').click();
+    else { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }
+    if (name === 'app-320') await page.setViewportSize({ width, height: 565 });
+    const starters = page.locator('.magi-starters');
+    assert.equal(await starters.locator('.magi-starter:visible').count(), 3, name + ' main examples');
+    const debate = starters.locator('.magi-starter:visible[data-starter-mode="debate"]');
+    await debate.click();
+    assert.equal(await input.inputValue(), await debate.locator('.magi-starter-prompt').textContent());
+    assert.equal(await modeLabel(), label('討議', 'Debate'));
+    const vote = starters.locator('.magi-starter:visible[data-starter-mode="vote"]');
+    await vote.click();
+    assert.equal(await input.inputValue(), await vote.locator('.magi-starter-prompt').textContent());
+    assert.equal(await modeLabel(), label('採決', 'MAGI'));
+    const persona = starters.locator('.magi-starter:visible').filter({ hasText: '@BALTHASAR-2' });
+    await persona.click();
+    assert.match(await input.inputValue(), /^@BALTHASAR-2 /);
+    await starters.locator('summary').click();
+    assert.equal(await starters.locator('.magi-starter:visible').count(), 7);
+    const site = starters.locator('.magi-starter').filter({ hasText: /Search tk\.st|サイト内を探す/ });
+    const sitePrompt = await site.locator('.magi-starter-prompt').textContent();
+    assert.match(sitePrompt, /tk\.st.*PDF/);
+    await site.click();
+    assert.equal(await input.inputValue(), sitePrompt);
+    await input.fill('Keep this draft');
+    await site.click();
+    assert.equal(await input.inputValue(), 'Keep this draft');
+    assert.equal(bodies.length, prevBodies + 1, name + ' examples do not send');
     assert.deepEqual(errors, [], name);
     await context.close();
     checked++;
