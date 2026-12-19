@@ -1331,6 +1331,53 @@ async function readSynthesis(body, send, provider, signal, splitter = null) {
   } finally { signal?.removeEventListener('abort', stop); await reader.cancel().catch(() => {}); reader.releaseLock(); }
 }
 
+// 統合の答えに書かせた判断の分かれ目の印（SYNTHESIZER.split_marker、例: [SPLIT:費用を抑えるなら内製]）を本文から切り取る。
+// 行頭だけを見る。改行の後は、次の行が印でないと分かるまで（印の頭と食い違う文字が来るまで）空白・改行ごと手元に留める。
+// 印の行は改行か本文の終わりまで集めて onPoint へ渡し（[SPLIT:-] は渡さない）、印の後に本文が続けば素通しに戻る。
+// 長すぎる行（split_max_chars を超える）は印ではないとして素通しする。最初の印だけを使う
+function decisionPointSplitter(onPoint) {
+  const { split_marker: marker, split_max_chars: max } = SYNTHESIZER;
+  // line（行頭で判定中）→ text（素通し）／ mark（印の行を集める）。held は印の前の空白・改行（印なら捨て、印でなければ戻す）
+  let buf = '', held = '', state = 'line', found = false;
+  const finish = raw => {
+    const close = raw.lastIndexOf(']');
+    const value = (close >= 0 ? raw.slice(0, close) : raw).replace(replyControls, ' ').trim();
+    if (!found && value && value !== '-') { found = true; onPoint(value); }
+  };
+  const run = final => {
+    let out = '';
+    for (;;) {
+      if (state === 'text') {
+        const nl = buf.indexOf('\n');
+        if (nl < 0) { out += buf; buf = ''; return out; }
+        out += buf.slice(0, nl); buf = buf.slice(nl); state = 'line';
+      }
+      if (state === 'mark') {
+        const nl = buf.indexOf('\n');
+        if (nl < 0 && !final && buf.length <= marker.length + max) return out;
+        if (nl < 0 && buf.length > marker.length + max) { out += held + buf; buf = held = ''; state = 'text'; continue; }
+        finish(buf.slice(marker.length, nl < 0 ? undefined : nl));
+        buf = nl < 0 ? '' : buf.slice(nl); held = ''; state = 'line';
+        if (!buf) return out;
+      }
+      const t = buf.replace(/^\s+/, '');
+      // 終わりに残った空白・改行だけの行は捨てる（印の前後の改行を答えに残さない）
+      if (!t) { if (final) buf = ''; return out; }
+      if (t.length < marker.length ? marker.startsWith(t) : t.startsWith(marker)) {
+        if (t.length < marker.length) { if (final) { out += buf; buf = ''; } return out; }
+        held = buf.slice(0, buf.length - t.length); buf = t; state = 'mark'; continue;
+      }
+      out += buf.slice(0, buf.length - t.length); buf = t; state = 'text';
+    }
+  };
+  return { feed(delta) { buf += delta; return run(false); }, end() { return run(true); } };
+}
+// 2つの印の切り取り（先頭の絵文字・最後の分かれ目）をつなぐ。どちらかが無ければもう一方だけを返す
+function chainSplitters(a, b) {
+  if (!a || !b) return a || b;
+  return { feed: d => b.feed(a.feed(d)), end() { const rest = a.end(); return b.feed(rest) + b.end(); } };
+}
+
 // 本文を利用者へ流さない呼び出し（404の③は最後に JSON でまとめて返す）の送り口。
 const discardEvents = () => {};
 
@@ -1339,10 +1386,17 @@ const discardEvents = () => {};
 // reaction（プロンプトへの絵文字を受け取る関数）を渡すと、答えの1行目に絵文字の印を書かせ、切り取って渡す（PROMPT_REACTION）。
 // 答え直しの前の呼び出しが印だけ書いて失敗した場合も渡ることがあるので、1回だけ送るのは呼び出し側で守る。
 // reaction.open が true なら、一覧の外の絵文字も選ばせる（PROMPT_REACTION.open_*）
-async function synthesize({ env, messages, theme, signal, send, log, reasoningEffort, reaction = null }) {
+// split（判断の分かれ目を受け取る関数）を渡すと、答えの最後の行に印を書かせて切り取り、答えが最後まで届いたときだけ渡す
+// （答え直しの前の呼び出しの印は捨てる。SYNTHESIZER.split_rule）
+async function synthesize({ env, messages, theme, signal, send, log, reasoningEffort, reaction = null, split = null }) {
   const { synthesizer: light, synthesizer_dark: dark } = DEFAULTS.models;
   const [primary, alternate] = theme === 'dark' ? [dark, light] : [light, dark];
   if (reaction) messages = withReactionRule(messages, !!reaction.open);
+  if (split) {
+    const at = messages.findIndex(m => m.role !== 'system');
+    const rule = { role: 'system', content: SYNTHESIZER.split_rule };
+    messages = at < 0 ? [...messages, rule] : [...messages.slice(0, at), rule, ...messages.slice(at)];
+  }
   let emitted = false;
   for (const [attempt, model] of [primary, alternate].entries()) {
     const cfg = reasoningEffort ? { ...model, reasoning_effort: reasoningEffort } : model;
@@ -1366,8 +1420,12 @@ async function synthesize({ env, messages, theme, signal, send, log, reasoningEf
             res.body?.cancel().catch(() => {}); ac.abort();
             throw stageError('synthesizer_call', `upstream_http_${res.status}`, `統合人格の呼び出しが失敗しました (HTTP ${res.status})`, { retryable: res.status >= 500 });
           }
-          const splitter = reaction ? reactionSplitter(emoji => { if (!ac.signal.aborted) reaction(emoji); }, !!reaction.open) : null;
-          return await readSynthesis(res.body, push, cfg.provider, ac.signal, splitter);
+          let point = null;
+          const splitter = chainSplitters(reaction ? reactionSplitter(emoji => { if (!ac.signal.aborted) reaction(emoji); }, !!reaction.open) : null,
+            split ? decisionPointSplitter(value => { point = value; }) : null);
+          const answer = await readSynthesis(res.body, push, cfg.provider, ac.signal, splitter);
+          if (split && point) split(point);
+          return answer;
         } catch (error) {
           if (noText) throw stageError('synthesizer_call', 'first_text_timeout', '統合応答の本文が始まりませんでした', { retryable: true });
           throw error;
@@ -1807,6 +1865,8 @@ async function readChatInput(request, parsed = null) {
   const wantReaction = body.prompt_reaction === true;
   // 一覧の外の絵文字も描ける画面か（PROMPT_REACTION.open_*）。印の無い配布済みのアプリは一覧の絵文字しか描かない
   const reactionOpen = wantReaction && body.prompt_reaction_open === true;
+  // 討議の比較欄に出す判断の分かれ目（SYNTHESIZER.split_rule）を受け取れる画面か。印の無い配布済みの画面には書かせない
+  const decisionPoint = richReply && body.decision_point === true;
   // 高速モード（FAST_REPLY）。入力欄で「高速」を選んだ画面だけが送る。それ以外の値は通常（討議）として扱う
   const fast = body.reply_mode === 'fast';
   // 会話を D1 に保存するか（CONVERSATION_STORE）。設定でオフにしていない新しい画面だけが送る。一時チャットでは保存しない
@@ -1860,7 +1920,7 @@ async function readChatInput(request, parsed = null) {
   // 共有資料は最後の発言の頭に添える。討議・議題は状況説明なしの会話に添え、サイト検索の語には含めない。
   const withShared = list => shared ? list.map((m, i) => i === list.length - 1 ? { ...m, content: prependText(sharedNote(shared), m.content) } : m) : list;
   const searchText = contentText(withContext(plainMessages).at(-1).content);
-  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantTitle, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page,
+  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantTitle, wantSitePages, richReply, wantReaction, reactionOpen, decisionPoint, fast, storeConversation, conversationId, page,
     ...privacy, locationEnabled: body.location_enabled !== false,
     devicePlace: body.location_enabled === false ? null : devicePlace(body.device_location),
     shared, directPersona, factMode, clarify: body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
@@ -1968,7 +2028,8 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
 
 async function runDiscussion({ upstream, cards, plainMessages, messages = plainMessages, context = null, langNote,
   theme = null, shortDebate = true, guide = null, pageChoice = null,
-  pagesPromise = null, page = null, music = false, motion = null, clarification = null, personalization = null, rich = false, reaction = null, signal, send, log }) {
+  pagesPromise = null, page = null, music = false, motion = null, clarification = null, personalization = null, rich = false, reaction = null,
+  decisionPoint = false, signal, send, log }) {
   const history = messages.slice(0, -1);
   const lastContent = messages.at(-1).content;
   const lastUser = contentText(lastContent), lastImages = contentImages(lastContent);
@@ -2097,9 +2158,13 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   const synthMessages = discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, music, personalization, history, rich,
     content: withImages(noteLang(augmented), lastImages) });
 
-  // プロンプトへの絵文字も、討議を読んだ統合人格がこの答えと一緒に選ぶ（reaction）
-  const answer = await synthesize({ env: upstream, messages: synthMessages, theme, signal, send, log, reaction });
+  // プロンプトへの絵文字も、討議を読んだ統合人格がこの答えと一緒に選ぶ（reaction）。
+  // 判断の分かれ目は、書式のある画面が decision_point を送ったときだけ書かせる（採決が却下されて通常の討議になった回も含む）
+  let point = null;
+  const answer = await synthesize({ env: upstream, messages: synthMessages, theme, signal, send, log, reaction,
+    split: rich && decisionPoint ? value => { point = value; } : null });
   log('synthesizer_call', 'ok');
+  if (point && !signal.aborted) send('decision_point', { text: point });
   if (motion) send('integrated_end', {});
   sendPages(send, pageChoice, signal);
   return answer;
@@ -2442,7 +2507,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           : fast
           ? await runDirectAnswer({ ...common, music })
           : await runDiscussion({ ...common, plainMessages: discussMessages, context, shortDebate, motion,
-              music: !motion && music,
+              music: !motion && music, decisionPoint: input.decisionPoint,
               clarification: clarify && entry === 'chat' && !motion && !previousClarify
                 ? { intent: classification.intent, fresh: classification.fresh || 'no' } : null });
         // 会話の保存。答えが出そろった時点で waitUntil に渡す。この後の予測・絵文字・タイトルを待つ間に切断されても書き終える。

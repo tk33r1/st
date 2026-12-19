@@ -24,8 +24,8 @@ android {
     defaultConfig {
         applicationId "st.tk.magi"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 751
-        versionName "7.5.1"
+        versionCode 752
+        versionName "7.5.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

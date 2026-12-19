@@ -144,6 +144,8 @@ try {
       assert.equal(await page.locator('.prompt-menu-rate > button').count(), 7);
       await page.locator('.prompt-menu-rate [data-rate="😂"]').click(); assert.equal(reactions.at(-1).target, 'MELCHIOR-1');
       await press(reply.locator('.agent-reply-body')); assert.equal(await page.locator('.prompt-menu [data-menu="copy"]').count(), 1);
+      await page.locator('.prompt-menu [data-menu="retry-mode"]').click();
+      assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['retry-debate', 'retry-fast', 'retry-vote']);
       await page.keyboard.press('Escape'); await page.screenshot({ path: resolve(captures, key + '.png') });
     }
     // DOMに札があるだけでは足りない。旧画面では位置の基準が無く、3枚ともログ下端に置かれて
@@ -225,8 +227,11 @@ try {
         assert.equal(await page.locator('.message-actions-menu').count(), 0, 'ellipsis opens only on click');
         await more.click();
         const menu = page.locator('.message-actions-menu'); await menu.waitFor();
-        assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), [...(host === user ? ['edit'] : host === reply ? ['branch'] : []), 'quote', 'copy', 'select', 'share']);
-        await menu.locator('[data-menu="copy"]').focus();
+        assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), [...(host === user ? ['edit'] : host === reply ? ['branch', 'retry-mode'] : []), 'quote', 'copy', 'select', 'share']);
+        if (host === reply) {
+          await menu.locator('[data-menu="retry-mode"]').click();
+          assert.deepEqual(await menu.locator('[data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['retry-debate', 'retry-fast', 'retry-vote']);
+        } else await menu.locator('[data-menu="copy"]').focus();
         await page.keyboard.press('Escape');
         assert.equal(await more.evaluate(el => el === document.activeElement), true, 'Escape returns focus to the ellipsis');
         await page.keyboard.press('Enter'); await menu.waitFor();
@@ -250,6 +255,17 @@ try {
         }
         await page.keyboard.press('Escape');
       }
+      // 一時チャットは評価しないので絵文字は出さないが、PC の回答は長押しで開かないので、操作の … だけは出す（7.5.2レビュー6）
+      await page.evaluate(() => { window.__agentTemporary = agentTemporary; agentTemporary = () => true; });
+      await page.mouse.move(0, 0); await page.waitForTimeout(220);
+      await reply.scrollIntoViewIfNeeded(); await reply.hover(); await palette.waitFor({ state: 'visible' });
+      assert.equal(await palette.locator('[data-rate], [data-more], [role="separator"]').count(), 0, key + ': no emoji in a temporary chat');
+      await palette.locator('[data-actions]').click();
+      const tempMenu = await page.locator('.message-actions-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu));
+      assert(tempMenu.includes('retry-mode') && !tempMenu.includes('branch'), key + ': temporary menu ' + tempMenu);
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+      await page.evaluate(() => { agentTemporary = window.__agentTemporary; });
+      await page.mouse.move(0, 0); await page.waitForTimeout(220);
       // 回答の共有は、出典付きの完全な本文を使う。長文は省略画像にせず全文コピーへ戻す。
       await page.evaluate(() => {
         const item = agentHistory.find(it => it.role === 'assistant');

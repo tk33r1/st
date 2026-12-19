@@ -6941,7 +6941,7 @@ function speechCtx(extra = {}) {
 test('読み上げ計画§1.6: 操作列の共通区画はトップページとアプリで同じで、受信はspeechを通す', () => {
   assert.equal(speechBlock(home), speechBlock(mobile));
   assert(speechBlock(home).includes('function createAgentSpeech('));
-  for (const src of [home, mobile]) assert(src.includes("'suggest','prompt_reaction','speech','done'].indexOf(ev) < 0"));
+  for (const src of [home, mobile]) assert(src.includes("'suggest','prompt_reaction','decision_point','speech','done'].indexOf(ev) < 0"));
   assert(read('magi-app/android/app/src/main/java/st/tk/magi/MagiConversationService.java').includes('|suggest|prompt_reaction|speech|error|done'));
   // DJ の画面は読み上げを使わない（Worker も dj-request には署名を付けない）
   assert(!dj.includes('AGENT_SPEECH_BEGIN'));
@@ -8782,6 +8782,73 @@ test('7.4.2-7.5レビュー修正: 事実回答・Web検索の話者維持、手
     // 旧状態の矛盾（magi_reply_mode='fast' かつ magi_mode_enabled='1'）でも false
     store.set('magi_mode_enabled', '1');
     assert.equal(c.ctx.magiModeEnabled(), false);
+  }
+});
+
+test('比較は人格の意見の全文と、統合が印で送った判断の分かれ目だけを使う。履歴は固定・端末の日付でまとめる', async () => {
+  const w = worker();
+  // 本文の書き出しに頼る旧規則は統合の system に残さない。人格に「最初の一文」を強いる指示も足さない
+  for (const motion of [null, '実施する']) assert.doesNotMatch(w.ctx.discussionSynthesisMessages({ cards: {}, history: [], content: '相談', rich: true, motion })[0].content, /判断の分かれ目は|SPLIT/);
+  for (const p of vm.runInContext('PERSONAS', w.ctx)) { assert.doesNotMatch(p.role.chat, /最初の一文/); assert.doesNotMatch(p.role.magi, /最初の一文/); }
+  // 印の切り取り：差分の切れ目・改行の溜め・[SPLIT:-]・長すぎる行・行頭でない印・印の後の本文
+  const split = (parts) => {
+    let got = null; const sp = w.ctx.decisionPointSplitter(v => { got = v; });
+    const out = parts.map(d => sp.feed(d)).join('') + sp.end();
+    return [out, got];
+  };
+  const long = 'あ'.repeat(260);
+  for (const [parts, body, point] of [
+    [['私はA案。\n\n[SPLIT:人員を増やせるならA、増やせないならB]'], '私はA案。', '人員を増やせるならA、増やせないならB'],
+    [['私はA案。', '\n', '\n[SP', 'LIT: 速さか', '費用か ]', '\n'], '私はA案。', '速さか費用か'],
+    [['答え\n[SPLIT:-]'], '答え', null],
+    [['答え\n[SPLIT:' + long + ']'], '答え\n[SPLIT:' + long + ']', null],
+    [['答えの中の [SPLIT:x] は行頭でない'], '答えの中の [SPLIT:x] は行頭でない', null],
+    [['[SPLIT:先に書いた印]\n本文'], '\n本文', '先に書いた印'],
+    [['表\n- [参考] 角括弧の行\n続き'], '表\n- [参考] 角括弧の行\n続き', null],
+    [['末尾の改行\n\n'], '末尾の改行', null],
+    [['途中で切れた\n[SPL'], '途中で切れた\n[SPL', null],
+  ]) assert.deepEqual(split(parts), [body, point], parts.join('|'));
+  // 書式のある画面が decision_point を送ったときだけ指示と印を使い、本文から印を消して decision_point イベントで送る
+  for (const [flags, expected] of [[{ rich_reply: true, decision_point: true }, '人員を増やせるならA'], [{ rich_reply: true }, null], [{ decision_point: true }, null]]) {
+    const w2 = worker(completionParts(['私はA案。\n\n[SPLIT:人員を増やせるならA]']));
+    const text = await (await w2.request('/magi2/chat', { messages: [{ role: 'user', content: 'AとBどちら？' }], ...flags })).text();
+    const synth = w2.calls.filter(c => c.stream);
+    assert.equal(synth.at(-1).messages.some(m => m.role === 'system' && m.content.includes('[SPLIT:')), !!expected, JSON.stringify(flags));
+    const ev = text.match(/event: decision_point\ndata: (.*)/);
+    assert.deepEqual(ev ? JSON.parse(ev[1]) : null, expected ? { text: expected } : null, JSON.stringify(flags));
+    if (expected) {
+      assert.equal(integratedText(text), '私はA案。');
+      assert.ok(text.indexOf('event: decision_point') < text.indexOf('event: done'));
+    }
+    // 高速モードは討議が無いので書かせない
+    const w3 = worker(completionParts(['答え']));
+    await (await w3.request('/magi2/chat', { messages: [{ role: 'user', content: 'AとBどちら？' }], reply_mode: 'fast', ...flags })).text();
+    assert.equal(w3.calls.filter(c => c.stream).some(c => c.messages.some(m => m.content?.includes?.('[SPLIT:'))), false);
+  }
+  for (const [src, homePage] of [[home, true], [mobile, false]]) {
+    const { ctx } = client(src, homePage);
+    ctx.AGENT_PERSONAS = [{ codename: 'A' }, { codename: 'B' }];
+    const point = '人員を増やせるならA、増やせないならB';
+    const magi = { votes: { A: { vote: 'approve' }, B: { vote: 'approve' } } };
+    // 本文の書き出しは拾わない。印で届いた値だけを出す
+    assert.equal(ctx.agentDecisionPoint({ content: '判断の分かれ目は速さです。' }), '');
+    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point }), point);
+    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point, magi }), '');
+    magi.votes.B.vote = 'reject';
+    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point, magi }), point);
+    // 採決に向かないとして通常の討議になった回も出す
+    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: point, magi: { motion: '', votable: false, reason: 'not_votable' } }), point);
+    assert.equal(ctx.agentDecisionPoint({ content: 'x', decision_point: 7 }), '');
+    const today = new Date(2026, 0, 1, 0, 1);
+    const group = (days, pinned = false) => ctx.agentChatGroup({ timestamp: +new Date(2026, 0, 1 - days, 23, 59), pinned }, today);
+    assert.deepEqual([group(9, true), group(0), group(1), group(2), group(7), group(8)],
+      ['Pinned', 'Today', 'Yesterday', '2–7 days ago', '2–7 days ago', 'Older']);
+    // 受け取り・保存・送信：保存はするが、次の質問の API へは送らない
+    assert.match(src, /decision_point: (?:\(d\) =>|function \(d\)) \{ if \(!dropped\(\) && d && typeof d\.text === 'string'\) decisionPoint = d\.text\.trim\(\); \}/);
+    assert.match(src, /if \(r\.decisionPoint && item\.debate\) item\.decision_point = r\.decisionPoint;/);
+    assert.match(src, /prompt_reaction_open: true, decision_point: true,/);
+    assert.ok(!/const keys = \[[^\]]*decision_point/.test(src));
+    assert.ok(!src.includes('agentOpinionLead'));
   }
 });
 

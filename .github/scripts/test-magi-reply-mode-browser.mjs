@@ -239,12 +239,16 @@ try {
     assert.equal(await modeLabel(), label('採決', 'MAGI'));
     await page.locator('#btn-history-agent').click();
     const search = page.locator('#magi-chat-search');
+    const groups = page.locator('.chat-history-group');
+    assert.deepEqual(await groups.allTextContents(), [label('今日', 'Today')]);
     await search.fill('どこにもない語'); assert.equal(await page.locator('.chat-options').count(), 0);
+    assert.equal(await groups.count(), 0);
     await search.fill('討議後'); await page.locator('.chat-options').first().click();
     await page.locator('.chat-editor input').fill('予定 <test>');
     await page.locator('.chat-editor button').first().click();
     await search.fill('予定 <test>'); await page.locator('.chat-options').first().click();
     await page.locator('.chat-editor button').last().click();
+    assert.deepEqual(await groups.allTextContents(), [label('固定済み', 'Pinned')]);
     const title = page.locator('.agent-history-title, .session-title').first();
     assert.equal(await title.innerText(), '📌 予定 <test>');
     await title.click();
@@ -266,6 +270,7 @@ try {
     assert.equal(await page.locator('.agent-turn').count(), 1);
     await page.locator('#btn-history-agent').click();
     assert.equal(await page.locator('.chat-options').count(), 3);
+    assert.deepEqual(await groups.allTextContents(), [label('固定済み', 'Pinned'), label('今日', 'Today')]);
     assert.equal(await title.innerText(), '📌 予定 <test>');
     await title.click();
     assert.equal(await page.locator('.agent-turn').count(), 3);
@@ -307,6 +312,85 @@ try {
     await input.click(); await until(async () => (await composerShape()).expanded, name + ' expanded after settings');
     assert.equal(await modeLabel(), label('高速', 'Fast'), name + ' fast retained after settings');
     await mode.click(); await menu.locator('[data-mode="debate"]').click();
+
+    // 再生成のモードは1回だけ。入力中の文章・設定・元回答を維持し、メニューを開くだけでは送信しない。
+    await input.fill('次の質問の下書き');
+    if (name === 'home') {
+      const expand = page.locator('#btn-expand-agent'), dock = page.locator('#agentdock');
+      const before = await dock.boundingBox();
+      await expand.click();
+      assert.equal(await expand.getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#editor-group').isVisible(), false);
+      assert.equal((await dock.boundingBox()).width, width);
+      assert.equal((await dock.boundingBox()).height, 900);
+      assert.equal(await input.inputValue(), '次の質問の下書き');
+      await expand.click();
+      assert.equal(await page.locator('#editor-group').isVisible(), true);
+      assert.equal((await dock.boundingBox()).width, before.width);
+    }
+    const point = '判断の分かれ目は、費用を抑えるか、完成を急ぐかです。';
+    const lead = '完成を急ぐなら、費用をかけて外注します。';
+    for (const selected of ['fast', 'vote', 'debate']) {
+      const count = bodies.length;
+      // マウス・タッチでのメニューの開閉は test-magi-hover-reactions-browser が検査する。
+      assert.deepEqual(await last.locator('.agent-reply').evaluate(el => agentRetryModes(el).map(it => it.label)),
+        [label('討議', 'Debate'), label('高速', 'Fast'), label('採決', 'MAGI')]);
+      assert.equal(bodies.length, count);
+      if (selected === 'debate') customReply = () => event('classification', classification)
+        + ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].map((codename, i) => event('persona', {
+          round: 1, codename, name: codename, text: i ? '予算を守るため内製します。' : lead + '細かい手順は後で決めます。',
+        })).join('') + event('integrated', { delta: '私は外注を選びます。' }) + event('decision_point', { text: point }) + event('done', {});
+      await last.locator('.agent-reply').evaluate((el, selected) => {
+        openPromptMenu(el, el.querySelector('[data-act="retry"]'), 'key-toolbar');
+        document.querySelector('[data-menu="retry-mode"]').click();
+        document.querySelector('[data-menu="retry-' + selected + '"]').click();
+      }, selected);
+      await until(() => bodies.length > count, 'retry ' + selected); await done(name + ' retry ' + selected);
+      assert.equal(bodies.at(-1).magi_panel, selected === 'vote');
+      assert.equal(bodies.at(-1).decision_point, true);
+      assert.equal(bodies.at(-1).reply_mode === 'fast', selected === 'fast');
+      assert.equal(await modeLabel(), label('討議', 'Debate'));
+      assert.equal(await input.inputValue(), '次の質問の下書き');
+    }
+    assert.equal(await last.locator('.chat-versions').textContent(), '‹4 / 4›');
+    // 人格の意見は冒頭の文だけにせず全文を出す（後ろの条件を落とさない）。分かれ目は decision_point の値をそのまま出す
+    assert.equal(await last.locator('.chat-comparison > div p').first().textContent(), lead + '細かい手順は後で決めます。');
+    assert.equal(await last.locator('.chat-decision-point').textContent(), point);
+    assert.equal(await last.locator('.agent-reply-body').textContent(), '私は外注を選びます。');
+    await input.fill('');
+
+    // モードを選んだ再生成（採決）の回答を待つ間に追加送信する（7.5.2レビュー1・2）。採決のまま送り直し、前の回答（4つの版）は消さない。
+    // 保存した会話では元の会話をそのまま残し、前の質問の手前から新しい会話に分けて、まとめた質問を送る
+    {
+      const before = await page.evaluate(() => ({ id: currentSessionId, length: agentHistory.length, versions: agentHistory.at(-1).alternatives.length + 1, question: agentHistory.at(-2).content }));
+      let release; hold = new Promise(r => { release = r; });
+      const count = bodies.length;
+      await last.locator('.agent-reply').evaluate(el => {
+        openPromptMenu(el, el.querySelector('[data-act="retry"]'), 'key-toolbar');
+        document.querySelector('[data-menu="retry-mode"]').click();
+        document.querySelector('[data-menu="retry-vote"]').click();
+      });
+      await until(() => bodies.length > count, name + ' held vote retry');
+      assert.equal(bodies.at(-1).magi_panel, true);
+      await input.fill('急ぎで');
+      await until(async () => (await page.locator('#agent-send').getAttribute('data-rethink')) === '1', name + ' rethink button');
+      await page.locator('#agent-send').click();
+      await until(() => bodies.length > count + 1, name + ' rethink sent'); release();
+      await done(name + ' rethink');
+      const sent = bodies.at(-1);
+      assert.equal(sent.magi_panel, true, name + ' rethink keeps the chosen mode');
+      assert.equal(sent.reply_mode, undefined);
+      assert.equal(sent.messages.at(-1).content, before.question + '\n\n急ぎで');
+      assert.equal(sent.messages.length, bodies[count].messages.length, name + ' the replaced turn is not sent');
+      const after = await page.evaluate(id => ({ id: currentSessionId, title: agentTitle, length: agentHistory.length,
+        original: agentStoredSessions().find(s => s.id === id) }), before.id);
+      assert.notEqual(after.id, before.id, name + ' branched');
+      assert.match(after.title, new RegExp('^' + label('分岐 · ', 'Branch · ')));
+      assert.equal(after.length, before.length, name + ' branch = prefix + new turn');
+      assert.equal(after.original.history.length, before.length, name + ' original kept');
+      assert.equal(after.original.history.at(-1).alternatives.length + 1, before.versions, name + ' original versions kept');
+      assert.equal(await page.locator('.agent-turn').last().locator('.chat-versions').count(), 0);
+    }
 
     // ①・②・③・④・⑥ 新規チャットで再生成(確認質問)・手動タイトル保護・一時チャット中の履歴変更・途中回答の比較と分岐・過去討議検索を検証
     if (name === 'home') await page.locator('#btn-reset-agent').click();

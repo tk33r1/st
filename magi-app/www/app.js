@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.5.1';
+var APP_VERSION = '7.5.2';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -599,10 +599,10 @@ function closeAgentHoverReactions(focus) {
   if (!state) return false;
   agentHoverReactions = null; clearTimeout(state.timer);
   if (state.observer) state.observer.disconnect();
-  state.button.setAttribute('aria-expanded', 'false');
+  if (state.button) state.button.setAttribute('aria-expanded', 'false');
   if (promptMenu && state.pop.contains(promptMenu.agentAnchor)) closePromptMenu();
   state.pop.remove();
-  if (focus && state.button.isConnected) state.button.focus({ preventScroll: true });
+  if (focus && state.button && state.button.isConnected) state.button.focus({ preventScroll: true });
   return true;
 }
 function deferAgentHoverReactionsClose() {
@@ -615,24 +615,31 @@ function deferAgentHoverReactionsClose() {
   }, 180);
 }
 function showAgentHoverReactions(host) {
-  if (agentTemporary() || !host || !host.isConnected || host.matches('.streaming, .thinking') || agentEmojiDialog) return;
+  if (!host || !host.isConnected || host.matches('.streaming, .thinking') || agentEmojiDialog) return;
   // 開いたメニューまでの隙間で別の吹き出しを通っても、選んでいる操作を閉じない。
   if (promptMenu && agentHoverReactions && agentHoverReactions.pop.contains(promptMenu.agentAnchor)) return;
   var keyboardPop = agentLog.querySelector('.rate-pop');
   if (keyboardPop && keyboardPop.contains(document.activeElement)) return;
   if (agentHoverReactions && agentHoverReactions.host === host) { clearTimeout(agentHoverReactions.timer); return; }
   var bar = host.querySelector(':scope > .reaction-bar'), button = bar && bar.querySelector('[data-act="rate"]');
-  if (!button || button.hidden) return;
+  // 一時チャットは評価を保存しないので絵文字は出さず、操作（コピー・モードを選んだ再生成など）の … だけを出す。
+  // PC の回答は長押しで開かないので、ここで出さないと一時チャットで操作のメニューに届かない
+  var temporary = agentTemporary();
+  if (temporary ? !bar || !agentMenuItems(host, true).length : !button || button.hidden) return;
+  if (temporary) button = null;
   closeRatePops(false);
-  var store = reactionStoreFor(bar), pop = agentReactionPicker(agentRatingOf(store && store[bar.dataset.target]), bar);
+  var pop;
+  if (button) { var store = reactionStoreFor(bar); pop = agentReactionPicker(agentRatingOf(store && store[bar.dataset.target]), bar); }
+  else { pop = document.createElement('div'); pop.className = 'react-picker'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', tr('Message actions', 'メッセージの操作')); }
   pop.classList.add('agent-hover-reactions');
   var divider = document.createElement('span'); divider.className = 'reaction-divider'; divider.setAttribute('role', 'separator');
   var actions = document.createElement('button'); actions.type = 'button'; actions.dataset.actions = 'true'; actions.innerHTML = ICON_PROMPT_MORE;
   actions.setAttribute('role', 'menuitem'); actions.setAttribute('aria-label', tr('Message actions', 'メッセージの操作')); actions.setAttribute('aria-haspopup', 'menu'); actions.setAttribute('aria-expanded', 'false');
-  pop.append(divider, actions);
+  if (button) pop.append(divider);
+  pop.append(actions);
   var state = { host: host, bar: bar, button: button, pop: pop, timer: 0 };
   agentHoverReactions = state;
-  button.setAttribute('aria-expanded', 'true');
+  if (button) button.setAttribute('aria-expanded', 'true');
   function position() {
     if (!host.isConnected) { closeAgentHoverReactions(false); return; }
     // 会話欄の見えている範囲に収める。回答の上端が上に隠れていても、枠をヘッダーの操作（一時チャットなど）に重ねない
@@ -1930,6 +1937,12 @@ function agentMenuItems(el, compact) {
   if (!agentTemporary() && !agentBusy && el.classList.contains('agent-reply') && !agentItemFor(el)?.closed) {
     items.push({ act: 'branch', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M6 4v16m0-7h6a6 6 0 0 0 6-6V4m-4 4 4-4 4 4"/></svg>', label: label('Branch in new chat', 'ここから会話を分岐'), run: function () { agentBranchItem(el); } });
   }
+  if (!agentBusy && el.classList.contains('agent-reply')) {
+    var answer = agentItemFor(el);
+    if (answer && answer.mode !== 'fact' && !agentSpeaker(answer) && agentRetryFor(el)) {
+      items.push({ act: 'retry-mode', icon: ICON_MENU_RETRY, label: label('Regenerate in…', 'モードを選んで再生成…') });
+    }
+  }
   if (user || compact) {
     var content = el.agentContent, userBar = el.querySelector(':scope > .reaction-bar');
     var text = user ? (content == null ? '' : contentText(content).trim()) : userBar ? agentRichPlain(getReactionContext(userBar).response) : '';
@@ -1978,15 +1991,29 @@ function agentMenuItems(el, compact) {
   if (agentBarButton(bar, 'rate') && !agentTemporary()) items.push({ rate: bar });
   return items;
 }
-function openPromptMenu(el, anchor, how, point) {
+// 再生成の指定はこの1回だけ。入力中の下書きと通常送信のモードは変えない。
+function agentRetryModes(el) {
+  return [['debate', tr('Debate', '討議')], ['fast', tr('Fast', '高速')], ['vote', tr('MAGI', '採決')]].map(function (choice) {
+    return { act: 'retry-' + choice[0], icon: ICON_MENU_RETRY, label: choice[1], run: function () {
+      if (agentBusy || agentPrivacyState.preparing || !el.isConnected) return;
+      var retry = agentRetryFor(el);
+      if (retry && !agentMention(retry.text)) {
+        retry.mode = choice[0];
+        sendAgentRetry(retry);
+      }
+    } };
+  });
+}
+function openPromptMenu(el, anchor, how, point, retryModes) {
   var compact = how === 'toolbar' || how === 'key-toolbar';
-  var user = el.classList.contains('agent-user'), at = user && !compact ? Number(el.dataset.at) : 0, items = agentMenuItems(el, compact);
+  var user = el.classList.contains('agent-user'), at = user && !compact ? Number(el.dataset.at) : 0;
+  var items = retryModes ? agentRetryModes(el) : agentMenuItems(el, compact);
   if (!items.length && !at) return;
   closePromptMenu();
   var ja = agentMenuJa();
   var menu = document.createElement('div'); menu.className = 'prompt-menu'; menu.setAttribute('role', 'menu');
   if (compact) menu.classList.add('message-actions-menu');
-  menu.setAttribute('aria-label', ja ? 'メッセージの操作' : 'Message actions');
+  menu.setAttribute('aria-label', retryModes ? tr('Regenerate in', '再生成するモード') : ja ? 'メッセージの操作' : 'Message actions');
   if (at) { var head = document.createElement('div'); head.className = 'prompt-menu-time'; head.textContent = agentReplyTimeText(at, ja, Date.now()); head.title = new Date(at).toLocaleString(ja ? 'ja-JP' : 'en-US', { dateStyle: 'full', timeStyle: 'short' }); menu.appendChild(head); }
   items.forEach(function (it) {
     if (it.rate) {
@@ -2003,7 +2030,12 @@ function openPromptMenu(el, anchor, how, point) {
     }
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.menu = it.act;
     b.innerHTML = it.icon; var s = document.createElement('span'); s.textContent = it.label; b.appendChild(s);
-    b.addEventListener('click', function (e) { e.stopPropagation(); closePromptMenu(); it.run(); });
+    if (it.act === 'retry-mode') b.setAttribute('aria-haspopup', 'menu');
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (it.act === 'retry-mode') { openPromptMenu(el, anchor, how, point, true); return; }
+      closePromptMenu(); it.run();
+    });
     menu.appendChild(b);
   });
   menu.addEventListener('keydown', function (e) {
@@ -2025,7 +2057,7 @@ function openPromptMenu(el, anchor, how, point) {
   var top = below + h > vh - 8 ? Math.max(8, above) : below;
   var left = byPoint ? point.x - w / 2 : how === 'press' || compact ? r.right - w : r.left;
   menu.style.top = top + 'px'; menu.style.left = Math.min(Math.max(8, left), vw - w - 8) + 'px';
-  if (how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
+  if (retryModes || how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
 }
 (function () {
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -3681,7 +3713,7 @@ async function parseSSE(body, handlers, onChunk) {
           if (line.startsWith('event:')) ev = line.slice(6).trim();
           else if (line.startsWith('data:')) data += line.slice(5).replace(/^ /, '') + '\n';
         });
-        if (!data || ['session','classification','title','error','motion','persona','ask','judge','verdict','integrated','integrated_end','closed','clarify','sources','pages','suggest','prompt_reaction','speech','done'].indexOf(ev) < 0) return false;
+        if (!data || ['session','classification','title','error','motion','persona','ask','judge','verdict','integrated','integrated_end','closed','clarify','sources','pages','suggest','prompt_reaction','decision_point','speech','done'].indexOf(ev) < 0) return false;
         const parsed = JSON.parse(data.replace(/\n$/, ''));
         if (ev === 'session') {
           if (handlers.privacy && (privacySeen || parsed.conversation_mode !== handlers.privacy.conversation_mode || parsed.personalization_applied !== handlers.privacy.personalization_applied)) throw new Error('privacy_contract_mismatch');
@@ -4489,10 +4521,29 @@ function filterAgentChats(list, sessions) {
   }
   return sessions.filter(function (s) {
     return s.mode !== 'temporary' && (!key || normalize(s.title).includes(key) || (s.history || []).some(matches));
-  }).sort(function (a, b) { return Number(b.pinned === true) - Number(a.pinned === true); });
+  }).sort(function (a, b) {
+    return Number(b.pinned === true) - Number(a.pinned === true) || (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0);
+  });
+}
+// 端末の暦日で区切る。夏時間の切り替えでも「昨日」がずれないよう日付だけを比較する。
+function agentChatGroup(session, today) {
+  if (session.pinned === true) return tr('Pinned', '固定済み');
+  function day(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+  var age = (day(today) - day(new Date(session.timestamp))) / 86400000;
+  if (age === 0) return tr('Today', '今日');
+  if (age === 1) return tr('Yesterday', '昨日');
+  if (age >= 2 && age <= 7) return tr('2–7 days ago', '2〜7日前');
+  return age < 0 ? tr('Future dates', '未来の日付') : tr('Older', 'それ以前');
 }
 function agentChatTools(list, sessions) {
+  var today = new Date(), lastGroup;
   list.querySelectorAll('.session-item, .agent-history-row').forEach(function (row, i) {
+    var group = agentChatGroup(sessions[i], today);
+    if (group !== lastGroup) {
+      var heading = document.createElement('h3');
+      heading.className = 'chat-history-group'; heading.textContent = group;
+      row.before(heading); lastGroup = group;
+    }
     var session = sessions[i], more = document.createElement('button');
     more.type = 'button'; more.className = 'chat-options'; more.textContent = '⋯';
     more.setAttribute('aria-label', tr('Manage chat', 'チャットの管理'));
@@ -4736,6 +4787,18 @@ function setupAnswerVersions(turn, item) {
   turn.querySelector('.agent-reply').appendChild(nav);
 }
 
+// 判断の分かれ目は、統合人格が答えと一緒に書いた印（Worker が decision_point イベントで送る）だけを出す。
+// 本文の言い回しから拾わない（太字・別の言い方・ほかの言語で漏れる）。討議の内部判定や単なる票差からも推測しない。
+// 採決は票が割れたときだけ出す。採決に向かないとして通常の討議になった回（votable: false）は通常の討議と同じに扱う
+function agentDecisionPoint(item) {
+  var point = typeof item.decision_point === 'string' ? item.decision_point.trim() : '';
+  if (!point) return '';
+  if (item.magi && item.magi.votable !== false) {
+    var votes = AGENT_PERSONAS.map(function (p) { return item.magi.votes?.[p.codename]?.vote; });
+    if (!votes.includes('approve') || !votes.includes('reject')) return '';
+  }
+  return Array.from(point).slice(0, 300).join('');
+}
 // 票の推移は受信した票だけから作る。意見の抜粋と集計上の最終票を分けて表示する。
 function agentComparison(cards, item) {
   var review = document.createElement('div');
@@ -4763,9 +4826,9 @@ function agentComparison(cards, item) {
       row.appendChild(votes);
     }
     var phrase = latest && latest.text && latest.text !== '[NO RESPONSE]' && latest.text !== '…' ? latest.text : '';
-    var chars = Array.from(phrase.trim());
     var excerpt = document.createElement('p');
-    excerpt.textContent = chars.length ? chars.slice(0, 65).join('') + (chars.length > 65 ? '…' : '') : tr('No comment', '意見なし');
+    // 意見は2〜3文（採決の理由は120字）で書かせているので、抜粋せずに全文を出す（冒頭の文だけだと「ただし〜なら」の条件が落ちる）
+    excerpt.textContent = phrase.trim() || tr('No comment', '意見なし');
     row.appendChild(excerpt);
     if (final) {
       // 欠席・無効票・前の票の持越しは賛否の変更に数えない。
@@ -4797,6 +4860,13 @@ function agentComparison(cards, item) {
     }
     review.appendChild(row);
   });
+  var point = agentDecisionPoint(item);
+  if (point) {
+    var note = document.createElement('p');
+    note.className = 'chat-decision-point';
+    note.textContent = point;
+    review.appendChild(note);
+  }
   cards.prepend(review);
 }
 function agentBranchItem(el) {
@@ -4969,7 +5039,26 @@ function agentRethinkError(code) {
     ? tr('To rethink, keep the earlier question and your addition within 1,000 characters in total.', '考え直すには、送信中の質問と追加の文を合わせて1000文字以内にしてください。')
     : tr('To rethink, keep the attachments of the earlier question and your addition within the per-message limit.', '考え直すには、送信中の質問と追加の添付を合わせて1回の上限以内にしてください。');
 }
+// ［もう一度］の回答を待つ間に考え直すと、質問が変わる。前の往復を置き換えると、前の回答（再生成前の版を含む）が消える。
+// そこで元の会話はそのまま保存に残し、前の質問の手前から新しい会話に分けて、まとめた質問を送る（質問の編集と同じ）。
+// 一時チャットは保存しないので分けず、前の往復を見せ直して続きとして送る。入力欄のまとめた質問と添付は保つ。
+// 戻り値は送り直しで置き換える回答の mid（前の往復が無ければ元の mid、残したなら null）。トップページとアプリで同じ中身
+function agentRethinkKeep(mid) {
+  var pair = agentRetryPair(mid);
+  if (!pair.length) return mid;
+  agentRetryEls(mid).forEach(function (el) { el.hidden = false; });
+  if (!agentTemporary()) {
+    var text = agentInput.value, atts = attachments;
+    agentInput.value = ''; attachments = [];
+    startAgentBranch(agentHistory.indexOf(pair[0]));
+    agentInput.value = text; attachments = atts; renderAttachTray(); fitAgentInput();
+  }
+  syncRetryButtons();
+  return null;
+}
 // AGENT_RETHINK_END
+
+function sendAgentRetry(retry) { agentSend(null, retry); }
 
 // While a reply is being generated the send button becomes a stop button (■). Pressing it drops the
 // connection, and the Worker stops its remaining upstream calls too.
@@ -5034,6 +5123,7 @@ function agentReplyItem(r) {
   }
   item.mid = r.mid; item.at = Date.now(); item.reactions = r.reactions;
   if (r.promptReaction) item.prompt_reaction = r.promptReaction;
+  if (r.decisionPoint && item.debate) item.decision_point = r.decisionPoint;
   return item;
 }
 
@@ -5076,8 +5166,9 @@ async function agentSend(recovered, retry) {
   if (text === null) { announceAgent(document.documentElement.lang === 'ja' ? '回答全体を1000文字以内、その他を100文字以内にしてください。' : 'Keep the full answer within 1,000 characters and Other within 100.'); return; }
   // 復元は送信時の選択に従い、旧版の質問を個別対話として読み替えない。
   var directPersona = recovered ? savedUser.direct_persona : agentMention(text), speaker = null;
-  var fastReply = recovered ? savedUser.reply_mode === 'fast' : !!directPersona || agentReplyMode() === 'fast';
-  var requestMagiPanel = !fastReply && (recovered ? savedUser.magi_panel !== false : magiModeEnabled());
+  var replyMode = recovered ? null : retry?.mode || agentReplyMode();
+  var fastReply = recovered ? savedUser.reply_mode === 'fast' : !!directPersona || replyMode === 'fast';
+  var requestMagiPanel = !fastReply && (recovered ? savedUser.magi_panel !== false : replyMode === 'vote');
   var atts = recovered ? contentImages(savedUser.content).map(function (p) { return { url: p.image_url.url, thumb: p.image_url.url, file: p.file }; })
     .concat(agentAttachDraftItems(savedUser.content)) : retry && !retry.rethink ? retry.atts : attachments.slice();
   if (!text && !atts.length) return;
@@ -5127,7 +5218,7 @@ async function agentSend(recovered, retry) {
   // 回答を待つ間も入力欄は開けておく（打った文で考え直せる。agentRethink）
   agentBusy = true;
   setAgentStopMode(true);
-  var reply = '', errored = false, timedOut = false, suggestion = '', completed = false, sitePages = null, classified = false, promptReaction = null;
+  var reply = '', errored = false, timedOut = false, suggestion = '', completed = false, sitePages = null, classified = false, promptReaction = null, decisionPoint = '';
       var magiMeta = null, magiView = null, integratedEnd = false, magiRetained = false;
       var closedReply = false, factReply = false, replySources = null, clarifyReply = null, speechMeta = {};
       var sendId = ++agentSendSequence;
@@ -5172,7 +5263,7 @@ async function agentSend(recovered, retry) {
     var outbound = prepareAgentMessages(history, sendContent);
     var deviceLocation = !recovered ? await locationForMessage(ctrl.signal, turn) : null;
     if (dropped() || ctrl.signal.aborted) throw new DOMException('stopped', 'AbortError');
-    var requestBody = JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: 'app', adaptive_debate: true, rich_reply: true, prompt_reaction: true, prompt_reaction_open: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), locationServiceEnabled() && deviceLocation ? { device_location: deviceLocation } : {}, classificationFields(history, agentReplyLanguage, isJa() ? 'ja' : 'en', 'chat', requestMagiPanel), nativeAndroid && agentShared ? { shared: agentShared } : {}, requestPrivacy || {}));
+    var requestBody = JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: 'app', adaptive_debate: true, rich_reply: true, prompt_reaction: true, prompt_reaction_open: true, decision_point: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), locationServiceEnabled() && deviceLocation ? { device_location: deviceLocation } : {}, classificationFields(history, agentReplyLanguage, isJa() ? 'ja' : 'en', 'chat', requestMagiPanel), nativeAndroid && agentShared ? { shared: agentShared } : {}, requestPrivacy || {}));
     if (nativeRunId && nativeConversation && !recovered) { syncCurrentToSaved(); await nativeHistory.flush(); }
     if (dropped() || ctrl.signal.aborted) throw new DOMException('stopped', 'AbortError');
     var res = nativeRunId && nativeConversation ? await nativeConversation.open(requestBody, { id: nativeRunId, sessionId: conversationId, mid: mid, title: agentTitle || text.slice(0, 80), ctrl: ctrl, resume: !!recovered }) : await openAgentChat(AGENT_API, requestBody, ctrl.signal); // Android はネイティブ受信の SSE のまま、ブラウザは WebSocket（読み上げ設計§6.3）
@@ -5261,6 +5352,8 @@ async function agentSend(recovered, retry) {
           if (!em || dropped()) return;
           promptReaction = em; agentReactionBadge(u, 'prompt-reaction', em, true, tr('Reaction from Shinya Takeda', 'Shinya Takeda のリアクション'));
         },
+        // 判断の分かれ目（統合人格が答えの最後の印に書いたもの。比較の欄に出す）
+        decision_point: function (d) { if (!dropped() && d && typeof d.text === 'string') decisionPoint = d.text.trim(); },
         pages: function (d) { if (!dropped()) sitePages = d; },
         sources: function (d) { if (!dropped()) replySources = d; },
         // 読み上げの署名（読み上げ設計§5.2）。Worker が書いた回答の本文に対するもので、履歴に保存する
@@ -5306,7 +5399,8 @@ async function agentSend(recovered, retry) {
   if (dropped()) return; // 予約したリアクションは finally で消してある
   // 考え直しは、停止時に採決や完成済みの回答を残す処理より先に扱う。受信を復元した質問も送り直せる。
   var rethink = ctrl.rethink && !agentDead && !agentClosed ? agentRethinkMerge(text, atts, agentInput.value, attachments) : null;
-  var rethinkNext = rethink && !rethink.error ? { rethink: true, mid: retryOf } : null;
+  // 送り直しは、モードを選んだ再生成ならそのモードのまま（入力欄のモードに戻さない）
+  var rethinkNext = rethink && !rethink.error ? { rethink: true, mid: retryOf, mode: retry && retry.mode } : null;
   if (!rethinkNext && (completed && reply.trim() && !errored || magiRetained)) {
     renderAgentPages(replyEl, sitePages);
     if (!magiView) renderAgentRich(replyBody, reply, replySources, document.documentElement.lang === "ja");
@@ -5320,7 +5414,7 @@ async function agentSend(recovered, retry) {
     agentHistory.push(agentReplyItem({
       reply: reply, thinkingSeconds: thinking.finish(), closed: closedReply, fact: factReply, fast: fastReply, speaker: speaker, sources: replySources, debate: debateData,
       magi: magiMeta, clarify: clarifyReply, nativeRunId: nativeRunId, speech: speechMeta, completed: completed, mid: mid,
-      reactions: pendingReactions[mid] || {}, promptReaction: promptReaction,
+      reactions: pendingReactions[mid] || {}, promptReaction: promptReaction, decisionPoint: decisionPoint,
     }));
     if (previousPair.length) {
       keepAgentAnswer(previousPair, agentHistory.at(-2), agentHistory.at(-1));
@@ -5369,7 +5463,10 @@ async function agentSend(recovered, retry) {
         if (nativeConversation && nativeRunId) { try { await nativeHistory.flush(); await nativeConversation.acknowledge(nativeRunId); } catch (_) { } }
       } finally { if (!dropped()) sharedLoading = false; }
       if (dropped()) return;
-      agentRethinkSend(agentSend(undefined, rethinkNext), retryOf); return;
+      // ［もう一度］の前の往復は置き換えずに残す（agentRethinkKeep。保存した会話は分けて残す）。分けると世代が進むので、上の後始末の後で呼ぶ
+      rethinkNext.mid = agentRethinkKeep(retryOf);
+      if (agentHistory.length) safeStore('magi_current_history', agentHistory);
+      agentRethinkSend(agentSend(undefined, rethinkNext), rethinkNext.mid); return;
     }
     var last = agentHistory[agentHistory.length - 1];
     if (last && last.role === 'user' && last.content === storeContent) agentHistory.pop();
@@ -5578,7 +5675,7 @@ agentLog.addEventListener('click', function (e) {
   if (agentTemporary() && ['rate','share'].includes(act)) return;
 
   if (act === 'rate') { openRatePop(btn, bar2); return; }
-  if (act === 'retry') { var retry = agentRetryFor(btn); if (retry) agentSend(null, retry); return; }
+  if (act === 'retry') { var retry = agentRetryFor(btn); if (retry) sendAgentRetry(retry); return; }
   if (act === 'speak' || act === 'share' || act === 'sources') {
     var item = agentItemFor(bar2);
     if (!item) return;

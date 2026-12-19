@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.5.2",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "回答の操作から、討議・高速・採決のモードを選んで再生成できるようになりました。",
+          "3人格の比較で各人格の意見を全文表示し、判断が分かれたときはその分かれ目を表示します。会話の履歴は日付ごとにまとめ、PCではチャットを全画面表示できます。",
+          "再生成を待つ間に質問を追加すると前の回答が消える・選んだモードが外れる不具合と、PCの一時チャットで回答の操作を開けない不具合を修正しました。"
+        ],
+        "en": [
+          "Regenerate an answer in Debate, Fast or MAGI mode from its message actions.",
+          "Persona comparisons now show each full opinion and, when views split, the deciding factor. Chat history is grouped by date, and the chat can fill the page on desktop.",
+          "Fixed earlier answers being lost and the chosen mode being reset when you add to a question while it regenerates, and message actions not opening in desktop temporary chats."
+        ]
+      }
+    },
+    {
       "version": "7.5.1",
       "date": "2026-12-19",
       "changes": {
