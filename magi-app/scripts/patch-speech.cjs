@@ -1,4 +1,4 @@
-// 8.0.0（Java のソースは 7.0.1 と同じ）に確定・エラー・認識回の印を追加し、stopのPromiseを解決する。
+// 8.0.0 に確定・エラー・認識回の印と音量通知を追加し、stopのPromiseを解決する。
 // npm ciのたび同じパッチを当て、対応しない版・変更済みのソースでは止める。
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const base = path.resolve(__dirname, '../node_modules/@capacitor-community/speech-recognition');
@@ -11,6 +11,20 @@ const changes = source.includes(marker) ? [] : [
     ['ret.put("matches", jsArray);', 'ret.put("matches", jsArray);\n                        ret.put("final", true);']
 ];
 changes.push(
+    // 同じ認識器から音量だけを受け取る。音量を返さないサービスでも発話の開始・終了を区別する。
+    ['public void onReadyForSpeech(Bundle params) {}', `public void onReadyForSpeech(Bundle params) { voiceSignal("ready", 0); }
+
+        private void voiceSignal(String phase, float rms) {
+            if (this.call == null || !Float.isFinite(rms)) return;
+            JSObject event = new JSObject();
+            event.put("sessionId", this.call.getString("sessionId", ""));
+            event.put("phase", phase);
+            event.put("rms", (double) rms);
+            SpeechRecognition.this.notifyListeners("voiceSignal", event);
+        }`],
+    ['public void onRmsChanged(float rmsdB) {}', 'public void onRmsChanged(float rmsdB) { voiceSignal("level", rmsdB); }'],
+    ['public void onBeginningOfSpeech() {', 'public void onBeginningOfSpeech() {\n            voiceSignal("speech", 0);'],
+    ['public void onEndOfSpeech() {', 'public void onEndOfSpeech() {\n            voiceSignal("end", 0);'],
     ['stopListening();\n        } catch (Exception ex)', 'stopListening();\n            call.resolve();\n        } catch (Exception ex)'],
     ['event.put("code", error);', 'event.put("code", error); event.put("sessionId", this.call.getString("sessionId", ""));'],
     ['ret.put("final", true);', 'ret.put("final", true);\n                        ret.put("sessionId", this.call.getString("sessionId", ""));'],

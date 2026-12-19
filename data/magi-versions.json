@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.6.6",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "最初に表示する質問例を2件に絞り、トップと「設定」「MAGIについて」のヘッダーの高さをそろえました。",
+          "Web版では新規チャットと履歴を左上のメニューにまとめ、スマホでも全画面表示に切り替えられるようにしました。",
+          "Android版では音声入力中にマイクの音量に合わせて波形が動きます。"
+        ],
+        "en": [
+          "The home screen shows two examples. Its header matches the height of the Settings and About MAGI headers.",
+          "On the web, open the top left menu to start a chat or view your history. You can also expand the chat to fill your phone screen.",
+          "Android voice input now shows a waveform that responds to the microphone level."
+        ]
+      }
+    },
+    {
       "version": "7.6.5",
       "date": "2026-12-20",
       "changes": {

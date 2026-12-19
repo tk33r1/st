@@ -299,8 +299,7 @@ try {
     assert.equal(await page.locator('#agent-log').innerText().then(t => t.includes('NORMAL-A')), true);
     assert.equal(await page.locator('#agent-log').innerText().then(t => t.includes('TEMPORARY-HISTORY-SWITCH')), false);
     await page.locator('#btn-temporary-agent').click(); await send('TEMPORARY-NEW-CHAT');
-    if (mobile) { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }
-    else await page.locator('#btn-reset-agent').click();
+    await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click();
     assert.equal(await page.locator('#btn-temporary-agent').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#agent-log').innerText().then(t => /TEMPORARY-NEW-CHAT|NORMAL-A/.test(t)), false);
     assert.equal(await page.locator('#agent-input').inputValue(), '');

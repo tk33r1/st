@@ -20,6 +20,7 @@ function fixture() {
     beginShare() { generation++; draft = ''; shared = null; }, generation: () => generation,
     setDraft(text) { draft = text; }, appendDraft(text) { draft += text; }, setShared(value) { shared = value; },
     notice(text) { calls.push(['notice', text]); }, attach: async files => calls.push(['attach', files]),
+    voiceSignal(phase, rms) { calls.push([phase, rms]); },
     interim(text) { interim = text; }, voiceState(on) { calls.push(['voiceState', on]); }
   });
   return { input, cap, events, calls, timers, api: context.MagiNativeInput, get draft() { return draft; }, get shared() { return shared; }, get interim() { return interim; }, setPermission(value) { permission = value; } };
@@ -140,4 +141,19 @@ test('B2: 時間切れと認識エラーでも話した途中結果を残す', a
   await f.events.recognitionError({ code: 7 });
   assert.equal(f.draft, '長い話の確定途切れた声');
   assert.equal(f.calls.some(([n, text]) => n === 'notice' && text.includes('without a result')), false);
+});
+
+test('音量は現在の認識中だけ反映し、停止後や前の認識回からの通知を無視する', async () => {
+  const f = fixture(); await f.input.init(); await f.input.startVoice();
+  const signal = { phase: 'level', rms: 7 };
+  f.events.voiceSignal(signal);
+  assert.deepEqual(f.calls.at(-1), ['level', 7]);
+  const old = f.calls.find(([n]) => n === 'start')[1].sessionId;
+  await f.input.finishVoice();
+  f.events.voiceSignal(signal);
+  await f.input.stopVoice();
+  f.events.voiceSignal(signal);
+  await f.input.startVoice();
+  f.events.voiceSignal({ ...signal, sessionId: old });
+  assert.equal(f.calls.filter(([n]) => n === 'level').length, 1);
 });

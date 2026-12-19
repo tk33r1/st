@@ -23,6 +23,7 @@
   <style>
     :root {
       /* AndroidはSystemBarsの値、Web/PWAはブラウザのsafe areaを使う。 */
+      --agent-header-height: 54px;
       --magi-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
       --magi-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
       --magi-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -144,7 +145,9 @@
 
     /* ☰ で開く履歴。左から出るシートと、外側の暗幕（押すと閉じる・左スワイプで閉じる） */
     .agent-panel.agent-drawer { padding: 0; flex-direction: row; background: rgba(0,0,0,0.45); touch-action: pan-y; }
+    .agent-drawer { container-type: size; }
     .agent-drawer-sheet {
+      overflow-y: auto; overscroll-behavior: contain;
       display: flex; flex-direction: column; width: min(85%, 320px); height: 100%;
       background: var(--glass-surface); border-right: 1px solid var(--border-color);
       border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
@@ -167,7 +170,7 @@
     }
     .drawer-new:active { background: var(--primary-bg-hover); }
     .drawer-label { flex-shrink: 0; margin: 1rem 0 0.4rem; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--secondary-color); }
-    #agent-history-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 0.4rem; }
+    #agent-history-list { flex: 1; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 0.4rem; }
 
     /* overlay panels (saved chats / info) */
     .agent-panel {
@@ -190,8 +193,19 @@
     .shared-document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 12px; line-height: 1.7; }
     #agent-voice { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--composer-button); height: var(--composer-button); padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; }
     #agent-voice:active { background: var(--surface-hover); }
-    #agent-voice[aria-pressed="true"] { color: var(--primary-color); }
-    #agent-voice-interim { padding: 0 12px; font-size: 12px; color: var(--secondary-color); opacity: .7; }
+    #agent-voice[aria-pressed="true"] { background: var(--primary-color); color: var(--surface-color); }
+    #agent-voice[aria-pressed="true"] svg { display: none; }
+    #agent-voice[aria-pressed="true"]::before { content: ''; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+    #agent-voice-meter:not([hidden]) {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      width: fit-content; max-width: calc(100% - 24px); margin: 0 auto 4px; padding: 6px 16px;
+      border-radius: var(--radius-pill); background: var(--surface-color); color: var(--primary-color);
+      border: 1px solid var(--border-subtle); box-shadow: var(--shadow-sm); font-size: 12px; font-weight: 600;
+    }
+    #agent-voice-wave { display: flex; align-items: center; gap: 3px; height: 28px; }
+    #agent-voice-wave i { width: 3px; height: 3px; border-radius: 2px; background: currentColor; transition: height 85ms linear; }
+    @media (prefers-reduced-motion: reduce) { #agent-voice-wave i { transition: none; } }
+    #agent-voice-interim { max-height: min(7rem, 22dvh); overflow-y: auto; overflow-wrap: anywhere; padding: 0 12px; font-size: 12px; color: var(--secondary-color); opacity: .7; }
     #agent-voice-interim:empty { display: none; }
     .session-item { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; min-height: 52px; padding: 0.55rem 0.55rem 0.55rem 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); cursor: pointer; transition: background-color var(--duration-fast), border-color var(--duration-fast); }
     .session-item:hover, .session-item:active { background: var(--surface-alt); }
@@ -223,8 +237,8 @@
        タイトルは1行に収め、はみ出す分は … で切る */
     header#bar {
       flex-shrink: 0; display: flex; align-items: center;
-      gap: 0.25rem; padding: 0.4rem 0.5rem;
-      padding-top: calc(0.4rem + var(--magi-safe-top));
+      height: calc(var(--agent-header-height) + var(--magi-safe-top));
+      gap: 0.25rem; padding: var(--magi-safe-top) 0.5rem 0;
       border-bottom: 1px solid var(--border-subtle);
       background: transparent;
       position: relative; z-index: 10;
@@ -682,6 +696,10 @@
     .chat-editor { padding: 8px; border-radius: 10px; border: 1px solid var(--border-color); font-size: 14px; }
     .chat-editor input { margin: 0; }
     #agent-history-list > * { flex-shrink: 0; }
+    /* 横向きやキーボード表示中は、検索欄を含めてシート全体をスクロールする。 */
+    @container (max-height: 380px) {
+      #agent-history-list { flex: none; overflow: visible; }
+    }
     .chat-inline-action { border: 1px solid var(--border-color); border-radius: var(--radius-pill); background: transparent; padding: 6px 14px; color: var(--primary-color); cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; min-height: 36px; transition: background-color var(--duration-fast), border-color var(--duration-fast); }
     .chat-inline-action:hover:not(:disabled) { background: var(--primary-bg); border-color: var(--primary-color); }
     .chat-inline-action:disabled { opacity: .4; cursor: default; }
@@ -853,8 +871,9 @@
     .agent-about-page .agent-versions-list li, .agent-about-page .agent-versions-list p { color: var(--text-color); font-size: 12px; line-height: 1.7; }
 
     .agent-info-page[hidden] { display: none !important; }
-    .agent-info-page .agent-page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; flex-shrink: 0; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color); }
-    .agent-info-page .agent-page-title { margin: 0; padding: 0 4px; color: var(--primary-color); font: inherit; font-size: 18px; font-weight: 700; line-height: 1.4; letter-spacing: normal; text-transform: none; text-align: center; overflow-wrap: anywhere; }
+    .agent-info-page { padding-top: var(--magi-safe-top); }
+    .agent-info-page .agent-page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; flex-shrink: 0; height: var(--agent-header-height); margin: 0 -0.75rem 16px; padding: 0 6px; border-bottom: 1px solid var(--border-color); }
+    .agent-info-page .agent-page-title { margin: 0; padding: 0 4px; color: var(--primary-color); font: inherit; font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: normal; text-transform: none; text-align: center; overflow-wrap: anywhere; }
     .agent-page-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--secondary-color); cursor: pointer; }
     .agent-page-back:hover { color: var(--primary-color); }
     .agent-page-back:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; border-radius: 50%; }
@@ -1099,6 +1118,10 @@
 
       <div id="agent-attach-tray" class="hidden"></div>
       <div id="agent-shared-tray" hidden></div>
+      <div id="agent-voice-meter" hidden>
+        <span id="agent-voice-state" role="status"></span>
+        <span id="agent-voice-wave" aria-hidden="true"></span>
+      </div>
       <div id="agent-voice-interim" aria-live="polite"></div>
       <div id="agent-inputline">
         <input type="file" id="agent-file" class="hidden" accept="image/*" multiple aria-hidden="true" tabindex="-1" />
@@ -1138,6 +1161,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261220_1"></script>
+  <script src="app.js?v=20261220_2"></script>
 </body>
 </html>

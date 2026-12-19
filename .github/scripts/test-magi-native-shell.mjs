@@ -87,7 +87,7 @@ try {
         const title = el.querySelector('h2'), a = el.getBoundingClientRect(), b = title.getBoundingClientRect();
         return { offset: Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2), size: parseFloat(getComputedStyle(title).fontSize) };
       });
-      assert.ok(head.offset < 1); assert.equal(head.size, 18);
+      assert.ok(head.offset < 1); assert.equal(head.size, 16);
       const layout = await page.locator('.agent-info-page:visible').evaluate(el => {
         const style = getComputedStyle(el), back = el.querySelector('.agent-page-back').getBoundingClientRect();
         const content = el.querySelector('.agent-about-content') || el.querySelector('.agent-panel-body');
@@ -98,7 +98,7 @@ try {
       });
       assert.equal(layout.leftBorder, '0px'); assert.equal(layout.rightBorder, '0px'); assert.equal(layout.radius, '0px');
       assert.equal(layout.panelColor, layout.bodyColor); assert.equal(layout.contentColor, layout.bodyColor);
-      if (native) { assert.ok(layout.backTop >= layout.safeTop + 12); assert.equal(layout.paddingTop, layout.safeTop + 12); }
+      if (native) { assert.ok(layout.backTop >= layout.safeTop); assert.equal(layout.paddingTop, layout.safeTop); }
 
       if (section === 'version') {
         await page.locator('.agent-open-versions:visible').click();
@@ -162,7 +162,9 @@ try {
       await page.waitForFunction(() => document.querySelector('#history-storage-status').textContent.includes('MB'));
       assert.equal(await page.locator('#agent-settings-panel .agent-panel-close').count(), 0);
       assert.equal(await page.locator('#agent-settings-panel h2').textContent(), 'Settings');
-      assert.equal(await page.locator('#agent-settings-panel h2').evaluate(el => getComputedStyle(el).fontSize), '18px');
+      assert.equal(await page.locator('#agent-settings-panel h2').evaluate(el => getComputedStyle(el).fontSize), '16px');
+      await page.locator('.agent-info-page:visible').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
+      assert.equal((await page.locator('.agent-page-head:visible').boundingBox()).y + 54, (await page.locator('#bar').boundingBox()).height);
       await page.screenshot({ path: resolve(out, 'android-management-header.png'), animations: 'disabled' });
       await page.locator('.agent-page-back:visible').click();
       assert.equal(await page.locator('.agent-info-page').count(), 0);

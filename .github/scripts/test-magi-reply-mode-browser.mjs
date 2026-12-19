@@ -279,6 +279,13 @@ try {
     await page.locator('.chat-editor input').fill('予定 <test>');
     await page.locator('.chat-editor button').first().click();
     await search.fill('予定 <test>'); await chatAction('pin');
+    assert.ok(await chatRows.first().evaluate(el => el.contains(document.activeElement)), name + ' pin restores focus');
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => document.activeElement.closest('#agent-history-panel') !== null));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#agent-history-panel').count(), 0);
+    await page.locator('#btn-history-agent').click();
+    await search.fill('予定 <test>');
     assert.deepEqual(await groups.allTextContents(), [label('ピン留め', 'Pinned')]);
     const title = page.locator('.agent-history-title, .session-title').first();
     assert.equal(await title.innerText(), '📌 予定 <test>');
@@ -349,6 +356,27 @@ try {
     await input.fill('次の質問の下書き');
     if (name === 'home') {
       const expand = page.locator('#btn-expand-agent'), dock = page.locator('#agentdock');
+      assert.equal(await page.locator('#agentdock-header .drawer-new, #btn-reset-agent').count(), 0);
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        if (!await page.locator('#agentdock.open').count()) await page.locator('#activitybar [data-act="agent"]').click();
+        await expand.click();
+        for (const viewport of [{ width: 844, height: 390 }, { width, height: 700 }]) {
+          await page.setViewportSize(viewport);
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          assert.equal(await expand.getAttribute('aria-pressed'), 'true');
+          assert.deepEqual(await dock.boundingBox(), { x: 0, y: 0, ...viewport });
+          assert.equal(await input.inputValue(), '次の質問の下書き');
+        }
+        await page.locator('#btn-history-agent').click();
+        assert.ok(await page.locator('.agent-drawer-sheet .drawer-new').isVisible());
+        await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-history-agent');
+        await expand.click();
+        assert.ok((await dock.boundingBox()).width < width);
+        assert.equal(await input.inputValue(), '次の質問の下書き');
+      }
+      await page.setViewportSize({ width, height: 900 });
       const before = await dock.boundingBox();
       await expand.click();
       assert.equal(await expand.getAttribute('aria-pressed'), 'true');
@@ -425,8 +453,7 @@ try {
     }
 
     // ①・②・③・④・⑥ 新規チャットで再生成(確認質問)・手動タイトル保護・一時チャット中の履歴変更・途中回答の比較と分岐・過去討議検索を検証
-    if (name === 'home') await page.locator('#btn-reset-agent').click();
-    else { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }
+    await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click();
     const makeReply = (replyText, debateWord, titleText) => () =>
       event('classification', classification)
       + (titleText ? event('title', { text: titleText }) : '')
@@ -625,6 +652,17 @@ try {
       const other = ids.find(id => id !== current);
       assert.ok(other && ids.length >= 2, name + ' two saved chats');
       const row = id => page.locator('#agent-history-list [data-id="' + id + '"]').first();
+      const originalSize = page.viewportSize();
+      await page.setViewportSize({ width: name === 'home' ? width : 390, height: 270 });
+      const sheet = page.locator('.agent-drawer-sheet');
+      assert.ok(await sheet.evaluate(el => el.scrollHeight > el.clientHeight), name + ' short drawer scrolls');
+      const bottomRow = rows.last().locator('button').first();
+      await bottomRow.scrollIntoViewIfNeeded();
+      assert.ok(await bottomRow.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), name + ' last chat reachable');
+      await page.setViewportSize(originalSize);
       const openMenu = async id => { await row(id).locator('.session-load, .btn-load-session').click({ button: 'right' }); await page.locator('.prompt-menu').waitFor(); };
       const menuLabels = () => page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu + ':' + b.textContent.trim()));
       await openMenu(other);
@@ -633,6 +671,7 @@ try {
       assert.deepEqual(labels.slice(1).map(l => l.split(':')[1]), [label('名前を変更', 'Rename'), label('未読にする', 'Mark as unread'), label('削除', 'Delete')]);
       assert.match(labels[0], ja ? /^chat-pin:ピン留め(を外す)?$/ : /^chat-pin:(Pin|Unpin)$/);
       await page.locator('.prompt-menu [data-menu="chat-unread"]').click();
+      assert.ok(await row(other).evaluate(el => el.contains(document.activeElement)), name + ' unread restores focus');
       assert.equal(await page.locator('.prompt-menu').count(), 0);
       assert.equal(await row(other).evaluate(el => el.classList.contains('is-unread') && !!el.querySelector('.chat-unread-dot')), true, name + ' unread mark');
       assert.equal(await page.evaluate(id => agentStoredSessions().find(s => s.id === id).unread, other), true);
@@ -689,11 +728,21 @@ try {
       await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').first().click();
     }
 
-    if (name === 'home') await page.locator('#btn-reset-agent').click();
-    else { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }
+    await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click();
     if (name === 'app-320') await page.setViewportSize({ width, height: 565 });
+    const header = await page.locator('#agentdock-header, #bar').boundingBox();
+    assert.equal(header.height, 54);
+    for (const id of ['settings', 'about']) {
+      await page.locator('#btn-more-agent').click();
+      await page.locator('#btn-' + id + '-agent').click();
+      await page.locator('.agent-info-page:visible').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
+      const head = await page.locator('.agent-page-head:visible').boundingBox();
+      assert.equal(head.y, header.y);
+      assert.equal(head.height, header.height);
+      await page.locator('.agent-page-back:visible').click();
+    }
     const starters = page.locator('.magi-starters');
-    assert.equal(await starters.locator('.magi-starter:visible').count(), 3, name + ' main examples');
+    assert.equal(await starters.locator('.magi-starter:visible').count(), 2, name + ' main examples');
     const debate = starters.locator('.magi-starter:visible[data-starter-mode="debate"]');
     await debate.click();
     assert.equal(await input.inputValue(), await debate.locator('.magi-starter-prompt').textContent());
@@ -705,6 +754,7 @@ try {
     // 人格を指名する例（@BALTHASAR-2）は「ほかの質問例」の中に入れる
     const persona = starters.locator('.magi-starter').filter({ hasText: '@BALTHASAR-2' });
     assert.equal(await persona.isVisible(), false, name + ' persona example is under More examples');
+    assert.equal(await starters.locator('details .magi-starter').count(), 5);
     await starters.locator('summary').click();
     assert.equal(await starters.locator('.magi-starter:visible').count(), 7);
     await persona.click();
