@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "7.5.3",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "Android アプリでも、7.5.2 の変更（モードを選んだ再生成、判断の分かれ目の表示、再生成中の追加送信の不具合修正など）を使えるようになりました。"
+        ],
+        "en": [
+          "The Android app now includes the 7.5.2 changes, such as regenerating in a chosen mode, showing the deciding factor and the fixes for adding to a question while it regenerates."
+        ]
+      }
+    },
+    {
       "version": "7.5.2",
       "date": "2026-12-19",
       "changes": {
