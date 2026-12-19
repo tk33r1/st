@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.6.7';
+var APP_VERSION = '7.6.8';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -7374,12 +7374,13 @@ async function initNativeInputs() {
       sharedLoading = false;
       if (agentStatusEl.textContent === readingShared) announceAgent(tr('Shared content is ready.', '共有された内容を入力しました。'));
     },
-    setDraft: function (text) { agentInput.value = text; fitAgentInput(); },
+    // コードから値を入れると input が起きないので、予測入力の表示（空欄のときだけ重ねる）もここで合わせる
+    setDraft: function (text) { agentInput.value = text; fitAgentInput(); renderAgentSuggest(); },
     setShared: setSharedDocument,
     attach: addAttachments,
     // 読み上げだけでなく、添付の欄にも短く出して画面で分かるようにする。
     notice: function (text) { text = pickLang(text); announceAgent(text); noticeAttach(text); },
-    appendDraft: function (text) { agentInput.value += (agentInput.value && text ? '\n' : '') + text; fitAgentInput(); },
+    appendDraft: function (text) { agentInput.value += (agentInput.value && text ? '\n' : '') + text; fitAgentInput(); renderAgentSuggest(); },
     interim: function (text) {
       var field = document.getElementById('agent-voice-interim');
       field.textContent = text; field.scrollTop = field.scrollHeight;
@@ -7477,7 +7478,7 @@ function loadNativeScripts() {
   // 履歴以外は個別に利用可否を判定する。任意の機能の読み込み失敗で保存済みの会話を開けなくしない。
   return Promise.allSettled([
     'native-history.js?v=20261025_2', 'vendor/Readability.js?v=0.6.0',
-    'native-input.js?v=20261220_2', 'native-widget.js?v=20261022_1',
+    'native-input.js?v=20261220_3', 'native-widget.js?v=20261022_1',
     'native-background.js?v=20261025_4', 'native-location.js?v=20261025_2'
   ].map(function (src) {
     return new Promise(function (resolve, reject) {

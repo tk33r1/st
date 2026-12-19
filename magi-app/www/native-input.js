@@ -49,7 +49,7 @@
   function create(options) {
     var cap = options.cap, bridge = cap.Plugins.MagiShare, speech = cap.Plugins.SpeechRecognition;
     var draining = false, drainAgain = false, interimText = '', finishTimer = null, voiceGeneration = 0, recognitionId = 0, recording = false, starting = false, retried = false, language = '', voiceTimer = null;
-    var retryTimer = null, waitUntil = 0, restarts = 0;
+    var retryTimer = null, waitUntil = 0, restarts = 0, reconnects = 0;
     var permissionNotice = 'Microphone permission is required. You can enable it in Android Settings. / マイクの許可が必要です（設定から許可できます）。';
     var articleNotice = 'Could not read the article (only the URL will be sent). / 本文を読めませんでした（URLだけ送ります）。';
     var unavailableNotice = 'Voice input is not available here (no speech recognition service). / この端末では音声入力を使えません（音声認識のサービスがありません）。';
@@ -139,11 +139,14 @@
       }
     }
     // 発話前に端末が無音(6)・候補なし(7)で終了する場合だけ、開始から8秒間は聞き直す。
-    // 起動競合(8)は1回まで。認識回を切り離し、停止・中止・画面切替や60秒上限をまたがせない。
+    // 起動競合(8)・認識サービスとの接続切れ(11)は合わせて2回まで（無音で聞き直した直後に前の回の後始末と重なることがある）。
+    // 認識回を切り離し、停止・中止・画面切替や60秒上限をまたがせない。
     function resumeIfQuiet(code) {
+      var reconnect = code === 8 || code === 11;
       if (finishTimer || retryTimer || interimText || Date.now() >= waitUntil || restarts >= 5
-          || !(code === 6 || code === 7 || (code === 8 && restarts === 0))) return false;
+          || !(code === 6 || code === 7 || (reconnect && reconnects < 2))) return false;
       restarts++;
+      if (reconnect) reconnects++;
       recognitionId++;
       options.voiceSignal('starting');
       var token = voiceGeneration;
@@ -151,7 +154,7 @@
         if (token !== voiceGeneration || !recording || finishTimer) return;
         retryTimer = null;
         listen();
-      }, code === 8 ? 500 : 250);
+      }, reconnect ? 500 : 250);
       return true;
     }
     function useEnglish() {
@@ -187,7 +190,7 @@
         } catch (_) { /* Android 13以降は認識時の言語エラーで判定する */ }
         finally { clearTimeout(languagesTimer); }
         if (token !== voiceGeneration) return;
-        recording = true; restarts = 0; waitUntil = Date.now() + 8000;
+        recording = true; restarts = 0; reconnects = 0; waitUntil = Date.now() + 8000;
         voiceTimer = setTimeout(function () {
           if (token !== voiceGeneration || !recording) return;
           finishVoice(); options.notice('Voice input timed out. / 音声入力を終了しました。');

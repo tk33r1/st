@@ -165,7 +165,23 @@ test('音量は現在の認識中だけ反映し、停止後や前の認識回�
   assert.equal(f.calls.filter(([n]) => n === 'level').length, 1);
 });
 
-for (const code of [6, 7, 8, 'empty']) test('発話前の1.5秒で終わっても次の認識で発話できる ' + code, async () => {
+test('無音で聞き直した直後の起動競合・接続切れでも聞き直し、接続系は2回で止める', async () => {
+  const f = fixture(); await f.input.init(); await f.input.startVoice();
+  const starts = () => f.calls.filter(([n]) => n === 'start').length;
+  for (const [code, wait] of [[7, 250], [8, 500], [11, 500]]) {
+    await f.events.recognitionError({ code });
+    assert.equal(f.input.listening(), true, String(code)); assert.ok(!f.calls.some(([n]) => n === 'notice'), String(code));
+    f.advance(wait);
+  }
+  assert.equal(starts(), 4);
+  await f.events.recognitionError({ code: 11 });
+  assert.equal(f.input.listening(), false); assert.equal(f.timers.size, 0);
+  assert.ok(f.calls.some(([n, text]) => n === 'notice' && text.includes('without a result')));
+  // 次に押したときは数え直す
+  await f.input.startVoice(); await f.events.recognitionError({ code: 11 });
+  assert.equal(f.input.listening(), true);
+});
+for (const code of [6, 7, 8, 11, 'empty']) test('発話前の1.5秒で終わっても次の認識で発話できる ' + code, async () => {
   const f = fixture(); await f.input.init(); await f.input.startVoice();
   const starts = () => f.calls.filter(([n]) => n === 'start');
   const first = starts()[0][1].sessionId;

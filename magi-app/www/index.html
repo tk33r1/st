@@ -650,6 +650,8 @@
     #agent-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #agent-input.has-suggest::placeholder { color: transparent; }
     #agent-suggest { position: absolute; top: 1px; bottom: 1px; left: calc(0.35rem + 1px); right: 1px; display: flex; align-items: center; gap: 0.1rem; pointer-events: none; font-size: 16px; }
+    /* 2段のときは枠に左右の余白（0.4rem）が付き、入力欄の文字もその分だけ内側に寄る。絶対位置の予測も同じだけ寄せる */
+    #agent-composer.is-expanded #agent-suggest { left: calc(0.4rem + 0.35rem + 1px); right: calc(0.4rem + 1px); }
     #agent-suggest[hidden] { display: none; }
     #agent-suggest-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--secondary-color); opacity: 0.55; }
     #agent-suggest-use { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 2.2rem; align-self: stretch; border: none; border-radius: 6px; background: transparent; color: var(--primary-color); cursor: pointer; pointer-events: auto; }
@@ -1161,6 +1163,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261220_4"></script>
+  <script src="app.js?v=20261220_5"></script>
 </body>
 </html>

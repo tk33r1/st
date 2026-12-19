@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.6.8",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "Android版で音声入力を押した直後に「音声を認識できませんでした」と出て終わることがある不具合を直しました。",
+          "音声入力した文字が、次の質問の候補と重なって表示される不具合を直しました。",
+          "入力欄を広げたとき、次の質問の候補が入力する文字より左にずれる不具合を直しました。"
+        ],
+        "en": [
+          "Fixed voice input on Android sometimes ending with “Voice input ended without a result” right after you tapped the mic.",
+          "Fixed dictated text overlapping the suggested next question.",
+          "Fixed the suggested next question sitting left of where your text starts when the message box is expanded."
+        ]
+      }
+    },
+    {
       "version": "7.6.7",
       "date": "2026-12-20",
       "changes": {

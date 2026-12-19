@@ -31,6 +31,19 @@ changes.push(
     ['private SpeechRecognizer speechRecognizer;', 'private SpeechRecognizer speechRecognizer;\n    private SpeechRecognitionListener activeListener;'],
     ['if (speechRecognizer != null) {', 'activeListener = null;\n                        if (speechRecognizer != null) {'],
     ['listener.setCall(call);', 'activeListener = listener;\n                        previousPartialResults = new JSONArray();\n                        listener.setCall(call);'],
+    // 認識器は破棄せず使い回す。Android 12以降はアプリごとに system 側の接続が1本で、破棄するとその接続が少し遅れて切れる。
+    // 直後に始めた次の認識がその切断を受け、開始直後に接続切れ(11)で終わっていた（2026-12-20、端末のログで確認）。
+    [`                        if (speechRecognizer != null) {
+                            speechRecognizer.cancel();
+                            speechRecognizer.destroy();
+                            speechRecognizer = null;
+                        }
+
+                        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(bridge.getActivity());`, `                        if (speechRecognizer != null) {
+                            speechRecognizer.cancel();
+                        } else {
+                            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(bridge.getActivity());
+                        }`],
     ['SpeechRecognition.this.lock.lock();\n                        SpeechRecognition.this.listening(false);', 'SpeechRecognition.this.lock.lock();\n                        if (activeListener != this) return;\n                        SpeechRecognition.this.listening(false);'],
     ['public void onError(int error) {\n            ' + marker, 'public void onError(int error) {\n            if (activeListener != this) return;\n            ' + marker],
     ['SpeechRecognition.this.stopListening();\n            String errorMssg', 'SpeechRecognition.this.listening(false);\n            String errorMssg'],
