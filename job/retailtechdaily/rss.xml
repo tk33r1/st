@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sat, 19 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sat, 19 Dec 2026 05:56:14 +0900</lastBuildDate>
+    <pubDate>Sun, 20 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sun, 20 Dec 2026 05:01:32 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月20日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261220/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261220/</guid>
+      <pubDate>Sun, 20 Dec 2026 08:00:00 +0900</pubDate>
+      <description>リテールメディアが広告枠の提供にとどまらず、リアル脱出ゲームのような体験型コンテンツとして店内に広がり始めた。来店体験そのものを販促の接点にする動きが出ている。 24時間無人店舗「喪服のミライ」が開業1年で累計3,988件の利用を示し、無人店舗が日常の買い物以外の特殊なニーズにも応えられることを実証した。</description>
+    </item>
     <item>
       <title>2026年12月19日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261219/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261206/</guid>
       <pubDate>Sun, 06 Dec 2026 08:00:00 +0900</pubDate>
       <description>セルフレジでのクレジットカード決済後に本人確認を求められたという体験談がSNSで拡散し、無人化が進む店舗の運用の透明性が問われている 勘と経験に頼る販促からデータ×AIによる顧客理解への転換が、小売の収益向上の鍵として注目されている</description>
-    </item>
-    <item>
-      <title>2026年12月5日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261205/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261205/</guid>
-      <pubDate>Sat, 05 Dec 2026 08:00:00 +0900</pubDate>
-      <description>需要予測AIが「導入」から「定常運用・全社展開」の段階へ移行しつつある。Deep Predictorの定期実行機能やタビオの協力工場への拡大がその例である。 無人店舗は公共施設にも広がる一方、セルフレジでは小銭投入など客側の使い方が店舗運営の負担となり、生活者の共感を集めている。</description>
     </item>
   </channel>
 </rss>

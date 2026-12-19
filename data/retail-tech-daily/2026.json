@@ -1,5 +1,109 @@
 [
   {
+    "date": "20261220",
+    "title": "2026年12月20日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "リテールメディアが広告枠の提供にとどまらず、リアル脱出ゲームのような体験型コンテンツとして店内に広がり始めた。来店体験そのものを販促の接点にする動きが出ている。 24時間無人店舗「喪服のミライ」が開業1年で累計3,988件の利用を示し、無人店舗が日常の買い物以外の特殊なニーズにも応えられることを実証した。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "リテールメディアが広告枠の提供にとどまらず、リアル脱出ゲームのような体験型コンテンツとして店内に広がり始めた。来店体験そのものを販促の接点にする動きが出ている。",
+      "24時間無人店舗「喪服のミライ」が開業1年で累計3,988件の利用を示し、無人店舗が日常の買い物以外の特殊なニーズにも応えられることを実証した。",
+      "イオンとU.S.M.Hの新モデル店舗やオークワのAI面接導入など、店舗フォーマットの再設計と採用・運営の省力化が、小売DXの重点領域として並行して進んでいる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "リアル脱出ゲームを店内で体験、新たな体験型リテールメディアが提供開始",
+        "original_title": "",
+        "source": "北海道新聞デジタル",
+        "source_id": "JP-01",
+        "summary": "リアル脱出ゲームの要素を取り入れた体験型リテールメディアの提供が始まったことを伝える記事です。題材は「謎にまみれたドン・キホーテからの脱出」で、店舗空間そのものを舞台にした回遊型の企画として紹介されています。商品を見て回る行為自体をコンテンツ化し、来店客の関心や滞在を広告・販促に結びつける試みと位置づけられます。詳細な条件や効果指標は原文で確認が必要です。",
+        "why_it_matters": "リテールメディアは画面広告や棚前POPから、体験を通じて生活者の記憶に残る接点へ広がりつつあります。店内を舞台にしたゲーム型企画は、購買動機を高める「滞在価値」の創出という点で示唆に富みます。一方で、体験の楽しさと商品への誘導をどう両立させるかが成果を左右します。広告主にとっては、来店データやSNS拡散とどう連動させるかが次の評価軸になるでしょう。",
+        "tags": [
+          "リテールメディア",
+          "体験型広告",
+          "店内回遊"
+        ],
+        "search_terms": [
+          "体験型広告 experiential retail media",
+          "店内ゲーム企画 in-store game promotion",
+          "リアル脱出ゲーム escape room retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPbWpUNGtxNy10TXhCQ24wTlFhbDBLMEZJemx0SUF3R29pWXdwWjBWRUlWVXdBM2pENXdHSVZva05tTjJQTkNxZ0x6Q1dfZnlhSHJoZFl6ZTlIWTdrWVY1Y3JpRGhtSmtNWFFwWWxWY1VDaThJcnFLazlaVWNXYzhtVDR0NGxuZXVf?oc=5",
+        "source_pub_ts": 1797701047
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "家族全員分の喪服が揃う無人店舗「喪服のミライ」、開業1年で累計3,988件の利用",
+        "original_title": "",
+        "source": "毎日新聞",
+        "source_id": "JP-02",
+        "summary": "家族全員分の喪服が揃う24時間無人店舗「喪服のミライ」が、開業1年で累計3,988件の利用があったと発表されました。あわせて“業界初”とされる取り組みを公開しています。無人での商品選択と購入が前提となる業態で、急な不幸に備える買い物という特殊なニーズに応える点が特徴です。無人店舗が日常の買い物以外の分野でも成立し得ることを示す事例として紹介されています。",
+        "why_it_matters": "無人店舗は省人化だけでなく、時間や場所の制約を超えて「必要な時に買える」サービスを成立させる手段になりつつあります。喪服という需要が限定され、かつ緊急性の高い商品分野での利用実績は、無人店舗の適用領域を考える上で参考になります。小売各社にとっては、専門性の高い品揃えと無人運営の組み合わせによって、既存店舗では取りこぼしていた顧客層を取り込む可能性があります。",
+        "tags": [
+          "無人店舗",
+          "24時間営業",
+          "専門品"
+        ],
+        "search_terms": [
+          "無人店舗 unmanned store",
+          "24時間販売 24-hour retail",
+          "喪服 無人販売 unmanned funeral wear"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5NQXo4MG1SOWhWUmdLUkFIOTROMWN6QkVDTXlZWjhfR0JmNml1Q044blpJb1pKM0RwbU5LdW5ZbXFBRFl6YmQ5Z01JdXBwcHZ2MTZYc0RjT0JmY0E1cUVUZWdXTm5wUWY1?oc=5",
+        "source_pub_ts": 1797670364
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "イオンとU.S.M.H、共同開発の新モデル店舗「フードスタイル日本橋浜町店」を現地取材",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-03",
+        "summary": "イオンとU.S.M.H（ユナイテッド・スーパーマーケット・ホールディングス）が共同で開発した新モデル店舗「フードスタイル日本橋浜町店」を、ダイヤモンド・チェーンストアオンラインが現地取材した記事です。店舗の構成や売場づくりを現場の視点から伝えています。新たな店舗フォーマットの方向性を示す事例として、既存の売場運営や顧客接点の見直しを考える材料になります。詳細な設備や施策は本文での確認が必要です。",
+        "why_it_matters": "大手小売と専門企業が共同開発したモデル店舗は、今後の店舗フォーマットの方向性を示す先行事例になり得ます。店舗DXは個別の機器導入よりも、売場全体の設計に統合されるほど効果が出やすいと考えられます。新モデルでどの機能が中核になっているかを読み解くことで、自社の改装や出店計画への応用可能性を判断できます。",
+        "tags": [
+          "モデル店舗",
+          "店舗設計",
+          "食品スーパー"
+        ],
+        "search_terms": [
+          "新モデル店舗 new format store",
+          "店舗フォーマット store format",
+          "食品スーパー grocery store design"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9uSTRhaUxmTDREN0xDSFF6S0Nfa3JnOWFSTGRmcXJSYkk2MVRNNVQ3bWpqUS1oYkRrcHZLMGNKM2JMV3k3RUl6WHRCZWxxSHMzLUFaZHNXWm1zSENORUVUYQ?oc=5",
+        "source_pub_ts": 1797657431
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "オークワ、パート・アルバイト採用にAI面接を導入",
+        "original_title": "",
+        "source": "千葉テレビ放送株式会社",
+        "source_id": "JP-06",
+        "summary": "オークワがパート・アルバイトの採用選考にAI面接を導入したことが、千葉テレビ放送の「週刊リテールテック」で取り上げられました。人手不足が続く小売現場において、面接や一次選考の効率化を狙う取り組みと読めます。採用業務のデジタル化として、応募者対応の負荷軽減や選考スピードの向上が期待されます。小売業界でも関心が高まっている領域の動きです。",
+        "why_it_matters": "店舗運営の人手不足が深刻化する中、採用プロセスのDXは現場の負担を左右する重要課題です。AI面接は応募者対応の時間を削減できる一方、対話の質や公平性への配慮が欠かせません。採用から店舗運営まで一貫して省力化を進める企業は、人材確保の競争力を高められます。他社がどの選考段階にAIを組み込むかが今後の注目点です。",
+        "tags": [
+          "採用DX",
+          "AI面接",
+          "人手不足"
+        ],
+        "search_terms": [
+          "AI面接 AI interview recruiting",
+          "採用DX recruitment digital transformation",
+          "パート採用 part-time hiring retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFAxMTZ6Tm1feG1JYThuQTdEeU1DY0ZWX0xTbDdfVmxyM0pSZXhzVE1tQ1ZVV3c0dUJFcnd6d3FDZTdTa1ZEaWZyRVVZeDJsUmNPYjBuUHRWaFNNWklLTWQw?oc=5",
+        "source_pub_ts": 1797628826
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261219",
     "title": "2026年12月19日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "無人化・省人化の動きが店舗の現場と地域に広がっている。セントレアでのスタッフ専用無人店舗3拠点、岡山の買い物困難地域での無人販売、エディオンの人型ロボット実証が同時に進んでいる。 セルフレジ周辺の不満と工夫に生活者の関心が集まっている。3COINSの保冷セルフレジ用バッグが好評を集め、買い物客の使い勝手への反応がSNSで広がっている。",
