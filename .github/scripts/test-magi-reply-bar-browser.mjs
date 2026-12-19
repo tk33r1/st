@@ -217,6 +217,8 @@ try {
     }
     const more = bar.locator('[data-act="more"]');
     await more.click();
+    // 入力欄が2段なら、縮めてから次の描画で開く（openAfterComposer）。開くのを待ってから中身を見る
+    await page.locator('.prompt-menu').waitFor();
     assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['branch', 'quote'], name);
     await page.keyboard.press('Escape');
     // 会話の末尾を見ていて入力欄に焦点があるとき、⋯ を押すと入力欄が1段に縮んで末尾を合わせるスクロールが起きる。それでメニューを閉じず、1回で開く
