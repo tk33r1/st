@@ -166,6 +166,21 @@ try {
     await menu.locator('[data-mode="fast"]').click();
     assert.equal(await menu.isHidden(), true); assert.equal(await modeLabel(), label('高速', 'Fast'), name);
     assert.equal(await page.locator('#agent-composer').getAttribute('data-mode-indicator'), label('高速', 'Fast'), name + ' mode indicator');
+    // 折りたたみ時はモードピルをタップして直接モードメニューを開閉・切替できる
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.waitForFunction(() => !document.getElementById('agent-composer').classList.contains('is-expanded'));
+    const pill = page.locator('#agent-mode-pill');
+    assert.equal(await pill.isVisible(), true, name + ' collapsed mode pill visible');
+    assert.match(await pill.innerText(), new RegExp(label('高速', 'Fast')));
+    await pill.click();
+    assert.equal(await menu.isVisible(), true, name + ' mode menu opens from pill');
+    assert.equal(await pill.getAttribute('aria-expanded'), 'true');
+    await menu.locator('[data-mode="vote"]').click();
+    assert.equal(await menu.isHidden(), true);
+    assert.match(await pill.innerText(), new RegExp(label('採決', 'MAGI')));
+    await pill.click();
+    await menu.locator('[data-mode="fast"]').click();
+    assert.equal(await menu.isHidden(), true);
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_reply_mode')), 'fast');
     await page.locator('#agent-input').fill('ジャズを聴き始めたい');
     await page.locator('#agent-send').click();

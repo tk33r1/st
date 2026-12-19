@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.6';
+var APP_VERSION = '7.6.2';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -986,7 +986,68 @@ function openAgentEmojiPicker(bar, opener, current) {
   grid.addEventListener('pointermove', function (e) { if (holdStart && Math.hypot(e.clientX - holdStart.x, e.clientY - holdStart.y) > 10) clearTimeout(holdTimer); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) { grid.addEventListener(name, function () { clearTimeout(holdTimer); }); });
   grid.addEventListener('keydown', function (e) { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); showTones(e.target.closest('[data-tones]'), true); } });
-  dialog.addEventListener('pointerdown', function (e) { if (tonePanel && !tonePanel.contains(e.target) && e.target !== toneAnchor) closeTones(false); });
+  var toneClosedByDown = false, handle = dialog.querySelector('.emoji-handle'), sheetDrag = null, suppressSheetClick = false;
+  function isEmojiSheet() { return !!(handle && getComputedStyle(handle).display !== 'none'); }
+  function endEmojiDrag(timeStamp, cancelled) {
+    var state = sheetDrag; sheetDrag = null;
+    if (!state || state.axis !== 'y') return;
+    suppressSheetClick = true; setTimeout(function () { suppressSheetClick = false; }, 350);
+    var recent = ((timeStamp || Date.now()) - state.lastT) < 100;
+    if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
+      closeAgentEmojiPicker(true); return;
+    }
+    dialog.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+    dialog.style.transform = '';
+    setTimeout(function () { if (!sheetDrag) dialog.style.transition = ''; }, 200);
+  }
+  dialog.addEventListener('pointerdown', function (e) {
+    toneClosedByDown = false;
+    if (tonePanel && !tonePanel.contains(e.target) && e.target !== toneAnchor) { closeTones(false); toneClosedByDown = true; return; }
+    if (sheetDrag || e.pointerType === 'mouse' || e.isPrimary === false || e.button > 0 || !isEmojiSheet() || tonePanel) return;
+    if (results.contains(e.target) || (e.target.closest && e.target.closest('input, button'))) return;
+    var r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    sheetDrag = { mode: 'pointer', id: e.pointerId, x0: e.clientX, y0: e.clientY, lastY: e.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: dialog.offsetHeight || 400, axis: null };
+  });
+  dialog.addEventListener('pointermove', function (e) {
+    if (!sheetDrag || sheetDrag.mode !== 'pointer' || e.pointerId !== sheetDrag.id) return;
+    var dx = e.clientX - sheetDrag.x0, dy = e.clientY - sheetDrag.y0;
+    if (!sheetDrag.axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) >= Math.abs(dy) || dy <= 0) { sheetDrag = null; return; }
+      sheetDrag.axis = 'y'; dialog.style.transition = 'none';
+      if (dialog.setPointerCapture) { try { dialog.setPointerCapture(e.pointerId); } catch (_) {} }
+    }
+    var now = e.timeStamp || Date.now(), dt = Math.max(1, now - sheetDrag.lastT);
+    sheetDrag.vy = (e.clientY - sheetDrag.lastY) / dt; sheetDrag.lastY = e.clientY; sheetDrag.lastT = now;
+    sheetDrag.dy = Math.max(0, dy);
+    dialog.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
+  });
+  dialog.addEventListener('pointerup', function (e) { if (sheetDrag && sheetDrag.mode === 'pointer' && e.pointerId === sheetDrag.id) endEmojiDrag(e.timeStamp, false); });
+  dialog.addEventListener('pointercancel', function (e) { if (sheetDrag && sheetDrag.mode === 'pointer' && e.pointerId === sheetDrag.id) endEmojiDrag(e.timeStamp, true); });
+  results.addEventListener('touchstart', function (e) {
+    if (sheetDrag || !isEmojiSheet() || tonePanel || e.touches.length !== 1 || results.scrollTop > 0) return;
+    var t = e.touches[0];
+    sheetDrag = { mode: 'touch', id: t.identifier, x0: t.clientX, y0: t.clientY, lastY: t.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: dialog.offsetHeight || 400, axis: null };
+  }, { passive: true });
+  results.addEventListener('touchmove', function (e) {
+    if (!sheetDrag || sheetDrag.mode !== 'touch') return;
+    var t = Array.prototype.find.call(e.touches, function (x) { return x.identifier === sheetDrag.id; });
+    if (!t) return;
+    var dx = t.clientX - sheetDrag.x0, dy = t.clientY - sheetDrag.y0;
+    if (!sheetDrag.axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) >= Math.abs(dy) || dy <= 0 || results.scrollTop > 0) { sheetDrag = null; return; }
+      sheetDrag.axis = 'y'; dialog.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    var now = e.timeStamp || Date.now(), dt = Math.max(1, now - sheetDrag.lastT);
+    sheetDrag.vy = (t.clientY - sheetDrag.lastY) / dt; sheetDrag.lastY = t.clientY; sheetDrag.lastT = now;
+    sheetDrag.dy = Math.max(0, dy);
+    dialog.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
+  }, { passive: false });
+  results.addEventListener('touchend', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, false); }, { passive: true });
+  results.addEventListener('touchcancel', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, true); }, { passive: true });
   results.addEventListener('scroll', function () { closeTones(false); });
   grid.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; return; }
@@ -996,7 +1057,14 @@ function openAgentEmojiPicker(bar, opener, current) {
   search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(render, 70); });
   dialog.querySelector('.emoji-close').addEventListener('click', function () { closeAgentEmojiPicker(true); });
   dialog.addEventListener('cancel', function (e) { e.preventDefault(); if (tonePanel) closeTones(true); else closeAgentEmojiPicker(true); });
-  dialog.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === dialog) closeAgentEmojiPicker(true); });
+  dialog.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (suppressSheetClick) { suppressSheetClick = false; return; }
+    if (toneClosedByDown) { toneClosedByDown = false; return; }
+    if (e.target !== dialog) return;
+    var r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeAgentEmojiPicker(true);
+  });
   function load() {
     results.setAttribute('aria-busy', 'true'); retry.hidden = true;
     heading.textContent = tr('Emoji', '絵文字'); count.textContent = tr('Loading…', '読み込み中…');
@@ -1847,6 +1915,7 @@ function showPromptTextSheet(text, setup) {
   if (typeof setup === 'function') setup(box, done);
   panel.addEventListener('click', function (e) { if (e.target === panel) done(); });
   panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); done(); } });
+  bindSheetSwipe(panel, panel.querySelector('.agent-sheet-body'), null, true);
   panel.querySelector('.agent-panel-close').addEventListener('click', done);
   document.getElementById('app').appendChild(panel);
   try { window.getSelection().selectAllChildren(box); } catch (_) {}
@@ -2081,14 +2150,23 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   menu.addEventListener('mouseenter', function () { clearTimeout(promptMenuClose); });
   menu.addEventListener('mouseleave', function () { if (how === 'hover') promptMenuClose = setTimeout(closePromptMenu, 250); });
   document.body.appendChild(menu);
-  menu.agentAnchor = anchor; menu.agentHost = el; promptMenu = menu;
+  menu.agentAnchor = anchor; menu.agentHost = el; menu.agentHow = how; promptMenu = menu;
   if (how === 'press') { anchor.classList.add('is-pressed'); agentHaptic(8); }
   if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
   // 吹き出し（長押し）なら下に右寄せ、⋯（PC）なら下に左寄せ。背の高い回答は指の位置の下に出す。下に入らなければ上へ
   var r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+  var rootStyle = getComputedStyle(document.documentElement);
+  var safeTop = parseFloat(rootStyle.getPropertyValue('--safe-area-inset-top')) || 0;
+  var safeBottom = parseFloat(rootStyle.getPropertyValue('--safe-area-inset-bottom')) || 0;
+  if (!safeTop && !safeBottom) {
+    var barEl = document.getElementById('bar'), inputLine = document.getElementById('agent-inputline');
+    if (barEl) safeTop = Math.max(0, (parseFloat(getComputedStyle(barEl).paddingTop) || 0) - 8);
+    if (inputLine) safeBottom = Math.max(0, (parseFloat(getComputedStyle(inputLine).paddingBottom) || 0) - 8);
+  }
+  var minTop = 8 + safeTop, maxBottom = vh - 8 - safeBottom;
   var byPoint = how === 'press' && point && r.height > vh * 0.3;
   var below = byPoint ? point.y + 16 : r.bottom + 8, above = byPoint ? point.y - 16 - h : r.top - 8 - h;
-  var top = below + h > vh - 8 ? Math.max(8, above) : below;
+  var top = below + h > maxBottom ? Math.max(minTop, Math.min(above, maxBottom - h)) : Math.max(minTop, below);
   var left = byPoint ? point.x - w / 2 : how === 'press' || compact ? r.right - w : r.left;
   menu.style.top = top + 'px'; menu.style.left = Math.min(Math.max(8, left), vw - w - 8) + 'px';
   if (retryModes || how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
@@ -2096,6 +2174,7 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
 (function () {
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
   var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)');
+  var promptDismissClick = false, promptDismissTimer = 0, promptSkipPress = false;
   // マウスで回答を指したら候補を出す。入ったとき（pointerover）と、中で動いたとき（pointermove）の両方で見る
   ['pointerover', 'pointermove'].forEach(function (t) {
     agentLog.addEventListener(t, function (e) {
@@ -2144,7 +2223,7 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   }, true);
   // 長押し：指が 0.45 秒動かなければメニューを開く。動いたら（スクロール）やめる。離したときの click は捨てる
   agentLog.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'mouse') return;
+    if (e.pointerType === 'mouse' || promptSkipPress) return;
     // 2本目の指（ピンチなど）は長押しではない。前の指のタイマーも止める（上書きすると止められずに開いていた）
     if (promptPress) { clearTimeout(promptPress.timer); promptPress = null; return; }
     var hit = pressTarget(e.target);
@@ -2165,7 +2244,36 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   ['pointerup', 'pointercancel'].forEach(function (t) { agentLog.addEventListener(t, function () { setTimeout(function () { promptSuppressClick = false; }, 400); }); });
   agentLog.addEventListener('contextmenu', function (e) { if (pressTarget(e.target) && !(fine && fine.matches)) e.preventDefault(); });
   agentLog.addEventListener('scroll', function () { cancelPress(); closePromptMenu(); }, { passive: true });
-  document.addEventListener('pointerdown', function (e) { if (promptMenu && !promptMenu.contains(e.target) && !(promptMenu.agentAnchor && promptMenu.agentAnchor.contains(e.target))) closePromptMenu(); });
+  // 領域外タップでメニューを閉じる。トグルボタン（⋯ 等）起点だけボタン自身の再押下を click に任せ、長押し（press）は本文上を含め領域外すべてで閉じる
+  document.addEventListener('pointerdown', function (e) {
+    clearTimeout(promptDismissTimer);
+    promptDismissClick = false;
+    promptSkipPress = false;
+    if (!promptMenu || promptMenu.contains(e.target)) return;
+    if (promptMenu.agentHow !== 'press' && promptMenu.agentAnchor && promptMenu.agentAnchor.contains(e.target)) return;
+    var fromPress = promptMenu.agentHow === 'press';
+    cancelPress();
+    closePromptMenu();
+    if (fromPress) {
+      promptSkipPress = true;
+      promptDismissClick = true;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select')) e.preventDefault();
+    }
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (!promptDismissClick) return;
+    clearTimeout(promptDismissTimer);
+    promptDismissClick = false;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    document.addEventListener(t, function () {
+      promptSkipPress = false;
+      if (!promptDismissClick) return;
+      clearTimeout(promptDismissTimer);
+      promptDismissTimer = setTimeout(function () { promptDismissClick = false; }, 400);
+    }, true);
+  });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && promptMenu && !promptMenu.contains(document.activeElement)) closePromptMenu(); });
   window.addEventListener('resize', function () { closePromptMenu(); });
 })();
@@ -2202,6 +2310,7 @@ function showAgentSourcesSheet(btn, item) {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
+  bindSheetSwipe(panel, panel.querySelector('.agent-sheet-body'), list, false);
   panel.querySelector('.agent-panel-close').addEventListener('click', function () { removeAgentPanel(panel); });
   document.getElementById('app').appendChild(panel);
   btn.setAttribute('aria-expanded', 'true');
@@ -2778,7 +2887,11 @@ function makeAgentPrivacyDialog(title, content, sheet) {
   dialog.innerHTML = '<div class="agent-privacy-dialog-head"><h2 id="agent-privacy-dialog-title">' + title + '</h2>'
     + '<button type="button" data-privacy-close aria-label="' + tr('Close', '閉じる') + '">✕</button></div>' + content;
   dialog.querySelector('[data-privacy-close]').addEventListener('click', closeAgentPrivacyDialog);
-  dialog.addEventListener('click', function (event) { if (event.target === dialog) closeAgentPrivacyDialog(); });
+  dialog.addEventListener('click', function (event) {
+    if (event.target !== dialog) return;
+    var r = dialog.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeAgentPrivacyDialog();
+  });
   dialog.addEventListener('cancel', function (event) { event.preventDefault(); closeAgentPrivacyDialog(); });
   dialog.addEventListener('close', function () {
     dialog.remove();
@@ -4211,10 +4324,10 @@ agentInput.addEventListener('paste', function (e) {
 });
 // 確認質問の選択肢を押したあと、送信ボタンの濃さを見直す
 agentLog.addEventListener('click', updateSendState);
-// 送信済みサムネはタップで拡大／縮小
+// 送信済みサムネはタップで拡大／縮小（Android の元画像ビューア対象はそちらだけに任せる）
 agentLog.addEventListener('click', function (e) {
   var img = e.target.closest('.agent-imgs img');
-  if (img) img.classList.toggle('expanded');
+  if (img && !(nativeHistory && nativeHistory.active && img.dataset.original)) img.classList.toggle('expanded');
 });
 
 // ---- Send -------------------------------------------------------------------
@@ -4661,6 +4774,7 @@ function agentChatTools(list, sessions) {
         if (e.key === 'Escape') { e.stopPropagation(); more.click(); more.focus(); }
       });
       more.setAttribute('aria-expanded', 'true'); row.after(editor);
+      if (editor.scrollIntoView) editor.scrollIntoView({ block: 'nearest' });
     });
   });
 }
@@ -5024,9 +5138,19 @@ function renderAgentReplyMode() {
   });
   menu.querySelectorAll('[data-mode]').forEach(function (el) { el.setAttribute('aria-checked', String(el.dataset.mode === agentReplyMode())); });
   var composer = document.getElementById('agent-composer');
+  var showPill = active !== 'debate' && !!activeText;
   if (composer && composer.dataset) {
-    if (active !== 'debate' && activeText) composer.dataset.modeIndicator = activeText;
+    if (showPill) composer.dataset.modeIndicator = activeText;
     else delete composer.dataset.modeIndicator;
+  }
+  var pill = document.getElementById('agent-mode-pill');
+  if (pill) {
+    pill.hidden = !showPill;
+    if (showPill) {
+      (pill.querySelector('.mode-pill-label') || pill).textContent = '✦ ' + activeText + ' ▾';
+      var prefix = btn.getAttribute('title') || tr('Reply mode', '返答のモード');
+      pill.setAttribute('aria-label', prefix + ': ' + activeText);
+    }
   }
 }
 function setAgentReplyMode(mode) {
@@ -5048,10 +5172,11 @@ function setAgentReplyMode(mode) {
   renderAgentReplyMode();
 }
 function setAgentModeMenu(open) {
-  var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
+  var btn = document.getElementById('agent-mode'), pill = document.getElementById('agent-mode-pill'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return false;
   var was = !menu.hidden;
   menu.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+  if (pill) pill.setAttribute('aria-expanded', String(open));
   if (open) (menu.querySelector('[aria-checked="true"]') || menu.querySelector('[data-mode]')).focus();
   return was;
 }
@@ -5069,23 +5194,29 @@ function setupAgentReplyMode() {
     if (starter.dataset.starterMode) setAgentReplyMode(starter.dataset.starterMode);
     insertAgentDraft(starter.querySelector('.magi-starter-prompt').textContent);
   });
-  var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
+  var btn = document.getElementById('agent-mode'), pill = document.getElementById('agent-mode-pill'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return;
+  function focusModeTrigger(fallbackInput) {
+    if (btn.offsetParent) btn.focus();
+    else if (pill && !pill.hidden && pill.offsetParent) pill.focus();
+    else if (fallbackInput && agentInput && agentInput.focus) agentInput.focus({ preventScroll: true });
+  }
   btn.addEventListener('click', function () { setAgentModeMenu(menu.hidden); });
+  if (pill) pill.addEventListener('click', function () { setAgentModeMenu(menu.hidden); });
   menu.addEventListener('click', function (e) {
     var item = e.target.closest('[data-mode]'); if (!item) return;
     if (agentMention(agentInput.value) || agentBareMention(agentInput.value)) { agentInput.value = agentInput.value.trimStart().replace(/^@\S+\s*/, ''); fitAgentInput(); }
-    setAgentReplyMode(item.dataset.mode); setAgentModeMenu(false); btn.focus();
+    setAgentReplyMode(item.dataset.mode); setAgentModeMenu(false); focusModeTrigger(e.detail === 0);
   });
   menu.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { setAgentModeMenu(false); btn.focus(); return; }
+    if (e.key === 'Escape') { setAgentModeMenu(false); focusModeTrigger(true); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     var items = Array.prototype.slice.call(menu.querySelectorAll('[data-mode]'));
     var next = items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
     e.preventDefault(); items[(next + items.length) % items.length].focus();
   });
   document.addEventListener('pointerdown', function (e) {
-    if (!menu.hidden && !e.target.closest('#agent-mode-menu, #agent-mode')) setAgentModeMenu(false);
+    if (!menu.hidden && !e.target.closest('#agent-mode-menu, #agent-mode, #agent-mode-pill')) setAgentModeMenu(false);
   });
   renderAgentReplyMode();
 }
@@ -5851,6 +5982,181 @@ function bindAgentPage(panel, opener) {
   panel.querySelector('.agent-page-back').focus({ preventScroll: true });
 }
 
+// サイドバー（.agent-drawer）を左スワイプで閉じる。縦スクロールや入力欄の操作を妨げず、指に追従して閉じる
+function bindDrawerSwipe(panel, sheet) {
+  if (!panel || !sheet) return;
+  var drag = null, suppressClick = false, closing = false;
+  var reduced = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  function clearStyles() {
+    sheet.style.transition = ''; sheet.style.transform = '';
+    panel.style.transition = ''; panel.style.backgroundColor = '';
+  }
+  function closeAnimated() {
+    if (closing || !panel.isConnected) return;
+    closing = true;
+    if (reduced()) { removeAgentPanel(panel); return; }
+    panel.style.pointerEvents = 'none';
+    sheet.style.animation = 'none';
+    sheet.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
+    sheet.style.transform = 'translateX(-100%)';
+    panel.style.transition = 'background-color 180ms ease';
+    panel.style.backgroundColor = 'rgba(0,0,0,0)';
+    var timer = setTimeout(finish, 220);
+    function finish() { clearTimeout(timer); removeAgentPanel(panel); }
+    sheet.addEventListener('transitionend', function (e) { if (e.target === sheet && e.propertyName === 'transform') finish(); }, { once: true });
+  }
+  panel.addEventListener('pointerdown', function (e) {
+    if (closing || e.pointerType === 'mouse' || e.isPrimary === false || e.button > 0) return;
+    if (drag) { drag = null; clearStyles(); return; }
+    if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastX: e.clientX, lastT: e.timeStamp || Date.now(), vx: 0, dx: 0, w: sheet.offsetWidth || 300, axis: null };
+  });
+  panel.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dy) >= Math.abs(dx) || dx >= 0) { drag = null; return; }
+      drag.axis = 'x';
+      sheet.style.animation = 'none';
+      sheet.style.transition = 'none';
+      panel.style.transition = 'none';
+      if (panel.setPointerCapture) { try { panel.setPointerCapture(e.pointerId); } catch (_) {} }
+    }
+    var now = e.timeStamp || Date.now(), dt = Math.max(1, now - drag.lastT);
+    drag.vx = (e.clientX - drag.lastX) / dt;
+    drag.lastX = e.clientX; drag.lastT = now;
+    drag.dx = Math.max(-drag.w, Math.min(0, dx));
+    sheet.style.transform = 'translateX(' + drag.dx + 'px)';
+    var ratio = Math.max(0, 1 + drag.dx / drag.w);
+    panel.style.backgroundColor = 'rgba(0,0,0,' + (0.45 * ratio).toFixed(3) + ')';
+  });
+  function endDrag(e, cancelled) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var state = drag; drag = null;
+    if (state.axis !== 'x') return;
+    suppressClick = true; setTimeout(function () { suppressClick = false; }, 350);
+    var recent = ((e.timeStamp || Date.now()) - state.lastT) < 100;
+    if (!cancelled && (-state.dx > Math.min(80, state.w * 0.28) || (recent && state.vx < -0.35 && -state.dx > 24))) {
+      closeAnimated();
+      return;
+    }
+    if (reduced()) { clearStyles(); return; }
+    sheet.style.transition = 'transform 200ms var(--ease-spring)';
+    sheet.style.transform = 'translateX(0)';
+    panel.style.transition = 'background-color 200ms ease';
+    panel.style.backgroundColor = '';
+    setTimeout(function () { if (!drag && !closing && panel.isConnected) clearStyles(); }, 220);
+  }
+  panel.addEventListener('pointerup', function (e) { endDrag(e, false); });
+  panel.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+  panel.addEventListener('click', function (e) {
+    if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+// 下からのシート（ソース・選択）をハンドル／ヘッダー（または一覧の最上端）から下スワイプで閉じる
+function bindSheetSwipe(panel, body, scrollEl, headerOnly) {
+  if (!panel || !body) return;
+  var drag = null, suppressClick = false, closing = false;
+  var reduced = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  function clearStyles() {
+    body.style.transition = ''; body.style.transform = '';
+    panel.style.transition = ''; panel.style.backgroundColor = '';
+  }
+  function closeAnimated() {
+    if (closing || !panel.isConnected) return;
+    closing = true;
+    if (reduced()) { removeAgentPanel(panel); return; }
+    panel.style.pointerEvents = 'none';
+    body.style.animation = 'none';
+    body.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
+    body.style.transform = 'translateY(100%)';
+    panel.style.transition = 'background-color 180ms ease';
+    panel.style.backgroundColor = 'rgba(0,0,0,0)';
+    var timer = setTimeout(finish, 220);
+    function finish() { clearTimeout(timer); removeAgentPanel(panel); }
+    body.addEventListener('transitionend', function (e) { if (e.target === body && e.propertyName === 'transform') finish(); }, { once: true });
+  }
+  function canStart(target) {
+    if (!target || !target.closest) return false;
+    if (target.closest('input, textarea, button, a')) return target === body;
+    if (headerOnly) return target === body || !!target.closest('.agent-panel-head');
+    if (scrollEl && scrollEl.contains(target)) return scrollEl.scrollTop <= 0;
+    return body.contains(target);
+  }
+  body.addEventListener('pointerdown', function (e) {
+    if (closing || drag || e.pointerType === 'mouse' || e.isPrimary === false || e.button > 0) return;
+    if (scrollEl && scrollEl.contains(e.target)) return; // 一覧内は下の touch ハンドラに任せる
+    if (!canStart(e.target)) return;
+    drag = { mode: 'pointer', id: e.pointerId, x0: e.clientX, y0: e.clientY, lastY: e.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: body.offsetHeight || 300, axis: null };
+  });
+  body.addEventListener('pointermove', function (e) {
+    if (!drag || drag.mode !== 'pointer' || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) >= Math.abs(dy) || dy <= 0) { drag = null; return; }
+      drag.axis = 'y';
+      body.style.animation = 'none'; body.style.transition = 'none'; panel.style.transition = 'none';
+      if (body.setPointerCapture) { try { body.setPointerCapture(e.pointerId); } catch (_) {} }
+    }
+    var now = e.timeStamp || Date.now(), dt = Math.max(1, now - drag.lastT);
+    drag.vy = (e.clientY - drag.lastY) / dt; drag.lastY = e.clientY; drag.lastT = now;
+    drag.dy = Math.max(0, dy);
+    body.style.transform = 'translateY(' + drag.dy + 'px)';
+    var ratio = Math.max(0, 1 - drag.dy / drag.h);
+    panel.style.backgroundColor = 'rgba(0,0,0,' + (0.45 * ratio).toFixed(3) + ')';
+  });
+  function finishDrag(timeStamp, cancelled) {
+    var state = drag; drag = null;
+    if (!state || state.axis !== 'y') return;
+    suppressClick = true; setTimeout(function () { suppressClick = false; }, 350);
+    var recent = ((timeStamp || Date.now()) - state.lastT) < 100;
+    if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
+      closeAnimated(); return;
+    }
+    if (reduced()) { clearStyles(); return; }
+    body.style.transition = 'transform 200ms var(--ease-spring)';
+    body.style.transform = 'translateY(0)';
+    panel.style.transition = 'background-color 200ms ease';
+    panel.style.backgroundColor = '';
+    setTimeout(function () { if (!drag && !closing && panel.isConnected) clearStyles(); }, 220);
+  }
+  body.addEventListener('pointerup', function (e) { if (drag && drag.mode === 'pointer' && e.pointerId === drag.id) finishDrag(e.timeStamp, false); });
+  body.addEventListener('pointercancel', function (e) { if (drag && drag.mode === 'pointer' && e.pointerId === drag.id) finishDrag(e.timeStamp, true); });
+  if (!headerOnly && scrollEl) {
+    scrollEl.addEventListener('touchstart', function (e) {
+      if (closing || drag || e.touches.length !== 1 || scrollEl.scrollTop > 0) return;
+      var t = e.touches[0];
+      drag = { mode: 'touch', id: t.identifier, x0: t.clientX, y0: t.clientY, lastY: t.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: body.offsetHeight || 300, axis: null };
+    }, { passive: true });
+    scrollEl.addEventListener('touchmove', function (e) {
+      if (!drag || drag.mode !== 'touch') return;
+      var t = Array.prototype.find.call(e.touches, function (x) { return x.identifier === drag.id; });
+      if (!t) return;
+      var dx = t.clientX - drag.x0, dy = t.clientY - drag.y0;
+      if (!drag.axis) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (Math.abs(dx) >= Math.abs(dy) || dy <= 0 || scrollEl.scrollTop > 0) { drag = null; return; }
+        drag.axis = 'y';
+        body.style.animation = 'none'; body.style.transition = 'none'; panel.style.transition = 'none';
+      }
+      if (e.cancelable) e.preventDefault();
+      var now = e.timeStamp || Date.now(), dt = Math.max(1, now - drag.lastT);
+      drag.vy = (t.clientY - drag.lastY) / dt; drag.lastY = t.clientY; drag.lastT = now;
+      drag.dy = Math.max(0, dy);
+      body.style.transform = 'translateY(' + drag.dy + 'px)';
+      var ratio = Math.max(0, 1 - drag.dy / drag.h);
+      panel.style.backgroundColor = 'rgba(0,0,0,' + (0.45 * ratio).toFixed(3) + ')';
+    }, { passive: false });
+    scrollEl.addEventListener('touchend', function (e) { if (drag && drag.mode === 'touch') finishDrag(e.timeStamp, false); }, { passive: true });
+    scrollEl.addEventListener('touchcancel', function (e) { if (drag && drag.mode === 'touch') finishDrag(e.timeStamp, true); }, { passive: true });
+  }
+  panel.addEventListener('click', function (e) {
+    if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+
 function makeAgentPanel(id, title, bodyHTML) {
   var existing = document.getElementById(id), isPage = AGENT_PAGE_IDS.indexOf(id) >= 0;
   if (existing) {
@@ -5868,10 +6174,18 @@ function makeAgentPanel(id, title, bodyHTML) {
     + '<div class="agent-panel-body">' + bodyHTML + '</div>';
   document.getElementById('app').appendChild(panel);
   if (isPage) bindAgentPage(panel, opener);
-  else panel.querySelector('.agent-panel-close').addEventListener('click', function () { removeAgentPanel(panel); });
+  else {
+    var closeBtn = panel.querySelector('.agent-panel-close');
+    panel.onAgentClose = function (hadFocus) {
+      if (hadFocus && opener && opener.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
+    };
+    closeBtn.addEventListener('click', function () { removeAgentPanel(panel); });
+    panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); removeAgentPanel(panel); } });
+    closeBtn.focus({ preventScroll: true });
+  }
   return panel;
 }
-// ☰ で左から出す。新しい会話と保存した会話の一覧を並べ、外側の暗幕・✕・Esc・戻るで閉じる。
+// ☰ で左から出す。新しい会話と保存した会話の一覧を並べ、外側の暗幕・左スワイプ・✕・Esc・戻るで閉じる。
 // 開いている間は Tab をシートの中で回し、閉じたらフォーカスを ☰ に戻す。
 function showHistoryPanel() {
   var menuBtn = document.getElementById('btn-history-agent');
@@ -5888,18 +6202,39 @@ function showHistoryPanel() {
     + '<span>' + tr('New chat', '新しいチャット') + '</span></button><div class="drawer-label">' + tr('Chats', 'チャット') + '</div><div id="agent-history-list"></div>'
     + '</div>';
   panel.onAgentClose = function (hadFocus) {
+    clearTimeout(panel._delConfirmTimer);
     menuBtn.setAttribute('aria-expanded', 'false');
     if (hadFocus) menuBtn.focus({ preventScroll: true });
   };
+  function resetDeleteConfirm() {
+    clearTimeout(panel._delConfirmTimer);
+    panel.querySelectorAll('.session-del[data-confirm="1"]').forEach(function (btn) {
+      delete btn.dataset.confirm;
+      btn.classList.remove('is-confirming');
+      btn.innerHTML = ICON_TRASH;
+      var label = tr('Delete chat', 'チャットを削除');
+      btn.title = label; btn.setAttribute('aria-label', label);
+    });
+  }
+  panel.resetDeleteConfirm = resetDeleteConfirm;
+  panel.addEventListener('pointerdown', function (e) {
+    if (!e.target.closest('.session-del[data-confirm="1"]')) resetDeleteConfirm();
+  });
   panel.addEventListener('click', function (e) { if (e.target === panel) removeAgentPanel(panel); });
   panel.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { e.preventDefault(); removeAgentPanel(panel); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      var armed = panel.querySelector('.session-del[data-confirm="1"]');
+      if (armed) { resetDeleteConfirm(); armed.focus({ preventScroll: true }); return; }
+      removeAgentPanel(panel); return;
+    }
     if (e.key !== 'Tab') return;
     var items = panel.querySelectorAll('button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
     var first = items[0], last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
+  bindDrawerSwipe(panel, panel.querySelector('.agent-drawer-sheet'));
   panel.querySelector('.agent-panel-close').addEventListener('click', function () { removeAgentPanel(panel); });
   panel.querySelector('#btn-reset').addEventListener('click', function () { resetAgent(); closeAgentPanels(); });
   document.getElementById('app').appendChild(panel);
@@ -5926,11 +6261,12 @@ function renderSavedSessionsList() {
   var sessions = filterAgentChats(list, readSavedSessions());
   if (!sessions.length) { list.innerHTML = '<div class="agent-panel-empty">' + (document.getElementById('magi-chat-search').value.trim() ? tr('No matches', '一致する会話がありません') : tr('No saved conversations.', '保存したチャットはありません。')) + '</div>'; return; }
   list.innerHTML = sessions.map(function (s) {
-    return '<div class="session-item" data-id="' + esc(s.id) + '">'
-      + '<button type="button" class="session-load" data-id="' + esc(s.id) + '">'
+    var active = !agentTemporary() && currentSessionId && s.id === currentSessionId;
+    return '<div class="session-item' + (active ? ' is-active' : '') + '" data-id="' + esc(s.id) + '">'
+      + '<button type="button" class="session-load" data-id="' + esc(s.id) + '"' + (active ? ' aria-current="true"' : '') + '>'
       + '<span class="session-title">' + esc(s.title) + '</span>'
       + '<span class="session-time">' + esc(new Date(s.timestamp).toLocaleString()) + '</span></button>'
-      + '<button type="button" class="session-del" data-id="' + esc(s.id) + '" title="' + tr('Delete chat', 'チャットを削除') + '">' + ICON_TRASH + '</button>'
+      + '<button type="button" class="session-del" data-id="' + esc(s.id) + '" title="' + tr('Delete chat', 'チャットを削除') + '" aria-label="' + tr('Delete chat', 'チャットを削除') + '">' + ICON_TRASH + '</button>'
       + '</div>';
   }).join('');
   agentChatTools(list, sessions);
@@ -5938,7 +6274,23 @@ function renderSavedSessionsList() {
     el.addEventListener('click', function () { loadSavedSession(el.dataset.id); closeAgentPanels(); });
   });
   list.querySelectorAll('.session-del').forEach(function (el) {
-    el.addEventListener('click', function (e) { e.stopPropagation(); deleteSavedSession(el.dataset.id); });
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var panel = document.getElementById('agent-history-panel');
+      if (el.dataset.confirm !== '1') {
+        if (panel && panel.resetDeleteConfirm) panel.resetDeleteConfirm();
+        el.dataset.confirm = '1';
+        el.classList.add('is-confirming');
+        el.textContent = tr('Delete?', '削除？');
+        var confirmLabel = tr('Tap again to delete chat', 'もう一度押してチャットを削除');
+        el.title = confirmLabel; el.setAttribute('aria-label', confirmLabel);
+        announceAgent(tr('Tap Delete again to confirm.', 'もう一度押すとチャットを削除します。'));
+        if (panel) panel._delConfirmTimer = setTimeout(function () { if (panel.isConnected && panel.resetDeleteConfirm) panel.resetDeleteConfirm(); }, 4000);
+        return;
+      }
+      if (panel) clearTimeout(panel._delConfirmTimer);
+      deleteSavedSession(el.dataset.id);
+    });
   });
 }
 function loadSavedSession(id) {
@@ -6463,7 +6815,10 @@ usageBtn.addEventListener('click', function () {
   usagePop.classList.remove('hidden'); usageBtn.setAttribute('aria-expanded', 'true');
   loadUsage();
 });
-document.addEventListener('click', function (e) { if (!e.target.closest('.usage-wrap')) closeUsagePop(); });
+document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.usage-wrap')) closeUsagePop(); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && closeUsagePop()) { e.preventDefault(); usageBtn.focus({ preventScroll: true }); }
+});
 // 日をまたいだり、ほかの端末で使ったりした分は、画面に戻ったときに取り直す
 document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - usageLoadedAt > 60000) loadUsage(); });
 loadUsage();
@@ -6473,12 +6828,21 @@ loadUsage();
   var moreBtn = document.getElementById('btn-more-agent');
   var moreDropdown = document.getElementById('agent-more-dropdown');
   if (!moreBtn || !moreDropdown) return;
-  moreBtn.addEventListener('click', function () { moreDropdown.classList.toggle('hidden'); });
-  document.addEventListener('click', function (e) {
-    if (!moreDropdown.classList.contains('hidden') && !e.target.closest('.kebab-wrap')) moreDropdown.classList.add('hidden');
+  function setMoreOpen(open) {
+    moreDropdown.classList.toggle('hidden', !open);
+    moreBtn.setAttribute('aria-expanded', String(open));
+  }
+  moreBtn.addEventListener('click', function () { setMoreOpen(moreDropdown.classList.contains('hidden')); });
+  document.addEventListener('pointerdown', function (e) {
+    if (!moreDropdown.classList.contains('hidden') && !e.target.closest('.kebab-wrap')) setMoreOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !moreDropdown.classList.contains('hidden')) {
+      e.preventDefault(); setMoreOpen(false); moreBtn.focus({ preventScroll: true });
+    }
   });
   moreDropdown.querySelectorAll('button, a').forEach(function (item) {
-    item.addEventListener('click', function () { moreDropdown.classList.add('hidden'); });
+    item.addEventListener('click', function () { setMoreOpen(false); });
   });
 })();
 document.getElementById('btn-share-agent').addEventListener('click', function (e) { shareAgentChat(e.currentTarget); });
@@ -6978,7 +7342,7 @@ if (WEB_INSTALL && location.hash === '#install') showInstallPanel();
     if (document.querySelector('.agent-panel')) { closeAgentPanels(); return; }
     if (closeUsagePop()) return;
     var menu = document.getElementById('agent-more-dropdown');
-    if (menu && !menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
+    if (menu && !menu.classList.contains('hidden')) { menu.classList.add('hidden'); var moreBtn = document.getElementById('btn-more-agent'); if (moreBtn && moreBtn.setAttribute) moreBtn.setAttribute('aria-expanded', 'false'); return; }
     if (document.querySelector('.rate-pop')) { closeRatePops(true); return; }
     if (event.canGoBack) window.history.back();
     else app.exitApp().catch(function () {});

@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.6.2",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "サイドバーを左スワイプで、出典や選択のシート・絵文字の一覧を下スワイプで閉じられるようにしました。",
+          "閉じた入力欄の上のモード表示を押すと、返答のモードを切り替えられるようにしました。",
+          "保存した会話の削除は、もう一度押して確定するようにしました。いま開いている会話を一覧で強調し、閉じるボタンなどの押せる範囲を広げました。",
+          "長押しのメニューやダイアログが外側のタップで確実に閉じ、画面の端に隠れないように直しました。"
+        ],
+        "en": [
+          "Swipe left to close the sidebar, and swipe down to close the sources and selection sheets and the emoji picker.",
+          "Tap the mode indicator above the collapsed composer to switch the reply mode.",
+          "Deleting a saved chat now asks for a second tap to confirm. The open chat is highlighted in the list, and close buttons have larger touch targets.",
+          "Long-press menus and dialogs now close reliably on an outside tap and stay clear of the screen edges."
+        ]
+      }
+    },
+    {
       "version": "7.6",
       "date": "2026-12-19",
       "changes": {

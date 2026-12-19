@@ -184,6 +184,24 @@ try {
       assert.deepEqual(await page.locator('.prompt-menu [data-menu]').allTextContents(), lang === 'ja-JP' ? ['ここから会話を分岐', 'コピー', '選択', '共有', '読み上げ', 'もう一度', srcLabel] : ['Branch in new chat', 'Copy', 'Select', 'Share', 'Read aloud', 'Try again', srcLabel]);
       assert.deepEqual(await page.locator('.prompt-menu-rate > button').allTextContents(), ['👍', '❤️', '😂', '😮', '😢', '🙏', '+']);
       if (process.argv.includes('--screenshots')) { mkdirSync(captures, { recursive: true }); await page.screenshot({ path: resolve(captures, name + '-menu.png'), animations: 'disabled' }); }
+      // 領域外（長押しした回答の本文上を含む）をタップするとメニューが閉じる
+      const tapOutsideMenu = async targetLocator => {
+        const mb = await page.locator('.prompt-menu').boundingBox();
+        const tb = await targetLocator.boundingBox();
+        const candidates = [
+          { x: tb.x + 12, y: tb.y + 8 },
+          { x: tb.x + tb.width - 12, y: tb.y + 8 },
+          { x: tb.x + 12, y: tb.y + tb.height - 8 },
+          { x: tb.x + tb.width - 12, y: tb.y + tb.height - 8 },
+        ];
+        const pt = candidates.find(p => p.x < mb.x - 4 || p.x > mb.x + mb.width + 4 || p.y < mb.y - 4 || p.y > mb.y + mb.height + 4) || { x: 10, y: 10 };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await tapOutsideMenu(page.locator('.agent-reply').last());
+      await until(async () => (await page.locator('.prompt-menu').count()) === 0, 'menu closed by tapping on reply outside menu');
+      // 再度開いて Escape でも閉じられる
+      await replyMenu();
       await page.keyboard.press('Escape');
       await until(async () => (await page.locator('.prompt-menu').count()) === 0, 'menu closed');
     } else {
@@ -223,6 +241,21 @@ try {
       assert(await rows.first().evaluate(a => a === document.activeElement), 'Tab は最初の出典へ進む');
     }
     if (process.argv.includes('--screenshots')) await page.screenshot({ path: resolve(captures, name + '-sources.png'), animations: 'disabled' });
+    if (!home && touch) {
+      // 下からのシートはヘッダーの下スワイプでも閉じられる
+      const headBox = await page.locator('#agent-sources-panel .agent-panel-head').boundingBox();
+      const sx = headBox.x + headBox.width / 2, sy = headBox.y + headBox.height / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy }] });
+      for (const dy of [25, 60, 110, 160]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy + dy }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await until(async () => (await rows.count()) === 0, 'close sources by swipe down');
+      assert.equal(await src.getAttribute('aria-expanded'), 'false');
+      await act('sources');
+      await until(async () => (await rows.count()) === 2, 'reopen source rows');
+    }
     await page.keyboard.press('Escape');
     await until(async () => (await rows.count()) === 0, 'close sources');
     assert.equal(await src.getAttribute('aria-expanded'), 'false');
@@ -401,6 +434,14 @@ try {
     assert.equal(await emoji.locator('[data-category="recent"]').getAttribute('aria-selected'), 'true');
     assert.deepEqual(await emoji.locator('.emoji-option').allTextContents(), ['😂', '👍']);
     await page.keyboard.press('Escape'); assert.equal(await page.locator('.emoji-dialog').count(), 0);
+    // 絵文字ピッカーは内側の余白タップでは閉じず、背景（領域外）タップで閉じる
+    await openRate(); await page.locator(pop + ' [data-more]').click();
+    await emojiReady();
+    const dlgBox = await emoji.boundingBox();
+    await page.mouse.click(dlgBox.x + 6, dlgBox.y + 6);
+    assert.equal(await page.locator('.emoji-dialog').count(), 1, name + ' emoji dialog stays open on inner padding tap');
+    await page.mouse.click(dlgBox.x + dlgBox.width / 2, Math.max(4, dlgBox.y - 20));
+    assert.equal(await page.locator('.emoji-dialog').count(), 0, name + ' emoji dialog closes on backdrop tap');
     // タブはキーボードでも切り替わり、従来の候補にない国旗も送信・保存・復元できる。
     await openRate(); await page.locator(pop + ' [data-more]').click();
     await emojiReady();

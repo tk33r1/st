@@ -2281,7 +2281,7 @@
     .emoji-tabs svg { width: 22px; height: 22px; }
     .emoji-tabs button[aria-selected="true"] { background: var(--primary-bg); color: var(--primary-color); }
     .emoji-dialog button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
-    .emoji-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 8px; }
+    .emoji-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 2px 8px; }
     .emoji-result-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 16px 2px 10px; }
     .emoji-result-head h2 { margin: 0; color: inherit; font: inherit; font-size: 15px; font-weight: 650; letter-spacing: normal; }
     .emoji-result-head [role="status"] { color: var(--secondary-color); font-size: 12px; white-space: nowrap; }
@@ -2298,8 +2298,8 @@
     .emoji-empty[hidden] { display: none; }
     @media (hover: hover) { .emoji-dialog button:hover { background: var(--surface-hover); } }
     @media (pointer: coarse), (max-width: 600px) {
-      .emoji-dialog { top: auto; bottom: var(--emoji-bottom, 0px); left: 0; right: 0; width: 100%; max-width: 640px; height: min(72dvh, 640px); max-height: calc(var(--emoji-available, 100dvh) - 8px); margin: 0 auto; padding: 8px 16px max(12px, env(safe-area-inset-bottom)); border-bottom: 0; border-radius: 22px 22px 0 0; }
-      .emoji-handle { display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 16px; border-radius: 4px; background: var(--border-color); }
+      .emoji-dialog { top: auto; bottom: var(--emoji-bottom, 0px); left: 0; right: 0; width: 100%; max-width: 640px; height: min(72dvh, 640px); max-height: calc(var(--emoji-available, 100dvh) - 8px); margin: 0 auto; padding: 8px 16px max(12px, var(--magi-safe-bottom, env(safe-area-inset-bottom, 0px))); border-bottom: 0; border-radius: 22px 22px 0 0; touch-action: none; }
+      .emoji-handle { display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 16px; border-radius: 4px; background: var(--border-color); touch-action: none; }
     }
     @media (max-width: 359px) { .emoji-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
     /* AGENT_EMOJI_STYLE_END */
@@ -2448,18 +2448,25 @@
       pointer-events: none;
       transition: background-color var(--duration-fast), border-color var(--duration-fast), box-shadow var(--duration-fast);
     }
-    #agent-composer:not(.is-expanded)[data-mode-indicator]::before {
-      content: '✦ ' attr(data-mode-indicator);
+    #agent-mode-pill {
       position: absolute; left: 12px; bottom: calc(100% + 6px);
-      max-width: calc(50% - 36px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      padding: 2px 10px; border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; max-width: calc(50% - 36px);
+      padding: 3px 10px; border-radius: var(--radius-pill);
       background: var(--glass-surface); border: 1px solid var(--border-color);
       box-shadow: var(--shadow-sm);
       backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--primary-color);
-      pointer-events: none;
+      cursor: pointer; pointer-events: auto;
+      transition: background-color var(--duration-fast), border-color var(--duration-fast);
     }
-    #agent-attach-tray:not(.hidden) ~ #agent-inputline #agent-composer::before { display: none; }
+    #agent-mode-pill::after { content: ''; position: absolute; inset: -8px -4px; border-radius: var(--radius-pill); }
+    #agent-mode-pill .mode-pill-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #agent-mode-pill:hover, #agent-mode-pill:active, #agent-mode-pill[aria-expanded="true"] { background: var(--surface-hover); border-color: var(--primary-color); }
+    #agent-mode-pill:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    #agent-mode-pill[hidden],
+    #agent-composer.is-expanded #agent-mode-pill,
+    #agent-attach-tray:not(.hidden) ~ #agent-inputline #agent-mode-pill { display: none; }
+    #agent-composer:not(.is-expanded) #agent-mode-menu { left: 0; right: auto; bottom: calc(100% + 2.35rem); }
 
     #agent-composer:focus-within::after {
       background: var(--surface-color);
@@ -3758,8 +3765,10 @@
     .agent-history-row .btn-load-session { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0; border: 0; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
     .agent-history-title { overflow: hidden; font-size: 14px; font-weight: 550; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
     .agent-history-row .btn-load-session:hover .agent-history-title { color: var(--primary-color); }
-    .agent-history-row .btn-delete-session { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; }
+    .agent-history-row .btn-delete-session { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; transition: background-color var(--duration-fast), color var(--duration-fast); }
     .agent-history-row .btn-delete-session:hover { color: #e5484d; background: var(--surface-hover); }
+    .agent-history-row .btn-delete-session.is-confirming { flex: 0 0 auto; width: auto; padding: 0 12px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    [data-theme="dark"] .agent-history-row .btn-delete-session.is-confirming { background: #f87171; color: #0c0c0e; }
     .agent-history-row button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 8px; }
   /* 一時会話とパーソナライズ。既存のパネル・テーマを使う。 */
 #btn-temporary-agent { background: transparent; border: 0; padding: 0; }
@@ -4414,6 +4423,7 @@
             <input type="file" id="agent-file" class="hidden" accept="image/*" multiple aria-hidden="true"
               tabindex="-1">
             <div id="agent-composer">
+              <button id="agent-mode-pill" type="button" title="Reply mode" data-ja-title="返答のモード" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-mode-menu" hidden><span class="mode-pill-label"></span></button>
               <div id="agent-attach-menu" role="menu" aria-label="Add photos and files" data-ja-aria="写真やファイルを追加" hidden>
                 <button type="button" role="menuitem" data-source="camera"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
                     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg><span
@@ -9424,7 +9434,11 @@ function makeAgentPrivacyDialog(title, content, sheet) {
   dialog.innerHTML = '<div class="agent-privacy-dialog-head"><h2 id="agent-privacy-dialog-title">' + title + '</h2>'
     + '<button type="button" data-privacy-close aria-label="' + tr('Close', '閉じる') + '">✕</button></div>' + content;
   dialog.querySelector('[data-privacy-close]').addEventListener('click', closeAgentPrivacyDialog);
-  dialog.addEventListener('click', function (event) { if (event.target === dialog) closeAgentPrivacyDialog(); });
+  dialog.addEventListener('click', function (event) {
+    if (event.target !== dialog) return;
+    var r = dialog.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeAgentPrivacyDialog();
+  });
   dialog.addEventListener('cancel', function (event) { event.preventDefault(); closeAgentPrivacyDialog(); });
   dialog.addEventListener('close', function () {
     dialog.remove();
@@ -9871,7 +9885,7 @@ function magiAcronymController(el) {
 }
 // MAGI_ACRONYM_END
     // 版番号の正本。スプラッシュとアプリ情報の両方がこれを表示する（版の更新はこの1行だけを書き換える）
-    const AGENT_SCREEN_VERSION = '7.6';
+    const AGENT_SCREEN_VERSION = '7.6.2';
     const agentHintHTML = () => agentTemporary() ? agentTemporaryHintHTML() : '<div class="agent-splash">'
       + '<svg aria-hidden="true" class="magi-emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">'
       // 枠の形は表示とマスクで共用し、線と発光を半透明の枠の外だけに描く。
@@ -11037,14 +11051,23 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   menu.addEventListener('mouseenter', function () { clearTimeout(promptMenuClose); });
   menu.addEventListener('mouseleave', function () { if (how === 'hover') promptMenuClose = setTimeout(closePromptMenu, 250); });
   document.body.appendChild(menu);
-  menu.agentAnchor = anchor; menu.agentHost = el; promptMenu = menu;
+  menu.agentAnchor = anchor; menu.agentHost = el; menu.agentHow = how; promptMenu = menu;
   if (how === 'press') { anchor.classList.add('is-pressed'); agentHaptic(8); }
   if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
   // 吹き出し（長押し）なら下に右寄せ、⋯（PC）なら下に左寄せ。背の高い回答は指の位置の下に出す。下に入らなければ上へ
   var r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+  var rootStyle = getComputedStyle(document.documentElement);
+  var safeTop = parseFloat(rootStyle.getPropertyValue('--safe-area-inset-top')) || 0;
+  var safeBottom = parseFloat(rootStyle.getPropertyValue('--safe-area-inset-bottom')) || 0;
+  if (!safeTop && !safeBottom) {
+    var barEl = document.getElementById('bar'), inputLine = document.getElementById('agent-inputline');
+    if (barEl) safeTop = Math.max(0, (parseFloat(getComputedStyle(barEl).paddingTop) || 0) - 8);
+    if (inputLine) safeBottom = Math.max(0, (parseFloat(getComputedStyle(inputLine).paddingBottom) || 0) - 8);
+  }
+  var minTop = 8 + safeTop, maxBottom = vh - 8 - safeBottom;
   var byPoint = how === 'press' && point && r.height > vh * 0.3;
   var below = byPoint ? point.y + 16 : r.bottom + 8, above = byPoint ? point.y - 16 - h : r.top - 8 - h;
-  var top = below + h > vh - 8 ? Math.max(8, above) : below;
+  var top = below + h > maxBottom ? Math.max(minTop, Math.min(above, maxBottom - h)) : Math.max(minTop, below);
   var left = byPoint ? point.x - w / 2 : how === 'press' || compact ? r.right - w : r.left;
   menu.style.top = top + 'px'; menu.style.left = Math.min(Math.max(8, left), vw - w - 8) + 'px';
   if (retryModes || how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
@@ -11052,6 +11075,7 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
 (function () {
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
   var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)');
+  var promptDismissClick = false, promptDismissTimer = 0, promptSkipPress = false;
   // マウスで回答を指したら候補を出す。入ったとき（pointerover）と、中で動いたとき（pointermove）の両方で見る
   ['pointerover', 'pointermove'].forEach(function (t) {
     agentLog.addEventListener(t, function (e) {
@@ -11100,7 +11124,7 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   }, true);
   // 長押し：指が 0.45 秒動かなければメニューを開く。動いたら（スクロール）やめる。離したときの click は捨てる
   agentLog.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'mouse') return;
+    if (e.pointerType === 'mouse' || promptSkipPress) return;
     // 2本目の指（ピンチなど）は長押しではない。前の指のタイマーも止める（上書きすると止められずに開いていた）
     if (promptPress) { clearTimeout(promptPress.timer); promptPress = null; return; }
     var hit = pressTarget(e.target);
@@ -11121,7 +11145,36 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   ['pointerup', 'pointercancel'].forEach(function (t) { agentLog.addEventListener(t, function () { setTimeout(function () { promptSuppressClick = false; }, 400); }); });
   agentLog.addEventListener('contextmenu', function (e) { if (pressTarget(e.target) && !(fine && fine.matches)) e.preventDefault(); });
   agentLog.addEventListener('scroll', function () { cancelPress(); closePromptMenu(); }, { passive: true });
-  document.addEventListener('pointerdown', function (e) { if (promptMenu && !promptMenu.contains(e.target) && !(promptMenu.agentAnchor && promptMenu.agentAnchor.contains(e.target))) closePromptMenu(); });
+  // 領域外タップでメニューを閉じる。トグルボタン（⋯ 等）起点だけボタン自身の再押下を click に任せ、長押し（press）は本文上を含め領域外すべてで閉じる
+  document.addEventListener('pointerdown', function (e) {
+    clearTimeout(promptDismissTimer);
+    promptDismissClick = false;
+    promptSkipPress = false;
+    if (!promptMenu || promptMenu.contains(e.target)) return;
+    if (promptMenu.agentHow !== 'press' && promptMenu.agentAnchor && promptMenu.agentAnchor.contains(e.target)) return;
+    var fromPress = promptMenu.agentHow === 'press';
+    cancelPress();
+    closePromptMenu();
+    if (fromPress) {
+      promptSkipPress = true;
+      promptDismissClick = true;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select')) e.preventDefault();
+    }
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (!promptDismissClick) return;
+    clearTimeout(promptDismissTimer);
+    promptDismissClick = false;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    document.addEventListener(t, function () {
+      promptSkipPress = false;
+      if (!promptDismissClick) return;
+      clearTimeout(promptDismissTimer);
+      promptDismissTimer = setTimeout(function () { promptDismissClick = false; }, 400);
+    }, true);
+  });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && promptMenu && !promptMenu.contains(document.activeElement)) closePromptMenu(); });
   window.addEventListener('resize', function () { closePromptMenu(); });
 })();
@@ -11653,7 +11706,68 @@ function openAgentEmojiPicker(bar, opener, current) {
   grid.addEventListener('pointermove', function (e) { if (holdStart && Math.hypot(e.clientX - holdStart.x, e.clientY - holdStart.y) > 10) clearTimeout(holdTimer); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) { grid.addEventListener(name, function () { clearTimeout(holdTimer); }); });
   grid.addEventListener('keydown', function (e) { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); showTones(e.target.closest('[data-tones]'), true); } });
-  dialog.addEventListener('pointerdown', function (e) { if (tonePanel && !tonePanel.contains(e.target) && e.target !== toneAnchor) closeTones(false); });
+  var toneClosedByDown = false, handle = dialog.querySelector('.emoji-handle'), sheetDrag = null, suppressSheetClick = false;
+  function isEmojiSheet() { return !!(handle && getComputedStyle(handle).display !== 'none'); }
+  function endEmojiDrag(timeStamp, cancelled) {
+    var state = sheetDrag; sheetDrag = null;
+    if (!state || state.axis !== 'y') return;
+    suppressSheetClick = true; setTimeout(function () { suppressSheetClick = false; }, 350);
+    var recent = ((timeStamp || Date.now()) - state.lastT) < 100;
+    if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
+      closeAgentEmojiPicker(true); return;
+    }
+    dialog.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+    dialog.style.transform = '';
+    setTimeout(function () { if (!sheetDrag) dialog.style.transition = ''; }, 200);
+  }
+  dialog.addEventListener('pointerdown', function (e) {
+    toneClosedByDown = false;
+    if (tonePanel && !tonePanel.contains(e.target) && e.target !== toneAnchor) { closeTones(false); toneClosedByDown = true; return; }
+    if (sheetDrag || e.pointerType === 'mouse' || e.isPrimary === false || e.button > 0 || !isEmojiSheet() || tonePanel) return;
+    if (results.contains(e.target) || (e.target.closest && e.target.closest('input, button'))) return;
+    var r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    sheetDrag = { mode: 'pointer', id: e.pointerId, x0: e.clientX, y0: e.clientY, lastY: e.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: dialog.offsetHeight || 400, axis: null };
+  });
+  dialog.addEventListener('pointermove', function (e) {
+    if (!sheetDrag || sheetDrag.mode !== 'pointer' || e.pointerId !== sheetDrag.id) return;
+    var dx = e.clientX - sheetDrag.x0, dy = e.clientY - sheetDrag.y0;
+    if (!sheetDrag.axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) >= Math.abs(dy) || dy <= 0) { sheetDrag = null; return; }
+      sheetDrag.axis = 'y'; dialog.style.transition = 'none';
+      if (dialog.setPointerCapture) { try { dialog.setPointerCapture(e.pointerId); } catch (_) {} }
+    }
+    var now = e.timeStamp || Date.now(), dt = Math.max(1, now - sheetDrag.lastT);
+    sheetDrag.vy = (e.clientY - sheetDrag.lastY) / dt; sheetDrag.lastY = e.clientY; sheetDrag.lastT = now;
+    sheetDrag.dy = Math.max(0, dy);
+    dialog.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
+  });
+  dialog.addEventListener('pointerup', function (e) { if (sheetDrag && sheetDrag.mode === 'pointer' && e.pointerId === sheetDrag.id) endEmojiDrag(e.timeStamp, false); });
+  dialog.addEventListener('pointercancel', function (e) { if (sheetDrag && sheetDrag.mode === 'pointer' && e.pointerId === sheetDrag.id) endEmojiDrag(e.timeStamp, true); });
+  results.addEventListener('touchstart', function (e) {
+    if (sheetDrag || !isEmojiSheet() || tonePanel || e.touches.length !== 1 || results.scrollTop > 0) return;
+    var t = e.touches[0];
+    sheetDrag = { mode: 'touch', id: t.identifier, x0: t.clientX, y0: t.clientY, lastY: t.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: dialog.offsetHeight || 400, axis: null };
+  }, { passive: true });
+  results.addEventListener('touchmove', function (e) {
+    if (!sheetDrag || sheetDrag.mode !== 'touch') return;
+    var t = Array.prototype.find.call(e.touches, function (x) { return x.identifier === sheetDrag.id; });
+    if (!t) return;
+    var dx = t.clientX - sheetDrag.x0, dy = t.clientY - sheetDrag.y0;
+    if (!sheetDrag.axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) >= Math.abs(dy) || dy <= 0 || results.scrollTop > 0) { sheetDrag = null; return; }
+      sheetDrag.axis = 'y'; dialog.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    var now = e.timeStamp || Date.now(), dt = Math.max(1, now - sheetDrag.lastT);
+    sheetDrag.vy = (t.clientY - sheetDrag.lastY) / dt; sheetDrag.lastY = t.clientY; sheetDrag.lastT = now;
+    sheetDrag.dy = Math.max(0, dy);
+    dialog.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
+  }, { passive: false });
+  results.addEventListener('touchend', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, false); }, { passive: true });
+  results.addEventListener('touchcancel', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, true); }, { passive: true });
   results.addEventListener('scroll', function () { closeTones(false); });
   grid.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; return; }
@@ -11663,7 +11777,14 @@ function openAgentEmojiPicker(bar, opener, current) {
   search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(render, 70); });
   dialog.querySelector('.emoji-close').addEventListener('click', function () { closeAgentEmojiPicker(true); });
   dialog.addEventListener('cancel', function (e) { e.preventDefault(); if (tonePanel) closeTones(true); else closeAgentEmojiPicker(true); });
-  dialog.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === dialog) closeAgentEmojiPicker(true); });
+  dialog.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (suppressSheetClick) { suppressSheetClick = false; return; }
+    if (toneClosedByDown) { toneClosedByDown = false; return; }
+    if (e.target !== dialog) return;
+    var r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeAgentEmojiPicker(true);
+  });
   function load() {
     results.setAttribute('aria-busy', 'true'); retry.hidden = true;
     heading.textContent = tr('Emoji', '絵文字'); count.textContent = tr('Loading…', '読み込み中…');
@@ -13018,6 +13139,7 @@ function agentChatTools(list, sessions) {
         if (e.key === 'Escape') { e.stopPropagation(); more.click(); more.focus(); }
       });
       more.setAttribute('aria-expanded', 'true'); row.after(editor);
+      if (editor.scrollIntoView) editor.scrollIntoView({ block: 'nearest' });
     });
   });
 }
@@ -13381,9 +13503,19 @@ function renderAgentReplyMode() {
   });
   menu.querySelectorAll('[data-mode]').forEach(function (el) { el.setAttribute('aria-checked', String(el.dataset.mode === agentReplyMode())); });
   var composer = document.getElementById('agent-composer');
+  var showPill = active !== 'debate' && !!activeText;
   if (composer && composer.dataset) {
-    if (active !== 'debate' && activeText) composer.dataset.modeIndicator = activeText;
+    if (showPill) composer.dataset.modeIndicator = activeText;
     else delete composer.dataset.modeIndicator;
+  }
+  var pill = document.getElementById('agent-mode-pill');
+  if (pill) {
+    pill.hidden = !showPill;
+    if (showPill) {
+      (pill.querySelector('.mode-pill-label') || pill).textContent = '✦ ' + activeText + ' ▾';
+      var prefix = btn.getAttribute('title') || tr('Reply mode', '返答のモード');
+      pill.setAttribute('aria-label', prefix + ': ' + activeText);
+    }
   }
 }
 function setAgentReplyMode(mode) {
@@ -13405,10 +13537,11 @@ function setAgentReplyMode(mode) {
   renderAgentReplyMode();
 }
 function setAgentModeMenu(open) {
-  var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
+  var btn = document.getElementById('agent-mode'), pill = document.getElementById('agent-mode-pill'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return false;
   var was = !menu.hidden;
   menu.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+  if (pill) pill.setAttribute('aria-expanded', String(open));
   if (open) (menu.querySelector('[aria-checked="true"]') || menu.querySelector('[data-mode]')).focus();
   return was;
 }
@@ -13426,23 +13559,29 @@ function setupAgentReplyMode() {
     if (starter.dataset.starterMode) setAgentReplyMode(starter.dataset.starterMode);
     insertAgentDraft(starter.querySelector('.magi-starter-prompt').textContent);
   });
-  var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
+  var btn = document.getElementById('agent-mode'), pill = document.getElementById('agent-mode-pill'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return;
+  function focusModeTrigger(fallbackInput) {
+    if (btn.offsetParent) btn.focus();
+    else if (pill && !pill.hidden && pill.offsetParent) pill.focus();
+    else if (fallbackInput && agentInput && agentInput.focus) agentInput.focus({ preventScroll: true });
+  }
   btn.addEventListener('click', function () { setAgentModeMenu(menu.hidden); });
+  if (pill) pill.addEventListener('click', function () { setAgentModeMenu(menu.hidden); });
   menu.addEventListener('click', function (e) {
     var item = e.target.closest('[data-mode]'); if (!item) return;
     if (agentMention(agentInput.value) || agentBareMention(agentInput.value)) { agentInput.value = agentInput.value.trimStart().replace(/^@\S+\s*/, ''); fitAgentInput(); }
-    setAgentReplyMode(item.dataset.mode); setAgentModeMenu(false); btn.focus();
+    setAgentReplyMode(item.dataset.mode); setAgentModeMenu(false); focusModeTrigger(e.detail === 0);
   });
   menu.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { setAgentModeMenu(false); btn.focus(); return; }
+    if (e.key === 'Escape') { setAgentModeMenu(false); focusModeTrigger(true); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     var items = Array.prototype.slice.call(menu.querySelectorAll('[data-mode]'));
     var next = items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
     e.preventDefault(); items[(next + items.length) % items.length].focus();
   });
   document.addEventListener('pointerdown', function (e) {
-    if (!menu.hidden && !e.target.closest('#agent-mode-menu, #agent-mode')) setAgentModeMenu(false);
+    if (!menu.hidden && !e.target.closest('#agent-mode-menu, #agent-mode, #agent-mode-pill')) setAgentModeMenu(false);
   });
   renderAgentReplyMode();
 }
@@ -14363,14 +14502,45 @@ function makeAgentPanel(id, title, bodyHTML) {
       return panel;
     }
 
+    const ICON_HISTORY_TRASH = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
     function showHistoryPanel() {
       // 見た目はアプリ管理に合わせる（戻る矢印の画面と、1枚のカードに並べた行）。
       const panel = makeAboutPanel('agent-history-panel', tr('Saved Chats', '保存されたチャット'), aboutBody('<div id="agent-history-list"></div>'));
       if (!panel) return;
+      let delConfirmTimer = 0;
+      const resetDeleteConfirm = () => {
+        clearTimeout(delConfirmTimer);
+        panel.querySelectorAll('.btn-delete-session[data-confirm="1"]').forEach(btn => {
+          delete btn.dataset.confirm;
+          btn.classList.remove('is-confirming');
+          btn.innerHTML = ICON_HISTORY_TRASH;
+          const label = tr('Delete chat', 'チャットを削除');
+          btn.title = label; btn.setAttribute('aria-label', label);
+        });
+      };
+      const prevClose = panel.onAgentClose;
+      panel.onAgentClose = hadFocus => { clearTimeout(delConfirmTimer); if (prevClose) prevClose(hadFocus); };
+      panel.addEventListener('pointerdown', e => { if (!e.target.closest('.btn-delete-session[data-confirm="1"]')) resetDeleteConfirm(); });
+      panel.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        const armed = panel.querySelector('.btn-delete-session[data-confirm="1"]');
+        if (armed) { e.preventDefault(); e.stopPropagation(); resetDeleteConfirm(); armed.focus({ preventScroll: true }); }
+      }, true);
       // One listener for the panel's lifetime: the list re-renders underneath it.
       panel.querySelector('#agent-history-list').addEventListener('click', (e) => {
         const del = e.target.closest('.btn-delete-session');
         if (del) {
+          if (del.dataset.confirm !== '1') {
+            resetDeleteConfirm();
+            del.dataset.confirm = '1';
+            del.classList.add('is-confirming');
+            del.textContent = tr('Delete?', '削除？');
+            const confirmLabel = tr('Press again to delete chat', 'もう一度押してチャットを削除');
+            del.title = confirmLabel; del.setAttribute('aria-label', confirmLabel);
+            delConfirmTimer = setTimeout(() => { if (panel.isConnected) resetDeleteConfirm(); }, 4000);
+            return;
+          }
+          clearTimeout(delConfirmTimer);
           deleteSavedSession(del.dataset.id);
           // 押したボタンは描き直しで消えるので、キーボードの位置をパネルの中に残す
           if (panel.isConnected && !panel.contains(document.activeElement)) (panel.querySelector('.btn-load-session') || panel.querySelector('.agent-page-back')).focus({ preventScroll: true });

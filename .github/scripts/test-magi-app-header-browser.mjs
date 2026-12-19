@@ -86,8 +86,16 @@ try {
       await page.locator('#btn-more-agent').click();
       assert.equal(await page.locator('#agent-usage-pop').isVisible(), false);
       assert.equal(await page.locator('#agent-more-dropdown').isVisible(), true);
+      assert.equal(await page.locator('#btn-more-agent').getAttribute('aria-expanded'), 'true');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#agent-more-dropdown').isVisible(), false);
+      assert.equal(await page.locator('#btn-more-agent').getAttribute('aria-expanded'), 'false');
+      await page.locator('#btn-more-agent').click();
       await page.locator('#btn-usage').click();
       assert.equal(await page.locator('#agent-more-dropdown').isVisible(), false);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#agent-usage-pop').isVisible(), false);
+      await page.locator('#btn-usage').click();
       await page.locator('#agent-log').click({ position: { x: 20, y: 300 } });
       assert.equal(await page.locator('#agent-usage-pop').isVisible(), false);
     }
@@ -122,11 +130,36 @@ try {
     assert.equal(await page.locator('#btn-history-agent').getAttribute('aria-expanded'), 'false');
     await page.locator('#btn-history-agent').click(); await page.locator('#agent-history-panel .agent-panel-close').click();
     assert.equal(await page.locator('#btn-history-agent').getAttribute('aria-expanded'), 'false');
-    // 保存した会話はキーボードでも開ける
+    // 左スワイプで閉じる（わずかな移動では戻って開いたまま、十分な左スワイプで閉じる）
+    const cdp = await context.newCDPSession(page);
+    await page.locator('#btn-history-agent').click();
+    await page.waitForTimeout(350);
+    const drawerBox = await page.locator('.agent-drawer-sheet').boundingBox();
+    const swipeY = drawerBox.y + drawerBox.height * 0.5;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: drawerBox.x + 160, y: swipeY }] });
+    await page.waitForTimeout(120);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: drawerBox.x + 142, y: swipeY }] });
+    await page.waitForTimeout(140);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(260);
+    assert.equal(await page.locator('#agent-history-panel').count(), 1, 'small left drag snaps back');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: drawerBox.x + 220, y: swipeY }] });
+    for (const x of [190, 150, 110, 70]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: drawerBox.x + x, y: swipeY }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => !document.getElementById('agent-history-panel'));
+    assert.equal(await page.locator('#btn-history-agent').getAttribute('aria-expanded'), 'false');
+    await cdp.detach();
+    // 保存した会話はキーボードでも開け、サイドバーを開き直すと選択中の印が付く
     await page.locator('#btn-history-agent').click();
     await page.locator('.session-load').first().focus(); await page.keyboard.press('Enter');
     assert.equal(await page.locator('#bar-title').textContent(), '旅行の持ち物リスト');
     assert.equal(await page.locator('#agent-history-panel').count(), 0);
+    await page.locator('#btn-history-agent').click();
+    assert.equal(await page.locator('.session-item.is-active .session-load[aria-current="true"]').count(), 1);
+    await page.keyboard.press('Escape');
     // 新しい会話
     await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click();
     assert.equal(await page.locator('#bar-title').textContent(), 'MAGI');
@@ -158,6 +191,24 @@ try {
       assert.ok(await rate.count());
       await rate.focus(); await page.keyboard.press('Enter'); assert.equal(await page.locator('.rate-pop').count(), 1);
       await page.locator('#btn-usage').click(); assert.equal(await page.locator('.rate-pop').count(), 0);
+      // 削除ボタンは 2 段階確認（1回目で確認状態、Escape・外タップで解除、2回目で削除）
+      await page.locator('#btn-history-agent').click();
+      const beforeDel = await page.locator('.session-item').count();
+      const targetDel = page.locator('.session-del').last();
+      await targetDel.click();
+      assert.equal(await page.locator('.session-item').count(), beforeDel, 'first tap does not delete');
+      assert.equal(await targetDel.getAttribute('data-confirm'), '1');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#agent-history-panel').count(), 1, 'Escape cancels delete confirm without closing drawer');
+      assert.equal(await targetDel.getAttribute('data-confirm'), null);
+      await targetDel.click();
+      assert.equal(await targetDel.getAttribute('data-confirm'), '1');
+      await page.locator('.drawer-label').click();
+      assert.equal(await targetDel.getAttribute('data-confirm'), null, 'outside tap cancels delete confirm');
+      await targetDel.click();
+      await targetDel.click();
+      assert.equal(await page.locator('.session-item').count(), beforeDel - 1, 'second tap deletes chat');
+      await page.keyboard.press('Escape');
     }
     assert.deepEqual(errors, []); assert.deepEqual(posts, []);
     report.push({ scenario: scenario.name, usageCalls: usageCalls.length, errors, posts: posts.length });
