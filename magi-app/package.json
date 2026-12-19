@@ -1,6 +1,6 @@
 {
   "name": "magi-app",
-  "version": "7.5.0",
+  "version": "7.5.1",
   "private": true,
   "description": "MAGI mobile — Multiple Agents Generating Intelligence client (PWA + Capacitor)",
   "scripts": {

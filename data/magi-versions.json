@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.5.1",
+      "date": "2026-12-19",
+      "changes": {
+        "ja": [
+          "採決で票を変えた人格の理由を、回ごとに開いて確認できるようになりました。",
+          "モードの説明や最初の質問例を見直し、個別質問の回答上限とプライバシー案内を整えました。",
+          "再生成・会話分岐・名前変更・採決比較・画像付き質問の判定に関する不具合を修正しました。"
+        ],
+        "en": [
+          "Open round-by-round reasons when a persona changes its vote during MAGI voting.",
+          "Clarified mode labels and starter prompts, raised direct-persona reply limits and added its privacy details.",
+          "Fixed issues in regenerated answers, chat branching, renaming, vote comparisons and image-attached classification."
+        ]
+      }
+    },
+    {
       "version": "7.5",
       "date": "2026-12-19",
       "changes": {
