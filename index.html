@@ -2029,6 +2029,9 @@
     .prompt-menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer }
     .prompt-menu button:hover, .prompt-menu button:focus-visible, .prompt-menu button:active { background: var(--surface-hover); outline: none }
     .prompt-menu button svg { flex-shrink: 0 }
+    .prompt-menu button.is-danger { color: #dc2626 }
+    [data-theme="dark"] .prompt-menu button.is-danger { color: #f87171 }
+    .prompt-menu button.is-armed { background: rgba(220, 38, 38, 0.12); font-weight: 600 }
     @media (pointer: coarse) { .prompt-menu { font-size: 16px; border-radius: 18px } .prompt-menu button { min-height: 48px } .prompt-menu-time { font-size: 14px } }
     .prompt-sheet { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0,0,0,0.45) }
     .prompt-sheet-body { display: flex; flex-direction: column; max-height: 70%; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface-color); color: var(--text-color); border-top: 1px solid var(--border-color); border-radius: 16px 16px 0 0 }
@@ -2661,6 +2664,13 @@
     .persona-card .ask-persona { margin-top: 10px; }
     .ask-persona { font-size: 12px; line-height: 1.5; }
     #agent-mode-menu[hidden] { display: none }
+    /* 先頭の @ で出す人格の候補（mountAgentMention）。入力欄にフォーカスがある間だけ出るので、広げた入力欄のすぐ上に置く */
+    #agent-mention { position: absolute; left: 0; bottom: calc(100% + 0.35rem); z-index: 61; width: min(16rem, calc(100vw - 2rem)); padding: 0.25rem; background: var(--glass-surface); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-md), var(--glass-highlight); }
+    #agent-mention[hidden] { display: none }
+    #agent-mention [role="option"] { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: 6px; color: var(--text-color); cursor: pointer; }
+    #agent-mention [aria-selected="true"] { background: var(--primary-bg); }
+    .agent-mention-name { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; color: var(--primary-color); }
+    .agent-mention-role { font-size: 0.7rem; color: var(--secondary-color); }
     #agent-mode-menu button {
       display: flex;
       flex-direction: column;
@@ -3765,10 +3775,10 @@
     .agent-history-row .btn-load-session { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0; border: 0; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
     .agent-history-title { overflow: hidden; font-size: 14px; font-weight: 550; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
     .agent-history-row .btn-load-session:hover .agent-history-title { color: var(--primary-color); }
-    .agent-history-row .btn-delete-session { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; transition: background-color var(--duration-fast), color var(--duration-fast); }
-    .agent-history-row .btn-delete-session:hover { color: #e5484d; background: var(--surface-hover); }
-    .agent-history-row .btn-delete-session.is-confirming { flex: 0 0 auto; width: auto; padding: 0 12px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
-    [data-theme="dark"] .agent-history-row .btn-delete-session.is-confirming { background: #f87171; color: #0c0c0e; }
+    /* 行の操作は右クリック・長押しのメニュー（agentChatTools）。長押しで文字の選択・端末のメニューを出さない */
+    .agent-history-row .btn-load-session { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .agent-history-row.is-unread .agent-history-title { font-weight: 700; }
+    .chat-unread-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--primary-color); vertical-align: 1px; }
     .agent-history-row button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 8px; }
   /* 一時会話とパーソナライズ。既存のパネル・テーマを使う。 */
 #btn-temporary-agent { background: transparent; border: 0; padding: 0; }
@@ -3776,8 +3786,11 @@
 #btn-temporary-agent:focus-visible { outline: 2px solid currentColor; }
 #btn-temporary-agent:disabled { opacity: .4; cursor: default; }
 .agent-temporary [data-act="rate"], .agent-temporary [data-act="share"] { display: none !important; }
-.temporary-plus { display: none; stroke-dasharray: none; }
-#btn-temporary-agent[aria-pressed="true"] .temporary-plus { display: block; }
+/* 一時チャットの印: 使徒の仮面を丸くした形。オフは点線、オンは実線で面を薄く塗る（Claude のお化けの印と同じ考え方） */
+.temporary-mask { fill: currentColor; fill-opacity: 0; }
+.temporary-eye { fill: currentColor; stroke: none; }
+#btn-temporary-agent[aria-pressed="true"] svg { stroke-dasharray: none; }
+#btn-temporary-agent[aria-pressed="true"] .temporary-mask { fill-opacity: .22; }
 .agent-temporary-splash h2 { margin: 0 0 8px; font: inherit; font-size: 22px; font-weight: 600; }
 .agent-temporary-splash p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--secondary-color); }
 .agent-temporary-splash button { display: block; margin: 12px auto 0; min-height: 44px; padding: 6px 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -4356,7 +4369,7 @@
               title="New Conversation" data-ja-title="新しい会話" aria-label="New Conversation" data-ja-aria="新しい会話"><svg aria-hidden="true" width="14" height="14" stroke-width="1.8"><use href="#ic-new-chat" /></svg></button>
             <button id="btn-history-agent" class="dock-icon-btn"
               title="View conversation history" data-ja-title="会話履歴を表示" aria-label="View conversation history" data-ja-aria="会話履歴を表示"><svg aria-hidden="true" width="14" height="14" stroke-width="1.8"><use href="#ic-clock" /></svg></button>
-            <button id="btn-temporary-agent" class="dock-icon-btn" type="button" aria-label="Temporary chat" aria-pressed="false"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 4"><path d="M21 11a8 8 0 0 1-8 8H7l-4 3V11a9 9 0 0 1 18 0Z"/><path class="temporary-plus" d="M9 11h6m-3-3v6"/></svg></button>
+            <button id="btn-temporary-agent" class="dock-icon-btn" type="button" aria-label="Temporary chat" aria-pressed="false"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.4"><path class="temporary-mask" d="M12 2.6C7 2.6 3.6 5.9 3.6 10c0 3 1.7 5 3.9 6.3 1.5.9 2.4 2.2 2.9 3.6.4 1.1.9 1.6 1.6 1.6s1.2-.5 1.6-1.6c.5-1.4 1.4-2.7 2.9-3.6 2.2-1.3 3.9-3.3 3.9-6.3 0-4.1-3.4-7.4-8.4-7.4Z"/><circle class="temporary-eye" cx="8.8" cy="10.2" r="2.2"/><circle class="temporary-eye" cx="15.2" cy="10.2" r="2.2"/></svg></button>
             <!-- Kebab Menu (More Options) -->
             <div class="relative flex items-center justify-center">
               <button id="btn-more-agent" type="button" class="dock-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-more-dropdown"
@@ -8069,7 +8082,10 @@ function cleanAgentAlternativesItem(item) {
       // the Explorer/Extensions/search now that all views exist.
       if (currentLang === 'ja') applyLang();
       DOM.inputLine.classList.remove('hidden'); DOM.inputLine.classList.add('flex', 'fade-in');
-      DOM.input.focus({ preventScroll: true });
+      // Don't take focus from a field the visitor started typing in during the ~1s boot (the MAGI
+      // input, the search box…): moving it collapses the MAGI composer and drops their keystrokes.
+      const typingIn = document.activeElement;
+      if (!(typingIn && typingIn !== DOM.input && typingIn.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) DOM.input.focus({ preventScroll: true });
       updateCaret();
       booted = true;
 
@@ -9043,6 +9059,7 @@ function agentImportSession(row, fallbackTime) {
   if (history.length !== row.history.length) throw agentImportError('invalid');
   var session = { id: row.id, timestamp: time, title: row.title || '', history: history };
   if (row.pinned === true) session.pinned = true;
+  if (row.unread === true) session.unread = true;
   if (row.custom_title === true) session.custom_title = true;
   if (row.reply_language != null && typeof cleanReplyLanguage === 'function') { var language = cleanReplyLanguage(row.reply_language); if (language) session.reply_language = language; }
   if (row.shared != null && typeof cleanAgentShared === 'function') { var shared = cleanAgentShared(row.shared); if (shared) session.shared = shared; }
@@ -9595,6 +9612,8 @@ async function toggleAgentTemporary() {
           if (typeof agentSavedBase !== 'undefined') agentSavedBase = null;
         }
       } finally { agentPrivacyState.renderOnly = false; }
+      // 新しいチャット（履歴なし）から入った・戻り先が消えていた場合は履歴を描いても空のままなので、スプラッシュを描き直す
+      if (!agentLog.children.length && !agentDead) renderAgentSplash();
     } else {
       if (typeof nativeInput !== 'undefined' && nativeInput) await nativeInput.stopVoice();
       var warning = false;
@@ -10018,6 +10037,8 @@ function magiAcronymController(el) {
       agentLog.style.setProperty('--agent-compose-height', document.getElementById('agent-compose-area').offsetHeight + 'px');
     }
     agentInput.addEventListener('input', fitAgentInput);
+    // 先頭の @ で人格の候補を出す（MAGI_CHAT_TOOLS の mountAgentMention。両画面で同じ区画なので、起動は各画面の初期化で呼ぶ）
+    mountAgentMention();
     // 入力欄の形。タップする前は1段（返答のモードは隠す）、入力欄に焦点が来たら2段にして、入力欄を横いっぱいに使う。
     // 入力欄から焦点が離れたら1段に戻す。メニューを開いている間と、キーボードで枠の中のボタンに移ったとき（:focus-visible）は2段のまま。
     // 押している間は形を変えない（指の下のボタンが動いて、押した物と違う物が押されるのを防ぐ）。押し終わったら次の処理で合わせ、
@@ -10943,7 +10964,9 @@ function agentMenuItems(el, compact) {
   }
   if (!agentBusy && el.classList.contains('agent-reply')) {
     var answer = agentItemFor(el);
-    if (answer && answer.mode !== 'fact' && !agentSpeaker(answer) && agentRetryFor(el)) {
+    // @人格名 の質問は個別対話として送り直すのでモードを選べない（実行側の agentRetryModes と同じ条件。旧版が通常回答を返した履歴にも出さない）
+    var modeRetry = answer && answer.mode !== 'fact' && !agentSpeaker(answer) && agentRetryFor(el);
+    if (modeRetry && !agentMention(modeRetry.text)) {
       items.push({ act: 'retry-mode', icon: ICON_MENU_RETRY, label: label('Regenerate in…', 'モードを選んで再生成…') });
     }
   }
@@ -11008,16 +11031,17 @@ function agentRetryModes(el) {
     } };
   });
 }
-function openPromptMenu(el, anchor, how, point, retryModes) {
+// custom（{ label, items }）を渡すと、吹き出し以外（保存した会話の行）の項目で開く。how の 'context' は右クリックの位置に出す
+function openPromptMenu(el, anchor, how, point, retryModes, custom) {
   var compact = how === 'toolbar' || how === 'key-toolbar';
   var user = el.classList.contains('agent-user'), at = user && !compact ? Number(el.dataset.at) : 0;
-  var items = retryModes ? agentRetryModes(el) : agentMenuItems(el, compact);
+  var items = custom ? custom.items : retryModes ? agentRetryModes(el) : agentMenuItems(el, compact);
   if (!items.length && !at) return;
   closePromptMenu();
   var ja = agentMenuJa();
   var menu = document.createElement('div'); menu.className = 'prompt-menu'; menu.setAttribute('role', 'menu');
   if (compact) menu.classList.add('message-actions-menu');
-  menu.setAttribute('aria-label', retryModes ? tr('Regenerate in', '再生成するモード') : ja ? 'メッセージの操作' : 'Message actions');
+  menu.setAttribute('aria-label', custom ? custom.label : retryModes ? tr('Regenerate in', '再生成するモード') : ja ? 'メッセージの操作' : 'Message actions');
   if (at) { var head = document.createElement('div'); head.className = 'prompt-menu-time'; head.textContent = agentReplyTimeText(at, ja, Date.now()); head.title = new Date(at).toLocaleString(ja ? 'ja-JP' : 'en-US', { dateStyle: 'full', timeStyle: 'short' }); menu.appendChild(head); }
   items.forEach(function (it) {
     if (it.rate) {
@@ -11035,16 +11059,20 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.menu = it.act;
     b.innerHTML = it.icon; var s = document.createElement('span'); s.textContent = it.label; b.appendChild(s);
     if (it.act === 'retry-mode') b.setAttribute('aria-haspopup', 'menu');
+    if (it.danger) b.classList.add('is-danger');
     b.addEventListener('click', function (e) {
       e.stopPropagation();
       if (it.act === 'retry-mode') { openPromptMenu(el, anchor, how, point, true); return; }
+      // 取り消せない項目（confirm がある）は、1回目で確認の文に替え、同じ項目をもう一度押したときだけ実行する
+      if (it.confirm && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.classList.add('is-armed'); s.textContent = it.confirm; announceAgent(it.confirm); return; }
       closePromptMenu(); it.run();
     });
     menu.appendChild(b);
   });
   menu.addEventListener('keydown', function (e) {
     var list = Array.from(menu.querySelectorAll('button')), i = list.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); var back = anchor; closePromptMenu(); if (back && back.focus) back.focus({ preventScroll: true }); }
+    // Esc と Tab はメニューを閉じて開いた元へフォーカスを返す。メニューは body の末尾にあり、Tab で進めると引き出しなどのフォーカスの囲いの外へ出てしまう
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); var back = anchor; closePromptMenu(); if (back && back.focus) back.focus({ preventScroll: true }); }
     // 文字の無い質問は時刻だけで項目が無い（いまは中に入れないが、項目が無ければ矢印で動かさない）
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus(); }
   });
@@ -11065,10 +11093,10 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
     if (inputLine) safeBottom = Math.max(0, (parseFloat(getComputedStyle(inputLine).paddingBottom) || 0) - 8);
   }
   var minTop = 8 + safeTop, maxBottom = vh - 8 - safeBottom;
-  var byPoint = how === 'press' && point && r.height > vh * 0.3;
-  var below = byPoint ? point.y + 16 : r.bottom + 8, above = byPoint ? point.y - 16 - h : r.top - 8 - h;
+  var byPoint = how === 'press' && point && r.height > vh * 0.3, atPoint = how === 'context' && point;
+  var below = atPoint ? point.y + 2 : byPoint ? point.y + 16 : r.bottom + 8, above = atPoint ? point.y - 2 - h : byPoint ? point.y - 16 - h : r.top - 8 - h;
   var top = below + h > maxBottom ? Math.max(minTop, Math.min(above, maxBottom - h)) : Math.max(minTop, below);
-  var left = byPoint ? point.x - w / 2 : how === 'press' || compact ? r.right - w : r.left;
+  var left = atPoint ? point.x + 2 : byPoint ? point.x - w / 2 : how === 'press' || compact ? r.right - w : r.left;
   menu.style.top = top + 'px'; menu.style.left = Math.min(Math.max(8, left), vw - w - 8) + 'px';
   if (retryModes || how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
 }
@@ -11144,15 +11172,17 @@ function openPromptMenu(el, anchor, how, point, retryModes) {
   // 離した（pointerup）ときも、スクロールに移って取り消された（pointercancel）ときも、捨てる印を戻す。戻さないと次のタップが効かない
   ['pointerup', 'pointercancel'].forEach(function (t) { agentLog.addEventListener(t, function () { setTimeout(function () { promptSuppressClick = false; }, 400); }); });
   agentLog.addEventListener('contextmenu', function (e) { if (pressTarget(e.target) && !(fine && fine.matches)) e.preventDefault(); });
-  agentLog.addEventListener('scroll', function () { cancelPress(); closePromptMenu(); }, { passive: true });
+  // ログが動いたら、ログの中の吹き出しに付いたメニューだけを閉じる（保存した会話の行のメニューは、ログのスクロールと関係がない）
+  agentLog.addEventListener('scroll', function () { cancelPress(); if (promptMenu && !(promptMenu.agentAnchor && !agentLog.contains(promptMenu.agentAnchor))) closePromptMenu(); }, { passive: true });
   // 領域外タップでメニューを閉じる。トグルボタン（⋯ 等）起点だけボタン自身の再押下を click に任せ、長押し（press）は本文上を含め領域外すべてで閉じる
   document.addEventListener('pointerdown', function (e) {
     clearTimeout(promptDismissTimer);
     promptDismissClick = false;
     promptSkipPress = false;
     if (!promptMenu || promptMenu.contains(e.target)) return;
-    if (promptMenu.agentHow !== 'press' && promptMenu.agentAnchor && promptMenu.agentAnchor.contains(e.target)) return;
-    var fromPress = promptMenu.agentHow === 'press';
+    // 長押し・右クリックで開いたメニューは、元の行・吹き出しの上を押しても閉じ、その click（会話を開くなど）を捨てる
+    var fromPress = promptMenu.agentHow === 'press' || promptMenu.agentHow === 'context';
+    if (!fromPress && promptMenu.agentAnchor && promptMenu.agentAnchor.contains(e.target)) return;
     cancelPress();
     closePromptMenu();
     if (fromPress) {
@@ -12963,10 +12993,10 @@ function agentStartersHTML() {
       prompt: tr('We’re looking for a new use for a former school. Would you start with a library, a play space for children, or a shared workshop?', '廃校の活用を考えています。図書室、子どもの遊び場、地域の工房なら、どれから始めるのがよさそう？') },
     { mode: 'vote', label: tr('Put a proposal to a vote', '3人格に賛否を聞く'),
       prompt: tr('AI transcription would make meeting notes easier, but some people might feel less comfortable speaking if they’re being recorded. Should we use it for every meeting?', 'AIで会議を文字起こしすれば議事録は作りやすくなりますが、録音されると話しづらい人もいそうです。毎回使った方がいい？') },
-    { label: tr('Ask the persona who focuses on people', '人の気持ちを重視する人格に聞く'),
-      prompt: tr('@BALTHASAR-2 A close friend asked for a favor I can only do by overextending myself. How can I say no while showing that I care about them?', '@BALTHASAR-2 親しい友人から、無理をしないと引き受けられない頼みごとをされた。相手を大切に思っていることも伝えながら、どう断る？') },
     { label: tr('Search tk.st', 'サイト内を探す'),
       prompt: tr('Find a tool on tk.st that can merge PDFs and give me the link.', 'tk.stでPDFを結合できるツールを探して、リンクを教えて。') },
+    { label: tr('Ask the persona who focuses on people', '人の気持ちを重視する人格に聞く'),
+      prompt: tr('@BALTHASAR-2 A close friend asked for a favor I can only do by overextending myself. How can I say no while showing that I care about them?', '@BALTHASAR-2 親しい友人から、無理をしないと引き受けられない頼みごとをされた。相手を大切に思っていることも伝えながら、どう断る？') },
     { mode: 'fast', label: tr('Prepare for a debate in Fast mode', '高速で討議の準備をする'),
       prompt: tr('I am considering replacing a weekly meeting with written updates. Ask me three questions that would help the personas debate it.', '毎週の定例会議を文章での報告に替えるか迷っている。3人格が討議する前に、私に確認したいことを3つ聞いて。') },
     { mode: 'debate', label: tr('Attach a document to debate it', '資料を添付して討議する'),
@@ -13065,7 +13095,7 @@ function filterAgentChats(list, sessions) {
 }
 // 端末の暦日で区切る。夏時間の切り替えでも「昨日」がずれないよう日付だけを比較する。
 function agentChatGroup(session, today) {
-  if (session.pinned === true) return tr('Pinned', '固定済み');
+  if (session.pinned === true) return tr('Pinned', 'ピン留め');
   function day(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
   var age = (day(today) - day(new Date(session.timestamp))) / 86400000;
   if (age === 0) return tr('Today', '今日');
@@ -13073,8 +13103,155 @@ function agentChatGroup(session, today) {
   if (age >= 2 && age <= 7) return tr('2–7 days ago', '2〜7日前');
   return age < 0 ? tr('Future dates', '未来の日付') : tr('Older', 'それ以前');
 }
+// 保存した会話の行の操作。行に ⋯ やゴミ箱は置かず、スマホは長押し、PC は右クリック（キーボードはコンテキストメニューキー・Shift+F10）で
+// 吹き出しと同じメニュー（openPromptMenu）を開き、ピン留め・名前を変更・未読にする・削除を選ぶ。削除は同じ項目をもう一度押して確かめる
+var ICON_CHAT_PIN = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg>';
+var ICON_CHAT_RENAME = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12 4 4-12 12H4zM14 6l4 4"/></svg>';
+var ICON_CHAT_UNREAD = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-4-6.9"/><circle cx="19" cy="5" r="2.5" fill="currentColor" stroke="none"/></svg>';
+var ICON_CHAT_DELETE = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+// 保存した会話の1行を書き換える。更新時刻は +1ms だけ進め、一覧の並び・表示日時を動かさずに競合検知とインポート優先を保つ。
+// quiet なら失敗を知らせず、一覧も描き直さない（開いたときに未読を外すだけの書き込み）
+function agentChatUpdate(session, change, quiet) {
+  var rows;
+  try { rows = agentStoredSessions().filter(function (row) { return row && row.mode !== 'temporary'; }); }
+  catch (_) { if (!quiet) agentToast(tr('Could not save this change.', '変更を保存できませんでした。')); return false; }
+  var n = rows.findIndex(function (s) { return session.id === s.id; });
+  if (n < 0 || rows[n].timestamp !== session.timestamp || agentBusy && session.id === currentSessionId) {
+    if (!quiet) agentToast(tr('Chat changed or still replying. Try again.', '会話の更新後にもう一度お試しください。'));
+    return false;
+  }
+  var record = Object.assign({}, rows[n], change, { timestamp: (Number(session.timestamp) || 0) + 1 });
+  Object.keys(change).forEach(function (key) { if (change[key] === false && key !== 'custom_title') delete record[key]; });
+  rows[n] = record;
+  // 一時チャットからでも、明示的に変更した通常履歴の行だけを書き戻す。
+  try {
+    agentNormalStorage(function () {
+      if (typeof writeSavedSessions === 'function') writeSavedSessions(rows);
+      else safeStore('magi_saved_sessions', rows);
+      if (change.title && safeGet('magi_current_session_id') === record.id) safeStore('magi_current_title', record.title);
+    });
+  } catch (_) { if (!quiet) agentToast(tr('Could not save this change.', '変更を保存できませんでした。')); return false; }
+  if (!agentTemporary() && currentSessionId === record.id) {
+    if (change.title) setAgentTitle(record.title, record.custom_title === true);
+  }
+  if (typeof agentSavedBase !== 'undefined' && agentSavedBase && agentSavedBase.id === record.id && agentSavedBase.stamp === session.timestamp) {
+    agentSavedBase.stamp = record.timestamp;
+  }
+  if (!quiet) renderSavedSessionsList();
+  return true;
+}
+// 開いた会話の未読の印を外す（loadSavedSession が開く前に呼ぶ）
+function agentChatMarkRead(id) {
+  var row;
+  try { row = agentStoredSessions().find(function (s) { return s && s.id === id; }); } catch (_) { return; }
+  if (row && row.unread === true) agentChatUpdate(row, { unread: false }, true);
+}
+function agentChatRowFor(list, id) {
+  return Array.from(list.querySelectorAll('.session-item, .agent-history-row')).find(function (el) { return el.dataset.id === id; }) || null;
+}
+// 名前の変更は行の下に入力欄を開く。Enter・保存で確定、Esc・キャンセルで閉じる
+function agentChatRename(list, row, session) {
+  list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
+  var editor = document.createElement('div'); editor.className = 'chat-editor';
+  var name = document.createElement('input'); name.value = session.title; name.maxLength = 100;
+  name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
+  editor.appendChild(name);
+  function back() {
+    var target = agentChatRowFor(list, session.id), load = target && target.querySelector('.session-load, .btn-load-session');
+    (load || document.getElementById('magi-chat-search')).focus({ preventScroll: true });
+  }
+  function save() {
+    if (!name.value.trim()) { name.focus(); return; }
+    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) back();
+  }
+  function button(label, click) {
+    var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = label;
+    btn.addEventListener('click', click); editor.appendChild(btn);
+  }
+  button(tr('Save', '保存'), save);
+  button(tr('Cancel', 'キャンセル'), function () { editor.remove(); back(); });
+  editor.addEventListener('keydown', function (e) {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && e.target === name) { e.preventDefault(); save(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); editor.remove(); back(); }
+  });
+  row.after(editor);
+  if (editor.scrollIntoView) editor.scrollIntoView({ block: 'nearest' });
+  name.focus(); name.select();
+}
+function agentChatMenuItems(list, row, session) {
+  return [
+    { act: 'chat-pin', icon: ICON_CHAT_PIN, label: session.pinned ? tr('Unpin', 'ピン留めを外す') : tr('Pin', 'ピン留め'), run: function () { agentChatUpdate(session, { pinned: !session.pinned }); } },
+    { act: 'chat-rename', icon: ICON_CHAT_RENAME, label: tr('Rename', '名前を変更'), run: function () { agentChatRename(list, row, session); } },
+    { act: 'chat-unread', icon: ICON_CHAT_UNREAD, label: session.unread ? tr('Mark as read', '既読にする') : tr('Mark as unread', '未読にする'), run: function () { agentChatUpdate(session, { unread: !session.unread }); } },
+    { act: 'chat-delete', icon: ICON_CHAT_DELETE, label: tr('Delete', '削除'), confirm: tr('Press again to delete', 'もう一度押して削除'), danger: true, run: function () {
+      deleteSavedSession(session.id);
+      var panel = list.closest('#agent-history-panel');
+      if (panel && panel.isConnected && !panel.contains(document.activeElement)) {
+        var first = panel.querySelector('.session-load, .btn-load-session, #magi-chat-search'); if (first) first.focus({ preventScroll: true });
+      }
+    } }
+  ];
+}
+// 一覧の入れ物ごとに1回だけ付ける（行は描き直しのたびに替わる）
+function agentBindChatMenu(list) {
+  if (list.agentChatMenu) return;
+  list.agentChatMenu = true;
+  var press = null, suppress = false, pointed = 0, keyed = 0;
+  function rowOf(target) { return target && target.closest && !target.closest('input, textarea, .chat-editor') ? target.closest('.session-item, .agent-history-row') : null; }
+  function open(row, how, point) {
+    if (!row.agentSession) return;
+    list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
+    // 開いた元は行の「会話を開く」ボタン。Esc・Tab で閉じたとき、フォーカスがそこへ戻る（引き出しの中に留まる）
+    var load = row.querySelector('.session-load, .btn-load-session') || row;
+    openPromptMenu(row, load, how, point, false, { label: tr('Chat actions', 'チャットの操作'), items: agentChatMenuItems(list, row, row.agentSession) });
+  }
+  // 右クリック・長押しの直前には pointerdown が来る。来ていない contextmenu はキーボード（メニューキー・Shift+F10）とみなす
+  // （Chrome はキーボードのときも要素の位置を clientX/Y に入れるので、座標では見分けられない）
+  // メニューキー・Shift+F10 は keydown で直接見る。直前に一覧の行以外を右クリック・タップしていても、キーボードとして開く
+  list.addEventListener('pointerdown', function (e) { keyed = 0; if (e.button === 2 || e.pointerType !== 'mouse') pointed = Date.now(); }, true);
+  list.addEventListener('keydown', function (e) { if (e.key === 'ContextMenu' || e.key === 'F10' && e.shiftKey) keyed = Date.now(); }, true);
+  // 長押し：指が 0.45 秒動かなければ開く。動いたら（スクロール）やめる。離したときの click（会話を開く）は捨てる
+  list.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse') return;
+    if (press) { clearTimeout(press.timer); press = null; return; }
+    var row = rowOf(e.target);
+    if (!row) return;
+    var point = { x: e.clientX, y: e.clientY };
+    press = { x: e.clientX, y: e.clientY, timer: setTimeout(function () { press = null; suppress = true; open(row, 'press', point); }, 450) };
+  });
+  function cancel(e) {
+    if (!press) return;
+    if (e && e.type === 'pointermove' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) return;
+    clearTimeout(press.timer); press = null;
+  }
+  ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { list.addEventListener(t, cancel); });
+  ['pointerup', 'pointercancel'].forEach(function (t) { list.addEventListener(t, function () { setTimeout(function () { suppress = false; }, 400); }); });
+  list.addEventListener('click', function (e) { if (suppress) { suppress = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  // メニューを開いたまま Esc を押したら、引き出し（Esc で閉じる）より先にメニューだけを閉じる。長押しではフォーカスが一覧に無いので、文書全体で1回だけ受ける
+  if (!agentBindChatMenu.escape) {
+    agentBindChatMenu.escape = true;
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !promptMenu || !promptMenu.agentAnchor || !promptMenu.agentAnchor.closest || !promptMenu.agentAnchor.closest('#agent-history-list')) return;
+      // フォーカスがメニューの中なら、メニュー自身が閉じてフォーカスを開いた元へ返す
+      if (promptMenu.contains(document.activeElement)) return;
+      e.preventDefault(); e.stopPropagation(); closePromptMenu();
+    }, true);
+  }
+  // 右クリック・コンテキストメニューキー。端末の長押しでも来るので、長押しで開いた後は既定のメニューだけ止める
+  list.addEventListener('contextmenu', function (e) {
+    var row = rowOf(e.target);
+    if (!row) return;
+    e.preventDefault();
+    if (promptMenu && promptMenu.agentHost === row) return;
+    var key = Date.now() - keyed < 1500 || Date.now() - pointed > 1500 || !e.clientX && !e.clientY;
+    pointed = keyed = 0;
+    open(row, key ? 'key' : 'context', { x: e.clientX, y: e.clientY });
+  });
+}
 function agentChatTools(list, sessions) {
   var today = new Date(), lastGroup;
+  agentBindChatMenu(list);
   list.querySelectorAll('.session-item, .agent-history-row').forEach(function (row, i) {
     var group = agentChatGroup(sessions[i], today);
     if (group !== lastGroup) {
@@ -13082,65 +13259,15 @@ function agentChatTools(list, sessions) {
       heading.className = 'chat-history-group'; heading.textContent = group;
       row.before(heading); lastGroup = group;
     }
-    var session = sessions[i], more = document.createElement('button');
-    more.type = 'button'; more.className = 'chat-options'; more.textContent = '⋯';
-    more.setAttribute('aria-label', tr('Manage chat', 'チャットの管理'));
-    more.setAttribute('aria-expanded', 'false');
-    if (session.pinned === true) row.querySelector('.session-title, .agent-history-title').prepend('📌 ');
-    row.lastElementChild.before(more);
-    more.addEventListener('click', function () {
-      var open = more.getAttribute('aria-expanded') === 'true';
-      list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
-      list.querySelectorAll('.chat-options').forEach(function (el) { el.setAttribute('aria-expanded', 'false'); });
-      if (open) return;
-      var editor = document.createElement('div'); editor.className = 'chat-editor';
-      var name = document.createElement('input'); name.value = session.title; name.maxLength = 100;
-      name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
-      editor.appendChild(name);
-      function update(change) {
-        var rows;
-        try { rows = agentStoredSessions().filter(function (row) { return row && row.mode !== 'temporary'; }); }
-        catch (_) { agentToast(tr('Could not save this change.', '変更を保存できませんでした。')); return; }
-        var n = rows.findIndex(function (s) { return session.id === s.id; });
-        if (n < 0 || rows[n].timestamp !== session.timestamp || agentBusy && session.id === currentSessionId) {
-          agentToast(tr('Chat changed or still replying. Try again.', '会話の更新後にもう一度お試しください。')); return;
-        }
-        // 更新時刻は +1ms だけ進め、一覧の並び・表示日時を動かさずに競合検知とインポート優先を保つ。
-        var record = Object.assign({}, rows[n], change, { timestamp: (Number(session.timestamp) || 0) + 1 });
-        rows[n] = record;
-        // 一時チャットからでも、明示的に変更した通常履歴の行だけを書き戻す。
-        try {
-          agentNormalStorage(function () {
-            if (typeof writeSavedSessions === 'function') writeSavedSessions(rows);
-            else safeStore('magi_saved_sessions', rows);
-            if (change.title && safeGet('magi_current_session_id') === record.id) safeStore('magi_current_title', record.title);
-          });
-        } catch (_) { agentToast(tr('Could not save this change.', '変更を保存できませんでした。')); return; }
-        if (!agentTemporary() && currentSessionId === record.id) {
-          if (change.title) setAgentTitle(record.title, record.custom_title === true);
-        }
-        if (typeof agentSavedBase !== 'undefined' && agentSavedBase && agentSavedBase.id === record.id && agentSavedBase.stamp === session.timestamp) {
-          agentSavedBase.stamp = record.timestamp;
-        }
-        renderSavedSessionsList();
-        var target = Array.from(list.querySelectorAll('.session-item, .agent-history-row')).find(function (el) { return el.dataset.id === session.id; });
-        (target ? target.querySelector('.chat-options') : document.getElementById('magi-chat-search')).focus();
-      }
-      function action(label, click) {
-        var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = label;
-        btn.addEventListener('click', click); editor.appendChild(btn);
-      }
-      function rename() { if (name.value.trim()) update({ title: name.value.trim(), custom_title: true }); else name.focus(); }
-      action(tr('Rename', '名前を変更'), rename);
-      action(session.pinned ? tr('Unpin', '固定解除') : tr('Pin', '固定'), function () { update({ pinned: !session.pinned }); });
-      editor.addEventListener('keydown', function (e) {
-        if (e.isComposing) return;
-        if (e.key === 'Enter' && e.target === name) { e.preventDefault(); rename(); }
-        if (e.key === 'Escape') { e.stopPropagation(); more.click(); more.focus(); }
-      });
-      more.setAttribute('aria-expanded', 'true'); row.after(editor);
-      if (editor.scrollIntoView) editor.scrollIntoView({ block: 'nearest' });
-    });
+    var session = sessions[i], title = row.querySelector('.session-title, .agent-history-title');
+    row.agentSession = session;
+    if (session.pinned === true) title.prepend('📌 ');
+    if (session.unread === true) {
+      row.classList.add('is-unread');
+      var dot = document.createElement('span'); dot.className = 'chat-unread-dot';
+      dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', tr('Unread', '未読'));
+      title.prepend(dot);
+    }
   });
 }
 function trimAgentChats(rows, limit) {
@@ -13432,6 +13559,96 @@ function agentBareMention(text) { return /^@(MELCHIOR-1|BALTHASAR-2|CASPER-3)$/.
 function agentMention(text) {
   var match = /^@(MELCHIOR-1|BALTHASAR-2|CASPER-3)\s+\S/u.exec(text.trim());
   return match ? match[1] : null;
+}
+// 入力欄の先頭で @ を打つと人格の候補を出し、選ぶと「@人格名 」を入れる（agentMention が読むのは先頭の @人格名 だけなので、先頭でだけ出す）。
+// ↑↓ で選び、Enter・Tab で入れ、Esc で閉じる（文字を変えるとまた出す）。タップ・クリックでも入れる。どれも送信はしない
+var AGENT_MENTION_PERSONAS = [
+  { codename: 'MELCHIOR-1', en: 'Enthusiast', ja: '熱狂者' },
+  { codename: 'BALTHASAR-2', en: 'Humanist', ja: '人間主義者' },
+  { codename: 'CASPER-3', en: 'Strategist', ja: '戦略家' }
+];
+// 先頭からカーソルまでが「@ と名前の打ちかけ」のときだけ、名前か役割の頭が合う候補を返す（大文字小文字は区別しない）
+function agentMentionCandidates(value, caret) {
+  var head = /^@([^\s@]*)$/.exec(String(value).slice(0, caret));
+  if (!head) return [];
+  var q = head[1].toLowerCase();
+  return AGENT_MENTION_PERSONAS.filter(function (p) {
+    return p.codename.toLowerCase().indexOf(q) === 0 || p.en.toLowerCase().indexOf(q) === 0 || p.ja.indexOf(head[1]) === 0;
+  });
+}
+// 打ちかけの名前を「@人格名 」に置き換えた入力と、置き換えた後のカーソル位置。カーソルの後ろの語は、同じ人格名の続き
+// （@MEL|CHIOR など）のときだけ置き換える。それ以外（先頭に @ を足した既存の文）は消さずに後ろへ残す
+function agentMentionApply(value, caret, codename) {
+  var text = '@' + codename + ' ', head = String(value).slice(1, caret), rest = String(value).slice(caret);
+  var word = /^\S*/.exec(rest)[0];
+  if (word && codename.toLowerCase().indexOf((head + word).toLowerCase()) === 0) rest = rest.slice(word.length);
+  return { value: text + rest.replace(/^\s+/, ''), caret: text.length };
+}
+function mountAgentMention() {
+  var input = document.getElementById('agent-input'), composer = document.getElementById('agent-composer');
+  if (!input || !composer || document.getElementById('agent-mention')) return;
+  var list = document.createElement('div'), items = [], active = 0, dismissed = null, blurTimer = 0;
+  list.id = 'agent-mention'; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', tr('Personas', '人格')); list.hidden = true;
+  composer.appendChild(list);
+  input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', list.id); input.setAttribute('aria-expanded', 'false');
+  function close() {
+    if (list.hidden && !items.length) return;
+    list.hidden = true; list.replaceChildren(); items = [];
+    input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+  }
+  function paint() {
+    Array.prototype.forEach.call(list.children, function (el, i) { el.setAttribute('aria-selected', String(i === active)); });
+    input.setAttribute('aria-activedescendant', 'agent-mention-' + active);
+  }
+  function refresh() {
+    var caret = input.selectionStart === input.selectionEnd ? input.selectionStart : -1;
+    var key = caret < 0 ? null : input.value.slice(0, caret);
+    if (dismissed !== null && dismissed !== key) dismissed = null;
+    var next = input.disabled || document.activeElement !== input || caret < 0 || dismissed !== null ? [] : agentMentionCandidates(input.value, caret);
+    if (!next.length) { close(); return; }
+    if (next.length !== items.length || next.some(function (p, i) { return items[i] !== p; })) {
+      items = next; active = 0;
+      list.replaceChildren.apply(list, items.map(function (p, i) {
+        var option = document.createElement('div'), name = document.createElement('span'), role = document.createElement('span');
+        option.id = 'agent-mention-' + i; option.setAttribute('role', 'option'); option.dataset.codename = p.codename;
+        name.className = 'agent-mention-name'; name.textContent = '@' + p.codename;
+        role.className = 'agent-mention-role'; role.textContent = tr(p.en, p.ja);
+        option.append(name, role); return option;
+      }));
+    }
+    list.hidden = false; input.setAttribute('aria-expanded', 'true'); paint();
+  }
+  function choose(p) {
+    var next = agentMentionApply(input.value, input.selectionStart, p.codename);
+    close(); input.value = next.value; input.focus({ preventScroll: true }); input.setSelectionRange(next.caret, next.caret);
+    // 入力欄の高さ・モードの表示・送信ボタンは、手で打ったときと同じ input の受け口で合わせる
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // 送信の Enter より先に受けるため、捕捉の段階で聞く
+  input.addEventListener('keydown', function (e) {
+    if (list.hidden || !items.length || e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; paint(); }
+    else if (e.key === 'Enter' && !e.shiftKey || e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); choose(items[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); dismissed = input.value.slice(0, input.selectionStart); close(); }
+  }, true);
+  ['input', 'focus', 'click', 'keyup'].forEach(function (type) { input.addEventListener(type, function (e) {
+    if (type === 'keyup' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return;
+    clearTimeout(blurTimer); refresh();
+  }); });
+  // 候補を押す間に入力欄のフォーカスが外れても、押した候補を入れてから閉じる
+  input.addEventListener('blur', function () { clearTimeout(blurTimer); blurTimer = setTimeout(function () { if (document.activeElement !== input) close(); }, 200); });
+  list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  list.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') e.preventDefault(); });
+  list.addEventListener('pointermove', function (e) {
+    var option = e.target.closest('[role="option"]'), i = option ? Array.prototype.indexOf.call(list.children, option) : -1;
+    if (i >= 0 && i !== active) { active = i; paint(); }
+  });
+  list.addEventListener('click', function (e) {
+    var option = e.target.closest('[role="option"]'), i = option ? Array.prototype.indexOf.call(list.children, option) : -1;
+    if (i >= 0 && items[i]) choose(items[i]);
+  });
+  var send = document.getElementById('agent-send');
+  if (send) send.addEventListener('click', close);
 }
 function agentSpeaker(item) {
   return item.mode === 'fast' && ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].includes(item.speaker) ? item.speaker : null;
@@ -14414,6 +14631,8 @@ async function unregisterReaction(bar, target) {
     function removeAgentPanel(panel) {
       if (!panel.isConnected) return;
       const hadFocus = panel.contains(document.activeElement);
+      // パネルの中の行に付いたメニュー（会話履歴の操作）は、パネルと一緒に閉じる（会話を開いた後に残さない）
+      if (promptMenu && promptMenu.agentAnchor && panel.contains(promptMenu.agentAnchor)) closePromptMenu();
       panel.remove();
       if (panel.onAgentClose) panel.onAgentClose(hadFocus);
     }
@@ -14502,50 +14721,12 @@ function makeAgentPanel(id, title, bodyHTML) {
       return panel;
     }
 
-    const ICON_HISTORY_TRASH = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
     function showHistoryPanel() {
-      // 見た目はアプリ管理に合わせる（戻る矢印の画面と、1枚のカードに並べた行）。
+      // 見た目はアプリ管理に合わせる（戻る矢印の画面と、1枚のカードに並べた行）。行の操作（ピン留め・名前を変更・未読・削除）は右クリック・長押しのメニュー（agentChatTools）
       const panel = makeAboutPanel('agent-history-panel', tr('Saved Chats', '保存されたチャット'), aboutBody('<div id="agent-history-list"></div>'));
       if (!panel) return;
-      let delConfirmTimer = 0;
-      const resetDeleteConfirm = () => {
-        clearTimeout(delConfirmTimer);
-        panel.querySelectorAll('.btn-delete-session[data-confirm="1"]').forEach(btn => {
-          delete btn.dataset.confirm;
-          btn.classList.remove('is-confirming');
-          btn.innerHTML = ICON_HISTORY_TRASH;
-          const label = tr('Delete chat', 'チャットを削除');
-          btn.title = label; btn.setAttribute('aria-label', label);
-        });
-      };
-      const prevClose = panel.onAgentClose;
-      panel.onAgentClose = hadFocus => { clearTimeout(delConfirmTimer); if (prevClose) prevClose(hadFocus); };
-      panel.addEventListener('pointerdown', e => { if (!e.target.closest('.btn-delete-session[data-confirm="1"]')) resetDeleteConfirm(); });
-      panel.addEventListener('keydown', e => {
-        if (e.key !== 'Escape') return;
-        const armed = panel.querySelector('.btn-delete-session[data-confirm="1"]');
-        if (armed) { e.preventDefault(); e.stopPropagation(); resetDeleteConfirm(); armed.focus({ preventScroll: true }); }
-      }, true);
       // One listener for the panel's lifetime: the list re-renders underneath it.
       panel.querySelector('#agent-history-list').addEventListener('click', (e) => {
-        const del = e.target.closest('.btn-delete-session');
-        if (del) {
-          if (del.dataset.confirm !== '1') {
-            resetDeleteConfirm();
-            del.dataset.confirm = '1';
-            del.classList.add('is-confirming');
-            del.textContent = tr('Delete?', '削除？');
-            const confirmLabel = tr('Press again to delete chat', 'もう一度押してチャットを削除');
-            del.title = confirmLabel; del.setAttribute('aria-label', confirmLabel);
-            delConfirmTimer = setTimeout(() => { if (panel.isConnected) resetDeleteConfirm(); }, 4000);
-            return;
-          }
-          clearTimeout(delConfirmTimer);
-          deleteSavedSession(del.dataset.id);
-          // 押したボタンは描き直しで消えるので、キーボードの位置をパネルの中に残す
-          if (panel.isConnected && !panel.contains(document.activeElement)) (panel.querySelector('.btn-load-session') || panel.querySelector('.agent-page-back')).focus({ preventScroll: true });
-          return;
-        }
         const load = e.target.closest('.btn-load-session');
         // 読み込むと一覧が描き直されて押したボタンが消え、フォーカスを戻す先が分からなくなるので、先に閉じる
         if (load) { removeAgentPanel(panel); loadSavedSession(load.dataset.id); }
@@ -14580,9 +14761,6 @@ function makeAgentPanel(id, title, bodyHTML) {
             <span class="agent-history-title">${esc(session.title)}</span>
             <small>${new Date(session.timestamp).toLocaleString()}</small>
           </button>
-          <button type="button" class="btn-delete-session" data-id="${esc(session.id)}" title="${tr('Delete chat', 'チャットを削除')}" aria-label="${tr('Delete chat', 'チャットを削除')}">
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </button>
         </div>
       `).join('') + '</div>';
       agentChatTools(listContainer, sessions);
@@ -14591,6 +14769,7 @@ function makeAgentPanel(id, title, bodyHTML) {
     function loadSavedSession(id) {
       agentEndTemporary();
       syncCurrentToSaved(); // 現在の会話を保存
+      agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
 
       const session = loadSavedSessions().find(s => s.id === id);
       if (!session) return;

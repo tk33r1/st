@@ -265,15 +265,20 @@ try {
     await page.locator('#btn-history-agent').click();
     const search = page.locator('#magi-chat-search');
     const groups = page.locator('.chat-history-group');
+    // 行の操作は ⋯ を置かず、右クリックで吹き出しと同じメニューを開く（スマホの長押しは test-magi-app-header-browser）
+    const chatRows = page.locator('.session-item, .agent-history-row');
+    const chatAction = async (act, row = chatRows.first()) => {
+      await row.locator('.session-load, .btn-load-session').click({ button: 'right' });
+      await page.locator('.prompt-menu [data-menu="chat-' + act + '"]').click();
+    };
     assert.deepEqual(await groups.allTextContents(), [label('今日', 'Today')]);
-    await search.fill('どこにもない語'); assert.equal(await page.locator('.chat-options').count(), 0);
+    await search.fill('どこにもない語'); assert.equal(await chatRows.count(), 0);
     assert.equal(await groups.count(), 0);
-    await search.fill('討議後'); await page.locator('.chat-options').first().click();
+    await search.fill('討議後'); await chatAction('rename');
     await page.locator('.chat-editor input').fill('予定 <test>');
     await page.locator('.chat-editor button').first().click();
-    await search.fill('予定 <test>'); await page.locator('.chat-options').first().click();
-    await page.locator('.chat-editor button').last().click();
-    assert.deepEqual(await groups.allTextContents(), [label('固定済み', 'Pinned')]);
+    await search.fill('予定 <test>'); await chatAction('pin');
+    assert.deepEqual(await groups.allTextContents(), [label('ピン留め', 'Pinned')]);
     const title = page.locator('.agent-history-title, .session-title').first();
     assert.equal(await title.innerText(), '📌 予定 <test>');
     await title.click();
@@ -294,8 +299,8 @@ try {
     await page.evaluate(() => agentMenuItems(document.querySelector('.agent-reply'), true).find(x => x.act === 'branch').run());
     assert.equal(await page.locator('.agent-turn').count(), 1);
     await page.locator('#btn-history-agent').click();
-    assert.equal(await page.locator('.chat-options').count(), 3);
-    assert.deepEqual(await groups.allTextContents(), [label('固定済み', 'Pinned'), label('今日', 'Today')]);
+    assert.equal(await chatRows.count(), 3);
+    assert.deepEqual(await groups.allTextContents(), [label('ピン留め', 'Pinned'), label('今日', 'Today')]);
     assert.equal(await title.innerText(), '📌 予定 <test>');
     await title.click();
     assert.equal(await page.locator('.agent-turn').count(), 3);
@@ -440,7 +445,7 @@ try {
     await page.locator('#btn-history-agent').click();
     await page.locator('#magi-chat-search').fill('AI自動タイトル1');
     const stampBeforeRename = await page.evaluate(() => agentStoredSessions().find(s => s.title === 'AI自動タイトル1').timestamp);
-    await page.locator('.chat-options').first().click();
+    await chatAction('rename');
     await page.locator('.chat-editor input').fill('手動のチャット名');
     await page.locator('.chat-editor button').first().click();
     assert.equal(await page.evaluate(() => agentStoredSessions().find(s => s.title === '手動のチャット名').timestamp), stampBeforeRename + 1, name + ' rename keeps chronological timestamp (+1ms)');
@@ -490,7 +495,7 @@ try {
     // ⑥ 再生成前の討議内容「初回討議キーワードA」が全文検索にヒットする
     await page.locator('#btn-history-agent').click();
     await page.locator('#magi-chat-search').fill('初回討議キーワードA');
-    assert.equal(await page.locator('.chat-options').count(), 1, name + ' old debate hits search');
+    assert.equal(await chatRows.count(), 1, name + ' old debate hits search');
     await page.locator('#magi-chat-search').fill('');
     await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').click();
 
@@ -500,7 +505,7 @@ try {
     await until(async () => (await page.locator('#btn-temporary-agent').getAttribute('aria-pressed')) === 'true', name + ' enter temp');
     await page.locator('#btn-history-agent').click();
     await page.locator('#magi-chat-search').fill('手動のチャット名');
-    await page.locator('.chat-options').first().click();
+    await chatAction('rename');
     await page.locator('.chat-editor input').fill('一時中に変更した名前');
     await page.locator('.chat-editor button').first().click();
     await page.locator('#magi-chat-search').fill('');
@@ -547,6 +552,141 @@ try {
     assert.equal(await page.evaluate(() => agentReplyLanguage), null, name + ' edit first turn resets reply_language');
     await input.fill('');
 
+    // 旧Workerが @人格名 の質問に通常回答を返した履歴では、送れない「モードを選んで再生成」を出さない。［もう一度］は残す
+    for (const [question, offered] of [['@MELCHIOR-1 旧版の質問', false], ['旧版の通常の質問', true]]) {
+      const menu = await page.evaluate(question => {
+        agentHistory = [{ role: 'user', content: question }, { role: 'assistant', content: '旧版の通常回答', mid: 'old-' + question.length }];
+        renderHistoryToLog(agentHistory);
+        const reply = [...document.querySelectorAll('.agent-turn')].at(-1).querySelector('.agent-reply');
+        return { acts: agentMenuItems(reply, false).map(it => it.act), retry: !!agentRetryFor(reply) };
+      }, question);
+      assert.equal(menu.acts.includes('retry-mode'), offered, name + ' ' + question + ' ' + menu.acts);
+      assert.equal(menu.retry, true, name + ' ' + question + ' try again');
+    }
+
+    // 先頭の @ で人格の候補を出す。名前・役割の頭で絞り、キー・クリックで「@人格名 」を入れる。どれも送信しない
+    {
+      const mention = page.locator('#agent-mention'), options = mention.locator('[role="option"]');
+      const sentBefore = bodies.length;
+      await input.fill(''); await input.focus(); await input.pressSequentially('@');
+      assert.equal(await mention.isVisible(), true, name + ' mention list');
+      assert.deepEqual(await options.evaluateAll(list => list.map(el => el.dataset.codename)), ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3']);
+      assert.equal(await input.getAttribute('aria-expanded'), 'true');
+      assert.equal(await options.nth(1).locator('.agent-mention-role').textContent(), label('人間主義者', 'Humanist'));
+      await input.pressSequentially('ba');
+      assert.deepEqual(await options.evaluateAll(list => list.map(el => el.dataset.codename)), ['BALTHASAR-2'], name + ' filter by name');
+      await input.press('Enter');
+      assert.equal(await input.inputValue(), '@BALTHASAR-2 ', name + ' enter inserts');
+      assert.equal(await mention.isVisible(), false);
+      assert.equal(await modeLabel(), label('個別', 'Direct'), name + ' direct label after insert');
+      // 役割の頭でも絞れ、↓ で選んで Tab で入れる。カーソルの後ろの打ちかけも置き換える
+      await input.fill('@str'); await input.press('End'); await input.dispatchEvent('input');
+      assert.deepEqual(await options.evaluateAll(list => list.map(el => el.dataset.codename)), ['CASPER-3'], name + ' filter by role');
+      await input.fill('@ 相談'); await input.evaluate(el => { el.setSelectionRange(1, 1); el.dispatchEvent(new Event('input')); });
+      await input.press('ArrowDown'); await input.press('Tab');
+      assert.equal(await input.inputValue(), '@BALTHASAR-2 相談', name + ' arrow + tab keeps the rest');
+      // Esc で閉じ、文字を変えるとまた出す。クリックでも入れる
+      await input.fill(''); await input.pressSequentially('@m');
+      await input.press('Escape');
+      assert.equal(await mention.isVisible(), false, name + ' escape closes');
+      assert.equal(await input.inputValue(), '@m');
+      await input.pressSequentially('e');
+      assert.equal(await mention.isVisible(), true, name + ' reopens after typing');
+      await options.first().click();
+      assert.equal(await input.inputValue(), '@MELCHIOR-1 ', name + ' click inserts');
+      assert.equal(await input.evaluate(el => document.activeElement === el && el.selectionStart), '@MELCHIOR-1 '.length);
+      // 書いてある文の先頭に @ を足して選んでも、後ろの文は消さない
+      await input.fill('Hello there'); await input.evaluate(el => { el.focus(); el.setSelectionRange(0, 0); });
+      await page.keyboard.type('@');
+      assert.equal(await mention.isVisible(), true, name + ' list before existing text');
+      await input.press('Enter');
+      assert.equal(await input.inputValue(), '@MELCHIOR-1 Hello there', name + ' keeps existing text');
+      // 先頭でない @・名前の後に空白がある・候補が無い名前では出さない
+      for (const text of ['質問 @', '@MELCHIOR-1 質問', '@zzz']) {
+        await input.fill(text); await input.dispatchEvent('input');
+        assert.equal(await mention.isVisible(), false, name + ' no list for ' + text);
+      }
+      await input.fill(''); await input.blur();
+      assert.equal(bodies.length, sentBefore, name + ' mention never sends');
+    }
+
+    // サイドメニューの行には ⋯・ゴミ箱を出さず、右クリックでピン留め・名前を変更・未読にする・削除を出す。
+    // 未読は太字と点で示し、開くと外れる。削除は同じ項目をもう一度押したときだけ消す
+    {
+      await page.locator('#btn-history-agent').click();
+      const rows = page.locator('.session-item, .agent-history-row');
+      await rows.first().waitFor();
+      assert.equal(await page.locator('#agent-history-list .session-item button, #agent-history-list .agent-history-row button').evaluateAll(list => list.filter(b => !b.matches('.session-load, .btn-load-session')).length), 0, name + ' no row buttons');
+      assert.equal(await page.locator('.chat-options, .session-del, .btn-delete-session').count(), 0);
+      const ids = await rows.evaluateAll(list => list.map(el => el.dataset.id));
+      const current = await page.evaluate(() => currentSessionId);
+      const other = ids.find(id => id !== current);
+      assert.ok(other && ids.length >= 2, name + ' two saved chats');
+      const row = id => page.locator('#agent-history-list [data-id="' + id + '"]').first();
+      const openMenu = async id => { await row(id).locator('.session-load, .btn-load-session').click({ button: 'right' }); await page.locator('.prompt-menu').waitFor(); };
+      const menuLabels = () => page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu + ':' + b.textContent.trim()));
+      await openMenu(other);
+      const labels = await menuLabels();
+      assert.deepEqual(labels.map(l => l.split(':')[0]), ['chat-pin', 'chat-rename', 'chat-unread', 'chat-delete'], name + ' chat menu');
+      assert.deepEqual(labels.slice(1).map(l => l.split(':')[1]), [label('名前を変更', 'Rename'), label('未読にする', 'Mark as unread'), label('削除', 'Delete')]);
+      assert.match(labels[0], ja ? /^chat-pin:ピン留め(を外す)?$/ : /^chat-pin:(Pin|Unpin)$/);
+      await page.locator('.prompt-menu [data-menu="chat-unread"]').click();
+      assert.equal(await page.locator('.prompt-menu').count(), 0);
+      assert.equal(await row(other).evaluate(el => el.classList.contains('is-unread') && !!el.querySelector('.chat-unread-dot')), true, name + ' unread mark');
+      assert.equal(await page.evaluate(id => agentStoredSessions().find(s => s.id === id).unread, other), true);
+      await openMenu(other);
+      assert.ok((await menuLabels()).includes('chat-unread:' + label('既読にする', 'Mark as read')));
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.prompt-menu').count(), 0);
+      // 開くと既読になる（一覧の並びは変えない）
+      await row(other).locator('.session-load, .btn-load-session').click();
+      await until(async () => (await page.evaluate(() => currentSessionId)) === other, name + ' opened unread chat');
+      assert.equal(await page.evaluate(id => agentStoredSessions().find(s => s.id === id).unread, other), undefined, name + ' opening marks read');
+      await page.locator('#btn-history-agent').click(); await rows.first().waitFor();
+      // 開く前の会話が未保存なら、切り替えでそれが保存されて1行増える。元の行の並びは変えない
+      const afterIds = await rows.evaluateAll(list => list.map(el => el.dataset.id));
+      assert.deepEqual(afterIds.filter(id => ids.includes(id)), ids, name + ' order kept');
+      assert.equal(await row(other).evaluate(el => el.classList.contains('is-unread')), false);
+      // 削除は2段階。1回目は文言が替わるだけで消さない
+      const victim = ids.find(id => id !== other);
+      await openMenu(victim);
+      const del = page.locator('.prompt-menu [data-menu="chat-delete"]');
+      await del.click();
+      assert.equal(await page.locator('.prompt-menu').count(), 1, name + ' first delete keeps menu');
+      assert.equal((await del.textContent()).trim(), label('もう一度押して削除', 'Press again to delete'));
+      assert.equal(await rows.count(), afterIds.length);
+      await del.click();
+      await until(async () => (await rows.count()) === afterIds.length - 1, name + ' deleted');
+      assert.equal(await page.evaluate(id => agentStoredSessions().some(s => s.id === id), victim), false);
+      // 右クリックで開いたメニューは、行の上を押しても閉じ、その押下で会話を開かない
+      await openMenu(other);
+      const before = await page.evaluate(() => currentSessionId);
+      await row(other).locator('.session-load, .btn-load-session').click();
+      assert.equal(await page.locator('.prompt-menu').count(), 0);
+      assert.equal(await page.locator('#agent-history-panel').count(), 1, name + ' outside press only closes the menu');
+      assert.equal(await page.evaluate(() => currentSessionId), before);
+      // キーボード（メニューキー・Shift+F10）で開いたら先頭の項目へフォーカスする。Chrome は要素の位置を座標に入れるので、座標付きで送る。
+      // Tab・Esc はメニューだけを閉じ、フォーカスを行へ返す（引き出しは開いたまま）
+      const load = row(other).locator('.session-load, .btn-load-session');
+      const keyMenu = async () => {
+        await load.focus();
+        await load.evaluate(el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 12, clientY: r.top + 12 })); });
+        await page.locator('.prompt-menu').waitFor();
+      };
+      const focusedMenu = () => page.evaluate(() => document.activeElement && document.activeElement.dataset.menu);
+      for (const key of ['Tab', 'Escape']) {
+        await keyMenu();
+        assert.equal(await focusedMenu(), 'chat-pin', name + ' keyboard opens with focus (' + key + ')');
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await focusedMenu(), 'chat-rename');
+        await page.keyboard.press(key);
+        assert.equal(await page.locator('.prompt-menu').count(), 0, name + ' ' + key + ' closes the menu');
+        assert.equal(await load.evaluate(el => el === document.activeElement), true, name + ' ' + key + ' returns focus to the row');
+        assert.equal(await page.locator('#agent-history-panel').count(), 1, name + ' ' + key + ' keeps the drawer');
+      }
+      await page.locator('#agent-history-panel .agent-panel-close, #agent-history-panel .agent-page-back').first().click();
+    }
+
     if (name === 'home') await page.locator('#btn-reset-agent').click();
     else { await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click(); }
     if (name === 'app-320') await page.setViewportSize({ width, height: 565 });
@@ -560,11 +700,13 @@ try {
     await vote.click();
     assert.equal(await input.inputValue(), await vote.locator('.magi-starter-prompt').textContent());
     assert.equal(await modeLabel(), label('採決', 'MAGI'));
-    const persona = starters.locator('.magi-starter:visible').filter({ hasText: '@BALTHASAR-2' });
-    await persona.click();
-    assert.match(await input.inputValue(), /^@BALTHASAR-2 /);
+    // 人格を指名する例（@BALTHASAR-2）は「ほかの質問例」の中に入れる
+    const persona = starters.locator('.magi-starter').filter({ hasText: '@BALTHASAR-2' });
+    assert.equal(await persona.isVisible(), false, name + ' persona example is under More examples');
     await starters.locator('summary').click();
     assert.equal(await starters.locator('.magi-starter:visible').count(), 7);
+    await persona.click();
+    assert.match(await input.inputValue(), /^@BALTHASAR-2 /);
     const site = starters.locator('.magi-starter').filter({ hasText: /Search tk\.st|サイト内を探す/ });
     const sitePrompt = await site.locator('.magi-starter-prompt').textContent();
     assert.match(sitePrompt, /tk\.st.*PDF/);

@@ -191,23 +191,45 @@ try {
       assert.ok(await rate.count());
       await rate.focus(); await page.keyboard.press('Enter'); assert.equal(await page.locator('.rate-pop').count(), 1);
       await page.locator('#btn-usage').click(); assert.equal(await page.locator('.rate-pop').count(), 0);
-      // 削除ボタンは 2 段階確認（1回目で確認状態、Escape・外タップで解除、2回目で削除）
+      // 行にゴミ箱・⋯ は出さない。長押しでピン留め・名前を変更・未読にする・削除のメニューを開き、離したときのタップで会話を開かない。
+      // 削除は同じ項目をもう一度押して確かめる。Esc・外タップで閉じても消さない
       await page.locator('#btn-history-agent').click();
       const beforeDel = await page.locator('.session-item').count();
-      const targetDel = page.locator('.session-del').last();
-      await targetDel.click();
-      assert.equal(await page.locator('.session-item').count(), beforeDel, 'first tap does not delete');
-      assert.equal(await targetDel.getAttribute('data-confirm'), '1');
+      assert.ok(beforeDel >= 1);
+      assert.equal(await page.locator('.session-item button:not(.session-load)').count(), 0, 'no row buttons');
+      const target = page.locator('.session-item').last(), targetId = await target.getAttribute('data-id');
+      const longPress = async locator => {
+        const box = await locator.boundingBox(), point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await locator.evaluate((el, p) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: p.x, clientY: p.y })), point);
+        await page.waitForTimeout(550);
+        await locator.evaluate((el, p) => { el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: p.x, clientY: p.y })); el.click(); }, point);
+      };
+      const sessionBefore = await page.evaluate(() => currentSessionId);
+      await longPress(target.locator('.session-load'));
+      assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['chat-pin', 'chat-rename', 'chat-unread', 'chat-delete']);
+      assert.equal(await page.locator('#agent-history-panel').count(), 1, 'release tap does not open the chat');
+      assert.equal(await page.evaluate(() => currentSessionId), sessionBefore);
+      // 短いタップ（長押しにならない）は従来どおり会話を開く操作のまま。ここでは Esc で閉じて消えないことだけ見る
       await page.keyboard.press('Escape');
-      assert.equal(await page.locator('#agent-history-panel').count(), 1, 'Escape cancels delete confirm without closing drawer');
-      assert.equal(await targetDel.getAttribute('data-confirm'), null);
-      await targetDel.click();
-      assert.equal(await targetDel.getAttribute('data-confirm'), '1');
+      assert.equal(await page.locator('.prompt-menu').count(), 0);
+      assert.equal(await page.locator('#agent-history-panel').count(), 1, 'Escape closes only the menu');
+      await longPress(target.locator('.session-load'));
+      await page.locator('.prompt-menu [data-menu="chat-delete"]').click();
+      assert.equal(await page.locator('.session-item').count(), beforeDel, 'first tap does not delete');
       await page.locator('.drawer-label').click();
-      assert.equal(await targetDel.getAttribute('data-confirm'), null, 'outside tap cancels delete confirm');
-      await targetDel.click();
-      await targetDel.click();
+      assert.equal(await page.locator('.prompt-menu').count(), 0, 'outside tap closes the menu');
+      assert.equal(await page.locator('.session-item').count(), beforeDel);
+      // メニューキー・Shift+F10 は、直前に行以外（見出し）を右クリックしていてもキーボードとして開き、メニューの中へ焦点を移す
+      await page.locator('.chat-history-group').first().click({ button: 'right' });
+      await target.locator('.session-load').focus(); await page.keyboard.press('Shift+F10');
+      assert.ok(await page.evaluate(() => !!document.querySelector('.prompt-menu') && document.querySelector('.prompt-menu').contains(document.activeElement)), 'keyboard menu takes focus');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.prompt-menu').count(), 0);
+      await longPress(target.locator('.session-load'));
+      const del = page.locator('.prompt-menu [data-menu="chat-delete"]');
+      await del.click(); await del.click();
       assert.equal(await page.locator('.session-item').count(), beforeDel - 1, 'second tap deletes chat');
+      assert.equal(await page.locator('.session-item[data-id="' + targetId + '"]').count(), 0);
       await page.keyboard.press('Escape');
     }
     assert.deepEqual(errors, []); assert.deepEqual(posts, []);

@@ -1334,11 +1334,16 @@ async function readSynthesis(body, send, provider, signal, splitter = null) {
 // 統合の答えに書かせた判断の分かれ目の印（SYNTHESIZER.split_marker、例: [SPLIT:費用を抑えるなら内製]）を本文から切り取る。
 // 行頭だけを見る。改行の後は、次の行が印でないと分かるまで（印の頭と食い違う文字が来るまで）空白・改行ごと手元に留める。
 // 印の行は改行か本文の終わりまで集めて onPoint へ渡し（[SPLIT:-] は渡さない）、印の後に本文が続けば素通しに戻る。
-// 長すぎる行（split_max_chars を超える）は印ではないとして素通しする。最初の印だけを使う
+// 長すぎる行（split_max_chars を超える）は、改行が同じ差分に入っていても印ではないとして素通しする。最初の印だけを使う。
+// コードの囲み（``` か ~~~ の行で開閉）の中の印の行は、後ろに本文が続けば例として素通しする（例として書いた [SPLIT:…] を本文から消さない）。
+// 囲みが閉じないまま答えが終わったときは、最後の印の行を分かれ目として切り取る（閉じ忘れても印を本文に出さない）。
+// 開く行は ``` の後ろ（言語名など）に ` を含まないものだけ（```pip install foo``` のような1行のコードは囲みではない。CommonMark と同じ）
 function decisionPointSplitter(onPoint) {
   const { split_marker: marker, split_max_chars: max } = SYNTHESIZER;
-  // line（行頭で判定中）→ text（素通し）／ mark（印の行を集める）。held は印の前の空白・改行（印なら捨て、印でなければ戻す）
-  let buf = '', held = '', state = 'line', found = false;
+  // line（行頭で判定中）→ text（素通し）／ mark（印の行を集める）／ fmark（囲みの中の印の行。後ろに本文が続くか答えが終わるかまで留める）。
+  // held は印の前の空白・改行（印なら捨て、印でなければ戻す）
+  // fence は開いているコードの囲みの記号（``` など。閉じていれば ''）
+  let buf = '', held = '', state = 'line', found = false, fence = '';
   const finish = raw => {
     const close = raw.lastIndexOf(']');
     const value = (close >= 0 ? raw.slice(0, close) : raw).replace(replyControls, ' ').trim();
@@ -1355,17 +1360,42 @@ function decisionPointSplitter(onPoint) {
       if (state === 'mark') {
         const nl = buf.indexOf('\n');
         if (nl < 0 && !final && buf.length <= marker.length + max) return out;
-        if (nl < 0 && buf.length > marker.length + max) { out += held + buf; buf = held = ''; state = 'text'; continue; }
+        if ((nl < 0 ? buf.length : nl) > marker.length + max) { out += held; held = ''; state = 'text'; continue; }
         finish(buf.slice(marker.length, nl < 0 ? undefined : nl));
         buf = nl < 0 ? '' : buf.slice(nl); held = ''; state = 'line';
         if (!buf) return out;
       }
+      if (state === 'fmark') {
+        const nl = buf.indexOf('\n');
+        if ((nl < 0 ? buf.length : nl) > marker.length + max) { out += held; held = ''; state = 'text'; continue; }
+        // 印の行の後ろに空白・改行しか無いうちは、答えの最後の行（閉じ忘れた囲みの後の印）かもしれないので留める
+        if (!(nl < 0 ? '' : buf.slice(nl)).trim()) {
+          if (!final) return out;
+          finish(buf.slice(marker.length, nl < 0 ? undefined : nl));
+          buf = ''; held = ''; state = 'line'; return out;
+        }
+        // 後ろに本文が続く＝囲みの中の例。そのまま流す
+        out += held + buf.slice(0, nl); held = ''; buf = buf.slice(nl); state = 'line'; continue;
+      }
       const t = buf.replace(/^\s+/, '');
       // 終わりに残った空白・改行だけの行は捨てる（印の前後の改行を答えに残さない）
       if (!t) { if (final) buf = ''; return out; }
+      // 囲みの記号が差分の切れ目で途切れていれば、記号の並びが終わるまで待つ（~~~ と ~ に分かれた ~~~~ を3文字と読まない）
+      if (!final && /^(?:`+|~+)$/.test(t)) return out;
+      const open = t.match(/^(?:`{3,}|~{3,})/);
+      if (open) {
+        const nl = t.indexOf('\n'), rest = t.slice(open[0].length, nl < 0 ? undefined : nl);
+        // 閉じる行は、開いた記号と同じ文字で同じ長さ以上、後ろは空白だけ。空白だけのまま行が途切れていれば、行の終わりまで待つ
+        const closes = fence && open[0][0] === fence[0] && open[0].length >= fence.length && !rest.trim();
+        // ``` で開く行は、後ろに ` が来るかどうかも行の終わりまで分からないので待つ（長すぎる行は待たない）
+        if ((closes || !fence && open[0][0] === '`') && nl < 0 && !final && t.length <= marker.length + max) return out;
+        if (!fence) { if (open[0][0] === '~' || !rest.includes('`')) fence = open[0]; }
+        else if (closes) fence = '';
+        out += buf.slice(0, buf.length - t.length); buf = t; state = 'text'; continue;
+      }
       if (t.length < marker.length ? marker.startsWith(t) : t.startsWith(marker)) {
         if (t.length < marker.length) { if (final) { out += buf; buf = ''; } return out; }
-        held = buf.slice(0, buf.length - t.length); buf = t; state = 'mark'; continue;
+        held = buf.slice(0, buf.length - t.length); buf = t; state = fence ? 'fmark' : 'mark'; continue;
       }
       out += buf.slice(0, buf.length - t.length); buf = t; state = 'text';
     }

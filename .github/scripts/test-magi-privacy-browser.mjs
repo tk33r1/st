@@ -112,7 +112,9 @@ try {
     await page.waitForFunction(() => document.querySelector('#btn-temporary-agent').getAttribute('aria-pressed') === 'true');
     assert.equal(await page.locator('#agent-log').innerText().then(t => t.includes('NORMAL-A')), false);
     assert.equal(await page.locator('#agent-temporary-notice').count(), 0);
-    assert.equal(await page.locator('#btn-temporary-agent .temporary-plus').evaluate(el => getComputedStyle(el).display), 'block');
+    // 押した印は点線から実線になり、仮面の面を薄く塗る
+    assert.equal(await page.locator('#btn-temporary-agent svg').evaluate(el => getComputedStyle(el).strokeDasharray), 'none');
+    assert.ok(Number(await page.locator('#btn-temporary-agent .temporary-mask').evaluate(el => getComputedStyle(el).fillOpacity)) > 0);
     const intro = page.locator('.agent-temporary-splash');
     assert.equal(await intro.isVisible(), true);
     await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-temporary-intro.png`), animations: 'disabled' });
@@ -302,8 +304,18 @@ try {
     assert.equal(await page.locator('#btn-temporary-agent').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#agent-log').innerText().then(t => /TEMPORARY-NEW-CHAT|NORMAL-A/.test(t)), false);
     assert.equal(await page.locator('#agent-input').inputValue(), '');
+    // 新しいチャット（履歴なし）で一時チャットを開いて閉じると、空の画面ではなくスプラッシュに戻る
+    assert.equal(await page.locator('#agent-log .magi-title').isVisible(), true);
+    await page.locator('#btn-temporary-agent').click();
+    await page.waitForFunction(() => document.querySelector('#btn-temporary-agent').getAttribute('aria-pressed') === 'true');
+    assert.equal(await page.locator('.agent-temporary-splash').isVisible(), true);
+    await page.locator('#btn-temporary-agent').click();
+    await page.waitForFunction(() => document.querySelector('#btn-temporary-agent').getAttribute('aria-pressed') === 'false');
+    assert.equal(await page.locator('#agent-log .magi-title').isVisible(), true);
+    assert.equal(await page.locator('.agent-temporary-splash').count(), 0);
+    assert.equal(await page.locator('#btn-temporary-agent svg').evaluate(el => getComputedStyle(el).strokeDasharray), '2px, 2.4px');
     assert.deepEqual(pageErrors, []);
-    console.log(`${mobile ? 'app' : 'home'}: settings, isolation, copy/speech/retry, no persistence, restore, unsupported feature, storage write/read failure, deletion, contract mismatch, reload, history switch/new chat PASS`);
+    console.log(`${mobile ? 'app' : 'home'}: settings, isolation, copy/speech/retry, no persistence, restore, unsupported feature, storage write/read failure, deletion, contract mismatch, reload, history switch/new chat, splash after temporary PASS`);
     await context.close();
   }
 } finally { await browser.close(); }

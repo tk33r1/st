@@ -138,6 +138,24 @@ try {
   assert.equal(await p.evaluate(() => JSON.stringify(agentHistory)), revisedHistory);
   assert.equal(calls.filter(c => c[0] === 'begin').length, beforeRethink + 1);
   results.push('rethink after native receive recovery resends once with the original image and survives reopening');
+  // 高速で送った質問の受信中に開き直し、入力欄のモードが討議に変わっていても、考え直しは送信時の高速のまま再送する。
+  await p.evaluate(() => { localStorage.setItem('magi_reply_mode', 'fast'); agentReplyModeValue = undefined; });
+  completeImmediately = false;
+  await send(p, 'Fast question before reopening'); await p.evaluate(() => nativeHistory.flush());
+  await p.waitForFunction(async () => (await nativeConversation.pending()).some(row => row.status === 'receiving'));
+  const fastRun = [...runs.values()].find(row => row.status === 'receiving'); assert(fastRun);
+  assert.equal(JSON.parse(fastRun.body).reply_mode, 'fast');
+  await p.evaluate(() => localStorage.setItem('magi_reply_mode', 'debate'));
+  await p.close(); launchUrl = 'magi://open?id=' + fastRun.sessionId;
+  p = await page(); await p.waitForFunction(() => agentBusy);
+  assert.equal(await p.evaluate(() => agentReplyMode()), 'debate');
+  completeImmediately = true;
+  await p.locator('#agent-input').fill('Shorter, please.'); await p.locator('#agent-send').click(); await idle(p);
+  const fastBody = JSON.parse(calls.filter(c => c[0] === 'begin').at(-1)[1].body), fastText = fastBody.messages.at(-1).content;
+  assert.equal(typeof fastText === 'string' ? fastText : fastText.find(part => part.type === 'text').text, 'Fast question before reopening\n\nShorter, please.');
+  assert.equal(fastBody.reply_mode, 'fast');
+  assert.equal(await p.evaluate(() => agentHistory.at(-1).mode), 'fast');
+  results.push('rethink after native receive recovery keeps the fast mode it was sent with');
   // 受信列を全削除の対象に含め、通知拒否の状態を画面へ出す。
   // 通知は切り替えスイッチ（1b51035a以降）。許可が無ければオフと表示し、オンにすると端末の通知設定を開く
   await p.evaluate(() => showAgentSettings()); await p.waitForFunction(() => !document.querySelector('#native-notification-toggle').disabled);

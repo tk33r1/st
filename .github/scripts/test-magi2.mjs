@@ -8821,7 +8821,38 @@ test('比較は人格の意見の全文と、統合が印で送った判断の�
     [['表\n- [参考] 角括弧の行\n続き'], '表\n- [参考] 角括弧の行\n続き', null],
     [['末尾の改行\n\n'], '末尾の改行', null],
     [['途中で切れた\n[SPL'], '途中で切れた\n[SPL', null],
+    // 長すぎる行は、改行が同じ差分に入っても、別の差分で来ても素通しする
+    [['答え\n[SPLIT:' + long + ']\n続き'], '答え\n[SPLIT:' + long + ']\n続き', null],
+    [['答え\n[SPLIT:' + long, ']\n続き'], '答え\n[SPLIT:' + long + ']\n続き', null],
+    // コードの囲みの中の印は本文に残し、囲みの後の本来の印を使う（囲みの記号が差分の切れ目で途切れても同じ）
+    [['例:\n```\n[SPLIT:example]\n```\n答え\n[SPLIT:本来の分かれ目]'], '例:\n```\n[SPLIT:example]\n```\n答え', '本来の分かれ目'],
+    [['例:\n``', '`js\n[SPLIT:ex', 'ample]\n`', '``\n答え\n[SPLIT:本来の分かれ目]'], '例:\n```js\n[SPLIT:example]\n```\n答え', '本来の分かれ目'],
+    [['~~~~\n[SPLIT:a]\n~~~\n[SPLIT:b]\n~~~~\n答え\n[SPLIT:-]'], '~~~~\n[SPLIT:a]\n~~~\n[SPLIT:b]\n~~~~\n答え', null],
+    // 情報文字列の付いた行・閉じる長さに足りない行は囲みを閉じない
+    [['```\n```js\n[SPLIT:a]\n```\n答え\n[SPLIT:本来]'], '```\n```js\n[SPLIT:a]\n```\n答え', '本来'],
+    // ``` の後ろに ` がある1行のコードは囲みを開かない
+    [['```pip install foo```\n答え\n[SPLIT:本来]'], '```pip install foo```\n答え', '本来'],
+    [['``', '`pip install foo``', '`\n答え\n[SPLIT:本来]'], '```pip install foo```\n答え', '本来'],
+    // 囲みを閉じ忘れたまま終わったら、最後の印の行を分かれ目として切り取る。囲みの中の印でも後ろに本文が続けば残す
+    [['```\nコード\n[SPLIT:最後]'], '```\nコード', '最後'],
+    [['```\nコード\n[SPLIT:最後]\n\n'], '```\nコード', '最後'],
+    [['```\nx\n[SPLIT:最', '後]', '\n'], '```\nx', '最後'],
+    [['```\n[SPLIT:例]\nコード'], '```\n[SPLIT:例]\nコード', null],
+    [['```\n[SPLIT:例]', '\n', '\nコード'], '```\n[SPLIT:例]\n\nコード', null],
+    [['```\n[SPLIT:' + long + ']'], '```\n[SPLIT:' + long + ']', null],
   ]) assert.deepEqual(split(parts), [body, point], parts.join('|'));
+  // 囲みの記号がどこで差分に分かれても、まとめて届いたときと同じ結果になる
+  for (const whole of [
+    '例:\n~~~~\n[SPLIT:a]\n~~~\n[SPLIT:b]\n~~~~\n答え\n[SPLIT:本来の分かれ目]',
+    '例:\n````md\n```\n[SPLIT:a]\n```\n````\n答え\n[SPLIT:本来の分かれ目]',
+    '例:\n```pip install foo```\n答え\n[SPLIT:本来の分かれ目]',
+    '例:\n```\n[SPLIT:a]\nコード\n[SPLIT:本来の分かれ目]',
+  ]) {
+    const expected = split([whole]);
+    assert.deepEqual(expected, [whole.slice(0, whole.lastIndexOf('\n')), '本来の分かれ目']);
+    for (let i = 1; i < whole.length; i++) assert.deepEqual(split([whole.slice(0, i), whole.slice(i)]), expected, `${i}: ${whole.slice(0, i)}|${whole.slice(i)}`);
+    assert.deepEqual(split([...whole]), expected, '1文字ずつ');
+  }
   // 書式のある画面が decision_point を送ったときだけ指示と印を使い、本文から印を消して decision_point イベントで送る
   for (const [flags, expected] of [[{ rich_reply: true, decision_point: true }, '人員を増やせるならA'], [{ rich_reply: true }, null], [{ decision_point: true }, null]]) {
     const w2 = worker(completionParts(['私はA案。\n\n[SPLIT:人員を増やせるならA]']));
