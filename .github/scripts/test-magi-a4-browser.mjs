@@ -42,7 +42,7 @@ try {
   await page.screenshot({path:resolve(out,label+'-splash.png'),animations:'disabled'});
   assert.equal(await page.locator('#btn-info-agent').count(),0);
   await page.locator('#btn-more-agent').click(); await page.locator('#btn-about-agent').click();
-  assert.equal(await page.locator('[data-about]').count(),4);
+  assert.deepEqual(await page.locator('[data-about]').evaluateAll(list=>list.map(b=>b.dataset.about)),['faq','bug','terms','privacy','version']);
   assert.equal(await page.locator('#btn-about-agent .menu-next').count(),1);
   assert.equal(await page.locator('.agent-info-page .agent-panel-close').count(),0);
   await page.screenshot({path:resolve(out,label+'-about.png'),animations:'disabled'});

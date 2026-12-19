@@ -16,16 +16,20 @@ async function closePanels(page) {
 }
 const browser = await chromium.launch({ headless: true });
 const report = [];
+const androidOnly = ['native-background.js', 'native-history.js', 'native-input.js', 'native-location.js', 'native-widget.js', 'vendor/Readability.js'];
+const sw = readFileSync(resolve(root, 'magi-app/www/sw.js'), 'utf8');
+for (const script of androidOnly) assert.ok(!sw.includes(script), script + ' is not in the PWA cache');
 try {
   for (const native of [false, true]) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', serviceWorkers: 'block' });
-    const errors = [], posts = [];
+    const errors = [], posts = [], androidScripts = [];
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url());
       if (req.method() === 'POST') posts.push(url.pathname);
       if (url.origin === 'https://tk.st' && url.pathname.startsWith('/magi-app/www/')) {
         const name = url.pathname.slice('/magi-app/www/'.length) || 'index.html';
         if (!/^(?:[a-z0-9.-]+|vendor\/Readability\.js)$/.test(name)) return route.abort();
+        if (androidOnly.includes(name)) androidScripts.push(name);
         const contentType = name.endsWith('.html') ? 'text/html' : name.endsWith('.js') ? 'text/javascript' : name.endsWith('.png') ? 'image/png' : 'application/json';
         return route.fulfill({ body: readFileSync(resolve(root, 'magi-app/www', name)), contentType });
       }
@@ -61,6 +65,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('https://tk.st/magi-app/www/');
     await page.locator('#btn-versions-agent').waitFor();
+    assert.deepEqual(androidScripts.sort(), native ? androidOnly : [], 'Android-only scripts');
     if (native) {
       await page.evaluate(() => {
         const style = document.documentElement.style;
@@ -121,7 +126,9 @@ try {
     await page.locator('.session-load').click();
     assert.match(await page.locator('#agent-log').innerText(), /Saved answer/);
     await page.locator('#btn-more-agent').click();
+    await page.locator('#btn-settings-agent').click();
     await page.locator('#btn-theme').click();
+    await page.locator('#agent-settings-panel .agent-page-back').click();
     if (native) {
       await page.waitForFunction(() => window.shellCalls.at(-1) === (document.documentElement.dataset.theme === 'dark' ? 'DARK' : 'LIGHT'));
       await page.locator('#btn-more-agent').click();
@@ -154,7 +161,7 @@ try {
       await page.locator('#btn-settings-agent').click();
       await page.waitForFunction(() => document.querySelector('#history-storage-status').textContent.includes('MB'));
       assert.equal(await page.locator('#agent-settings-panel .agent-panel-close').count(), 0);
-      assert.equal(await page.locator('#agent-settings-panel h2').textContent(), 'App management');
+      assert.equal(await page.locator('#agent-settings-panel h2').textContent(), 'Settings');
       assert.equal(await page.locator('#agent-settings-panel h2').evaluate(el => getComputedStyle(el).fontSize), '18px');
       await page.screenshot({ path: resolve(out, 'android-management-header.png'), animations: 'disabled' });
       await page.locator('.agent-page-back:visible').click();
@@ -179,7 +186,7 @@ try {
       }), true);
       // ︙の「アップデートの確認」: 同じ版なら最新と出し、新しい版はSHA-256付きでネイティブへ渡す。
       await page.locator('#btn-more-agent').click();
-      assert.doesNotMatch(await page.locator('#agent-more-dropdown').innerText(), /\bSettings\b/);
+      assert.match(await page.locator('#agent-more-dropdown').innerText(), /\bSettings\b/);
       await page.locator('#btn-about-agent').click(); await page.locator('[data-about="version"]').click();
       assert.match(await page.locator('#agent-more-dropdown').getAttribute('class'), /hidden/);
       await page.waitForFunction(() => document.querySelector('#app-update-status').textContent === 'You have the latest version.');

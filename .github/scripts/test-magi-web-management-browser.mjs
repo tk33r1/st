@@ -50,16 +50,26 @@ try{
   async function openSettings(){await page.locator('#btn-more-agent').click();await page.locator('#btn-settings-agent').click();await page.locator('#history-export').waitFor();}
   async function closeSettings(){await page.locator('#agent-settings-panel .agent-page-back').click();}
   async function chooseMode(mode) {
-    await page.locator('#agent-input').focus();
+    await page.locator('#agent-input').click();
     await page.locator('#agent-mode').click();
     await page.locator('#agent-mode-menu [data-mode="' + mode + '"]').click();
   }
-  async function send(text){const count=requests.length;await page.locator('#agent-input').fill(text);await page.locator('#agent-send').click();await page.waitForFunction(()=>document.querySelector('#agent-log').textContent.includes('SYNTHETIC-ANSWER')&&!document.querySelector('#btn-temporary-agent').disabled);assert.equal(requests.length,count+1);}
+  async function send(text){
+    const count=requests.length, replies=await page.locator('#agent-log .agent-reply').count();
+    await page.locator('#agent-input').fill(text);
+    await page.locator('#agent-send').click();
+    await page.waitForFunction(previous=>{
+      const answers=document.querySelectorAll('#agent-log .agent-reply:not(.streaming)');
+      return answers.length===previous+1 && answers[previous].textContent.includes('SYNTHETIC-ANSWER') && !document.querySelector('#btn-temporary-agent').disabled;
+    },replies);
+    assert.equal(requests.length,count+1);
+  }
   await page.locator('#btn-more-agent').click();
-  const order=await page.locator('#agent-more-dropdown').evaluate(el=>[...el.querySelectorAll('button')].map(b=>b.id).filter(id=>['btn-share-agent','btn-export-agent','btn-settings-agent','btn-bug-report-agent','btn-about-agent'].includes(id)));
-  assert.deepEqual(order,['btn-share-agent','btn-export-agent','btn-settings-agent','btn-bug-report-agent','btn-about-agent']);
+  const order=await page.locator('#agent-more-dropdown :is(button, a)').evaluateAll(list=>list.map(b=>b.id));
+  assert.deepEqual(order,['btn-share-agent','btn-settings-agent','btn-about-agent']);
   await page.locator('#btn-settings-agent').click();
   assert.equal(await page.locator('#magi-mode-toggle').count(), 0);
+  assert.deepEqual(await page.locator('#agent-settings-panel h3').allTextContents(), (await page.locator('html').getAttribute('lang')) === 'ja' ? ['外観', '回答', 'パーソナライズ', 'データ管理', '端末の設定'] : ['Appearance', 'Replies', 'Personalization', 'Data management', 'Device settings']);
   await closeSettings();await send('MODE-DEFAULT-OFF');assert.equal(requests.at(-1).magi_panel,false);
   await chooseMode('vote');await openSettings();
   const location=page.locator('#native-location-toggle'),notification=page.locator('#native-notification-toggle');await page.waitForFunction(()=>!document.querySelector('#native-notification-toggle').disabled);

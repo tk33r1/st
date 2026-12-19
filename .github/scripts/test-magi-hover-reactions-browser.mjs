@@ -47,6 +47,7 @@ try {
       log.appendChild((typeof userBubbleEl === 'function' ? userBubbleEl : agentUserEl)('週末、少し気分を変えたい。', Date.now()));
       log.appendChild(turn); setupReplyBar(turn, item); log.scrollTop = 0;
     }, theme);
+    await page.locator('[data-debate-tab="rounds"]').click();
     const key = surface + '-' + width + '-' + theme, cards = page.locator('.persona-card'), reply = page.locator('.agent-reply');
     assert.equal(await cards.locator('[data-act="copy"]').count(), 0);
     assert.equal(await reply.locator('[data-act="copy"]').count(), 1);
@@ -207,6 +208,7 @@ try {
     await react(user.locator(':scope > span'), '👍');
     assert.equal(reactions.length, beforePrompt, 'own prompt reaction is stored with the conversation, not sent as an answer rating');
     await page.evaluate(() => renderHistoryToLog(agentHistory));
+    await page.locator('[data-debate-tab="rounds"]').click();
     const promptBadge = user.locator('.prompt-reaction');
     assert.equal(await promptBadge.count(), 1);
     assert.equal(await promptBadge.getAttribute('data-count'), ' 2');
@@ -319,6 +321,7 @@ try {
     if (surface === 'web') await page.waitForFunction(() => !document.getElementById('input-line').classList.contains('hidden'));
     if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#activitybar [data-act="agent"]').click();
     await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
+    await page.locator('[data-debate-tab="rounds"]').click();
     await assertPersonaBadges();
     assert.deepEqual(await page.locator('.agent-user .prompt-reaction').evaluateAll(list => list.map(b => [b.dataset.emoji, b.dataset.count, b.disabled])), [['❤️', '', false], ['👍', '', false]], 'prompt reactions survive reload');
     await react(user.locator(':scope > span'), '+');

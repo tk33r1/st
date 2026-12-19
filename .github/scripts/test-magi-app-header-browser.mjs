@@ -100,11 +100,18 @@ try {
       assert.equal(await page.locator('#agent-usage-pop').isVisible(), false);
     }
 
-    // ︙ の中のテーマ切り替えは、切り替わる先を書く
+    // 設定のテーマ切り替えは、切り替わる先を書く
     await page.locator('#btn-more-agent').click();
+    await page.locator('#btn-settings-agent').click();
+    const initial = await page.locator('html').getAttribute('data-theme');
+    assert.equal(await page.locator('#btn-theme-label').textContent(), initial === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    // 開いたまま端末のテーマが変わったら、色と一緒にボタンの文言も変える
+    await page.emulateMedia({ colorScheme: initial === 'dark' ? 'light' : 'dark' });
+    await page.waitForFunction(t => document.documentElement.dataset.theme !== t, initial);
     const before = await page.locator('html').getAttribute('data-theme');
-    assert.equal(await page.locator('#btn-theme-label').textContent(), before === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    assert.equal(await page.locator('#btn-theme-label').textContent(), before === 'dark' ? 'Switch to light mode' : 'Switch to dark mode', 'label follows the device theme');
     await page.locator('#btn-theme').click();
+    await page.locator('#agent-settings-panel .agent-page-back').click();
     assert.notEqual(await page.locator('html').getAttribute('data-theme'), before);
     assert.equal(await page.locator('#agent-more-dropdown').isVisible(), false);
 
@@ -261,7 +268,7 @@ try {
   assert.match(l.usage, /今日の利用 7 \/ 60回/);
   await page.locator('#btn-more-agent').click();
   l = await labels();
-  for (const text of ['ライトモード|ダークモード', 'English', '会話を共有', 'Markdownで保存', '旧MAGI']) assert.match(l.menu, new RegExp(text));
+  assert.deepEqual(l.menu.split(/\n+/), ['会話を共有', '設定', 'MAGIについて']);
   await page.screenshot({ path: resolve(out, 'lang-ja-menu.png'), clip: { x: 0, y: 0, width: 360, height: 360 } });
   await page.keyboard.press('Escape'); await page.locator('#agent-log').click({ position: { x: 20, y: 500 } });
   // スプラッシュの人格の説明も日本語
@@ -274,22 +281,28 @@ try {
   assert.equal(await page.locator('.debate-toggle').innerText(), '3人格の意見を比較');
   assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'false');
   await page.locator('.debate-toggle').click();
+  await page.locator('[data-debate-tab="rounds"]').click();
   assert.match(await page.locator('#agent-log').innerText(), /初回[\s\S]*討議後/);
   // English に切り替える
-  await page.locator('#btn-more-agent').click(); await page.locator('#btn-lang').click();
+  await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
+  assert.equal(await page.locator('#btn-lang').textContent(), l.lang === 'ja' ? 'Englishに切替' : 'Switch to Japanese');
+  await page.locator('#btn-lang').click();
   l = await labels();
   assert.equal(l.lang, 'en'); assert.equal(l.placeholder, 'Ask MAGI'); assert.equal(l.chats, 'Chats'); assert.equal(l.attach, 'Add photos and files');
-  assert.match(l.usage, /Today's usage: 7 of 60/); assert.match(l.menu, /Switch to Japanese/); assert.match(l.menu, /Share conversation/);
+  assert.match(l.usage, /Today's usage: 7 of 60/); assert.match(l.menu, /Settings/); assert.match(l.menu, /Share conversation/);
   assert.equal(await page.locator('.debate-toggle').innerText(), 'Compare three perspectives');
   assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'false');
   await page.locator('.debate-toggle').click();
+  await page.locator('[data-debate-tab="rounds"]').click();
   assert.match(await page.locator('#agent-log').innerText(), /Initial[\s\S]*After debate/);
   assert.equal(await page.evaluate(() => localStorage.getItem('magi_lang')), 'en');
   // 開き直しても選んだ言語のまま
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !window.usageRequest && window.usageLoadedAt > 0);
   l = await labels(); assert.equal(l.lang, 'en'); assert.equal(l.chats, 'Chats');
-  await page.locator('#btn-more-agent').click(); await page.locator('#btn-lang').click();
+  await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
+  assert.equal(await page.locator('#btn-lang').textContent(), l.lang === 'ja' ? 'Englishに切替' : 'Switch to Japanese');
+  await page.locator('#btn-lang').click();
   assert.equal((await labels()).placeholder, 'MAGIに質問');
   assert.deepEqual(errors, []);
   report.push({ scenario: 'language', errors });

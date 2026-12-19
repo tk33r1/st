@@ -42,7 +42,8 @@ try {
     if (!mobile && await page.locator('#agentdock').evaluate(e => innerWidth < 768 ? !e.classList.contains('open') : e.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
     await page.locator('#btn-more-agent').click();
     await page.screenshot({ path: resolve(out, mobile ? 'app-menu.png' : 'web-menu.png') });
-    await page.locator('#btn-bug-report-agent').click();
+    await page.locator('#btn-about-agent').click();
+    await page.locator('[data-about="bug"]').click();
     const input = page.locator('#agent-bug-message');
     const send = page.locator('#agent-bug-form [type="submit"]');
     const layout = await input.evaluate(e => {
@@ -52,7 +53,7 @@ try {
     assert.ok(layout.left >= 0 && layout.right <= layout.viewport, JSON.stringify(layout));
     assert.ok(layout.scroll <= layout.client + 1, JSON.stringify(layout));
     assert.match(await page.locator('#agent-bug-note').innerText(), /^(Do not include passwords or other sensitive information\.|パスワードなどの機密情報は入力しないでください。)$/);
-    assert.equal(await page.locator('#btn-bug-report-agent svg rect').count(), 1);
+    assert.equal(await page.locator('#agent-about-panel').isVisible(), false);
 
     assert.equal(await send.isDisabled(), true);
     await input.fill('あ'.repeat(2001));
@@ -133,8 +134,7 @@ try {
     assert.equal(await page.evaluate(()=>bugSignal.aborted),true,'閉じると送信を中止する');
     assert.equal(await page.evaluate(()=>bugUrls.size),0);
     assert.equal(await page.locator('#agent-bug-report-panel').count(), 0);
-    await page.locator('#btn-more-agent').click();
-    await page.locator('#btn-about-agent').click();
+    await assertFocused(page.locator('[data-about="bug"]'));
     const aboutBack = page.locator('#agent-about-panel .agent-page-back');
     await page.locator('[data-about="faq"]').click();
     assert.equal(await page.locator('#agent-faq-panel details').count(), 12);

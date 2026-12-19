@@ -123,15 +123,16 @@ try {
     const toggle = page.locator('.debate-toggle').last(), cards = page.locator('.agent-personas').last();
     assert.equal(await cards.isVisible(), false, name);
     await toggle.click(); assert.equal(await cards.isVisible(), true, name);
-    await cards.locator('.debate-view-bar [data-debate-tab="compare"]').click();
+    assert.deepEqual(await cards.locator('[data-debate-tab]').evaluateAll(list => list.map(b => b.dataset.debateTab)), ['compare', 'rounds']);
+    assert.equal(await cards.getAttribute('data-debate-view'), 'compare');
     assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' compare tab');
     assert.equal(await cards.locator('.persona-card').first().isVisible(), false, name + ' compare hides cards');
     await cards.locator('.debate-view-bar [data-debate-tab="rounds"]').click();
     assert.equal(await cards.locator('.chat-comparison').isVisible(), false, name + ' rounds hides compare');
     assert.equal(await cards.locator('.persona-card').first().isVisible(), true, name + ' rounds shows cards');
-    await cards.locator('.debate-view-bar [data-debate-tab="all"]').click();
-    assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' all tab');
-    assert.equal(await cards.locator('.persona-card').first().isVisible(), true, name + ' all shows cards');
+    await cards.locator('[data-debate-tab="compare"]').click();
+    assert.equal(await cards.locator('.chat-comparison').isVisible(), true, name + ' back to compare');
+    assert.equal(await cards.locator('.persona-card').first().isVisible(), false, name + ' compare hides rounds');
     await toggle.click(); assert.equal(await cards.isVisible(), false, name);
     await until(async () => (await page.locator('.agent-user').last().locator('.prompt-reaction').count()) === 1, name + ' reaction');
     const badge = await page.locator('.agent-user').last().locator('.prompt-reaction').evaluate(el => el.outerHTML + getComputedStyle(el, '::before').content + getComputedStyle(el, '::after').content);
@@ -306,6 +307,7 @@ try {
     assert.equal(await page.locator('.agent-turn').count(), 3);
     const last = page.locator('.agent-turn').last();
     await last.locator('.debate-toggle').click();
+    await last.locator('[data-debate-tab="rounds"]').click();
     await last.locator('.persona-card .ask-persona').nth(1).click();
     assert.equal(await input.inputValue(), '@BALTHASAR-2 ');
     await input.pressSequentially('why?');

@@ -113,21 +113,19 @@
       width: 256px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; padding: 6px 0; border-radius: var(--radius-md);
       max-height: calc(100dvh - 76px - var(--magi-safe-top) - var(--magi-safe-bottom)); overflow-y: auto; overscroll-behavior: contain;
     }
-    #agent-more-dropdown button, #agent-more-dropdown a {
+    #agent-more-dropdown button {
       display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; flex-shrink: 0;
       padding: 10px 14px; font-family: inherit; font-size: 14px; line-height: 20px;
       text-align: left; color: var(--text-color); background: transparent;
       border: none; cursor: pointer; text-decoration: none;
       transition: color var(--duration-fast), background-color var(--duration-fast);
     }
-    #agent-more-dropdown button:hover, #agent-more-dropdown button:active,
-    #agent-more-dropdown a:hover, #agent-more-dropdown a:active { color: var(--primary-color); background: var(--surface-hover); }
-    #agent-more-dropdown button:focus-visible, #agent-more-dropdown a:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px; }
+    #agent-more-dropdown button:hover, #agent-more-dropdown button:active { color: var(--primary-color); background: var(--surface-hover); }
+    #agent-more-dropdown button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px; }
     #agent-more-dropdown .menu-label { flex: 1; min-width: 0; }
     #agent-more-dropdown svg { flex: 0 0 16px; width: 16px; height: 16px; }
     #agent-more-dropdown .menu-next { flex-basis: 14px; width: 14px; height: 14px; }
     #agent-more-dropdown button:disabled { opacity: 0.38; pointer-events: none; }
-    #agent-more-dropdown hr { flex-shrink: 0; border: none; border-top: 1px solid var(--border-color); margin: 5px 0; width: 100%; }
     #agent-more-dropdown [hidden] { display: none; }
 
     /* 今日の利用回数（IP×日）の円グラフ。8割で黄、上限で赤 */
@@ -287,8 +285,6 @@
       .agent-user > span { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform 0.15s ease, filter 0.15s ease; }
       .agent-user > span.is-pressed { transform: scale(0.98); filter: brightness(1.2); }
       .agent-started { display: none; }
-      /* 通常は長押し。操作列は支援技術とTab移動に残し、フォーカス時には画面にも表示する。 */
-      .agent-reply > .reply-bar:not(:focus-within), .persona-card .reaction-bar:not(:focus-within) { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .agent-reply, .persona-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: opacity 0.15s ease; }
       .agent-reply.is-pressed, .persona-card.is-pressed { opacity: 0.78; }
     }
@@ -475,7 +471,7 @@
     .reply-bar .react-btn .rate-icon { width: 21px; height: 21px; }
     .reply-bar .reply-src { margin-left: auto; gap: 0.4rem; padding: 0 0.5rem; }
     .reply-time { padding: 0 0.25rem; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); white-space: nowrap; }
-    .agent-reply.streaming .reply-bar { opacity: 0.4; pointer-events: none; }
+    .agent-reply.streaming .reply-bar { display: none; }
     .react-btn[data-act="speak"][data-state="loading"], .react-btn[data-act="speak"][data-state="playing"] { color: var(--primary-color); }
     .speak-wait { animation: speak-spin 0.9s linear infinite; }
     @keyframes speak-spin { to { transform: rotate(360deg); } }
@@ -1066,55 +1062,25 @@
           <div id="agent-usage-pop" class="header-pop hidden" role="dialog" aria-label="Today's usage" data-ja-aria="今日の利用"></div>
         </div>
         <button id="btn-temporary-agent" type="button" aria-label="Temporary chat" aria-pressed="false"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.4"><path class="temporary-mask" d="M12 2.6C7 2.6 3.6 5.9 3.6 10c0 3 1.7 5 3.9 6.3 1.5.9 2.4 2.2 2.9 3.6.4 1.1.9 1.6 1.6 1.6s1.2-.5 1.6-1.6c.5-1.4 1.4-2.7 2.9-3.6 2.2-1.3 3.9-3.3 3.9-6.3 0-4.1-3.4-7.4-8.4-7.4Z"/><circle class="temporary-eye" cx="8.8" cy="10.2" r="2.2"/><circle class="temporary-eye" cx="15.2" cy="10.2" r="2.2"/></svg></button>
-<div class="kebab-wrap">
+        <div class="kebab-wrap">
           <button id="btn-more-agent" class="icon-btn" title="More options" aria-label="More options" data-ja-title="その他の操作" data-ja-aria="その他の操作" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-more-dropdown">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
           </button>
           <div id="agent-more-dropdown" class="header-pop hidden">
-
             <button id="btn-share-agent" type="button" title="Share / copy conversation" data-ja-title="会話を共有・コピー" disabled>
               <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
               <span class="menu-label" data-ja="会話を共有">Share conversation</span>
             </button>
-            <button id="btn-export-agent" type="button" title="Export conversation as Markdown" data-ja-title="会話をMarkdownで書き出す" disabled>
-              <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span class="menu-label" data-ja="Markdownで保存">Save as Markdown</span>
-            </button>
-            <hr />
-            <button id="btn-theme" type="button" title="Toggle theme" data-ja-title="テーマを切り替え">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-              <span id="btn-theme-label" class="menu-label">Switch theme</span>
-            </button>
-            <button id="btn-lang" type="button" title="Change language" data-ja-title="言語を切り替え">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
-              <span id="btn-lang-label" class="menu-label">Switch language</span>
-            </button>
-            <hr id="agent-app-actions-divider" />
-            <button id="btn-install-agent" type="button" hidden>
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 15h6M12 12v6"/></svg>
-              <span class="menu-label" data-ja="ホーム画面に追加">Add to Home Screen</span>
-              <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
-            </button>
             <button id="btn-settings-agent" type="button">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-              <span class="menu-label" data-ja="アプリ管理">App management</span>
+              <span class="menu-label" data-ja="設定">Settings</span>
               <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
             </button>
-            <button id="btn-bug-report-agent" type="button" class="dock-menu-item">
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 2 3m6-3-2 3M4 9h4m8 0h4M3 15h5m8 0h5M5 21l4-4m10 4-4-4"/><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M8 10h8m-4 0v10"/></svg>
-                  <span class="menu-label" data-ja="バグを報告">Report a bug</span>
-                </button>
-                <button id="btn-about-agent" type="button" >
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10v1"/></svg>
-                  <span class="menu-label" data-ja="MAGIについて">About MAGI</span>
-                <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
-                </button>
-            <hr />
-            <a href="https://tk.st/magi/" target="_blank" rel="noopener noreferrer" title="Legacy MAGI deliberation (v1)" data-ja-title="旧MAGIの討議（v1）">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
-              <span class="menu-label" data-ja="旧MAGIを開く">Open Legacy MAGI</span>
-              <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            </a>
+            <button id="btn-about-agent" type="button">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10v1"/></svg>
+              <span class="menu-label" data-ja="MAGIについて">About MAGI</span>
+              <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -1170,14 +1136,8 @@
     </div>
   </div>
 
-  <script src="native-history.js?v=20261025_2"></script>
-  <script src="vendor/Readability.js?v=0.6.0"></script>
-  <script src="native-input.js?v=20261022_1"></script>
-  <script src="native-widget.js?v=20261022_1"></script>
-  <script src="native-background.js?v=20261025_4"></script>
-  <script src="native-location.js?v=20261025_2"></script>
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261219_15"></script>
+  <script src="app.js?v=20261219_16"></script>
 </body>
 </html>

@@ -1527,13 +1527,24 @@ function syncAgentComposer() {
   var open = agentComposer.classList.contains('is-expanded');
   var menuOpen = !document.getElementById('agent-mode-menu').hidden || !document.getElementById('agent-attach-menu').hidden;
   var want = document.activeElement === agentInput || (open && (agentComposerPressing || menuOpen || !!agentComposer.querySelector(':focus-visible')));
-  if (want === open) return;
+  if (want !== open) setAgentComposer(want);
+}
+function setAgentComposer(want) {
   var gap = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop;
   agentComposer.classList.toggle('is-expanded', want);
   fitAgentInput();
   if (gap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - gap, behavior: 'instant' });
 }
 function settleAgentComposer() { clearTimeout(agentComposerRelease); agentComposerPressing = false; syncAgentComposer(); }
+// 会話の中のメニューを開く前に、入力欄を先に1段へ戻す（AGENT_MSG_MENU）。形を変えたら true。
+// takesFocus はメニューが焦点を取るか。取らず入力欄に焦点が残るなら2段のままで、後から形が変わらないので何もしない
+function yieldAgentComposer(takesFocus) {
+  clearTimeout(agentComposerRelease); agentComposerPressing = false;
+  if (!agentComposer.classList.contains('is-expanded')) return false;
+  if (document.activeElement === agentInput) { if (!takesFocus) return false; agentInput.blur(); }
+  setAgentComposer(false);
+  return true;
+}
 agentInput.addEventListener('focus', syncAgentComposer);
 document.addEventListener('focusin', syncAgentComposer);
 agentComposer.addEventListener('focusout', function () { setTimeout(syncAgentComposer, 0); });
@@ -1710,9 +1721,10 @@ function replyBarHTML() {
   function b(act, label, icon, extra) { return '<button type="button" class="react-btn" data-act="' + act + '" title="' + label + '" aria-label="' + label + '"' + (extra || '') + '>' + icon + '</button>'; }
   return '<div class="reaction-bar reply-bar" data-target="integrated">'
     + b('copy', tr('Copy', 'コピー'), ICON_COPY)
-    + (agentCanShare() ? b('share', tr('Share', '共有'), ICON_SHARE) : '')
     + b('speak', tr('Read aloud', '読み上げ'), ICON_SPEAK, ' aria-pressed="false" hidden')
     + b('retry', tr('Try again', 'もう一度試す'), ICON_RETRY, ' hidden')
+    + (agentCanShare() ? b('share', tr('Share', '共有'), ICON_SHARE) : '')
+    + b('more', tr('More reply actions', '回答のその他の操作'), ICON_PROMPT_MORE, ' aria-haspopup="menu" aria-expanded="false"')
     + rateBtnHTML()
     + '<button type="button" class="react-btn reply-src" data-act="sources" hidden></button>'
     + '</div>';
@@ -2033,7 +2045,7 @@ function agentBarButton(bar, act) {
   return btn && !btn.hidden ? btn : null;
 }
 // 項目：{ act, icon, label, run } と、評価の行 { rate: bar }
-function agentMenuItems(el, compact) {
+function agentMenuItems(el, compact, replyMore) {
   var ja = agentMenuJa(), items = [];
   var label = function (en, jp) { return ja ? jp : en; };
   var user = el.classList.contains('agent-user');
@@ -2057,6 +2069,7 @@ function agentMenuItems(el, compact) {
     }
     if (!text) return items;
     if (compact) items.push({ act: 'quote', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6h5v6H5zM10 12q0 5-5 6M14 6h5v6h-5zM19 12q0 5-5 6"/></svg>', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text); } });
+    if (replyMore) return items;
     items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () {
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { agentToast(label('Copied.', 'コピーしました')); }, function () { agentToast(label('Could not copy.', 'コピーできませんでした')); });
     } });
@@ -2111,9 +2124,10 @@ function agentRetryModes(el) {
 }
 // custom（{ label, items }）を渡すと、吹き出し以外（保存した会話の行）の項目で開く。how の 'context' は右クリックの位置に出す
 function openPromptMenu(el, anchor, how, point, retryModes, custom) {
-  var compact = how === 'toolbar' || how === 'key-toolbar';
+  var replyMore = how === 'reply-more';
+  var compact = replyMore || how === 'toolbar' || how === 'key-toolbar';
   var user = el.classList.contains('agent-user'), at = user && !compact ? Number(el.dataset.at) : 0;
-  var items = custom ? custom.items : retryModes ? agentRetryModes(el) : agentMenuItems(el, compact);
+  var items = custom ? custom.items : retryModes ? agentRetryModes(el) : agentMenuItems(el, compact, replyMore);
   if (!items.length && !at) return;
   closePromptMenu();
   var ja = agentMenuJa();
@@ -2176,7 +2190,7 @@ function openPromptMenu(el, anchor, how, point, retryModes, custom) {
   var top = below + h > maxBottom ? Math.max(minTop, Math.min(above, maxBottom - h)) : Math.max(minTop, below);
   var left = atPoint ? point.x + 2 : byPoint ? point.x - w / 2 : how === 'press' || compact ? r.right - w : r.left;
   menu.style.top = top + 'px'; menu.style.left = Math.min(Math.max(8, left), vw - w - 8) + 'px';
-  if (retryModes || how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
+  if (replyMore || retryModes || how === 'key' || how === 'key-toolbar') { var first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }); }
 }
 (function () {
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -2223,11 +2237,23 @@ function openPromptMenu(el, anchor, how, point, retryModes, custom) {
       }
       return;
     }
+    var replyMore = e.target.closest('.reply-bar [data-act="more"]');
+    if (replyMore) {
+      if (promptMenu && promptMenu.agentAnchor === replyMore) closePromptMenu();
+      else openAfterComposer(replyMore.closest('.agent-reply'), replyMore, 'reply-more');
+      return;
+    }
     var more = e.target.closest('.prompt-more');
     if (!more) return;
     if (promptMenu && promptMenu.agentAnchor === more) { closePromptMenu(); return; }
-    openPromptMenu(more.closest('.agent-user'), more, e.detail === 0 ? 'key' : 'click');
+    openAfterComposer(more.closest('.agent-user'), more, e.detail === 0 ? 'key' : 'click');
   }, true);
+  // 入力欄から焦点が離れると入力欄が1段に縮み、末尾を合わせるスクロールが起きる。下のスクロールの見張りがそれでメニューを閉じないよう、
+  // 先に縮めてから、そのスクロールが届いた後（次の描画）で開く。縮めなかったときはすぐ開く
+  function openAfterComposer(el, anchor, how) {
+    if (!yieldAgentComposer(how !== 'click')) { openPromptMenu(el, anchor, how); return; }
+    requestAnimationFrame(function () { if (anchor.isConnected) openPromptMenu(el, anchor, how); });
+  }
   // 長押し：指が 0.45 秒動かなければメニューを開く。動いたら（スクロール）やめる。離したときの click は捨てる
   agentLog.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' || promptSkipPress) return;
@@ -2355,7 +2381,7 @@ function agentPersonalizationFormHTML() {
 }
 function agentHistorySettingHTML(native) {
   return '<div class="agent-settings-card"><p id="history-storage-status" class="agent-settings-meta" role="status"></p>' + (native ? '' : '<p id="history-persist-status" class="agent-settings-meta" role="status"></p>')
-    + '<div class="native-settings-actions"><button type="button" id="history-export">' + tr('Export all chats', '全会話を書き出す') + '<small>' + tr('JSON · without images', 'JSON形式・画像を除く') + '</small></button>'
+    + '<div class="native-settings-actions" id="history-actions"><button type="button" id="history-export">' + tr('Export all chats', '全会話を書き出す') + '<small>' + tr('JSON · without images', 'JSON形式・画像を除く') + '</small></button>'
     + '<button type="button" id="history-import">' + tr('Import chats', '会話を読み込む') + '<small>' + tr('From an exported JSON file', '書き出したJSONファイルから') + '</small></button>'
     + (native ? '' : '<button type="button" id="history-persist" hidden>' + tr('Protect saved chats', '消されにくくする') + '<small>' + tr('Ask the browser to keep them', 'ブラウザに保持を求める') + '</small></button>')
     + '<button type="button" id="history-clear" class="agent-setting-danger">' + tr('Delete all chats', '全会話を削除') + '<small>' + tr('Clear history on this device', 'この端末の履歴を削除') + '</small></button></div>'
@@ -2705,12 +2731,11 @@ async function agentWebHistoryReady() {
 }
 async function initAgentManagement(panel) {
   if (agentManagementNative()) { await initNativeSettings(panel); return; }
-  panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device', '端末'),
+  panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device settings', '端末の設定'),
     agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Find places near your IP address.', 'IPアドレスから近くの場所を検索'),
       tr('Use the city and region estimated from your IP address for location-based searches. This does not request GPS permission. Changes apply to your next message.', '場所に応じた検索に、IPアドレスから推定した市・地域を使います。GPSの許可は求めません。変更は次の送信から反映します。'))
     + agentSettingCard('native-notification', tr('Notifications', '通知'), tr('Notify when a reply is ready.', '回答の完了をお知らせ'),
-      tr('Notify when a reply finishes while this page is open in the background. Browser permission is required. This does not keep receiving replies after the page is closed. Temporary chats are not notified.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を通知します。ブラウザの許可が必要です。画面を閉じた後の受信には対応しません。一時チャットは通知しません。'), { disabled: true }))
-    + agentSettingsSection(tr('Data', 'データ'), conversationStorageSettingHTML() + agentHistorySettingHTML(false));
+      tr('Notify when a reply finishes while this page is open in the background. Browser permission is required. This does not keep receiving replies after the page is closed. Temporary chats are not notified.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を通知します。ブラウザの許可が必要です。画面を閉じた後の受信には対応しません。一時チャットは通知しません。'), { disabled: true }));
   bindConversationStorageSetting(panel);
   bindAgentFlagSetting(panel, 'native-location', 'magi_location_enabled', true);
   var status = panel.querySelector('#history-storage-status');
@@ -2808,9 +2833,31 @@ function saveAgentPersonalization(value) {
   localStorage.setItem('magi_personalization_v1', JSON.stringify(next));
 }
 function showAgentSettings() {
-  var panel = makeAgentPanel('agent-settings-panel', tr('App management', 'アプリ管理'),
-    '<div class="agent-settings-content">' + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')) + agentPersonalizationFormHTML()) + '<div id="agent-native-settings"></div></div>');
+  var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
+    '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'),
+      '<div class="agent-settings-card"><div class="native-settings-actions">'
+      + '<button type="button" id="btn-theme"><span id="btn-theme-label"></span></button>'
+      + '<button type="button" id="btn-lang">' + tr('Switch to Japanese', 'Englishに切替') + '</button></div></div>')
+    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
+    + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML())
+    + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
+    + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
+  var theme = panel.querySelector('#btn-theme');
+  function themeLabel() {
+    var dark = document.documentElement.dataset.theme === 'dark';
+    theme.querySelector('span').textContent = dark ? tr('Switch to light mode', 'ライトモードに切替') : tr('Switch to dark mode', 'ダークモードに切替');
+  }
+  themeLabel();
+  theme.addEventListener('click', function () { toggleTheme(); themeLabel(); });
+  // 開いている間に端末のテーマが変わったとき（端末の設定に従う間）も、ボタンの文言を今の色に合わせる。画面を閉じたら見張りを外す
+  if (window.MutationObserver) new MutationObserver(function (_, watch) { if (!panel.isConnected) { watch.disconnect(); return; } themeLabel(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  panel.querySelector('#btn-lang').addEventListener('click', function () {
+    if (!panel.querySelector('.personal-actions').hidden && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
+    closeAgentPanels();
+    setLanguage(agentMenuJa() ? 'en' : 'ja');
+    document.getElementById('btn-more-agent').focus();
+  });
   bindAgentFlagSetting(panel, 'debate-open', 'magi_debate_open', false);
   panel.querySelector('#debate-open-toggle').addEventListener('click', function () {
     agentLog.querySelectorAll('.debate-toggle').forEach(function (btn) { setDebateOpen(btn, agentFlag('magi_debate_open', false)); });
@@ -2921,7 +2968,7 @@ function showAgentTemporaryDetails() {
     + tr('MAGI does not store these conversations for model training. Conversations still go to external AI providers under their own retention and training policies. MAGI cannot guarantee that all providers exclude training.', 'MAGIでは、この会話をモデル学習用に保存しません。ただし会話は外部AIへ送られ、各社の保存・学習方針が適用されます。すべての送信先で学習に使われないとは保証できません。') + '</p>'
     + '<p>' + tr('Read aloud sends the reply to Fish Audio, whose terms permit training use. Temporary audio is not cached by MAGI. Copying leaves text on the clipboard. Ratings and sharing are unavailable.', '読み上げでは回答本文をFish Audioに送ります。同社の規約は学習利用を認めています。一時チャットの音声はMAGIでキャッシュしません。コピー先には内容が残ります。評価・共有は利用できません。') + '</p>'
     + '<h3>' + tr('Your personalization choice', 'パーソナライズを選べます') + '</h3><p>'
-    + tr('Choose whether this chat uses the preferred name and custom instructions saved in App management. This choice lasts only for this temporary chat and does not change normal-chat settings. Changes apply to the next message; messages already sent are not recalled.', 'アプリ管理に保存した呼び方・カスタム指示を、このチャットで使うか選べます。この選択は一時チャットの間だけ有効で、通常チャットの設定は変えません。変更は次の送信から反映し、すでに送った内容は取り消しません。') + '</p></div>');
+    + tr('Choose whether this chat uses the preferred name and custom instructions saved in Settings. This choice lasts only for this temporary chat and does not change normal-chat settings. Changes apply to the next message; messages already sent are not recalled.', '設定に保存した呼び方・カスタム指示を、このチャットで使うか選べます。この選択は一時チャットの間だけ有効で、通常チャットの設定は変えません。変更は次の送信から反映し、すでに送った内容は取り消しません。') + '</p></div>');
   dialog.querySelector('[data-privacy-close]').focus();
 }
 function showAgentTemporarySettings() {
@@ -2929,7 +2976,7 @@ function showAgentTemporarySettings() {
   var dialog = makeAgentPrivacyDialog(tr('Temporary chat settings', '一時チャットの設定'),
     '<form id="agent-temporary-settings-form"><fieldset><legend>' + tr('Personalization for this chat', 'このチャットのパーソナライズ') + '</legend>'
     + '<label><input type="radio" name="temporary-personalization" value="on"><span><strong>' + tr('Personalized', 'パーソナライズ') + '</strong><small>'
-    + tr('Use the preferred name and custom instructions saved in App management.', 'アプリ管理に保存した呼び方・カスタム指示を参照します。') + '</small></span></label>'
+    + tr('Use the preferred name and custom instructions saved in Settings.', '設定に保存した呼び方・カスタム指示を参照します。') + '</small></span></label>'
     + '<label><input type="radio" name="temporary-personalization" value="off"><span><strong>' + tr('Without personalization', 'パーソナライズなし') + '</strong><small>'
     + tr('Do not use the saved name or custom instructions in the next request.', '次の送信では保存した呼び方・カスタム指示を使用しません。') + '</small></span></label></fieldset>'
     + '<p>' + tr('Only for this chat, from your next message. Normal-chat settings stay unchanged.', 'このチャットの次の送信から適用します。通常チャットの設定は変わりません。') + '</p>'
@@ -3114,7 +3161,7 @@ function syncAgentPrivacyUI() {
     if (choice.textContent !== label) choice.textContent = label;
     choice.disabled = !!(button && button.disabled);
   }
-  ['btn-share-agent','btn-export-agent'].forEach(function (id) { var el = document.getElementById(id); if (el) el.hidden = temporary; });
+  document.getElementById('btn-share-agent').hidden = temporary;
   var voice = document.getElementById('agent-voice'); if (voice) { if (temporary) { if (!voice.hidden) voice.dataset.privacyAvailable = 'true'; voice.hidden = true; } else if (voice.dataset.privacyAvailable === 'true') voice.hidden = false; }
   var camera = document.querySelector('#agent-attach-menu [data-source="camera"]'); if (camera) camera.hidden = temporary || !(typeof nativeAndroid !== 'undefined' && nativeAndroid || agentCameraAvailable());
   if (temporary) {
@@ -3811,9 +3858,9 @@ function magiLogViewport(log) {
   return { top: rect.top, bottom: Math.max(rect.top, rect.bottom - inset) };
 }
 
-// 自動移動は即時に確定し、smoothスクロールの途中を手動操作と誤認しない。
+// 自動移動は即時に確定する。描画時の丸めで1pxずれた通知は手動の読み戻しに数えない。
 // 人格の更新後は検討内容の末尾と回答を追い、手動の読み戻しで停止、下矢印で再開する。
-function createMagiView(turn,options){options=Object.assign({},options,{id:String(options.id||"panel").replace(/[^a-z0-9_-]/gi,"")||"panel"});var ja=!!options.ja,alive=options.alive||function(){return!0},status=options.announce||function(){},log=options.log,box=document.createElement("section");box.className="magi-panel";var shapes=["M43 258H190L290 342V439H43Z","M226 50H440V250L374 303H291L226 250Z","M475 258H623V439H375V342Z"],centers=[[167,367],[333,222],[499,367]],order=["CASPER-3","BALTHASAR-2","MELCHIOR-1"],svg='<svg viewBox="0 0 700 470" role="img" xmlns="http://www.w3.org/2000/svg"><title></title><defs><pattern id="magi-hatch-'+options.id+'" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="var(--magi-gray)"/><path d="M-3 3L3-3M0 12L12 0M9 15L15 9" stroke="var(--magi-hatch)" stroke-width="4"/></pattern></defs><path class="magi-rule" d="M24 50H224V59H24ZM24 54.5H224M24 124H224V133H24ZM24 128.5H224M443 50H643V59H443ZM443 54.5H643M443 124H643V133H443ZM443 128.5H643"/><g class="magi-mincho"><text x="40" y="112" font-size="62" textLength="174" lengthAdjust="spacingAndGlyphs">提訴</text><text x="456" y="112" font-size="62" textLength="174" lengthAdjust="spacingAndGlyphs">決議</text></g><g class="magi-meta"><text x="40" y="163" font-size="30" textLength="146" lengthAdjust="spacingAndGlyphs">CODE : '+("000"+Math.floor(Math.random()*1e3)).slice(-3)+'</text><text x="68" y="187">FILE:MAGI_SYS</text><text x="68" y="203">EXTENTION:6008</text><text x="68" y="219">EX_MODE:OFF</text><text x="68" y="235">PRIORITY:AAA</text></g><path class="magi-link" d="M263 280L238 302M404 280L427 302M290 370H375"/><text class="magi-mincho" x="333" y="336" text-anchor="middle" font-size="34">MAGI</text>';order.forEach(function(k,i){var c=centers[i];svg+='<g data-magi-node="'+k+'"><path class="magi-node" d="'+shapes[i]+'"/><g text-anchor="middle"><text class="magi-code" textLength="'+[174,201,218][i]+'" lengthAdjust="spacingAndGlyphs" x="'+c[0]+'" y="'+c[1]+'">'+k.replace("-","·")+"</text></g></g>"}),svg+='<g data-magi-verdict=""><rect x="496" y="182" width="125" height="54"/><rect x="500" y="186" width="117" height="46"/><text class="magi-mincho" x="558.5" y="223" font-size="36" text-anchor="middle"></text></g></svg>',box.innerHTML=svg,Object.keys(MAGI_COLORS).forEach(function(k){box.style.setProperty("--magi-"+k,MAGI_COLORS[k])});var motionBox=document.createElement("div");motionBox.className="magi-motion";var motionText=document.createElement("span");motionBox.appendChild(motionText);var full=document.createElement("button");full.type="button",full.textContent=ja?"全文":"Full text",full.setAttribute("aria-expanded","false"),motionBox.appendChild(full),full.addEventListener("click",function(){var on=full.getAttribute("aria-expanded")!=="true";full.setAttribute("aria-expanded",String(on)),motionBox.classList.toggle("expanded",on)});var roundEl=document.createElement("span");roundEl.className="magi-round",motionBox.appendChild(roundEl);var cards=turn.querySelector(".agent-personas"),reply=turn.querySelector(".agent-reply"),anchor=cards||reply;turn.insertBefore(box,anchor),turn.insertBefore(motionBox,anchor);var state=null,timer=null,motion="",latestFrame=null,announced=!1,closed=!1,waiters=[],tracking=!0,followingPanel=!0,lastScroll=log?log.scrollTop:0,jump=log&&log.parentElement&&log.parentElement.querySelector("#agent-scroll-bottom"),media=window.matchMedia("(prefers-reduced-motion: reduce)");function now(){return performance.now()}function move(delta){log.scrollTo({top:log.scrollTop+delta,behavior:"instant"});lastScroll=log.scrollTop}function scroll(){followingPanel=!1;if(!(!log||!tracking||document.hidden)){var r=reply.getBoundingClientRect(),v=magiLogViewport(log);r.bottom>v.bottom&&move(Math.min(r.bottom-v.bottom,Math.max(0,r.top-v.top)))}}function pin(){if(log&&tracking&&!document.hidden)move(box.getBoundingClientRect().top-log.getBoundingClientRect().top)}function onScroll(){log.scrollTop!==lastScroll&&(tracking=log.scrollHeight-log.scrollTop-log.clientHeight<24);lastScroll=log.scrollTop}function resume(){tracking=!0;followingPanel=!1;log&&!document.hidden&&move(log.scrollHeight-log.clientHeight-log.scrollTop)}function resize(){var viewport=window.visualViewport?window.visualViewport.height:window.innerHeight,bounds=log&&magiLogViewport(log);box.style.maxHeight="min(60vh,"+Math.max(0,Math.min(viewport,bounds?bounds.bottom-bounds.top:viewport)*.6)+"px)",state&&!latestFrame.explanation&&(followingPanel?pin():scroll())}function note(n){return n.issue==="no_response"?ja?"応答なし":"No response":n.issue==="unreadable"?ja?"票を判定できない":"Unreadable vote":""}function label(n){return n.state==="debating"?n.pending?ja?"票を確認中":"Checking vote":n.vote?(n.round===1?ja?"初回: ":"Initial: ":ja?"第"+n.round+"回の票: ":"Round "+n.round+": ")+magiWord(n.vote,ja):ja?"審議中":"Deliberating":n.state==="absent"?"NO RESPONSE":n.state==="unreadable"?ja?"票を判定できない":"Unreadable vote":magiWord(n.vote,ja)+(n.state==="carried"?ja?"（第"+n.round+"回の票）":" (round "+n.round+")":"")}function render(frame){latestFrame=frame,motionText.textContent=motion.slice(0,full.getAttribute("aria-expanded")==="true"?motion.length:frame.motionChars),MAGI_IDS.forEach(function(k){var el=box.querySelector('[data-magi-node="'+k+'"]'),n=frame.nodes[k];el.querySelector(".magi-node").style.fill=n.state==="unreadable"?"url(#magi-hatch-"+options.id+")":n.color,el.style.color=n.ink,el.querySelector(".magi-node").style.strokeWidth=frame.emphasis===k?"4":"1.2"});var v=frame.result,r=v?v.result:null,ver=box.querySelector("[data-magi-verdict]"),fill=r==="hold"?MAGI_COLORS.orange:r?MAGI_COLORS[r]:MAGI_COLORS.ground;ver.style.color=r?MAGI_COLORS.ink:MAGI_COLORS.orange,ver.querySelectorAll("rect").forEach(function(el){el.style.fill=fill,el.style.strokeWidth=frame.emphasis==="verdict"?"3":"1.2"});var word=r==="approve"?"承認":r==="reject"?"否決":r==="hold"?"保留":"審議中";ver.querySelector(".magi-mincho").textContent=word;var desc=motion+" / "+(r?magiWord(r,ja):ja?word:"Deliberating")+" / "+MAGI_IDS.map(function(k){var n=frame.nodes[k],issue=note(n);return k+": "+label(n)+(issue&&n.state==="carried"?", "+issue:"")}).join(", ");box.querySelector("svg").setAttribute("aria-label",desc),box.querySelector("title").textContent=desc,roundEl.textContent=frame.round>=3?ja?"第"+frame.round+"回審議 "+frame.round+"/5":"Round "+frame.round+"/5":"",v&&!announced&&(announced=!0,status((ja?"MAGI の":"MAGI ")+magiSummary(v,ja))),frame.explanation&&options.explain&&(options.explain(),scroll())}function settle(){latestFrame&&latestFrame.explanation&&waiters.splice(0).forEach(function(resolve){resolve()})}function advance(input){if(closed||!alive()){dispose();return}clearTimeout(timer);var t=now(),out=magiStep(state,input,t,!document.hidden,media.matches);state=out.state,render(out.frame),out.frame.ack&&(out=magiStep(state,{event:"applied"},now(),!document.hidden,media.matches),state=out.state,render(out.frame)),settle(),out.next!==null&&(timer=setTimeout(function(){advance(null)},Math.max(1,out.next-now())))}function dispose(){closed||(closed=!0,clearTimeout(timer),document.removeEventListener("visibilitychange",changed),media.removeEventListener("change",changed),window.removeEventListener("resize",resize),window.visualViewport&&window.visualViewport.removeEventListener("resize",resize),log&&log.removeEventListener("scroll",onScroll),jump&&jump.removeEventListener("click",resume),waiters.splice(0).forEach(function(resolve){resolve()}))}function changed(){advance(null)}return document.addEventListener("visibilitychange",changed),media.addEventListener("change",changed),window.addEventListener("resize",resize),window.visualViewport&&window.visualViewport.addEventListener("resize",resize),log&&log.addEventListener("scroll",onScroll,{passive:!0}),jump&&jump.addEventListener("click",resume),resize(),{push:function(ev,d){ev==="motion"&&(motion=d.text,motionText.textContent=motion),advance({event:ev,data:d}),(ev==="persona"||ev==="ask")&&scroll()},wait:function(){return latestFrame&&latestFrame.explanation?Promise.resolve():new Promise(function(resolve){waiters.push(resolve)})},finish:function(){advance({event:"finish"})},dispose,ready:function(){return!!(latestFrame&&latestFrame.explanation)},explanationChanged:scroll,start:pin}}
+function createMagiView(turn,options){options=Object.assign({},options,{id:String(options.id||"panel").replace(/[^a-z0-9_-]/gi,"")||"panel"});var ja=!!options.ja,alive=options.alive||function(){return!0},status=options.announce||function(){},log=options.log,box=document.createElement("section");box.className="magi-panel";var shapes=["M43 258H190L290 342V439H43Z","M226 50H440V250L374 303H291L226 250Z","M475 258H623V439H375V342Z"],centers=[[167,367],[333,222],[499,367]],order=["CASPER-3","BALTHASAR-2","MELCHIOR-1"],svg='<svg viewBox="0 0 700 470" role="img" xmlns="http://www.w3.org/2000/svg"><title></title><defs><pattern id="magi-hatch-'+options.id+'" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="var(--magi-gray)"/><path d="M-3 3L3-3M0 12L12 0M9 15L15 9" stroke="var(--magi-hatch)" stroke-width="4"/></pattern></defs><path class="magi-rule" d="M24 50H224V59H24ZM24 54.5H224M24 124H224V133H24ZM24 128.5H224M443 50H643V59H443ZM443 54.5H643M443 124H643V133H443ZM443 128.5H643"/><g class="magi-mincho"><text x="40" y="112" font-size="62" textLength="174" lengthAdjust="spacingAndGlyphs">提訴</text><text x="456" y="112" font-size="62" textLength="174" lengthAdjust="spacingAndGlyphs">決議</text></g><g class="magi-meta"><text x="40" y="163" font-size="30" textLength="146" lengthAdjust="spacingAndGlyphs">CODE : '+("000"+Math.floor(Math.random()*1e3)).slice(-3)+'</text><text x="68" y="187">FILE:MAGI_SYS</text><text x="68" y="203">EXTENTION:6008</text><text x="68" y="219">EX_MODE:OFF</text><text x="68" y="235">PRIORITY:AAA</text></g><path class="magi-link" d="M263 280L238 302M404 280L427 302M290 370H375"/><text class="magi-mincho" x="333" y="336" text-anchor="middle" font-size="34">MAGI</text>';order.forEach(function(k,i){var c=centers[i];svg+='<g data-magi-node="'+k+'"><path class="magi-node" d="'+shapes[i]+'"/><g text-anchor="middle"><text class="magi-code" textLength="'+[174,201,218][i]+'" lengthAdjust="spacingAndGlyphs" x="'+c[0]+'" y="'+c[1]+'">'+k.replace("-","·")+"</text></g></g>"}),svg+='<g data-magi-verdict=""><rect x="496" y="182" width="125" height="54"/><rect x="500" y="186" width="117" height="46"/><text class="magi-mincho" x="558.5" y="223" font-size="36" text-anchor="middle"></text></g></svg>',box.innerHTML=svg,Object.keys(MAGI_COLORS).forEach(function(k){box.style.setProperty("--magi-"+k,MAGI_COLORS[k])});var motionBox=document.createElement("div");motionBox.className="magi-motion";var motionText=document.createElement("span");motionBox.appendChild(motionText);var full=document.createElement("button");full.type="button",full.textContent=ja?"全文":"Full text",full.setAttribute("aria-expanded","false"),motionBox.appendChild(full),full.addEventListener("click",function(){var on=full.getAttribute("aria-expanded")!=="true";full.setAttribute("aria-expanded",String(on)),motionBox.classList.toggle("expanded",on)});var roundEl=document.createElement("span");roundEl.className="magi-round",motionBox.appendChild(roundEl);var cards=turn.querySelector(".agent-personas"),reply=turn.querySelector(".agent-reply"),anchor=cards||reply;turn.insertBefore(box,anchor),turn.insertBefore(motionBox,anchor);var state=null,timer=null,motion="",latestFrame=null,announced=!1,closed=!1,waiters=[],tracking=!0,followingPanel=!0,lastScroll=log?log.scrollTop:0,jump=log&&log.parentElement&&log.parentElement.querySelector("#agent-scroll-bottom"),media=window.matchMedia("(prefers-reduced-motion: reduce)");function now(){return performance.now()}function move(delta){log.scrollTo({top:log.scrollTop+delta,behavior:"instant"});lastScroll=log.scrollTop}function scroll(){followingPanel=!1;if(!(!log||!tracking||document.hidden)){var r=reply.getBoundingClientRect(),v=magiLogViewport(log);r.bottom>v.bottom&&move(Math.min(r.bottom-v.bottom,Math.max(0,r.top-v.top)))}}function pin(){if(log&&tracking&&!document.hidden)move(box.getBoundingClientRect().top-log.getBoundingClientRect().top)}function onScroll(){if(Math.abs(log.scrollTop-lastScroll)<=1)return;tracking=log.scrollHeight-log.scrollTop-log.clientHeight<24;lastScroll=log.scrollTop}function resume(){tracking=!0;followingPanel=!1;log&&!document.hidden&&move(log.scrollHeight-log.clientHeight-log.scrollTop)}function resize(){var viewport=window.visualViewport?window.visualViewport.height:window.innerHeight,bounds=log&&magiLogViewport(log);box.style.maxHeight="min(60vh,"+Math.max(0,Math.min(viewport,bounds?bounds.bottom-bounds.top:viewport)*.6)+"px)",state&&!latestFrame.explanation&&(followingPanel?pin():scroll())}function note(n){return n.issue==="no_response"?ja?"応答なし":"No response":n.issue==="unreadable"?ja?"票を判定できない":"Unreadable vote":""}function label(n){return n.state==="debating"?n.pending?ja?"票を確認中":"Checking vote":n.vote?(n.round===1?ja?"初回: ":"Initial: ":ja?"第"+n.round+"回の票: ":"Round "+n.round+": ")+magiWord(n.vote,ja):ja?"審議中":"Deliberating":n.state==="absent"?"NO RESPONSE":n.state==="unreadable"?ja?"票を判定できない":"Unreadable vote":magiWord(n.vote,ja)+(n.state==="carried"?ja?"（第"+n.round+"回の票）":" (round "+n.round+")":"")}function render(frame){latestFrame=frame,motionText.textContent=motion.slice(0,full.getAttribute("aria-expanded")==="true"?motion.length:frame.motionChars),MAGI_IDS.forEach(function(k){var el=box.querySelector('[data-magi-node="'+k+'"]'),n=frame.nodes[k];el.querySelector(".magi-node").style.fill=n.state==="unreadable"?"url(#magi-hatch-"+options.id+")":n.color,el.style.color=n.ink,el.querySelector(".magi-node").style.strokeWidth=frame.emphasis===k?"4":"1.2"});var v=frame.result,r=v?v.result:null,ver=box.querySelector("[data-magi-verdict]"),fill=r==="hold"?MAGI_COLORS.orange:r?MAGI_COLORS[r]:MAGI_COLORS.ground;ver.style.color=r?MAGI_COLORS.ink:MAGI_COLORS.orange,ver.querySelectorAll("rect").forEach(function(el){el.style.fill=fill,el.style.strokeWidth=frame.emphasis==="verdict"?"3":"1.2"});var word=r==="approve"?"承認":r==="reject"?"否決":r==="hold"?"保留":"審議中";ver.querySelector(".magi-mincho").textContent=word;var desc=motion+" / "+(r?magiWord(r,ja):ja?word:"Deliberating")+" / "+MAGI_IDS.map(function(k){var n=frame.nodes[k],issue=note(n);return k+": "+label(n)+(issue&&n.state==="carried"?", "+issue:"")}).join(", ");box.querySelector("svg").setAttribute("aria-label",desc),box.querySelector("title").textContent=desc,roundEl.textContent=frame.round>=3?ja?"第"+frame.round+"回審議 "+frame.round+"/5":"Round "+frame.round+"/5":"",v&&!announced&&(announced=!0,status((ja?"MAGI の":"MAGI ")+magiSummary(v,ja))),frame.explanation&&options.explain&&(options.explain(),scroll())}function settle(){latestFrame&&latestFrame.explanation&&waiters.splice(0).forEach(function(resolve){resolve()})}function advance(input){if(closed||!alive()){dispose();return}clearTimeout(timer);var t=now(),out=magiStep(state,input,t,!document.hidden,media.matches);state=out.state,render(out.frame),out.frame.ack&&(out=magiStep(state,{event:"applied"},now(),!document.hidden,media.matches),state=out.state,render(out.frame)),settle(),out.next!==null&&(timer=setTimeout(function(){advance(null)},Math.max(1,out.next-now())))}function dispose(){closed||(closed=!0,clearTimeout(timer),document.removeEventListener("visibilitychange",changed),media.removeEventListener("change",changed),window.removeEventListener("resize",resize),window.visualViewport&&window.visualViewport.removeEventListener("resize",resize),log&&log.removeEventListener("scroll",onScroll),jump&&jump.removeEventListener("click",resume),waiters.splice(0).forEach(function(resolve){resolve()}))}function changed(){advance(null)}return document.addEventListener("visibilitychange",changed),media.addEventListener("change",changed),window.addEventListener("resize",resize),window.visualViewport&&window.visualViewport.addEventListener("resize",resize),log&&log.addEventListener("scroll",onScroll,{passive:!0}),jump&&jump.addEventListener("click",resume),resize(),{push:function(ev,d){ev==="motion"&&(motion=d.text,motionText.textContent=motion),advance({event:ev,data:d}),(ev==="persona"||ev==="ask")&&scroll()},wait:function(){return latestFrame&&latestFrame.explanation?Promise.resolve():new Promise(function(resolve){waiters.push(resolve)})},finish:function(){advance({event:"finish"})},dispose,ready:function(){return!!(latestFrame&&latestFrame.explanation)},explanationChanged:scroll,start:pin}}
 function magiDismiss(turn,reason,ja){var row=document.createElement("div");row.className="magi-dismiss",row.textContent=reason==="failed"?ja?"議題を整えられませんでした — 通常の回答に切り替えます":"Could not prepare the motion — answering normally":ja?"提訴却下 — 通常の回答に切り替えます":"Motion dismissed — answering normally",turn.insertBefore(row,turn.firstChild)}
 function magiBadge(turn,d,ja){var card=turn.querySelector('.persona-card[data-codename="'+d.codename+'"]'),slot=card&&card.querySelector('.persona-round[data-round="'+d.round+'"]');if(!slot)return;var prev="",round=0;card.querySelectorAll(".persona-round").forEach(function(x){var r=+x.dataset.round;if(r<d.round&&r>round&&x.dataset.magiVote){prev=x.dataset.magiVote;round=r}});slot.dataset.magiVote=d.vote_state==="final"?d.vote||"":"";var b=slot.querySelector(".magi-vote-badge");b||(b=document.createElement("span"),b.className="magi-vote-badge",slot.appendChild(b));b.textContent=d.vote_state==="pending"?"…":d.vote?(prev&&prev!==d.vote?magiWord(prev,ja)+"→":"")+magiWord(d.vote,ja):d.absent?"NO RESPONSE":ja?"票なし":"NO VOTE"}
 function magiWord(v,ja){return(ja?{approve:"承認",reject:"否決",hold:"保留"}:{approve:"APPROVED",reject:"REJECTED",hold:"HOLD"})[v]}
@@ -4647,14 +4694,13 @@ function setupDebateViewBar(cards) {
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
   [
-    ['all', tr('All', 'すべて')],
     ['compare', tr('Summary', '比較')],
     ['rounds', tr('All rounds', '全ラウンド')]
   ].forEach(function (opt) {
     var b = document.createElement('button');
     b.type = 'button';
     b.dataset.debateTab = opt[0];
-    b.setAttribute('aria-pressed', String(opt[0] === 'all'));
+    b.setAttribute('aria-pressed', String(opt[0] === 'compare'));
     b.textContent = opt[1];
     b.addEventListener('click', function () {
       cards.dataset.debateView = opt[0];
@@ -4662,7 +4708,7 @@ function setupDebateViewBar(cards) {
     });
     bar.appendChild(b);
   });
-  cards.dataset.debateView = 'all';
+  cards.dataset.debateView = 'compare';
   cards.prepend(bar);
 }
 function setupDebateToggle(turn, item) {
@@ -6622,13 +6668,14 @@ function showAboutPanel() {
   var panel = makeAboutPanel('agent-about-panel', tr('About MAGI', 'MAGIについて'), aboutBody(
     aboutVersionCard('ver ' + APP_VERSION) + '<div class="agent-about-card agent-about-rows">'
     + [['faq', 'FAQ', 'FAQ', tr('Usage, limits and troubleshooting', '使い方・上限・困ったとき')],
+      ['bug', 'Report a bug', 'バグを報告', tr('Describe a problem and attach screenshots', '不具合の内容やスクリーンショットを送る')],
       ['terms', 'Terms of Use', '利用規約', tr('Conditions for using MAGI', '利用の条件')],
       ['privacy', 'Privacy Policy', 'プライバシーポリシー', tr('Where inputs are sent and how data is handled', '入力の送信先とデータの扱い')],
       ['version', 'Version information', 'バージョン情報', (nativeAndroid ? tr('Check for updates and release history', '更新の確認と更新履歴') : tr('Current version and release history', '現在の版と更新履歴'))]].map(function (item) {
       return '<button type="button" data-about="' + item[0] + '"><span>' + tr(item[1], item[2]) + '</span><small>' + item[3] + '</small></button>';
     }).join('') + '</div>'));
   if (!panel) return;
-  var actions = { faq: showFAQPanel, terms: showTermsPanel, privacy: showInfoPanel, version: showVersionInfoPanel };
+  var actions = { faq: showFAQPanel, bug: showBugReportPanel, terms: showTermsPanel, privacy: showInfoPanel, version: showVersionInfoPanel };
   panel.querySelectorAll('[data-about]').forEach(function (button) {
     button.addEventListener('click', actions[button.dataset.about]);
   });
@@ -6639,14 +6686,14 @@ function showFAQPanel() {
     [tr('What is MAGI?', 'MAGIとは？'), tr('An experimental parody inspired by Evangelion’s MAGI. Three personas draw on Shinya Takeda’s personality and tk.st to discuss questions and produce a final answer.', '「新世紀エヴァンゲリオン」のMAGIに着想を得た実験的なパロディです。武田伸也の人格とtk.stをもとにした3人格が討議し、回答をまとめます。') + '</p><p>' + magiAcronymAbout()],
     [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose MAGI in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
     [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 60 requests a day. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、1日60回までです。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
-    [tr('How do I save a conversation?', '会話を残すには？'), tr('Use “Save as Markdown” in the more menu. History is stored on your device; keep a separate copy of important chats.', '︙の「Markdownで保存」から書き出せます。履歴は端末に保存されるため、重要な会話は別途控えを残してください。')],
+    [tr('How do I save a conversation?', '会話を残すには？'), tr('Use Share conversation in the more menu to share or copy this chat. To back up all saved chats without images, choose Export all chats in Settings.', '︙の「会話を共有」でこの会話を共有・コピーできます。保存済みの全会話をバックアップするには「設定」から「全会話を書き出す」を選びます。画像は含まれません。')],
     [tr('Can I trust the answers?', '回答は正しい？'), tr('AI can make mistakes, even when the answer sounds confident. Check sources and dates for important information. If your question is about a particular place or time, include those details.', 'AIは断定的に答えていても間違えることがあります。重要な情報は出典と日時を確認してください。特定の場所や時期について聞くときは、その条件も書くと伝わりやすくなります。')],
     [tr('What if a reply stops or never arrives?', '回答が止まった・届かないときは？'), tr('Check your connection and wait briefly. Use the stop button if needed, then try again. On Android, replies can continue arriving in the background; on the Web or PWA, return to the screen to check progress. Keep a copy of a long question before reopening the app.', '接続を確認し、少し待ってください。必要なら停止ボタンで止めてから、もう一度試してください。Androidは別のアプリを使っている間も受信を続けます。Web・PWAは画面に戻って進み具合を確認してください。開き直す場合は、長い質問を控えておくと安心です。')],
     [tr('Can I use MAGI offline?', 'オフラインでも使える？'), tr('You need an internet connection to send a question and receive an answer. Previously saved conversations may still be available on the same device.', '質問の送信と回答の受信にはインターネット接続が必要です。同じ端末に保存済みの会話は、オフラインでも確認できる場合があります。')],
-    [tr('Does history transfer to another device?', '別の端末でも履歴を使える？'), tr('History is saved on the device and does not sync automatically. Uninstalling the app or clearing browser data can erase it. Export important conversations before changing devices. Web, PWA and Android can export all saved chats from App management; exports do not include images or temporary chats.', '履歴は端末ごとに保存され、自動同期されません。アプリの削除やブラウザのデータ消去で失われることがあります。機種変更の前に大切な会話を書き出してください。Web・PWA・Androidの「アプリ管理」から保存された全会話を書き出せます。画像と一時チャットは含みません。')],
-    [tr('What does Location services do?', '位置情報サービスは何に使う？'), tr('Android can use your device location when you send a message, with permission. Web and PWA use a city or region estimated from your connection. The location may be inaccurate, so specify a place when needed. Use App management to turn location use off. Web/PWA can also disable IP-based estimates there; changes apply to your next message.', 'Androidは許可を得て、送信時にGPSを優先して端末の現在地を使います。Web・PWAは通信元から推定した市・地域を使います。場所がずれることもあるので、必要なら地名を指定してください。Androidは「アプリ管理」で両方をオフにできます。Web・PWAも同じ画面でIP推定の利用を切り替えられ、次の送信から反映します。')],
-    [tr('How do I turn notifications on or off?', '通知をオン・オフにするには？'), tr('On Android, open App management in the more menu and use the Notifications toggle. Android may also ask for permission. Turning alerts off does not stop receiving replies. The ongoing background task indicator is managed by Android. Web/PWA also offer a notification toggle for replies received while the page stays open in the background, subject to browser support and permission.', 'Androidは︙の「アプリ管理」にある「通知」で切り替えます。Android側の許可が必要な場合もあります。通知をオフにしても回答の受信は続きます。バックグラウンド受信中の表示はAndroidが管理します。Web・PWAも対応ブラウザでは通知を切り替えられますが、画面を開いて受信している間に限ります。')],
-    [tr('How do I report a problem?', '不具合を見つけたら？'), tr('Choose Report a bug in the more menu and describe what you did, what happened and what you expected, in up to 2,000 characters. You can attach up to three PNG, JPEG or WebP images (5 MB each, 10 MB total). Do not include passwords or other sensitive information.', '︙の「バグを報告」から、行った操作・起きたこと・期待していた動作を2000文字以内で教えてください。PNG・JPEG・WebPの画像を3枚まで（1枚5MB・合計10MB）添付できます。パスワードなどの機密情報は入力しないでください。')],
+    [tr('Does history transfer to another device?', '別の端末でも履歴を使える？'), tr('History is saved on the device and does not sync automatically. Uninstalling the app or clearing browser data can erase it. Export important conversations before changing devices. Web, PWA and Android can export all saved chats from Settings; exports do not include images or temporary chats.', '履歴は端末ごとに保存され、自動同期されません。アプリの削除やブラウザのデータ消去で失われることがあります。機種変更の前に大切な会話を書き出してください。Web・PWA・Androidの「設定」から保存された全会話を書き出せます。画像と一時チャットは含みません。')],
+    [tr('What does Location services do?', '位置情報サービスは何に使う？'), tr('Android can use your device location when you send a message, with permission. Web and PWA use a city or region estimated from your connection. The location may be inaccurate, so specify a place when needed. Use Settings to turn location use off. Web/PWA can also disable IP-based estimates there; changes apply to your next message.', 'Androidは許可を得て、送信時にGPSを優先して端末の現在地を使います。Web・PWAは通信元から推定した市・地域を使います。場所がずれることもあるので、必要なら地名を指定してください。Androidは「設定」で両方をオフにできます。Web・PWAも同じ画面でIP推定の利用を切り替えられ、次の送信から反映します。')],
+    [tr('How do I turn notifications on or off?', '通知をオン・オフにするには？'), tr('On Android, open Settings in the more menu and use the Notifications toggle. Android may also ask for permission. Turning alerts off does not stop receiving replies. The ongoing background task indicator is managed by Android. Web/PWA also offer a notification toggle for replies received while the page stays open in the background, subject to browser support and permission.', 'Androidは︙の「設定」にある「通知」で切り替えます。Android側の許可が必要な場合もあります。通知をオフにしても回答の受信は続きます。バックグラウンド受信中の表示はAndroidが管理します。Web・PWAも対応ブラウザでは通知を切り替えられますが、画面を開いて受信している間に限ります。')],
+    [tr('How do I report a problem?', '不具合を見つけたら？'), tr('Choose Report a bug in About MAGI and describe what you did, what happened and what you expected, in up to 2,000 characters. You can attach up to three PNG, JPEG or WebP images (5 MB each, 10 MB total). Do not include passwords or other sensitive information.', '「MAGIについて」の「バグを報告」から、行った操作・起きたこと・期待していた動作を2000文字以内で教えてください。PNG・JPEG・WebPの画像を3枚まで（1枚5MB・合計10MB）添付できます。パスワードなどの機密情報は入力しないでください。')],
     [tr('Where can I check for updates?', '更新はどこで確認する？'), tr('Open “Version information” under “About MAGI”. Android checks for app updates there; the Web and PWA versions show the current version and release history.', '「MAGIについて」の「バージョン情報」を開いてください。Androidではアプリの更新を確認でき、Web・PWAでは現在の版と更新履歴を確認できます。')]
   ];
   var panel = makeAboutPanel('agent-faq-panel', 'FAQ', aboutBody('<div class="agent-about-card agent-about-faq">' + rows.map(function (row) {
@@ -6673,7 +6720,7 @@ function showInfoPanel() {
   if (!panel) return;
   var list = panel.querySelector('.agent-privacy-list'), lang = isJa() ? 'ja' : 'en';
   var nativeRows = nativeAndroid ? [
-    { title: tr("Android storage", "Androidの保存"), text: tr("Conversations and original images stay in this app. Automatic backup is disabled; history does not transfer to a new device. Export a copy without images from App management.", "会話と元の画像はアプリ内に保存します。自動バックアップは無効で、機種変更では引き継がれません。「アプリ管理」から画像を除く控えを書き出せます。") },
+    { title: tr("Android storage", "Androidの保存"), text: tr("Conversations and original images stay in this app. Automatic backup is disabled; history does not transfer to a new device. Export a copy without images from Settings.", "会話と元の画像はアプリ内に保存します。自動バックアップは無効で、機種変更では引き継がれません。「設定」から画像を除く控えを書き出せます。") },
     { title: tr("URLs and voice input", "URLと音声入力"), text: tr("Your device fetches shared URLs without cookies. Voice input uses the device’s recognition service (often Google), which may receive audio if on-device recognition is unavailable. Audio is not sent to MAGI servers.", "共有URLは端末がCookieなしで読み込みます。音声入力は端末の認識サービス（多くはGoogle）を使い、端末内で認識できない場合は音声をそのサービスへ送ることがあります。音声はMAGIのサーバーに送りません。") },
     { title: tr("Replies and notifications", "受信と通知"), text: tr("Replies continue arriving while you use another app or turn off the display, and stay on your device until saved to the chat. If allowed, notifications show the chat title. Stop a request from its ongoing notification.", "別のアプリの使用中や画面消灯中も回答を受信し、会話へ保存するまで端末に残します。許可した通知には会話のタイトルが出ます。進行中の通知から送信を止められます。") },
     { title: tr("Widgets", "ウィジェット"), text: tr("Home widgets open MAGI. They show no chat contents and make no network requests themselves.", "ホーム画面からMAGIを開く入口です。会話の内容は表示せず、ウィジェット自体は通信しません。") }
@@ -6715,14 +6762,13 @@ async function locationForMessage(signal, turn) {
 async function initNativeSettings(panel) {
   if (!nativeAndroid) return;
   var ja = isJa();
-  panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device', '端末'),
+  panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device settings', '端末の設定'),
     agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Search near your current location.', '現在地の近くを検索'),
       tr('Get your device location, preferring GPS, when sending a message. Android permission is required. Coordinates and city/region go to MAGI and the search provider for location-based searches. If unavailable, use your IP-estimated city/region and show a notice. Turning this off disables both. Changes apply to your next message.', '送信時にGPSを優先して端末の現在地を取得します。Androidの許可が必要です。場所に応じた検索のため、座標と市・地域をMAGIと検索する会社へ送ります。取得できなければIP由来の市・地域を使い、その旨を表示します。オフでは両方を使いません。変更は次の送信から反映します。'))
     + agentSettingCard('native-notification', tr('Notifications', '通知'), tr('Notify when a reply is ready.', '回答の完了をお知らせ'),
       tr('Reply arrival alerts may require Android permission. The ongoing background task notification is managed by Android.', '回答の到着通知にはAndroidの許可が必要な場合があります。バックグラウンド受信中の表示はAndroidが管理します。'), { id: 'native-notification-setting', hidden: true, disabled: true })
     + '<div id="native-widget-settings" class="agent-settings-card" hidden><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title">' + tr('Home screen widget', 'ホーム画面ウィジェット') + '</span><p>' + tr('Open chat, camera or voice input.', 'チャットやカメラをすぐに起動') + '</p></div><button type="button" id="widget-pin" class="agent-setting-action" hidden>' + tr('Add', '追加') + '</button></div>'
-    + agentSettingDetails(tr('Add “Ask MAGI” from your home screen’s widget picker to open chat, the camera, your album or voice input.', 'ホーム画面のウィジェット一覧から「MAGIに聞く」を追加できます。チャット・カメラ・アルバム・音声入力をすぐ開けます。')) + '<p id="widget-status" role="status"></p></div>')
-    + agentSettingsSection(tr('Data', 'データ'), conversationStorageSettingHTML() + agentHistorySettingHTML(true));
+    + agentSettingDetails(tr('Add “Ask MAGI” from your home screen’s widget picker to open chat, the camera, your album or voice input.', 'ホーム画面のウィジェット一覧から「MAGIに聞く」を追加できます。チャット・カメラ・アルバム・音声入力をすぐ開けます。')) + '<p id="widget-status" role="status"></p></div>');
   bindConversationStorageSetting(panel);
   initNativeWidgetSettings(panel, ja);
   var locationToggle = panel.querySelector('#native-location-toggle');
@@ -6778,7 +6824,7 @@ async function initNativeSettings(panel) {
     refreshNotifications();
   }
   var status = panel.querySelector('#history-storage-status');
-  var buttons = panel.querySelectorAll('.native-settings-actions button');
+  var buttons = panel.querySelectorAll('#history-actions button');
   if (!nativeHistory || !nativeHistory.active) {
     status.textContent = tr('Moving your history has not finished. Check free storage and reopen the app. Your existing chats are kept.', '履歴の移し替えは未完了です。空き容量を確かめ、アプリを開き直してください。既存の会話は残しています。');
     buttons.forEach(function (b) { b.disabled = true; }); return;
@@ -6841,13 +6887,11 @@ agentLog.addEventListener('keydown', function (event) {
   if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-original]')) { event.preventDefault(); openOriginalImage(event.target); }
 });
 
-// ---- Export / share ---------------------------------------------------------
+// ---- Share conversation ---------------------------------------------------------
 function updateAgentActionButtons() {
   var hasHistory = agentHistory && agentHistory.length > 0;
   var shareBtn = document.getElementById('btn-share-agent');
-  var exportBtn = document.getElementById('btn-export-agent');
   if (shareBtn) shareBtn.disabled = !hasHistory;
-  if (exportBtn) exportBtn.disabled = !hasHistory;
 }
 // 書き出しの質問に添える添付の注記。画像は枚数、ファイルは名前だけ（どちらも中身は書き出さない）
 function agentExportAttachNote(content, images) {
@@ -6902,16 +6946,6 @@ async function shareAgentChat(btn) {
     barTitle.textContent = 'COPIED!';
     setTimeout(function () { barTitle.textContent = orig; }, 2000);
   } catch (err) { console.error('Clipboard copy failed', err); }
-}
-function exportAgentChat() {
-  var md = getAgentChatMarkdown();
-  if (!md) return;
-  var blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement('a');
-  a.href = url; a.download = 'magi_chat_' + new Date().toISOString().slice(0, 10) + '.md';
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }
 
 // ---- Wire up ----------------------------------------------------------------
@@ -7007,12 +7041,11 @@ loadUsage();
       e.preventDefault(); setMoreOpen(false); moreBtn.focus({ preventScroll: true });
     }
   });
-  moreDropdown.querySelectorAll('button, a').forEach(function (item) {
+  moreDropdown.querySelectorAll('button').forEach(function (item) {
     item.addEventListener('click', function () { setMoreOpen(false); });
   });
 })();
 document.getElementById('btn-share-agent').addEventListener('click', function (e) { shareAgentChat(e.currentTarget); });
-document.getElementById('btn-export-agent').addEventListener('click', exportAgentChat);
 // BUG_REPORT_BEGIN
 function showBugReportPanel() {
   // 見た目はアプリ管理に合わせる（本文のカードと画像のカード、丸いボタン）。
@@ -7145,19 +7178,14 @@ function showBugReportPanel() {
 }
 // BUG_REPORT_END
 
-document.getElementById('btn-bug-report-agent').addEventListener('click', showBugReportPanel);
 document.getElementById('btn-about-agent').addEventListener('click', showAboutPanel);
-var installBtn = document.getElementById('btn-install-agent');
-installBtn.hidden = !WEB_INSTALL;
-installBtn.addEventListener('click', showInstallPanel);
 
-document.getElementById('btn-theme').addEventListener('click', function () {
-  var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  window.MagiTheme.choose(next);
-});
-// メニューの項目は、押すと切り替わる先のテーマを書く
-function syncThemeLabel() {
-  document.getElementById('btn-theme-label').textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? tr('Switch to light mode', 'ライトモードに切替') : tr('Switch to dark mode', 'ダークモードに切替');
+function toggleTheme() {
+  window.MagiTheme.choose(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+}
+function setLanguage(lang) {
+  window.MagiLanguage.choose(lang);
+  applyLanguage();
 }
 // 固定の文言は data-ja（文字）・data-ja-title・data-ja-aria・data-ja-ph（入力欄の例文）に日本語を持たせ、英語は最初の値を data-en* に控える。
 // JavaScript が毎回決める名前（送信・音声・利用回数のボタン）は HTML に日本語を持たせず、ここで呼ぶ関数が決める。
@@ -7172,9 +7200,6 @@ function applyStaticLanguage() {
       if (target) el.setAttribute(target, value); else el.textContent = value;
     });
   });
-  var langLabel = document.getElementById('btn-lang-label');
-  langLabel.textContent = ja ? 'Englishに切替' : 'Switch to Japanese'; langLabel.lang = ja ? 'ja' : 'en';
-  syncThemeLabel();
   agentClarifyPlaceholder(['補足があれば入力', 'Add details if needed'].indexOf(agentInput.placeholder) >= 0);
   labelSendButton(); labelVoiceButton();
   renderAgentSuggest(); renderUsage();
@@ -7183,7 +7208,7 @@ function applyStaticLanguage() {
   agentLog.querySelectorAll('.chat-decision-point').forEach(function (p) { p.dataset.label = tr('Deciding factor', '判断の分かれ目'); });
   agentLog.querySelectorAll('.debate-view-bar').forEach(function (bar) {
     bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
-    var labels = { all: tr('All', 'すべて'), compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
+    var labels = { compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
     bar.querySelectorAll('button[data-debate-tab]').forEach(function (b) { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
   });
   var banner = document.getElementById('app-update');
@@ -7197,11 +7222,7 @@ function applyLanguage() {
     else if (agentLog.querySelector('.agent-splash')) renderAgentSplash();
   }
 }
-document.getElementById('btn-lang').addEventListener('click', function () {
-  window.MagiLanguage.choose(isJa() ? 'en' : 'ja');
-  applyLanguage();
-});
-new MutationObserver(syncThemeLabel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
 applyStaticLanguage();
 
 // service worker (PWA)
@@ -7450,12 +7471,28 @@ function initWebHistory() {
     webHistory.init();
   } catch (_) { webHistory = null; }
 }
+// APK に同梱した専用コードだけを、Android の履歴を開く前に読み込む。
+function loadNativeScripts() {
+  // 履歴以外は個別に利用可否を判定する。任意の機能の読み込み失敗で保存済みの会話を開けなくしない。
+  return Promise.allSettled([
+    'native-history.js?v=20261025_2', 'vendor/Readability.js?v=0.6.0',
+    'native-input.js?v=20261022_1', 'native-widget.js?v=20261022_1',
+    'native-background.js?v=20261025_4', 'native-location.js?v=20261025_2'
+  ].map(function (src) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.onload = resolve; script.onerror = reject;
+      script.src = src; document.head.appendChild(script);
+    });
+  }));
+}
 async function initHistoryStorage() {
   if (!nativeAndroid) { initWebHistory(); initAgent(); return; }
   var appRoot = document.getElementById('app');
   appRoot.inert = true;
   announceAgent(tr('Opening saved conversations…', '保存した会話を開いています…'));
   try {
+    await loadNativeScripts();
     var fs = window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
     if (!fs || !window.MagiNativeHistory) throw new Error('history_plugin_unavailable');
     nativeHistory = window.MagiNativeHistory.create({

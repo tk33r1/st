@@ -64,7 +64,7 @@ try {
     const bar = page.locator('.agent-reply .reply-bar').last();
     await until(async () => (await page.locator('.agent-reply.streaming').count()) === 0 && (await bar.count()) === 1, 'reply done');
     await page.waitForTimeout(300);
-    assert.deepEqual(await bar.locator('button:visible').evaluateAll(list => list.map(b => b.dataset.act)), ['copy', 'retry'], name);
+    assert.deepEqual(await bar.locator('button:visible').evaluateAll(list => list.map(b => b.dataset.act)), ['copy', 'retry', 'more'], name);
     // ボタンは枠で囲わない。日時は操作列に出さない（プロンプトを送った時刻を、PC は会話の最上部、スマホは長押しのメニューに出す）
     for (const border of await bar.locator('button:visible').evaluateAll(list => list.map(b => getComputedStyle(b).borderTopColor))) assert.equal(border, 'rgba(0, 0, 0, 0)', name + ' border');
     assert.equal(await bar.locator('time.reply-time').count(), 0, name + ' no reply time');
@@ -146,7 +146,7 @@ try {
     await page.locator('#agent-send').click();
     const bar = page.locator('.agent-reply .reply-bar').last();
     await until(async () => (await bar.locator('[data-act="sources"]:not([hidden])').count()) === 1, 'sources button');
-    // スマホ（指の端末）は操作列を隠し、回答の長押しのメニューから同じ操作をする。PC は操作列のボタンを押す
+    // タッチ端末では長押しのメニューからも操作できる。
     const cdp = touch ? await context.newCDPSession(page) : null;
     const longPress = async locator => {
       await locator.scrollIntoViewIfNeeded();
@@ -162,12 +162,13 @@ try {
       await replyMenu(); await page.locator(`.prompt-menu [data-menu="${a}"]`).click();
     };
 
-    // §2.1 並び: ［コピー］［🔊］［もう一度］［評価］と右寄せの［ソース］（PC）。スマホは操作列を出さず長押しのメニュー
+    // 回答直下の操作列と、タッチ端末の長押しメニュー。
     await until(async () => (await bar.locator('[data-act="speak"]:not([hidden])').count()) === 1, 'speak button');
     assert.equal(await bar.locator('time.reply-time').count(), 0, name + ' time');
     if (touch) {
       // スマホは「コピー」「選択」「共有」と回答の操作、評価の行を出す
-      assert.equal(await bar.evaluate(b => b.getBoundingClientRect().width), 1, name + ' bar visually hidden');
+      assert.ok(await bar.evaluate(b => b.getBoundingClientRect().width > 1), name + ' bar visible');
+      assert.equal(await bar.locator('[data-act="sources"]').isVisible(), true);
       assert.notEqual(await bar.evaluate(b => getComputedStyle(b).display), 'none', name + ' bar remains accessible');
       // 出典の次のTabで操作列へ進め、フォーカス中は実際に見える。支援技術にもボタンを残す。
       await page.locator('.agent-reply-body a').last().focus();
@@ -177,7 +178,7 @@ try {
       await page.keyboard.press('Enter');
       assert.match(await page.evaluate(() => navigator.clipboard.readText()),/\[1\]/);
       await page.locator('#agent-input').focus();
-      assert.equal(await bar.evaluate(b => b.getBoundingClientRect().width),1,name + ' bar hides after blur');
+      assert.ok(await bar.evaluate(b => b.getBoundingClientRect().width > 1),name + ' bar visible after blur');
       await replyMenu();
       assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['branch', 'copy', 'select', 'share', 'speak', 'retry', 'sources'], name);
       const srcLabel = await bar.locator('[data-act="sources"]').getAttribute('aria-label');
@@ -206,7 +207,7 @@ try {
       await until(async () => (await page.locator('.prompt-menu').count()) === 0, 'menu closed');
     } else {
       const acts = await bar.locator('button:visible').evaluateAll(list => list.map(b => b.dataset.act));
-      assert.deepEqual(acts, ['copy', 'speak', 'retry', 'sources'], name);
+      assert.deepEqual(acts, ['copy', 'speak', 'retry', 'more', 'sources'], name);
       // 390px 以上は［ソース］まで1行に収める（それより狭い端末では［ソース］だけ2行目の右端へ回る）
       if (width >= 390) {
         const [copyTop, srcTop] = await Promise.all(['copy', 'sources'].map(act => bar.locator(`[data-act="${act}"]`).evaluate(b => b.getBoundingClientRect().top)));
@@ -214,6 +215,24 @@ try {
       }
       for (const box of await bar.locator('button:visible').evaluateAll(list => list.map(b => b.getBoundingClientRect().height))) assert(Math.round(box) >= 32, name + ' button height ' + box);
     }
+    const more = bar.locator('[data-act="more"]');
+    await more.click();
+    assert.deepEqual(await page.locator('.prompt-menu [data-menu]').evaluateAll(list => list.map(b => b.dataset.menu)), ['branch', 'quote'], name);
+    await page.keyboard.press('Escape');
+    // 会話の末尾を見ていて入力欄に焦点があるとき、⋯ を押すと入力欄が1段に縮んで末尾を合わせるスクロールが起きる。それでメニューを閉じず、1回で開く
+    await page.evaluate(() => {
+      // 最後の回答の本文を長くする（ログの上に足すと、最後の回答の枠の最低の高さに吸収されて縮んでもスクロールが起きない）
+      const log = document.getElementById('agent-log'), pad = document.createElement('div');
+      pad.className = 'test-tall-log'; pad.style.height = '2400px'; [...log.querySelectorAll('.agent-reply-body')].pop().append(pad); log.scrollTop = log.scrollHeight;
+    });
+    await page.locator('#agent-input').focus();
+    await until(async () => page.locator('#agent-composer.is-expanded').count().then(n => n === 1), name + ' composer expanded');
+    await more.click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('.prompt-menu').count(), 1, name + ' menu opens on the first click');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { document.querySelector('.test-tall-log').remove(); });
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
     const src = bar.locator('[data-act="sources"]');
     assert.equal(await src.locator('img.src-icon').count(), 1); assert.equal(await src.locator('.src-letter').count(), 1);
     assert.equal(await page.locator('.agent-reply .agent-sources').count(), 0, '回答の下に旧い一覧を出さない');

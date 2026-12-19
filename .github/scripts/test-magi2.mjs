@@ -4756,6 +4756,8 @@ test('MAGI採決: 自動移動の重複通知で追従を止めず、人格更�
     const { view, reply, log, jump, viewport } = viewClient(src);
     view.push('motion', { text: '実行' }); view.start();
     log.fire('scroll'); log.fire('scroll');
+    // スマホで採決を上端に合わせた後に起きる1pxの位置補正で、追従を切らない。
+    log.scrollTop += 1; log.fire('scroll');
     reply.layoutTop = 1100;
     view.push('persona', { codename: 'MELCHIOR-1', round: 1, text: '長い意見', vote: 'approve', vote_state: 'final' });
     assert.equal(log.scrollTop, 800);

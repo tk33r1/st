@@ -120,7 +120,7 @@ npm run open:ios     # or: npm run open:android  → build & run from the IDE
   Version 6.7 recognizes only `vX.Y`, so install 6.71 from the Android download
   link once. This manual APK release does not change the no-APK policy for
   autonomous daily releases.
-- About MAGI in the more menu opens FAQ, Terms of Use, Privacy Policy and Version information. Android checks for APK updates from Version information; Web/PWA shows the current version and release history.
+- About MAGI in the more menu opens FAQ, Report a bug, Terms of Use, Privacy Policy and Version information. Android checks for APK updates from Version information; Web/PWA shows the current version and release history.
 - Privacy Policy comes from `/magi2/models` (10-minute cache). Paragraphs use
   `textContent`; all `requires` flags must be supported by this screen. A failed
   fetch or legacy Worker gives a recipient-neutral fallback instead of stale
@@ -481,9 +481,11 @@ keytool -genkeypair -v -keystore magi-app/release.jks -alias magi \
   redraws the splash and the conversation unless a reply is streaming. The
   chosen language also becomes `ui_language`, the fallback reply language.
 
-## アプリ管理の設定とバグ報告
+## 設定とバグ報告
 
-Web・PWA・Android共通で、︙メニューの「アプリ管理」にパーソナライズをまとめる。オン／オフはトグルで操作し、呼び方・カスタム指示と一緒に「保存」で確定する。キャンセルや戻るでは変更せず、オフにしても入力済みの呼び方・指示を保持する。一時チャットは初期状態でパーソナライズなしとし、会話開始前に中央の選択ボタンから、その会話だけの適用を選ぶ。選択は端末に保存せず、終了時に破棄する。
+Android専用の5本のスクリプトとReadabilityは、Androidで履歴を開く前にだけ読み込む。PWAの事前キャッシュには入れない。
+
+Web・PWA・Android共通で、︙メニューには「会話を共有」「設定」「MAGIについて」を置く。一時チャットでは共有を隠す。「設定」の外観からテーマと言語を切り替えられる。パーソナライズのオン／オフはその場で反映し、呼び方・カスタム指示の編集は「保存」で確定する。オフにしても入力済みの呼び方・指示を保持する。一時チャットは初期状態でパーソナライズなしとし、会話開始前に中央の選択ボタンから、その会話だけの適用を選ぶ。選択は端末に保存せず、終了時に破棄する。
 Web・PWAも同じ画面に位置情報の利用、通知、全会話の書き出し・削除を表示する。Webの位置情報はIP由来の市・地域を使い、GPSの許可は求めない。通知は明示的なオン操作で許可を求め、画面を開いたまま受信を完了できた通常回答だけを一般的な文面で知らせる。ブラウザを閉じた後の受信・一時チャットの通知は行わない。対応しないブラウザではスイッチを無効にして説明する。
 Webの書き出しは保存済み会話のJSONから画像・ファイル参照を除き、削除は確認後に会話用キーだけを消す。設定は保持し、保存先の削除に失敗した場合は会話キーを復元する。削除の合図を別タブにも送り、古い会話をメモリから復元させない。
 Androidでは同じ画面に「位置情報サービス」と「通知」のトグル、ウィジェット・履歴の操作も表示する。
@@ -493,7 +495,7 @@ Android 6.82以降の位置情報はGPSを優先する。設定を端末内に�
 バックグラウンド受信に必要なフォアグラウンドサービスの表示はAndroidが管理する。
 この通知操作には更新した `MagiConversation` プラグインを含むAPKが必要。
 
-Web・PWA・Android共通のメニューに「バグを報告」を置く。最大2000文字の本文と、利用者が選んだPNG・JPEG・WebPの画像を `magi@tk.st` に送る。画像は3枚まで、1枚5MiB・合計10MiB。送信前のプレビューと削除に対応し、会話の画像を自動添付しない。
+「MAGIについて」に「バグを報告」を置く。最大2000文字の本文と、利用者が選んだPNG・JPEG・WebPの画像を `magi@tk.st` に送る。画像は3枚まで、1枚5MiB・合計10MiB。送信前のプレビューと削除に対応し、会話の画像を自動添付しない。
 送信失敗時は本文・画像を残す。同じ内容の再試行では報告IDを再利用する。画像の読み込み中・送信中は操作を制限し、画面を閉じると読み込み・通信を中止してプレビューURLを解放する。Workerの `/magi2/bug-report` を先に公開する。
 
 ローカル確認: `node --test .github/scripts/test-magi2.mjs` と `node .github/scripts/test-magi-settings-browser.mjs`。

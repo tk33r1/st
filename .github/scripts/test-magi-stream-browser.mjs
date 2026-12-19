@@ -105,11 +105,13 @@ try {
             assert.equal(await cards.isVisible(), false);
             await turn.locator('.debate-toggle').evaluate(b => b.click());
             assert.equal(await cards.locator('.chat-comparison > div').count(), 3);
+            await cards.locator('[data-debate-tab="rounds"]').evaluate(b => b.click());
             for(const card of await cards.locator('.persona-card').all()) {
               assert.equal(await card.isVisible(),true);
               assert.match(await card.innerText(),/固定意見1/);assert.match(await card.innerText(),/固定意見2/);
             }
             // 反対→賛成の人格だけに開閉式の理由を出す。同じ票と票の持越しは変化に数えない。
+            await cards.locator('[data-debate-tab="compare"]').evaluate(b => b.click());
             const changes = cards.locator('.chat-vote-changes');
             assert.equal(await changes.count(), 1);
             assert.equal(await changes.evaluate(el => el.parentElement.querySelector('strong').textContent), 'MELCHIOR-1');
