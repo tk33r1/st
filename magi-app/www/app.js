@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.6.4';
+var APP_VERSION = '7.6.5';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -318,10 +318,22 @@ function agentRichCells(line) {
 var AGENT_RICH_TABLE_RULE = /^(?=[^|]*\|)\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 var AGENT_RICH_LIST = /^\s*(?:([-*+・•])|(\d{1,3})[.)])\s+(.*)$/;
 // ブロックの形の判定。段落を終える判定（agentRichBlockStart）と描画（agentRichFragment）で同じものを使う
-var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/, AGENT_RICH_FENCE = /^\s*(`{3,})([A-Za-z0-9_+#.-]*)\s*$/, AGENT_RICH_FENCE_CLOSE = /^\s*(`{3,})\s*$/;
+var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/;
+// CommonMark のコード囲み（先頭スペース 0〜3 個、``` または ~~~ の 3 連以上。``` の info string に ` は含めない）
+var AGENT_RICH_FENCE_TICK = /^ {0,3}(`{3,})([^`\n]*)$/, AGENT_RICH_FENCE_TILDE = /^ {0,3}(~{3,})([^\n]*)$/;
+function agentRichFenceOpen(line) {
+  var m = AGENT_RICH_FENCE_TICK.exec(line) || AGENT_RICH_FENCE_TILDE.exec(line);
+  if (!m) return null;
+  var info = (m[2] || '').trim();
+  return { ch: m[1].charAt(0), len: m[1].length, lang: info ? info.split(/\s+/)[0] : '' };
+}
+function agentRichFenceClose(line, fence) {
+  var m = (fence.ch === '~' ? /^ {0,3}(~{3,})\s*$/ : /^ {0,3}(`{3,})\s*$/).exec(line);
+  return !!(m && m[1].length >= fence.len);
+}
 function agentRichTableStart(line, next) { return line.indexOf('|') >= 0 && next != null && AGENT_RICH_TABLE_RULE.test(next); }
 function agentRichBlockStart(line, next) {
-  return AGENT_RICH_FENCE.test(line) || AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
+  return !!agentRichFenceOpen(line) || AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
     || AGENT_RICH_LIST.test(line) || agentRichTableStart(line, next);
 }
 // 引用（>）の入れ子はこの深さまで。それより深い > は外して本文として描く（読み込んだ長い履歴の多段の > で再帰が尽きない）
@@ -333,11 +345,10 @@ function agentRichFragment(text, cite, depth) {
   while (i < lines.length) {
     var line = lines[i], next = lines[i + 1], m;
     if (!line.trim()) { i++; continue; }
-    if ((m = AGENT_RICH_FENCE.exec(line))) {
-      var fenceLen = m[1].length, lang = m[2] || '', clines = []; i++;
+    if ((m = agentRichFenceOpen(line))) {
+      var fence = m, lang = m.lang, clines = []; i++;
       while (i < lines.length) {
-        var cm = AGENT_RICH_FENCE_CLOSE.exec(lines[i]);
-        if (cm && cm[1].length >= fenceLen) { i++; break; }
+        if (agentRichFenceClose(lines[i], fence)) { i++; break; }
         clines.push(lines[i++]);
       }
       var box = add('div', 'md-code'), head = document.createElement('div'); head.className = 'md-code-head';
@@ -422,16 +433,15 @@ function renderAgentRichSoon(body, text, ja) {
 }
 // 共有画像・読み上げの通知に使う平文（記号を外し、表は「｜」で区切った行にする。フェンスコードの中身は記号を保つ）
 function agentRichPlain(text) {
-  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], inFence = 0;
+  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], inFence = null;
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], m;
     if (inFence) {
-      m = AGENT_RICH_FENCE_CLOSE.exec(line);
-      if (m && m[1].length >= inFence) { inFence = 0; continue; }
+      if (agentRichFenceClose(line, inFence)) { inFence = null; continue; }
       out.push(line);
       continue;
     }
-    if ((m = AGENT_RICH_FENCE.exec(line))) { inFence = m[1].length; continue; }
+    if ((m = agentRichFenceOpen(line))) { inFence = m; continue; }
     if (AGENT_RICH_TABLE_RULE.test(line)) continue;
     if (line.indexOf('|') >= 0 && /^\s*\|/.test(line)) line = agentRichCells(line).join(' ｜ ');
     out.push(line.replace(/^#{1,4}\s+/, '').replace(AGENT_RICH_HR, '').replace(/^(\s*)[-*+]\s+/, '$1・')
@@ -988,6 +998,8 @@ function openAgentEmojiPicker(bar, opener, current) {
   grid.addEventListener('keydown', function (e) { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); showTones(e.target.closest('[data-tones]'), true); } });
   var toneClosedByDown = false, handle = dialog.querySelector('.emoji-handle'), sheetDrag = null, suppressSheetClick = false;
   function isEmojiSheet() { return !!(handle && getComputedStyle(handle).display !== 'none'); }
+  function emojiReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function emojiTouchEnded(e, id) { return !e.changedTouches || Array.prototype.some.call(e.changedTouches, function (t) { return t.identifier === id; }); }
   function endEmojiDrag(timeStamp, cancelled) {
     var state = sheetDrag; sheetDrag = null;
     if (!state || state.axis !== 'y') return;
@@ -996,6 +1008,7 @@ function openAgentEmojiPicker(bar, opener, current) {
     if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
       closeAgentEmojiPicker(true); return;
     }
+    if (emojiReduced()) { dialog.style.transition = ''; dialog.style.transform = ''; return; }
     dialog.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
     dialog.style.transform = '';
     setTimeout(function () { if (!sheetDrag) dialog.style.transition = ''; }, 200);
@@ -1046,8 +1059,8 @@ function openAgentEmojiPicker(bar, opener, current) {
     sheetDrag.dy = Math.max(0, dy);
     dialog.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
   }, { passive: false });
-  results.addEventListener('touchend', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, false); }, { passive: true });
-  results.addEventListener('touchcancel', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, true); }, { passive: true });
+  results.addEventListener('touchend', function (e) { if (sheetDrag && sheetDrag.mode === 'touch' && emojiTouchEnded(e, sheetDrag.id)) endEmojiDrag(e.timeStamp, false); }, { passive: true });
+  results.addEventListener('touchcancel', function (e) { if (sheetDrag && sheetDrag.mode === 'touch' && emojiTouchEnded(e, sheetDrag.id)) endEmojiDrag(e.timeStamp, true); }, { passive: true });
   results.addEventListener('scroll', function () { closeTones(false); });
   grid.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; return; }
@@ -2853,7 +2866,9 @@ function showAgentSettings() {
   // 開いている間に端末のテーマが変わったとき（端末の設定に従う間）も、ボタンの文言を今の色に合わせる。画面を閉じたら見張りを外す
   if (window.MutationObserver) new MutationObserver(function (_, watch) { if (!panel.isConnected) { watch.disconnect(); return; } themeLabel(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   panel.querySelector('#btn-lang').addEventListener('click', function () {
-    if (!panel.querySelector('.personal-actions').hidden && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
+    var nameInput = panel.querySelector('#personal-name');
+    if (nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden
+      && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
     closeAgentPanels();
     setLanguage(agentMenuJa() ? 'en' : 'ja');
     document.getElementById('btn-more-agent').focus();
@@ -3571,7 +3586,7 @@ function syncCurrentToSaved() {
     safeStore('magi_current_history', agentHistory); // 本文を、この ID と組にし直す
   }
   var stamp = Date.now(), customTitle = !!(typeof agentTitleManual !== 'undefined' && agentTitleManual) || !!(stored && stored.custom_title === true);
-  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), ...(customTitle ? { custom_title: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
+  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), ...(stored && stored.unread === true ? { unread: true } : {}), ...(customTitle ? { custom_title: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
   if (!nativeAndroid) trimAgentChats(sessions, 50);
   writeSavedSessions(sessions);
   agentSavedBase = { id: currentSessionId, stamp: stamp, text: JSON.stringify(agentHistory) };
@@ -4972,6 +4987,7 @@ function startAgentBranch(end, draft, overrideAnswer) {
   saveAgentLanguage(prefix.length ? language : null, true);
   setAgentTitle(Array.from(tr('Branch · ', '分岐 · ') + name).slice(0, 100).join(''), false);
   renderHistoryToLog(agentHistory);
+  if (!agentHistory.length && !agentDead && typeof renderAgentSplash === 'function') renderAgentSplash();
   persistReactions(); updateAgentActionButtons();
   agentInput.value = '';
   if (draft) {
@@ -5042,14 +5058,19 @@ function setupAnswerVersions(turn, item) {
   var versions = agentAnswerVersions(item), count = versions.all.length;
   if (count < 2) return;
   var nav = document.createElement('div'); nav.className = 'chat-versions';
+  function versionText(v) {
+    var src = v.sources && typeof cleanAgentSources === 'function' ? cleanAgentSources(v.sources, v.content) : null;
+    var raw = src && typeof agentCitedText === 'function' ? agentCitedText(v.content, src.marks) : v.content;
+    return typeof agentRichPlain === 'function' ? agentRichPlain(raw) : raw;
+  }
   function openVersionSheet(pos) {
-    showPromptTextSheet(versions.all[pos].content, function (box, close) {
+    showPromptTextSheet(versionText(versions.all[pos]), function (box, close) {
       var sheetNav = document.createElement('div'); sheetNav.className = 'chat-versions';
       sheetNav.style.marginBottom = '8px';
       var countText = document.createTextNode('');
       function sync() {
         var current = versions.all[pos];
-        box.textContent = current.content;
+        box.textContent = versionText(current);
         countText.textContent = (pos + 1) + ' / ' + count;
         prev.disabled = !pos; next.disabled = pos === count - 1;
         if (branch) branch.hidden = !!current.closed;
@@ -5239,22 +5260,25 @@ function agentMentionCandidates(value, caret) {
     return p.codename.toLowerCase().indexOf(q) === 0 || p.en.toLowerCase().indexOf(q) === 0 || p.ja.indexOf(head[1]) === 0;
   });
 }
-// 打ちかけの名前を「@人格名 」に置き換えた入力と、置き換えた後のカーソル位置。カーソルの後ろの語は、同じ人格名の続き
-// （@MEL|CHIOR など）のときだけ置き換える。それ以外（先頭に @ を足した既存の文）は消さずに後ろへ残す
+// 打ちかけの名前を「@人格名 」に置き換えた入力と、置き換えた後のカーソル位置。カーソルの後ろの語は、同じ人格名・役割名の続き
+// （@MEL|CHIOR・@Enth|usiast・@熱狂|者 など）のときだけ置き換える。それ以外（先頭に @ を足した既存の文）は消さずに後ろへ残す
 function agentMentionApply(value, caret, codename) {
   var text = '@' + codename + ' ', head = String(value).slice(1, caret), rest = String(value).slice(caret);
-  var word = /^\S*/.exec(rest)[0];
-  if (word && codename.toLowerCase().indexOf((head + word).toLowerCase()) === 0) rest = rest.slice(word.length);
+  var word = /^\S*/.exec(rest)[0], full = head + word, lower = full.toLowerCase();
+  var persona = AGENT_MENTION_PERSONAS.find(function (p) { return p.codename === codename; });
+  if (word && persona && (persona.codename.toLowerCase().indexOf(lower) === 0
+    || persona.en.toLowerCase().indexOf(lower) === 0 || persona.ja.indexOf(full) === 0)) rest = rest.slice(word.length);
   return { value: text + rest.replace(/^\s+/, ''), caret: text.length };
 }
 function mountAgentMention() {
   var input = document.getElementById('agent-input'), composer = document.getElementById('agent-composer');
   if (!input || !composer || document.getElementById('agent-mention')) return;
-  var list = document.createElement('div'), items = [], active = 0, dismissed = null, blurTimer = 0;
+  var list = document.createElement('div'), items = [], active = 0, dismissed = null, blurTimer = 0, picking = false, lastLang = '';
   list.id = 'agent-mention'; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', tr('Personas', '人格')); list.hidden = true;
   composer.appendChild(list);
   input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', list.id); input.setAttribute('aria-expanded', 'false');
   function close() {
+    picking = false;
     if (list.hidden && !items.length) return;
     list.hidden = true; list.replaceChildren(); items = [];
     input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
@@ -5269,8 +5293,10 @@ function mountAgentMention() {
     if (dismissed !== null && dismissed !== key) dismissed = null;
     var next = input.disabled || document.activeElement !== input || caret < 0 || dismissed !== null ? [] : agentMentionCandidates(input.value, caret);
     if (!next.length) { close(); return; }
-    if (next.length !== items.length || next.some(function (p, i) { return items[i] !== p; })) {
-      items = next; active = 0;
+    var lang = tr('en', 'ja');
+    list.setAttribute('aria-label', tr('Personas', '人格'));
+    if (lang !== lastLang || next.length !== items.length || next.some(function (p, i) { return items[i] !== p; })) {
+      items = next; active = 0; lastLang = lang;
       list.replaceChildren.apply(list, items.map(function (p, i) {
         var option = document.createElement('div'), name = document.createElement('span'), role = document.createElement('span');
         option.id = 'agent-mention-' + i; option.setAttribute('role', 'option'); option.dataset.codename = p.codename;
@@ -5282,6 +5308,7 @@ function mountAgentMention() {
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); paint();
   }
   function choose(p) {
+    picking = false;
     var next = agentMentionApply(input.value, input.selectionStart, p.codename);
     close(); input.value = next.value; input.focus({ preventScroll: true }); input.setSelectionRange(next.caret, next.caret);
     // 入力欄の高さ・モードの表示・送信ボタンは、手で打ったときと同じ input の受け口で合わせる
@@ -5298,10 +5325,21 @@ function mountAgentMention() {
     if (type === 'keyup' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return;
     clearTimeout(blurTimer); refresh();
   }); });
-  // 候補を押す間に入力欄のフォーカスが外れても、押した候補を入れてから閉じる
-  input.addEventListener('blur', function () { clearTimeout(blurTimer); blurTimer = setTimeout(function () { if (document.activeElement !== input) close(); }, 200); });
+  // 候補を押す間に入力欄のフォーカスが外れても、押している間（タッチの200ms超を含む）は閉じずに候補を入れてから閉じる
+  input.addEventListener('blur', function () { clearTimeout(blurTimer); blurTimer = setTimeout(function () { if (!picking && document.activeElement !== input) close(); }, 200); });
   list.addEventListener('mousedown', function (e) { e.preventDefault(); });
-  list.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') e.preventDefault(); });
+  list.addEventListener('pointerdown', function (e) { e.preventDefault(); picking = true; clearTimeout(blurTimer); });
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pointerup', function () {
+      if (!picking) return;
+      picking = false; clearTimeout(blurTimer);
+      blurTimer = setTimeout(function () { if (!picking && document.activeElement !== input) close(); }, 200);
+    });
+    window.addEventListener('pointercancel', function () {
+      if (!picking) return;
+      picking = false; if (document.activeElement !== input) close();
+    });
+  }
   list.addEventListener('pointermove', function (e) {
     var option = e.target.closest('[role="option"]'), i = option ? Array.prototype.indexOf.call(list.children, option) : -1;
     if (i >= 0 && i !== active) { active = i; paint(); }
@@ -5501,7 +5539,7 @@ function agentRethinkError(code) {
 // ［もう一度］の回答を待つ間に考え直すと、質問が変わる。前の往復を置き換えると、前の回答（再生成前の版を含む）が消える。
 // そこで元の会話はそのまま保存に残し、前の質問の手前から新しい会話に分けて、まとめた質問を送る（質問の編集と同じ）。
 // 一時チャットは保存しないので分けず、前の往復を見せ直して続きとして送る。入力欄のまとめた質問と添付は保つ。
-// 戻り値は送り直しで置き換える回答の mid（前の往復が無ければ元の mid、残したなら null）。トップページとアプリで同じ中身
+// 戻り値は送り直しで置き換える回答の mid（前の往復が無ければ元の mid、残したなら null、分岐できなかったなら false）。トップページとアプリで同じ中身
 function agentRethinkKeep(mid) {
   var pair = agentRetryPair(mid);
   if (!pair.length) return mid;
@@ -5509,8 +5547,9 @@ function agentRethinkKeep(mid) {
   if (!agentTemporary()) {
     var text = agentInput.value, atts = attachments;
     agentInput.value = ''; attachments = [];
-    startAgentBranch(agentHistory.indexOf(pair[0]));
+    var branched = startAgentBranch(agentHistory.indexOf(pair[0]));
     agentInput.value = text; attachments = atts; renderAttachTray(); fitAgentInput();
+    if (!branched) { syncRetryButtons(); return false; }
   }
   syncRetryButtons();
   return null;
@@ -5722,7 +5761,7 @@ async function agentSend(recovered, retry) {
     var outbound = prepareAgentMessages(history, sendContent);
     var deviceLocation = !recovered ? await locationForMessage(ctrl.signal, turn) : null;
     if (dropped() || ctrl.signal.aborted) throw new DOMException('stopped', 'AbortError');
-    var requestBody = JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: 'app', adaptive_debate: true, rich_reply: true, prompt_reaction: true, prompt_reaction_open: true, decision_point: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), locationServiceEnabled() && deviceLocation ? { device_location: deviceLocation } : {}, classificationFields(history, agentReplyLanguage, isJa() ? 'ja' : 'en', 'chat', requestMagiPanel), nativeAndroid && agentShared ? { shared: agentShared } : {}, requestPrivacy || {}));
+    var requestBody = JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: 'app', adaptive_debate: true, rich_reply: true, code_blocks: true, prompt_reaction: true, prompt_reaction_open: true, decision_point: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), locationServiceEnabled() && deviceLocation ? { device_location: deviceLocation } : {}, classificationFields(history, agentReplyLanguage, isJa() ? 'ja' : 'en', 'chat', requestMagiPanel), nativeAndroid && agentShared ? { shared: agentShared } : {}, requestPrivacy || {}));
     if (nativeRunId && nativeConversation && !recovered) { syncCurrentToSaved(); await nativeHistory.flush(); }
     if (dropped() || ctrl.signal.aborted) throw new DOMException('stopped', 'AbortError');
     var res = nativeRunId && nativeConversation ? await nativeConversation.open(requestBody, { id: nativeRunId, sessionId: conversationId, mid: mid, title: agentTitle || text.slice(0, 80), ctrl: ctrl, resume: !!recovered }) : await openAgentChat(AGENT_API, requestBody, ctrl.signal); // Android はネイティブ受信の SSE のまま、ブラウザは WebSocket（読み上げ設計§6.3）
@@ -5929,7 +5968,9 @@ async function agentSend(recovered, retry) {
       } finally { if (!dropped()) sharedLoading = false; }
       if (dropped()) return;
       // ［もう一度］の前の往復は置き換えずに残す（agentRethinkKeep。保存した会話は分けて残す）。分けると世代が進むので、上の後始末の後で呼ぶ
-      rethinkNext.mid = agentRethinkKeep(retryOf);
+      var keptMid = agentRethinkKeep(retryOf);
+      if (keptMid === false) { if (agentHistory.length) safeStore('magi_current_history', agentHistory); return; }
+      rethinkNext.mid = keptMid;
       if (agentHistory.length) safeStore('magi_current_history', agentHistory);
       agentRethinkSend(agentSend(undefined, rethinkNext), rethinkNext.mid); return;
     }
@@ -6402,8 +6443,9 @@ function bindSheetSwipe(panel, body, scrollEl, headerOnly) {
       var ratio = Math.max(0, 1 - drag.dy / drag.h);
       panel.style.backgroundColor = 'rgba(0,0,0,' + (0.45 * ratio).toFixed(3) + ')';
     }, { passive: false });
-    scrollEl.addEventListener('touchend', function (e) { if (drag && drag.mode === 'touch') finishDrag(e.timeStamp, false); }, { passive: true });
-    scrollEl.addEventListener('touchcancel', function (e) { if (drag && drag.mode === 'touch') finishDrag(e.timeStamp, true); }, { passive: true });
+    var touchEnded = function (e, id) { return !e.changedTouches || Array.prototype.some.call(e.changedTouches, function (t) { return t.identifier === id; }); };
+    scrollEl.addEventListener('touchend', function (e) { if (drag && drag.mode === 'touch' && touchEnded(e, drag.id)) finishDrag(e.timeStamp, false); }, { passive: true });
+    scrollEl.addEventListener('touchcancel', function (e) { if (drag && drag.mode === 'touch' && touchEnded(e, drag.id)) finishDrag(e.timeStamp, true); }, { passive: true });
   }
   panel.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); }
@@ -6511,6 +6553,7 @@ function renderSavedSessionsList() {
 function loadSavedSession(id) {
   agentEndTemporary();
   syncCurrentToSaved(); // keep the current conversation before switching
+  if (agentBusy && id === currentSessionId) { dropAgentRequest(); agentBusy = false; }
   agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
   var sessions = readSavedSessions();
   var session = sessions.find(function (s) { return s.id === id; });
@@ -7215,6 +7258,8 @@ function applyStaticLanguage() {
     var labels = { compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
     bar.querySelectorAll('button[data-debate-tab]').forEach(function (b) { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
   });
+  var mentionList = document.getElementById('agent-mention');
+  if (mentionList) mentionList.setAttribute('aria-label', tr('Personas', '人格'));
   var banner = document.getElementById('app-update');
   if (banner && banner.dataset.version) labelAppUpdate(banner);
 }

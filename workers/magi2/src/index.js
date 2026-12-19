@@ -967,12 +967,15 @@ async function fetchPersonaText(env, p, messages, signal, log, round = 1, temper
       throw stageError('persona_call', `${cfg.provider}_http_${res.status}`, `${p.codename} への呼び出しが失敗しました (HTTP ${res.status})`, { persona: p.codename, round, detail, retryable: res.status >= 500 });
     }
     const choice = (await res.json()).choices?.[0] || {};
-    const text = classifySlice(stripOwnHeader(stripCharCount((choice.message?.content || '').trim()), p), DEFAULTS.persona_response_max_chars);
+    const raw = stripOwnHeader(stripCharCount((choice.message?.content || '').trim()), p);
+    const limit = p.direct ? Math.max(DEFAULTS.persona_response_max_chars, DEFAULTS.input.assistant_max_chars) : DEFAULTS.persona_response_max_chars;
+    const text = classifySlice(raw, limit);
+    const clipped = text.length < raw.length;
     log('persona_call', p.codename, cfg.provider, `r${round}`, `finish_reason=${choice.finish_reason}`, `len=${text.length}`, `attempt=${attempt}`);
     // 採用するのは最後まで書いた（stop）か上限で切れた（length）本文だけ。安全フィルター（content_filter）や
     // 上流の資源不足などで打ち切られた途中の本文は、票の印を含んでいても意見・票にしない（欠席にする）
     const complete = choice.finish_reason === 'stop' || choice.finish_reason === 'length';
-    if (text && complete) return (p.magi || p.direct) && choice.finish_reason === 'length' ? text + '…' : text;
+    if (text && complete) return ((p.magi || p.direct) && choice.finish_reason === 'length' || p.direct && clipped) ? text + '…' : text;
     // 空応答・途中の打ち切りは1回だけ再試行。安全フィルターで止められたなら同じ結果になるので試さない
     if (attempt < 2 && choice.finish_reason !== 'content_filter') continue;
     throw stageError('persona_call', text ? 'incomplete_persona_output' : 'empty_persona_output', `${p.codename} が${text ? '途中で打ち切られた' : '空の'}応答を返しました (finish_reason=${choice.finish_reason})`, { persona: p.codename, round, retryable: true });
@@ -1380,9 +1383,12 @@ function decisionPointSplitter(onPoint) {
       const t = buf.replace(/^\s+/, '');
       // 終わりに残った空白・改行だけの行は捨てる（印の前後の改行を答えに残さない）
       if (!t) { if (final) buf = ''; return out; }
+      const lead = buf.slice(0, buf.length - t.length);
+      // CommonMark のコード囲みは行頭スペース 0〜3 個まで（4スペース以上・タブのインデント行を囲みの開閉と誤認しない）
+      const canFence = /^ {0,3}$/.test(lead.slice(lead.lastIndexOf('\n') + 1));
       // 囲みの記号が差分の切れ目で途切れていれば、記号の並びが終わるまで待つ（~~~ と ~ に分かれた ~~~~ を3文字と読まない）
-      if (!final && /^(?:`+|~+)$/.test(t)) return out;
-      const open = t.match(/^(?:`{3,}|~{3,})/);
+      if (canFence && !final && /^(?:`+|~+)$/.test(t)) return out;
+      const open = canFence ? t.match(/^(?:`{3,}|~{3,})/) : null;
       if (open) {
         const nl = t.indexOf('\n'), rest = t.slice(open[0].length, nl < 0 ? undefined : nl);
         // 閉じる行は、開いた記号と同じ文字で同じ長さ以上、後ろは空白だけ。空白だけのまま行が途切れていれば、行の終わりまで待つ
@@ -1505,7 +1511,7 @@ function synthHistoryMessages(messages) {
 
 // 事実回答の入力は、本番と保存済み出典の評価で同じ順序から作る。
 function factAnswerMessages({ cards, messages, langNote, theme = null, guide = null, personalization = null,
-  pageChoice = null, siteOnly = false, research = false, rich = false }) {
+  pageChoice = null, siteOnly = false, research = false, rich = false, codeBlocks = false }) {
   return [
     { role: 'system', content: withLangNote(withCard(research ? { ...SYNTHESIZER, system_prompt: RESEARCH.system_prompt } : SYNTHESIZER,
       cards, PERSONA_CONTEXT.synth_header).system_prompt, langNote) },
@@ -1516,7 +1522,7 @@ function factAnswerMessages({ cards, messages, langNote, theme = null, guide = n
     ...(siteOnly ? [{ role: 'system', content: FACT_ANSWER.site_prompt }] : []),
     { role: 'system', content: SYNTHESIZER.voice_rules },
     // Webの回答は出典の照合の契約（RESEARCH.answer_rules）を優先し、書式の指示を足さない
-    ...(research ? [] : [{ role: 'system', content: rich ? SYNTHESIZER.rich_rules : SYNTHESIZER.brief_rule }]),
+    ...(research ? [] : [{ role: 'system', content: rich ? (codeBlocks ? SYNTHESIZER.rich_rules_code : SYNTHESIZER.rich_rules) : SYNTHESIZER.brief_rule }]),
     ...synthHistoryMessages(imageOnlyLast(messages)),
   ];
 }
@@ -1532,13 +1538,13 @@ function imageOnlyLast(messages) {
 // 討議メモを渡さず、本人のカード・言語・検証済みページと会話だけで答える。
 // reaction はプロンプトへの絵文字の受け口（synthesize）。Webの回答は出典照合の JSON で答えるので、Webを使えずに答え直した回だけ使う
 async function runFactAnswer({ upstream, cards, messages, langNote, theme = null, guide = null,
-  pageChoice = null, pagesPromise = null, page = null, siteOnly = false, research = false, rich = false, personalization = null, replyLanguage = null, uiLanguage = 'en', ip = null, place = null, reaction = null, onWeb = null, signal, send, log }) {
+  pageChoice = null, pagesPromise = null, page = null, siteOnly = false, research = false, rich = false, codeBlocks = false, personalization = null, replyLanguage = null, uiLanguage = 'en', ip = null, place = null, reaction = null, onWeb = null, signal, send, log }) {
   // ページ選びの待ちは呼び出しの開始から数える。Webの回答はページの一覧を使わないので、待たずに始めてリンクだけ後で出す。
   const pagesWait = pagesPromise ? awaitPageChoice(pagesPromise, pageChoice, signal) : null;
   if (pagesWait && !research) pageChoice = await pagesWait;
   if (signal?.aborted) throw searchFailure('cancelled');
   pageChoice = withoutCurrentPage(pageChoice, page);
-  const options = { cards, messages, langNote, theme, guide, pageChoice, siteOnly, personalization, rich };
+  const options = { cards, messages, langNote, theme, guide, pageChoice, siteOnly, personalization, rich, codeBlocks };
   const input = factAnswerMessages({ ...options, research });
   const answer = research
     ? await researchAnswer({ upstream, messages: input, fallbackMessages: factAnswerMessages(options), theme, replyLanguage, uiLanguage, ip, place, reaction, onWeb, signal, send, log })
@@ -1891,6 +1897,8 @@ async function readChatInput(request, parsed = null) {
   // 統合人格の答えを Markdown（段落・太字・見出し・箇条書き・表）で書かせるか（SYNTHESIZER.rich_rules）。
   // 描ける画面（トップページ・アプリ）だけが送る。付けない画面（配布済みの古いアプリ・DJ・404）は従来の短い平文のまま
   const richReply = body.rich_reply === true;
+  // フェンスコードブロックを描ける新画面か（SYNTHESIZER.rich_rules_code）。付けない旧画面にはコードブロックを書かせない
+  const codeBlocks = richReply && body.code_blocks === true;
   // 統合人格がプロンプトに絵文字で反応するか（PROMPT_REACTION）。描ける画面（トップページ・アプリ）だけが送る
   const wantReaction = body.prompt_reaction === true;
   // 一覧の外の絵文字も描ける画面か（PROMPT_REACTION.open_*）。印の無い配布済みのアプリは一覧の絵文字しか描かない
@@ -1950,7 +1958,7 @@ async function readChatInput(request, parsed = null) {
   // 共有資料は最後の発言の頭に添える。討議・議題は状況説明なしの会話に添え、サイト検索の語には含めない。
   const withShared = list => shared ? list.map((m, i) => i === list.length - 1 ? { ...m, content: prependText(sharedNote(shared), m.content) } : m) : list;
   const searchText = contentText(withContext(plainMessages).at(-1).content);
-  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantTitle, wantSitePages, richReply, wantReaction, reactionOpen, decisionPoint, fast, storeConversation, conversationId, page,
+  return { messages: withShared(messages), plainMessages, fullMessages, discussMessages: withShared(fullMessages), searchText, context, theme, wantSuggest, wantTitle, wantSitePages, richReply, codeBlocks, wantReaction, reactionOpen, decisionPoint, fast, storeConversation, conversationId, page,
     ...privacy, locationEnabled: body.location_enabled !== false,
     devicePlace: body.location_enabled === false ? null : devicePlace(body.device_location),
     shared, directPersona, factMode, clarify: body.clarify === true, magiPanel: body.magi_panel === true, entry, replyLanguage, seed, uiLanguage: body.ui_language === 'en' ? 'en' : 'ja' };
@@ -2039,7 +2047,7 @@ function discussionSynthesisText({ lastUser, lastRound, opinions, assessment, ma
 }
 
 // role は統合の役割の指示。省くと討議の統合（採決なら採決の説明）。高速モードは FAST_REPLY.role を渡す
-function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, music, personalization, history, content, rich = false, role = null }) {
+function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, music, personalization, history, content, rich = false, codeBlocks = false, role = null }) {
   return [
     // 統合人格のカード（自己像）があれば骨格の後ろに足す。無ければ骨格だけ
     { role: 'system', content: withCard({ ...SYNTHESIZER, system_prompt: SYNTHESIZER.system_prompt + '\n' + (role || SYNTHESIZER.role[motion ? 'magi' : 'chat']) }, cards, PERSONA_CONTEXT.synth_header).system_prompt },
@@ -2049,7 +2057,7 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
     ...(music ? [{ role: 'system', content: MUSIC_CONSULT.system_note }] : []),
     { role: 'system', content: SYNTHESIZER.voice_rules },
     // 採決の説明（MAGI）は従来の短い説明のまま
-    ...(motion ? [] : [{ role: 'system', content: rich ? SYNTHESIZER.rich_rules : SYNTHESIZER.brief_rule }]),
+    ...(motion ? [] : [{ role: 'system', content: rich ? (codeBlocks ? SYNTHESIZER.rich_rules_code : SYNTHESIZER.rich_rules) : SYNTHESIZER.brief_rule }]),
     { role: 'system', content: SYNTHESIZER.constraint_rules + personalizationNote(personalization) },
     ...synthHistoryMessages(history),
     { role: 'user', content },
@@ -2058,7 +2066,7 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
 
 async function runDiscussion({ upstream, cards, plainMessages, messages = plainMessages, context = null, langNote,
   theme = null, shortDebate = true, guide = null, pageChoice = null,
-  pagesPromise = null, page = null, music = false, motion = null, clarification = null, personalization = null, rich = false, reaction = null,
+  pagesPromise = null, page = null, music = false, motion = null, clarification = null, personalization = null, rich = false, codeBlocks = false, reaction = null,
   decisionPoint = false, signal, send, log }) {
   const history = messages.slice(0, -1);
   const lastContent = messages.at(-1).content;
@@ -2185,7 +2193,7 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   if (bias) log('synthesizer_call', 'bias', theme);
 
   pageChoice = await settledPageChoice(pagesPromise, pageChoice, page, signal);
-  const synthMessages = discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, music, personalization, history, rich,
+  const synthMessages = discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, music, personalization, history, rich, codeBlocks,
     content: withImages(noteLang(augmented), lastImages) });
 
   // プロンプトへの絵文字も、討議を読んだ統合人格がこの答えと一緒に選ぶ（reaction）。
@@ -2200,13 +2208,13 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
   return answer;
 }
 
-// 個別対話。通常討議の人格カード・言語・添付・履歴・タイムアウトを共用し、統合を挟まない。
+// 個別対話。通常討議の人格カード・言語・添付・履歴を共用し、統合を挟まない。出力上限が広いのでタイムアウトも本回答と同じ枠にする。
 async function runPersonaAnswer({ upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise,
   page, music, personalization, signal, send, log }, speaker) {
   const person = discussionPersonas({ cards, direct: true, guide, music, pageChoice, personalization, langNote }).find(p => p.codename === speaker);
   const content = messages.at(-1).content;
   const thread = personaThread(speaker, messages.slice(0, -1), langNote ? joinContent(content, langNote) : content);
-  const timeout = contentImages(content).length ? DEFAULTS.timeouts.persona_vision_ms : DEFAULTS.timeouts.persona_ms;
+  const timeout = DEFAULTS.timeouts.direct_persona_ms;
   const answer = await withTimeout(timeout, child => fetchPersonaText(upstream,
     person, thread, child, log, 1, theme ? PERSONA_TEMPERATURE[theme] : undefined), signal);
   if (signal.aborted) throw searchFailure('cancelled');
@@ -2218,14 +2226,14 @@ async function runPersonaAnswer({ upstream, cards, messages, langNote, theme, gu
 // 高速モード（FAST_REPLY）：3人格の討議・判定を省き、統合人格が会話から直接答える。
 // 入力の組み方（カード・テーマの重み・サイト案内・音楽・書式・絵文字・履歴）は討議の統合と同じで、討議メモの代わりに今回の発言だけを渡す
 async function runDirectAnswer({ upstream, cards, messages, langNote, theme = null, guide = null, pageChoice = null, pagesPromise = null,
-  page = null, music = false, personalization = null, rich = false, reaction = null, signal, send, log }) {
+  page = null, music = false, personalization = null, rich = false, codeBlocks = false, reaction = null, signal, send, log }) {
   const lastContent = messages.at(-1).content;
   const lastUser = contentText(lastContent), lastImages = contentImages(lastContent);
   const text = lastUser.trim() ? lastUser : FAST_REPLY.image_only;
   pageChoice = await settledPageChoice(pagesPromise, pageChoice, page, signal);
   log('discussion', 'fast');
   const synthMessages = discussionSynthesisMessages({ cards, motion: null, bias: theme ? SYNTH_BIAS[theme] : null, guide, pageChoice, music, personalization,
-    history: messages.slice(0, -1), rich, role: FAST_REPLY.role,
+    history: messages.slice(0, -1), rich, codeBlocks, role: FAST_REPLY.role,
     content: withImages(langNote ? joinContent(text, langNote) : text, lastImages) });
   const answer = await synthesize({ env: upstream, messages: synthMessages, theme, signal, send, log, reasoningEffort: FAST_REPLY.reasoning_effort, reaction });
   log('synthesizer_call', 'ok');
@@ -2376,7 +2384,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
     || input.personalization && !features.personalization
     || input.temporaryPersonalization && !features.temporary_personalization)) return httpError(409, { stage: 'bad_request', code: 'privacy_feature_unavailable', message: 'この会話機能は現在利用できません', retryable: true }, requestId, cors);
   place = input.locationEnabled ? input.devicePlace || place : null;
-  const { messages, plainMessages, fullMessages, discussMessages, searchText, context, shared, theme, wantSuggest, wantSitePages, richReply, wantReaction, reactionOpen, fast, storeConversation, conversationId, page, factMode, clarify, magiPanel, entry, replyLanguage, seed, uiLanguage } = input;
+  const { messages, plainMessages, fullMessages, discussMessages, searchText, context, shared, theme, wantSuggest, wantSitePages, richReply, codeBlocks, wantReaction, reactionOpen, fast, storeConversation, conversationId, page, factMode, clarify, magiPanel, entry, replyLanguage, seed, uiLanguage } = input;
   let langNote = null;
   // 送り手の IP と今回の発言（添付を外した形）。回数・回答・保存・タイトル・絵文字で同じものを使う
   // 回数は quota（IPv6 は /64）で数え、会話の保存には元の IP を使う
@@ -2526,7 +2534,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         const factAnswer = factMode && classification.mode === 'fact';
         const music = classification?.intent === 'music';
         const common = { upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page,
-          personalization: input.personalization, rich: richReply, reaction, signal: stop.signal, send, log };
+          personalization: input.personalization, rich: richReply, codeBlocks, reaction, signal: stop.signal, send, log };
         const answer = factAnswer
           ? await runFactAnswer({ ...common, research, replyLanguage: classification.reply_language, uiLanguage, ip: quota,
               // 所在地で答えが変わらない・場所を書いた質問（分類の place が no）では、座標も推定した市・地域も検索の会社へ送らない

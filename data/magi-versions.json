@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.6.5",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "必要な場面でコードブロック付きで回答できるようになり、チルダ記法や字下げを含むコードの表示も整えました。",
+          "@ の人格候補をスマホで長押ししても閉じにくくし、役割名の途中から選んでも余分な文字が残らないようにしました。",
+          "最初の質問を編集したときに画面が白紙になる不具合や、会話の更新で未読の印が消える不具合を直しました。",
+          "回答のバージョン比較を読みやすく整形し、トップページでも開いている会話の強調・言語切替時の再描画・シートの下スワイプ閉じに対応しました。"
+        ],
+        "en": [
+          "Replies can now include code blocks when code or command examples help, with improved CommonMark fence parsing.",
+          "Selecting a persona from @ suggestions now stays open during longer touch presses and replaces partial role names cleanly.",
+          "Fixed a blank screen when editing the first message of a chat and unread marks being cleared when a chat updates.",
+          "Formatted text cleanly in the answer version sheet, and added active-chat highlighting, live language redraw and swipe-to-close sheets on the top page."
+        ]
+      }
+    },
+    {
       "version": "7.6.4",
       "date": "2026-12-19",
       "changes": {

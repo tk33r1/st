@@ -9054,3 +9054,310 @@ test('7.4.2-7.5第2レビュー修正: 個別対話のプライバシー・プ�
     assert.match(src, /speaker = directPersona; replyEl\.querySelector\('\.agent-who'\)\.firstChild\.nodeValue = '⬡ ' \+ speaker;\s*\n\s*var rb = replyEl\.querySelector\('\.reply-bar'\); if \(rb\) rb\.dataset\.target = speaker;/);
   }
 });
+
+test('7.4.2以降レビュー修正: コードブロック方針・フェンス判定・個別対話上限・Q1分岐・未読保持・@補完・再考・版比較・シート操作', async () => {
+  // 1) Worker: code_blocks: true だけ rich_rules_code（コードブロック許可）を使い、旧画面（code_blocks なし）は rich_rules（禁止）を保つ
+  {
+    const run = async (extra, stub) => {
+      const w = worker(undefined, stub);
+      if (extra.fact_mode) w.env.MAGI_TYPESAFE_API_KEY = 'test';
+      const text = await (await w.request('/magi2/chat', {
+        messages: [{ role: 'user', content: 'コード例付きで説明して' }],
+        rich_reply: true,
+        ...extra,
+      })).text();
+      assert.match(text, /event: done/);
+      const synth = w.calls.filter(c => c.stream).at(-1);
+      return synth.messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+    };
+    const factStub = url => url.includes('api.typesafe.ai')
+      ? classifiedReply({ intent: { choice: 'research', confidence: .99 }, fresh: { choice: 'no', confidence: .99 } })
+      : undefined;
+    for (const [label, extra, stub] of [
+      ['debate', {}, undefined],
+      ['fast', { reply_mode: 'fast' }, undefined],
+      ['fact', { classification_state: true, fact_mode: true }, factStub],
+    ]) {
+      const legacySys = await run(extra, stub);
+      assert.ok(legacySys.includes('コードブロック（```）は使わない'), `${label} legacy must prohibit code blocks`);
+      const modernSys = await run({ ...extra, code_blocks: true }, stub);
+      assert.ok(modernSys.includes('コードやコマンドの例が必要なときだけコードブロック（```）を使う'), `${label} modern must allow code blocks`);
+      assert.ok(!modernSys.includes('コードブロック（```）は使わない'), `${label} modern must not prohibit code blocks`);
+    }
+  }
+
+  // 2) Worker: decisionPointSplitter は CommonMark どおりスペース4個・タブ字下げをフェンスとして扱わない
+  {
+    const w = worker();
+    const split = (parts) => {
+      let got = null; const sp = w.ctx.decisionPointSplitter(v => { got = v; });
+      const out = parts.map(d => sp.feed(d)).join('') + sp.end();
+      return [out, got];
+    };
+    for (const whole of [
+      '例:\n    ```\n本文\n[SPLIT:本来の分かれ目]',
+      '例:\n\t~~~\n本文\n[SPLIT:本来の分かれ目]',
+      '例:\n```\n    ```\n[SPLIT:コード内]\n```\n本文\n[SPLIT:本来の分かれ目]',
+      '例:\n   ```js\n\t```\n[SPLIT:コード内]\n   ```\n本文\n[SPLIT:本来の分かれ目]',
+    ]) {
+      const expected = [whole.slice(0, whole.lastIndexOf('\n')), '本来の分かれ目'];
+      assert.deepEqual(split([whole]), expected, whole);
+      for (let i = 1; i < whole.length; i++) assert.deepEqual(split([whole.slice(0, i), whole.slice(i)]), expected, `${i}: ${whole}`);
+      assert.deepEqual(split([...whole]), expected, '1文字ずつ: ' + whole);
+    }
+  }
+
+  // 3) Worker: 個別対話のタイムアウトは direct_persona_ms (60秒) で、assistant_max_chars 超過のクリップ時は末尾に … を付ける
+  {
+    const w = worker();
+    assert.equal(vm.runInContext('DEFAULTS.timeouts.direct_persona_ms', w.ctx), 60000);
+    const maxChars = vm.runInContext('DEFAULTS.input.assistant_max_chars', w.ctx);
+    const runDirect = async (replyText) => {
+      const w2 = worker(undefined, (url, opts) => {
+        if (!opts?.body || !url.includes('deepseek.com')) return;
+        const body = JSON.parse(opts.body);
+        const sys = body.messages?.find(m => m.role === 'system')?.content || '';
+        if (typeof sys === 'string' && sys.includes('今回は利用者があなたの面だけ')) {
+          return Response.json({ choices: [{ finish_reason: 'stop', message: { content: replyText } }] });
+        }
+      });
+      const text = await (await w2.request('/magi2/chat', {
+        messages: [{ role: 'user', content: '@MELCHIOR-1 詳しく教えて' }],
+        reply_mode: 'fast', direct_persona: 'MELCHIOR-1',
+      })).text();
+      assert.match(text, /event: done/);
+      return integratedText(text);
+    };
+    const mid = 'あ'.repeat(2000);
+    assert.equal(await runDirect(mid), mid, '2000字は persona_response_max_chars(1200) で切らない');
+    const over = 'あ'.repeat(maxChars + 500);
+    const clipped = await runDirect(over);
+    assert.equal(clipped.length, maxChars + 1);
+    assert.ok(clipped.endsWith('…'), '上限クリップ時は末尾に … を付ける');
+  }
+
+  // 4) AGENT_RICH: ~~~ フェンス、0〜3スペース字下げ、スペース付き info string、4スペース非フェンス、バッククォート入り info string 拒否
+  {
+    const el = tag => ({ tagName: tag.toUpperCase(), className: '', children: [], own: '', attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      appendChild(c) { this.children.push(c); return c; },
+      get textContent() { return this.own + this.children.map(c => c.textContent).join(''); },
+      set textContent(v) { this.own = String(v); this.children = []; },
+      createTHead() { return this.appendChild(el('thead')); },
+      createTBody() { return this.appendChild(el('tbody')); },
+      insertRow() { return this.appendChild(el('tr')); },
+      insertCell() { return this.appendChild(el('td')); } });
+    const doc = { createElement: el, createDocumentFragment: () => el('#frag'), createTextNode: t => ({ tagName: '#TEXT', children: [], textContent: t }) };
+    const ctx = vm.createContext({ document: doc });
+    vm.runInContext(between(home, '// AGENT_RICH_BEGIN', '// AGENT_RICH_END'), ctx);
+    const tilde = '前\n   ~~~~python title="demo.py"\n~~~\n# keep\n~~~\n   ~~~~\n後';
+    const tf = ctx.agentRichFragment(tilde, null);
+    assert.deepEqual(tf.children.map(c => c.tagName + ':' + c.className), ['P:md-p', 'DIV:md-code', 'P:md-p']);
+    assert.equal(tf.children[1].children[0].children[0].textContent, 'python');
+    assert.equal(tf.children[1].children[1].children[0].textContent, '~~~\n# keep\n~~~');
+    assert.equal(ctx.agentRichPlain(tilde), '前\n~~~\n# keep\n~~~\n後');
+    // ``` の info string に ` を含む1行はフェンスにせず段落（インラインコード）として描く
+    const inlineTicks = ctx.agentRichFragment('```pip install foo```', null);
+    assert.deepEqual(inlineTicks.children.map(c => c.tagName), ['P']);
+    // 4スペース字下げの ``` はフェンスにしない
+    const indent4 = ctx.agentRichFragment('    ```\n本文\n    ```', null);
+    assert.equal(indent4.children.some(c => c.className === 'md-code'), false);
+    assert.equal(ctx.agentRichPlain('前\n    ```\n**強調**\n    ```\n後'), '前\n    ```\n強調\n    ```\n後');
+  }
+
+  // 5) 両画面共通の会話ツール・再考・設定・履歴・タッチ処理
+  for (const [src, isHome] of [[home, true], [mobile, false]]) {
+    const c = client(src, isHome);
+    // 5a) Q1編集（startAgentBranch(0, draft)）で履歴が空になるとき、白紙にせず renderAgentSplash を呼ぶ
+    {
+      let splashed = 0;
+      c.ctx.agentHistory = [{ role: 'user', content: 'Q1' }, { role: 'assistant', mid: 'a1', content: 'A1' }];
+      c.ctx.agentDead = false;
+      c.ctx.agentInput.value = '';
+      c.ctx.attachments = [];
+      c.ctx.agentLog.innerHTML = '';
+      c.ctx.renderHistoryToLog = () => { c.ctx.agentLog.innerHTML = ''; };
+      c.ctx.renderAgentSplash = () => { splashed++; };
+      c.ctx.agentToast = () => {};
+      c.ctx.dropAgentRequest = () => {};
+      c.ctx.closeAgentEmojiPicker = () => {};
+      c.ctx.persistReactions = () => {};
+      c.ctx.insertAgentDraft = t => { c.ctx.agentInput.value = t; };
+      c.ctx.setAgentReplyMode = () => {};
+      c.ctx.renderAgentBranchBanner = () => {};
+      c.ctx.setAgentInputEnabled = () => {};
+      c.ctx.updateAgentActionButtons = () => {};
+      c.ctx.saveCurrentHistory = () => {};
+      c.ctx.syncCurrentToSaved = () => {};
+      c.ctx.writeSavedSessions = () => {};
+      c.ctx.readSavedSessions = () => [];
+      c.ctx.agentTitle = 'T';
+      c.ctx.agentInput.focus = () => {};
+      assert.equal(c.ctx.startAgentBranch(0, { text: 'Q1編集', atts: [] }), true);
+      assert.equal(splashed, 1, 'Q1 branch must redraw splash');
+      assert.equal(c.ctx.agentInput.value, 'Q1編集');
+    }
+
+    // 5b) agentMentionApply はキャレット後ろのロール名残り（Enthusiast / 熱狂者）も消して重複語を残さない
+    {
+      assert.equal(c.ctx.agentMentionApply('@Enthusiast テスト', 5, 'MELCHIOR-1').value, '@MELCHIOR-1 テスト');
+      assert.equal(c.ctx.agentMentionApply('@熱狂者 テスト', 3, 'MELCHIOR-1').value, '@MELCHIOR-1 テスト');
+      assert.equal(c.ctx.agentMentionApply('@MELCHIOR-1 続き', 11, 'MELCHIOR-1').value, '@MELCHIOR-1 続き');
+    }
+
+    // 5c) mountAgentMention: タッチ pointerdown 中の blur 200ms 経過でも閉じず click で選択でき、指を離して外せば閉じる。言語切替で aria-label とロール名が更新される
+    {
+      const makeNode = (tag = 'div') => {
+        const listeners = {}, attrs = {};
+        const n = {
+          tagName: tag.toUpperCase(), id: '', className: '', hidden: false, disabled: false, value: '',
+          selectionStart: 0, selectionEnd: 0, textContent: '', children: [], dataset: {},
+          setAttribute(k, v) { attrs[k] = String(v); },
+          getAttribute(k) { return attrs[k]; },
+          removeAttribute(k) { delete attrs[k]; },
+          addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+          emit(type, ev = {}) { (listeners[type] || []).forEach(fn => fn(ev)); },
+          append(...chs) { chs.forEach(ch => n.appendChild(ch)); },
+          appendChild(ch) { ch.parentNode = n; n.children.push(ch); return ch; },
+          replaceChildren(...chs) { n.children = []; chs.forEach(ch => n.appendChild(ch)); },
+          focus() { c.ctx.document.activeElement = n; },
+          setSelectionRange(a, b) { n.selectionStart = a; n.selectionEnd = b; },
+          dispatchEvent(ev) { n.emit(ev.type, ev); },
+        };
+        return n;
+      };
+      const winListeners = {};
+      c.ctx.window.addEventListener = (t, f) => { (winListeners[t] ||= []).push(f); };
+      const emitWin = (t, ev = {}) => (winListeners[t] || []).forEach(f => f(ev));
+      const input = makeNode('textarea'), composer = makeNode('div');
+      let list = null;
+      c.ctx.document.createElement = makeNode;
+      c.ctx.document.getElementById = id => id === 'agent-input' ? input : id === 'agent-composer' ? composer : id === 'agent-mention' ? list : null;
+      c.ctx.Event = function Event(type) { this.type = type; };
+      c.ctx.agentInput = input;
+      c.ctx.document.documentElement.lang = 'en';
+      c.ctx.tr = (en, ja) => c.ctx.document.documentElement.lang === 'ja' ? ja : en;
+      c.ctx.mountAgentMention();
+      list = composer.children.find(ch => ch.id === 'agent-mention');
+      assert.ok(list, 'mention listbox mounted inside composer');
+      input.focus();
+      input.value = '@'; input.selectionStart = input.selectionEnd = 1;
+      input.emit('input');
+      assert.equal(list.hidden, false);
+      assert.equal(list.getAttribute('aria-label'), 'Personas');
+      assert.equal(list.children[0].children[1].textContent, 'Enthusiast');
+      // 言語切替で aria-label と候補ロール名が更新される
+      c.ctx.document.documentElement.lang = 'ja';
+      input.emit('input');
+      assert.equal(list.getAttribute('aria-label'), '人格');
+      assert.equal(list.children[0].children[1].textContent, '熱狂者');
+      // タッチで pointerdown → blur → 200ms経過しても picking 中なので閉じず、pointerup 後の click で挿入される
+      let prevented = false;
+      list.emit('pointerdown', { pointerType: 'touch', preventDefault() { prevented = true; } });
+      assert.equal(prevented, true);
+      c.ctx.document.activeElement = null;
+      input.emit('blur');
+      for (const t of [...c.timers.values()]) t.fn();
+      assert.equal(list.hidden, false, 'touch hold past 200ms blur timer must keep mention list open');
+      emitWin('pointerup');
+      const opt = list.children[0];
+      list.emit('click', { target: { closest: () => opt } });
+      assert.equal(input.value, '@MELCHIOR-1 ');
+      assert.equal(list.hidden, true);
+      // 指を候補の上から外して離した（click が来ない）ときは、window pointerup のタイマーで閉じる
+      input.focus(); input.value = '@'; input.selectionStart = input.selectionEnd = 1; input.emit('input');
+      assert.equal(list.hidden, false);
+      list.emit('pointerdown', { pointerType: 'touch', preventDefault() {} });
+      c.ctx.document.activeElement = null;
+      input.emit('blur');
+      emitWin('pointerup');
+      for (const t of [...c.timers.values()]) t.fn();
+      assert.equal(list.hidden, true, 'dragging off mention list and releasing must close it');
+    }
+
+    // 5d) agentRethinkKeep: startAgentBranch が false のときは入力・添付を戻して false を返し、再送へ進まない
+    {
+      c.ctx.agentTemporary = () => false;
+      c.ctx.agentHistory = [{ role: 'user', content: '元の質問' }, { role: 'assistant', mid: 'mOld', content: '元の回答' }];
+      c.ctx.agentInput.value = '元の質問\n\n追加';
+      c.ctx.attachments = [{ kind: 'text', name: 'a.txt', text: 'x' }];
+      c.ctx.startAgentBranch = () => false;
+      let synced = 0; c.ctx.syncRetryButtons = () => { synced++; };
+      assert.equal(c.ctx.agentRethinkKeep('mOld'), false);
+      assert.equal(c.ctx.agentInput.value, '元の質問\n\n追加');
+      assert.equal(c.ctx.attachments.length, 1);
+      assert.equal(synced, 1);
+    }
+
+    // 5e) 回答の版の比較（openVersionSheet）は生の Markdown ではなく agentRichPlain・agentCitedText を通した本文を使う
+    {
+      let shown = '', sheetBox = null, sheetNav = null;
+      c.ctx.URL = URL;
+      c.ctx.agentRichPlain = s => s.replace(/\*\*/g, '');
+      const makeBtn = (tag = 'button') => {
+        const listeners = {}, attrs = {};
+        return {
+          tagName: tag.toUpperCase(), className: '', textContent: '', disabled: false, hidden: false, isConnected: true, style: {}, children: [], dataset: {},
+          setAttribute(k, v) { attrs[k] = String(v); },
+          addEventListener(t, f) { (listeners[t] ||= []).push(f); },
+          click() { (listeners.click || []).forEach(f => f()); },
+          append(...xs) { xs.forEach(x => this.children.push(x)); },
+          appendChild(x) { this.children.push(x); return x; },
+          insertBefore(x) { this.children.unshift(x); return x; },
+          before(x) { sheetNav = x; },
+          after() {},
+          querySelector() { return null; },
+        };
+      };
+      c.ctx.document.createElement = makeBtn;
+      c.ctx.document.createTextNode = t => ({ textContent: t });
+      c.ctx.showPromptTextSheet = (text, setup) => {
+        shown = text;
+        sheetBox = makeBtn('div'); sheetBox.textContent = text;
+        if (setup) setup(sheetBox, () => {});
+      };
+      const bar = makeBtn('div');
+      const turn = makeBtn('div');
+      turn.querySelector = sel => sel === '.agent-reply' ? bar : null;
+      const item = {
+        role: 'assistant', mid: 'm2', content: '**新回答**です',
+        sources: { items: [{ n: 1, url: 'https://example.com/new', title: 'New' }], marks: [{ n: 1, at: 7 }] },
+        alternatives: [{ role: 'assistant', mid: 'm1', content: '**旧回答**です' }],
+        selectedAnswer: 1,
+      };
+      c.ctx.agentBusy = false;
+      c.ctx.agentHistory = [
+        { role: 'user', content: 'Q1' }, item,
+        { role: 'user', content: 'Q2' }, { role: 'assistant', mid: 'm3', content: '続き' },
+      ];
+      c.ctx.setupAnswerVersions(turn, item);
+      const nav = bar.children.find(ch => ch.className === 'chat-versions');
+      const prevBtn = nav.children[0];
+      prevBtn.click(); // 途中の回答なので openVersionSheet(0) が開く
+      assert.equal(shown, '旧回答です', 'version sheet initial text must strip Markdown');
+      assert.equal(sheetBox.textContent, '旧回答です');
+      // シート内の › で出典付きの2版目へ移動すると、agentCitedText + agentRichPlain が通る
+      sheetNav.children[2].click();
+      assert.equal(sheetBox.textContent, '新回答[1]です');
+      assert.ok(!sheetBox.textContent.includes('**'));
+    }
+
+    // 5f) 構造確認: code_blocks送信・unread保持・同会話再読込のagentBusy解除・設定言語切替のdisabled保護・マルチタッチ識別子・reduced-motion
+    assert.match(src, /rich_reply: true, code_blocks: true,/);
+    assert.match(src, /stored && stored\.unread === true/);
+    assert.match(src, /if \(agentBusy && id === currentSessionId\) \{ dropAgentRequest\(\); agentBusy = false; \}\s*\n\s*agentChatMarkRead\(id\);/);
+    assert.match(src, /if \(keptMid === false\)/);
+    assert.match(src, /if \(nameInput && !nameInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden\s*\n\s*&& !confirm\(/);
+    assert.match(src, /function emojiReduced\(\)/);
+    assert.match(src, /function emojiTouchEnded\(e, id\)/);
+    if (isHome) {
+      assert.match(src, /\.agent-history-row\.is-active/);
+      assert.match(src, /const active = !agentTemporary\(\) && currentSessionId && session\.id === currentSessionId;/);
+      assert.match(src, /aria-current="true"/);
+      assert.match(src, /if \(!agentBusy\) \{\s*\n\s*if \(agentHistory\.length\) renderHistoryToLog\(agentHistory\);/);
+      assert.match(src, /function showPromptTextSheet\(text, setup\)[\s\S]*?prefers-reduced-motion: reduce/);
+    } else {
+      assert.match(src, /var touchEnded = function \(e, id\)/);
+    }
+  }
+});

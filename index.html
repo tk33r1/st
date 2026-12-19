@@ -2031,10 +2031,11 @@
     .prompt-menu button.is-armed { background: rgba(220, 38, 38, 0.12); font-weight: 600 }
     @media (pointer: coarse) { .prompt-menu { font-size: 16px; border-radius: 18px } .prompt-menu button { min-height: 48px } .prompt-menu-time { font-size: 14px } }
     .prompt-sheet { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0,0,0,0.45) }
-    .prompt-sheet-body { display: flex; flex-direction: column; max-height: 70%; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface-color); color: var(--text-color); border-top: 1px solid var(--border-color); border-radius: 16px 16px 0 0 }
+    .prompt-sheet-body { display: flex; flex-direction: column; max-height: 70%; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface-color); color: var(--text-color); border-top: 1px solid var(--border-color); border-radius: 16px 16px 0 0; touch-action: none }
+    .prompt-sheet-body::before { content: ''; display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 4px; background: var(--border-color) }
     .prompt-sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border-color); font-size: 13px; color: var(--primary-color) }
     .prompt-sheet-head button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--secondary-color); font-size: 16px; cursor: pointer }
-    .prompt-select-text { overflow-y: auto; padding: 4px 2px 12px; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text }
+    .prompt-select-text { overflow-y: auto; overscroll-behavior: contain; touch-action: auto; padding: 4px 2px 12px; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text }
     .agent-toast { position: fixed; z-index: 9600; transform: translateX(-50%); max-width: min(90vw, 360px); padding: 8px 14px; border-radius: 999px; background: var(--text-color); color: var(--surface-color); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none }
 
     /* 統合人格の答えの Markdown（renderAgentRich）。アプリと同じ見た目 */
@@ -3774,6 +3775,8 @@
     .agent-history-row .btn-load-session:hover .agent-history-title { color: var(--primary-color); }
     /* 行の操作は右クリック・長押しのメニュー（agentChatTools）。長押しで文字の選択・端末のメニューを出さない */
     .agent-history-row .btn-load-session { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .agent-history-row.is-active { background: var(--primary-bg); border-radius: 10px; margin-inline: -8px; padding-inline: 8px; }
+    .agent-history-row.is-active .agent-history-title { color: var(--primary-color); }
     .agent-history-row.is-unread .agent-history-title { font-weight: 700; }
     .chat-unread-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--primary-color); vertical-align: 1px; }
     .agent-history-row button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 8px; }
@@ -5782,18 +5785,23 @@ function cleanAgentAlternativesItem(item) {
       // so applyChrome() alone would leave them in the previous language.
       updateNotifBell();
       renderNotifCenter();
-      // Refresh the MAGI agent splash if it is the only thing on screen: its
-      // button labels (APK/App Download, etc.) are baked in via tr() at render
-      // time, so a one-shot innerHTML never updates on a later language switch.
-      if (splashOnly()) renderAgentSplash();
+      // Refresh the MAGI conversation or splash so dynamically generated labels (debate toggle,
+      // comparison cards, persona actions, copy buttons, reply bar, etc.) match the new language.
+      if (!agentBusy) {
+        if (agentHistory.length) renderHistoryToLog(agentHistory);
+        else if (splashOnly()) renderAgentSplash();
+      } else {
+        agentLog.querySelectorAll('.md-code-copy').forEach(b => { clearTimeout(b._copyTimer); b.textContent = currentLang === 'ja' ? 'コピー' : 'Copy'; });
+        agentLog.querySelectorAll('.chat-decision-point').forEach(p => { p.dataset.label = tr('Deciding factor', '判断の分かれ目'); });
+        agentLog.querySelectorAll('.debate-view-bar').forEach(bar => {
+          bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
+          const labels = { compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
+          bar.querySelectorAll('button[data-debate-tab]').forEach(b => { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
+        });
+      }
       renderAgentReplyMode();
-      agentLog.querySelectorAll('.md-code-copy').forEach(b => { clearTimeout(b._copyTimer); b.textContent = currentLang === 'ja' ? 'コピー' : 'Copy'; });
-      agentLog.querySelectorAll('.chat-decision-point').forEach(p => { p.dataset.label = tr('Deciding factor', '判断の分かれ目'); });
-      agentLog.querySelectorAll('.debate-view-bar').forEach(bar => {
-        bar.setAttribute('aria-label', tr('Debate view', '討議の表示'));
-        const labels = { compare: tr('Summary', '比較'), rounds: tr('All rounds', '全ラウンド') };
-        bar.querySelectorAll('button[data-debate-tab]').forEach(b => { if (labels[b.dataset.debateTab]) b.textContent = labels[b.dataset.debateTab]; });
-      });
+      const mentionList = document.getElementById('agent-mention');
+      if (mentionList) mentionList.setAttribute('aria-label', tr('Personas', '人格'));
       // 一時チャットのボタンのラベルと見出し・案内も tr() で書いてあるので、書き直す
       syncAgentPrivacyUI();
       if (agentTemporary()) {
@@ -9361,7 +9369,9 @@ function showAgentSettings() {
   // 開いている間に端末のテーマが変わったとき（端末の設定に従う間）も、ボタンの文言を今の色に合わせる。画面を閉じたら見張りを外す
   if (window.MutationObserver) new MutationObserver(function (_, watch) { if (!panel.isConnected) { watch.disconnect(); return; } themeLabel(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   panel.querySelector('#btn-lang').addEventListener('click', function () {
-    if (!panel.querySelector('.personal-actions').hidden && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
+    var nameInput = panel.querySelector('#personal-name');
+    if (nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden
+      && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
     closeAgentPanels();
     setLanguage(agentMenuJa() ? 'en' : 'ja');
     document.getElementById('btn-more-agent').focus();
@@ -9905,7 +9915,7 @@ function magiAcronymController(el) {
 }
 // MAGI_ACRONYM_END
     // 版番号の正本。スプラッシュとアプリ情報の両方がこれを表示する（版の更新はこの1行だけを書き換える）
-    const AGENT_SCREEN_VERSION = '7.6.4';
+    const AGENT_SCREEN_VERSION = '7.6.5';
     const agentHintHTML = () => agentTemporary() ? agentTemporaryHintHTML() : '<div class="agent-splash">'
       + '<svg aria-hidden="true" class="magi-emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">'
       // 枠の形は表示とマスクで共用し、線と発光を半透明の枠の外だけに描く。
@@ -10536,10 +10546,22 @@ function agentRichCells(line) {
 var AGENT_RICH_TABLE_RULE = /^(?=[^|]*\|)\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 var AGENT_RICH_LIST = /^\s*(?:([-*+・•])|(\d{1,3})[.)])\s+(.*)$/;
 // ブロックの形の判定。段落を終える判定（agentRichBlockStart）と描画（agentRichFragment）で同じものを使う
-var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/, AGENT_RICH_FENCE = /^\s*(`{3,})([A-Za-z0-9_+#.-]*)\s*$/, AGENT_RICH_FENCE_CLOSE = /^\s*(`{3,})\s*$/;
+var AGENT_RICH_HEADING = /^(#{1,4})\s+(\S.*)$/, AGENT_RICH_HR = /^\s*([-*_])(\s*\1){2,}\s*$/, AGENT_RICH_QUOTE = /^\s*>/;
+// CommonMark のコード囲み（先頭スペース 0〜3 個、``` または ~~~ の 3 連以上。``` の info string に ` は含めない）
+var AGENT_RICH_FENCE_TICK = /^ {0,3}(`{3,})([^`\n]*)$/, AGENT_RICH_FENCE_TILDE = /^ {0,3}(~{3,})([^\n]*)$/;
+function agentRichFenceOpen(line) {
+  var m = AGENT_RICH_FENCE_TICK.exec(line) || AGENT_RICH_FENCE_TILDE.exec(line);
+  if (!m) return null;
+  var info = (m[2] || '').trim();
+  return { ch: m[1].charAt(0), len: m[1].length, lang: info ? info.split(/\s+/)[0] : '' };
+}
+function agentRichFenceClose(line, fence) {
+  var m = (fence.ch === '~' ? /^ {0,3}(~{3,})\s*$/ : /^ {0,3}(`{3,})\s*$/).exec(line);
+  return !!(m && m[1].length >= fence.len);
+}
 function agentRichTableStart(line, next) { return line.indexOf('|') >= 0 && next != null && AGENT_RICH_TABLE_RULE.test(next); }
 function agentRichBlockStart(line, next) {
-  return AGENT_RICH_FENCE.test(line) || AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
+  return !!agentRichFenceOpen(line) || AGENT_RICH_HEADING.test(line) || AGENT_RICH_HR.test(line) || AGENT_RICH_QUOTE.test(line)
     || AGENT_RICH_LIST.test(line) || agentRichTableStart(line, next);
 }
 // 引用（>）の入れ子はこの深さまで。それより深い > は外して本文として描く（読み込んだ長い履歴の多段の > で再帰が尽きない）
@@ -10551,11 +10573,10 @@ function agentRichFragment(text, cite, depth) {
   while (i < lines.length) {
     var line = lines[i], next = lines[i + 1], m;
     if (!line.trim()) { i++; continue; }
-    if ((m = AGENT_RICH_FENCE.exec(line))) {
-      var fenceLen = m[1].length, lang = m[2] || '', clines = []; i++;
+    if ((m = agentRichFenceOpen(line))) {
+      var fence = m, lang = m.lang, clines = []; i++;
       while (i < lines.length) {
-        var cm = AGENT_RICH_FENCE_CLOSE.exec(lines[i]);
-        if (cm && cm[1].length >= fenceLen) { i++; break; }
+        if (agentRichFenceClose(lines[i], fence)) { i++; break; }
         clines.push(lines[i++]);
       }
       var box = add('div', 'md-code'), head = document.createElement('div'); head.className = 'md-code-head';
@@ -10640,16 +10661,15 @@ function renderAgentRichSoon(body, text, ja) {
 }
 // 共有画像・読み上げの通知に使う平文（記号を外し、表は「｜」で区切った行にする。フェンスコードの中身は記号を保つ）
 function agentRichPlain(text) {
-  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], inFence = 0;
+  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], inFence = null;
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], m;
     if (inFence) {
-      m = AGENT_RICH_FENCE_CLOSE.exec(line);
-      if (m && m[1].length >= inFence) { inFence = 0; continue; }
+      if (agentRichFenceClose(line, inFence)) { inFence = null; continue; }
       out.push(line);
       continue;
     }
-    if ((m = AGENT_RICH_FENCE.exec(line))) { inFence = m[1].length; continue; }
+    if ((m = agentRichFenceOpen(line))) { inFence = m; continue; }
     if (AGENT_RICH_TABLE_RULE.test(line)) continue;
     if (line.indexOf('|') >= 0 && /^\s*\|/.test(line)) line = agentRichCells(line).join(' ｜ ');
     out.push(line.replace(/^#{1,4}\s+/, '').replace(AGENT_RICH_HR, '').replace(/^(\s*)[-*+]\s+/, '$1・')
@@ -10850,6 +10870,61 @@ function showPromptTextSheet(text, setup) {
   close.addEventListener('click', done);
   shade.addEventListener('click', function (e) { if (e.target === shade) done(); });
   shade.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); done(); } });
+  // ヘッダー／ハンドルから下スワイプで閉じる（アプリ側の選択シートと同じ操作感）
+  (function () {
+    var drag = null, suppressClick = false, closing = false;
+    var reduced = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
+    function clearStyles() { sheet.style.transition = ''; sheet.style.transform = ''; shade.style.transition = ''; shade.style.backgroundColor = ''; }
+    function closeAnimated() {
+      if (closing || !shade.isConnected) return;
+      closing = true;
+      if (reduced()) { done(); return; }
+      shade.style.pointerEvents = 'none';
+      sheet.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
+      sheet.style.transform = 'translateY(100%)';
+      shade.style.transition = 'background-color 180ms ease';
+      shade.style.backgroundColor = 'rgba(0,0,0,0)';
+      var timer = setTimeout(finish, 220);
+      function finish() { clearTimeout(timer); done(); }
+      sheet.addEventListener('transitionend', function (ev) { if (ev.target === sheet && ev.propertyName === 'transform') finish(); }, { once: true });
+    }
+    sheet.addEventListener('pointerdown', function (e) {
+      if (closing || drag || e.pointerType === 'mouse' || e.isPrimary === false || e.button > 0) return;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, button, a')) return;
+      if (e.target !== sheet && !(e.target && e.target.closest && e.target.closest('.prompt-sheet-head'))) return;
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastY: e.clientY, lastT: e.timeStamp || Date.now(), vy: 0, dy: 0, h: sheet.offsetHeight || 300, axis: null };
+    });
+    sheet.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (!drag.axis) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (Math.abs(dx) >= Math.abs(dy) || dy <= 0) { drag = null; return; }
+        drag.axis = 'y'; sheet.style.transition = 'none'; shade.style.transition = 'none';
+        if (sheet.setPointerCapture) { try { sheet.setPointerCapture(e.pointerId); } catch (_) {} }
+      }
+      var now = e.timeStamp || Date.now(), dt = Math.max(1, now - drag.lastT);
+      drag.vy = (e.clientY - drag.lastY) / dt; drag.lastY = e.clientY; drag.lastT = now;
+      drag.dy = Math.max(0, dy);
+      sheet.style.transform = 'translateY(' + drag.dy + 'px)';
+      shade.style.backgroundColor = 'rgba(0,0,0,' + (0.45 * Math.max(0, 1 - drag.dy / drag.h)).toFixed(3) + ')';
+    });
+    function finishDrag(e, cancelled) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var state = drag; drag = null;
+      if (state.axis !== 'y') return;
+      suppressClick = true; setTimeout(function () { suppressClick = false; }, 350);
+      var recent = ((e.timeStamp || Date.now()) - state.lastT) < 100;
+      if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) { closeAnimated(); return; }
+      if (reduced()) { clearStyles(); return; }
+      sheet.style.transition = 'transform 200ms var(--ease-spring)'; sheet.style.transform = 'translateY(0)';
+      shade.style.transition = 'background-color 200ms ease'; shade.style.backgroundColor = '';
+      setTimeout(function () { if (!drag && !closing && shade.isConnected) clearStyles(); }, 220);
+    }
+    sheet.addEventListener('pointerup', function (e) { finishDrag(e, false); });
+    sheet.addEventListener('pointercancel', function (e) { finishDrag(e, true); });
+    shade.addEventListener('click', function (e) { if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  })();
   document.body.appendChild(shade);
   close.focus({ preventScroll: true });
   try { window.getSelection().selectAllChildren(box); } catch (_) {}
@@ -11764,6 +11839,8 @@ function openAgentEmojiPicker(bar, opener, current) {
   grid.addEventListener('keydown', function (e) { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); showTones(e.target.closest('[data-tones]'), true); } });
   var toneClosedByDown = false, handle = dialog.querySelector('.emoji-handle'), sheetDrag = null, suppressSheetClick = false;
   function isEmojiSheet() { return !!(handle && getComputedStyle(handle).display !== 'none'); }
+  function emojiReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function emojiTouchEnded(e, id) { return !e.changedTouches || Array.prototype.some.call(e.changedTouches, function (t) { return t.identifier === id; }); }
   function endEmojiDrag(timeStamp, cancelled) {
     var state = sheetDrag; sheetDrag = null;
     if (!state || state.axis !== 'y') return;
@@ -11772,6 +11849,7 @@ function openAgentEmojiPicker(bar, opener, current) {
     if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
       closeAgentEmojiPicker(true); return;
     }
+    if (emojiReduced()) { dialog.style.transition = ''; dialog.style.transform = ''; return; }
     dialog.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
     dialog.style.transform = '';
     setTimeout(function () { if (!sheetDrag) dialog.style.transition = ''; }, 200);
@@ -11822,8 +11900,8 @@ function openAgentEmojiPicker(bar, opener, current) {
     sheetDrag.dy = Math.max(0, dy);
     dialog.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
   }, { passive: false });
-  results.addEventListener('touchend', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, false); }, { passive: true });
-  results.addEventListener('touchcancel', function (e) { if (sheetDrag && sheetDrag.mode === 'touch') endEmojiDrag(e.timeStamp, true); }, { passive: true });
+  results.addEventListener('touchend', function (e) { if (sheetDrag && sheetDrag.mode === 'touch' && emojiTouchEnded(e, sheetDrag.id)) endEmojiDrag(e.timeStamp, false); }, { passive: true });
+  results.addEventListener('touchcancel', function (e) { if (sheetDrag && sheetDrag.mode === 'touch' && emojiTouchEnded(e, sheetDrag.id)) endEmojiDrag(e.timeStamp, true); }, { passive: true });
   results.addEventListener('scroll', function () { closeTones(false); });
   grid.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; return; }
@@ -13334,6 +13412,7 @@ function startAgentBranch(end, draft, overrideAnswer) {
   saveAgentLanguage(prefix.length ? language : null, true);
   setAgentTitle(Array.from(tr('Branch · ', '分岐 · ') + name).slice(0, 100).join(''), false);
   renderHistoryToLog(agentHistory);
+  if (!agentHistory.length && !agentDead && typeof renderAgentSplash === 'function') renderAgentSplash();
   persistReactions(); updateAgentActionButtons();
   agentInput.value = '';
   if (draft) {
@@ -13404,14 +13483,19 @@ function setupAnswerVersions(turn, item) {
   var versions = agentAnswerVersions(item), count = versions.all.length;
   if (count < 2) return;
   var nav = document.createElement('div'); nav.className = 'chat-versions';
+  function versionText(v) {
+    var src = v.sources && typeof cleanAgentSources === 'function' ? cleanAgentSources(v.sources, v.content) : null;
+    var raw = src && typeof agentCitedText === 'function' ? agentCitedText(v.content, src.marks) : v.content;
+    return typeof agentRichPlain === 'function' ? agentRichPlain(raw) : raw;
+  }
   function openVersionSheet(pos) {
-    showPromptTextSheet(versions.all[pos].content, function (box, close) {
+    showPromptTextSheet(versionText(versions.all[pos]), function (box, close) {
       var sheetNav = document.createElement('div'); sheetNav.className = 'chat-versions';
       sheetNav.style.marginBottom = '8px';
       var countText = document.createTextNode('');
       function sync() {
         var current = versions.all[pos];
-        box.textContent = current.content;
+        box.textContent = versionText(current);
         countText.textContent = (pos + 1) + ' / ' + count;
         prev.disabled = !pos; next.disabled = pos === count - 1;
         if (branch) branch.hidden = !!current.closed;
@@ -13601,22 +13685,25 @@ function agentMentionCandidates(value, caret) {
     return p.codename.toLowerCase().indexOf(q) === 0 || p.en.toLowerCase().indexOf(q) === 0 || p.ja.indexOf(head[1]) === 0;
   });
 }
-// 打ちかけの名前を「@人格名 」に置き換えた入力と、置き換えた後のカーソル位置。カーソルの後ろの語は、同じ人格名の続き
-// （@MEL|CHIOR など）のときだけ置き換える。それ以外（先頭に @ を足した既存の文）は消さずに後ろへ残す
+// 打ちかけの名前を「@人格名 」に置き換えた入力と、置き換えた後のカーソル位置。カーソルの後ろの語は、同じ人格名・役割名の続き
+// （@MEL|CHIOR・@Enth|usiast・@熱狂|者 など）のときだけ置き換える。それ以外（先頭に @ を足した既存の文）は消さずに後ろへ残す
 function agentMentionApply(value, caret, codename) {
   var text = '@' + codename + ' ', head = String(value).slice(1, caret), rest = String(value).slice(caret);
-  var word = /^\S*/.exec(rest)[0];
-  if (word && codename.toLowerCase().indexOf((head + word).toLowerCase()) === 0) rest = rest.slice(word.length);
+  var word = /^\S*/.exec(rest)[0], full = head + word, lower = full.toLowerCase();
+  var persona = AGENT_MENTION_PERSONAS.find(function (p) { return p.codename === codename; });
+  if (word && persona && (persona.codename.toLowerCase().indexOf(lower) === 0
+    || persona.en.toLowerCase().indexOf(lower) === 0 || persona.ja.indexOf(full) === 0)) rest = rest.slice(word.length);
   return { value: text + rest.replace(/^\s+/, ''), caret: text.length };
 }
 function mountAgentMention() {
   var input = document.getElementById('agent-input'), composer = document.getElementById('agent-composer');
   if (!input || !composer || document.getElementById('agent-mention')) return;
-  var list = document.createElement('div'), items = [], active = 0, dismissed = null, blurTimer = 0;
+  var list = document.createElement('div'), items = [], active = 0, dismissed = null, blurTimer = 0, picking = false, lastLang = '';
   list.id = 'agent-mention'; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', tr('Personas', '人格')); list.hidden = true;
   composer.appendChild(list);
   input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', list.id); input.setAttribute('aria-expanded', 'false');
   function close() {
+    picking = false;
     if (list.hidden && !items.length) return;
     list.hidden = true; list.replaceChildren(); items = [];
     input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
@@ -13631,8 +13718,10 @@ function mountAgentMention() {
     if (dismissed !== null && dismissed !== key) dismissed = null;
     var next = input.disabled || document.activeElement !== input || caret < 0 || dismissed !== null ? [] : agentMentionCandidates(input.value, caret);
     if (!next.length) { close(); return; }
-    if (next.length !== items.length || next.some(function (p, i) { return items[i] !== p; })) {
-      items = next; active = 0;
+    var lang = tr('en', 'ja');
+    list.setAttribute('aria-label', tr('Personas', '人格'));
+    if (lang !== lastLang || next.length !== items.length || next.some(function (p, i) { return items[i] !== p; })) {
+      items = next; active = 0; lastLang = lang;
       list.replaceChildren.apply(list, items.map(function (p, i) {
         var option = document.createElement('div'), name = document.createElement('span'), role = document.createElement('span');
         option.id = 'agent-mention-' + i; option.setAttribute('role', 'option'); option.dataset.codename = p.codename;
@@ -13644,6 +13733,7 @@ function mountAgentMention() {
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); paint();
   }
   function choose(p) {
+    picking = false;
     var next = agentMentionApply(input.value, input.selectionStart, p.codename);
     close(); input.value = next.value; input.focus({ preventScroll: true }); input.setSelectionRange(next.caret, next.caret);
     // 入力欄の高さ・モードの表示・送信ボタンは、手で打ったときと同じ input の受け口で合わせる
@@ -13660,10 +13750,21 @@ function mountAgentMention() {
     if (type === 'keyup' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return;
     clearTimeout(blurTimer); refresh();
   }); });
-  // 候補を押す間に入力欄のフォーカスが外れても、押した候補を入れてから閉じる
-  input.addEventListener('blur', function () { clearTimeout(blurTimer); blurTimer = setTimeout(function () { if (document.activeElement !== input) close(); }, 200); });
+  // 候補を押す間に入力欄のフォーカスが外れても、押している間（タッチの200ms超を含む）は閉じずに候補を入れてから閉じる
+  input.addEventListener('blur', function () { clearTimeout(blurTimer); blurTimer = setTimeout(function () { if (!picking && document.activeElement !== input) close(); }, 200); });
   list.addEventListener('mousedown', function (e) { e.preventDefault(); });
-  list.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') e.preventDefault(); });
+  list.addEventListener('pointerdown', function (e) { e.preventDefault(); picking = true; clearTimeout(blurTimer); });
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pointerup', function () {
+      if (!picking) return;
+      picking = false; clearTimeout(blurTimer);
+      blurTimer = setTimeout(function () { if (!picking && document.activeElement !== input) close(); }, 200);
+    });
+    window.addEventListener('pointercancel', function () {
+      if (!picking) return;
+      picking = false; if (document.activeElement !== input) close();
+    });
+  }
   list.addEventListener('pointermove', function (e) {
     var option = e.target.closest('[role="option"]'), i = option ? Array.prototype.indexOf.call(list.children, option) : -1;
     if (i >= 0 && i !== active) { active = i; paint(); }
@@ -13863,7 +13964,7 @@ function agentRethinkError(code) {
 // ［もう一度］の回答を待つ間に考え直すと、質問が変わる。前の往復を置き換えると、前の回答（再生成前の版を含む）が消える。
 // そこで元の会話はそのまま保存に残し、前の質問の手前から新しい会話に分けて、まとめた質問を送る（質問の編集と同じ）。
 // 一時チャットは保存しないので分けず、前の往復を見せ直して続きとして送る。入力欄のまとめた質問と添付は保つ。
-// 戻り値は送り直しで置き換える回答の mid（前の往復が無ければ元の mid、残したなら null）。トップページとアプリで同じ中身
+// 戻り値は送り直しで置き換える回答の mid（前の往復が無ければ元の mid、残したなら null、分岐できなかったなら false）。トップページとアプリで同じ中身
 function agentRethinkKeep(mid) {
   var pair = agentRetryPair(mid);
   if (!pair.length) return mid;
@@ -13871,8 +13972,9 @@ function agentRethinkKeep(mid) {
   if (!agentTemporary()) {
     var text = agentInput.value, atts = attachments;
     agentInput.value = ''; attachments = [];
-    startAgentBranch(agentHistory.indexOf(pair[0]));
+    var branched = startAgentBranch(agentHistory.indexOf(pair[0]));
     agentInput.value = text; attachments = atts; renderAttachTray(); fitAgentInput();
+    if (!branched) { syncRetryButtons(); return false; }
   }
   syncRetryButtons();
   return null;
@@ -14057,7 +14159,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
         const history = sendHistory();
         const outbound = prepareAgentMessages(history, sendContent);
         // WebSocket で受け、開けなければ SSE（openAgentChat。読み上げ設計§6.3）
-        const res = await openAgentChat(AGENT_API, JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: '/', adaptive_debate: true, rich_reply: true, prompt_reaction: true, prompt_reaction_open: true, decision_point: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), classificationFields(history, agentReplyLanguage, currentLang, 'chat', requestMagiPanel), requestPrivacy || {})), ctrl.signal);
+        const res = await openAgentChat(AGENT_API, JSON.stringify(Object.assign({ messages: outbound, theme, suggest: true, site_pages: true, page: '/', adaptive_debate: true, rich_reply: true, code_blocks: true, prompt_reaction: true, prompt_reaction_open: true, decision_point: true, location_enabled: locationServiceEnabled() }, typeof agentTitleManual !== 'undefined' && agentTitleManual ? { title: false } : {}, fastReply ? { reply_mode: 'fast' } : {}, directPersona ? { direct_persona: directPersona } : {}, conversationStorageFields(conversationId), classificationFields(history, agentReplyLanguage, currentLang, 'chat', requestMagiPanel), requestPrivacy || {})), ctrl.signal);
         if (dropped()) return;
         if (!res.ok || !res.body) {
           const raw = await res.text().catch(() => '');
@@ -14236,7 +14338,11 @@ function sendAgentRetry(retry) { agentSend(retry); }
         u.remove();
         markAgentStarted(); // 最初の発言だったなら、会話を始めた時刻の行も消す
         // ［もう一度］の前の往復は置き換えずに残す（agentRethinkKeep。保存した会話は分けて残す）
-        if (rethinkNext) { rethinkNext.mid = agentRethinkKeep(retryOf); syncRetryButtons(); if (agentHistory.length) saveCurrentHistory(); agentRethinkSend(agentSend(rethinkNext), rethinkNext.mid); return; }
+        if (rethinkNext) {
+          var keptMid = agentRethinkKeep(retryOf);
+          if (keptMid === false) { syncRetryButtons(); if (agentHistory.length) saveCurrentHistory(); return; }
+          rethinkNext.mid = keptMid; syncRetryButtons(); if (agentHistory.length) saveCurrentHistory(); agentRethinkSend(agentSend(rethinkNext), rethinkNext.mid); return;
+        }
         // ［もう一度］が届かなければ前の往復を見せ直す（質問は入力欄に戻さない）。最後の回答の［もう一度］も出し直す
         agentRetryEls(retryOf).forEach(el => { el.hidden = false; });
         syncRetryButtons();
@@ -14639,6 +14745,7 @@ async function unregisterReaction(bar, target) {
       const stamp = Date.now(), customTitle = !!(typeof agentTitleManual !== 'undefined' && agentTitleManual) || !!(stored && stored.custom_title === true);
       sessions.unshift({
         ...(pinned ? { pinned: true } : {}),
+        ...(stored && stored.unread === true ? { unread: true } : {}),
         ...(customTitle ? { custom_title: true } : {}),
         id: currentSessionId,
         timestamp: stamp,
@@ -14784,20 +14891,24 @@ function makeAgentPanel(id, title, bodyHTML) {
         return;
       }
 
-      listContainer.innerHTML = '<div class="agent-about-card agent-history-rows">' + sessions.map(session => `
-        <div class="agent-history-row" data-id="${esc(session.id)}">
-          <button type="button" class="btn-load-session" data-id="${esc(session.id)}">
+      listContainer.innerHTML = '<div class="agent-about-card agent-history-rows">' + sessions.map(session => {
+        const active = !agentTemporary() && currentSessionId && session.id === currentSessionId;
+        return `
+        <div class="agent-history-row${active ? ' is-active' : ''}" data-id="${esc(session.id)}">
+          <button type="button" class="btn-load-session" data-id="${esc(session.id)}"${active ? ' aria-current="true"' : ''}>
             <span class="agent-history-title">${esc(session.title)}</span>
             <small>${new Date(session.timestamp).toLocaleString()}</small>
           </button>
         </div>
-      `).join('') + '</div>';
+      `;
+      }).join('') + '</div>';
       agentChatTools(listContainer, sessions);
     }
 
     function loadSavedSession(id) {
       agentEndTemporary();
       syncCurrentToSaved(); // 現在の会話を保存
+      if (agentBusy && id === currentSessionId) { dropAgentRequest(); agentBusy = false; }
       agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
 
       const session = loadSavedSessions().find(s => s.id === id);
