@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sat, 19 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sat, 19 Dec 2026 05:59:58 +0900</lastBuildDate>
+    <pubDate>Sun, 20 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sun, 20 Dec 2026 05:08:14 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月20日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261220/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261220/</guid>
+      <pubDate>Sun, 20 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ニトリがブラックフライデーを初開催し、予算に合わせて選べる約600アイテムを期間限定価格で提供。価格訴求と提案型の買い方を組み合わせ、年末の買い替え需要を取り込みに来ています。 中間決算は増収増益となり、販促強化と物流経費の抑制が寄与しました。SPAとしてサプライチェーンを自社でコントロールする強みが、収益面で表れた形です。</description>
+    </item>
     <item>
       <title>2026年12月19日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261219/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261206/</guid>
       <pubDate>Sun, 06 Dec 2026 08:00:00 +0900</pubDate>
       <description>デコホームが2026年度クリスマスインテリアを2つのスタイルで投入し、季節需要を見据えたインテリア提案を強めている 薄型サウンドバーや USB ポータブル LED ランタンなど、住空間と防災を両立する新商品の発売が続き、生活者の利用シーンが広がっている</description>
-    </item>
-    <item>
-      <title>2026年12月5日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261205/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261205/</guid>
-      <pubDate>Sat, 05 Dec 2026 08:00:00 +0900</pubDate>
-      <description>2026年の年間ヒットランキングで家電・寝具・家具など複数部門の売れ筋1位が相次いで公表され、時短家電や快適性を重視した商品が支持を集めました。 ミッフィーはんてんの値下げや毛絡みしにくいクリーナーの発売など、価格訴求と新機能を組み合わせた季節商品・家電の展開が続いています。</description>
     </item>
   </channel>
 </rss>

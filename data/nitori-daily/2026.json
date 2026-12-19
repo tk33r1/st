@@ -1,5 +1,189 @@
 [
   {
+    "date": "20261220",
+    "title": "2026年12月20日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリがブラックフライデーを初開催し、予算に合わせて選べる約600アイテムを期間限定価格で提供。価格訴求と提案型の買い方を組み合わせ、年末の買い替え需要を取り込みに来ています。 中間決算は増収増益となり、販促強化と物流経費の抑制が寄与しました。SPAとしてサプライチェーンを自社でコントロールする強みが、収益面で表れた形です。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリがブラックフライデーを初開催し、予算に合わせて選べる約600アイテムを期間限定価格で提供。価格訴求と提案型の買い方を組み合わせ、年末の買い替え需要を取り込みに来ています。",
+      "中間決算は増収増益となり、販促強化と物流経費の抑制が寄与しました。SPAとしてサプライチェーンを自社でコントロールする強みが、収益面で表れた形です。",
+      "顧客情報3762万件の漏えいが報じられ、EC・DXを進めるほどデータ管理の重要性が増すことが改めて浮き彫りになりました。一方、商品面では調理ポットのサイズ展開や新色照明など、既存人気品の拡張が続いています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリ、初の「ブラックフライデー」開催　予算に合わせ約600アイテムを期間限定価格で",
+        "original_title": "",
+        "source": "朝日新聞",
+        "source_id": "JP-11",
+        "summary": "ニトリは初の試みとして「ブラックフライデー」を開催し、予算に合わせて必要な家具・家電を選べる構成で、約600アイテムを期間限定価格で提供する。ダイニングセットが1万円台から揃うなど、年末の買い替え需要を取り込む狙いだ。予算から逆算して買い揃えられる点が特徴となる。",
+        "why_it_matters": "大型セールに頼らず「予算から逆算して必要な家具・家電を揃える」提案型の値付けは、SPAの低価格体制と商品開発力を生かせる施策といえる。価格訴求を年末の特定期間に集中させることで来店動機を作り、EC・店舗双方での購買導線を強化する効果も見込める。値下げ幅が利益と在庫回転にどう影響するかは今後の検証が必要だ。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "ブラックフライデー",
+          "年末セール"
+        ],
+        "search_terms": [
+          "年末セール 値下げ",
+          "Black Friday sale",
+          "Nitori Black Friday",
+          "furniture discount event"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1kZ3YzRDBwQ0x4R0xaT0Z5eUY0WU9OQUY2MGlNQ081UHE5QzVFU1g5TUFhMnMzckRQM3ZHVF9HZDhBR205aWRmcUpxcWRscjBYLW55dDcwV1pra00?oc=5",
+        "source_pub_ts": 1797661727
+      },
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリ、顧客情報約3762万件の漏えいが報じられる　不正アクセスが原因",
+        "original_title": "",
+        "source": "山陽新聞",
+        "source_id": "JP-14",
+        "summary": "ニトリで不正アクセスにより顧客情報約3762万件が漏えいしたと報じられた。ネット通販やアプリを通じて蓄積された顧客データの管理体制が、改めて問われる状況となっている。原因や対象範囲の詳細は、公式発表や続報で確認する必要がある。",
+        "why_it_matters": "DXとEC強化を進めるほど、顧客データは重要な経営資産であると同時にリスクにもなる。アプリ会員基盤や決済情報を扱う企業にとって、セキュリティ投資と情報開示の透明性は信頼維持の前提条件となる。今後はインシデント対応の速度と再発防止策の具体性が、ブランド評価を左右するだろう。",
+        "tags": [
+          "ニトリ",
+          "情報漏えい",
+          "セキュリティ",
+          "DX"
+        ],
+        "search_terms": [
+          "顧客情報 流出",
+          "customer data breach",
+          "unauthorized access incident",
+          "情報セキュリティ 対策"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5HYlluMWlrYmpwaHRuSVZ3VFc4aUNRcUo0VGJyZm5Ha1J3eHV6c2YyREtoNTgxTkd1VkowVTFEdU9MUTMyMUNZVFM2LTFwOHlubkJLWmZsR0FFN21jUXdGOWtQTk1BYzFPMnMwYXdJYw?oc=5",
+        "source_pub_ts": 1797645595
+      },
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリHD、9月中間期は増収増益　販促強化と物流経費抑制が寄与",
+        "original_title": "",
+        "source": "北海道新聞デジタル",
+        "source_id": "JP-18",
+        "summary": "ニトリホールディングスの9月中間期連結決算は、増収増益となった。販売促進の強化に取り組む一方、物流経費の抑制が利益を押し上げた。製造から物流、販売までを自社でコントロールする体制が、コスト面の調整力につながっている。",
+        "why_it_matters": "増収増益の背景に販促と物流コストの両面が挙がった点は、価格競争が激しい中での収益力の源泉を示す。物流経費の抑制は、配送網の効率化や在庫配置の最適化といったサプライチェーン改革の成果と読める。今後は販促投資と利益率の両立を、持続的にどう示すかが焦点となる。",
+        "tags": [
+          "ニトリ",
+          "決算",
+          "物流",
+          "収益性"
+        ],
+        "search_terms": [
+          "中間決算 増益",
+          "interim earnings growth",
+          "logistics cost reduction",
+          "Nitori Holdings results"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxOVEVNeDRpWThOVU9hSDlsa0dLRWJscmJLUU1LS3U5RTMzaGdWNk9KTDk0WVhVVGFXamppLWVUWFdaM0dXaVFta0g5UFd3cWJQN2lfZVhpeG1JdWgtOWRXekdkVkRiMWJpY25jeFJwZ0p5ZEhGRXJ3ZUptQUc1QkpVVGdCcjFlazdB?oc=5",
+        "source_pub_ts": 1797612045
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリのシーリングライトに新色ホワイト登場　床や棚を使わず間接照明の雰囲気を",
+        "original_title": "",
+        "source": "財経新聞",
+        "source_id": "JP-03",
+        "summary": "ニトリのシーリングライトに新色ホワイトが加わり、床や棚に照明を置かなくても間接照明の雰囲気を得られる点が提案されている。部屋全体を柔らかく照らす光を手軽に取り入れられることが特徴だ。新色の追加により、白を基調とした空間にもなじみやすい選択肢が広がる。",
+        "why_it_matters": "照明器具を新色で展開することで、インテリアの色味に合わせて選べる自由度が高まる。「後付けの間接照明を別途買わずに済む」という提案は、生活者の手間と費用を減らす商品価値につながる。ライトアップ需要が高まる冬の住空間提案として、照明売場の展開強化にも活用しやすい。",
+        "tags": [
+          "ニトリ",
+          "照明",
+          "新色",
+          "間接照明"
+        ],
+        "search_terms": [
+          "天井照明 新色",
+          "ceiling light new color",
+          "indirect lighting home",
+          "room lighting interior"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE5JVk9tay0tcUlNQTVPTWhsWEFuNkdZZS1objZKY3RzcEFMMkRWUDFQckU5MXdkajhWZFhCT0VOemhzZkZxNFREZXJmTFRla0NwRjM5Uk9tZVdfQ3N3bHNTT3BiTdIBaEFVX3lxTE1PTkI4eHJobkUxYTltak5aVjFoZnc1cDhUT2RkdHR2SDliTFAwbUtPR0VYaVRxbThMMHFodEFRVkVfNUxET1BydlhzVGNNU2xXRVJIUGVlWlQ1aVlHeTVxSWM2U2NIS2No?oc=5",
+        "source_pub_ts": 1797694328
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ「毎日使えるスリム調理ポット」にLとSサイズを追加",
+        "original_title": "",
+        "source": "財経新聞",
+        "source_id": "JP-02",
+        "summary": "ニトリは、毎日使えるスリム調理ポットにLサイズとSサイズを追加した。省スペースで扱いやすいデザインを保ちながら、家族の人数や用途に応じて容量を選べるようにした。日常の調理シーンに合わせた展開となる。",
+        "why_it_matters": "同一商品シリーズにサイズ展開を加えることで、単身世帯から家族世帯まで購入のハードルを下げられる。既存の人気品を拡張する手法は、商品開発コストを抑えつつ売場の選択肢を増やす効果がある。需要に合わせてサイズ別の在庫配分を最適化できるかが、成果を左右する。",
+        "tags": [
+          "ニトリ",
+          "調理家電",
+          "サイズ展開",
+          "商品開発"
+        ],
+        "search_terms": [
+          "調理ポット サイズ追加",
+          "slim cooking pot",
+          "kitchen pot size variation",
+          "compact cookware"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9LUDJaSjBGNVk1SHNRSnVlZHcxVEZJQkdyOHVXekZCc1RGdXBtX2VONW5fbkl2R3NTb0JoOWlDNVBHMWhEOHNRcF8tcDZfT3BDRWRNTDJvdFZYRlMyc0FJd0xsb9IBaEFVX3lxTE05ano1WmlaLThDMXNvYl9CbUpsUkxKdUc1OGdteUhkN3p2OV9GbzJJdUQzaEc3azBkZWRFQmVFQndRN2h3NENIck5nM0ZKalIySFBuTFB1ZTBkTjgzam9rTUhzcEIwbWNH?oc=5",
+        "source_pub_ts": 1797694330
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコホーム「ご当地デコネコ」が全国47都道府県で新登場　人気投票から商品化",
+        "original_title": "",
+        "source": "朝日新聞",
+        "source_id": "JP-10",
+        "summary": "デコホームは、全国47都道府県をテーマにした「ご当地デコネコ」の企画商品を新たに発売した。人気投票をもとに生まれた商品で、ファンの投票参加を商品企画に反映させた点が特徴だ。地域ごとの愛着を楽しめる内容で、ご当地好きやコレクターの関心を集めそうだ。",
+        "why_it_matters": "人気投票を起点にした商品開発は、顧客の声を企画に直結させる仕組みとして有効だ。ご当地という切り口は収集性や話題性を高め、SNSでの拡散とリピート購入を同時に狙える。デコホームのキャラクター資産を生かし、限定品として企画を重ねる余地も大きい。",
+        "tags": [
+          "デコホーム",
+          "キャラクター",
+          "ご当地",
+          "企画商品"
+        ],
+        "search_terms": [
+          "ご当地キャラクター 商品",
+          "regional character goods",
+          "fan vote product planning",
+          "collectible character merchandise"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTFBsNXJNLTc0MFVZQ1U0ZlVYNmpYazRFNnIxRVRCNnlsbUVUQUx1ajZLeDZsend4M0VIb0I2b3MybzcwallkVXhiOEJiZW5DNXItcHd6eTIzRkw4amc?oc=5",
+        "source_pub_ts": 1797665565
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリ「モチモチクッション」が待望の復活　巨大餃子フォルムに「いいね」4800超え",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-07",
+        "summary": "ニトリの「モチモチクッション」が待望の復活を果たし、ふっくらと丸みのある巨大餃子のフォルムが話題を集めている。SNSでは「いいね」が4800を超え、「お腹が空く可愛さ」「至福の抱き心地」といった投稿が相次いだ。見た目のユーモアと抱き心地の良さが、生活者の共感を広げている。",
+        "why_it_matters": "食べ物モチーフの可愛さは、写真に撮って共有したくなる「シェアしたくなる商品」の条件を満たしている。抱き心地という体験価値をSNSで伝える反響は、クッションを単なる寝具小物から「癒しを生む生活雑貨」へ位置づけ直す材料になる。復活という話題性を定番化や再販の判断にどう結びつけるかが示唆となる。",
+        "tags": [
+          "ニトリ",
+          "クッション",
+          "SNS反響",
+          "話題商品"
+        ],
+        "search_terms": [
+          "餃子 クッション 復活",
+          "dumpling shaped cushion",
+          "viral home goods SNS",
+          "cute cushion popularity"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTFAxV2RYLURaMEtvTGZ6b0pMa3pDTXhnNExoeXB0ZVlRUTV5ZkpIWnBHUGp6cXl5TGNhMlVUWG8xZC00UjdZU3ctWWxlNDBzcHFiOW5LcDBadmx5eTVRVWxjV3NlMTVLVmJsekpoaXY2aGVFUU81VjN5VWFFaDJ5LXM?oc=5",
+        "source_pub_ts": 1797687900
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261219",
     "title": "2026年12月19日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "年末に向けて、加湿器・ソファクッション・オーディオなど生活動線に寄り添う新商品や価格訴求が相次ぎ、冬の需要を取り込む商品展開が進んでいます。 中国の店舗網が80店舗目に到達し、海外店舗の拡大が継続していることが確認できます。SPAモデルによる標準化が海外展開を支えています。",
