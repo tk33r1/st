@@ -5817,6 +5817,8 @@ async function agentSend(recovered, retry) {
     syncCurrentToSaved();
     updateAgentActionButtons();
     setAgentSuggestion(completed && !clarifyReply && !closedReply && !magiMeta?.reason_missing ? suggestion : '');
+    // 討議を展開したまま開閉ボタンや各人格の操作が増えても、末尾を見ていた人だけ追従する。
+    if (tailGap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - tailGap, behavior: 'instant' });
     if (completed && !errored) agentNotifyWebReply();
   } else {
     // 考え直す（agentRethink）なら、送信中の質問と入力欄の文・添付をまとめて、この後すぐ送り直す。
