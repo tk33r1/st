@@ -94,7 +94,7 @@ magi2 の読み上げには Fish Audio（`fishaudio.tts`）の無料版（`s<版
 | Anthropic | 本番の非推論・JSONスキーマ。true/falseと空の議題の整合を検査 | 議題化 |
 | OpenAI | 本番の答え直し（`aux_fallback`）の非推論・strictなJSONスキーマ・元の役割の上限。議題化と同じ検査 | 議題化のLunaでの答え直し（Anthropicの失敗時） |
 | OpenAI | 本番の非推論・strictなJSONスキーマ。選択なし／1件の固定JSONと実在候補の検査 | 404とチャットのページ選び。Haikuは上限3件を超えたため採用を見送った |
-| TypeSafe | 本番`INTENT_CLASSIFY`と共通のchoice。A1初回5問・継続4問、A2初回7問・継続6問、DJ初回2問、旧画面1問、画像付き分類1問（320×320 PNG＋`TypeSafe-Danger-Zone-Images: true`）。音楽説明research/no・最新research/yes・曲案内music/no、所在地を渡す/渡さない（place yes/no）を含め、形式と明確な例のchoiceを検査。確信度の閾値は品質評価で確認する | magi2の発言分類・初回言語判定と互換経路・画像付き分類 |
+| TypeSafe | 本番`INTENT_CLASSIFY`と共通のchoice。A1初回5問・継続4問、A2初回7問・継続6問、DJ初回2問、旧画面1問、画像付き分類2組（固定のJPEG `.github/scripts/fixtures/magi-images/`＋`TypeSafe-Danger-Zone-Images: true`。看板の住所・営業時間で place/fresh=no、英語資料＋日本語の質問で language=ja。ほかの TypeSafe の検査の後に回し、失敗の知らせは「画像付き分類」として止め方（`CLASSIFY_IMAGES_ENABLED`）を案内する）。音楽説明research/no・最新research/yes・曲案内music/no、所在地を渡す/渡さない（place yes/no）を含め、形式と明確な例のchoiceを検査。確信度の閾値は品質評価で確認する | magi2の発言分類・初回言語判定と互換経路・画像付き分類 |
 | OpenAI / Anthropic | 本番の`requestBody`によるlowの事実回答の正常stream。Webは本番`researchRequestBody`によるResponses / Messagesのmedium・検索・ネイティブ引用を、同じ`research.js`で検査。表示前のJSON照合も同じスキーマ・番号検査で試し、過去の開幕記事だけから現在の開催を断定しない固定例を使う。候補のIDだけ置換する | A2の事実回答とWeb確認（回答の正確さ・最新性は別の品質評価） |
 | TypeSafe | System One APIのnoul質問を候補の数だけ1回に。`eval-site-rank.mjs --smoke-payload` が本番の `rankPayload` と手元の索引で組んだ決まった3問（日英。評価セットと重ねない）で、全候補の答えが有効で、期待するページが閾値以上か（npm の依存を読まない） | 404のサイト内検索の② |
 | TypeSafe | System One APIのnoul質問。本番の `nitori_social_filter.py` の採否基準で、テレビ台・通常の贈り物を採用し、PR・株を除外できるか | 日刊ニトリのX・TikTok内容判定 |

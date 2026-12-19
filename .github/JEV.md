@@ -90,8 +90,8 @@ Jev は TypeSafe AI の判定専用のモデル（System One モデル）。文�
   - Worker：`onUpstreamError`
   - Actions：`typesafe_alert.py`
 - 通常の回数制限の429・通信障害・5xx は通知しない。その回だけ、手元の規則に切り替える。
-- 待ち時間は用途に合わせて短く切る。いまの値は、分類 1秒（画像あり 内側1.2秒・全体2秒）、サイト内検索 2秒、日刊の判定 8秒、DJ 7秒。
-- 画像入力（[Images](https://docs.typesafe.ai/images)）は 2026-12-19 時点で Danger Zone 機能（`TypeSafe-Danger-Zone-Images: true` が必須）。PNG/JPEG・縦横 280〜1568px（総画素数 78,400〜2,458,624）・静止画のみ受理され、1枚でも範囲外だとリクエスト全体が 400/413 になる。`jev-1.16.0` の実測（[画像分類評価](../workers/magi2/archive/画像分類-jev-evaluation.md)、生ログ `workers/.wrangler/magi2-classify-images-20261219/result.json`）では 1024px JPEG 1枚あたり約 1,900〜2,800 トークン・中央値 218ms（4枚で約 350ms・合計 15,272 トークン）。Worker 側でバイナリヘッダ検査・内側1.2秒タイムアウト・失敗時テキストフォールバックを入れ、停止スイッチ `CLASSIFY_IMAGES_ENABLED` と週次スモークテストで仕様変更に備える。
+- 待ち時間は用途に合わせて短く切る。いまの値は、分類 1秒（画像あり 1回目1秒＋文字だけの送り直し1秒・全体2秒）、サイト内検索 2秒、日刊の判定 8秒、DJ 7秒。
+- 画像入力（[Images](https://docs.typesafe.ai/images)）は 2026-12-19 時点で Danger Zone 機能（`TypeSafe-Danger-Zone-Images: true` が必須）。PNG/JPEG・縦横 280〜1568px（総画素数 78,400〜2,458,624）・静止画のみ受理され、1枚でも範囲外だとリクエスト全体が 400/413 になる。`jev-1.16.0` の実測（[画像分類評価](../workers/magi2/archive/画像分類-jev-evaluation.md)、生ログ `workers/.wrangler/magi2-classify-images-20261219/result.json`）では 1024px JPEG 1枚あたり約 1,900〜2,800 トークン・中央値 218ms（4枚で約 350ms・合計 15,272 トークン）。Worker 側でバイナリヘッダ検査・1回目1秒の締め切り・失敗時テキストフォールバック（送り直しに常に1秒を残す）を入れ、停止スイッチ `CLASSIFY_IMAGES_ENABLED` を持つ。週次スモークテストは画像付きの2組（看板の住所・営業時間で `place`/`fresh`=no、英語資料＋日本語の質問で `language`=ja。看板の組は画像なしなら `place`/`fresh`=yes になることを確認済み）をほかの検査の後に回すが、見えるのは受け付けの形式とこの2組の大きな変化だけで、精度の監視ではない。Danger Zone は本番向けの保証がなく（LTSafe が約束するのは稼働だけ）、版ごとに答え・制限が変わりうる。
 
 ## 使い方の知見（評価から）
 

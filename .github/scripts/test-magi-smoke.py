@@ -201,8 +201,19 @@ class MagiSmokeTest(unittest.TestCase):
         self.assertTrue(all(q == {'language', 'malice'} for q in questions[5:7]))
         self.assertEqual(questions[7], questions[0] | {'fresh', 'place'})
         self.assertEqual(questions[8:12], [questions[1] | {'fresh', 'place'}] * 4)
-        self.assertIn('assets', self.config['classify_smoke'][11]['payload'])
-        self.assertEqual(len(self.config['classify_smoke'][11]['payload']['state']['latest_images']), 1)
+        # 画像付きは2組。白紙ではなく、画像を読まないと当たらない期待値（看板の住所で place=no、英語資料でも language=ja）
+        self.assertEqual(questions[12], questions[0])
+        image_cases = self.config['classify_smoke'][11:]
+        self.assertEqual(len(image_cases), 2)
+        for case in image_cases:
+            self.assertEqual(len(case['payload']['assets']), 1)
+            self.assertEqual(len(case['payload']['state']['latest_images']), 1)
+            self.assertEqual(next(iter(case['payload']['assets'].values()))['format'], 'jpeg')
+        self.assertFalse(any(c['payload'].get('assets') for c in self.config['classify_smoke'][:11]))
+        self.assertEqual(image_cases[0]['expected']['place'], 'no')
+        self.assertEqual(image_cases[1]['expected']['language'], 'ja')
+        self.assertNotIn('language_seed', image_cases[0]['payload']['state'])
+        self.assertIn('language_seed', image_cases[1]['payload']['state'])
         # 所在地を渡す側（yes）と渡さない側（no）の両方を週次で見る
         expected_place = [c['expected'].get('place') for c in self.config['classify_smoke']]
         self.assertIn('yes', expected_place)
@@ -220,7 +231,22 @@ class MagiSmokeTest(unittest.TestCase):
         self.assertEqual(len(sent), len(self.config['classify_smoke']))
         self.assertEqual(len(observations), len(sent))
         self.assertTrue(all(h is None for h in sent_headers[:11]))
-        self.assertEqual(sent_headers[11], {'TypeSafe-Danger-Zone-Images': 'true'})
+        self.assertEqual(sent_headers[11:], [{'TypeSafe-Danger-Zone-Images': 'true'}] * 2)
+        # smoke_typesafe は画像なしの組を先に、画像付きの組を最後に分けて回す
+        for images, count in [(False, 11), (True, 2)]:
+            sent.clear()
+            sent_headers.clear()
+            offset = 0 if images is False else 11
+            def post_part(url, key, body, extra_headers=None):
+                case = self.config['classify_smoke'][offset + len(sent)]
+                sent.append(body)
+                sent_headers.append(extra_headers)
+                return {'answers': {name: {'type': question['type'], 'choice': case['expected'].get(name, next(iter(question['criteria']))),
+                                          'confidence': .68} for name, question in body['questions'].items()}}
+            with patch.object(ai_models, 'post_json', side_effect=post_part):
+                ai_models.smoke_magi_classification('mock', 'private', 'candidate-for-test', self.config, images=images)
+            self.assertEqual(len(sent), count)
+            self.assertEqual(all(h is not None for h in sent_headers), images)
 
     def test_persona_accepts_nonempty_partial_but_rejects_missing_text(self):
         for provider in ['openai', 'deepseek', 'anthropic']:

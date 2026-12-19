@@ -442,12 +442,15 @@ def smoke_deepseek(url, api_key, model):
 
 
 
-def smoke_magi_classification(url, api_key, model, config=None):
-    """分類のchoiceと形式を確認する。採用確信度の閾値は週次の合否に使わない。"""
+def smoke_magi_classification(url, api_key, model, config=None, images=None):
+    """分類のchoiceと形式を確認する。採用確信度の閾値は週次の合否に使わない。
+    images: None は全件、False は画像なしの組だけ、True は画像付きの組だけ。"""
     config = config if config is not None else magi_config()
     image_header = config.get('classify', {}).get('image_header', 'TypeSafe-Danger-Zone-Images')
     observations = []
     for case in config['classify_smoke']:
+        if images is not None and bool(case['payload'].get('assets')) != images:
+            continue
         payload = {**case['payload'], 'model': model}
         headers = {image_header: 'true'} if payload.get('assets') else None
         body = post_json(url, api_key, payload, extra_headers=headers) if headers else post_json(url, api_key, payload)
@@ -498,7 +501,8 @@ def smoke_site_rank(url, api_key, model, script='eval-site-rank.mjs'):
 
 def smoke_typesafe(url, api_key, model):
     """分類と言語判定、サイト内検索、日刊の採否、DJの相性Scoreを本番の指示・形式で確認する。"""
-    observations = smoke_magi_classification(url, api_key, model)
+    config = magi_config()
+    observations = smoke_magi_classification(url, api_key, model, config, images=False)
     print('MAGI分類smoke（合成入力・確信度に採用閾値なし）: ' + json.dumps(observations, ensure_ascii=False))
     observations = smoke_site_rank(url, api_key, model)
     print('サイト内検索smoke（閾値以上の件数は合否に使わない）: ' + json.dumps(observations, ensure_ascii=False))
@@ -564,7 +568,14 @@ def smoke_typesafe(url, api_key, model):
         scores.append(dj.parse_score(body)[0])
     if scores[0] <= scores[1]:
         raise RuntimeError('DJの実曲Scoreの順位が承認された比較と異なります')
-    return 'MAGI分類/初回4問・継続3問/votable yes・no・画像付き分類、言語/日英・短い返事/DJ・旧画面、サイト内検索/noul/全候補・日英3問、SNS採否/noul/テレビ台・贈り物・PR・株、ニュース採否/noul/リテール技術・食品のみ・一般AI、ニトリ出店・N＋・投資・同名別物、DJ相性/score/BPM・キー・年代・ジャンル'
+    # 画像付き分類（Danger Zone の機能）は最後に回し、ここで落ちてもほかの検査の結果を先に得る。
+    # 落ちたときの知らせは SMOKE_AREAS の「画像付き分類」で止め方（CLASSIFY_IMAGES_ENABLED）を案内する。
+    try:
+        observations = smoke_magi_classification(url, api_key, model, config, images=True)
+    except Exception as e:
+        raise RuntimeError(f'画像付き分類: {e}') from e
+    print('MAGI画像付き分類smoke（看板の住所・営業時間、英語資料と日本語の質問）: ' + json.dumps(observations, ensure_ascii=False))
+    return 'MAGI分類/初回4問・継続3問/votable yes・no、画像付き分類/看板の場所・英語資料の言語、言語/日英・短い返事/DJ・旧画面、サイト内検索/noul/全候補・日英3問、SNS採否/noul/テレビ台・贈り物・PR・株、ニュース採否/noul/リテール技術・食品のみ・一般AI、ニトリ出店・N＋・投資・同名別物、DJ相性/score/BPM・キー・年代・ジャンル'
 
 
 def smoke_fishaudio(url, api_key, model):
@@ -1179,6 +1190,7 @@ SMOKE_AREAS = (
     ('--validate-site-smoke', 'MAGI と 404 のページ選び'),
     ('議題化', 'MAGI の採決の議題づくり'),
     ('討議の判定', 'MAGI の討議を続けるかの判定'),
+    ('画像付き分類', 'MAGI の画像・PDF付きの発言の分類（通信の失敗なら本番は文字だけで分類し直すが、答えの外れはそのまま使う。画像を送るのをやめるには Worker の CLASSIFY_IMAGES_ENABLED を false にする）'),
 )
 
 # 更新の確認で見つかった事柄。(様子見なら True, 見出し, 説明)

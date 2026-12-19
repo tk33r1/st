@@ -166,7 +166,7 @@ Webの原案は表示せず、`research.js`のネイティブ引用から最大5
 
 `personas.js` の `INTENT_CLASSIFY` と `classification.js` を本番・実装前確認・週次smokeで共有する。
 `classification_state: true` のトップページ・アプリでは、対話改修A1で初回にlanguage/malice/votable/intent/site_pagesの5問、継続では言語を省いた4問をJevへ1回で送る（2026-10-14にWorker公開。実測と公開確認は[対話改修評価](archive/対話改修評価.md)）。
-分類は最新本文全体（1,000文字まで）と直近2件までのユーザー本文に加え、`CLASSIFY_IMAGES_ENABLED="true"` の通常チャットでは最新発言の対応画像（PDF先頭ページ画像を含む。PNG/JPEG・280〜1568px のみ）を使い、言語は最初のユーザー本文（500文字まで）だけから決める。過去の画像・AI回答・状況説明は分類に送らない。画像付き分類は `TypeSafe-Danger-Zone-Images: true` を使い、失敗または内側締め切り（1.2秒）超過時は残り時間（全体2秒以内）でテキストのみへ1回フォールバックする。
+分類は最新本文全体（1,000文字まで）と直近2件までのユーザー本文に加え、`CLASSIFY_IMAGES_ENABLED="true"` の通常チャットでは最新発言の対応画像（PDF先頭ページ画像を含む。PNG/JPEG・280〜1568px のみ）を使い、言語は最初のユーザー本文（500文字まで）だけから決める。過去の画像・AI回答・状況説明は分類に送らない。画像付き分類は `TypeSafe-Danger-Zone-Images: true` を使い、失敗または1回目の締め切り（1秒）超過時は、残しておいた1秒（全体2秒以内）でテキストのみへ1回フォールバックする。
 DJは `entry: dj-request` によりmusic/no/no固定で、初回は言語とmaliceの2問、以後はmaliceだけ。毎回の本文と直近2件のユーザー本文を使い、状況説明とAIの返答は渡さない。`classification_state` を付けない 4.0 以前の APK は、分類も上流の呼び出しもせず、回数も数えずに HTTP 409（`app_update_required`）で更新を案内する。旧アプリは `error.message` をそのまま表示する。
 
 - 問いごとに選択肢と有限の0〜1のconfidenceを検査し、language/intent/site_pagesは0.5、votableは0.7以上を採用する。

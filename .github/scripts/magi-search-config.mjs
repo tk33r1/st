@@ -1,35 +1,17 @@
 // 本番の設定（magi2 のサイト案内・討議の判定・言語の判定）をスモークテストへ渡す。スキーマをPython側へ複製しない。
 import { readFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
 import vm from 'node:vm';
 import {researchReader} from './magi-a2-research-stream.mjs';
 import {loadMagiWorker} from './magi-worker-vm.mjs';
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-// Jev 画像分類の週次疎通用に、依存なしで 320x320 の単色 PNG を作る（280〜1568px 制約を満たす）。
-function smokeCrc32(buf) {
-  let c = 0xffffffff;
-  for (const b of buf) { c ^= b; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
-  return (c ^ 0xffffffff) >>> 0;
-}
-function smokePngChunk(type, data) {
-  const out = Buffer.alloc(12 + data.length);
-  out.writeUInt32BE(data.length, 0); out.write(type, 4, 4, 'ascii'); data.copy(out, 8);
-  out.writeUInt32BE(smokeCrc32(out.subarray(4, 8 + data.length)), 8 + data.length);
-  return out;
-}
-function smokePngDataUrl(size = 320) {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 2;
-  const row = Buffer.alloc(1 + size * 3);
-  for (let x = 0; x < size; x++) { row[1 + x * 3] = 240; row[2 + x * 3] = 242; row[3 + x * 3] = 245; }
-  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    smokePngChunk('IHDR', ihdr), smokePngChunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: size }, () => row)))),
-    smokePngChunk('IEND', Buffer.alloc(0))]);
-  return 'data:image/png;base64,' + png.toString('base64');
-}
+// Jev 画像分類の週次確認用の固定画像（make-magi-image-fixtures.py で作る。800x600 の JPEG）。
+// 白紙の画像では「受け付けたか」しか分からないので、画像を読まないと当たらない答えを期待値にする。
+const fixtureImage = name => 'data:image/jpeg;base64,'
+  + readFileSync(new URL('./fixtures/magi-images/' + name + '.jpg', import.meta.url)).toString('base64');
 // 会社ごとのパラメーター名・推論時のsampling除外・Web回答と照合の組立ても本番のコードを丸ごと読んで使う。
 const ctx = loadMagiWorker();
-ctx.smokeClassifyImage = smokePngDataUrl(320);
+ctx.smokeSignImage = fixtureImage('sign-osaka');
+ctx.smokeReportImage = fixtureImage('report-en');
 vm.runInContext('globalThis.config = { model: SITE_SEARCH.model, temperature: SITE_SEARCH.temperature, top_p: DEFAULTS.top_p, format: SITE_SEARCH.format,'
   + ' judge: { model: DEFAULTS.models.judge, format: DEBATE.format }, judge_fallback: { model: DEFAULTS.models.judge_fallback, format: DEBATE.format },'
   + ' magi: { motion: { model: DEFAULTS.models.motion, format: MAGI_MODE.motion_format, prompt: MAGI_MODE.motion_prompt } },'
@@ -46,8 +28,11 @@ vm.runInContext('globalThis.config = { model: SITE_SEARCH.model, temperature: SI
   + ' { input: { factMode: true, hasLanguage: true, texts: ["作業用に聴く曲を3曲すすめて。"] }, expected: { intent: "music", fresh: "no", place: "no" } },'
   // 場所を書かない現在の質問は、Web検索へ所在地を渡す（place=yes）
   + ' { input: { factMode: true, hasLanguage: true, texts: ["今日の天気は？"] }, expected: { intent: "research", fresh: "yes", place: "yes" } },'
-  // 画像付き分類の疎通（TypeSafe-Danger-Zone-Images + assets 形式の受け付け確認）
-  + ' { input: { factMode: true, hasLanguage: true, texts: ["このサイトでPDFを結合するページを探して。"], images: [smokeClassifyImage] }, expected: { intent: "site", fresh: "no", place: "no" } }'
+  // 画像付き分類（TypeSafe-Danger-Zone-Images + assets）。画像付きの組は ai_models.py が最後に回す。
+  // 看板に住所と営業時間が書いてあるので、所在地もWebの確認も要らない（画像を読まなければ place=yes になる質問）
+  + ' { input: { factMode: true, hasLanguage: true, texts: ["この店の今日の営業時間は？"], images: [smokeSignImage] }, expected: { intent: "research", fresh: "no", place: "no" } },'
+  // 英語の資料を添えた日本語の質問。言語は書いた文字だけで決める
+  + ' { input: { texts: ["この資料の要点を3行でまとめて。"], images: [smokeReportImage] }, expected: { language: "ja", votable: "no" } }'
   + ' ].map(test => { const payload = classificationPayload(test.input); return { payload, expected: { ...(payload.questions.malice ? { malice: "none" } : {}), ...test.expected } }; }) };', ctx);
 vm.runInContext(`for (const name of ['judge', 'judge_fallback']) {
   const cfg = config[name];
