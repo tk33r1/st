@@ -127,7 +127,8 @@ try {
     assert.match(await page.locator('#agent-log').innerText(), /Saved answer/);
     await page.locator('#btn-more-agent').click();
     await page.locator('#btn-settings-agent').click();
-    await page.locator('#btn-theme').click();
+    const flipTo = await page.evaluate(() => document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    await page.locator(`[data-color-mode="${flipTo}"]`).click();
     await page.locator('#agent-settings-panel .agent-page-back').click();
     if (native) {
       await page.waitForFunction(() => window.shellCalls.at(-1) === (document.documentElement.dataset.theme === 'dark' ? 'DARK' : 'LIGHT'));

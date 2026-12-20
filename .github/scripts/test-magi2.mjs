@@ -5481,14 +5481,22 @@ test('画面の言語は保存した選択、無ければ端末の言語で決�
     ctx.window.MagiLanguage.choose('fr'); assert.equal(root.lang, 'en');
   }
 });
-test('起動テーマは前回の保存値を消し、端末設定・読めない時刻の境界・手動後の不追従を守る', () => {
-  for(const [mode,hour,expected]of[['dark',12,'dark'],['light',0,'light'],['none',5,'dark'],['none',6,'light'],['none',17,'light'],['none',18,'dark'],['throw',12,'light']]) {
-    let removed=false;const attr={},media={};
-    const ctx=vm.createContext({Date:class extends Date {getHours(){return hour;}},localStorage:{removeItem(){removed=true;throw new Error('blocked');}},
-      navigator:{language:'en-US'},document:{documentElement:{style:{},setAttribute(k,v){attr[k]=v;}}},window:{matchMedia(q){if(mode==='throw')throw new Error('unsupported');return media[q]={matches:q.includes(mode),addEventListener(_,fn){this.changed=fn;}};}}});
-    vm.runInContext(read('magi-app/www/app-theme.js'),ctx);assert.equal(attr['data-theme'],expected);assert.equal(removed,true);
-    if(mode==='light') {media['(prefers-color-scheme: light)'].matches=false;media['(prefers-color-scheme: dark)'].matches=true;media['(prefers-color-scheme: dark)'].changed();assert.equal(attr['data-theme'],'dark');}
-    ctx.window.MagiTheme.choose('light');for(const m of Object.values(media)){m.matches=true;m.changed();}assert.equal(attr['data-theme'],'light');
+test('カラーモードは保存した選択、無ければシステム（端末設定・読めない時刻の境界）で決め、システムの間だけ端末に追従する', () => {
+  for(const [device,hour,saved,expected]of[['dark',12,null,'dark'],['light',0,null,'light'],['none',5,null,'dark'],['none',6,null,'light'],['none',17,null,'light'],['none',18,null,'dark'],['throw',12,null,'light'],
+    ['light',12,'dark','dark'],['dark',12,'light','light'],['dark',12,'system','dark'],['light',12,'sepia','light'],['dark',12,'throw','dark']]) {
+    let removed=false;const attr={},media={},stored={};
+    const ctx=vm.createContext({Date:class extends Date {getHours(){return hour;}},
+      localStorage:{removeItem(k){removed=k;throw new Error('blocked');},getItem(k){if(saved==='throw')throw new Error('blocked');return k==='magi_color_mode'?saved:null;},setItem(k,v){if(saved==='throw')throw new Error('blocked');stored[k]=v;}},
+      navigator:{language:'en-US'},document:{documentElement:{style:{},setAttribute(k,v){attr[k]=v;}}},window:{matchMedia(q){if(device==='throw')throw new Error('unsupported');return media[q]={matches:q.includes(device),addEventListener(_,fn){this.changed=fn;}};}}});
+    vm.runInContext(read('magi-app/www/app-theme.js'),ctx);const label=`${device} ${hour} ${saved}`;
+    assert.equal(attr['data-theme'],expected,label);assert.equal(removed,'magi_theme');
+    assert.equal(ctx.window.MagiTheme.mode(),['light','dark','system'].includes(saved)?saved:'system',label);
+    const flip=()=>{if(!media['(prefers-color-scheme: dark)'])return;const d=media['(prefers-color-scheme: dark)'],l=media['(prefers-color-scheme: light)'];const toDark=!d.matches;d.matches=toDark;l.matches=!toDark;d.changed();l.changed();return toDark?'dark':'light';};
+    // システムの間は端末のテーマに追従し、ライト／ダークを選んだ後は追従しない。保存できなくても選んだ色で表示する
+    ctx.window.MagiTheme.setMode('system');const now=flip();if(now)assert.equal(attr['data-theme'],now,label);
+    ctx.window.MagiTheme.setMode('light');assert.equal(attr['data-theme'],'light');assert.equal(stored.magi_color_mode,saved==='throw'?undefined:'light');
+    flip();flip();assert.equal(attr['data-theme'],'light');assert.equal(attr['data-theme'],ctx.document.documentElement.style.colorScheme);
+    ctx.window.MagiTheme.setMode('other');assert.equal(ctx.window.MagiTheme.mode(),'system');
   }
 });
 test('Android管理・両方の単色アイコン・DayNight・固定サーバーを維持する', () => {
