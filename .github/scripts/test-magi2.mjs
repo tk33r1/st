@@ -9602,3 +9602,14 @@ test('パーソナライズ: 呼び方と指示にオン・オフは無く、入
     assert.ok(between(source, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END').includes('id="memory-enabled" type="button" role="switch"'));
   }
 });
+
+test('トップページ: ?magi=full で開くと MAGI だけの全画面になり、URL の指定はターミナルの操作でも残る', () => {
+  const helper = between(home, '    const magiFullParam = () =>', '\n');
+  for (const [search, want] of [['?magi=full', true], ['?magi=FULL', false], ['?cmd=about', false], ['?cmd=about&magi=full', true], ['', false]]) {
+    const ctx = vm.createContext({ URLSearchParams, window: { location: { search } } });
+    vm.runInContext(helper + '; this.r = magiFullParam();', ctx);
+    assert.equal(ctx.r, want, search);
+  }
+  assert.ok(home.includes("window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : ''));"));
+  assert.ok(home.includes('    agentInitialState();\n    // ?magi=full で開いたら') && home.includes('    if (magiFullParam()) setAgentExpanded(true);\n'));
+});
