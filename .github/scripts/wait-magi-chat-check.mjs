@@ -26,16 +26,23 @@ export function checkRun(data, sha) {
 export async function waitForCheck(sha, {fetcher = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), timeout = 900000} = {}) {
   assert.match(sha || '', /^[a-f0-9]{40}$/, 'Pagesの完全なコミットSHAが必要');
   const deadline = Date.now() + timeout;
+  let readFailure = null;
   do {
     const headers = {Accept: 'application/vnd.github+json', 'User-Agent': 'tk-st-magi-chat-gate'};
     if (process.env.MAGI_CHECK_GITHUB_TOKEN) headers.Authorization = 'Bearer ' + process.env.MAGI_CHECK_GITHUB_TOKEN;
-    const response = await fetcher('https://api.github.com/repos/tk33r1/st/actions/workflows/magi-chat-validation.yml/runs?per_page=100', {headers, signal: AbortSignal.timeout(15000)});
-    assert.equal(response.status, 200, 'GitHubの検査結果を取得できない');
-    if (checkRun(await response.json(), sha)) return;
+    // GitHubを読めない1回（読み取りの制限・通信の失敗）では止めず、期限まで読み直す。読めないまま期限が来たら公開しない
+    let data = null;
+    try {
+      const response = await fetcher('https://api.github.com/repos/tk33r1/st/actions/workflows/magi-chat-validation.yml/runs?per_page=100', {headers, signal: AbortSignal.timeout(15000)});
+      if (response.status === 200) data = await response.json();
+      else readFailure = 'HTTP ' + response.status;
+    } catch (error) { readFailure = error?.name || 'failed'; }
+    if (data) { readFailure = null; if (checkRun(data, sha)) return; }
     if (Date.now() >= deadline) break;
-    console.log('同じコミットのMAGI Chat Gate完了を待っています');
+    console.log(readFailure ? 'GitHubの検査結果を読めないため読み直します（' + readFailure + '）' : '同じコミットのMAGI Chat Gate完了を待っています');
     await pause(Math.min(60000, Math.max(0, deadline - Date.now())));
   } while (Date.now() < deadline);
+  if (readFailure) throw new Error('GitHubの検査結果を取得できないため公開を停止（' + readFailure + '）');
   throw new Error('チャット検査の成功を確認できないため公開を停止');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

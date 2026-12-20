@@ -100,19 +100,33 @@ try {
       assert.equal(await page.locator('#agent-usage-pop').isVisible(), false);
     }
 
-    // 設定のテーマ切り替えは、切り替わる先を書く
+    // 設定のカラーモードは絵の3択で、既定はシステム（端末のテーマに追従）
     await page.locator('#btn-more-agent').click();
     await page.locator('#btn-settings-agent').click();
+    const modes = page.locator('#agent-settings-panel [data-color-mode]');
+    assert.deepEqual(await modes.evaluateAll(els => els.map(el => [el.dataset.colorMode, el.textContent, el.getAttribute('aria-checked'), el.querySelectorAll('svg').length > 0])),
+      [['light', 'Light', 'false', true], ['dark', 'Dark', 'false', true], ['system', 'System', 'true', true]]);
     const initial = await page.locator('html').getAttribute('data-theme');
-    assert.equal(await page.locator('#btn-theme-label').textContent(), initial === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-    // 開いたまま端末のテーマが変わったら、色と一緒にボタンの文言も変える
+    assert.equal(initial, scenario.scheme);
     await page.emulateMedia({ colorScheme: initial === 'dark' ? 'light' : 'dark' });
     await page.waitForFunction(t => document.documentElement.dataset.theme !== t, initial);
-    const before = await page.locator('html').getAttribute('data-theme');
-    assert.equal(await page.locator('#btn-theme-label').textContent(), before === 'dark' ? 'Switch to light mode' : 'Switch to dark mode', 'label follows the device theme');
-    await page.locator('#btn-theme').click();
+    // ライト／ダークを選ぶと端末のテーマから離れ、矢印キーでも隣を選べる
+    const before = await page.locator('html').getAttribute('data-theme'), picked = before === 'dark' ? 'light' : 'dark';
+    await page.locator(`[data-color-mode="${picked}"]`).click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), picked);
+    assert.equal(await page.locator(`[data-color-mode="${picked}"]`).getAttribute('aria-checked'), 'true');
+    assert.equal(await page.evaluate(() => localStorage.getItem('magi_color_mode')), picked);
+    await page.emulateMedia({ colorScheme: picked });
+    await page.emulateMedia({ colorScheme: before });
+    await page.waitForTimeout(50);
+    assert.equal(await page.locator('html').getAttribute('data-theme'), picked, 'a picked mode ignores the device theme');
+    await page.screenshot({ path: resolve(out, `${scenario.name}-color-mode.png`) });
+    await page.locator('[data-color-mode="dark"]').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('[data-color-mode="system"]').getAttribute('aria-checked'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.colorMode), 'system');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), before, 'system follows the device again');
     await page.locator('#agent-settings-panel .agent-page-back').click();
-    assert.notEqual(await page.locator('html').getAttribute('data-theme'), before);
     assert.equal(await page.locator('#agent-more-dropdown').isVisible(), false);
 
     // ☰ のシート: 開くと「New chat」にフォーカス、Tab はシートの中で回り、Esc で閉じて ☰ に戻る
@@ -284,8 +298,19 @@ try {
   assert.match(await page.locator('#agent-log').innerText(), /初回[\s\S]*討議後/);
   // English に切り替える
   await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-  assert.equal(await page.locator('#btn-lang').textContent(), l.lang === 'ja' ? 'Englishに切替' : 'Switch to Japanese');
+  // 「言語」の行を押すと English／日本語 を選べる。選ぶと設定を新しい言語で開き直す
+  assert.equal(await page.locator('#language-label').textContent(), '言語');
+  assert.equal(await page.locator('#btn-lang-value').textContent(), '日本語');
+  assert.equal(await page.locator('#agent-language-options').isVisible(), false);
   await page.locator('#btn-lang').click();
+  assert.equal(await page.locator('#btn-lang').getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(await page.locator('#agent-language-options [data-lang]').evaluateAll(els => els.map(el => [el.textContent, el.getAttribute('aria-checked')])), [['English', 'false'], ['日本語', 'true']]);
+  await page.screenshot({ path: resolve(out, 'lang-picker.png') });
+  await page.locator('[data-lang="en"]').click();
+  await page.locator('#language-label').filter({ hasText: 'Language' }).waitFor();
+  assert.equal(await page.locator('#btn-lang-value').textContent(), 'English');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-lang');
+  await page.locator('#agent-settings-panel .agent-page-back').click();
   l = await labels();
   assert.equal(l.lang, 'en'); assert.equal(l.placeholder, 'Ask MAGI'); assert.equal(l.chats, 'Chats'); assert.equal(l.attach, 'Add photos and files');
   assert.match(l.usage, /Today's usage: 7 of 60/); assert.match(l.menu, /Settings/); assert.match(l.menu, /Share conversation/);
@@ -299,8 +324,9 @@ try {
   await page.waitForFunction(() => !window.usageRequest && window.usageLoadedAt > 0);
   l = await labels(); assert.equal(l.lang, 'en'); assert.equal(l.chats, 'Chats');
   await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-  assert.equal(await page.locator('#btn-lang').textContent(), l.lang === 'ja' ? 'Englishに切替' : 'Switch to Japanese');
   await page.locator('#btn-lang').click();
+  await page.locator('[data-lang="ja"]').click();
+  await page.locator('#agent-settings-panel .agent-page-back').click();
   assert.equal((await labels()).placeholder, 'MAGIに質問');
   assert.deepEqual(errors, []);
   report.push({ scenario: 'language', errors });

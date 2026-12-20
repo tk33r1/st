@@ -81,7 +81,7 @@ test('一時/設定: 一時の選択は型・契約・上限を検査し、停�
   assert.equal(w.env.DB.rows.size, 0); assert.equal(w.calls.length, 0);
   for (const source of [home, mobile]) {
     const ctx = vm.createContext({ AbortController, setTimeout: () => 0, clearTimeout,
-      localStorage: { getItem: () => JSON.stringify({ version: 1, enabled: false, preferred_name: 'LOCAL', custom_instructions: '' }) },
+      localStorage: { getItem: () => JSON.stringify({ version: 1, enabled: true, preferred_name: 'LOCAL', custom_instructions: '' }) },
       fetch: async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: true } }), AGENT_API: '/magi2/chat' });
     vm.runInContext(between(source, '// AGENT_EPHEMERAL_BEGIN', '// AGENT_EPHEMERAL_END'), ctx);
     ctx.agentPrivacyState.mode = 'temporary'; ctx.agentPrivacyState.temporaryPersonalization = true;
@@ -89,7 +89,7 @@ test('一時/設定: 一時の選択は型・契約・上限を検査し、停�
     ctx.fetch = async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: true, temporary_personalization: true } });
     const body = await ctx.agentPrivacyRequest();
     assert.equal(body.temporary_personalization, true); assert.equal(body.personalization.preferred_name, 'LOCAL');
-    assert.equal(body.personalization.enabled, true, '通常のオフ設定から独立して選べる');
+    assert.equal(body.personalization.enabled, true);
   }
 });
 
@@ -254,6 +254,10 @@ const JEV_MODEL = AI_MODELS.typesafe.jev.id;
 const mobile = read('magi-app/www/app.js');
 const home = read('index.html');
 const dj = read('dj/request/index.html');
+// Node の Request の signal は、Request が回収されると元の signal の中止を受け取らなくなる（本番の Workers には無い）。
+// 途中で止める検査は Request をここに持っておき、GC 次第で中止が届かず CI だけ落ちるのを防ぐ
+const keptRequests = [];
+const keepRequest = req => { keptRequests.push(req); return req; };
 const between = (s, start, end) => s.slice(s.indexOf(start), s.indexOf(end, s.indexOf(start)));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const tick = () => new Promise(r => setImmediate(r));
@@ -1126,10 +1130,10 @@ test('日刊②：HTTP要求の切断で索引の通信を止め、回数とJev�
     return new Promise(() => {});
   });
   const ac = new AbortController();
-  const pending = w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
+  const pending = w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode: 'rank', scope: 'nitori', query: '収納', locale: 'ja' }),
-  }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await started; ac.abort(); await pending; await tick();
   assert.equal(indexSignal.aborted, true); assert.equal(w.ctx.dailyCache.get('nitori').snapshot, null);
   assert.equal(w.ctx.dailyCache.get('nitori').refreshing, false);
@@ -1281,9 +1285,9 @@ test('②：要求全体の期限では、送った候補の数を返し、ロ�
   const cut = rankWorker((p, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))));
   const cutLogs = []; cut.ctx.console.log = (...values) => cutLogs.push(values);
   const ac = new AbortController(); setTimeout(() => ac.abort(), 30);
-  await cut.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
+  await cut.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    body: JSON.stringify({ query: 'PDFをまとめたい', locale: 'ja', mode: 'rank', scope: 'site' }) }), cut.env, { waitUntil(p) { cut.waits.push(p); } });
+    body: JSON.stringify({ query: 'PDFをまとめたい', locale: 'ja', mode: 'rank', scope: 'site' }) })), cut.env, { waitUntil(p) { cut.waits.push(p); } });
   await new Promise(r => setTimeout(r, 20));
   assert.equal(cutLogs.filter(l => l[1] === 'site_rank').length, 1); assert.equal(cutLogs.filter(l => l[1] === 'site_search').length, 0);
 });
@@ -3870,10 +3874,10 @@ test('DBの確認中に接続切断したら分類も人格も呼ばない', asy
     async all() { enteredDb(); await held; return { results: [{ ip: key, count: 1 }] }; },
   }; } };
   const controller = new AbortController();
-  const pending = w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', {
+  const pending = w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/chat', {
     method: 'POST', headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json' },
     body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: 'Please help me.' }] }), signal: controller.signal,
-  }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await entered;
   controller.abort(); await tick(); assert.equal(aborted, false);
   releaseDb();
@@ -5481,14 +5485,22 @@ test('画面の言語は保存した選択、無ければ端末の言語で決�
     ctx.window.MagiLanguage.choose('fr'); assert.equal(root.lang, 'en');
   }
 });
-test('起動テーマは前回の保存値を消し、端末設定・読めない時刻の境界・手動後の不追従を守る', () => {
-  for(const [mode,hour,expected]of[['dark',12,'dark'],['light',0,'light'],['none',5,'dark'],['none',6,'light'],['none',17,'light'],['none',18,'dark'],['throw',12,'light']]) {
-    let removed=false;const attr={},media={};
-    const ctx=vm.createContext({Date:class extends Date {getHours(){return hour;}},localStorage:{removeItem(){removed=true;throw new Error('blocked');}},
-      navigator:{language:'en-US'},document:{documentElement:{style:{},setAttribute(k,v){attr[k]=v;}}},window:{matchMedia(q){if(mode==='throw')throw new Error('unsupported');return media[q]={matches:q.includes(mode),addEventListener(_,fn){this.changed=fn;}};}}});
-    vm.runInContext(read('magi-app/www/app-theme.js'),ctx);assert.equal(attr['data-theme'],expected);assert.equal(removed,true);
-    if(mode==='light') {media['(prefers-color-scheme: light)'].matches=false;media['(prefers-color-scheme: dark)'].matches=true;media['(prefers-color-scheme: dark)'].changed();assert.equal(attr['data-theme'],'dark');}
-    ctx.window.MagiTheme.choose('light');for(const m of Object.values(media)){m.matches=true;m.changed();}assert.equal(attr['data-theme'],'light');
+test('カラーモードは保存した選択、無ければシステム（端末設定・読めない時刻の境界）で決め、システムの間だけ端末に追従する', () => {
+  for(const [device,hour,saved,expected]of[['dark',12,null,'dark'],['light',0,null,'light'],['none',5,null,'dark'],['none',6,null,'light'],['none',17,null,'light'],['none',18,null,'dark'],['throw',12,null,'light'],
+    ['light',12,'dark','dark'],['dark',12,'light','light'],['dark',12,'system','dark'],['light',12,'sepia','light'],['dark',12,'throw','dark']]) {
+    let removed=false;const attr={},media={},stored={};
+    const ctx=vm.createContext({Date:class extends Date {getHours(){return hour;}},
+      localStorage:{removeItem(k){removed=k;throw new Error('blocked');},getItem(k){if(saved==='throw')throw new Error('blocked');return k==='magi_color_mode'?saved:null;},setItem(k,v){if(saved==='throw')throw new Error('blocked');stored[k]=v;}},
+      navigator:{language:'en-US'},document:{documentElement:{style:{},setAttribute(k,v){attr[k]=v;}}},window:{matchMedia(q){if(device==='throw')throw new Error('unsupported');return media[q]={matches:q.includes(device),addEventListener(_,fn){this.changed=fn;}};}}});
+    vm.runInContext(read('magi-app/www/app-theme.js'),ctx);const label=`${device} ${hour} ${saved}`;
+    assert.equal(attr['data-theme'],expected,label);assert.equal(removed,'magi_theme');
+    assert.equal(ctx.window.MagiTheme.mode(),['light','dark','system'].includes(saved)?saved:'system',label);
+    const flip=()=>{if(!media['(prefers-color-scheme: dark)'])return;const d=media['(prefers-color-scheme: dark)'],l=media['(prefers-color-scheme: light)'];const toDark=!d.matches;d.matches=toDark;l.matches=!toDark;d.changed();l.changed();return toDark?'dark':'light';};
+    // システムの間は端末のテーマに追従し、ライト／ダークを選んだ後は追従しない。保存できなくても選んだ色で表示する
+    ctx.window.MagiTheme.setMode('system');const now=flip();if(now)assert.equal(attr['data-theme'],now,label);
+    ctx.window.MagiTheme.setMode('light');assert.equal(attr['data-theme'],'light');assert.equal(stored.magi_color_mode,saved==='throw'?undefined:'light');
+    flip();flip();assert.equal(attr['data-theme'],'light');assert.equal(attr['data-theme'],ctx.document.documentElement.style.colorScheme);
+    ctx.window.MagiTheme.setMode('other');assert.equal(ctx.window.MagiTheme.mode(),'system');
   }
 });
 test('Android管理・両方の単色アイコン・DayNight・固定サーバーを維持する', () => {
@@ -5934,10 +5946,10 @@ test('課金エラーの読み取り中に停止すると期限を待たずに�
     });
     Object.assign(w.env, { DB: counts(), RESEND_API_KEY: 'test', ALERT_TO: 'a@example.test', ALERT_FROM: 'b@example.test' });
     const ac = new AbortController();
-    const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', {
+    const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/chat', {
       method: 'POST', headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json' }, signal: ac.signal,
       body: JSON.stringify({ classification_state: true, theme: 'dark', messages: [{ role: 'user', content: '休憩のコツを教えて' }] }),
-    }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    })), w.env, { waitUntil(p) { w.waits.push(p); } });
     const reading = res.text();
     await headers; await delay(20); ac.abort();
     const elapsed = Date.now();
@@ -8289,12 +8301,15 @@ test('第7の見直し: 第1回を待つ間に止められたら、第2回の上
     }
     return null;
   });
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
+  // Node の Request の signal は、Request 自体が回収されると元の signal の中止を受け取らなくなる（GC 次第で CI だけ落ちた）。
+  // 本番の Workers には無い性質なので、最後まで Request を持っておく
+  const req = new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: '週末の過ごし方は？' }] }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: '週末の過ごし方は？' }] }) });
+  const res = await w.ctx.worker.fetch(req, w.env, { waitUntil(p) { w.waits.push(p); } });
   await res.text().catch(() => {});
   await Promise.allSettled(w.waits);
-  assert.equal(stopped, true); assert.deepEqual(after, []);
+  assert.equal(stopped, true); assert.deepEqual(after, []); assert.equal(req.signal.aborted, true);
 });
 
 test('第7の見直し: 補助モデルの HTTP 失敗の本文は閉じ、読み切った成功の本文は展開済みの見出しを引き継がない', async () => {
@@ -8316,9 +8331,9 @@ test('第7の見直し: 補助モデルの HTTP 失敗の本文は閉じ、読�
 test('第7の見直し: 先読みの取り消しがキャッシュの照会と重なった読み上げは、回数を使わずに499で返す', async () => {
   const w = speechWorker(), ac = new AbortController(), text = '取り消す回答です。', sig = await w.ctx.speechSign(SPEECH_KEY, text);
   w.ctx.caches.default.match = async () => { ac.abort(); return undefined; };
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
+  const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.9' },
-    body: JSON.stringify({ text, sig, part: 0 }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ text, sig, part: 0 }) })), w.env, { waitUntil(p) { w.waits.push(p); } });
   assert.equal(res.status, 499); assert.equal(w.env.DB.rows.size, 0); assert.equal(w.fishCalls.length, 0);
 });
 
@@ -8351,9 +8366,9 @@ test('第8の見直し: 第3回以降を待つ間に止められたら、集計�
     return null;
   });
   w.ctx.console.log = (...values) => logs.push(values);
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
+  const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    body: JSON.stringify({ classification_state: true, adaptive_debate: true, messages: [{ role: 'user', content: 'q' }] }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ classification_state: true, adaptive_debate: true, messages: [{ role: 'user', content: 'q' }] }) })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await res.text().catch(() => {});
   await Promise.allSettled(w.waits);
   assert.equal(stopped, true); assert.deepEqual(after, []);
@@ -8401,9 +8416,9 @@ test('第9の見直し: 読み上げの回数を進める間に取り消され�
   // 回数の書き込み（countUpPair）が返る直前に利用者が止める
   w.env.DB = { rows: db.rows, prepare(sql) { const st = all(sql); if (/RETURNING ip, count/.test(sql)) { const run = st.all; st.all = async () => { const r = await run(); ac.abort(); return r; }; } return st; } };
   w.ctx.console.log = (...values) => logs.push(values);
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
+  const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.9' },
-    body: JSON.stringify({ text, sig, part: 0 }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ text, sig, part: 0 }) })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await Promise.allSettled(w.waits);
   assert.equal(res.status, 499); assert.equal(w.fishCalls.length, 0);
   assert.deepEqual([...db.rows.values()], [0, 0]);
@@ -9312,4 +9327,296 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
       assert.match(src, /var touchEnded = function \(e, id\)/);
     }
   }
+});
+
+// ---- 会話をまたぐ記憶（MEMORY）とカレンダーに追加（CALENDAR） ----
+test('記憶: 通常チャットだけ受け付け、形・件数・文字数を検査する', () => {
+  const w = worker(), parse = value => JSON.parse(JSON.stringify(w.ctx.chatPrivacy(value)));
+  const normal = memory => ({ privacy_contract: 1, conversation_mode: 'normal', memory });
+  assert.deepEqual(parse(normal({ items: [' 猫を飼っている '], learn: true })), { privacyContract: true, conversationMode: 'normal', personalization: null, memory: ['猫を飼っている'], memoryLearn: true });
+  assert.deepEqual(parse(normal({ items: [], learn: false })).memory, []);
+  for (const memory of [{ items: ['x'], learn: 'yes' }, { items: 'x', learn: true }, { items: ['x'], learn: true, extra: 1 }, { items: [''], learn: true },
+    { items: ['a\nb'], learn: true }, { items: ['x'.repeat(201)], learn: true }, { items: Array(31).fill('x'), learn: true }, { items: Array(30).fill('x'.repeat(150)), learn: true }]) {
+    assert.throws(() => parse(normal(memory)), /invalid_privacy_request/, JSON.stringify(memory).slice(0, 60));
+  }
+  // 一時チャットでは使わず、覚えない。契約の無い記憶も断る
+  assert.throws(() => parse({ privacy_contract: 1, conversation_mode: 'temporary', memory: { items: ['x'], learn: true } }));
+  assert.throws(() => parse({ memory: { items: ['x'], learn: true } }));
+  // 人格・統合へ渡す値は呼び方・指示と別の見出しで記憶を足し、personalization_applied には数えない
+  assert.equal(w.ctx.withMemory(null, []), null);
+  const note = w.ctx.personalizationNote(w.ctx.withMemory(null, ['PRIVATE-MEMORY']));
+  assert.ok(note.includes('PRIVATE-MEMORY') && note.includes('覚えていること') && !note.includes('preferred_name'));
+  const both = w.ctx.personalizationNote(w.ctx.withMemory({ preferred_name: 'N', custom_instructions: '' }, ['M']));
+  assert.ok(both.indexOf('preferred_name') < both.indexOf('覚えていること'));
+  assert.equal(w.ctx.personalizationNote({ preferred_name: 'N', custom_instructions: '' }).includes('覚えていること'), false);
+  // 絵文字ばかりの上限いっぱいの記憶でも、送信を断らない
+  const emoji = Array(30).fill('😀'.repeat(133));
+  assert.equal(parse(normal({ items: emoji, learn: true })).memory.length, 30);
+  // 説明は軽量モデルの送り直し先（OpenAI）も書く
+  const privacy = vm.runInContext('PRIVACY', w.ctx);
+  for (const lang of ['en', 'ja']) for (const key of ['memory', 'calendar']) {
+    const row = privacy[lang].find(r => r.requires && r.requires[0] === key);
+    assert.ok(row && row.text.includes('Anthropic') && row.text.includes('OpenAI'), lang + ':' + key);
+  }
+});
+
+test('記憶: 人格と統合には記憶を足し、最新の発言から覚える候補を memory で送る（題・判定には足さない）', async () => {
+  const memoryCalls = [];
+  const w = worker(completion(), (url, options) => {
+    const body = options?.body && JSON.parse(options.body);
+    if (body && JSON.stringify(body.messages || []).includes('記憶係')) {
+      memoryCalls.push(body);
+      return Response.json({ choices: [{ message: { content: '["猫を2匹飼っている", "PRIVATE-MEMORY", "猫を２匹 飼っている。"]' }, finish_reason: 'stop' }] });
+    }
+  });
+  const stream = sseEvents(await (await w.request('/magi2/chat', { privacy_contract: 1, conversation_mode: 'normal',
+    memory: { items: ['PRIVATE-MEMORY'], learn: true }, messages: [{ role: 'user', content: '猫を2匹飼っています' }] })).text());
+  assert.equal(stream[0][0], 'session'); assert.equal(stream[0][1].memory_applied, true); assert.equal(stream[0][1].personalization_applied, false);
+  const memory = stream.find(([name]) => name === 'memory');
+  assert.deepEqual(memory[1], { add: ['猫を2匹飼っている'] }, '既に覚えていること・言い換えだけの重複は足さない');
+  assert.ok(stream.findIndex(([name]) => name === 'memory') < stream.findIndex(([name]) => name === 'done'));
+  assert.equal(memoryCalls.length, 1);
+  assert.ok(JSON.stringify(memoryCalls[0]).includes('猫を2匹飼っています'));
+  const withMemory = w.calls.filter(call => JSON.stringify(call).includes('PRIVATE-MEMORY'));
+  assert.ok(withMemory.length >= 4, '3人格と統合に記憶を足す');
+  assert.ok(w.calls.filter(call => call.response_format?.json_schema?.name === 'debate_judge').every(call => !JSON.stringify(call).includes('PRIVATE-MEMORY')));
+  // learn:false は使うだけで覚えない
+  memoryCalls.length = 0;
+  const quiet = sseEvents(await (await w.request('/magi2/chat', { privacy_contract: 1, conversation_mode: 'normal',
+    memory: { items: ['PRIVATE-MEMORY'], learn: false }, messages: [{ role: 'user', content: 'q' }] })).text());
+  assert.equal(quiet.some(([name]) => name === 'memory'), false); assert.equal(memoryCalls.length, 0);
+  // 停止中の Worker は記憶付きの要求を AI より前に断る
+  const off = worker(); off.env.MEMORY_ENABLED = 'false';
+  assert.equal(off.ctx.privacyFeatures(off.env).memory, false);
+  assert.equal((await off.request('/magi2/chat', { privacy_contract: 1, conversation_mode: 'normal', memory: { items: [], learn: true }, messages: [{ role: 'user', content: 'q' }] })).status, 409);
+  assert.equal(off.calls.length, 0);
+});
+
+test('記憶: 抜き出しの出力は配列・長さ・重複・件数を確かめる', () => {
+  const w = worker(), clean = (raw, existing = []) => JSON.parse(JSON.stringify(w.ctx.cleanMemoryNotes(raw, existing)));
+  assert.deepEqual(clean('はい\n["a","b","c","d"]'), ['a', 'b', 'c']);
+  assert.deepEqual(clean('[]'), []);
+  assert.equal(w.ctx.cleanMemoryNotes('覚えることはありません'), null);
+  assert.equal(w.ctx.cleanMemoryNotes('{"a":1}'), null);
+  assert.deepEqual(clean(JSON.stringify(['x', 5, 'y'.repeat(201), 'Coffee lover', 'coffee  LOVER!'])), ['x', 'Coffee lover']);
+  assert.deepEqual(clean('["a\\u202eb"]'), ['a b']);
+  assert.deepEqual(clean('["猫が好き"]', ['猫が好き。']), []);
+});
+
+test('カレンダー: 回答から予定を1件取り出し、日付・時刻・題を確かめて返す', () => {
+  const w = worker(), today = w.ctx.calendarDay('2026-12-20');
+  const ev = raw => JSON.parse(JSON.stringify(w.ctx.cleanCalendarEvent(JSON.stringify(raw), today)));
+  assert.deepEqual(ev({ found: true, title: '上司に話す', date: '2026-12-25', start: '15:00', end: null, end_date: null, notes: '' }),
+    { title: '上司に話す', date: '2026-12-25', start: '15:00', end: '16:00', end_date: null, all_day: false, notes: '' });
+  assert.deepEqual(ev({ found: true, title: '旅行', date: '2026-12-28', start: null, end: null, end_date: '2026-12-30', notes: '荷造り' }),
+    { title: '旅行', date: '2026-12-28', start: null, end: null, end_date: '2026-12-30', all_day: true, notes: '荷造り' });
+  // 終わりが始まり以前なら日をまたぐ。23時台に1時間を足すと翌日
+  assert.equal(ev({ found: true, title: 'DJ', date: '2026-12-26', start: '22:00', end: '05:00' }).end_date, '2026-12-27');
+  assert.deepEqual([ev({ found: true, title: 'x', date: '2026-12-26', start: '23:30' })].map(e => [e.end, e.end_date])[0], ['00:30', '2026-12-27']);
+  for (const raw of [{ found: false }, { found: true, title: '', date: '2026-12-25' }, { found: true, title: 'x', date: '2026-02-30' }, { found: true, title: 'x', date: '2024-01-01' },
+    { found: true, title: 'x', date: '2030-01-01' }, { found: true, title: 'x', date: '2026-12-25', start: '25:00' }, { found: true, title: 'x', date: '2026-12-25', end_date: 'tomorrow' }]) {
+    assert.equal(w.ctx.cleanCalendarEvent(JSON.stringify(raw), today), null, JSON.stringify(raw));
+  }
+  assert.equal(w.ctx.cleanCalendarEvent('日時はありません', today), null);
+  assert.equal(ev({ found: true, title: 'a\nb' + 'x'.repeat(100), date: '2026-12-25' }).title.length, 80);
+});
+
+test('カレンダー: 入口は検査・回数・停止を守り、本文を保存しない', async () => {
+  let sent = null;
+  const w = worker(completion(), (url, options) => {
+    const body = options?.body && JSON.parse(options.body);
+    if (body && JSON.stringify(body.messages || []).includes('予定の抽出係')) {
+      sent = body;
+      return Response.json({ choices: [{ message: { content: '{"found":true,"title":"上司に話す","date":"2026-12-25","start":"15:00","end":null,"end_date":null,"notes":""}' }, finish_reason: 'stop' }] });
+    }
+  });
+  w.env.DB = counts();
+  const ok = { text: '金曜の15時に上司に話すのがいいと思います。PRIVATE-REPLY', question: 'いつ話す？', now: '2026-12-20T11:30', time_zone: 'Asia/Tokyo', language: 'ja' };
+  const res = await w.request('/magi2/calendar', ok);
+  assert.equal(res.status, 200); assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual((await res.json()).event, { title: '上司に話す', date: '2026-12-25', start: '15:00', end: '16:00', end_date: null, all_day: false, notes: '' });
+  const prompt = JSON.stringify(sent.messages);
+  assert.ok(prompt.includes('2026-12-20 11:30（日）') && prompt.includes('2026-12-25（金）') && prompt.includes('Asia/Tokyo'), '基準日と曜日の表を渡す');
+  assert.ok(!JSON.stringify([...w.env.DB.rows]).includes('PRIVATE-'));
+  for (const body of [{ ...ok, text: '' }, { ...ok, now: '2026-12-20T11:30:00+09:00' }, { ...ok, now: '2026-02-30T10:00' }, { ...ok, extra: 1 },
+    { ...ok, time_zone: 'Asia/Tokyo; drop' }, { ...ok, text: 'x'.repeat(4001) }, { ...ok, language: 'fr' }]) {
+    assert.equal((await w.request('/magi2/calendar', body)).status, 400, JSON.stringify(body).slice(0, 80));
+  }
+  // 画面は文字（コードポイント）で切るので、Worker も絵文字を1文字として数える
+  assert.equal((await w.request('/magi2/calendar', { ...ok, text: '🎃'.repeat(4000), question: '📅'.repeat(1000) })).status, 200);
+  // 1つの IP の1日の上限
+  const limited = worker(); limited.env.DB = counts();
+  for (let i = 0; i < 40; i++) await limited.request('/magi2/calendar', ok);
+  const over = await limited.request('/magi2/calendar', ok);
+  assert.equal(over.status, 429); assert.equal((await over.json()).error.code, 'calendar_limit_exceeded');
+  // 止めているときは入口ごと無い。許可していない Origin は断る
+  const off = worker(); off.env.DB = counts(); off.env.CALENDAR_ENABLED = 'false';
+  assert.equal((await off.request('/magi2/calendar', ok)).status, 404); assert.equal(off.ctx.privacyFeatures(off.env).calendar, false);
+  assert.equal((await w.request('/magi2/calendar', ok, '192.0.2.9', { Origin: 'https://evil.example' })).status, 401);
+});
+
+test('記憶とカレンダー: 画面の共通区画はトップページとアプリで同じで、記憶の保存・送信・受信を守る', async () => {
+  for (const name of ['AGENT_MEMORY', 'AGENT_CALENDAR']) {
+    const blocks = [home, mobile].map(s => between(s, '// ' + name + '_BEGIN', '// ' + name + '_END').replace(/\r\n/g, '\n'));
+    assert.ok(blocks[0].length > 1000, name); assert.equal(blocks[0], blocks[1], name);
+  }
+  let stored = null;
+  const ctx = vm.createContext({ localStorage: { getItem: () => stored, setItem: (k, v) => { assert.equal(k, 'magi_memory_v1'); stored = v; } }, Date, Set });
+  vm.runInContext(between(mobile, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END'), ctx);
+  assert.equal(ctx.agentMemoryOn(), false); assert.equal(ctx.agentMemoryForRequest({ memory: true }), null);
+  assert.equal(ctx.agentLearnMemory({ add: ['猫が好き'] }), 0, 'オフの間は覚えない');
+  ctx.saveAgentMemory({ version: 1, enabled: true, items: [{ text: '犬が好き', at: 1 }] });
+  assert.equal(ctx.agentLearnMemory({ add: ['猫が好き', '犬が好き。', 'a\u202eb'] }), 1);
+  assert.deepEqual(JSON.parse(stored).items.map(i => i.text), ['犬が好き', '猫が好き']);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.agentMemoryForRequest({ memory: true }))), { items: ['犬が好き', '猫が好き'], learn: true });
+  assert.equal(ctx.agentMemoryForRequest({}), null, '記憶を受け付けない Worker には送らない');
+  // 上限を超えたら古いものから消す。壊れた値はオフとして読み、読めない保存先は null
+  const many = ctx.agentMemoryAdd({ version: 1, enabled: true, items: [] }, Array.from({ length: 35 }, (_, i) => 'note ' + i), 5);
+  assert.equal(many.next.items.length, 30); assert.equal(many.next.items[0].text, 'note 5');
+  stored = '{"version":1,"enabled":true,"items":[{"text":"' + 'x'.repeat(201) + '"}]}';
+  assert.equal(ctx.readAgentMemory().enabled, false);
+  ctx.localStorage.getItem = () => { throw new Error('denied'); };
+  assert.equal(ctx.readAgentMemory(), null); assert.equal(ctx.agentMemoryOn(), false);
+  // 送信: パーソナライズがオフでも記憶がオンなら契約付きで送り、一時チャットでは送らない
+  for (const source of [home, mobile]) {
+    let memoryRaw = JSON.stringify({ version: 1, enabled: true, items: [{ text: 'PRIVATE-MEMORY', at: 1 }] });
+    const c = vm.createContext({ AbortController, setTimeout: (fn, ms) => ms === 0 ? 0 : setTimeout(fn, ms), clearTimeout, Date, Set, AGENT_API: '/magi2/chat',
+      localStorage: { getItem: key => key === 'magi_memory_v1' ? memoryRaw : JSON.stringify({ version: 1, enabled: false, preferred_name: '', custom_instructions: '' }) },
+      fetch: async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: false, memory: true } }) });
+    vm.runInContext(between(source, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END') + '\n' + between(source, '// AGENT_EPHEMERAL_BEGIN', '// AGENT_EPHEMERAL_END'), c);
+    const body = JSON.parse(JSON.stringify(await c.agentPrivacyRequest()));
+    assert.deepEqual(body, { privacy_contract: 1, conversation_mode: 'normal', memory: { items: ['PRIVATE-MEMORY'], learn: true } });
+    assert.equal(c.agentPrivacyExpected(body).personalization_applied, false);
+    c.agentPrivacyState.mode = 'temporary';
+    assert.equal(JSON.stringify(await c.agentPrivacyRequest()).includes('PRIVATE-'), false);
+    c.agentPrivacyState.mode = 'normal'; memoryRaw = null;
+    assert.equal(await c.agentPrivacyRequest(), null, 'どちらもオフなら従来どおり契約を付けない');
+  }
+  // 受信: memory は題と同じく順序を検査しない（並列で作る）。受け取りは回答が最後まで届いたときだけ記憶に足す
+  for (const source of [home, mobile, dj]) assert.ok(between(source, '// AGENT_CLASSIFY_BEGIN', '// AGENT_CLASSIFY_END').includes("ev === 'memory'"));
+  for (const source of [home, mobile]) {
+    assert.ok(source.includes("if (completed && !errored && memoryLearned && !clarifyReply && !closedReply && agentLearnMemory(memoryLearned))"));
+    assert.ok(source.includes("'magi_memory_v1'") && source.includes("agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())") && source.includes('bindAgentMemorySettings(panel);'));
+    assert.ok(source.includes("'direct_persona', 'memory', 'calendar']"));
+  }
+});
+
+test('カレンダー: 画面は予定をDateに直し、.icsを正しく書き、Androidはカレンダーの登録画面へ渡す', async () => {
+  const ctx = vm.createContext({ Date, TextEncoder, Math });
+  vm.runInContext(between(home, '// AGENT_CALENDAR_BEGIN', '// AGENT_CALENDAR_END'), ctx);
+  assert.ok(ctx.agentCalendarHint('来週の金曜15時に話しましょう') && ctx.agentCalendarHint('12月25日に') && ctx.agentCalendarHint('Meet on Friday at 3pm'));
+  assert.equal(ctx.agentCalendarHint('いい考えだと思います。May the force be with you.'), false);
+  const timed = ctx.agentCalendarEvent({ title: '上司に話す', date: '2026-12-25', start: '15:00', end: '16:00', end_date: null, all_day: false, notes: 'a,b;c\nd' });
+  assert.equal(timed.start.getTime(), new Date(2026, 11, 25, 15, 0).getTime()); assert.equal(timed.end - timed.start, 3600000);
+  const allDay = ctx.agentCalendarEvent({ title: '旅行', date: '2026-12-28', start: null, end: null, end_date: '2026-12-30', all_day: true, notes: '' });
+  assert.equal(allDay.end.getTime(), new Date(2026, 11, 31).getTime());
+  for (const bad of [null, { title: '', date: '2026-12-25', all_day: true }, { title: 'x', date: '2026-12-25', all_day: false, start: '15:00', end: null }, { title: 'x', date: 'x', all_day: true }])
+    assert.equal(ctx.agentCalendarEvent(bad), null);
+  const ics = ctx.agentIcs(timed, new Date(Date.UTC(2026, 11, 20, 2, 30, 0)));
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
+  assert.ok(ics.includes('DTSTAMP:20261220T023000Z') && ics.includes('DTSTART:' + timed.start.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')));
+  assert.ok(ics.includes('SUMMARY:上司に話す') && ics.includes('DESCRIPTION:a\\,b\\;c\\nd'));
+  const allIcs = ctx.agentIcs(allDay, new Date());
+  assert.ok(allIcs.includes('DTSTART;VALUE=DATE:20261228') && allIcs.includes('DTEND;VALUE=DATE:20261231'));
+  assert.ok(ctx.agentIcs({ ...timed, title: 'あ'.repeat(60) }, new Date()).split('\r\n').every(line => new TextEncoder().encode(line).length <= 75), '75オクテットで折り返す');
+  // Android の登録画面へ渡す値と、ネイティブの受け口
+  const inserted = [];
+  ctx.window = { Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { MagiCalendar: { insert: async v => { inserted.push(v); } } } } };
+  await ctx.agentOpenCalendar(timed, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(inserted[0])), { title: '上司に話す', description: 'a,b;c\nd', begin: timed.start.getTime(), end: timed.end.getTime(), allDay: false });
+  const java = read('magi-app/android/app/src/main/java/st/tk/magi/MagiCalendarPlugin.java');
+  assert.ok(java.includes('@CapacitorPlugin(name = "MagiCalendar")') && java.includes('Intent.ACTION_INSERT') && java.includes('CalendarContract.EXTRA_EVENT_ALL_DAY'));
+  assert.ok(read('magi-app/android/app/src/main/java/st/tk/magi/MainActivity.java').includes('registerPlugin(MagiCalendarPlugin.class);'));
+  assert.ok(!/uses-permission[^>]*CALENDAR/.test(read('magi-app/android/app/src/main/AndroidManifest.xml')), 'カレンダーの権限を求めない');
+  // メニューに出すのは Worker が対応し、日付らしい言葉のある統合人格の回答だけ
+  const item = { role: 'assistant', content: '金曜の15時に話す' };
+  ctx.agentItemFor = () => item; const el = { classList: { contains: c => c === 'agent-reply' } };
+  assert.equal(ctx.agentCalendarAvailable(el), false); ctx.agentCalendarOn = true;
+  assert.equal(ctx.agentCalendarAvailable(el), true);
+  item.clarify = {}; assert.equal(ctx.agentCalendarAvailable(el), false);
+});
+
+test('入力欄の「Ask MAGI」は、高速では SHINYA TAKEDA、討議・採決では MAGI に変わる', () => {
+  for (const source of [home, mobile]) {
+    const block = between(source, '// AGENT_REPLY_MODE_BEGIN', '// AGENT_REPLY_MODE_END');
+    let fast = false;
+    const ctx = vm.createContext({ magiModeEnabled: () => false, localStorage: { getItem: key => key === 'magi_reply_mode' && fast ? 'fast' : null }, tr: en => en,
+      agentInput: { placeholder: 'Ask MAGI', value: '' }, document: { documentElement: { lang: 'en' }, getElementById: () => null } });
+    vm.runInContext(block, ctx);
+    assert.equal(ctx.agentAskPlaceholder(false), 'Ask MAGI'); assert.equal(ctx.agentAskPlaceholder(true), 'MAGIに質問');
+    fast = true; ctx.agentReplyModeValue = undefined;
+    assert.equal(ctx.agentAskPlaceholder(false), 'Ask SHINYA TAKEDA'); assert.equal(ctx.agentAskPlaceholder(true), 'SHINYA TAKEDAに質問');
+    ctx.agentSyncAskPlaceholder(); assert.equal(ctx.agentInput.placeholder, 'Ask SHINYA TAKEDA');
+    // 確認質問への補足を待つ間は変えない
+    ctx.agentInput.placeholder = 'Add details if needed'; ctx.agentSyncAskPlaceholder(); assert.equal(ctx.agentInput.placeholder, 'Add details if needed');
+  }
+});
+
+test('1人格と話したあとは @ なしでも同じ人格に続けて聞き、モードを選び直すとやめる', () => {
+  for (const source of [home, mobile]) {
+    const block = between(source, '// AGENT_REPLY_MODE_BEGIN', '// AGENT_REPLY_MODE_END');
+    const store = {};
+    const ctx = vm.createContext({ magiModeEnabled: () => false, localStorage: { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; } }, tr: en => en, agentToast() {},
+      agentMention: t => (/^@(MELCHIOR-1|BALTHASAR-2|CASPER-3)\s+\S/u.exec(t.trim()) || [])[1] || null, agentBareMention: t => /^@(MELCHIOR-1|BALTHASAR-2|CASPER-3)$/.test(t.trim()),
+      agentInput: { placeholder: 'Ask MAGI', value: '' }, document: { documentElement: { lang: 'en' }, getElementById: () => null },
+      agentSpeaker: item => item.mode === 'fast' && ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].includes(item.speaker) ? item.speaker : null,
+      agentHistory: [{ role: 'user', content: '@MELCHIOR-1 hi' }, { role: 'assistant', mid: 'm1', mode: 'fast', speaker: 'MELCHIOR-1', content: 'hey' }] });
+    vm.runInContext(block, ctx);
+    assert.equal(ctx.agentStickySpeaker(), 'MELCHIOR-1');
+    assert.equal(ctx.agentAskPlaceholder(false), 'Ask MELCHIOR·1'); assert.equal(ctx.agentAskPlaceholder(true), 'MELCHIOR·1に質問');
+    assert.equal(ctx.agentStickyText('次はどうする？'), '@MELCHIOR-1 次はどうする？');
+    assert.equal(ctx.agentStickyText('@CASPER-3 君は？'), '@CASPER-3 君は？', '別の人格を呼べばそちらへ');
+    assert.equal(ctx.agentStickyText(''), '', '文字の無い送信には足さない');
+    assert.equal(ctx.agentStickyText('@home での録音は？'), '@MELCHIOR-1 @home での録音は？', '人格名ではない @ は宛先にしない');
+    ctx.setAgentReplyMode('debate');
+    assert.equal(ctx.agentStickySpeaker(), null); assert.equal(ctx.agentStickyText('q'), 'q'); assert.equal(ctx.agentAskPlaceholder(false), 'Ask MAGI');
+    // 選び直した印は再読み込みの後も残る
+    assert.equal(store.magi_sticky_released, 'm1'); ctx.agentStickyReleased = undefined; assert.equal(ctx.agentStickySpeaker(), null);
+    // 次の個別対話の回答で、また続けて聞く
+    ctx.agentHistory.push({ role: 'user', content: '@CASPER-3 q' }, { role: 'assistant', mid: 'm2', mode: 'fast', speaker: 'CASPER-3', content: 'a' });
+    assert.equal(ctx.agentStickySpeaker(), 'CASPER-3');
+    // 討議の回答や終わった会話では続けない
+    ctx.agentHistory.push({ role: 'user', content: 'q' }, { role: 'assistant', mid: 'm3', content: 'a' });
+    assert.equal(ctx.agentStickySpeaker(), null);
+  }
+  // 送るときに本文の頭へ宛先を足す（新しい送信だけ。送り直し・復元は保存した本文のまま）
+  // 宛先を足して1000文字を超える本文と、文字の無い送信（画像だけ）は断る
+  assert.ok(mobile.includes("if (!recovered && !retry && typeof agentStickyText === 'function') {"));
+  assert.ok(home.includes("if (!retry && typeof agentStickyText === 'function') {"));
+  for (const source of [home, mobile]) {
+    assert.ok(source.includes("if (!text.trim() && agentStickySpeaker()) { agentToast(") && source.includes("text = agentStickyText(text);\n") && source.includes("if (text.length > 1000) { announceAgent("));
+  }
+});
+
+test('パーソナライズ: 呼び方と指示にオン・オフは無く、入力したものだけを使う（前にオフにしていた値は使わない）', async () => {
+  for (const source of [home, mobile]) {
+    let raw = null;
+    const ctx = vm.createContext({ AbortController, setTimeout: (fn, ms) => ms === 0 ? 0 : setTimeout(fn, ms), clearTimeout, Date, Set, AGENT_API: '/magi2/chat',
+      localStorage: { getItem: key => key === 'magi_personalization_v1' ? raw : null, setItem: (k, v) => { raw = v; } },
+      fetch: async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: true } }) });
+    vm.runInContext(between(source, '// AGENT_EPHEMERAL_BEGIN', '// AGENT_EPHEMERAL_END'), ctx);
+    const clean = v => JSON.parse(JSON.stringify(ctx.cleanAgentPersonalization(v)));
+    assert.deepEqual(clean({ version: 1, enabled: false, preferred_name: 'OLD', custom_instructions: 'OLD' }), { version: 1, enabled: false, preferred_name: '', custom_instructions: '' });
+    assert.deepEqual(clean({ version: 1, enabled: true, preferred_name: ' ', custom_instructions: '' }), { version: 1, enabled: false, preferred_name: '', custom_instructions: '' });
+    assert.equal(clean({ version: 1, enabled: true, preferred_name: '', custom_instructions: '簡潔に' }).enabled, true);
+    raw = JSON.stringify({ version: 1, enabled: true, preferred_name: '合成さん', custom_instructions: '' });
+    assert.equal((await ctx.agentPrivacyRequest()).personalization.preferred_name, '合成さん');
+    raw = JSON.stringify({ version: 1, enabled: true, preferred_name: '', custom_instructions: '' });
+    assert.equal(await ctx.agentPrivacyRequest(), null, '空なら送らない');
+    // 設定画面に切り替えは無く、記憶だけに切り替えがある
+    const form = between(source, 'function agentPersonalizationFormHTML() {', '\n}\n');
+    assert.ok(!form.includes('role="switch"') && form.includes('personal-name') && form.includes('personal-instructions'));
+    assert.ok(between(source, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END').includes('id="memory-enabled" type="button" role="switch"'));
+  }
+});
+
+test('トップページ: ?magi=full で開くと MAGI だけの全画面になり、URL の指定はターミナルの操作でも残る', () => {
+  const helper = between(home, '    const magiFullParam = () =>', '\n');
+  for (const [search, want] of [['?magi=full', true], ['?magi=FULL', false], ['?cmd=about', false], ['?cmd=about&magi=full', true], ['', false]]) {
+    const ctx = vm.createContext({ URLSearchParams, window: { location: { search } } });
+    vm.runInContext(helper + '; this.r = magiFullParam();', ctx);
+    assert.equal(ctx.r, want, search);
+  }
+  assert.ok(home.includes("window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : ''));"));
+  assert.ok(home.includes('    agentInitialState();\n    // ?magi=full で開いたら') && home.includes('    if (magiFullParam()) setAgentExpanded(true);\n'));
 });

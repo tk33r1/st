@@ -173,7 +173,7 @@ try {
         await showAgentSettings();
       });
       assert.equal(await page.locator('#agent-settings-panel').count(), 1);
-      assert.equal(await page.locator('#personal-enabled').isVisible(), true);
+      assert.equal(await page.locator('#personal-name').isVisible(), true);
       await page.screenshot({ path: resolve(out, `app-management-${width}.png`), animations: 'disabled' });
       const location = page.locator('#native-location-toggle'), notifications = page.locator('#native-notification-toggle');
       await page.waitForFunction(() => !document.querySelector('#native-notification-toggle').disabled);

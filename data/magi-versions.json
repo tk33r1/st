@@ -1,6 +1,40 @@
 {
   "versions": [
     {
+      "version": "7.7",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "会話をまたぐ「記憶」を追加しました。設定のパーソナライズでオンにすると、会話から覚えておくことを端末に保存し、次の会話の回答に生かします。見る・直す・消すも同じ画面ででき、一時チャットでは使いません。",
+          "設定のパーソナライズを呼び方・カスタム指示・記憶の3つにまとめ、オン・オフの切り替えは記憶だけにしました。呼び方とカスタム指示は入力したときだけ使います。",
+          "回答の「…」のメニューに「カレンダーに追加」を追加しました。回答から予定を組み立て、Androidではカレンダーの登録画面を、Webでは予定のファイル（.ics）を開きます。",
+          "入力欄の「Ask MAGI」が次に答える相手に合わせて「Ask SHINYA TAKEDA」や「Ask MELCHIOR·1」に変わり、1人格と話した後は@を付けなくても続けて聞けます。Web版はトップページを「?magi=full」付きで開くと、最初からMAGIだけの全画面になります。"
+        ],
+        "en": [
+          "Added Memory across chats. Turn it on in Settings > Personalization to save notes on your device and use them in later replies. View, edit or delete them there. Temporary chats never use Memory.",
+          "Personalization in Settings now holds Name, Custom instructions and Memory, and only Memory has an on/off switch. Name and Custom instructions are used only when filled in.",
+          "Added “Add to calendar” to the “…” menu on replies. MAGI turns the reply into an event and opens your calendar's new-event screen on Android, or an event file (.ics) on the web.",
+          "“Ask MAGI” now names who answers next, like “Ask MELCHIOR·1”, and you can keep talking to one persona without @. On the web, “?magi=full” opens MAGI in full-page view."
+        ]
+      }
+    },
+    {
+      "version": "7.6.9",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "設定の外観に、ライト・ダーク・システムを絵で選べる「カラーモード」を追加しました。最初はシステムで、端末のテーマに合わせて切り替わります。",
+          "「Englishに切替」を「言語」の行にし、押すと English と Japanese から選べるようにしました。",
+          "よくある質問と「詳細を見る」の矢印が、開け閉めのときにずれず、なめらかに回るようにしました。"
+        ],
+        "en": [
+          "Added Color mode to Appearance in Settings: pick Light, Dark or System from small previews. System is the default and follows your device's theme.",
+          "Replaced “Switch to Japanese” with a Language row that lets you choose English or Japanese.",
+          "The arrows on the FAQ and “Learn more” now turn smoothly without shifting when you open or close them."
+        ]
+      }
+    },
+    {
       "version": "7.6.8",
       "date": "2026-12-20",
       "changes": {

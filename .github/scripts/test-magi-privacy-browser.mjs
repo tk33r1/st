@@ -70,39 +70,34 @@ try {
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
     assert.equal(await page.locator('#btn-personalization-agent').count(), 0);
     assert.equal(await page.locator('#agent-settings-panel h2').textContent(), mobile ? '設定' : 'Settings');
-    const toggle = page.locator('#personal-enabled');
-    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
-    await toggle.focus(); await page.keyboard.press('Space');
-    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
-    await page.keyboard.press('Enter');
-    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    // 呼び方・カスタム指示にオン・オフは無く、入力した欄がそのまま見えている（記憶だけに切り替えがある）
+    assert.equal(await page.locator('#personal-enabled').count(), 0);
+    assert.equal(await page.locator('#memory-enabled').getAttribute('aria-checked'), 'false');
     await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-settings-off.png`), animations: 'disabled' });
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).enabled), true, 'スイッチは即時保存');
-    await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-settings-on.png`), animations: 'disabled' });
-    await page.locator('#personal-editor > summary').click();
     await page.locator('#personal-name').fill('合成さん'); await page.locator('#personal-instructions').fill('SYNTHETIC-CUSTOM');
+    await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-settings-on.png`), animations: 'disabled' });
     await page.locator('.agent-personalization-form button[type="submit"]').click();
     assert.equal(await page.locator('#agent-settings-panel').count(), 0);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).enabled), true, '入力があれば使う');
     async function send(text) {
       await page.locator('#agent-input').fill(text); await page.locator('#agent-send').click();
       await page.waitForFunction(() => document.querySelector('#agent-log').textContent.includes('ANSWER') && !document.querySelector('#btn-temporary-agent').disabled);
     }
-    // スイッチは即時保存し、未保存の指示は取消時に保持しない。
+    // 未保存の指示は取消時に保持しない。
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#personal-editor > summary').click();
     await page.locator('#personal-instructions').fill('UNSAVED');
-    await toggle.click();
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).custom_instructions), 'SYNTHETIC-CUSTOM');
     await page.locator('[data-personal="cancel"]').click();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).custom_instructions), 'SYNTHETIC-CUSTOM');
+    // 空にして保存すると使わない（オフの代わり）
+    await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
+    await page.locator('#personal-name').fill(''); await page.locator('#personal-instructions').fill('');
+    await page.locator('.agent-personalization-form button[type="submit"]').click();
     await send('PERSONALIZATION-OFF');
     assert.equal('personalization' in requests.at(-1), false);
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
-    assert.equal(await page.locator('#personal-name').inputValue(), '合成さん');
-    assert.equal(await page.locator('#personal-instructions').inputValue(), 'SYNTHETIC-CUSTOM');
-    await toggle.click(); await page.locator('#agent-settings-panel .agent-page-back').click();
+    assert.equal(await page.locator('#personal-name').inputValue(), '');
+    await page.locator('#personal-name').fill('合成さん'); await page.locator('#personal-instructions').fill('SYNTHETIC-CUSTOM');
+    await page.locator('.agent-personalization-form button[type="submit"]').click();
     await send('NORMAL-QUESTION');
     assert.equal(requests.at(-1).personalization.preferred_name, '合成さん');
     const normalStorage = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => /^magi_current_|magi_saved_sessions$/.test(k)).map(k => [k, localStorage.getItem(k)])));
@@ -128,7 +123,8 @@ try {
     await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-temporary-details.png`), animations: 'disabled' });
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('dialog').count(), 0);
-    assert.equal(await page.locator('[data-temporary-details]').evaluate(el => el === document.activeElement), true);
+    // 焦点はダイアログの close イベント（Escape の直後の別のタスク）で戻すので、戻るのを待ってから確かめる
+    await page.waitForFunction(() => document.activeElement && document.activeElement.matches('[data-temporary-details]'), null, { timeout: 2000 });
     assert.equal(await page.locator('#btn-temporary-settings-agent').count(), 0);
     await page.locator('[data-temporary-personalization]').click();
     const motion = await page.getByRole('dialog').evaluate(el => {
@@ -231,11 +227,6 @@ try {
     const beforeSettings = await page.evaluate(() => localStorage.getItem('magi_personalization_v1'));
     await page.evaluate(() => { window.failPersonalization = true; });
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    const beforeToggle = await toggle.getAttribute('aria-checked');
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-checked'), beforeToggle, '保存失敗時はスイッチ表示を変えない');
-    assert.equal(await page.evaluate(() => localStorage.getItem('magi_personalization_v1')), beforeSettings);
-    await page.locator('#personal-editor > summary').click();
     await page.locator('#personal-name').fill('保存に失敗する呼称'); await page.locator('.agent-personalization-form button[type="submit"]').click();
     assert.equal(await page.locator('#personal-name').inputValue(), '保存に失敗する呼称');
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_personalization_v1')), beforeSettings);
@@ -250,14 +241,13 @@ try {
     assert.equal(await page.locator('#agent-input').inputValue(), 'KEEP-READ-FAILURE');
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
     assert.equal(await page.locator('#agent-settings-panel').count(), 1);
-    assert.equal(await page.locator('#personal-enabled').isDisabled(), true);
+    assert.equal(await page.locator('#personal-name').isDisabled(), true);
     assert.match(await page.locator('#personal-status').innerText(), /Could not read|読み込めません/);
     await page.locator('#agent-settings-panel .agent-page-back').click();
     await page.evaluate(() => { window.failPersonalizationRead = false; });
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_personalization_v1')), beforeSettings);
     // 編集途中に読み込み不能になってもフォームの入力と旧設定を残す。
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#personal-editor > summary').click();
     await page.locator('#personal-name').fill('READ-FAILURE-DRAFT');
     await page.evaluate(() => { window.failPersonalizationRead = true; });
     await page.locator('.agent-personalization-form button[type="submit"]').click();

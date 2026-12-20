@@ -3016,7 +3016,8 @@ function cleanAgentClarify(v) {
   return {questions:questions, intent:v.intent, fresh:v.fresh};
 }
 function receiveClassification(state, ev, d) {
-  if (ev === 'title' || ev === 'error') return;
+  // 題と記憶の候補（memory）は本流と並列に作るので、届く順序を検査しない
+  if (ev === 'title' || ev === 'memory' || ev === 'error') return;
   if (ev === 'classification') {
     var language = cleanReplyLanguage(d && d.reply_language);
     if (state.started || state.classified || !d || d.version !== 1 || ['consult','site','music','research'].indexOf(d.intent) < 0

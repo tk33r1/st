@@ -8,8 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'magi-app/scripts')
 from production_smoke_state import SmokeObservation
 
 
-def rows(*, text='', send='Send', reply='', temporary=False, checked=None, label=None, checkable=True):
+def rows(*, text='', send='Send', reply='', temporary=False, checked=None, label=None, checkable=True, name=None):
     root = ET.Element('hierarchy')
+    if name is not None:
+        ET.SubElement(root, 'node', {'resource-id': 'personal-name', 'text': name})
     if checked is not None:
         ET.SubElement(root, 'node', {'resource-id': 'personal-enabled', 'checked': str(checked).lower(), 'checkable': str(checkable).lower()})
     if label is not None:
@@ -106,6 +108,19 @@ class ObservationTest(unittest.TestCase):
             o.observe(rows(checked=False, checkable=checkable, label=label)); o.observe(rows())
             o.observe(rows(checked=False, checkable=checkable, label=label))
             self.assertFalse(o.settings_on)
+
+
+    def test_name_field_without_switch_requires_saved_and_reopened_name(self):
+        o = SmokeObservation('UNIQUE')
+        o.observe(rows(name='合成さん')); self.assertFalse(o.settings_on)
+        o.observe(rows())
+        o.observe(rows(name='合成さん')); self.assertTrue(o.settings_on)
+        o.observe(rows(text=o.question)); o.observe(rows(send='Stop'))
+        self.assertTrue(o.observe(rows(reply=o.marker)))
+        for empty in ['', '  ', 'What should MAGI call you?', '例：たけださん']:
+            o = SmokeObservation('UNIQUE')
+            o.observe(rows(name=empty)); o.observe(rows()); o.observe(rows(name=empty))
+            self.assertFalse(o.settings_on, empty)
 
 
 if __name__ == '__main__':

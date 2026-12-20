@@ -5,6 +5,7 @@
 //   履歴に mode:'fast' を残す（開き直しても人格の枠を出さない）
 // - 回答を待つ間も入力欄に打て、文字があれば■が送信ボタンに替わる。押すと今の回答を止め、送信中の質問と追加の文を1つにまとめて送り直す
 // - 統合人格の絵文字は一覧の外（🎃）でも1つなら付く（prompt_reaction_open:true を送る）
+// - トップページを ?magi=full で開くと、最初から MAGI だけの全画面になる
 // node .github/scripts/test-magi-reply-mode-browser.mjs [リポジトリのパス] [--screenshots]
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -348,9 +349,9 @@ try {
     const insets = await page.evaluate(() => {
       const box = el => el.getBoundingClientRect();
       const top = el => box(el).top - box(el.closest('.agent-settings-card')).top;
-      const theme = document.querySelector('#btn-theme-label');
+      const theme = document.querySelector('#color-mode-label');
       const lang = document.querySelector('#btn-lang');
-      return [top(theme), top(document.querySelector('#debate-open-label')), top(document.querySelector('#personal-enabled-label')),
+      return [top(theme), top(document.querySelector('#debate-open-label')), top(document.querySelector('#personal-name-label')),
         box(lang.closest('.agent-settings-card')).bottom - box(lang).bottom + parseFloat(getComputedStyle(lang).paddingBottom)];
     });
     assert.deepEqual(insets, [15, 15, 15, 15], name + ' card insets');
@@ -778,6 +779,35 @@ try {
     assert.equal(await input.inputValue(), 'Keep this draft');
     assert.equal(bodies.length, prevBodies + 1, name + ' examples do not send');
     assert.deepEqual(errors, [], name);
+    await context.close();
+    checked++;
+  }
+  // ?magi=full で開くと、トップページでも最初から MAGI だけの全画面になる。ボタンで戻せ、URL の指定はターミナルの操作でも消えない
+  for (const width of [1280, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP', serviceWorkers: 'block' });
+    const page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem('st-analytics', 'off'));
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) { await route.fulfill({ status: 204, body: '' }); return; }
+      await route.continue();
+    });
+    await page.goto(origin + '/?magi=full', { waitUntil: 'domcontentloaded' });
+    const expand = page.locator('#btn-expand-agent'), dock = page.locator('#agentdock');
+    await until(async () => (await expand.getAttribute('aria-pressed')) === 'true', width + ' full page on load');
+    // スマホ幅はドックが横から滑り込むので、動きが止まってから測る
+    await until(async () => { const box = await dock.boundingBox(); return box && Math.round(box.x) === 0; }, width + ' dock slid in');
+    const box = await dock.boundingBox();
+    assert.deepEqual([Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)], [0, 0, width, 800], width + ' dock fills the page');
+    assert.equal(await page.locator('#editor-group').isVisible(), false, width + ' editor hidden');
+    assert.ok(await page.locator('#agent-input').isVisible(), width + ' input visible');
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1500)));
+    assert.equal(await expand.getAttribute('aria-pressed'), 'true', width + ' stays full after boot');
+    assert.equal(new URL(page.url()).search, '?magi=full', width + ' param kept');
+    await expand.click();
+    assert.equal(await expand.getAttribute('aria-pressed'), 'false', width + ' restore');
+    assert.deepEqual(errors, [], width + ' full page errors');
     await context.close();
     checked++;
   }

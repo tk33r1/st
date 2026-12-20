@@ -1,7 +1,9 @@
 """週次MAGI smokeの設定共有・候補モデル・入力を外部APIなしで確認する。"""
 import copy
+import io
 import json
 import unittest
+from contextlib import redirect_stderr
 from unittest.mock import patch
 import ai_models
 
@@ -322,8 +324,14 @@ class MagiSmokeTest(unittest.TestCase):
             with self.subTest(provider=provider, split='unverified'), patch.object(ai_models, 'post_json', return_value=verifier_reply(provider, value)):
                 ai_models.smoke_magi_discussion('mock', 'private', 'candidate-for-test', provider, config)
             value['parts'][0]['status'] = 'verified'
-            with self.subTest(provider=provider, split='one verified'), patch.object(ai_models, 'post_json', return_value=verifier_reply(provider, value)), self.assertRaisesRegex(RuntimeError, '不合格'):
+            value['parts'][0]['text'] = 'No exhibition is active on October 15.'
+            log = io.StringIO()
+            with self.subTest(provider=provider, split='one verified'), patch.object(ai_models, 'post_json', return_value=verifier_reply(provider, value)), \
+                    redirect_stderr(log), self.assertRaisesRegex(RuntimeError, '不合格'):
                 ai_models.smoke_magi_discussion('mock', 'private', 'candidate-for-test', provider, config)
+            # 2026-12-14・16 は status しか残らず、何を確認済みにしたのか分からなかった。合成の入力なので本文も残す
+            self.assertIn('[VERIFIER] candidate-for-test: 確認済みにした部分: Current exhibition: No exhibition is active on October 15.', log.getvalue())
+            self.assertEqual(log.getvalue().count('[VERIFIER]'), 1)
 
     def test_magi_schema_smoke_uses_production_request_body(self):
         for provider, name in [('anthropic', 'motion'), ('openai', 'motion_fallback')]:

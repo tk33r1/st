@@ -62,9 +62,20 @@ async function scenario(name,path,{native=false,scheme='light',api='ok',stored={
       if(!blocked)assert.equal(await page.evaluate(()=>localStorage.getItem('magi_theme')),null);
       await page.emulateMedia({colorScheme:scheme==='light'?'dark':'light'});await page.waitForTimeout(50);
       assert.equal(await page.locator('html').getAttribute('data-theme'),scheme==='light'?'dark':'light');
-      await page.locator('#btn-more-agent').click();await page.locator('#btn-settings-agent').click();await page.locator('#btn-theme').click();await page.locator('#agent-settings-panel .agent-page-back').click();const chosen=await page.locator('html').getAttribute('data-theme');
-      await page.emulateMedia({colorScheme:scheme});assert.equal(await page.locator('html').getAttribute('data-theme'),chosen);
-    }else assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+      // 設定のカラーモードは既定でシステム。ライト／ダークを選ぶと端末のテーマが変わってもそのまま
+      await page.locator('#btn-more-agent').click();await page.locator('#btn-settings-agent').click();
+      assert.equal(await page.locator('[data-color-mode="system"]').getAttribute('aria-checked'),'true');
+      const chosen=scheme==='light'?'light':'dark';await page.locator(`[data-color-mode="${chosen}"]`).click();await page.locator('#agent-settings-panel .agent-page-back').click();
+      assert.equal(await page.locator('html').getAttribute('data-theme'),chosen);
+      await page.emulateMedia({colorScheme:scheme});await page.emulateMedia({colorScheme:scheme==='light'?'dark':'light'});await page.waitForTimeout(50);assert.equal(await page.locator('html').getAttribute('data-theme'),chosen);
+      if(!blocked)assert.equal(await page.evaluate(()=>localStorage.getItem('magi_color_mode')),chosen);
+    }else{
+      // トップページも既定はシステム（端末のテーマ）に従い、変わったら追従する
+      assert.equal(await page.locator('html').getAttribute('data-theme'),scheme);
+      await page.emulateMedia({colorScheme:scheme==='light'?'dark':'light'});
+      await page.waitForFunction(t=>document.documentElement.getAttribute('data-theme')===t,scheme==='light'?'dark':'light');
+      await page.emulateMedia({colorScheme:scheme});await page.waitForFunction(t=>document.documentElement.getAttribute('data-theme')===t,scheme);
+    }
     await page.locator('#btn-more-agent').click();await page.locator('#btn-about-agent').click();await page.locator('[data-about="privacy"]').click();const list=page.locator('.agent-privacy-list');await list.waitFor();
     if(api==='ok'){
       await list.getByText('Shared text <strong>literal</strong>',{exact:true}).waitFor();
