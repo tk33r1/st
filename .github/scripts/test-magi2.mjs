@@ -3874,10 +3874,10 @@ test('DBの確認中に接続切断したら分類も人格も呼ばない', asy
     async all() { enteredDb(); await held; return { results: [{ ip: key, count: 1 }] }; },
   }; } };
   const controller = new AbortController();
-  const pending = w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', {
+  const pending = w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/chat', {
     method: 'POST', headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json' },
     body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: 'Please help me.' }] }), signal: controller.signal,
-  }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await entered;
   controller.abort(); await tick(); assert.equal(aborted, false);
   releaseDb();
@@ -5946,10 +5946,10 @@ test('課金エラーの読み取り中に停止すると期限を待たずに�
     });
     Object.assign(w.env, { DB: counts(), RESEND_API_KEY: 'test', ALERT_TO: 'a@example.test', ALERT_FROM: 'b@example.test' });
     const ac = new AbortController();
-    const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', {
+    const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/chat', {
       method: 'POST', headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json' }, signal: ac.signal,
       body: JSON.stringify({ classification_state: true, theme: 'dark', messages: [{ role: 'user', content: '休憩のコツを教えて' }] }),
-    }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    })), w.env, { waitUntil(p) { w.waits.push(p); } });
     const reading = res.text();
     await headers; await delay(20); ac.abort();
     const elapsed = Date.now();
