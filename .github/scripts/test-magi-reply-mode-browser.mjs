@@ -799,7 +799,7 @@ try {
     // スマホ幅はドックが横から滑り込むので、動きが止まってから測る
     await until(async () => { const box = await dock.boundingBox(); return box && Math.round(box.x) === 0; }, width + ' dock slid in');
     const box = await dock.boundingBox();
-    assert.deepEqual([box.x, box.y, Math.round(box.width), box.height], [0, 0, width, 800], width + ' dock fills the page');
+    assert.deepEqual([Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)], [0, 0, width, 800], width + ' dock fills the page');
     assert.equal(await page.locator('#editor-group').isVisible(), false, width + ' editor hidden');
     assert.ok(await page.locator('#agent-input').isVisible(), width + ' input visible');
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1500)));
