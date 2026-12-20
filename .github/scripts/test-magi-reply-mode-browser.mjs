@@ -796,7 +796,10 @@ try {
     await page.goto(origin + '/?magi=full', { waitUntil: 'domcontentloaded' });
     const expand = page.locator('#btn-expand-agent'), dock = page.locator('#agentdock');
     await until(async () => (await expand.getAttribute('aria-pressed')) === 'true', width + ' full page on load');
-    assert.deepEqual(await dock.boundingBox(), { x: 0, y: 0, width, height: 800 }, width + ' dock fills the page');
+    // スマホ幅はドックが横から滑り込むので、動きが止まってから測る
+    await until(async () => { const box = await dock.boundingBox(); return box && Math.round(box.x) === 0; }, width + ' dock slid in');
+    const box = await dock.boundingBox();
+    assert.deepEqual([box.x, box.y, Math.round(box.width), box.height], [0, 0, width, 800], width + ' dock fills the page');
     assert.equal(await page.locator('#editor-group').isVisible(), false, width + ' editor hidden');
     assert.ok(await page.locator('#agent-input').isVisible(), width + ' input visible');
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1500)));
