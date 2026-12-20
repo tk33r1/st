@@ -5264,7 +5264,9 @@ function cleanAgentAlternativesItem(item) {
     // replaceState, not pushState: the URL is a shareable label for the current view, not a
     // history stack — nothing here listens for popstate, so a pushed entry would let Back
     // restore a `?cmd=…` URL the page then fails to act on (URL and screen out of sync).
-    const clearCmdParam = () => { if (window.location.search) { try { window.history.replaceState({}, '', window.location.pathname); } catch (err) { } } };
+    const magiFullParam = () => { try { return new URLSearchParams(window.location.search).get('magi') === 'full'; } catch (err) { return false; } };
+    // ?magi=full（MAGI だけを全画面で使う URL）は残し、再読み込みやブックマークでも全画面のまま開けるようにする。
+    const clearCmdParam = () => { if (window.location.search) { try { window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : '')); } catch (err) { } } };
     // Randomised fly-off transform, shared by `meltdown` and rampage's section collapse
     // (the CSS reads --dx/--dy/--deg); clearTransformVars is its inverse.
     const setTransformVars = el => {
@@ -15870,6 +15872,8 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     document.getElementById('btn-share-agent').addEventListener('click', (e) => shareAgentChat(e.currentTarget));
 
     agentInitialState();
+    // ?magi=full で開いたら、MAGI のチャットだけを全画面にする（右上のボタンでいつでも戻せる）
+    if (magiFullParam()) setAgentExpanded(true);
 
     // ============================================================
     //  IDE fidelity layer: toasts · gutter · IntelliSense ·
