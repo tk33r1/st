@@ -8995,7 +8995,7 @@ function agentSettingCard(id, title, hint, detail, options) {
 // 外観: カラーモードは Claude と同じく絵の3択（ライト・ダーク・システム。既定はシステム）、言語は行を押して English／Japanese から選ぶ。
 // 反映は画面ごとの agentColorMode()・setAgentColorMode()・setLanguage() に任せる。絵は自前の簡単な画面の図。
 var AGENT_COLOR_MODES = [['light', 'Light', 'ライト'], ['dark', 'Dark', 'ダーク'], ['system', 'System', 'システム']];
-var AGENT_LANGUAGES = [['en', 'English'], ['ja', 'Japanese']];
+var AGENT_LANGUAGES = [['en', 'English'], ['ja', '日本語']];
 function agentColorArt(c) {
   return '<rect width="88" height="56" rx="8" fill="' + c[0] + '"/><rect x="10" y="10" width="40" height="6" rx="3" fill="' + c[1] + '"/>'
     + '<rect x="10" y="22" width="68" height="5" rx="2.5" fill="' + c[2] + '"/><rect x="10" y="31" width="54" height="5" rx="2.5" fill="' + c[2] + '"/>'
@@ -9015,7 +9015,8 @@ function agentAppearanceHTML() {
     }).join('') + '</div>'
     + '<div class="agent-language"><button type="button" id="btn-lang" aria-expanded="false" aria-controls="agent-language-options"><span class="agent-setting-title" id="language-label">' + tr('Language', '言語') + '</span><span id="btn-lang-value"></span></button>'
     + '<div id="agent-language-options" role="radiogroup" aria-labelledby="language-label" hidden>' + AGENT_LANGUAGES.map(function (l) {
-      return '<button type="button" role="radio" data-lang="' + l[0] + '" data-value="' + l[0] + '" aria-checked="false" tabindex="-1">' + l[1] + '</button>';
+      // 選択肢は各言語の名前で書くので、読み上げもその言語で読むよう lang を付ける
+      return '<button type="button" role="radio" data-lang="' + l[0] + '" data-value="' + l[0] + '" lang="' + l[0] + '" aria-checked="false" tabindex="-1">' + l[1] + '</button>';
     }).join('') + '</div></div></div>';
 }
 // 選択中の1つだけを Tab で選べる。矢印キーで隣へ移り、selectOnMove ならそのまま選ぶ（ラジオボタンと同じ操作）。
