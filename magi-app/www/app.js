@@ -2566,12 +2566,10 @@ function bindAgentAppearance(panel, chooseLanguage) {
   });
 }
 function agentPersonalizationFormHTML() {
-  return '<form class="agent-personalization-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="personal-enabled-label">' + tr('Personalization', 'パーソナライズ') + '</span><p id="personal-note">' + tr('Use your name and reply preferences.', '呼び方や好みを回答に反映') + '</p></div><button id="personal-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="personal-enabled-label" aria-describedby="personal-note"><span></span></button></div>'
-    + agentSettingDetails(tr('Saved on this device. Applied from your next normal message. Temporary chats have their own personalization choice.', 'この端末に保存し、通常チャットの次の送信から適用します。一時チャットでは、そのチャットの設定で切り替えます。'))
-    + '<details id="personal-editor" class="agent-settings-editor"><summary>' + tr('Name & custom instructions', '呼び方・カスタム指示') + '<span>' + tr('Edit', '編集') + '</span></summary><div class="agent-settings-fields">'
-    + '<label for="personal-name">' + tr('Name', '呼び方') + '<small id="personal-name-count"></small></label><input id="personal-name" type="text" autocomplete="off" placeholder="' + tr('What should MAGI call you?', '例：たけださん') + '">'
-    + '<label for="personal-instructions">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea>'
-    + '<button type="button" data-personal="delete">' + tr('Delete settings', '設定を削除') + '</button></div></details>'
+  return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
+    + '<label for="personal-name" id="personal-name-label">' + tr('Name', '呼び方') + '<small id="personal-name-count"></small></label><input id="personal-name" type="text" autocomplete="off" placeholder="' + tr('What should MAGI call you?', '例：たけださん') + '">'
+    + '<label for="personal-instructions">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
+    + agentSettingDetails(tr('Saved on this device. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice.', 'この端末に保存し、入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -3180,7 +3178,10 @@ function cleanAgentPersonalization(value) {
     || /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(name)
     || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(instructions)
     || Array.from(name.trim()).length > 50 || Array.from(instructions).length > 2000) throw new Error('invalid_personalization');
-  return { version: 1, enabled: value.enabled, preferred_name: name.trim(), custom_instructions: instructions };
+  // オン・オフの切り替えをやめた（2026-12-20）。前にオフにしていた呼び方・指示は使わない（空として扱う）。
+  // 入力があるときだけ enabled にする（旧版へ書き出したときも同じ意味で読める）
+  if (!value.enabled) return { version: 1, enabled: false, preferred_name: '', custom_instructions: '' };
+  return { version: 1, enabled: !!(name.trim() || instructions.trim()), preferred_name: name.trim(), custom_instructions: instructions };
 }
 function readAgentPersonalization() {
   // 読めない場合は不正値と区別し、送信元に例外を返す。オンの設定を黙って外さない。
@@ -3204,8 +3205,7 @@ function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
     '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
     + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
-    + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML())
-    + agentSettingsSection(tr('Memory', '記憶'), agentMemoryFormHTML())
+    + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
@@ -3227,7 +3227,7 @@ function showAgentSettings() {
   });
   initAgentManagement(panel).catch(function () { announceAgent(tr('Could not open app settings.', 'アプリの設定を開けませんでした。')); });
   bindAgentMemorySettings(panel);
-  var form = panel.querySelector('form'), enabled = panel.querySelector('#personal-enabled'), name = panel.querySelector('#personal-name'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
+  var form = panel.querySelector('form'), name = panel.querySelector('#personal-name'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
   var current = refreshAgentPersonalization();
   if (!current) {
     panel.querySelector('.personal-actions').hidden = false;
@@ -3236,45 +3236,32 @@ function showAgentSettings() {
     panel.querySelector('[data-personal="cancel"]').addEventListener('click', function () { closeAgentPanels(); document.getElementById('btn-more-agent').focus(); });
     return;
   }
-  function setEnabled(value) {
-    enabled.setAttribute('aria-checked', String(value));
-    panel.querySelector('#personal-enabled-label').textContent = value ? tr('Personalization: on', 'パーソナライズ: オン') : tr('Personalization: off', 'パーソナライズ: オフ');
-  }
-  setEnabled(current.enabled); name.value = current.preferred_name; instructions.value = current.custom_instructions;
+  // 呼び方とカスタム指示にオン・オフは無い。入力したものだけを使い、空なら使わない（本人指定 2026-12-20）
+  name.value = current.preferred_name; instructions.value = current.custom_instructions;
   var loaded = JSON.stringify(current);
   function count() {
     panel.querySelector('#personal-name-count').textContent = Array.from(name.value.trim()).length + ' / 50';
     panel.querySelector('#personal-instructions-count').textContent = Array.from(instructions.value).length + ' / 2000';
     panel.querySelector('.personal-actions').hidden = name.value === current.preferred_name && instructions.value === current.custom_instructions;
   }
-  function save(deleting) {
+  function save() {
     try {
       // 別タブの更新を未確認のまま上書きしない。読込失敗も入力を残して知らせる。
       if (JSON.stringify(readAgentPersonalization()) !== loaded) { status.textContent = tr('Settings changed in another tab. Reopen this panel.', '別のタブで設定が変更されました。この画面を開き直してください。'); return; }
-      var next = deleting ? { version: 1, enabled: false, preferred_name: '', custom_instructions: '' }
-        : { version: 1, enabled: enabled.getAttribute('aria-checked') === 'true', preferred_name: name.value, custom_instructions: instructions.value };
-      saveAgentPersonalization(next); closeAgentPanels(); document.getElementById('btn-more-agent').focus();
+      saveAgentPersonalization({ version: 1, enabled: !!(name.value.trim() || instructions.value.trim()), preferred_name: name.value, custom_instructions: instructions.value });
+      closeAgentPanels(); document.getElementById('btn-more-agent').focus();
       announceAgent(tr('Personalization saved.', 'パーソナライズを保存しました。'));
     } catch (error) { status.textContent = error.message === 'invalid_personalization' ? tr('Check the length and characters of your settings.', '設定の文字数と使用できる文字を確認してください。') : tr('Could not save settings. Existing chats and settings were kept.', '設定を保存できませんでした。既存の会話と設定は保持しています。'); }
   }
-  enabled.addEventListener('click', function () {
-    try {
-      if (JSON.stringify(readAgentPersonalization()) !== loaded) { status.textContent = tr('Settings changed in another tab. Reopen this panel.', '別のタブで設定が変更されました。この画面を開き直してください。'); return; }
-      var next = { version: 1, enabled: !current.enabled, preferred_name: current.preferred_name, custom_instructions: current.custom_instructions };
-      saveAgentPersonalization(next);
-      current = next; loaded = JSON.stringify(current); setEnabled(current.enabled); status.textContent = ''; count();
-    } catch (_) { status.textContent = tr('Could not save settings. Existing chats and settings were kept.', '設定を保存できませんでした。既存の会話と設定は保持しています。'); }
-  });
   // 会話の読み込みでパーソナライズを置き換えたら、入力欄と保存前の照合に使う値を読み直す
   panel.addEventListener('agent-personalization-imported', function () {
     var next; try { next = readAgentPersonalization(); } catch (_) { return; }
-    current = next; loaded = JSON.stringify(current); setEnabled(current.enabled);
+    current = next; loaded = JSON.stringify(current);
     name.value = current.preferred_name; instructions.value = current.custom_instructions; status.textContent = ''; count();
   });
   form.addEventListener('input', count); count();
-  form.addEventListener('submit', function (event) { event.preventDefault(); save(false); });
+  form.addEventListener('submit', function (event) { event.preventDefault(); save(); });
   panel.querySelector('[data-personal="cancel"]').addEventListener('click', function () { closeAgentPanels(); document.getElementById('btn-more-agent').focus(); });
-  panel.querySelector('[data-personal="delete"]').addEventListener('click', function () { save(true); });
 }
 function agentTemporaryPersonalizationLabel() {
   return agentPrivacyState.temporaryPersonalization ? tr('Personalized', 'パーソナライズ') : tr('Without personalization', 'パーソナライズなし');
@@ -4025,6 +4012,7 @@ function renderHistoryToLog(history) {
   if (!agentDead) setAgentControlsEnabled(true);
   agentLog.innerHTML = '';
   agentClarifyPlaceholder(false);
+  if (typeof renderAgentReplyMode === 'function' && typeof document !== 'undefined' && typeof document.getElementById === 'function') renderAgentReplyMode();
   // 旧データには mid を遅延付与する。cleanHistory は写しを返すので、写しではなく元の履歴（agentHistory）に付ける。
   // 写しに付けると、［もう一度］・評価が agentItemFor で項目を見つけられない
   if (Array.isArray(history)) history.forEach(function (it) { if (it && it.role === 'assistant' && !it.mid) it.mid = genMid(); });
@@ -5678,7 +5666,12 @@ function renderAgentReplyMode() {
 }
 // 1人格と話したあとは、@ を付けなくても同じ人格に続けて聞く（本人指定 2026-12-20）。直前の回答が個別対話で、
 // その後にモードを選び直していなければ、その人格を返す。送るときは本文の頭に「@人格名 」を足す（Worker は本文の頭の宛先だけを読む）
-var agentStickyReleased = null;
+// 選び直した印は端末に残す（再読み込みで、やめたはずの人格へ送らない）
+var agentStickyReleased;
+function agentStickyReleasedMid() {
+  if (agentStickyReleased === undefined) { agentStickyReleased = null; try { agentStickyReleased = localStorage.getItem('magi_sticky_released'); } catch (_) {} }
+  return agentStickyReleased;
+}
 function agentLastAnswer() {
   if (typeof agentHistory === 'undefined' || !Array.isArray(agentHistory)) return null;
   for (var i = agentHistory.length - 1; i >= 0; i--) if (agentHistory[i] && agentHistory[i].role === 'assistant') return agentHistory[i];
@@ -5686,14 +5679,19 @@ function agentLastAnswer() {
 }
 function agentStickySpeaker() {
   var last = agentLastAnswer(), speaker = last && typeof agentSpeaker === 'function' ? agentSpeaker(last) : null;
-  return speaker && !last.closed && last.mid !== agentStickyReleased ? speaker : null;
+  return speaker && !last.closed && last.mid !== agentStickyReleasedMid() ? speaker : null;
 }
 // モードを選び直したら（「3人格で再討議」も含む）、続けて聞くのをやめる
-function agentReleaseSticky() { var last = agentLastAnswer(); if (last && agentStickySpeaker()) agentStickyReleased = last.mid; }
+function agentReleaseSticky() {
+  var last = agentLastAnswer();
+  if (!last || !agentStickySpeaker()) return;
+  agentStickyReleased = last.mid;
+  try { localStorage.setItem('magi_sticky_released', last.mid); } catch (_) {}
+}
 // 送る本文。続けて聞いている人格があり、本文が @ で始まらなければ、頭に「@人格名 」を足す（文字の無い送信は足さない）
 function agentStickyText(text) {
   var speaker = agentStickySpeaker();
-  return speaker && text && text.trim() && !/^\s*@/.test(text) ? '@' + speaker + ' ' + text : text;
+  return speaker && text && text.trim() && !agentMention(text) && !agentBareMention(text) ? '@' + speaker + ' ' + text : text;
 }
 // 入力欄の「Ask MAGI」を、次の送信に答える相手に合わせる（討議・採決は MAGI、高速は統合人格の SHINYA TAKEDA、
 // 1人格と続けて話しているときはその人格）。確認質問への補足を待つ間の「補足があれば入力」は変えない
@@ -5927,7 +5925,12 @@ async function agentSend(recovered, retry) {
   var draftText = recovered ? contentText(savedUser.content) : retry && !retry.rethink ? retry.text : agentInput.value;
   var text = recovered || retry && !retry.rethink ? draftText : retry ? draftText.trim() : agentClarifyAnswer(lastAgentTurn(), draftText.trim());
   if (text === null) { announceAgent(document.documentElement.lang === 'ja' ? '回答全体を1000文字以内、その他を100文字以内にしてください。' : 'Keep the full answer within 1,000 characters and Other within 100.'); return; }
-  if (!recovered && !retry && typeof agentStickyText === 'function') text = agentStickyText(text);
+  if (!recovered && !retry && typeof agentStickyText === 'function') {
+    // 続けて聞いている人格へは、宛先を足しても1000文字に収まる本文だけを送る。文字の無い送信（画像だけ）は宛先を付けられないので断る
+    if (!text.trim() && agentStickySpeaker()) { agentToast(tr('Add a question for ' + agentStickySpeaker() + '.', agentStickySpeaker() + ' への質問を書いてください。')); return; }
+    text = agentStickyText(text);
+    if (text.length > 1000) { announceAgent(tr('Keep your message within 1,000 characters, including the persona name.', '人格名を含めて1000文字以内にしてください。')); return; }
+  }
   // 復元は送信時の選択に従い、旧版の質問を個別対話として読み替えない。
   var directPersona = recovered ? savedUser.direct_persona : agentMention(text), speaker = null;
   var replyMode = recovered ? null : retry?.mode || agentReplyMode();
@@ -6205,8 +6208,8 @@ async function agentSend(recovered, retry) {
     updateAgentActionButtons();
     setAgentSuggestion(completed && !clarifyReply && !closedReply && !magiMeta?.reason_missing ? suggestion : '');
     if (completed && !errored && memoryLearned && !clarifyReply && !closedReply && agentLearnMemory(memoryLearned)) agentToast(tr('Memory updated.', '記憶を更新しました'));
-    // 個別対話の回答のあとは、入力欄の表示を続けて聞く人格に合わせる
-    if (speaker && typeof renderAgentReplyMode === 'function') renderAgentReplyMode();
+    // 回答のあとは、入力欄の表示を次の送信の宛先に合わせる（個別対話なら続けて聞く人格、事実の回答などで終わったら元のモード）
+    if (typeof renderAgentReplyMode === 'function' && typeof document !== 'undefined' && typeof document.getElementById === 'function') renderAgentReplyMode();
     // 討議を展開したまま開閉ボタンや各人格の操作が増えても、末尾を見ていた人だけ追従する。
     if (tailGap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - tailGap, behavior: 'instant' });
     if (completed && !errored) agentNotifyWebReply();

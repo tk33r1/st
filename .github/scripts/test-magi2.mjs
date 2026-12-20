@@ -81,7 +81,7 @@ test('一時/設定: 一時の選択は型・契約・上限を検査し、停�
   assert.equal(w.env.DB.rows.size, 0); assert.equal(w.calls.length, 0);
   for (const source of [home, mobile]) {
     const ctx = vm.createContext({ AbortController, setTimeout: () => 0, clearTimeout,
-      localStorage: { getItem: () => JSON.stringify({ version: 1, enabled: false, preferred_name: 'LOCAL', custom_instructions: '' }) },
+      localStorage: { getItem: () => JSON.stringify({ version: 1, enabled: true, preferred_name: 'LOCAL', custom_instructions: '' }) },
       fetch: async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: true } }), AGENT_API: '/magi2/chat' });
     vm.runInContext(between(source, '// AGENT_EPHEMERAL_BEGIN', '// AGENT_EPHEMERAL_END'), ctx);
     ctx.agentPrivacyState.mode = 'temporary'; ctx.agentPrivacyState.temporaryPersonalization = true;
@@ -89,7 +89,7 @@ test('一時/設定: 一時の選択は型・契約・上限を検査し、停�
     ctx.fetch = async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: true, temporary_personalization: true } });
     const body = await ctx.agentPrivacyRequest();
     assert.equal(body.temporary_personalization, true); assert.equal(body.personalization.preferred_name, 'LOCAL');
-    assert.equal(body.personalization.enabled, true, '通常のオフ設定から独立して選べる');
+    assert.equal(body.personalization.enabled, true);
   }
 });
 
@@ -9489,7 +9489,7 @@ test('記憶とカレンダー: 画面の共通区画はトップページとア
   for (const source of [home, mobile, dj]) assert.ok(between(source, '// AGENT_CLASSIFY_BEGIN', '// AGENT_CLASSIFY_END').includes("ev === 'memory'"));
   for (const source of [home, mobile]) {
     assert.ok(source.includes("if (completed && !errored && memoryLearned && !clarifyReply && !closedReply && agentLearnMemory(memoryLearned))"));
-    assert.ok(source.includes("'magi_memory_v1'") && source.includes("agentSettingsSection(tr('Memory', '記憶'), agentMemoryFormHTML())") && source.includes('bindAgentMemorySettings(panel);'));
+    assert.ok(source.includes("'magi_memory_v1'") && source.includes("agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())") && source.includes('bindAgentMemorySettings(panel);'));
     assert.ok(source.includes("'direct_persona', 'memory', 'calendar']"));
   }
 });
@@ -9548,7 +9548,9 @@ test('入力欄の「Ask MAGI」は、高速では SHINYA TAKEDA、討議・採�
 test('1人格と話したあとは @ なしでも同じ人格に続けて聞き、モードを選び直すとやめる', () => {
   for (const source of [home, mobile]) {
     const block = between(source, '// AGENT_REPLY_MODE_BEGIN', '// AGENT_REPLY_MODE_END');
-    const ctx = vm.createContext({ magiModeEnabled: () => false, localStorage: { getItem: () => null, setItem() {} }, tr: en => en, agentToast() {},
+    const store = {};
+    const ctx = vm.createContext({ magiModeEnabled: () => false, localStorage: { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; } }, tr: en => en, agentToast() {},
+      agentMention: t => (/^@(MELCHIOR-1|BALTHASAR-2|CASPER-3)\s+\S/u.exec(t.trim()) || [])[1] || null, agentBareMention: t => /^@(MELCHIOR-1|BALTHASAR-2|CASPER-3)$/.test(t.trim()),
       agentInput: { placeholder: 'Ask MAGI', value: '' }, document: { documentElement: { lang: 'en' }, getElementById: () => null },
       agentSpeaker: item => item.mode === 'fast' && ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].includes(item.speaker) ? item.speaker : null,
       agentHistory: [{ role: 'user', content: '@MELCHIOR-1 hi' }, { role: 'assistant', mid: 'm1', mode: 'fast', speaker: 'MELCHIOR-1', content: 'hey' }] });
@@ -9558,8 +9560,11 @@ test('1人格と話したあとは @ なしでも同じ人格に続けて聞き�
     assert.equal(ctx.agentStickyText('次はどうする？'), '@MELCHIOR-1 次はどうする？');
     assert.equal(ctx.agentStickyText('@CASPER-3 君は？'), '@CASPER-3 君は？', '別の人格を呼べばそちらへ');
     assert.equal(ctx.agentStickyText(''), '', '文字の無い送信には足さない');
+    assert.equal(ctx.agentStickyText('@home での録音は？'), '@MELCHIOR-1 @home での録音は？', '人格名ではない @ は宛先にしない');
     ctx.setAgentReplyMode('debate');
     assert.equal(ctx.agentStickySpeaker(), null); assert.equal(ctx.agentStickyText('q'), 'q'); assert.equal(ctx.agentAskPlaceholder(false), 'Ask MAGI');
+    // 選び直した印は再読み込みの後も残る
+    assert.equal(store.magi_sticky_released, 'm1'); ctx.agentStickyReleased = undefined; assert.equal(ctx.agentStickySpeaker(), null);
     // 次の個別対話の回答で、また続けて聞く
     ctx.agentHistory.push({ role: 'user', content: '@CASPER-3 q' }, { role: 'assistant', mid: 'm2', mode: 'fast', speaker: 'CASPER-3', content: 'a' });
     assert.equal(ctx.agentStickySpeaker(), 'CASPER-3');
@@ -9568,6 +9573,32 @@ test('1人格と話したあとは @ なしでも同じ人格に続けて聞き�
     assert.equal(ctx.agentStickySpeaker(), null);
   }
   // 送るときに本文の頭へ宛先を足す（新しい送信だけ。送り直し・復元は保存した本文のまま）
-  assert.ok(mobile.includes("if (!recovered && !retry && typeof agentStickyText === 'function') text = agentStickyText(text);"));
-  assert.ok(home.includes("if (!retry && typeof agentStickyText === 'function') text = agentStickyText(text);"));
+  // 宛先を足して1000文字を超える本文と、文字の無い送信（画像だけ）は断る
+  assert.ok(mobile.includes("if (!recovered && !retry && typeof agentStickyText === 'function') {"));
+  assert.ok(home.includes("if (!retry && typeof agentStickyText === 'function') {"));
+  for (const source of [home, mobile]) {
+    assert.ok(source.includes("if (!text.trim() && agentStickySpeaker()) { agentToast(") && source.includes("text = agentStickyText(text);\n") && source.includes("if (text.length > 1000) { announceAgent("));
+  }
+});
+
+test('パーソナライズ: 呼び方と指示にオン・オフは無く、入力したものだけを使う（前にオフにしていた値は使わない）', async () => {
+  for (const source of [home, mobile]) {
+    let raw = null;
+    const ctx = vm.createContext({ AbortController, setTimeout: (fn, ms) => ms === 0 ? 0 : setTimeout(fn, ms), clearTimeout, Date, Set, AGENT_API: '/magi2/chat',
+      localStorage: { getItem: key => key === 'magi_personalization_v1' ? raw : null, setItem: (k, v) => { raw = v; } },
+      fetch: async () => Response.json({ features: { privacy_contract: 1, temporary_chat: true, personalization: true } }) });
+    vm.runInContext(between(source, '// AGENT_EPHEMERAL_BEGIN', '// AGENT_EPHEMERAL_END'), ctx);
+    const clean = v => JSON.parse(JSON.stringify(ctx.cleanAgentPersonalization(v)));
+    assert.deepEqual(clean({ version: 1, enabled: false, preferred_name: 'OLD', custom_instructions: 'OLD' }), { version: 1, enabled: false, preferred_name: '', custom_instructions: '' });
+    assert.deepEqual(clean({ version: 1, enabled: true, preferred_name: ' ', custom_instructions: '' }), { version: 1, enabled: false, preferred_name: '', custom_instructions: '' });
+    assert.equal(clean({ version: 1, enabled: true, preferred_name: '', custom_instructions: '簡潔に' }).enabled, true);
+    raw = JSON.stringify({ version: 1, enabled: true, preferred_name: '合成さん', custom_instructions: '' });
+    assert.equal((await ctx.agentPrivacyRequest()).personalization.preferred_name, '合成さん');
+    raw = JSON.stringify({ version: 1, enabled: true, preferred_name: '', custom_instructions: '' });
+    assert.equal(await ctx.agentPrivacyRequest(), null, '空なら送らない');
+    // 設定画面に切り替えは無く、記憶だけに切り替えがある
+    const form = between(source, 'function agentPersonalizationFormHTML() {', '\n}\n');
+    assert.ok(!form.includes('role="switch"') && form.includes('personal-name') && form.includes('personal-instructions'));
+    assert.ok(between(source, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END').includes('id="memory-enabled" type="button" role="switch"'));
+  }
 });
