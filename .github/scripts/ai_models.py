@@ -292,19 +292,40 @@ def node_check(args, payload, hint=''):
     return result.stdout
 
 
+def verifier_parts(provider, data):
+    """照合の応答の終わり方と parts を取り出す（取り出せなければ例外）。"""
+    if provider == 'anthropic':
+        stop = data.get('stop_reason')
+        text = ''.join(b.get('text', '') for b in data.get('content', []) if b.get('type') == 'text')
+    else:
+        stop = data['choices'][0].get('finish_reason')
+        text = data['choices'][0]['message'].get('content') or ''
+    return stop, json.loads(text).get('parts', [])
+
+
 def verifier_hint(provider, data):
-    """照合の応答の要約（終わり方・各部分の status）。本文は載せない。"""
+    """照合の応答の要約（終わり方・各部分の status）。本文はエラーに載せない（verified_part_lines が別に出す）。"""
     try:
-        if provider == 'anthropic':
-            stop = data.get('stop_reason')
-            text = ''.join(b.get('text', '') for b in data.get('content', []) if b.get('type') == 'text')
-        else:
-            stop = data['choices'][0].get('finish_reason')
-            text = data['choices'][0]['message'].get('content') or ''
-        parts = json.loads(text).get('parts', [])
+        stop, parts = verifier_parts(provider, data)
         return f'終わり方={stop}、部分={len(parts)}、status={[p.get("status") for p in parts]}'
     except Exception as e:  # 要約が作れないこと自体も手がかりとして返す
         return f'応答を要約できない: {type(e).__name__}'
+
+
+def verified_part_lines(provider, data, limit=160):
+    """確認済み（verified）にした部分の項目名・本文・引用を1部分1行で返す。
+
+    照合のスモークは合成の質問と出典だけを送るので、本文を記録しても利用者の情報は含まれない。
+    2026-12-14・16、Haiku が過去の記事だけの質問で1部分を verified にしたが、status しか残らず
+    何を断定したのか（本番で誤った断定になりうるのか）を確かめられなかった。
+    """
+    try:
+        _, parts = verifier_parts(provider, data)
+    except Exception:
+        return []
+    clip = lambda v: (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)).replace('\n', ' ').strip()[:limit]
+    return [f'{clip(p.get("label"))}: {clip(p.get("text"))} 引用={clip(p.get("citations"))}'
+            for p in parts if isinstance(p, dict) and p.get('status') == 'verified']
 
 
 def smoke_magi_discussion(url, api_key, model, provider, config=None):
@@ -341,8 +362,14 @@ def smoke_magi_discussion(url, api_key, model, provider, config=None):
     for verifier in config['verify_smoke']:
         if verifier['provider'] == provider:
             data = post_json(url, api_key, {**verifier['body'], 'model': model})
-            node_check([str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'), '--validate-verifier-smoke', provider],
-                       json.dumps(data), verifier_hint(provider, data))
+            try:
+                node_check([str(REPO_ROOT / '.github/scripts/magi-search-config.mjs'), '--validate-verifier-smoke', provider],
+                           json.dumps(data), verifier_hint(provider, data))
+            except RuntimeError:
+                # 何を確認済みにしたかをログに残す（エラー文は通知で短く切られるので、別の行に出す）
+                for line in verified_part_lines(provider, data):
+                    print(f'[VERIFIER] {model}: 確認済みにした部分: {line}', file=sys.stderr)
+                raise
 
 
 def smoke_magi_debate_judge(url, api_key, model, config):
