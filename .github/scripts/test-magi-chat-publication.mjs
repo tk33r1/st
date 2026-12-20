@@ -45,8 +45,21 @@ test('Pages: 古い成功があっても最新の失敗で止める', () => asse
 test('Pages: 結果がなければ期限後に拒否する', async () => {
   await assert.rejects(waitForCheck(sha, {timeout: 0, fetcher: async () => ({status: 200, json: async () => ({workflow_runs: []})})}), /停止/);
 });
-test('Pages: 通信エラーも公開拒否', async () => {
-  await assert.rejects(waitForCheck(sha, {fetcher: async () => ({status: 403})}), /取得できない/);
+test('Pages: 通信エラーも公開拒否（期限まで読めなければ止める）', async () => {
+  await assert.rejects(waitForCheck(sha, {timeout: 0, fetcher: async () => ({status: 403})}), /取得できない/);
+  await assert.rejects(waitForCheck(sha, {timeout: 0, fetcher: async () => { throw new TypeError('network'); }}), /取得できない/);
+});
+test('Pages: GitHubを1回読めなくても、期限内に読み直して同じSHAの成功を待つ', async () => {
+  const replies = [{status: 403}, null, {status: 200, json: async () => ({workflow_runs: [run({status: 'in_progress', conclusion: null})]})},
+    {status: 200, json: async () => ({workflow_runs: [run()]})}];
+  let calls = 0, pauses = 0;
+  await waitForCheck(sha, {pause: async () => { pauses++; }, fetcher: async () => {
+    const reply = replies[calls++]; if (!reply) throw new TypeError('network'); return reply;
+  }});
+  assert.equal(calls, 4); assert.equal(pauses, 3);
+  // 読み直した後でも、検査の失敗は合格にしない
+  let n = 0;
+  await assert.rejects(waitForCheck(sha, {pause: async () => {}, fetcher: async () => n++ ? {status: 200, json: async () => ({workflow_runs: [run({conclusion: 'failure'})]})} : {status: 500}}), /不成功/);
 });
 test('公開経路: Pagesは出力開始より前にゲートを実行する', () => {
   const text = readFileSync(resolve(root, 'build.sh'), 'utf8');
