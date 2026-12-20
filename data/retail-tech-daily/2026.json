@@ -1,5 +1,159 @@
 [
   {
+    "date": "20261221",
+    "title": "2026年12月21日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "リテールメディアが世界の広告成長を牽引する見通しが示され、小売企業の購買データを広告事業にどう結びつけるかが収益の焦点になっている 無人店舗は完全自動化だけでは限界があり、人とテクノロジーを役割分担して運用する協調モデルが現実的な解として注目されている",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "リテールメディアが世界の広告成長を牽引する見通しが示され、小売企業の購買データを広告事業にどう結びつけるかが収益の焦点になっている",
+      "無人店舗は完全自動化だけでは限界があり、人とテクノロジーを役割分担して運用する協調モデルが現実的な解として注目されている",
+      "セルフレジの普及が進むなかで、操作に不慣れな利用者への配慮や価格決定の透明性など、生活者の受け止め方が店舗DXの成否を左右し始めている"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "2027年の世界広告費は6.3%増、デジタルが初の7割超へ　リテールメディアが成長をけん引",
+        "original_title": "",
+        "source": "Media Innovation",
+        "source_id": "JP-02",
+        "summary": "電通グループは、2027年の世界の広告費が前年比6.3%増になるとの予測を示した。デジタル広告が初めて全体の7割を超える見通しで、成長を牽引する要因としてリテールメディアと放送局の配信が挙げられている。広告費全体の伸びに対し、デジタル領域の比率が拡大し、リテールメディアが成長の中核として位置づけられた点が特徴だ。",
+        "why_it_matters": "世界のデジタル広告比率が7割を超える中、小売業が持つ購買データを起点とするリテールメディアは、広告主にとって成果を測定しやすい媒体として存在感を増している。店舗・EC・アプリの接点をどう広告枠として設計するかが、流通企業の収益源を左右する。自社データの整備と広告主に提供できる価値の明確化が急務になるだろう。",
+        "tags": [
+          "リテールメディア",
+          "広告市場",
+          "デジタル広告"
+        ],
+        "search_terms": [
+          "リテールメディア 広告市場",
+          "retail media ad spend",
+          "2027 global advertising forecast",
+          "小売 デジタル広告 予測"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE5hN2NlYUpON2xBNWM1NzlyQUNfRnFBVDBNbC1wQkgwZjFwTHZqN1NnaGRyNll4MUZtN3B1ZDkyZTRRYjJITXYyV2hNT3RuUTVLRU05TW9OTTgtWTZtRU9PUklibUJ4am5vT1E?oc=5",
+        "source_pub_ts": 1797737856
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "無人コンビニが20%成長、人とテクノロジーの協調活用がカギに",
+        "original_title": "",
+        "source": "中華IT最新事情",
+        "source_id": "JP-04",
+        "summary": "無人コンビニが20%成長しているという状況が伝えられた。新たな無人店舗技術の普及には、機械だけで業務を完結させるのではなく、人とテクノロジーを協調させて活用することが重要だと指摘されている。店舗運営のあり方を見直すうえで参考になる動向だ。",
+        "why_it_matters": "無人店舗は完全自動化だけを追うと、在庫や棚の異常対応、顧客の問い合わせなどで限界が出やすい。人が要所でテクノロジーを補助する協調モデルは、投資対効果の現実的な解として注目される。セルフレジや省人型店舗を進める企業にとって、人員配置と機器の役割分担をどう設計するかが競争力の分かれ目になる。",
+        "tags": [
+          "無人店舗",
+          "省人化",
+          "店舗自動化"
+        ],
+        "search_terms": [
+          "無人店舗 省人化",
+          "unmanned convenience store",
+          "human-machine collaboration retail",
+          "店舗自動化 automation"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFBRNmluM1ZEZkNVRmpZYnNZT01relR6NmFhVlFLMkx4M3JGZWhyNERvbS1hNzNOc0NaSGVzdXRUUGx3Tks3cE1YUlE3dG1qWGVRSXh1UXpaSWV4M3NubHAtM21FNDlOUQ?oc=5",
+        "source_pub_ts": 1797727919
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "船井総研SC、食品減税を想定した需要予測と在庫対策の資料を公開",
+        "original_title": "",
+        "source": "とれまがニュース",
+        "source_id": "JP-03",
+        "summary": "船井総合研究所のサプライチェーン部門（船井総研SC）が、食品減税を想定した需要予測と在庫対策に関する資料を公開した。税率の変更は販売数量や買い控え、まとめ買いといった購買行動に影響しうるため、需要予測と在庫計画の見直しが課題となる。資料はこうした状況への備えを扱う内容だ。",
+        "why_it_matters": "減税や増税といった税制変更は、発注計画や在庫水準を一時的に大きく揺さぶる。需要予測を過去実績の延長で組むと、切り替え時の欠品や過剰在庫を招きやすい。AI需要予測を導入している企業にとっても、制度変更を予測モデルにどう組み込むかが実務上の焦点になる。政策シナリオ別の在庫対策を事前に準備しておく意義は大きい。",
+        "tags": [
+          "需要予測",
+          "在庫管理",
+          "食品減税"
+        ],
+        "search_terms": [
+          "需要予測 在庫対策",
+          "demand forecasting food tax",
+          "食品減税 在庫管理",
+          "inventory planning tax change"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFBtX2hwZVhrU3c5M0R4WnhEN1MxWUVYXzhkYTA2WS13STRlVm9ReVdsWTBqa0lKeDZ3NUFJRXB0LTFpTkN0eWJGVjU3aXJMQ1c5dlNHdGxmMHVDVTFWeDhaZFlrYWJGdw?oc=5",
+        "source_pub_ts": 1797729677
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "アメリカの朝マックはセルフレジが主流、YouTuberのキャンプ途中の体験が話題に",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-01",
+        "summary": "アメリカのマクドナルドの朝の時間帯ではセルフレジが主流になっているとされ、YouTuberがキャンプの途中で利用した体験が話題になっている。注文と支払いを客自身が行う仕組みに対する生活者の反応が注目されている。キャンプ中という特別な状況での利用が紹介された点も関心を集めている。",
+        "why_it_matters": "セルフレジは店舗側の人件費削減の手段であると同時に、利用者にとっては使いやすさが評価の分かれ目になる。海外での普及と話題化は、セルフ化が生活者の日常に定着しつつあることを示す。日本のファストフードやスーパーでも、操作の分かりやすさや店員の見守り方を設計することが、顧客満足と省人化の両立に直結する。",
+        "tags": [
+          "セルフレジ",
+          "生活者の声",
+          "海外事例"
+        ],
+        "search_terms": [
+          "セルフレジ 利用体験",
+          "self-checkout customer experience",
+          "McDonald's self-order breakfast",
+          "セルフレジ 海外 話題"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE52LVlCeHBFc1ZVMGNXWHJOS0VJamNMUlVEbVVrZ09iY1puMDRHdnhPdENCdFRPNHlVQnYxNDdxTkszQUpadGNjU0daOHk2V19VeUZ3TTFIYjFsMDczMTFr?oc=5",
+        "source_pub_ts": 1797739200
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "スーパーで母のセルフレジ操作を代わった私、店を出てから気づいたこと",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-09",
+        "summary": "スーパーで母親のセルフレジ操作を代わりに行った筆者が、店を出てから気づいたことを綴ったエピソードが紹介された。セルフレジ利用時に生じる戸惑いや、家族どうしで操作を助け合うという日常の場面が描かれている。セルフレジを巡る生活者の実感を伝える内容だ。",
+        "why_it_matters": "セルフレジは効率化の一方で、操作に不慣れな利用者には心理的な負担となりうる。こうした生活者の声は、店舗の設計やスタッフの声かけ、見守りの位置づけを見直す材料になる。省人化を進めるほど、画面設計の分かりやすさや支援の仕組みが、利用者の信頼と来店頻度を左右すると考えられる。",
+        "tags": [
+          "セルフレジ",
+          "高齢者対応",
+          "生活者の声"
+        ],
+        "search_terms": [
+          "セルフレジ 操作 戸惑い",
+          "self-checkout elderly usability",
+          "セルフレジ 高齢者 支援",
+          "store support self-checkout"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTFBHRzlCOU9fclJpWGlYWUhabjhaUlhXTGw1ZDFaUkVBaTBhR0hKR1dMUlhTTnhzdmZ2RWVFS2VQLWMyZDgwdHRWUUhUVVYweTZlenhBT0hMblYzQmJhd0NzbldQR3hMRnZHc1VoMFJrOUJDQnd0NnpsaU9wM2o?oc=5",
+        "source_pub_ts": 1797596446
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "ニューヨーク市で『監視価格』を禁止する規制が施行",
+        "original_title": "NYC’s surveillance pricing ban takes effect",
+        "source": "Grocery Dive",
+        "source_id": "GL-01",
+        "summary": "ニューヨーク市で、個人データを用いて顧客ごとに価格を変える『監視価格（サーベイランス・プライシング）』を禁止する規制が施行された。消費者の属性や行動履歴をもとに小売価格を個別に変える仕組みが規制の対象となる。デジタル棚札や動的価格設定を活用する小売企業にとって、価格決定の考え方を見直す必要性を示す動きだ。",
+        "why_it_matters": "店舗のデジタル棚札や動的価格設定は、需要に応じた価格最適化の基盤として普及が進んでいる。一方で、同じ商品でも顧客によって価格が変わる運用は、透明性と公平性の観点から規制の対象になりつつある。日本の流通企業もAI価格決定や電子棚札を導入する際には、データ利用の範囲と価格の説明責任を事前に整理しておく必要がある。",
+        "tags": [
+          "電子棚札",
+          "動的価格",
+          "規制動向"
+        ],
+        "search_terms": [
+          "監視価格 規制",
+          "surveillance pricing ban",
+          "電子棚札 動的価格設定",
+          "dynamic pricing regulation New York"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxQclNZUlI4d2pSZ2lDVEdlSjg0UlhVMzhOcWlUVVNVa1BCZUtrcEo5QUNlSWItaEs0SFlPUE15TzJ0NnBpZk9uUnVrRXBTc29rV2hUaE41SlFMRGlVaGJlaEZUMU1Ob2pmVTZRTkVtX1I2YVV5UkRtVVhSWFg5LURyQzdjVG5zckF1bG1Z?oc=5",
+        "source_pub_ts": 1797628436
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261220",
     "title": "2026年12月20日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "リテールメディアが広告枠の提供にとどまらず、リアル脱出ゲームのような体験型コンテンツとして店内に広がり始めた。来店体験そのものを販促の接点にする動きが出ている。 24時間無人店舗「喪服のミライ」が開業1年で累計3,988件の利用を示し、無人店舗が日常の買い物以外の特殊なニーズにも応えられることを実証した。",
