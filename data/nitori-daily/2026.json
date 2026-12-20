@@ -1,5 +1,185 @@
 [
   {
+    "date": "20261221",
+    "title": "2026年12月21日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "年末商戦に向けて、コンパクトプロジェクターの期間限定値下げ（12月31日まで）や、行列店監修ラーメンの発売など、来店動機を高める施策が相次いでいます。 1台で10役をこなす調理家電や、40・50代向けの衣料など、生活提案型の商品開発が家電・食品・アパレルへと広がっています。",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "年末商戦に向けて、コンパクトプロジェクターの期間限定値下げ（12月31日まで）や、行列店監修ラーメンの発売など、来店動機を高める施策が相次いでいます。",
+      "1台で10役をこなす調理家電や、40・50代向けの衣料など、生活提案型の商品開発が家電・食品・アパレルへと広がっています。",
+      "店頭の展示や接客をめぐるSNS投稿が拡散し、店舗体験の運用が企業評価に直結することが改めて示されました。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "コンパクトプロジェクターが期間限定値下げ 8,991円は12月31日まで",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-29",
+        "summary": "ニトリの「コンパクト プロジェクター」が期間限定で値下げされ、8,991円で販売されています。値下げは12月31日までとされ、年末年始に自宅で映画を楽しむ用途が訴求されています。記事では、500mlペットボトル程度のサイズ感で手軽に持ち運べる点も紹介されています。",
+        "why_it_matters": "年末の需要期に合わせた期間限定値下げは、販売機会を集中させて購入判断を早める定番の施策です。小型で低価格の映像機器をPBとしてそろえられるのは、SPAとして企画から販売までを自社で管理できる強みを示しています。値下げ期限を明示する訴求は、来店と購入を同時に促す効果が期待できます。家電領域での価格設定と販売動向の関係にも注目が必要です。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "プロジェクター",
+          "期間限定"
+        ],
+        "search_terms": [
+          "コンパクトプロジェクター 値下げ",
+          "小型プロジェクター セール",
+          "compact projector discount",
+          "Nitori projector sale"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE5rOTRMRkVZaW5TRlBPdGFKa294UWtSZFUzNk9PXzZuMnlQdll5TG9lM1E3bVFVZ1hYQXRvRGNBRV9fUzdwN0xFMENnVFA?oc=5",
+        "source_pub_ts": 1797714600
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "1台で10役をこなすマルチクックプロセッサーが登場、容器ひとつで下ごしらえから保存まで",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-25",
+        "summary": "ニトリの調理家電「1台10役マルチクックプロセッサー」が登場しました。下ごしらえから加熱、保存まで容器ひとつで完結する設計で、キッチン家電の機能を一台に集約しています。記事では12月中旬の発売が案内されています。調理工程を一台にまとめる発想は、限られたキッチンで手間を減らしたい生活者の負担軽減につながるとみられます。",
+        "why_it_matters": "複数の調理機能を一台に集約する提案は、ニトリが家具・インテリアから家電領域へ生活提案の幅を広げていることを示します。PB商品として機能設計と価格を自社でコントロールできる点が強みです。調理の手間を減らすという明確なベネフィットを前面に出せば、家電に不慣れな顧客にも訴求しやすくなります。実際の使い勝手に関する評価が広がれば、ヒット商品化の手掛かりになるでしょう。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "調理家電",
+          "新商品"
+        ],
+        "search_terms": [
+          "マルチクッキングプロセッサー 新商品",
+          "調理家電 10役",
+          "multi cooking processor",
+          "kitchen appliance launch"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTFAzelhtcmwxZTJrWHFiWjZoSlFreDlUaDV3LTJBXzg3S0VQLWl4cGVadVJBQTdFM08za1U1RmlOT3JScE1PZllUUkp5VmhOTUw3MnppMw?oc=5",
+        "source_pub_ts": 1797571287
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "行列店監修の「けやき」ラーメンがニトリで発売、2食390円から順次",
+        "original_title": "",
+        "source": "静岡ライフ",
+        "source_id": "JP-27",
+        "summary": "ニトリが札幌の人気店「けやき」を監修したラーメンを発売しました。2食入りで390円、12月18日から順次販売されます。静岡県内では14店舗で扱われるとされ、行列店と家具店という意外な組み合わせが話題となっています。食品を扱う新たな売場提案として注目されます。",
+        "why_it_matters": "行列店とのコラボによる食品は、既存の店舗ファンやSNSでの拡散を通じて新規来店を促す有力な手法です。低価格の2食入りという手に取りやすい価格設定も、日常的に買われる食品として定着しやすい設計といえます。家具・雑貨中心のニトリにとって、食品は来店頻度を高める接点になり得ます。地域ごとの取扱店舗数の差は、今後の販売戦略を検証する材料になるでしょう。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "コラボ",
+          "食品"
+        ],
+        "search_terms": [
+          "行列店監修ラーメン",
+          "インスタントラーメン コラボ",
+          "ramen collaboration Nitori",
+          "limited ramen food product"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE5fQmNOemtfUjdIRXZhNWdzSWZaWGhVSGpjVDZRbE5KUDJBQ3F6S2tLZ3U2SnNVWjczeHdjQnRXTl9ZcThEUnFPbXB5b2FibEFXZGc?oc=5",
+        "source_pub_ts": 1797559302
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリのN+、40・50代向けの「即戦力トップス」に注目",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-01",
+        "summary": "ニトリのアパレルブランド「N+」から、40代・50代が頼れる「即戦力トップス」が紹介されています。記事は、せっかく買うなら春まで着られるアイテムを選びたいという視点から、冬から春へ着回せる点を取り上げています。ニトリの衣料品が幅広い年代に受け入れられつつあることを示す記事です。",
+        "why_it_matters": "中高年層の「長く使える」「着回せる」という納得感は、価格と機能の両立が求められるPB衣料の重要な評価軸です。SPAとして企画・素材・価格を自社で一貫管理できれば、季節をまたぐ提案をしやすくなります。ターゲットを40・50代に絞った訴求は、家具中心のイメージを超えて衣料品の顧客層を広げる示唆となります。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "アパレル",
+          "N+"
+        ],
+        "search_terms": [
+          "N+ 即戦力トップス",
+          "中高年向け 衣料 PB",
+          "apparel for 40s and 50s",
+          "Nitori N+ apparel"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNeFJOV254akxSRUFvNW5Dd2hMdEFZdGNGTl8yV0RYeGg4QzFxYjQtNzRpeUVHbllrSmVUZEtFTVJCZG1nX21yMEZYZHdBeUVNTXAtdkJJSEloSjFIalFPbnQ2N25SZ0tiZDlPczZNLVRCMmd3ZjdmSTlnY2xHai1LSmItM2dYUVY4MjgyYnFETDl3R0k3LWRDX3daUXFDME95cTVCZEwxd9IBpwFBVV95cUxNeFJOV254akxSRUFvNW5Dd2hMdEFZdGNGTl8yV0RYeGg4QzFxYjQtNzRpeUVHbllrSmVUZEtFTVJCZG1nX21yMEZYZHdBeUVNTXAtdkJJSEloSjFIalFPbnQ2N25SZ0tiZDlPczZNLVRCMmd3ZjdmSTlnY2xHai1LSmItM2dYUVY4MjgyYnFETDl3R0k3LWRDX3daUXFDME95cTVCZEwxdw?oc=5",
+        "source_pub_ts": 1797760800
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「7キロの洗濯機満タンでも余裕」ニトリの室内物干しに“2個買い”の声",
+        "original_title": "",
+        "source": "ねとらぼ",
+        "source_id": "JP-06",
+        "summary": "ニトリの室内物干しが、ねとらぼリサーチの投稿で「良すぎて2個買いました」と反響を呼んでいます。7キロの洗濯機を満タンに回した洗濯物も干せる余裕や、ダブルサイズの布団カバーも干せる点が評価されています。お値段以上の性能を実感した利用者による、リピート購入の声も紹介されています。",
+        "why_it_matters": "利用者が「2個買い」「リピート」と語る背景には、住空間の制約の中で洗濯動線を改善できたという実感があります。大きな布団カバーまで干せる容量が、室内干しのストレス解消につながっているとみられます。生活者が自ら使用場面を発信する商品は、口コミを通じた拡散力が高まります。商品説明で容量や干せるアイテムを具体的に示すことが、購入の後押しになるでしょう。",
+        "tags": [
+          "ニトリ",
+          "SNS反響",
+          "室内干し",
+          "口コミ"
+        ],
+        "search_terms": [
+          "室内物干し 口コミ",
+          "室内干し 2個買い",
+          "indoor drying rack review",
+          "social media reaction laundry"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFB2dWJjRXpYSVlUNXNtNlp0V1phSTRqNHFra01oc3VxalQyX0ZmaU9xTHQxcDJKWElCeVdWV1AwX2tWSmVzSDFSLXN4bmJ6YnU1TWhwZUYxTFY2MTgxc0lsZ2JJY0RHVmo3Nkp3?oc=5",
+        "source_pub_ts": 1797721200
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "4歳児が展示ベッドに登り店員が注意、SNS投稿が波紋 ニトリ広報が防犯カメラ映像をもとに実態を説明",
+        "original_title": "",
+        "source": "集英社オンライン（X投稿）",
+        "source_id": "SNS-01",
+        "summary": "ニトリの店舗で4歳児が展示システムベッドに登り、店員が大声で注意したとするSNS投稿が「普通は登らんやろ」などの反響を呼びました。母親は店員の対応に怒りを示したとされ、ニトリ広報部が防犯カメラの映像をもとに実態を明かしたと伝えられています。店舗での接客や展示の在り方を巡る議論が広がっています。",
+        "why_it_matters": "展示品の扱いと接客対応をめぐるSNS投稿は、店頭体験そのものが企業評価に直結することを示しています。広報が映像をもとに事実関係を説明した対応は、透明性を確保する危機対応として参考になります。展示ベッドは実際に試せることが価値である一方、利用ルールの伝え方が問われます。声かけの基準や展示設計を見直す機会として捉えることが重要です。",
+        "tags": [
+          "ニトリ",
+          "SNS反響",
+          "店舗運営",
+          "接客"
+        ],
+        "search_terms": [
+          "展示ベッド 接客 炎上",
+          "店員対応 SNS 波紋",
+          "store staff display bed controversy",
+          "customer service social media Nitori"
+        ],
+        "url": "https://x.com/shuon_news/status/2134453982982717486",
+        "source_pub_ts": 1797764400
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "「普通は登らんやろ」「なんのための展示？」ニトリで4歳児が展示システムベッドに登り、店員が大声で注意…母親が怒るも、広報が明かした防犯カメラ...",
+        "platform": "x",
+        "author": "@shuon_news",
+        "url": "https://x.com/shuon_news/status/2134453982982717486",
+        "likes": 2989,
+        "retweets": 436,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 10:01",
+        "captured_at": "",
+        "text": "「普通は登らんやろ」「なんのための展示？」ニトリで4歳児が展示システムベッドに登り、店員が大声で注意…母親が怒るも、広報が明かした防犯カメラの“証拠映像” shueisha.online/articles/-/259…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261220",
     "title": "2026年12月20日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリがブラックフライデーを初開催し、予算に合わせて選べる約600アイテムを期間限定価格で提供。価格訴求と提案型の買い方を組み合わせ、年末の買い替え需要を取り込みに来ています。 中間決算は増収増益となり、販促強化と物流経費の抑制が寄与しました。SPAとしてサプライチェーンを自社でコントロールする強みが、収益面で表れた形です。",
