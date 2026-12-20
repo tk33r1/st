@@ -2053,8 +2053,8 @@ async function readChatInput(request, parsed = null) {
   const counters = { total: 0, imageBytes: 0, text: 0, attachment: 0 };
   messages = messages.map(m => normaliseMessage(m, counters));
   if (privacy.personalization) checkText(JSON.stringify(privacy.personalization), 10000, counters);
-  // 中身は chatPrivacy が文字数で検査済み。ここでは JSON にしたときの最大（絵文字・引用符の分）まで履歴の合計に数える
-  if (privacy.memory) checkText(JSON.stringify(privacy.memory), MEMORY.total_max_chars * 4 + 1024, counters);
+  // 記憶は履歴の合計に数えない。chatPrivacy が件数・1件・合計の文字数（MEMORY）で検査済みの別枠で、
+  // 画面は履歴を件数でしか切らないので、数えると記憶が多い利用者だけ長い会話が history_too_long で続けられなくなる
   if (messages[messages.length - 1].role !== 'user') {
     throw stageError('bad_request', 'last_not_user', '最後の message は role:"user" である必要があります', { retryable: false });
   }

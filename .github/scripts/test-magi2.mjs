@@ -9360,6 +9360,22 @@ test('記憶: 通常チャットだけ受け付け、形・件数・文字数を
   }
 });
 
+test('記憶: 上限いっぱいの記憶は履歴の文字数の合計に数えない（長い会話を history_too_long で止めない）', async () => {
+  const w = worker();
+  const debate = Object.fromEntries(vm.runInContext('PERSONAS', w.ctx).map(p => [p.codename, { round1: 'o'.repeat(400) }]));
+  const messages = [];
+  for (let i = 0; i < 6; i++) messages.push({ role: 'user', content: 'u'.repeat(1000) }, { role: 'assistant', content: 'a'.repeat(4000), debate });
+  messages.push({ role: 'user', content: 'u'.repeat(1000) });
+  const input = memory => w.ctx.readChatInput(new Request('https://workers.tk.st/magi2/chat', { method: 'POST',
+    body: JSON.stringify({ classification_state: true, privacy_contract: 1, conversation_mode: 'normal', messages, ...(memory ? { memory } : {}) }) }));
+  // 履歴（直近12件）は本文と人格の意見で約3.7万字。記憶（約4,000字）を足すと履歴の上限4万字を超えるが、別枠なので通す
+  const memory = { items: Array(20).fill('m'.repeat(200)), learn: true };
+  assert.equal((await input(null)).messages.length, 12);
+  assert.equal((await input(memory)).memory.length, 20);
+  // 記憶の中身の上限は chatPrivacy が別に守る（合計4,000字を超える記憶は断る）
+  await assert.rejects(input({ items: Array(21).fill('m'.repeat(200)), learn: true }), /invalid_privacy_request/);
+});
+
 test('記憶: 人格と統合には記憶を足し、最新の発言から覚える候補を memory で送る（題・判定には足さない）', async () => {
   const memoryCalls = [];
   const w = worker(completion(), (url, options) => {
