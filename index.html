@@ -4134,8 +4134,9 @@
         return dark && dark.matches ? 'dark' : light && light.matches ? 'light' : hour >= 6 && hour < 18 ? 'light' : 'dark';
       };
       T.resolvedTheme = function () { return mode === 'system' ? T.systemTheme() : mode; };
-      // save: MAGI's Settings and the gear (kept across loads). Without it (a URL easter egg) the
-      // mode holds for this page view only and restoreColorMode() goes back to the saved one.
+      // save: MAGI's Settings and every theme toggle (the gear, the keyboard shortcuts, the command
+      // palette) keep the mode across loads. Only a URL easter egg sets it without saving, for this
+      // page view; restoreColorMode() goes back to the saved one.
       // Saving can fail (blocked storage); the choice still holds for this page.
       T.setColorMode = function (next, save) {
         mode = valid(next);
