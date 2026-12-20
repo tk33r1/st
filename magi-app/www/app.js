@@ -5651,7 +5651,7 @@ function agentReplyMode() {
 function renderAgentReplyMode() {
   var btn = document.getElementById('agent-mode'), menu = document.getElementById('agent-mode-menu');
   if (!btn || !menu) return;
-  var direct = agentMention(agentInput.value) || agentBareMention(agentInput.value);
+  var direct = agentMention(agentInput.value) || agentBareMention(agentInput.value) || agentStickySpeaker();
   var active = direct ? 'direct' : agentReplyMode(), activeText = '';
   btn.querySelectorAll('[data-mode-label]').forEach(function (el) {
     var show = el.dataset.modeLabel === active;
@@ -5676,10 +5676,29 @@ function renderAgentReplyMode() {
   }
   agentSyncAskPlaceholder();
 }
-// 入力欄の「Ask MAGI」を、次の送信に答える相手に合わせる（討議・採決は MAGI、高速は統合人格の SHINYA TAKEDA）。
-// 確認質問への補足を待つ間の「補足があれば入力」は変えない
+// 1人格と話したあとは、@ を付けなくても同じ人格に続けて聞く（本人指定 2026-12-20）。直前の回答が個別対話で、
+// その後にモードを選び直していなければ、その人格を返す。送るときは本文の頭に「@人格名 」を足す（Worker は本文の頭の宛先だけを読む）
+var agentStickyReleased = null;
+function agentLastAnswer() {
+  if (typeof agentHistory === 'undefined' || !Array.isArray(agentHistory)) return null;
+  for (var i = agentHistory.length - 1; i >= 0; i--) if (agentHistory[i] && agentHistory[i].role === 'assistant') return agentHistory[i];
+  return null;
+}
+function agentStickySpeaker() {
+  var last = agentLastAnswer(), speaker = last && typeof agentSpeaker === 'function' ? agentSpeaker(last) : null;
+  return speaker && !last.closed && last.mid !== agentStickyReleased ? speaker : null;
+}
+// モードを選び直したら（「3人格で再討議」も含む）、続けて聞くのをやめる
+function agentReleaseSticky() { var last = agentLastAnswer(); if (last && agentStickySpeaker()) agentStickyReleased = last.mid; }
+// 送る本文。続けて聞いている人格があり、本文が @ で始まらなければ、頭に「@人格名 」を足す（文字の無い送信は足さない）
+function agentStickyText(text) {
+  var speaker = agentStickySpeaker();
+  return speaker && text && text.trim() && !/^\s*@/.test(text) ? '@' + speaker + ' ' + text : text;
+}
+// 入力欄の「Ask MAGI」を、次の送信に答える相手に合わせる（討議・採決は MAGI、高速は統合人格の SHINYA TAKEDA、
+// 1人格と続けて話しているときはその人格）。確認質問への補足を待つ間の「補足があれば入力」は変えない
 function agentAskPlaceholder(ja) {
-  var who = agentReplyMode() === 'fast' ? 'SHINYA TAKEDA' : 'MAGI';
+  var sticky = agentStickySpeaker(), who = sticky ? sticky.replace('-', '·') : agentReplyMode() === 'fast' ? 'SHINYA TAKEDA' : 'MAGI';
   return ja ? who + 'に質問' : 'Ask ' + who;
 }
 function agentSyncAskPlaceholder() {
@@ -5688,6 +5707,7 @@ function agentSyncAskPlaceholder() {
 }
 function setAgentReplyMode(mode) {
   if (AGENT_REPLY_MODES.indexOf(mode) < 0) return;
+  agentReleaseSticky();
   // 既存の2つの設定を正本にして、旧版への書き出しにも対応する。
   var next = mode === 'fast' ? 'fast' : 'debate', prevMode = null, prevMagi = null;
   try { prevMode = localStorage.getItem('magi_reply_mode'); prevMagi = localStorage.getItem('magi_mode_enabled'); } catch (_) {}
@@ -5907,6 +5927,7 @@ async function agentSend(recovered, retry) {
   var draftText = recovered ? contentText(savedUser.content) : retry && !retry.rethink ? retry.text : agentInput.value;
   var text = recovered || retry && !retry.rethink ? draftText : retry ? draftText.trim() : agentClarifyAnswer(lastAgentTurn(), draftText.trim());
   if (text === null) { announceAgent(document.documentElement.lang === 'ja' ? '回答全体を1000文字以内、その他を100文字以内にしてください。' : 'Keep the full answer within 1,000 characters and Other within 100.'); return; }
+  if (!recovered && !retry && typeof agentStickyText === 'function') text = agentStickyText(text);
   // 復元は送信時の選択に従い、旧版の質問を個別対話として読み替えない。
   var directPersona = recovered ? savedUser.direct_persona : agentMention(text), speaker = null;
   var replyMode = recovered ? null : retry?.mode || agentReplyMode();
@@ -6184,6 +6205,8 @@ async function agentSend(recovered, retry) {
     updateAgentActionButtons();
     setAgentSuggestion(completed && !clarifyReply && !closedReply && !magiMeta?.reason_missing ? suggestion : '');
     if (completed && !errored && memoryLearned && !clarifyReply && !closedReply && agentLearnMemory(memoryLearned)) agentToast(tr('Memory updated.', '記憶を更新しました'));
+    // 個別対話の回答のあとは、入力欄の表示を続けて聞く人格に合わせる
+    if (speaker && typeof renderAgentReplyMode === 'function') renderAgentReplyMode();
     // 討議を展開したまま開閉ボタンや各人格の操作が増えても、末尾を見ていた人だけ追従する。
     if (tailGap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - tailGap, behavior: 'instant' });
     if (completed && !errored) agentNotifyWebReply();

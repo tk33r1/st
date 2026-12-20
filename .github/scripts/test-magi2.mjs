@@ -9544,3 +9544,30 @@ test('入力欄の「Ask MAGI」は、高速では SHINYA TAKEDA、討議・採�
     ctx.agentInput.placeholder = 'Add details if needed'; ctx.agentSyncAskPlaceholder(); assert.equal(ctx.agentInput.placeholder, 'Add details if needed');
   }
 });
+
+test('1人格と話したあとは @ なしでも同じ人格に続けて聞き、モードを選び直すとやめる', () => {
+  for (const source of [home, mobile]) {
+    const block = between(source, '// AGENT_REPLY_MODE_BEGIN', '// AGENT_REPLY_MODE_END');
+    const ctx = vm.createContext({ magiModeEnabled: () => false, localStorage: { getItem: () => null, setItem() {} }, tr: en => en, agentToast() {},
+      agentInput: { placeholder: 'Ask MAGI', value: '' }, document: { documentElement: { lang: 'en' }, getElementById: () => null },
+      agentSpeaker: item => item.mode === 'fast' && ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].includes(item.speaker) ? item.speaker : null,
+      agentHistory: [{ role: 'user', content: '@MELCHIOR-1 hi' }, { role: 'assistant', mid: 'm1', mode: 'fast', speaker: 'MELCHIOR-1', content: 'hey' }] });
+    vm.runInContext(block, ctx);
+    assert.equal(ctx.agentStickySpeaker(), 'MELCHIOR-1');
+    assert.equal(ctx.agentAskPlaceholder(false), 'Ask MELCHIOR·1'); assert.equal(ctx.agentAskPlaceholder(true), 'MELCHIOR·1に質問');
+    assert.equal(ctx.agentStickyText('次はどうする？'), '@MELCHIOR-1 次はどうする？');
+    assert.equal(ctx.agentStickyText('@CASPER-3 君は？'), '@CASPER-3 君は？', '別の人格を呼べばそちらへ');
+    assert.equal(ctx.agentStickyText(''), '', '文字の無い送信には足さない');
+    ctx.setAgentReplyMode('debate');
+    assert.equal(ctx.agentStickySpeaker(), null); assert.equal(ctx.agentStickyText('q'), 'q'); assert.equal(ctx.agentAskPlaceholder(false), 'Ask MAGI');
+    // 次の個別対話の回答で、また続けて聞く
+    ctx.agentHistory.push({ role: 'user', content: '@CASPER-3 q' }, { role: 'assistant', mid: 'm2', mode: 'fast', speaker: 'CASPER-3', content: 'a' });
+    assert.equal(ctx.agentStickySpeaker(), 'CASPER-3');
+    // 討議の回答や終わった会話では続けない
+    ctx.agentHistory.push({ role: 'user', content: 'q' }, { role: 'assistant', mid: 'm3', content: 'a' });
+    assert.equal(ctx.agentStickySpeaker(), null);
+  }
+  // 送るときに本文の頭へ宛先を足す（新しい送信だけ。送り直し・復元は保存した本文のまま）
+  assert.ok(mobile.includes("if (!recovered && !retry && typeof agentStickyText === 'function') text = agentStickyText(text);"));
+  assert.ok(home.includes("if (!retry && typeof agentStickyText === 'function') text = agentStickyText(text);"));
+});
