@@ -254,6 +254,10 @@ const JEV_MODEL = AI_MODELS.typesafe.jev.id;
 const mobile = read('magi-app/www/app.js');
 const home = read('index.html');
 const dj = read('dj/request/index.html');
+// Node の Request の signal は、Request が回収されると元の signal の中止を受け取らなくなる（本番の Workers には無い）。
+// 途中で止める検査は Request をここに持っておき、GC 次第で中止が届かず CI だけ落ちるのを防ぐ
+const keptRequests = [];
+const keepRequest = req => { keptRequests.push(req); return req; };
 const between = (s, start, end) => s.slice(s.indexOf(start), s.indexOf(end, s.indexOf(start)));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const tick = () => new Promise(r => setImmediate(r));
@@ -1126,10 +1130,10 @@ test('日刊②：HTTP要求の切断で索引の通信を止め、回数とJev�
     return new Promise(() => {});
   });
   const ac = new AbortController();
-  const pending = w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
+  const pending = w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode: 'rank', scope: 'nitori', query: '収納', locale: 'ja' }),
-  }), w.env, { waitUntil(p) { w.waits.push(p); } });
+  })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await started; ac.abort(); await pending; await tick();
   assert.equal(indexSignal.aborted, true); assert.equal(w.ctx.dailyCache.get('nitori').snapshot, null);
   assert.equal(w.ctx.dailyCache.get('nitori').refreshing, false);
@@ -1281,9 +1285,9 @@ test('②：要求全体の期限では、送った候補の数を返し、ロ�
   const cut = rankWorker((p, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))));
   const cutLogs = []; cut.ctx.console.log = (...values) => cutLogs.push(values);
   const ac = new AbortController(); setTimeout(() => ac.abort(), 30);
-  await cut.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
+  await cut.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/site-search', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    body: JSON.stringify({ query: 'PDFをまとめたい', locale: 'ja', mode: 'rank', scope: 'site' }) }), cut.env, { waitUntil(p) { cut.waits.push(p); } });
+    body: JSON.stringify({ query: 'PDFをまとめたい', locale: 'ja', mode: 'rank', scope: 'site' }) })), cut.env, { waitUntil(p) { cut.waits.push(p); } });
   await new Promise(r => setTimeout(r, 20));
   assert.equal(cutLogs.filter(l => l[1] === 'site_rank').length, 1); assert.equal(cutLogs.filter(l => l[1] === 'site_search').length, 0);
 });
@@ -8297,12 +8301,15 @@ test('第7の見直し: 第1回を待つ間に止められたら、第2回の上
     }
     return null;
   });
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
+  // Node の Request の signal は、Request 自体が回収されると元の signal の中止を受け取らなくなる（GC 次第で CI だけ落ちた）。
+  // 本番の Workers には無い性質なので、最後まで Request を持っておく
+  const req = new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: '週末の過ごし方は？' }] }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ classification_state: true, messages: [{ role: 'user', content: '週末の過ごし方は？' }] }) });
+  const res = await w.ctx.worker.fetch(req, w.env, { waitUntil(p) { w.waits.push(p); } });
   await res.text().catch(() => {});
   await Promise.allSettled(w.waits);
-  assert.equal(stopped, true); assert.deepEqual(after, []);
+  assert.equal(stopped, true); assert.deepEqual(after, []); assert.equal(req.signal.aborted, true);
 });
 
 test('第7の見直し: 補助モデルの HTTP 失敗の本文は閉じ、読み切った成功の本文は展開済みの見出しを引き継がない', async () => {
@@ -8324,9 +8331,9 @@ test('第7の見直し: 補助モデルの HTTP 失敗の本文は閉じ、読�
 test('第7の見直し: 先読みの取り消しがキャッシュの照会と重なった読み上げは、回数を使わずに499で返す', async () => {
   const w = speechWorker(), ac = new AbortController(), text = '取り消す回答です。', sig = await w.ctx.speechSign(SPEECH_KEY, text);
   w.ctx.caches.default.match = async () => { ac.abort(); return undefined; };
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
+  const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.9' },
-    body: JSON.stringify({ text, sig, part: 0 }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ text, sig, part: 0 }) })), w.env, { waitUntil(p) { w.waits.push(p); } });
   assert.equal(res.status, 499); assert.equal(w.env.DB.rows.size, 0); assert.equal(w.fishCalls.length, 0);
 });
 
@@ -8359,9 +8366,9 @@ test('第8の見直し: 第3回以降を待つ間に止められたら、集計�
     return null;
   });
   w.ctx.console.log = (...values) => logs.push(values);
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
+  const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/chat', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    body: JSON.stringify({ classification_state: true, adaptive_debate: true, messages: [{ role: 'user', content: 'q' }] }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ classification_state: true, adaptive_debate: true, messages: [{ role: 'user', content: 'q' }] }) })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await res.text().catch(() => {});
   await Promise.allSettled(w.waits);
   assert.equal(stopped, true); assert.deepEqual(after, []);
@@ -8409,9 +8416,9 @@ test('第9の見直し: 読み上げの回数を進める間に取り消され�
   // 回数の書き込み（countUpPair）が返る直前に利用者が止める
   w.env.DB = { rows: db.rows, prepare(sql) { const st = all(sql); if (/RETURNING ip, count/.test(sql)) { const run = st.all; st.all = async () => { const r = await run(); ac.abort(); return r; }; } return st; } };
   w.ctx.console.log = (...values) => logs.push(values);
-  const res = await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
+  const res = await w.ctx.worker.fetch(keepRequest(new Request('https://workers.tk.st/magi2/speech', { method: 'POST', signal: ac.signal,
     headers: { Origin: 'https://tk.st', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.9' },
-    body: JSON.stringify({ text, sig, part: 0 }) }), w.env, { waitUntil(p) { w.waits.push(p); } });
+    body: JSON.stringify({ text, sig, part: 0 }) })), w.env, { waitUntil(p) { w.waits.push(p); } });
   await Promise.allSettled(w.waits);
   assert.equal(res.status, 499); assert.equal(w.fishCalls.length, 0);
   assert.deepEqual([...db.rows.values()], [0, 0]);
