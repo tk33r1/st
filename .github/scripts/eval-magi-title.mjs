@@ -4,22 +4,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {webcrypto} from 'node:crypto';
-import vm from 'node:vm';
+import {loadMagiWorker} from './magi-worker-vm.mjs';
 const root=new URL('../../',import.meta.url);
 const opt=(key,fallback='')=>process.argv.find(x=>x.startsWith('--'+key+'='))?.slice(key.length+3)||fallback;
 const ref=opt('ref'),label=opt('label',ref?'title-baseline':'title-candidate'),repeat=Number(opt('repeat','2'));
 assert.match(label,/^[a-z0-9-]+$/);assert(Number.isInteger(repeat)&&repeat>=1&&repeat<=5);
 const current=p=>readFileSync(new URL(p,root),'utf8');
 const read=p=>ref?execFileSync('git',['show',ref+':'+p],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}):current(p);
-const files=['languages.js','personas.js','classification.js','magi-mode.js','site-search.js','search-scope.js','site-rank.js',...(!ref || execFileSync('git',['ls-tree','--name-only',ref,'workers/magi2/research.js'],{cwd:root,encoding:'utf8'}).trim() ? ['research.js'] : []),'src/index.js'];
-const strip=s=>s.replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export (?=(?:async )?function)/g,'');
 const calls=[];
-const context=vm.createContext({aiModels:JSON.parse(read('config/ai-models.json')),bundledContext:JSON.parse(current('data/magi-context.json')),
- Request,Response,ReadableStream,TextEncoder,TextDecoder,AbortController,AbortSignal,URL,crypto:webcrypto,setTimeout,clearTimeout,setInterval,clearInterval,
- console:{log(){}},
- fetch:async(url,options)=>{const res=await fetch(url,options);calls.push({provider:String(url).includes('anthropic.com')?'anthropic':'openai',status:res.status});return res;}});
-vm.runInContext(files.map(p=>strip(read('workers/magi2/'+p))).join('\n').replace('export default {','globalThis.worker = {'),context);
+// モジュールは src/index.js の import をたどって読む（--ref でも、その版の構成のまま）。人格カードは今のものにそろえる
+const context=loadMagiWorker({bundledContext:JSON.parse(current('data/magi-context.json')),console:{log(){}},
+ fetch:async(url,options)=>{const res=await fetch(url,options);calls.push({provider:String(url).includes('anthropic.com')?'anthropic':'openai',status:res.status});return res;}},{read});
 const env={MAGI_ANTHROPIC_API_KEY:process.env.MAGI_ANTHROPIC_API_KEY,MAGI_OPENAI_API_KEY:process.env.MAGI_OPENAI_API_KEY};
 assert(env.MAGI_ANTHROPIC_API_KEY,'MAGI_ANTHROPIC_API_KEY is required');
 
@@ -41,6 +36,9 @@ const inputs=[
  'Should I skip riding my bike today if it rains?','Should I finish the report today if the deadline is tomorrow?','Should I donate ten unused books this weekend?','Should I decline dinner if I would get home after 10 pm?','Should a three-person meeting be online?','Should I share a draft today if the deadline is next week?',
  '夕方の落ち着いた雰囲気に合うソウルを3曲提案して。','ファンク中心のセットの序盤に合う曲を3曲、理由も短く教えて。','世代の違う人がいるカフェでかける、親しみやすい曲を3曲相談したい。','ハウスの前に自然につなげられるディスコを3曲提案して。','Suggest three mellow songs for the opening of a small evening DJ set.',
 ];
+// タイトルに付ける出力の言語。旧版は本文から決める replyLanguageNote、いまの版は Jev が無いときの手元の規則（fixedLanguage）と同じ
+const langNoteOf=content=>typeof context.replyLanguageNote==='function'?context.replyLanguageNote([{role:'user',content}])
+ :context.languageNote(context.fixedLanguage(textOf(content)));
 const textOf=c=>typeof c==='string'?c:c.filter(p=>p.type==='text').map(p=>p.text).join('');
 // 題でなく答えに見える目安: 文の区切り（句読点・疑問符）があるか、日本語で20字超・英語で8語超
 const answerLike=(title,input)=>{const ja=/[ぁ-んァ-ン一-龥]/.test(textOf(input));
@@ -49,7 +47,7 @@ const answerLike=(title,input)=>{const ja=/[ぁ-んァ-ン一-龥]/.test(textOf(
 const results=[];
 for(const [i,content] of inputs.entries())for(let n=0;n<repeat;n++){
  calls.length=0;
- const langNote=context.replyLanguageNote([{role:'user',content}]);
+ const langNote=langNoteOf(content);
  const title=await context.fetchTitle(env,content,langNote,AbortSignal.timeout(45000),()=>{});
  results.push({id:i+1,run:n+1,input:textOf(content),image:typeof content!=='string',title,answer_like:title?answerLike(title,content):null,calls:[...calls]});
  console.log(JSON.stringify({label,id:i+1,run:n+1,ok:!!title,answer_like:results.at(-1).answer_like,calls:calls.map(c=>c.provider+':'+c.status)}));

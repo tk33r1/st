@@ -1,12 +1,14 @@
 // A3の期待値を付けるため、現行Workerの第1・第2回の人格呼出しだけを収集する。
 // --plan / --check は通信・キー・予算台帳を使わない。--run は共通予算台帳が必須。
 // 分類・採決・サイト案内・統合・タイトルは課金しない。判定結果は採点資料へ混ぜない。
+// 討議の判定は「答える」に固定し、第3回以降の人格呼出しを起こさない（Worker は adaptive_debate を読まないので、印では止まらない）。
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,openSync,closeSync,unlinkSync} from 'node:fs';
-import {createHash,webcrypto} from 'node:crypto';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
+import {loadMagiWorker,magiWorkerSources} from './magi-worker-vm.mjs';
 import {paidEvaluationGate,evaluationBudgetPath,evaluationRequestHash} from './magi-eval-budget.mjs';
 
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
@@ -23,11 +25,9 @@ const proposalPath=full?'.github/scripts/fixtures/magi-dialogue-a3-final-2026101
 const pool=full?JSON.parse(proposal).cases:[...proposal.matchAll(/^\| (collect-\d+) \| ([^\r\n|]+) \|/gm)].map(m=>({id:m[1],input:m[2].trim()}));
 const cases=full?pool:chosen.map(id=>{const c=pool.find(c=>c.id===id);assert(c,'unknown input');return c;});
 if(full)assert.equal(cases.length,20);
-const files=['languages.js','personas.js','classification.js','research.js','magi-mode.js','site-search.js','search-scope.js','site-rank.js','speech.js','src/index.js'];
-const sources=files.map(p=>read('workers/magi2/'+p)),registry=JSON.parse(read('config/ai-models.json'));
+// Worker は src/index.js の import をたどって全モジュールを読む（固定の一覧だと、増えた部品が抜けて要求ごと壊れる）
+const sources=magiWorkerSources().modules.map(([path,source])=>path+'\n'+source),registry=JSON.parse(read('config/ai-models.json'));
 const cards=JSON.parse(read('data/magi-context.json'));
-const strip=s=>s.replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export (?=(?:async )?function)/g,'');
-const code=sources.map(strip).join('\n').replace('export default {','globalThis.worker = {');
 // テキストのみ。UTF8バイト数の2倍+2,048を入力トークンの保守的な上限とする。
 // 16,000バイトを超える実要求は送らない。上流の出力を切って第2回を作ることもしない。
 const maxRequestBytes=16000, inputCeiling=maxRequestBytes*2+2048;
@@ -37,9 +37,7 @@ const rates={
   deepseek:{input:.30,output:1.20,source:'https://api-docs.deepseek.com/quick_start/pricing/',basis:'USD・ピーク時間・cache missの高い単価'},
 };
 const price=(provider,input,output)=>Math.ceil((input*rates[provider].input+output*rates[provider].output)/1e6*1.1*1e6)/1e6;
-const configContext=vm.createContext({aiModels:registry});
-vm.runInContext(sources.slice(0,2).map(strip).join('\n')+'\nglobalThis.config=DEFAULTS.models.persona',configContext);
-const configs=JSON.parse(JSON.stringify(configContext.config));
+const configs=JSON.parse(vm.runInContext('JSON.stringify(DEFAULTS.models.persona)',loadMagiWorker({aiModels:registry,bundledContext:cards})));
 const fingerprint={worker_hash:hash(sources.join('\n')),cards_hash:hash(JSON.stringify(cards)),registry_hash:hash(JSON.stringify(registry)),
   collector_hash:hash(read('.github/scripts/collect-magi-a3-debates.mjs')),proposal_hash:hash(proposal)};
 const perCase=Object.fromEntries(Object.values(configs).map(cfg=>[cfg.provider,price(cfg.provider,inputCeiling,cfg.max_tokens)*4]));
@@ -95,14 +93,16 @@ if(mode==='run'){
   json(outputUrl,report);
 }
 
+// 討議の判定（第2回の後。Haiku、失敗時だけ Luna）。どちらの会社の形でも「答える」を返す
+const isJudge=body=>body.response_format?.json_schema?.name==='debate_judge'||!!body.output_config?.format?.schema?.properties?.next_step;
+const JUDGE_ANSWER=JSON.stringify({assessment:'固定の判定',next_step:'answer',persona_questions:[],questions:[]});
 const completion=text=>`data: ${JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})}\n\ndata: [DONE]\n\n`;
 async function collect(c){
   const row={id:c.id,input:c.input,theme:'light',events:[],calls:[],completed:false};
   if(report){report.results.push(row);json(outputUrl,report);}
   const persist=()=>{if(report)json(outputUrl,report);};
   let fatal=null;
-  const ctx=vm.createContext({aiModels:registry,bundledContext:cards,Request,Response,ReadableStream,TextEncoder,TextDecoder,
-    AbortController,URL,crypto:webcrypto,setTimeout,clearTimeout,setInterval,clearInterval,console:{log(){}},
+  const ctx=loadMagiWorker({aiModels:registry,bundledContext:cards,console:{log(){}},
     fetch:async(url,options)=>{
       if(url==='https://tk.st/data/magi-context.json')return Response.json(cards);
       const body=JSON.parse(options.body),native=String(url)==='https://api.anthropic.com/v1/messages';
@@ -138,14 +138,15 @@ async function collect(c){
       }
       // 人格以外の要求は固定。未知の宛先を実APIへ流さない。
       assert(['https://api.openai.com/v1/chat/completions','https://api.anthropic.com/v1/messages'].includes(String(url)),'想定外の通信先');
+      if(isJudge(body))return native?Response.json({content:[{type:'text',text:JUDGE_ANSWER}],stop_reason:'end_turn',usage:{}})
+        :Response.json({choices:[{message:{content:JUDGE_ANSWER},finish_reason:'stop'}]});
       if(native)return body.stream?new Response('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"固定の統合"}}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\ndata: {"type":"message_stop"}\n\n')
         :Response.json({content:[{type:'text',text:'固定の題'}],stop_reason:'end_turn',usage:{}});
       return body.stream?new Response(completion('固定の統合')):Response.json({choices:[{message:{content:'固定の題'},finish_reason:'stop'}]});
     }});
-  vm.runInContext(code,ctx);
   const request=new Request('https://workers.tk.st/magi2/chat',{method:'POST',headers:{Origin:'https://tk.st','Content-Type':'application/json'},
     body:JSON.stringify({messages:[{role:'user',content:c.input}],theme:'light',classification_state:true,
-      reply_language:{version:1,code:'ja',source:'ui'},ui_language:'ja',adaptive_debate:false,site_pages:false,magi_panel:false})});
+      reply_language:{version:1,code:'ja',source:'ui'},ui_language:'ja',site_pages:false,magi_panel:false})});
   const waits=[],response=await ctx.worker.fetch(request,mode==='run'?keys:{MAGI_OPENAI_API_KEY:'mock',MAGI_ANTHROPIC_API_KEY:'mock',MAGI_DEEPSEEK_API_KEY:'mock'},
     {waitUntil(p){waits.push(p);}});
   const text=await response.text();await Promise.allSettled(waits);

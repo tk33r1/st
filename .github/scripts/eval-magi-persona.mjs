@@ -1,12 +1,13 @@
 // 3人格（MELCHIOR-1・BALTHASAR-2・CASPER-3）の第1回・第2回だけを実APIで測る。本番の /magi2/chat をそのまま通し、人格の呼び出しだけを
 // 各社へ送る。判定・統合・タイトル・予測・ページ選びは固定の応答にする（プロンプトの組み立てを書き写さない）。
+// 討議の判定は「答える」に固定し、第3回以降の人格呼出し（有料）を起こさない。
 // 自分の面の意見だけを書かず、他の面や本人の発言まで書いた件（話者の見出し）、画面に名前の見出しが残る件、長すぎる件を人格ごとに数える。
 // --ref=<git commit> で旧版を読む。--repeat=<n> で各入力を n 回（報告のあった入力は --repeat-reported=<n> 回）。本番DB・生成物は変更しない。
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {webcrypto} from 'node:crypto';
 import vm from 'node:vm';
+import {loadMagiWorker} from './magi-worker-vm.mjs';
 const root=new URL('../../',import.meta.url);
 const opt=(key,fallback='')=>process.argv.find(x=>x.startsWith('--'+key+'='))?.slice(key.length+3)||fallback;
 const ref=opt('ref'),label=opt('label',ref?'persona-baseline':'persona-candidate');
@@ -14,8 +15,6 @@ const repeat=Number(opt('repeat','3')),repeatReported=Number(opt('repeat-reporte
 assert.match(label,/^[a-z0-9-]+$/);assert(Number.isInteger(repeat)&&repeat>=1&&repeat<=10);assert(Number.isInteger(repeatReported)&&repeatReported>=1&&repeatReported<=20);
 const current=p=>readFileSync(new URL(p,root),'utf8');
 const read=p=>ref?execFileSync('git',['show',ref+':'+p],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}):current(p);
-const files=['languages.js','personas.js','classification.js','magi-mode.js','site-search.js','search-scope.js','site-rank.js',...(!ref || execFileSync('git',['ls-tree','--name-only',ref,'workers/magi2/research.js'],{cwd:root,encoding:'utf8'}).trim() ? ['research.js'] : []),...['speech.js'].filter(f=>!ref || execFileSync('git',['ls-tree','--name-only',ref,'workers/magi2/'+f],{cwd:root,encoding:'utf8'}).trim()),'src/index.js'];
-const strip=s=>s.replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export (?=(?:async )?function)/g,'');
 const env={MAGI_ANTHROPIC_API_KEY:process.env.MAGI_ANTHROPIC_API_KEY,MAGI_OPENAI_API_KEY:process.env.MAGI_OPENAI_API_KEY,MAGI_DEEPSEEK_API_KEY:process.env.MAGI_DEEPSEEK_API_KEY};
 for(const [k,v] of Object.entries(env))assert(v,k+' is required');
 
@@ -25,12 +24,14 @@ const personaOf=system=>{
  if(typeof system!=='string'||!system.startsWith('あなたは、Shinya Takeda という一人の人間の中にある3つの面の1つ'))return null;
  return /（(MELCHIOR-1|BALTHASAR-2|CASPER-3)）/.exec(system)?.[1]||null;
 };
+// 討議の判定（第2回の後。Haiku、失敗時だけ Luna）。どちらの会社の形でも「答える」を返す
+const isJudge=body=>body.response_format?.json_schema?.name==='debate_judge'||!!body.output_config?.format?.schema?.properties?.next_step;
+const JUDGE_ANSWER=JSON.stringify({assessment:'固定の判定',next_step:'answer',persona_questions:[],questions:[]});
 const sse=t=>`data: ${JSON.stringify({choices:[{delta:{content:t},finish_reason:null}]})}\n\ndata: ${JSON.stringify({choices:[{delta:{},finish_reason:'stop'}]})}\n\ndata: [DONE]\n\n`;
 let calls=[];
 const cards=JSON.parse(current('data/magi-context.json'));
-const context=vm.createContext({aiModels:JSON.parse(read('config/ai-models.json')),bundledContext:cards,
- Request,Response,ReadableStream,TextEncoder,TextDecoder,AbortController,AbortSignal,URL,crypto:webcrypto,setTimeout,clearTimeout,setInterval,clearInterval,
- console:{log(){}},
+// モジュールは src/index.js の import をたどって読む（--ref でも、その版の構成のまま）。人格カードは今のものにそろえる
+const context=loadMagiWorker({bundledContext:cards,console:{log(){}},
  fetch:async(url,options)=>{
   url=String(url);
   if(url==='https://tk.st/data/magi-context.json')return Response.json(cards);
@@ -47,14 +48,13 @@ const context=vm.createContext({aiModels:JSON.parse(read('config/ai-models.json'
   }
   if(native){
    if(body.stream)return new Response(`data: ${JSON.stringify({type:'content_block_delta',delta:{type:'text_delta',text:'答え'}})}\n\ndata: ${JSON.stringify({type:'message_delta',delta:{stop_reason:'end_turn'}})}\n\ndata: {"type":"message_stop"}\n\n`);
-   return Response.json({content:[{type:'text',text:body.output_config?.format?'{"motion":"","votable":false}':'題'}],stop_reason:'end_turn',usage:{}});
+   return Response.json({content:[{type:'text',text:isJudge(body)?JUDGE_ANSWER:body.output_config?.format?'{"motion":"","votable":false}':'題'}],stop_reason:'end_turn',usage:{}});
   }
   if(body.stream)return new Response(sse('答え'));
-  if(body.response_format?.json_schema?.name==='debate_judge')return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({assessment:'十分',action:'answer',questions:[]})}}]});
+  if(isJudge(body))return Response.json({choices:[{finish_reason:'stop',message:{content:JUDGE_ANSWER}}]});
   if(body.response_format)return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({selections:[]})}}]});
   return Response.json({choices:[{finish_reason:'stop',message:{content:'意見'}}]});
- }});
-vm.runInContext(files.map(p=>strip(read('workers/magi2/'+p))).join('\n').replace('export default {','globalThis.worker = {'),context);
+ }},{read});
 
 // 報告のあった入力（2026-10-13、トップページ）と、同じ「どちらを選ぶ」形・ふつうの相談・英語
 const reported='異世代の異性の友達が多い\n同世代の同性の友達が多い\nどちらかを選ぶならどっちを選ぶ？';
@@ -85,7 +85,7 @@ for(const [id,[q,n]] of inputs.entries())for(let run=1;run<=n;run++){
  calls=[];
  const res=await context.worker.fetch(new Request('https://workers.tk.st/magi2/chat',{method:'POST',
   headers:{Origin:'https://tk.st','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.'+(1+results.length%200)},
-  body:JSON.stringify({messages:[{role:'user',content:q}],theme:'light',suggest:true,site_pages:true,page:'/',adaptive_debate:true})}),env,{waitUntil(){}});
+  body:JSON.stringify({messages:[{role:'user',content:q}],theme:'light',classification_state:true,suggest:true,site_pages:true,page:'/'})}),env,{waitUntil(){}});
  const stream=await res.text();
  if(calls.some(c=>[401,402,403,429].includes(c.status)))throw new Error('Evaluation stopped at upstream authentication, billing, or rate limit');
  const rounds={};
