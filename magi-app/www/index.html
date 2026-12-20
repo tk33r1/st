@@ -1025,6 +1025,19 @@
     #agent-settings-panel .personal-actions button, #agent-settings-panel .agent-setting-action { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 13px; cursor: pointer; }
     #agent-settings-panel .personal-actions button[type="submit"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
     #agent-settings-panel [data-personal="delete"] { justify-self: start; min-height: 36px; padding: 4px 0; border: 0; color: var(--danger-color); font-size: 12px; }
+    /* 会話をまたぐ記憶（AGENT_MEMORY）の一覧。1件ずつ「直す」「削除」を右に並べ、直すときは入力欄に替える */
+    #agent-settings-panel .agent-memory-form { display: block; font-size: 14px; }
+    #agent-settings-panel .agent-memory-form textarea { min-width: 0; padding: 10px 12px; border-color: var(--border-color); border-radius: 10px; font-size: 16px; line-height: 1.5; }
+    #agent-settings-panel .agent-memory-list { display: grid; margin: 0; padding: 0; list-style: none; }
+    #agent-settings-panel .agent-memory-list:empty { display: none; }
+    #agent-settings-panel .agent-memory-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+    #agent-settings-panel .agent-memory-list li > span { overflow-wrap: anywhere; line-height: 1.5; }
+    #agent-settings-panel .agent-memory-list li > textarea { grid-column: 1 / -1; }
+    #agent-settings-panel .agent-memory-tools, #agent-settings-panel .agent-memory-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    #agent-settings-panel [data-memory] { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 12px; cursor: pointer; }
+    #agent-settings-panel [data-memory="save"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
+    #agent-settings-panel [data-memory]:disabled { opacity: .5; cursor: default; }
+    #agent-settings-panel [data-memory="delete"], #agent-settings-panel [data-memory="clear"] { color: var(--danger-color); }
     #agent-settings-panel .native-settings-actions { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; }
     #agent-settings-panel .native-settings-actions button { position: relative; display: grid; gap: 4px; min-height: 44px; padding: var(--card-inset) 22px var(--card-inset) 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; line-height: 1.5; font-weight: 550; text-align: left; cursor: pointer; }
     #agent-settings-panel .native-settings-actions button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -1190,6 +1203,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261220_8"></script>
+  <script src="app.js?v=20261220_9"></script>
 </body>
 </html>

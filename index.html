@@ -3912,6 +3912,19 @@
     #agent-settings-panel .personal-actions button { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 13px; cursor: pointer; }
     #agent-settings-panel .personal-actions button[type="submit"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
     #agent-settings-panel [data-personal="delete"] { justify-self: start; min-height: 36px; padding: 4px 0; border: 0; color: #e5484d; font-size: 12px; }
+    /* 会話をまたぐ記憶（AGENT_MEMORY）の一覧。1件ずつ「直す」「削除」を右に並べ、直すときは入力欄に替える */
+    #agent-settings-panel .agent-memory-form { display: block; font-size: 14px; }
+    #agent-settings-panel .agent-memory-form textarea { min-width: 0; padding: 10px 12px; border-color: var(--border-color); border-radius: 10px; font-size: 16px; line-height: 1.5; }
+    #agent-settings-panel .agent-memory-list { display: grid; margin: 0; padding: 0; list-style: none; }
+    #agent-settings-panel .agent-memory-list:empty { display: none; }
+    #agent-settings-panel .agent-memory-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+    #agent-settings-panel .agent-memory-list li > span { overflow-wrap: anywhere; line-height: 1.5; }
+    #agent-settings-panel .agent-memory-list li > textarea { grid-column: 1 / -1; }
+    #agent-settings-panel .agent-memory-tools, #agent-settings-panel .agent-memory-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    #agent-settings-panel [data-memory] { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 12px; cursor: pointer; }
+    #agent-settings-panel [data-memory="save"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
+    #agent-settings-panel [data-memory]:disabled { opacity: .5; cursor: default; }
+    #agent-settings-panel [data-memory="delete"], #agent-settings-panel [data-memory="clear"] { color: #e5484d; }
     #agent-settings-panel .native-settings-actions { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; }
     #agent-settings-panel .native-settings-actions button { position: relative; display: grid; gap: 4px; min-height: 44px; padding: var(--card-inset) 22px var(--card-inset) 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; line-height: 1.5; font-weight: 550; text-align: left; cursor: pointer; }
     #agent-settings-panel .native-settings-actions button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -5898,7 +5911,7 @@ function cleanAgentAlternativesItem(item) {
       // Rebuild the content search index against the active language.
       buildSearchIndex();
       if (searchInput.value) renderSearch(searchInput.value);
-      if (lastAgentTurn()?._clarify) agentClarifyPlaceholder(true);
+      agentClarifyPlaceholder(!!lastAgentTurn()?._clarify);
     }
     function setLanguage(lang) {
       const next = lang === 'ja' ? 'ja' : 'en';
@@ -8826,7 +8839,7 @@ function cleanAgentAlternativesItem(item) {
     }
     // 🔊 を出すかは Worker の /magi2/models の features.speech で決める（Worker の設定だけで全画面から出し入れできる）
     function refreshSpeechFeature() {
-      loadAgentModels().then(j => { const on = !!(j && j.features && j.features.speech); if (on !== agentSpeechOn) { agentSpeechOn = on; syncSpeakButtons(); } });
+      loadAgentModels().then(j => { agentCalendarOn = !!(j && j.features && j.features.calendar); const on = !!(j && j.features && j.features.speech); if (on !== agentSpeechOn) { agentSpeechOn = on; syncSpeakButtons(); } });
     }
     // 共有は回答の本文と出典だけ。会話は公開しないので URL は付けない。共有シートは指で操作する端末だけで使い、
     // PC（マウス・トラックパッド）には［共有］を出さない（Windows の共有画面は送り先のアプリによって本文が入らない・下に入る。
@@ -9173,7 +9186,7 @@ async function agentClearWebHistory() {
 // 所有者・端末を表す ID は書かない。画像は含めず、除いた数を omitted に書く。
 var AGENT_EXPORT_SCHEMA = 'magi-history', AGENT_IMPORT_MAX_BYTES = 20 * 1048576, AGENT_IMPORT_MAX_ROWS = 1000, AGENT_IMAGE_OMITTED = '[Image omitted]';
 // 書き出し・読み込みする設定。通知（端末の許可）・受信方式・画面の状態は端末ごとのものなので含めない。
-var AGENT_EXPORT_SETTINGS = ['magi_personalization_v1', 'magi_reply_mode', 'magi_debate_open', 'magi_conversation_storage', 'magi_mode_enabled', 'magi_location_enabled', 'magi_emoji_recent'];
+var AGENT_EXPORT_SETTINGS = ['magi_personalization_v1', 'magi_memory_v1', 'magi_reply_mode', 'magi_debate_open', 'magi_conversation_storage', 'magi_mode_enabled', 'magi_location_enabled', 'magi_emoji_recent'];
 // Android はファイル名に会話 ID を使うので、読み込む ID はその形に絞る。
 var AGENT_IMPORT_ID = /^[a-zA-Z0-9_-]{1,160}$/;
 function agentAppVersion() { return typeof APP_VERSION === 'string' ? APP_VERSION : typeof AGENT_SCREEN_VERSION === 'string' ? AGENT_SCREEN_VERSION : ''; }
@@ -9245,11 +9258,12 @@ function agentParseImport(text) {
       if (AGENT_EXPORT_SETTINGS.indexOf(key) < 0) return; // 新しい版で増えた、この画面の知らない設定は読まない
       var value = doc.settings[key];
       if (typeof value !== 'string' || value.length > 20000) throw agentImportError('invalid');
-      if (key === 'magi_personalization_v1' || key === 'magi_emoji_recent') {
+      if (key === 'magi_personalization_v1' || key === 'magi_memory_v1' || key === 'magi_emoji_recent') {
         var parsed; try { parsed = JSON.parse(value); } catch (_) { throw agentImportError('invalid'); }
         if (!parsed || typeof parsed !== 'object') throw agentImportError('invalid');
         // 形の違う値で上書きすると、読むときに既定値（オフ・空）へ落ちて、今のパーソナライズを黙って失う。読む側と同じ検査を通し、整えた値を書く
         if (key === 'magi_personalization_v1') { try { value = JSON.stringify(cleanAgentPersonalization(parsed)); } catch (_) { throw agentImportError('invalid'); } }
+        else if (key === 'magi_memory_v1') { try { value = JSON.stringify(cleanAgentMemory(parsed)); } catch (_) { throw agentImportError('invalid'); } }
         else if (!Array.isArray(parsed) || !parsed.every(function (em) { return typeof em === 'string' && em.length <= 64; })) throw agentImportError('invalid');
       }
       // スイッチは '1'/'0'、返答のモードは 'debate'/'fast' だけ（agentFlag・agentReplyMode が読む形）
@@ -9302,6 +9316,7 @@ function agentRefreshImportedSettings(panel, keys) {
   });
   if ((keys.indexOf('magi_reply_mode') >= 0 || keys.indexOf('magi_mode_enabled') >= 0) && typeof renderAgentReplyMode === 'function') { agentReplyModeValue = undefined; renderAgentReplyMode(); }
   if (keys.indexOf('magi_personalization_v1') >= 0) panel.dispatchEvent(new CustomEvent('agent-personalization-imported'));
+  if (keys.indexOf('magi_memory_v1') >= 0) panel.dispatchEvent(new CustomEvent('agent-memory-imported'));
 }
 // 「会話を読み込む」。検査・確認・保存の順で進め、確認の前には何も変えない。
 function bindAgentHistoryImport(panel, status, refresh) {
@@ -9469,6 +9484,177 @@ async function initAgentManagement(panel) {
 }
 // AGENT_MANAGEMENT_END
 
+// AGENT_MEMORY_BEGIN（トップページと同じ中身。test-magi2.mjs が一致を確かめる）
+// 会話をまたぐ記憶。覚えたことはこの端末（localStorage の magi_memory_v1）にだけ保存し、オンの間は通常チャットの送信に付ける。
+// Worker（MEMORY・MEMORIZER）は保存しない。一時チャットでは送らず、覚えない。上限と使えない文字は Worker の MEMORY と同じ。
+// 設定の「記憶」で、覚えていることを見る・直す・消す・自分で足すことができる
+var AGENT_MEMORY_KEY = 'magi_memory_v1', AGENT_MEMORY_MAX = 30, AGENT_MEMORY_ITEM_MAX = 200, AGENT_MEMORY_TOTAL_MAX = 4000;
+var AGENT_MEMORY_CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+// 改行や連続する空白は1つの空白にまとめる（1件は1行のメモ）
+function agentMemoryText(value) { return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''; }
+function agentMemoryLength(items) { return items.reduce(function (sum, item) { return sum + Array.from(item.text).length; }, 0); }
+// 同じことを二度覚えない。大文字小文字・空白・句読点の違いは同じとみなす（Worker の memoryKey と同じ）
+function agentMemoryKey(text) { return text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, ''); }
+function agentMemoryValid(text) { return !!text && !AGENT_MEMORY_CONTROL_RE.test(text) && Array.from(text).length <= AGENT_MEMORY_ITEM_MAX && !!agentMemoryKey(text); }
+function cleanAgentMemory(value) {
+  if (!value || value.version !== 1 || typeof value.enabled !== 'boolean' || !Array.isArray(value.items) || value.items.length > AGENT_MEMORY_MAX) throw new Error('invalid_memory');
+  var items = value.items.map(function (item) {
+    var text = agentMemoryText(item && item.text), at = item && Number(item.at);
+    if (!agentMemoryValid(text)) throw new Error('invalid_memory');
+    return { text: text, at: Number.isFinite(at) && at > 0 ? Math.floor(at) : 0 };
+  });
+  if (agentMemoryLength(items) > AGENT_MEMORY_TOTAL_MAX) throw new Error('invalid_memory');
+  return { version: 1, enabled: value.enabled, items: items };
+}
+// 読めない（保存先の障害）ときは null。壊れた値・未設定は、オフで何も覚えていない状態として扱う
+function readAgentMemory() {
+  var raw;
+  try { raw = localStorage.getItem(AGENT_MEMORY_KEY); } catch (_) { return null; }
+  if (raw == null) return { version: 1, enabled: false, items: [] };
+  try { return cleanAgentMemory(JSON.parse(raw)); } catch (_) { return { version: 1, enabled: false, items: [] }; }
+}
+// 書き込みに成功するまで記憶を変えたことにしない（容量不足は例外のまま呼び出し元へ返す）
+function saveAgentMemory(value) {
+  var next = cleanAgentMemory(value);
+  localStorage.setItem(AGENT_MEMORY_KEY, JSON.stringify(next));
+  return next;
+}
+// 覚える候補を足す。同じことは足さない。上限を超えたら古いものから消す
+function agentMemoryAdd(current, texts, now) {
+  var items = current.items.slice(), seen = new Set(items.map(function (item) { return agentMemoryKey(item.text); })), added = 0;
+  texts.forEach(function (value) {
+    var text = agentMemoryText(value);
+    if (!agentMemoryValid(text) || seen.has(agentMemoryKey(text))) return;
+    seen.add(agentMemoryKey(text)); items.push({ text: text, at: now }); added++;
+  });
+  while (items.length > AGENT_MEMORY_MAX || agentMemoryLength(items) > AGENT_MEMORY_TOTAL_MAX) items.shift();
+  return { next: { version: 1, enabled: current.enabled, items: items }, added: added };
+}
+function agentMemoryOn() { var current = readAgentMemory(); return !!(current && current.enabled); }
+// 送信に付ける記憶（通常チャットで記憶がオンのときだけ）。記憶を受け付けない Worker（features.memory が無い）には送らない
+function agentMemoryForRequest(features) {
+  if (!features || !features.memory) return null;
+  var current = readAgentMemory();
+  if (!current || !current.enabled) return null;
+  return { items: current.items.map(function (item) { return item.text; }), learn: true };
+}
+// Worker の memory イベント（{ add: [文字列] }）を、記憶がオンのままなら保存する。保存した件数を返す
+function agentLearnMemory(data) {
+  if (!data || !Array.isArray(data.add) || !data.add.length || data.add.length > 3) return 0;
+  var current = readAgentMemory();
+  if (!current || !current.enabled) return 0;
+  var result = agentMemoryAdd(current, data.add.filter(function (text) { return typeof text === 'string'; }), Date.now());
+  if (!result.added) return 0;
+  try { saveAgentMemory(result.next); } catch (_) { return 0; }
+  return result.added;
+}
+function agentMemoryFormHTML() {
+  return '<div class="agent-memory-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="memory-enabled-label">' + tr('Memory', '記憶') + '</span><p id="memory-note">' + tr('Remember things from your chats for later ones.', '会話から覚えたことを次の会話に生かす') + '</p></div><button id="memory-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="memory-enabled-label" aria-describedby="memory-note"><span></span></button></div>'
+    + agentSettingDetails(tr('Saved only on this device, never on the site. While on, MAGI picks a few lines from your normal-chat messages after each reply and sends your notes with each normal message. Temporary chats neither use nor add notes. Up to 30 notes; the oldest go first.', 'この端末にだけ保存し、サイトには保存しません。オンの間は、通常チャットの回答のあとにあなたの発言から覚えることを数行だけ選び、覚えたことを送信のたびに一緒に送ります。一時チャットでは使わず、覚えません。最大30件で、超えると古いものから消えます。'))
+    + '<details id="memory-editor" class="agent-settings-editor"><summary>' + tr('What MAGI remembers', '覚えていること') + '<span id="memory-count"></span></summary><div class="agent-settings-fields">'
+    + '<p id="memory-empty" class="agent-settings-meta"></p><ul id="memory-list" class="agent-memory-list"></ul>'
+    + '<label for="memory-new">' + tr('Add a note', '自分で追加') + '<small id="memory-new-count"></small></label><textarea id="memory-new" rows="2" autocomplete="off" placeholder="' + tr('e.g. I have two cats', '例：猫を2匹飼っている') + '"></textarea>'
+    + '<div class="agent-memory-actions"><button type="button" data-memory="add">' + tr('Add', '追加') + '</button><button type="button" data-memory="clear">' + tr('Delete all', 'すべて削除') + '</button></div></div></details>'
+    + '<p id="memory-status" role="status"></p></div>';
+}
+// 設定の「記憶」。変えるたびに保存先を読み直してから書く（別のタブや受信中の会話が足した分を消さない）
+function bindAgentMemorySettings(panel) {
+  var box = panel.querySelector('.agent-memory-form');
+  if (!box) return;
+  var toggle = box.querySelector('#memory-enabled'), list = box.querySelector('#memory-list'), empty = box.querySelector('#memory-empty');
+  var input = box.querySelector('#memory-new'), status = box.querySelector('#memory-status'), current = readAgentMemory();
+  if (!current) {
+    status.textContent = tr('Could not read memory. Check storage and try again.', '記憶を読み込めませんでした。保存先を確認して再試行してください。');
+    box.querySelectorAll('button, textarea').forEach(function (control) { control.disabled = true; });
+    return;
+  }
+  function fail() { status.textContent = tr('Could not save. Your notes were kept as they were.', '保存できませんでした。覚えていることはそのままです。'); }
+  function update(change) {
+    var latest = readAgentMemory();
+    if (!latest) { fail(); return false; }
+    var next = change(latest);
+    if (!next) return false;
+    try { current = saveAgentMemory(next); } catch (_) { fail(); return false; }
+    status.textContent = ''; render(); return true;
+  }
+  function button(name, text, aria) {
+    var b = document.createElement('button'); b.type = 'button'; b.dataset.memory = name; b.textContent = text;
+    if (aria) b.setAttribute('aria-label', aria);
+    return b;
+  }
+  function same(a, b) { return a.text === b.text && a.at === b.at; }
+  function edit(li, item) {
+    var area = document.createElement('textarea'), tools = document.createElement('div');
+    area.rows = 2; area.value = item.text; area.setAttribute('aria-label', tr('Edit note', '覚えていることを直す'));
+    tools.className = 'agent-memory-tools';
+    var save = button('save', tr('Save', '保存')), cancel = button('cancel', tr('Cancel', 'キャンセル'));
+    save.addEventListener('click', function () {
+      var text = agentMemoryText(area.value);
+      if (!agentMemoryValid(text)) { status.textContent = tr('Notes need 1–200 characters.', '1〜200文字で入力してください。'); return; }
+      if (update(function (latest) {
+        var found = false, items = latest.items.map(function (it) { if (!found && same(it, item)) { found = true; return { text: text, at: it.at }; } return it; });
+        if (!found) { status.textContent = tr('This note changed elsewhere. Check the list again.', '別の画面で変わっていました。一覧を確かめてください。'); render(); return null; }
+        if (agentMemoryLength(items) > AGENT_MEMORY_TOTAL_MAX) { status.textContent = tr('Notes can total 4,000 characters. Shorten or delete some first.', '覚えていることは合計4,000文字までです。ほかを短くするか消してください。'); return null; }
+        return { version: 1, enabled: latest.enabled, items: items };
+      })) announceAgent(tr('Note saved.', '保存しました。'));
+    });
+    cancel.addEventListener('click', render);
+    tools.appendChild(save); tools.appendChild(cancel);
+    li.replaceChildren(area, tools); area.focus();
+  }
+  function row(item) {
+    var li = document.createElement('li'), text = document.createElement('span'), tools = document.createElement('div');
+    text.textContent = item.text; tools.className = 'agent-memory-tools';
+    var fix = button('edit', tr('Edit', '直す'), tr('Edit: ', '直す：') + item.text), del = button('delete', tr('Delete', '削除'), tr('Delete: ', '削除：') + item.text);
+    fix.addEventListener('click', function () { edit(li, item); });
+    del.addEventListener('click', function () {
+      if (update(function (latest) { return { version: 1, enabled: latest.enabled, items: latest.items.filter(function (it) { return !same(it, item); }) }; }))
+        announceAgent(tr('Note deleted.', '削除しました。'));
+    });
+    tools.appendChild(fix); tools.appendChild(del); li.appendChild(text); li.appendChild(tools);
+    return li;
+  }
+  function count() { box.querySelector('#memory-new-count').textContent = Array.from(agentMemoryText(input.value)).length + ' / ' + AGENT_MEMORY_ITEM_MAX; }
+  function render() {
+    toggle.setAttribute('aria-checked', String(current.enabled));
+    box.querySelector('#memory-enabled-label').textContent = current.enabled ? tr('Memory: on', '記憶: オン') : tr('Memory: off', '記憶: オフ');
+    var n = current.items.length;
+    box.querySelector('#memory-count').textContent = tr(n + (n === 1 ? ' note' : ' notes'), n + '件');
+    empty.textContent = tr('Nothing yet.', 'まだ何も覚えていません。'); empty.hidden = n > 0;
+    list.replaceChildren();
+    // 新しく覚えたものを上に出す
+    current.items.slice().reverse().forEach(function (item) { list.appendChild(row(item)); });
+    box.querySelector('[data-memory="clear"]').disabled = !n;
+    count();
+  }
+  toggle.addEventListener('click', function () {
+    update(function (latest) { return { version: 1, enabled: !latest.enabled, items: latest.items }; });
+  });
+  box.querySelector('[data-memory="add"]').addEventListener('click', function () {
+    var text = agentMemoryText(input.value);
+    if (!agentMemoryValid(text)) { status.textContent = tr('Notes need 1–200 characters.', '1〜200文字で入力してください。'); return; }
+    var duplicate = false;
+    if (update(function (latest) { var result = agentMemoryAdd(latest, [text], Date.now()); duplicate = !result.added; return duplicate ? null : result.next; })) {
+      input.value = ''; count(); announceAgent(tr('Note added.', '追加しました。'));
+    } else if (duplicate) status.textContent = tr('MAGI already remembers this.', 'すでに覚えています。');
+  });
+  box.querySelector('[data-memory="clear"]').addEventListener('click', function () {
+    if (!confirm(tr('Delete everything MAGI remembers on this device?', 'この端末で覚えていることをすべて削除しますか？'))) return;
+    if (update(function (latest) { return { version: 1, enabled: latest.enabled, items: [] }; })) announceAgent(tr('All notes deleted.', 'すべて削除しました。'));
+  });
+  input.addEventListener('input', count);
+  // 会話の読み込みで記憶を置き換えたら、一覧を読み直す
+  panel.addEventListener('agent-memory-imported', function () { var next = readAgentMemory(); if (next) { current = next; status.textContent = ''; render(); } });
+  render();
+  // 記憶を受け付けない Worker（止めている・古い）なら、オンにできても使われないので切り替えを止めて知らせる
+  if (typeof loadAgentModels === 'function') loadAgentModels().then(function (j) {
+    if (!box.isConnected || !j || !j.features || j.features.memory) return;
+    toggle.disabled = true;
+    status.textContent = tr('Memory is unavailable right now. Saved notes stay on this device.', '記憶は現在使えません。覚えていることはこの端末に残しています。');
+  });
+}
+// AGENT_MEMORY_END
+
 // AGENT_EPHEMERAL_BEGIN
 // トップとアプリで同じ契約を使う。会話の保存と設定の保存を分離する。
 var agentPrivacyState = { mode: 'normal', temporaryPersonalization: false, preparing: false, preflight: null, background: false, switching: false, attachmentJobs: 0, suspended: null, normalWrite: false, features: null };
@@ -9512,6 +9698,7 @@ function showAgentSettings() {
     '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
     + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
     + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML())
+    + agentSettingsSection(tr('Memory', '記憶'), agentMemoryFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
@@ -9532,6 +9719,7 @@ function showAgentSettings() {
     agentLog.querySelectorAll('.debate-toggle').forEach(function (btn) { setDebateOpen(btn, agentFlag('magi_debate_open', true)); });
   });
   initAgentManagement(panel).catch(function () { announceAgent(tr('Could not open app settings.', 'アプリの設定を開けませんでした。')); });
+  bindAgentMemorySettings(panel);
   var form = panel.querySelector('form'), enabled = panel.querySelector('#personal-enabled'), name = panel.querySelector('#personal-name'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
   var current = refreshAgentPersonalization();
   if (!current) {
@@ -9662,7 +9850,9 @@ function showAgentTemporarySettings() {
 async function agentPrivacyRequest() {
   var temporary = agentTemporary(), useSettings = !temporary || agentPrivacyState.temporaryPersonalization;
   var settings = useSettings ? readAgentPersonalization() : null;
-  if (!temporary && !settings.enabled) return null;
+  // 会話をまたぐ記憶（AGENT_MEMORY）は通常チャットだけ。パーソナライズがオフでも、記憶がオンなら契約を付けて送る
+  var memoryOn = !temporary && typeof agentMemoryOn === 'function' && agentMemoryOn();
+  if (!temporary && !settings.enabled && !memoryOn) return null;
   var ctrl = new AbortController(); agentPrivacyState.preflight = ctrl;
   var timer = setTimeout(function () { ctrl.abort(); }, 10000);
   try {
@@ -9670,12 +9860,14 @@ async function agentPrivacyRequest() {
     if (!response.ok) throw new Error('privacy_unavailable');
     var features = (await response.json()).features;
     if (ctrl.signal.aborted) throw new Error('privacy_cancelled');
-    if (!features || features.privacy_contract !== 1 || !(temporary ? features.temporary_chat : features.personalization)) throw new Error('privacy_unavailable');
+    if (!features || features.privacy_contract !== 1 || !(temporary ? features.temporary_chat : !settings.enabled || features.personalization)) throw new Error('privacy_unavailable');
     if (temporary && agentPrivacyState.temporaryPersonalization && (!features.temporary_personalization || !features.personalization)) throw new Error('privacy_unavailable');
     agentPrivacyState.features = features;
     var body = { privacy_contract: 1, conversation_mode: temporary ? 'temporary' : 'normal' };
     if (temporary && agentPrivacyState.temporaryPersonalization) body.temporary_personalization = true;
-    if (!temporary || agentPrivacyState.temporaryPersonalization) body.personalization = { enabled: true, preferred_name: settings.preferred_name, custom_instructions: settings.custom_instructions };
+    if (temporary ? agentPrivacyState.temporaryPersonalization : settings.enabled) body.personalization = { enabled: true, preferred_name: settings.preferred_name, custom_instructions: settings.custom_instructions };
+    var memory = memoryOn ? agentMemoryForRequest(features) : null;
+    if (memory) body.memory = memory;
     return body;
   } finally {
     clearTimeout(timer);
@@ -10464,7 +10656,8 @@ function cleanAgentClarify(v) {
   return {questions:questions, intent:v.intent, fresh:v.fresh};
 }
 function receiveClassification(state, ev, d) {
-  if (ev === 'title' || ev === 'error') return;
+  // 題と記憶の候補（memory）は本流と並列に作るので、届く順序を検査しない
+  if (ev === 'title' || ev === 'memory' || ev === 'error') return;
   if (ev === 'classification') {
     var language = cleanReplyLanguage(d && d.reply_language);
     if (state.started || state.classified || !d || d.version !== 1 || ['consult','site','music','research'].indexOf(d.intent) < 0
@@ -10508,7 +10701,8 @@ function agentClarifyText(v) {
   return v.questions.map(function (q, i) { return (i + 1) + '. ' + q.question; }).join('\n');
 }
 function agentClarifyPlaceholder(on) {
-  agentInput.placeholder = document.documentElement.lang === 'ja' ? (on ? '補足があれば入力' : 'MAGIに質問') : (on ? 'Add details if needed' : 'Ask MAGI');
+  var ja = document.documentElement.lang === 'ja';
+  agentInput.placeholder = on ? (ja ? '補足があれば入力' : 'Add details if needed') : typeof agentAskPlaceholder === 'function' ? agentAskPlaceholder(ja) : ja ? 'MAGIに質問' : 'Ask MAGI';
 }
 function lastAgentTurn() {
   return Array.from(agentLog.querySelectorAll('.agent-turn')).at(-1) || null;
@@ -11163,6 +11357,12 @@ var ICON_MENU_SHARE = '<svg aria-hidden="true" width="20" height="20" viewBox="0
 var ICON_MENU_SPEAK = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 var ICON_MENU_RETRY = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
 var ICON_MENU_SOURCES = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+var ICON_MENU_CALENDAR = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13.5v4M10 15.5h4"/></svg>';
+// カレンダーに追加（AGENT_CALENDAR）。日付らしい言葉のある統合人格の回答だけに出す
+function agentCalendarMenuItem(el, label) {
+  return typeof agentCalendarAvailable === 'function' && agentCalendarAvailable(el)
+    ? { act: 'calendar', icon: ICON_MENU_CALENDAR, label: label('Add to calendar', 'カレンダーに追加'), run: function () { agentAddToCalendar(el); } } : null;
+}
 function agentPromptAt(user, next) {
   var at = agentValidAt(user && user.at);
   if (at !== null) return at;
@@ -11217,6 +11417,8 @@ function agentMenuItems(el, compact, replyMore) {
       items.push({ act: 'edit', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12 4 4-12 12H4zM14 6l4 4"/></svg>', label: label('Edit in new chat', '別の会話で編集'), run: function () { agentEditPrompt(el); } });
     }
     if (!text) return items;
+    var calendarItem = !user && compact ? agentCalendarMenuItem(el, label) : null;
+    if (calendarItem) items.push(calendarItem);
     if (compact) items.push({ act: 'quote', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6h5v6H5zM10 12q0 5-5 6M14 6h5v6h-5zM19 12q0 5-5 6"/></svg>', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text); } });
     if (replyMore) return items;
     items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () {
@@ -11250,6 +11452,8 @@ function agentMenuItems(el, compact, replyMore) {
     showPromptTextSheet(el.classList.contains('agent-reply') ? agentRichPlain(ctx.response) : ctx.response);
   } });
   if (agentBarButton(bar, 'share')) items.push({ act: 'share', icon: ICON_MENU_SHARE, label: label('Share', '共有'), run: press('share') });
+  var calendar = el.classList.contains('agent-reply') ? agentCalendarMenuItem(el, label) : null;
+  if (calendar) items.push(calendar);
   var speak = agentBarButton(bar, 'speak');
   if (speak) items.push({ act: 'speak', icon: ICON_MENU_SPEAK, label: speak.dataset.state && speak.dataset.state !== 'idle' ? label('Stop reading', '読み上げを止める') : label('Read aloud', '読み上げ'), run: press('speak') });
   if (agentBarButton(bar, 'retry')) items.push({ act: 'retry', icon: ICON_MENU_RETRY, label: label('Try again', 'もう一度'), run: press('retry') });
@@ -11462,6 +11666,105 @@ function openPromptMenu(el, anchor, how, point, retryModes, custom) {
   window.addEventListener('resize', function () { closePromptMenu(); });
 })();
 // AGENT_MSG_MENU_END
+
+// AGENT_CALENDAR_BEGIN（トップページと同じ中身。test-magi2.mjs が一致を確かめる）
+// カレンダーに追加。回答のメニューで押したときだけ、Worker（POST /magi2/calendar、CALENDAR）が回答から予定を1件取り出す。
+// Android は端末のカレンダーアプリの登録画面（MagiCalendar）を開き、ほかは .ics ファイルを渡す。登録するかは利用者が決める。
+// メニューに出すのは、Worker が対応していて（features.calendar）、回答に日付らしい言葉があるときだけ
+var agentCalendarOn = false, agentCalendarBusy = false;
+var AGENT_CALENDAR_HINT_RE = /\d{1,4}\s*[\/年.-]\s*\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*日|\d{1,2}\s*日\s*[（(]|[月火水木金土日]曜|\d{1,2}\s*[:：]\s*\d{2}|\d{1,2}\s*時|明日|あした|明後日|あさって|今日|今夜|今晩|今週|来週|再来週|今月|来月|週末|\b(?:today|tonight|tomorrow|next\s+(?:week|month)|this\s+(?:week|weekend)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|april|june|july|august|september|october|november|december)\b|\d{1,2}\s*(?:am|pm)\b/i;
+function agentCalendarHint(text) { return typeof text === 'string' && AGENT_CALENDAR_HINT_RE.test(text.slice(0, 6000)); }
+function agentCalendarAvailable(el) {
+  if (!agentCalendarOn || !el || !el.classList || !el.classList.contains('agent-reply')) return false;
+  var item = agentItemFor(el);
+  return !!(item && !item.closed && !item.clarify && typeof item.content === 'string' && agentCalendarHint(item.content));
+}
+function agentCalendarPad(n) { return String(n).padStart(2, '0'); }
+// 端末の今の日時（時差を付けない壁時計の時刻）。Worker はこれを基準日として「明日」などを日付に直す
+function agentCalendarNow(date) {
+  return date.getFullYear() + '-' + agentCalendarPad(date.getMonth() + 1) + '-' + agentCalendarPad(date.getDate()) + 'T' + agentCalendarPad(date.getHours()) + ':' + agentCalendarPad(date.getMinutes());
+}
+// Worker が返した予定を確かめ、端末の時刻の Date に直す。終日は始まりの日の0時から、終わりの日の翌日0時まで
+function agentCalendarEvent(v) {
+  function day(text) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof text === 'string' ? text : ''); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; }
+  function time(text) { var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(typeof text === 'string' ? text : ''); return m ? [Number(m[1]), Number(m[2])] : null; }
+  if (!v || typeof v.title !== 'string' || !v.title.trim() || typeof v.all_day !== 'boolean') return null;
+  var d = day(v.date), e = v.end_date == null ? d : day(v.end_date);
+  if (!d || !e) return null;
+  var start, end;
+  if (v.all_day) { start = new Date(d[0], d[1] - 1, d[2]); end = new Date(e[0], e[1] - 1, e[2] + 1); }
+  else {
+    var s = time(v.start), f = time(v.end);
+    if (!s || !f) return null;
+    start = new Date(d[0], d[1] - 1, d[2], s[0], s[1]); end = new Date(e[0], e[1] - 1, e[2], f[0], f[1]);
+  }
+  if (!(end > start)) return null;
+  return { title: Array.from(v.title.trim()).slice(0, 80).join(''), notes: typeof v.notes === 'string' ? Array.from(v.notes.trim()).slice(0, 300).join('') : '', allDay: v.all_day, start: start, end: end };
+}
+// .ics（RFC 5545）。時刻のある予定は UTC で書き（どのカレンダーでも同じ時刻になる）、終日は日付だけで書く
+function agentIcsText(value) { return String(value).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function agentIcsFold(line) {
+  var out = [], current = '', bytes = 0, encoder = new TextEncoder();
+  Array.from(line).forEach(function (ch) {
+    var n = encoder.encode(ch).length;
+    if (bytes + n > 74) { out.push(current); current = ' '; bytes = 1; }
+    current += ch; bytes += n;
+  });
+  out.push(current);
+  return out.join('\r\n');
+}
+function agentIcsDate(date) { return date.getFullYear() + agentCalendarPad(date.getMonth() + 1) + agentCalendarPad(date.getDate()); }
+function agentIcsUtc(date) { return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+function agentIcs(event, now) {
+  var stamp = agentIcsUtc(now), lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//tk.st//MAGI//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + stamp + '-' + Math.random().toString(36).slice(2, 10) + '@tk.st', 'DTSTAMP:' + stamp,
+    event.allDay ? 'DTSTART;VALUE=DATE:' + agentIcsDate(event.start) : 'DTSTART:' + agentIcsUtc(event.start),
+    event.allDay ? 'DTEND;VALUE=DATE:' + agentIcsDate(event.end) : 'DTEND:' + agentIcsUtc(event.end),
+    'SUMMARY:' + agentIcsText(event.title)];
+  if (event.notes) lines.push('DESCRIPTION:' + agentIcsText(event.notes));
+  lines.push('END:VEVENT', 'END:VCALENDAR');
+  return lines.map(agentIcsFold).join('\r\n') + '\r\n';
+}
+// 登録画面を開く。Android はカレンダーアプリへ渡し（権限は使わない）、ほかは .ics を保存して開いてもらう
+async function agentOpenCalendar(event, ja) {
+  var cap = window.Capacitor, native = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.getPlatform() === 'android' && cap.Plugins && cap.Plugins.MagiCalendar;
+  if (native) {
+    await native.insert({ title: event.title, description: event.notes, begin: event.start.getTime(), end: event.end.getTime(), allDay: event.allDay });
+    return;
+  }
+  var url = URL.createObjectURL(new Blob([agentIcs(event, new Date())], { type: 'text/calendar;charset=utf-8' }));
+  var a = document.createElement('a'); a.href = url; a.download = 'magi-event.ics'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  agentToast(ja ? '予定のファイルを保存しました。開くとカレンダーに追加できます' : 'Saved an event file. Open it to add it to your calendar.');
+}
+async function agentAddToCalendar(el) {
+  var item = agentItemFor(el);
+  if (agentCalendarBusy || !item) return;
+  var ja = agentMenuJa(), label = function (en, jp) { return ja ? jp : en; };
+  var index = agentHistory.indexOf(item), prev = index > 0 ? agentHistory[index - 1] : null;
+  var question = prev && prev.role === 'user' ? Array.from(contentText(prev.content).trim()).slice(0, 1000).join('') : '';
+  var timeZone = ''; try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
+  var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 25000);
+  agentCalendarBusy = true; agentToast(label('Looking for the date…', '日時を確認しています…'));
+  try {
+    var res = await fetch(AGENT_API.replace(/\/chat$/, '/calendar'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+      body: JSON.stringify({ text: Array.from(agentRichPlain(item.content)).slice(0, 4000).join(''), question: question, now: agentCalendarNow(new Date()),
+        time_zone: /^[A-Za-z0-9_+\-/]{1,64}$/.test(timeZone) ? timeZone : '', language: ja ? 'ja' : 'en' }) });
+    var data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      var code = data && data.error && data.error.code || '';
+      agentToast(/limit_exceeded$/.test(code) ? label("Today's limit for adding to calendar has been reached.", '本日のカレンダー追加の上限に達しました') : label('Could not add to calendar.', 'カレンダーに追加できませんでした'));
+      return;
+    }
+    var event = agentCalendarEvent(data && data.event);
+    if (!event) { agentToast(label('No date was found in this reply.', 'この回答に日時が見つかりませんでした')); return; }
+    await agentOpenCalendar(event, ja);
+  } catch (error) {
+    agentToast(error && error.message === 'no_calendar_app' ? label('No calendar app was found.', 'カレンダーアプリが見つかりませんでした') : label('Could not add to calendar.', 'カレンダーに追加できませんでした'));
+  } finally { clearTimeout(timer); agentCalendarBusy = false; }
+}
+// AGENT_CALENDAR_END
 
 // AGENT_SPEECH_BEGIN
 // 統合人格の回答の操作列の共通部分（読み上げ設計書 4・5章）。トップページとアプリで同じ中身にする（テストで照合）。
@@ -12461,7 +12764,7 @@ async function parseSSE(body, handlers, onChunk) {
           if (line.startsWith('event:')) ev = line.slice(6).trim();
           else if (line.startsWith('data:')) data += line.slice(5).replace(/^ /, '') + '\n';
         });
-        if (!data || ['session','classification','title','error','motion','persona','ask','judge','verdict','integrated','integrated_end','closed','clarify','sources','pages','suggest','prompt_reaction','decision_point','speech','done'].indexOf(ev) < 0) return false;
+        if (!data || ['session','classification','title','memory','error','motion','persona','ask','judge','verdict','integrated','integrated_end','closed','clarify','sources','pages','suggest','prompt_reaction','decision_point','speech','done'].indexOf(ev) < 0) return false;
         const parsed = JSON.parse(data.replace(/\n$/, ''));
         if (ev === 'session') {
           if (handlers.privacy && (privacySeen || parsed.conversation_mode !== handlers.privacy.conversation_mode || parsed.personalization_applied !== handlers.privacy.personalization_applied)) throw new Error('privacy_contract_mismatch');
@@ -13898,6 +14201,17 @@ function renderAgentReplyMode() {
       pill.setAttribute('aria-label', prefix + ': ' + activeText);
     }
   }
+  agentSyncAskPlaceholder();
+}
+// 入力欄の「Ask MAGI」を、次の送信に答える相手に合わせる（討議・採決は MAGI、高速は統合人格の SHINYA TAKEDA）。
+// 確認質問への補足を待つ間の「補足があれば入力」は変えない
+function agentAskPlaceholder(ja) {
+  var who = agentReplyMode() === 'fast' ? 'SHINYA TAKEDA' : 'MAGI';
+  return ja ? who + 'に質問' : 'Ask ' + who;
+}
+function agentSyncAskPlaceholder() {
+  if (typeof agentInput === 'undefined' || !agentInput || ['補足があれば入力', 'Add details if needed'].indexOf(agentInput.placeholder) >= 0) return;
+  agentInput.placeholder = agentAskPlaceholder(document.documentElement.lang === 'ja');
 }
 function setAgentReplyMode(mode) {
   if (AGENT_REPLY_MODES.indexOf(mode) < 0) return;
@@ -14152,7 +14466,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
 
       // 回答を待つ間も入力欄は開けておく（打った文で考え直せる。agentRethink）
       agentBusy = true; setAgentStopMode(true);
-      let reply = '', errored = false, timedOut = false, suggestion = '', completed = false, sitePages = null, classified = false, promptReaction = null;
+      let reply = '', errored = false, timedOut = false, suggestion = '', completed = false, sitePages = null, classified = false, promptReaction = null, memoryLearned = null;
       let magiMeta = null, magiView = null, integratedEnd = false, magiRetained = false;
       var closedReply = false, factReply = false, replySources = null, clarifyReply = null, speechMeta = {};
       const sendId = ++agentSendSequence;
@@ -14274,6 +14588,8 @@ function sendAgentRetry(retry) { agentSend(retry); }
             },
             // 次の質問の予測。答えが最後まで届いたときだけ、下で入力欄に出す
             suggest: (d) => { suggestion = (d && typeof d.text === 'string') ? d.text : ''; },
+            // 覚える候補（AGENT_MEMORY）。回答が最後まで届いたときだけ、下で端末の記憶に足す
+            memory: (d) => { if (!dropped()) memoryLearned = d; },
             // 統合人格がプロンプトに付けた絵文字（話題に合わせて一覧の外からも選ぶ。絵文字1つだけ受け付ける）。届いた瞬間に吹き出しの角へ弾ませて出す
             prompt_reaction: (d) => {
               const em = d && agentEmojiValid(d.emoji) ? d.emoji : null;
@@ -14362,6 +14678,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
         updateAgentActionButtons();
         syncCurrentToSaved();
         setAgentSuggestion(completed && !clarifyReply && !closedReply && !magiMeta?.reason_missing ? suggestion : '');
+        if (completed && !errored && memoryLearned && !clarifyReply && !closedReply && agentLearnMemory(memoryLearned)) agentToast(tr('Memory updated.', '記憶を更新しました'));
         // 討議を展開したまま開閉ボタンや各人格の操作が増えても、末尾を見ていた人だけ追従する。
         if (tailGap < 24) agentLog.scrollTo({ top: agentLog.scrollHeight - agentLog.clientHeight - tailGap, behavior: 'instant' });
       } else {
@@ -15096,7 +15413,7 @@ function showHistoryPanel() {
 // AGENT_PRIVACY_BEGIN
 // 未対応・未知の機能の段落は表示しない。APIの文章はHTMLとして解釈しない。
 // data が undefined のときは取得中。null や形の違う応答は取得の失敗として案内を出す。
-var AGENT_PRIVACY_FEATURES = ['classification_state', 'magi_panel', 'site_pages', 'close_on_malice', 'fact_mode', 'clarify', 'speech', 'temporary_chat', 'personalization', 'attachments', 'conversation_storage', 'prompt_reaction', 'reply_mode', 'direct_persona'];
+var AGENT_PRIVACY_FEATURES = ['classification_state', 'magi_panel', 'site_pages', 'close_on_malice', 'fact_mode', 'clarify', 'speech', 'temporary_chat', 'personalization', 'attachments', 'conversation_storage', 'prompt_reaction', 'reply_mode', 'direct_persona', 'memory', 'calendar'];
 function renderAgentPrivacy(list, lang, data, nativeRows = []) {
   if (!list || !list.isConnected) return;
   var fallback = lang === 'ja'
