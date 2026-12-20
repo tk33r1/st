@@ -840,7 +840,7 @@
     .agent-about-faq summary::-webkit-details-marker { display: none; }
     .agent-about-faq summary::after { color: var(--secondary-color); font-size: 16px; }
     .agent-about-faq details > p { margin: 0 0 8px; }
-    .agent-about-faq details > p:last-child { margin-bottom: 14px; }
+    .agent-about-faq details > p:last-child { margin-bottom: 0; padding-bottom: 14px; } /* 余白を中に持ち、開閉の動きの終わりで跳ねない */
     .agent-about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .agent-about-actions:not(:has(> :not([hidden]))) { display: none; }
     .agent-about-actions > * { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
@@ -992,7 +992,7 @@
     #agent-settings-panel .agent-setting-details > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: var(--primary-color); font-size: 12px; }
     #agent-settings-panel .agent-setting-details:not([open]):last-child,
     #agent-settings-panel .agent-setting-details:not([open]):has(+ [role="status"]:empty) { margin-bottom: -6px; }
-    #agent-settings-panel .agent-setting-details > p { margin: 0 0 4px; }
+    #agent-settings-panel .agent-setting-details > p { margin: 0; padding-bottom: 4px; }
     /* 開閉の印（FAQ・詳細を見る）: 字形ではなく 1em 四方の枠の中心で回すので、上下にずれない。
        開くと 0.25 秒で上向きへ回り、中身は高さを伸ばして開く（対応ブラウザだけ。動きを減らす設定では一瞬で切り替える） */
     .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after {
@@ -1190,6 +1190,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261220_6"></script>
+  <script src="app.js?v=20261220_7"></script>
 </body>
 </html>

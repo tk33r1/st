@@ -67,7 +67,7 @@ async function scenario(name,path,{native=false,scheme='light',api='ok',stored={
       assert.equal(await page.locator('[data-color-mode="system"]').getAttribute('aria-checked'),'true');
       const chosen=scheme==='light'?'light':'dark';await page.locator(`[data-color-mode="${chosen}"]`).click();await page.locator('#agent-settings-panel .agent-page-back').click();
       assert.equal(await page.locator('html').getAttribute('data-theme'),chosen);
-      await page.emulateMedia({colorScheme:scheme==='light'?'dark':'light'});await page.waitForTimeout(50);assert.equal(await page.locator('html').getAttribute('data-theme'),chosen);
+      await page.emulateMedia({colorScheme:scheme});await page.emulateMedia({colorScheme:scheme==='light'?'dark':'light'});await page.waitForTimeout(50);assert.equal(await page.locator('html').getAttribute('data-theme'),chosen);
       if(!blocked)assert.equal(await page.evaluate(()=>localStorage.getItem('magi_color_mode')),chosen);
     }else{
       // トップページも既定はシステム（端末のテーマ）に従い、変わったら追従する

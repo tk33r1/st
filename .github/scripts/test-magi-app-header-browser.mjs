@@ -116,6 +116,7 @@ try {
     assert.equal(await page.locator('html').getAttribute('data-theme'), picked);
     assert.equal(await page.locator(`[data-color-mode="${picked}"]`).getAttribute('aria-checked'), 'true');
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_color_mode')), picked);
+    await page.emulateMedia({ colorScheme: picked });
     await page.emulateMedia({ colorScheme: before });
     await page.waitForTimeout(50);
     assert.equal(await page.locator('html').getAttribute('data-theme'), picked, 'a picked mode ignores the device theme');

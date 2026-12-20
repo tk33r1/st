@@ -3736,7 +3736,7 @@
     .agent-about-faq summary::-webkit-details-marker { display: none; }
     .agent-about-faq summary::after { color: var(--secondary-color); font-size: 16px; }
     .agent-about-faq details > p { margin: 0 0 8px; }
-    .agent-about-faq details > p:last-child { margin-bottom: 14px; }
+    .agent-about-faq details > p:last-child { margin-bottom: 0; padding-bottom: 14px; } /* 余白を中に持ち、開閉の動きの終わりで跳ねない */
     .agent-privacy-list { list-style: none; margin: 0; padding: 0; }
     .agent-about-page ul.agent-privacy-list { display: block; margin: 0; padding: 0 16px; }
     .agent-about-page .agent-privacy-list li { padding: 14px 0; color: var(--text-color); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
@@ -3879,7 +3879,7 @@
     #agent-settings-panel .agent-setting-details > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: var(--primary-color); font-size: 12px; }
     #agent-settings-panel .agent-setting-details:not([open]):last-child,
     #agent-settings-panel .agent-setting-details:not([open]):has(+ [role="status"]:empty) { margin-bottom: -6px; }
-    #agent-settings-panel .agent-setting-details > p { margin: 0 0 4px; }
+    #agent-settings-panel .agent-setting-details > p { margin: 0; padding-bottom: 4px; }
     /* 開閉の印（FAQ・詳細を見る）: 字形ではなく 1em 四方の枠の中心で回すので、上下にずれない。
        開くと 0.25 秒で上向きへ回り、中身は高さを伸ばして開く（対応ブラウザだけ。動きを減らす設定では一瞬で切り替える） */
     .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after {
@@ -4134,8 +4134,8 @@
         return dark && dark.matches ? 'dark' : light && light.matches ? 'light' : hour >= 6 && hour < 18 ? 'light' : 'dark';
       };
       T.resolvedTheme = function () { return mode === 'system' ? T.systemTheme() : mode; };
-      // save: MAGI's Settings (kept across loads). Without it (the gear, shortcuts, a URL easter egg)
-      // the mode holds for this page view only and restoreColorMode() goes back to the saved one.
+      // save: MAGI's Settings and the gear (kept across loads). Without it (a URL easter egg) the
+      // mode holds for this page view only and restoreColorMode() goes back to the saved one.
       // Saving can fail (blocked storage); the choice still holds for this page.
       T.setColorMode = function (next, save) {
         mode = valid(next);
@@ -5795,12 +5795,12 @@ function cleanAgentAlternativesItem(item) {
       // in buildSearchIndex), so no reindex/re-render is needed on theme toggle.
       renderExtensions();
     }
-    // The gear, the shortcut and the command palette flip to the other theme for this page view
-    // only (MAGI's Settings shows it as the current mode); a reload or `softReload` returns to the
-    // color mode saved in MAGI's Settings. The URL easter eggs that force dark work the same way.
+    // The gear, the shortcut and the command palette flip to the other theme and save it as the
+    // color mode, the same choice as picking Light or Dark in MAGI's Settings (the last choice wins).
+    // Only the URL easter eggs that force dark are for this page view; `softReload` drops them.
     function toggleTheme() {
       const isDark = !isDarkNow();
-      TK.setColorMode(isDark ? 'dark' : 'light');
+      TK.setColorMode(isDark ? 'dark' : 'light', true);
       applyTheme(isDark);
       addToHistory(tr(`[SYS] Theme changed to ${isDark ? 'dark' : 'light'}`, `[SYS] テーマを${isDark ? 'ダーク' : 'ライト'}に変更しました`));
       showToast(tr(`Color theme switched to ${isDark ? 'Dark' : 'Light'}`, `カラーテーマを${isDark ? 'ダーク' : 'ライト'}に切り替えました`));
@@ -8295,9 +8295,10 @@ function cleanAgentAlternativesItem(item) {
       syncBpmUI(60);
       setActiveTree(null);
 
-      // Back to the color mode saved in MAGI's Settings (drops the gear's or a URL easter egg's choice).
+      // Back to the saved color mode (drops a URL easter egg's forced dark).
       TK.restoreColorMode();
       applyTheme(TK.resolvedTheme() === 'dark');
+      window.dispatchEvent(new Event('agent-color-mode'));
 
       tabState = {}; tabOrder = []; activeTab = null;
       showSidebarView('explorer'); searchInput.value = ''; sidebarEl.classList.remove('collapsed', 'open');
@@ -9021,16 +9022,16 @@ function bindAgentRadioGroup(group, value, choose, selectOnMove) {
   mark(value);
   return mark;
 }
+// 端末・別のタブ・トップページの歯車でモードが変わったら、開いている設定画面の印を付け直す（見張りは1つだけ）
+var agentAppearanceRemark = null;
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('agent-color-mode', function () { if (agentAppearanceRemark) agentAppearanceRemark(); });
 function bindAgentAppearance(panel, chooseLanguage) {
   var markMode = bindAgentRadioGroup(panel.querySelector('.agent-color-modes'), agentColorMode(), function (mode) { setAgentColorMode(mode); markMode(agentColorMode()); }, true);
-  // 端末・別のタブ・トップページの歯車で変わったときも、印を今のモードに合わせる。画面を閉じたら見張りを外す
-  window.addEventListener('agent-color-mode', function remark() {
-    if (!panel.isConnected) { window.removeEventListener('agent-color-mode', remark); return; }
-    markMode(agentColorMode());
-  });
+  agentAppearanceRemark = function () { if (panel.isConnected) markMode(agentColorMode()); else agentAppearanceRemark = null; };
   var current = agentMenuJa() ? 'ja' : 'en', row = panel.querySelector('#btn-lang'), options = panel.querySelector('#agent-language-options');
   panel.querySelector('#btn-lang-value').textContent = AGENT_LANGUAGES.filter(function (l) { return l[0] === current; })[0][1];
-  function expand(open) { row.setAttribute('aria-expanded', String(open)); options.hidden = !open; }
+  // 閉じるときは、矢印で移った Tab の行き先を選択中の言語に戻す
+  function expand(open) { row.setAttribute('aria-expanded', String(open)); options.hidden = !open; if (!open) markLanguage(current); }
   row.addEventListener('click', function () {
     var open = row.getAttribute('aria-expanded') !== 'true';
     expand(open);

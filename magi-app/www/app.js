@@ -2431,16 +2431,16 @@ function bindAgentRadioGroup(group, value, choose, selectOnMove) {
   mark(value);
   return mark;
 }
+// 端末・別のタブ・トップページの歯車でモードが変わったら、開いている設定画面の印を付け直す（見張りは1つだけ）
+var agentAppearanceRemark = null;
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('agent-color-mode', function () { if (agentAppearanceRemark) agentAppearanceRemark(); });
 function bindAgentAppearance(panel, chooseLanguage) {
   var markMode = bindAgentRadioGroup(panel.querySelector('.agent-color-modes'), agentColorMode(), function (mode) { setAgentColorMode(mode); markMode(agentColorMode()); }, true);
-  // 端末・別のタブ・トップページの歯車で変わったときも、印を今のモードに合わせる。画面を閉じたら見張りを外す
-  window.addEventListener('agent-color-mode', function remark() {
-    if (!panel.isConnected) { window.removeEventListener('agent-color-mode', remark); return; }
-    markMode(agentColorMode());
-  });
+  agentAppearanceRemark = function () { if (panel.isConnected) markMode(agentColorMode()); else agentAppearanceRemark = null; };
   var current = agentMenuJa() ? 'ja' : 'en', row = panel.querySelector('#btn-lang'), options = panel.querySelector('#agent-language-options');
   panel.querySelector('#btn-lang-value').textContent = AGENT_LANGUAGES.filter(function (l) { return l[0] === current; })[0][1];
-  function expand(open) { row.setAttribute('aria-expanded', String(open)); options.hidden = !open; }
+  // 閉じるときは、矢印で移った Tab の行き先を選択中の言語に戻す
+  function expand(open) { row.setAttribute('aria-expanded', String(open)); options.hidden = !open; if (!open) markLanguage(current); }
   row.addEventListener('click', function () {
     var open = row.getAttribute('aria-expanded') !== 'true';
     expand(open);
