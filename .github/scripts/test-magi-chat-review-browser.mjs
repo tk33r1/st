@@ -114,16 +114,16 @@ try {
     await page.goto('https://tk.st/' + (surface === 'web' ? '' : 'magi-app/www/'));
     if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
     await ready();
+    // 呼び方にオン・オフは無い。入力して保存すれば開き直しても残り、空にして保存すれば使わない
     await page.evaluate(() => showAgentSettings());
-    assert.equal(await page.locator('#personal-enabled-label').innerText(), 'Personalization: off');
-    await page.locator('#personal-enabled').click();
-    assert.equal(await page.locator('#personal-enabled-label').innerText(), 'Personalization: on');
-    await page.locator('#agent-settings-panel .agent-page-back').click();
+    assert.equal(await page.locator('#personal-enabled').count(), 0);
+    assert.equal(await page.locator('#personal-name').inputValue(), '');
+    await page.locator('#personal-name').fill('合成さん'); await page.locator('.agent-personalization-form button[type="submit"]').click();
     await page.evaluate(() => showAgentSettings());
-    assert.equal(await page.locator('#personal-enabled-label').innerText(), 'Personalization: on');
-    assert.equal(await page.locator('#personal-enabled').getAttribute('aria-checked'), 'true');
-    await page.locator('#personal-enabled').click(); await page.locator('#agent-settings-panel .agent-page-back').click();
-    results.push(surface + '/personalization-state-label-survives-save-and-reopen');
+    assert.equal(await page.locator('#personal-name').inputValue(), '合成さん');
+    await page.locator('#personal-name').fill(''); await page.locator('.agent-personalization-form button[type="submit"]').click();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).enabled), false);
+    results.push(surface + '/personalization-name-survives-save-and-reopen');
     await send('LONG-QUESTION'); assert.equal(await page.locator('.agent-reply-body').last().innerText(), longReply);
     await send('CONTINUATION'); assert.equal(requests.at(-1).messages.find(m => m.role === 'assistant').content.length, 3999);
     await page.reload(); await ready(); assert.equal(await page.locator('.agent-reply-body').first().innerText(), longReply);

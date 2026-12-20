@@ -1,3 +1,4 @@
+import { CALENDAR, MEMORY, MEMORIZER } from '../personas.js';
 import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
 import { cleanMotion, parseVote, magiTally, cleanMagiHistory, magiHistoryNote } from '../magi-mode.js';
 import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule } from '../reactions.js';
@@ -16,7 +17,7 @@ import { getVersionHistory, versionHistoryMaxAge } from '../versions.js';
 import { displayVersions, versionStyle } from '../version-history.js';
 
 import { speechLanguage, speechParts, speechSign, speechVerify } from '../speech.js';
-import { chatPrivacy, privacyFeatures, personalizationNote } from '../privacy.js';
+import { chatPrivacy, privacyFeatures, personalizationNote, withMemory } from '../privacy.js';
 
 const ALLOWED_ORIGINS = ['https://tk.st', 'https://www.tk.st'];
 // Native app shells (Capacitor/Ionic) and local dev all serve from a localhost
@@ -1020,6 +1021,135 @@ ${[contentText(lastContent).trim(), ...mediaNotes('', attachments, true)].filter
 
 const withLangNote = (prompt, langNote) => langNote ? `${prompt}\n\n${langNote}` : prompt;
 
+// ---- 会話をまたぐ記憶（MEMORY・MEMORIZER） ----
+// 比べるときは大文字小文字・空白・句読点の違いを無視する（同じことを言い換えずに二度覚えない）
+const memoryKey = text => text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+// モデルの出力（JSON の文字列配列）を確かめ、覚える候補だけを返す。形が違えば null（何も送らない）
+function cleanMemoryNotes(raw, existing = []) {
+  const start = raw.indexOf('['), end = raw.lastIndexOf(']');
+  if (start < 0 || end < start) return null;
+  let list;
+  try { list = JSON.parse(raw.slice(start, end + 1)); } catch { return null; }
+  if (!Array.isArray(list)) return null;
+  const seen = new Set(existing.map(memoryKey)), out = [];
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const text = item.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+    const key = memoryKey(text);
+    if (!text || !key || Array.from(text).length > MEMORY.item_max_chars || seen.has(key)) continue;
+    seen.add(key); out.push(text);
+    if (out.length >= MEMORY.add_max) break;
+  }
+  return out;
+}
+// 記憶がオンの通常チャットで、最新の発言から覚えることを抜き出す（非クリティカル：失敗・時間切れでも null で会話は続ける）。
+// 発言・文脈・既存の記憶は見出しを付けて1つの user 発言にまとめる（チャットの形のまま渡すと、モデルが答えを書く）
+async function fetchMemoryNotes(env, { text, context, existing }, langNote, signal, log) {
+  const messages = [{ role: 'system', content: withLangNote(MEMORIZER.system_prompt, langNote) }, { role: 'user', content: [
+    MEMORIZER.existing_header, JSON.stringify(existing),
+    ...(context.trim() ? ['', MEMORIZER.context_header, tail(context.trim(), MEMORIZER.context_max_chars)] : []),
+    '', MEMORIZER.input_header, classifySlice(text.trim(), MEMORIZER.input_max_chars),
+  ].join('\n') }];
+  try {
+    const res = await callAuxModel({ env, stream: false, signal, cfg: DEFAULTS.models.memorizer, messages }, log, 'memory');
+    if (!res.ok) { res.body?.cancel().catch(() => {}); log('memory_call', `HTTP ${res.status}`); return null; }
+    const notes = cleanMemoryNotes(((await res.json()).choices?.[0]?.message?.content || '').trim(), existing);
+    log('memory_call', notes ? `count=${notes.length}` : 'invalid');
+    return notes;
+  } catch (e) {
+    log('memory_call', 'failed', e && e.name);
+    return null;
+  }
+}
+
+// ---- カレンダーに追加（CALENDAR） ----
+const CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/, CALENDAR_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+// 'YYYY-MM-DD' を暦の日付として読む（時差の影響を受けないよう UTC の 0 時で扱う）。存在しない日付は null
+function calendarDay(text) {
+  const m = typeof text === 'string' && CALENDAR_DATE_RE.exec(text);
+  if (!m) return null;
+  const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return day.getUTCFullYear() === +m[1] && day.getUTCMonth() === +m[2] - 1 && day.getUTCDate() === +m[3] ? day : null;
+}
+const calendarIso = day => day.toISOString().slice(0, 10);
+const calendarAddDays = (day, n) => new Date(day.getTime() + n * 86400000);
+const CALENDAR_WEEKDAYS = { ja: ['日', '月', '火', '水', '木', '金', '土'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const calendarLine = (text, max) => typeof text === 'string'
+  ? classifySlice(text.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(), max) : '';
+// モデルの出力を確かめて、画面へ返す予定にする。予定が無い・形が違う・基準日から遠すぎる日付は null（見つからなかった扱い）
+function cleanCalendarEvent(raw, today) {
+  const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  if (start < 0 || end < start) return null;
+  let v;
+  try { v = JSON.parse(raw.slice(start, end + 1)); } catch { return null; }
+  if (!v || typeof v !== 'object' || v.found !== true) return null;
+  const title = calendarLine(v.title, CALENDAR.title_max_chars), notes = calendarLine(v.notes, CALENDAR.notes_max_chars);
+  const day = calendarDay(v.date);
+  // 昨日から3年先まで（年の書き間違い・古い日付を登録画面に出さない）
+  if (!title || !day || day < calendarAddDays(today, -1) || day > calendarAddDays(today, 1096)) return null;
+  const startTime = v.start == null ? null : CALENDAR_TIME_RE.test(v.start) ? v.start : undefined;
+  let endTime = v.end == null ? null : CALENDAR_TIME_RE.test(v.end) ? v.end : undefined;
+  let endDay = v.end_date == null || v.end_date === v.date ? null : calendarDay(v.end_date);
+  if (startTime === undefined || endTime === undefined || v.end_date != null && v.end_date !== v.date && !endDay) return null;
+  if (endDay && (endDay <= day || endDay > calendarAddDays(day, 31))) endDay = null;
+  if (!startTime) return { title, date: calendarIso(day), start: null, end: null, end_date: endDay ? calendarIso(endDay) : null, all_day: true, notes };
+  const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  // 終わりが無ければ1時間。終わりが始まり以前で日付も同じなら、日をまたいだものとして翌日にする
+  if (!endTime) {
+    const total = minutes(startTime) + 60;
+    endTime = String(Math.floor(total / 60) % 24).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+    if (total >= 1440) endDay = calendarAddDays(day, 1);
+  } else if (!endDay && minutes(endTime) <= minutes(startTime)) endDay = calendarAddDays(day, 1);
+  return { title, date: calendarIso(day), start: startTime, end: endTime, end_date: endDay ? calendarIso(endDay) : null, all_day: false, notes };
+}
+// 利用者が回答のメニューで「カレンダーに追加」を押したときだけ呼ばれる。回答と質問は軽量モデルへ送るだけで保存しない
+async function handleCalendar(request, env, { requestId, cors, log }) {
+  const noStore = { ...cors, 'Cache-Control': 'no-store' };
+  log = privateLog(log);
+  const bad = () => httpError(400, { stage: 'bad_request', code: 'invalid_calendar_request', message: '予定の取り出しの要求が不正です', retryable: false }, requestId, noStore);
+  let body;
+  try { body = await readJsonLimited(request, CALENDAR.max_request_bytes); }
+  catch (err) { return inputError(err, requestId, noStore); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return bad();
+  const { text, question = '', now, time_zone: timeZone = '' } = body;
+  const nowMatch = typeof now === 'string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(now);
+  const today = nowMatch && calendarDay(nowMatch[1]);
+  if (typeof text !== 'string' || !text.trim() || Array.from(text).length > CALENDAR.text_max_chars || typeof question !== 'string' || Array.from(question).length > CALENDAR.question_max_chars
+    || !today || typeof timeZone !== 'string' || timeZone.length > 64 || timeZone && !/^[A-Za-z0-9_+\-/]+$/.test(timeZone)
+    || Object.keys(body).some(key => !['text', 'question', 'now', 'time_zone', 'language'].includes(key))
+    || body.language !== undefined && !['ja', 'en'].includes(body.language)) return bad();
+  if (!env.DB) return httpError(503, { stage: 'internal', code: 'calendar_unavailable', message: '予定を取り出せませんでした', retryable: true }, requestId, noStore);
+  const qa = await qaGuard(env, () => ({ kind: 'calendar', text, images: [], historyMessages: 0 }), { requestId, cors: noStore, log },
+    () => httpError(503, { stage: 'internal', code: 'evaluation_unavailable', message: '評価用の確認を行えませんでした', retryable: true }, requestId, noStore));
+  if (qa.response) return qa.response;
+  let counted;
+  try { counted = await countUpPair(env.DB, 'calendar:' + quotaKey(request), 'calendar:global', utcDay(), CALENDAR.daily_limit, CALENDAR.global_daily_limit); }
+  catch (err) { log('calendar', 'db_error'); return httpError(503, { stage: 'internal', code: 'calendar_unavailable', message: '予定を取り出せませんでした', retryable: true }, requestId, noStore); }
+  if (counted.limited) return httpError(429, { stage: 'rate_limit', code: counted.limited === 'ip' ? 'calendar_limit_exceeded' : 'calendar_global_limit_exceeded',
+    message: '本日の予定の取り出しの上限に達しました', retryable: false }, requestId, noStore);
+  const lang = body.language === 'en' ? 'en' : 'ja', names = CALENDAR_WEEKDAYS[lang];
+  const table = Array.from({ length: CALENDAR.table_days }, (_, i) => { const d = calendarAddDays(today, i); return `${calendarIso(d)}（${names[d.getUTCDay()]}）`; }).join(', ');
+  const messages = [{ role: 'system', content: CALENDAR.system_prompt }, { role: 'user', content: [
+    `【基準日時（利用者の端末の現在時刻）】${nowMatch[1]} ${nowMatch[2]}:${nowMatch[3]}（${names[today.getUTCDay()]}）${timeZone ? ' ' + timeZone : ''}`,
+    `【日付表】${table}`,
+    ...(question.trim() ? ['', CALENDAR.question_header, question.trim()] : []),
+    '', CALENDAR.input_header, text.trim(),
+  ].join('\n') }];
+  try {
+    const raw = await withTimeout(CALENDAR.timeout_ms, async signal => {
+      const res = await callAuxModel({ env: qa.env, stream: false, signal, cfg: DEFAULTS.models.calendarer, messages }, log, 'calendar');
+      if (!res.ok) { res.body?.cancel().catch(() => {}); throw stageError('upstream', 'calendar_failed', `HTTP ${res.status}`, { retryable: true }); }
+      return ((await res.json()).choices?.[0]?.message?.content || '').trim();
+    });
+    const event = cleanCalendarEvent(raw, today);
+    log('calendar', event ? 'found' : 'none');
+    return jsonResponse({ event }, noStore);
+  } catch (err) {
+    log('calendar', 'failed', err && (err.envelope?.code || err.name));
+    return httpError(502, { stage: 'upstream', code: 'calendar_failed', message: '予定を取り出せませんでした', retryable: true }, requestId, noStore);
+  }
+}
+
 
 // 次の質問の予測（非クリティカル：失敗・時間切れでも null）。
 // 会話は1本の文字起こしにして渡す（チャットの形のまま渡すと、モデルが AI の続きとして答えてしまう）。
@@ -1923,6 +2053,8 @@ async function readChatInput(request, parsed = null) {
   const counters = { total: 0, imageBytes: 0, text: 0, attachment: 0 };
   messages = messages.map(m => normaliseMessage(m, counters));
   if (privacy.personalization) checkText(JSON.stringify(privacy.personalization), 10000, counters);
+  // 中身は chatPrivacy が文字数で検査済み。ここでは JSON にしたときの最大（絵文字・引用符の分）まで履歴の合計に数える
+  if (privacy.memory) checkText(JSON.stringify(privacy.memory), MEMORY.total_max_chars * 4 + 1024, counters);
   if (messages[messages.length - 1].role !== 'user') {
     throw stageError('bad_request', 'last_not_user', '最後の message は role:"user" である必要があります', { retryable: false });
   }
@@ -2382,6 +2514,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
   const features = privacyFeatures(env);
   if (input.privacyContract && (input.conversationMode === 'temporary' && !features.temporary_chat
     || input.personalization && !features.personalization
+    || input.memory && !features.memory
     || input.temporaryPersonalization && !features.temporary_personalization)) return httpError(409, { stage: 'bad_request', code: 'privacy_feature_unavailable', message: 'この会話機能は現在利用できません', retryable: true }, requestId, cors);
   place = input.locationEnabled ? input.devicePlace || place : null;
   const { messages, plainMessages, fullMessages, discussMessages, searchText, context, shared, theme, wantSuggest, wantSitePages, richReply, codeBlocks, wantReaction, reactionOpen, fast, storeConversation, conversationId, page, factMode, clarify, magiPanel, entry, replyLanguage, seed, uiLanguage } = input;
@@ -2474,7 +2607,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       }
 
       ctx.waitUntil((async () => { try {
-        if (input.privacyContract) send('session', { conversation_mode: input.conversationMode, personalization_applied: !!input.personalization });
+        if (input.privacyContract) send('session', { conversation_mode: input.conversationMode, personalization_applied: !!input.personalization,
+          ...(input.memory ? { memory_applied: input.memory.length > 0 } : {}) });
         // 出力の言語（3人格・統合・討議の判定・タイトル・予測の全部に同じものを付ける）
         const classificationResult = await classifyPromise;
         if (classificationResult.error) throw classificationResult.error;
@@ -2512,6 +2646,18 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
             .catch(() => {});
         }
 
+        // --- 会話をまたぐ記憶：記憶がオンの通常チャットだけ、最新の発言から覚えることを本流と並列で抜き出す（MEMORIZER）---
+        // 送るのは覚える候補だけで、保存は画面が端末に行う。確認質問で終えた回は捨てる（タイトルと同じ）
+        let memoryPromise = null;
+        if (input.memoryLearn && input.conversationMode === 'normal' && entry === 'chat' && contentText(lastPlain.content).trim()) {
+          const previous = plainMessages.at(-2);
+          memoryPromise = withTimeout(MEMORIZER.timeout_ms, signal => fetchMemoryNotes(upstream, {
+            text: contentText(lastPlain.content), context: previous?.role === 'assistant' ? contentText(previous.content) : '', existing: input.memory || [],
+          }, langNote, signal, log), pageStop.signal)
+            .then(add => { if (add && add.length && !clarified) send('memory', { add }); })
+            .catch(() => {});
+        }
+
         // --- プロンプトへの絵文字：統合人格が答えと一緒に選ぶ（PROMPT_REACTION）。1回だけ送る（DJ の相談では付けない）---
         // open は一覧の外の絵文字も選ばせるか（synthesize が読む）
         let reacted = false;
@@ -2534,7 +2680,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         const factAnswer = factMode && classification.mode === 'fact';
         const music = classification?.intent === 'music';
         const common = { upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page,
-          personalization: input.personalization, rich: richReply, codeBlocks, reaction, signal: stop.signal, send, log };
+          personalization: withMemory(input.personalization, input.memory), rich: richReply, codeBlocks, reaction, signal: stop.signal, send, log };
         const answer = factAnswer
           ? await runFactAnswer({ ...common, research, replyLanguage: classification.reply_language, uiLanguage, ip: quota,
               // 所在地で答えが変わらない・場所を書いた質問（分類の place が no）では、座標も推定した市・地域も検索の会社へ送らない
@@ -2569,6 +2715,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         }
         // 並列生成したタイトルが未送出なら送出を待つ（通常は既に完了）。確認質問で終えた回はタイトルを捨てるので待たない
         if (titlePromise && !clarified) await titlePromise;
+        if (memoryPromise && !clarified) await memoryPromise;
         if (reactionPromise) await reactionPromise;
         // 読み上げの署名（読み上げ設計§5.2）。確認質問・DJ の相談・読み上げを止めているときは送らない（ほかの条件は speechEvent）
         if (!speaker && speechReady(env) && entry !== 'dj-request' && !clarified && !stop.signal.aborted) {
@@ -2930,6 +3077,8 @@ const POST_ROUTES = new Map([
   ['/magi2/chat', { handle: handleChat }],
   ['/magi2/react', { handle: (request, env, _ctx, context) => handleReaction(request, env, context), reaction: true }],
   ['/magi2/bug-report', { handle: (request, env, _ctx, context) => handleBugReport(request, env, context) }],
+  // カレンダーに追加（CALENDAR）。止めているときは入口ごと無いものとして扱う
+  ['/magi2/calendar', { handle: (request, env, _ctx, context) => handleCalendar(request, env, context), enabled: env => env.CALENDAR_ENABLED !== 'false' }],
   ['/magi2/site-search', { handle: handleSiteSearch, search: true }],
   ['/search/api/rank', { handle: handleSearchRank, search: true }],
   ['/search/api/click', { handle: (request, env, _ctx, context) => handleSearchClick(request, env, context), search: true }],

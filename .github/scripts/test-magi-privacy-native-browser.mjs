@@ -39,7 +39,7 @@ try {
     catch (error) { return { error: { message: error.message, code: error.code } }; }
   });
   await context.addInitScript(() => {
-    localStorage.setItem('magi_personalization_v1', JSON.stringify({ version: 1, enabled: false, preferred_name: 'NATIVE-NAME', custom_instructions: 'NATIVE-CUSTOM' }));
+    localStorage.setItem('magi_personalization_v1', JSON.stringify({ version: 1, enabled: false, preferred_name: '', custom_instructions: '' }));
     localStorage.setItem('lang', 'ja'); sessionStorage.setItem('magi_transport', 'sse');
     window.privacyAppListeners = {}; window.privacyCapabilityAborts = 0;
     const call = async (method, args) => {
@@ -96,13 +96,12 @@ try {
   await send('NORMAL-WITH-DOCUMENT');
   assert.equal(await page.locator('.agent-reply-body').last().innerText(), 'SYNTHETIC-ANSWER');
   assert.equal(normalRequests.at(-1).shared.title, 'SHARED-DOC');
-  // 通常パーソナライズはsession照合を必須とする。オフの通常送信だけでは欠落を検出できない。
-  await page.evaluate(() => { var value = readAgentPersonalization(); value.enabled = true; saveAgentPersonalization(value); });
+  // 通常パーソナライズはsession照合を必須とする。空の通常送信だけでは欠落を検出できない（呼び方・指示は入力したときだけ使う）。
+  await page.evaluate(() => { saveAgentPersonalization({ version: 1, enabled: true, preferred_name: 'NATIVE-NAME', custom_instructions: 'NATIVE-CUSTOM' }); });
   await send('PERSONALIZED-NORMAL');
   assert.equal(normalRequests.at(-1).privacy_contract, 1);
   assert.equal(normalRequests.at(-1).personalization.preferred_name, 'NATIVE-NAME');
   assert.equal(await page.locator('.agent-reply-body').last().innerText(), 'SYNTHETIC-ANSWER');
-  await page.evaluate(() => { var value = readAgentPersonalization(); value.enabled = false; saveAgentPersonalization(value); });
   await page.evaluate(() => nativeHistory.flush());
   const beforeTemporary = JSON.stringify([...disk.files]);
   await page.locator('#btn-temporary-agent').click(); holdFeatures = true;
@@ -133,7 +132,7 @@ try {
   await send('PERSONALIZED-TEMPORARY');
   assert.equal(temporaryRequests.at(-1).temporary_personalization, true);
   assert.equal(temporaryRequests.at(-1).personalization.preferred_name, 'NATIVE-NAME');
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).enabled), false);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).preferred_name), 'NATIVE-NAME', '一時の選択は保存した設定を変えない');
   await page.evaluate(() => nativeHistory.flush());
   assert.equal(JSON.stringify([...disk.files]), beforeTemporary, '一時は端末ファイルを変更しない');
   await page.locator('#btn-temporary-agent').click();
