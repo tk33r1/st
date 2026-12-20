@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.6.9",
+      "date": "2026-12-20",
+      "changes": {
+        "ja": [
+          "設定の外観に、ライト・ダーク・システムを絵で選べる「カラーモード」を追加しました。最初はシステムで、端末のテーマに合わせて切り替わります。",
+          "「Englishに切替」を「言語」の行にし、押すと English と Japanese から選べるようにしました。",
+          "よくある質問と「詳細を見る」の矢印が、開け閉めのときにずれず、なめらかに回るようにしました。"
+        ],
+        "en": [
+          "Added Color mode to Appearance in Settings: pick Light, Dark or System from small previews. System is the default and follows your device's theme.",
+          "Replaced “Switch to Japanese” with a Language row that lets you choose English or Japanese.",
+          "The arrows on the FAQ and “Learn more” now turn smoothly without shifting when you open or close them."
+        ]
+      }
+    },
+    {
       "version": "7.6.8",
       "date": "2026-12-20",
       "changes": {
