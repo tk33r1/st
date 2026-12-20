@@ -2383,6 +2383,77 @@ function agentSettingCard(id, title, hint, detail, options) {
     + '<button type="button" role="switch" id="' + id + '-toggle" aria-labelledby="' + id + '-label" aria-describedby="' + id + '-note" aria-checked="false"' + (options.disabled ? ' disabled' : '') + '><span></span></button></div>'
     + agentSettingDetails(detail) + '<p id="' + id + '-status" role="status"></p></div>';
 }
+// 外観: カラーモードは Claude と同じく絵の3択（ライト・ダーク・システム。既定はシステム）、言語は行を押して English／Japanese から選ぶ。
+// 反映は画面ごとの agentColorMode()・setAgentColorMode()・setLanguage() に任せる。絵は自前の簡単な画面の図。
+var AGENT_COLOR_MODES = [['light', 'Light', 'ライト'], ['dark', 'Dark', 'ダーク'], ['system', 'System', 'システム']];
+var AGENT_LANGUAGES = [['en', 'English'], ['ja', 'Japanese']];
+function agentColorArt(c) {
+  return '<rect width="88" height="56" rx="8" fill="' + c[0] + '"/><rect x="10" y="10" width="40" height="6" rx="3" fill="' + c[1] + '"/>'
+    + '<rect x="10" y="22" width="68" height="5" rx="2.5" fill="' + c[2] + '"/><rect x="10" y="31" width="54" height="5" rx="2.5" fill="' + c[2] + '"/>'
+    + '<rect x="10.5" y="42.5" width="67" height="8" rx="4" fill="' + c[3] + '" stroke="' + c[1] + '"/>';
+}
+function agentColorModeArt(mode) {
+  var light = ['#f3f4f6', '#c7cbd1', '#e2e5e9', '#ffffff'], dark = ['#0c0c0e', '#52525b', '#27272a', '#18181b'];
+  // システムは左がライト、右がダーク（右半分だけを内側の svg で切り出す）
+  var body = mode === 'dark' ? agentColorArt(dark) : mode === 'light' ? agentColorArt(light)
+    : agentColorArt(light) + '<svg x="44" width="44" height="56" viewBox="44 0 44 56">' + agentColorArt(dark) + '</svg>';
+  return '<svg class="agent-color-art" viewBox="0 0 88 56" aria-hidden="true" focusable="false">' + body + '</svg>';
+}
+function agentAppearanceHTML() {
+  return '<div class="agent-settings-card agent-appearance-card"><span class="agent-setting-title" id="color-mode-label">' + tr('Color mode', 'カラーモード') + '</span>'
+    + '<div class="agent-color-modes" role="radiogroup" aria-labelledby="color-mode-label">' + AGENT_COLOR_MODES.map(function (m) {
+      return '<button type="button" role="radio" class="agent-color-mode" data-color-mode="' + m[0] + '" data-value="' + m[0] + '" aria-checked="false" tabindex="-1">' + agentColorModeArt(m[0]) + '<span>' + tr(m[1], m[2]) + '</span></button>';
+    }).join('') + '</div>'
+    + '<div class="agent-language"><button type="button" id="btn-lang" aria-expanded="false" aria-controls="agent-language-options"><span class="agent-setting-title" id="language-label">' + tr('Language', '言語') + '</span><span id="btn-lang-value"></span></button>'
+    + '<div id="agent-language-options" role="radiogroup" aria-labelledby="language-label" hidden>' + AGENT_LANGUAGES.map(function (l) {
+      return '<button type="button" role="radio" data-lang="' + l[0] + '" data-value="' + l[0] + '" aria-checked="false" tabindex="-1">' + l[1] + '</button>';
+    }).join('') + '</div></div></div>';
+}
+// 選択中の1つだけを Tab で選べる。矢印キーで隣へ移り、selectOnMove ならそのまま選ぶ（ラジオボタンと同じ操作）。
+// 選び直すと画面ごと描き直す言語は、矢印では移るだけにして、押す・Enter・Space で選ぶ
+function bindAgentRadioGroup(group, value, choose, selectOnMove) {
+  var items = Array.from(group.querySelectorAll('[role="radio"]'));
+  function mark(current) {
+    items.forEach(function (item) { var on = item.dataset.value === current; item.setAttribute('aria-checked', String(on)); item.tabIndex = on ? 0 : -1; });
+  }
+  items.forEach(function (item, i) {
+    item.addEventListener('click', function () { choose(item.dataset.value); });
+    item.addEventListener('keydown', function (e) {
+      var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      var next = items[(i + step + items.length) % items.length];
+      items.forEach(function (other) { other.tabIndex = other === next ? 0 : -1; });
+      next.focus();
+      if (selectOnMove) choose(next.dataset.value);
+    });
+  });
+  mark(value);
+  return mark;
+}
+function bindAgentAppearance(panel, chooseLanguage) {
+  var markMode = bindAgentRadioGroup(panel.querySelector('.agent-color-modes'), agentColorMode(), function (mode) { setAgentColorMode(mode); markMode(agentColorMode()); }, true);
+  // 端末・別のタブ・トップページの歯車で変わったときも、印を今のモードに合わせる。画面を閉じたら見張りを外す
+  window.addEventListener('agent-color-mode', function remark() {
+    if (!panel.isConnected) { window.removeEventListener('agent-color-mode', remark); return; }
+    markMode(agentColorMode());
+  });
+  var current = agentMenuJa() ? 'ja' : 'en', row = panel.querySelector('#btn-lang'), options = panel.querySelector('#agent-language-options');
+  panel.querySelector('#btn-lang-value').textContent = AGENT_LANGUAGES.filter(function (l) { return l[0] === current; })[0][1];
+  function expand(open) { row.setAttribute('aria-expanded', String(open)); options.hidden = !open; }
+  row.addEventListener('click', function () {
+    var open = row.getAttribute('aria-expanded') !== 'true';
+    expand(open);
+    if (open) options.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
+  });
+  options.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); expand(false); row.focus(); } });
+  var markLanguage = bindAgentRadioGroup(options, current, function (lang) {
+    if (lang === current) { expand(false); row.focus(); return; }
+    chooseLanguage(lang);
+    // 破棄の確認で取り消したときは、今の言語の印とフォーカスに戻す
+    if (panel.isConnected) { markLanguage(current); options.querySelector('[aria-checked="true"]').focus({ preventScroll: true }); }
+  });
+}
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="personal-enabled-label">' + tr('Personalization', 'パーソナライズ') + '</span><p id="personal-note">' + tr('Use your name and reply preferences.', '呼び方や好みを回答に反映') + '</p></div><button id="personal-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="personal-enabled-label" aria-describedby="personal-note"><span></span></button></div>'
     + agentSettingDetails(tr('Saved on this device. Applied from your next normal message. Temporary chats have their own personalization choice.', 'この端末に保存し、通常チャットの次の送信から適用します。一時チャットでは、そのチャットの設定で切り替えます。'))
@@ -2847,31 +2918,23 @@ function saveAgentPersonalization(value) {
 }
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
-    '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'),
-      '<div class="agent-settings-card"><div class="native-settings-actions">'
-      + '<button type="button" id="btn-theme"><span id="btn-theme-label"></span></button>'
-      + '<button type="button" id="btn-lang">' + tr('Switch to Japanese', 'Englishに切替') + '</button></div></div>')
+    '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
     + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
     + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
-  var theme = panel.querySelector('#btn-theme');
-  function themeLabel() {
-    var dark = document.documentElement.dataset.theme === 'dark';
-    theme.querySelector('span').textContent = dark ? tr('Switch to light mode', 'ライトモードに切替') : tr('Switch to dark mode', 'ダークモードに切替');
-  }
-  themeLabel();
-  theme.addEventListener('click', function () { toggleTheme(); themeLabel(); });
-  // 開いている間に端末のテーマが変わったとき（端末の設定に従う間）も、ボタンの文言を今の色に合わせる。画面を閉じたら見張りを外す
-  if (window.MutationObserver) new MutationObserver(function (_, watch) { if (!panel.isConnected) { watch.disconnect(); return; } themeLabel(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  panel.querySelector('#btn-lang').addEventListener('click', function () {
+  bindAgentAppearance(panel, function (lang) {
     var nameInput = panel.querySelector('#personal-name');
     if (nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden
       && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
+    // 設定を新しい言語で開き直し、言語の行に戻る（戻るボタンは︙のメニューへ戻す）
     closeAgentPanels();
-    setLanguage(agentMenuJa() ? 'en' : 'ja');
+    setLanguage(lang);
     document.getElementById('btn-more-agent').focus();
+    showAgentSettings();
+    var row = document.getElementById('btn-lang');
+    if (row) row.focus({ preventScroll: true });
   });
   bindAgentFlagSetting(panel, 'debate-open', 'magi_debate_open', true);
   panel.querySelector('#debate-open-toggle').addEventListener('click', function () {
@@ -7118,9 +7181,9 @@ function showBugReportPanel() {
 
 document.getElementById('btn-about-agent').addEventListener('click', showAboutPanel);
 
-function toggleTheme() {
-  window.MagiTheme.choose(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-}
+// カラーモードは app-theme.js が描画前に反映し、保存と端末のテーマへの追従も受け持つ
+function agentColorMode() { return window.MagiTheme.mode(); }
+function setAgentColorMode(mode) { window.MagiTheme.setMode(mode); }
 function setLanguage(lang) {
   window.MagiLanguage.choose(lang);
   applyLanguage();

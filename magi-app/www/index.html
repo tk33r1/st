@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="color-scheme" content="dark light" />
-  <script src="app-theme.js?v=20261022_1"></script>
+  <script src="app-theme.js?v=20261220_1"></script>
   <!-- Ahrefs -->
   <script src="https://analytics.ahrefs.com/analytics.js" data-key="HKe6iphbuiskJsOdfXIOog" async></script>
   <!-- Google Tag Manager -->
@@ -838,9 +838,7 @@
     .agent-about-faq details + details { border-top: 1px solid var(--border-color); }
     .agent-about-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 12px 0; box-sizing: border-box; color: var(--text-color); font-size: 14px; font-weight: 550; line-height: 1.5; list-style: none; cursor: pointer; }
     .agent-about-faq summary::-webkit-details-marker { display: none; }
-    .agent-about-faq summary::after { content: '⌄'; flex-shrink: 0; margin-top: -0.5em; color: var(--secondary-color); line-height: 1; }
-    .agent-about-faq details[open] > summary::after { margin: 0.5em 0 0; }
-    .agent-about-faq details[open] > summary::after { transform: rotate(180deg); }
+    .agent-about-faq summary::after { color: var(--secondary-color); font-size: 16px; }
     .agent-about-faq details > p { margin: 0 0 8px; }
     .agent-about-faq details > p:last-child { margin-bottom: 14px; }
     .agent-about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -994,9 +992,26 @@
     #agent-settings-panel .agent-setting-details > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: var(--primary-color); font-size: 12px; }
     #agent-settings-panel .agent-setting-details:not([open]):last-child,
     #agent-settings-panel .agent-setting-details:not([open]):has(+ [role="status"]:empty) { margin-bottom: -6px; }
-    #agent-settings-panel .agent-setting-details > summary::after { content: '⌄'; }
-    #agent-settings-panel .agent-setting-details[open] > summary::after { transform: rotate(180deg); }
     #agent-settings-panel .agent-setting-details > p { margin: 0 0 4px; }
+    /* 開閉の印（FAQ・詳細を見る）: 字形ではなく 1em 四方の枠の中心で回すので、上下にずれない。
+       開くと 0.25 秒で上向きへ回り、中身は高さを伸ばして開く（対応ブラウザだけ。動きを減らす設定では一瞬で切り替える） */
+    .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after {
+      content: ''; flex-shrink: 0; width: 1.15em; height: 1.15em; margin: 0; background-color: currentColor;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .agent-about-faq details[open] > summary::after, #agent-settings-panel .agent-setting-details[open] > summary::after { transform: rotate(180deg); }
+    /* 「言語」の行は閉じていると右向き、開くと下向き */
+    #agent-settings-panel #btn-lang-value::after { width: 18px; height: 18px; transform: rotate(-90deg); }
+    #agent-settings-panel #btn-lang[aria-expanded="true"] #btn-lang-value::after { transform: none; }
+    @media (forced-colors: active) {
+      .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after { forced-color-adjust: none; background-color: CanvasText; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+      /* 開閉の間だけ高さで切り取る。中の項目のフォーカス枠は切らないよう、はみ出しを少し許す */
+      .agent-about-faq details::details-content, #agent-settings-panel .agent-setting-details::details-content {
+        overflow: clip; overflow-clip-margin: 4px; interpolate-size: allow-keywords; transition: block-size .25s cubic-bezier(.2, 0, 0, 1), content-visibility .25s allow-discrete; }
+      .agent-about-faq details:not([open])::details-content, #agent-settings-panel .agent-setting-details:not([open])::details-content { block-size: 0; }
+    }
     #agent-settings-panel .agent-personalization-form { display: block; font-size: 14px; }
     #agent-settings-panel .agent-settings-editor { margin-top: 6px; border-top: 1px solid var(--border-color); }
     #agent-settings-panel .agent-settings-editor > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding-top: 4px; font-size: 13px; }
@@ -1018,6 +1033,18 @@
     #agent-settings-panel .native-settings-actions button::after { content: '›'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--secondary-color); font-size: 22px; font-weight: 400; }
     #agent-settings-panel .native-settings-actions small { color: var(--secondary-color); font-size: 12px; font-weight: 400; }
     #agent-settings-panel .native-settings-actions .agent-setting-danger { color: var(--danger-color); }
+    #agent-settings-panel .agent-color-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    #agent-settings-panel .agent-color-mode { display: grid; justify-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--secondary-color); font: inherit; font-size: 13px; line-height: 1.4; cursor: pointer; }
+    #agent-settings-panel .agent-color-art { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--border-color); }
+    #agent-settings-panel .agent-color-mode[aria-checked="true"] { color: var(--text-color); font-weight: 600; }
+    #agent-settings-panel .agent-color-mode[aria-checked="true"] .agent-color-art { box-shadow: 0 0 0 2px var(--primary-color); }
+    #agent-settings-panel .agent-color-mode:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 4px; }
+    #agent-settings-panel .agent-language { margin: var(--card-inset) 0 calc(-1 * var(--card-inset)); border-top: 1px solid var(--border-color); }
+    #agent-settings-panel .agent-language button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: var(--card-inset) 0; border: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer; }
+    #agent-settings-panel .agent-language button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    #agent-settings-panel #btn-lang-value { display: inline-flex; align-items: center; gap: 8px; color: var(--secondary-color); }
+    #agent-settings-panel #agent-language-options button { padding-left: 12px; border-top: 1px solid var(--border-color); }
+    #agent-settings-panel #agent-language-options button[aria-checked="true"]::after { content: '✓'; color: var(--primary-color); font-weight: 600; }
     #agent-settings-panel .agent-settings-meta { color: var(--secondary-color); font-size: 11px; }
 
     /* 撮影プレビュー。トップページとPWAで同じ表示・操作にする。映像をパネルいっぱいに出し、操作はカメラアプリと同じ形で重ねる。 */
@@ -1163,6 +1190,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261210_1"></script>
-  <script src="app.js?v=20261220_5"></script>
+  <script src="app.js?v=20261220_6"></script>
 </body>
 </html>
