@@ -298,13 +298,13 @@ try {
   assert.match(await page.locator('#agent-log').innerText(), /初回[\s\S]*討議後/);
   // English に切り替える
   await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-  // 「言語」の行を押すと English／Japanese を選べる。選ぶと設定を新しい言語で開き直す
+  // 「言語」の行を押すと English／日本語 を選べる。選ぶと設定を新しい言語で開き直す
   assert.equal(await page.locator('#language-label').textContent(), '言語');
-  assert.equal(await page.locator('#btn-lang-value').textContent(), 'Japanese');
+  assert.equal(await page.locator('#btn-lang-value').textContent(), '日本語');
   assert.equal(await page.locator('#agent-language-options').isVisible(), false);
   await page.locator('#btn-lang').click();
   assert.equal(await page.locator('#btn-lang').getAttribute('aria-expanded'), 'true');
-  assert.deepEqual(await page.locator('#agent-language-options [data-lang]').evaluateAll(els => els.map(el => [el.textContent, el.getAttribute('aria-checked')])), [['English', 'false'], ['Japanese', 'true']]);
+  assert.deepEqual(await page.locator('#agent-language-options [data-lang]').evaluateAll(els => els.map(el => [el.textContent, el.getAttribute('aria-checked')])), [['English', 'false'], ['日本語', 'true']]);
   await page.screenshot({ path: resolve(out, 'lang-picker.png') });
   await page.locator('[data-lang="en"]').click();
   await page.locator('#language-label').filter({ hasText: 'Language' }).waitFor();
