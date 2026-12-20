@@ -123,7 +123,8 @@ try {
     await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-temporary-details.png`), animations: 'disabled' });
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('dialog').count(), 0);
-    assert.equal(await page.locator('[data-temporary-details]').evaluate(el => el === document.activeElement), true);
+    // 焦点はダイアログの close イベント（Escape の直後の別のタスク）で戻すので、戻るのを待ってから確かめる
+    await page.waitForFunction(() => document.activeElement && document.activeElement.matches('[data-temporary-details]'), null, { timeout: 2000 });
     assert.equal(await page.locator('#btn-temporary-settings-agent').count(), 0);
     await page.locator('[data-temporary-personalization]').click();
     const motion = await page.getByRole('dialog').evaluate(el => {
