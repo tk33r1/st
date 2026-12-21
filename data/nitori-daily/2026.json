@@ -1,5 +1,202 @@
 [
   {
+    "date": "20261222",
+    "title": "2026年12月22日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリは全自動コーヒーメーカーや3WAYソファなど、1万円台前後で機能を絞り込んだ新商品を相次いで打ち出し、年末年始の生活需要に合わせた提案を強めています。 高機能と低価格の両立を支える商品開発の進め方や、マーケットプレイスでの「共に売れる売場づくり」が注目され、SPAとしての企画・開発力を示す動きが目立ちました。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリは全自動コーヒーメーカーや3WAYソファなど、1万円台前後で機能を絞り込んだ新商品を相次いで打ち出し、年末年始の生活需要に合わせた提案を強めています。",
+      "高機能と低価格の両立を支える商品開発の進め方や、マーケットプレイスでの「共に売れる売場づくり」が注目され、SPAとしての企画・開発力を示す動きが目立ちました。",
+      "SNSでは、ニトリの家具で揃えた1LDKのインテリア投稿が1.2万回再生を集め、色や照明を軸にした空間提案が生活者の共感を呼んでいることが分かりました。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "デジタル・EC・アプリ",
+        "title": "ニトリのマーケットプレイス戦略、出店者と「共に売れる売場づくり」で暮らし提案へ",
+        "original_title": "",
+        "source": "ネットショップ担当者フォーラム",
+        "source_id": "JP-10",
+        "summary": "ニトリが、出店者と共に売れる売場づくりを目指すマーケットプレイス戦略を展開していることが紹介されました。「住まい」から「暮らし」の豊かさへと提案領域を広げる方針で、出店して終わりではなく売上向上まで伴走する姿勢が特徴とされています。",
+        "why_it_matters": "マーケットプレイスは在庫を抱えずに品ぞろえを広げられる一方、運営側には出店者の売上を支える仕組みが求められます。ニトリにとっては、住まいの専門性を生かして暮らし全体の提案に広げる足がかりになります。ECの売場を販売チャネルだけでなく、顧客接点と商品の幅を広げる場として捉える視点が重要です。",
+        "tags": [
+          "ニトリ",
+          "EC",
+          "マーケットプレイス",
+          "デジタル"
+        ],
+        "search_terms": [
+          "マーケットプレイス 共に売れる売場",
+          "marketplace strategy retail EC",
+          "Nitori online marketplace expansion"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5uSVNyRHZjN1g3M0NuY1k4TzU2T25mOFU4NEZKY0ZKV1BzeTFrT0NCb1JRRHNTZTVVTHdGUUhDRERsOFdVekM0QnZpSmpjMDdpdjdObW5oVzYwREVL?oc=5",
+        "source_pub_ts": 1797807600
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ、マグカップに直接抽出できる全自動コーヒーメーカーを1万4900円で発売",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-03",
+        "summary": "ニトリが、マグカップに直接コーヒーを抽出できる全自動コーヒーメーカーを発売しました。価格は1万4900円で、こだわりのコーヒーを手軽に淹れられる仕様とされています。お手入れがしやすい点も紹介されており、サーバーを使わず一杯ずつ淹れたい層に訴求する商品です。",
+        "why_it_matters": "コーヒー機器は小型家電として需要が根強く、1万円台前半で毎日使える一台を提示している点が特徴です。SPAとして企画から価格設定まで一貫して手がけられるため、機能と価格のバランスを調整しやすい強みがあります。同価格帯の競合は多いため、お手入れのしやすさをどう伝えるかが販売の鍵になるでしょう。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "コーヒーメーカー",
+          "家電"
+        ],
+        "search_terms": [
+          "全自動コーヒーメーカー マグカップ抽出",
+          "automatic coffee maker direct to mug",
+          "Nitori coffee maker 14900 yen"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE51N2pPUU9lX1RGS01YS2RpZlVjZWdhVktJUjhjUFVvdDJ2N1dHdDZqUExZODlZdks0SlJicVdtUHNVOUxpZGVpQXFaSjc?oc=5",
+        "source_pub_ts": 1797851400
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリの3WAYコンパクトソファ、一瞬でベッドや座椅子に変形し年末年始の来客に好適",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-13",
+        "summary": "ニトリの「3WAYコンパクトソファ」が、ソファからベッドや座椅子へ一瞬で変形する点が注目されています。急な来客時や年末年始の宿泊需要に備えられるとして、ライフスタイルメディアで紹介されました。省スペースで複数の用途を持たせた設計が、限られた住空間に暮らす生活者に響いています。",
+        "why_it_matters": "一台で複数の役割を担う多機能家具は、住空間の制約が強まる中で価値が高まっています。ニトリは企画から素材・構造まで自社で設計できるため、変形機構と価格を両立させやすい立場にあります。年末年始の来客需要と結びつけた紹介は、季節訴求と機能性を同時に伝える好例で、売場での体験提案にも展開できます。",
+        "tags": [
+          "ニトリ",
+          "ソファ",
+          "商品開発",
+          "年末年始"
+        ],
+        "search_terms": [
+          "3WAYコンパクトソファ 変形",
+          "3-way compact sofa bed",
+          "multifunctional sofa small space"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE91NzQwck5lQ3R2V3NDaFc0Y3JMUWNPazY4WFAtdGh5NGVRWmVWbUY5NHhfUDBZdTBIN2s3U1RDY2JEQmhwd0RuV29FcUk?oc=5",
+        "source_pub_ts": 1797801000
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ダイヤモンド・チェーンストア、ニトリとワークマンの高機能・低価格を支える商品開発の3段階を分析",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-14",
+        "summary": "ダイヤモンド・チェーンストアオンラインは、ニトリやワークマンが高機能と低価格を両立できる理由を、商品開発の「3段階の法則」を軸に分析しています。企画から仕様決定、生産までのプロセスを整理し、商品づくりの進め方を示す内容です。小売業の開発論として参考になる記事です。",
+        "why_it_matters": "高機能と低価格の両立は、顧客価値を企画段階で定義し、調達や製造を織り込んで設計するSPAモデルの強みと重なります。ニトリにとっては、家具・寝具・家電など幅広いカテゴリで同じ開発思想を横展開できるかが成長の鍵です。開発プロセスを言語化する視点は、社内の共通理解づくりや取引先との協業にも役立ちます。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "SPA",
+          "価格戦略"
+        ],
+        "search_terms": [
+          "商品開発の3段階 高機能低価格",
+          "product development three stages retail",
+          "SPA product planning low price"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFBWVHBjT0lrbUpRdnV1ZFRaUGp2NE1kczBzek05QlBYM3UwRy1yQ3BHWTRDSlZiMzZSa1ZZTWZoYTBFQU02TURBQkN0dV9wamxtUUoyUDlwX0Qxd9IBX0FVX3lxTE50Rlc4a01hZGdERFRUREdSSzZobjRxRjdyVGZ6TEFhb1oydjJMVEt6X2lLa05aZTdtV2VCMGluaWZCYWtpWFJtMlduUHZtcl9TdUZrOTVUUUplZzF2MUZv?oc=5",
+        "source_pub_ts": 1797797940
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリのハンバーガー＆サンドイッチ型クッション登場、パーツごとにバラして座れる遊び心",
+        "original_title": "",
+        "source": "玩具人 TOY PEOPLE",
+        "source_id": "JP-01",
+        "summary": "ニトリから、ハンバーガーやサンドイッチをモチーフにしたクッションが登場しました。パンやパティ、チーズなどのパーツをバラして座れる仕様で、遊び心のあるデザインが特徴です。食べ物モチーフのインテリア雑貨として、子どもから大人まで楽しめる商品として紹介されています。",
+        "why_it_matters": "遊び心のある雑貨は、写真や使い方がSNSで共有されやすく、話題化のきっかけになりやすい特徴があります。ニトリは機能家具に加え、季節や気分に合わせた雑貨を継続的に投入しており、生活空間の楽しさを提案する役割を担っています。デザインの面白さを売場やWebでどう伝えるかが購買につながる鍵です。",
+        "tags": [
+          "ニトリ",
+          "クッション",
+          "雑貨",
+          "商品開発"
+        ],
+        "search_terms": [
+          "ハンバーガー型クッション",
+          "hamburger sandwich cushion",
+          "novelty home goods Nitori"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5ZaHJtMWt4WmN1VWZSOG5KSklYVFVvQjdiSjdYZXZrcm5ueFYzOU1DQ1ZOOWpBLUQ4MTg1Xy1ON19TNERLeXNqRU16VVY3OVlu?oc=5",
+        "source_pub_ts": 1797871625
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ミニマルデザインのサウンドバーをニトリが製造、テレビ周りを上質に演出",
+        "original_title": "",
+        "source": "Gizmodo",
+        "source_id": "JP-06",
+        "summary": "ミニマルなデザインでテレビ周りを上質に見せるサウンドバーが紹介され、ニトリが製造に関わっていることが取り上げられました。家電とインテリアの境界をまたぐ製品として、テレビ台周りの空間演出を意識した商品です。音響機器を生活空間に自然になじませる提案として注目されています。",
+        "why_it_matters": "音響機器は家電売場で扱われることが多い一方、ニトリはインテリアの視点から「見せる家電」として提案できる強みがあります。デザインと機能を組み合わせたPB商品は、リビング全体のコーディネート需要と結びつきやすく、家具との同時購入を促す効果も期待できます。家電分野での存在感を広げる一手として注目されます。",
+        "tags": [
+          "ニトリ",
+          "サウンドバー",
+          "家電",
+          "PB"
+        ],
+        "search_terms": [
+          "ミニマルデザイン サウンドバー",
+          "minimal design soundbar",
+          "Nitori home audio TV stand"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1JeTc1MmZoNnBNNHZMVzQ0alN1c3FOUGx2cnl4NU1fNi0wMlBucEtxM0VySzVTcjhtQXdzQzFfXzB5OWxybGxSLXVtdGc2LXZQQ2MyNkpjNFBwaVNyUC01RVozbWU?oc=5",
+        "source_pub_ts": 1797840000
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリの家具で揃えた大人かわいい1LDK、TikTokで1.2万回再生の反響",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-01",
+        "summary": "TikTokでは、ニトリの家具で揃えた大人かわいい1LDKのインテリア投稿が約1.2万回再生されました。くすみピンク、グレージュ、アイボリーを基調に、丸みのあるテーブルや暖色の間接照明を組み合わせた空間提案が紹介されています。",
+        "why_it_matters": "投稿者は色味の統一、素材感、照明の使い方を具体的に示しており、生活者は「ニトリで部屋全体を再現できる」点に共感していると考えられます。単品ではなく空間として提案することで、家具・照明・小物の複数購入につながる可能性があります。色と照明を軸にしたコーディネート訴求が有効であることを示す反響です。",
+        "tags": [
+          "ニトリ",
+          "インテリア",
+          "1LDK",
+          "SNS"
+        ],
+        "search_terms": [
+          "大人かわいい1LDK インテリア",
+          "adult cute 1LDK interior",
+          "warm indirect lighting room styling"
+        ],
+        "url": "https://www.tiktok.com/@161id/video/7720630502993972498",
+        "source_pub_ts": 1797599379.0
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "これ、ニトリで揃えたい♡ 大人かわいい1LDK🤍 くすみピンク×グレージュ×アイボリーで 甘すぎない、上品で落ち着くお部屋に🌷 今回のインテ...",
+        "platform": "tiktok",
+        "author": "@ホテルライクインテリア図鑑",
+        "url": "https://www.tiktok.com/@161id/video/7720630502993972498",
+        "likes": 330,
+        "retweets": 9,
+        "views": 11900,
+        "comments": 0,
+        "posted_on": "2026-12-18 22:09",
+        "captured_at": "2026-12-21T21:35:28.905310+09:00",
+        "text": "これ、ニトリで揃えたい♡ 大人かわいい1LDK🤍 くすみピンク×グレージュ×アイボリーで 甘すぎない、上品で落ち着くお部屋に🌷 今回のインテリアのポイントは… ✔ グレージュのソファで柔らかい印象に ✔ 丸みのあるテーブルで女性らしさをプラス ✔ アイボリーの家具で統一感を出す ✔ 暖色の間接照明でホテルライクに ✔ リビング奥にドアを配置して1LDKらしく 高級感もかわいさも欲張りたい人におすすめ♡ こんなお部屋に住んでみたい？🫶 #ニトリ #ニトリインテリア #ニトリ購入品 #1LDKインテリア #大人かわいい部屋",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261221",
     "title": "2026年12月21日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "年末商戦に向けて、コンパクトプロジェクターの期間限定値下げ（12月31日まで）や、行列店監修ラーメンの発売など、来店動機を高める施策が相次いでいます。 1台で10役をこなす調理家電や、40・50代向けの衣料など、生活提案型の商品開発が家電・食品・アパレルへと広がっています。",
