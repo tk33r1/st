@@ -542,9 +542,10 @@ async function postUpstream(env, cfg, { body, endpoint = PROVIDERS[cfg.provider]
   // fetch も同じ signal で中断の例外を投げるので、呼び出し側の扱いは変わらない
   if (signal?.aborted) throw signal.reason ?? new DOMException('aborted', 'AbortError');
   if (env.qaReserve) await env.qaReserve(cfg.provider, body);
+  // 通常チャットだけが数え先（env.magiTokens）を持つ。送った時点で数える（応答の前に止めても、上流は受け取って課金しうる。
+  // 応答を待たずに止めるのを繰り返して、上限を使わずに呼び出せないようにする）
+  if (env.magiTokens) env.magiTokens.used += magiTokenWeight(cfg, body);
   const res = await fetch(endpoint, { method: 'POST', headers: requestHeaders(cfg.provider, key), body: JSON.stringify(body), signal });
-  // 通常チャットだけが数え先（env.magiTokens）を持つ。受け付けられた呼び出しだけを数える（失敗した呼び出しは課金されない）
-  if (res.ok && env.magiTokens) env.magiTokens.used += magiTokenWeight(cfg, body);
   if (typeof env.evalObserve === 'function') env.evalObserve(cfg.provider, cfg.model, res.clone(), !!stream);
   // 失敗は残高切れ・キーの失効でないかを見る（本文は呼び出し側も読むので複製を渡す）
   // 本文の分類を待つ。先に戻ると呼び出し側がabortし、複製した本文も読めなくなる。
@@ -791,8 +792,9 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
           alert: 'alert:site-search-global', subject: '[MAGI] AI検索の本日の全体上限に達しました' };
       // 続きの質問は通常チャットと同じ行を、通常チャットと同じく一緒に数える（全体の上限で断る回は利用者の回数も進めない）。
       // 初回の AI 検索は従来どおり IP → 全体の順で、全体の上限で断った回も IP の回数を残す
+      // 続きは通常チャットの MAGIトークンの行なので、続き1回の量（DEFAULTS.tokens.site_followup）を進める
       const counted = history.length > 0
-        ? await countUpPair(env.DB, quota.ipKey, quota.globalKey, day, quota.ipLimit, quota.globalLimit)
+        ? await countUpPair(env.DB, quota.ipKey, quota.globalKey, day, quota.ipLimit, quota.globalLimit, DEFAULTS.tokens.site_followup)
         : await countUp(env.DB, quota.ipKey, day, quota.ipLimit) == null ? { limited: 'ip' }
           : await countUp(env.DB, quota.globalKey, day, quota.globalLimit) == null ? { limited: 'global' } : {};
       if (counted.limited === 'ip') return fail(429, 'daily_limit_exceeded');
@@ -2529,6 +2531,16 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       };
       let pingTimer = null;
       const stopPing = () => { clearInterval(pingTimer); pingTimer = null; };
+      // 予約した分を、この会話で使った MAGIトークンに合わせる（速い答えや呼び出しの無かった会話は予約を戻す）。
+      // done・error を送る前に済ませ、画面が終わりを受けてすぐ読む利用量に今回の分を反映する。合わせた後の呼び出しは数えない
+      let settled = !reserved;
+      const settle = async () => {
+        if (settled) return;
+        settled = true;
+        log('rate_limit', 'tokens', tokens.used);
+        if (tokens.used !== DEFAULTS.tokens.reserve) await settlePair(env.DB, quota, 'global', tokenDay, tokens.used - DEFAULTS.tokens.reserve)
+          .catch(e => log('rate_limit', 'settle_error', e && e.message));
+      };
       const close = () => {
         stopPing(); stop.signal.removeEventListener('abort', close);
         if (!closed) { closed = true; try { sink.end(); } catch (_) {} }
@@ -2563,6 +2575,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           await replyToMalice({ env: upstream, cards, classified, uiLanguage, theme, signal: stop.signal, send, log });
           if (stop.signal.aborted) throw searchFailure('cancelled');
           send('closed', { reason: 'malice' });
+          await settle();
           send('done', { request_id: requestId });
           close();
           return;
@@ -2658,9 +2671,11 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           const speech = await speechEvent(env, spoken, speechLanguage(classification?.reply_language?.code), input, log);
           if (speech) send('speech', speech);
         }
+        await settle();
         send('done', { request_id: requestId });
         close();
       } catch (err) {
+        await settle();
         // 利用者が止めたときは、もう誰も読んでいないので何も送らない
         if (stop.signal.aborted) { log('client', 'stopped', err && (err.name || err.message)); close(); return; }
         // タイムアウト(AbortError)は upstream として表現
@@ -2679,12 +2694,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         pageStop.abort();
         detachPages();
         detachRequest();
-        // 予約した分を、この会話で使った MAGIトークンに合わせる（速い答えや呼び出しの無かった会話は予約を戻す）
-        if (reserved) {
-          log('rate_limit', 'tokens', tokens.used);
-          if (tokens.used !== DEFAULTS.tokens.reserve) await settlePair(env.DB, quota, 'global', tokenDay, tokens.used - DEFAULTS.tokens.reserve)
-            .catch(e => log('rate_limit', 'settle_error', e && e.message));
-        }
+        await settle();
       } })());
   };
   if (transport) { run(transport); return null; }

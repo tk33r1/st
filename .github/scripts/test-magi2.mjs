@@ -3442,7 +3442,7 @@ test('全利用者の合計が1日の上限を超えたら 429 を返し、最�
       if (url === 'https://api.resend.com/emails') { mails.push(JSON.parse(options.body)); return Response.json({ id: 'mail' }); }
     });
     Object.assign(w.env, { DB: database(join(dir, 'db.sqlite')), RESEND_API_KEY: 'k', ALERT_TO: 'to@example.com', ALERT_FROM: 'from@example.com' });
-    // 1回の討議は9 MAGIトークン（題0・3人格×2回・判定と切り替え先・統合）。初めに7を予約し、終わりに9へ合わせる。
+    // 1回の討議は9 MAGIトークン（題0・3人格×2回・判定と切り替え先・統合）。初めに8を予約し、終わりに9へ合わせる。
     // 1回目の後も残りがあり（9 < 10）、2回目で上限を超える
     w.ctx.defaults.global_daily_limit = 10;
     const codes = [];
@@ -5106,18 +5106,18 @@ test('usageは許可したOriginにだけ、今日のIPの利用量を数えず�
     const res = await get(undefined, undefined, '?unit=token'), data = await res.json();
     assert.equal(res.status, 200); assert.equal(res.headers.get('Cache-Control'), 'no-store');
     assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'https://localhost');
-    assert.deepEqual(data, { used: 12, limit: 400, unit: 'token', day, resets_at, global_full: false });
+    assert.deepEqual(data, { used: 12, limit: 480, unit: 'token', day, resets_at, global_full: false });
     // 付けない配布済みの画面には、以前の60回に割合で換算して返す（少しでも使えば1以上、上限までは59まで）
     assert.deepEqual(await (await get()).json(), { used: 2, limit: 60, day, resets_at, global_full: false });
-    sqlite(file, 'UPDATE rate_limit SET count = 399 WHERE ip = ? AND day = ?', ['203.0.113.9', day]);
+    sqlite(file, 'UPDATE rate_limit SET count = 479 WHERE ip = ? AND day = ?', ['203.0.113.9', day]);
     assert.equal((await (await get()).json()).used, 59);
-    sqlite(file, 'UPDATE rate_limit SET count = 400 WHERE ip = ? AND day = ?', ['203.0.113.9', day]);
+    sqlite(file, 'UPDATE rate_limit SET count = 480 WHERE ip = ? AND day = ?', ['203.0.113.9', day]);
     assert.equal((await (await get()).json()).used, 60);
     sqlite(file, 'UPDATE rate_limit SET count = 12 WHERE ip = ? AND day = ?', ['203.0.113.9', day]);
     // 全利用者の合計が上限に達した日は、IPの量が残っていても知らせる
-    sqlite(file, 'INSERT INTO rate_limit (ip, day, count) VALUES (?, ?, ?)', ['global', day, 1999]);
+    sqlite(file, 'INSERT INTO rate_limit (ip, day, count) VALUES (?, ?, ?)', ['global', day, 2399]);
     assert.equal((await (await get()).json()).global_full, false);
-    sqlite(file, 'UPDATE rate_limit SET count = 2000 WHERE ip = ? AND day = ?', ['global', day]);
+    sqlite(file, 'UPDATE rate_limit SET count = 2400 WHERE ip = ? AND day = ?', ['global', day]);
     assert.equal((await (await get()).json()).global_full, true);
     assert.equal((await (await get('https://localhost', '198.51.100.1')).json()).used, 0);
     assert.equal(sqlite(file, 'SELECT count FROM rate_limit WHERE ip = ? AND day = ?', ['203.0.113.9', day]).row.count, 12);
@@ -8225,17 +8225,21 @@ test('MAGIトークン: 本体の呼び出しは1、Web検索つきは2、短い
   assert.equal(weight(vm.runInContext('SITE_SEARCH.model', w.ctx)), 0);
 });
 
-test('MAGIトークン: 会話の初めにふつうの討議の量を予約し、終わりに使った量へ合わせる。呼び出しが通らなかった会話は予約を戻す', async () => {
+test('MAGIトークン: 会話の初めにふつうの討議の量を予約し、終わりに使った量へ合わせる。送った呼び出しは失敗しても数える', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'magi2-tokens-'));
   try {
     const file = join(dir, 'tokens.sqlite'), day = new Date().toISOString().slice(0, 10);
     const count = key => sqlite(file, 'SELECT count FROM rate_limit WHERE ip = ? AND day = ?', [key, day]).row?.count ?? 0;
     const ask = async (w, ip) => { const res = await w.request('/magi2/chat', { messages: [{ role: 'user', content: '質問' }] }, ip); await res.text(); await Promise.all(w.waits); };
-    // 上流がすべて失敗する会話：課金される呼び出しが無いので、予約した1つを戻す
-    const failing = worker(completion(), () => new Response('down', { status: 500 }));
+    // 上流がすべて失敗する会話：送った呼び出しは上流が受け取っているので数え、予約との差を戻す
+    const failLogs = [], failing = worker(completion(), () => new Response('down', { status: 500 }));
+    failing.ctx.console.log = (...values) => failLogs.push(values);
     failing.env.DB = database(file);
     await ask(failing, '198.51.100.30');
-    assert.deepEqual([count('198.51.100.30'), count('global')], [0, 0]);
+    const failed = failLogs.find(v => v.includes('rate_limit') && v.includes('tokens')).at(-1);
+    assert.ok(failed > 0 && failed < failing.ctx.defaults.tokens.reserve);
+    assert.deepEqual([count('198.51.100.30'), count('global')], [failed, failed]);
+    sqlite(file, 'DELETE FROM rate_limit');
     // 通常の討議：受け付けられた呼び出しの重みの合計を、利用者と全体に足す
     const w = worker(), logs = [];
     w.ctx.console.log = (...values) => logs.push(values);
@@ -8246,7 +8250,12 @@ test('MAGIトークン: 会話の初めにふつうの討議の量を予約し�
     const used = tokens.at(-1);
     assert.ok(used > 1);
     assert.deepEqual([count('198.51.100.31'), count('global')], [used, used]);
-    // 予約の途中の量：始めた直後（上流の呼び出しの前）は予約した7だけが進んでいる
+    // done を受け取った時点で、もう使った量に合わせてある（画面は done の直後に利用量を読む）
+    const done = await w.request('/magi2/chat', { messages: [{ role: 'user', content: '質問' }] }, '198.51.100.33');
+    assert.match(await done.text(), /event: done/);
+    assert.equal(count('198.51.100.33'), used);
+    await Promise.all(w.waits);
+    // 予約の途中の量：始めた直後（上流の呼び出しの前）は予約した8だけが進んでいる
     const reserve = w.ctx.defaults.tokens.reserve, mid = [];
     const peek = worker(completion(), url => { if (!mid.length && !String(url).includes('tk.st')) mid.push(count('198.51.100.32')); });
     peek.env.DB = database(file);
