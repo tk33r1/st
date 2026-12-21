@@ -3,7 +3,7 @@
 // 自動の公開は main の最新をそのまま出すので、まだ公開するつもりのない Worker の変更が main にあると一緒に出てしまう
 // （2026-12-15、モデルの切り替えと一緒に MAGI の更新履歴の追記まで出た）。そこで、本番の版に残したコミット
 // （`wrangler deploy --message`）から公開するコミットまでに、その Worker のバンドルに入るファイルが
-// モデルの設定（と自動で作られる人格カード）以外で変わっていないときだけ公開する。
+// モデルの設定・価格表・人格カード以外で変わっていないときだけ公開する。
 // 本番のコミットが読めない（手元から注記なしで出した・-dirty・履歴に無い）ときも、自動では公開しない。
 //
 // 使い方: node ai-model-deploy-plan.mjs --workers '["magi2"]' --sha <公開するコミット>
@@ -18,8 +18,8 @@ import {isCommitSha, isVersionId} from './magi2-deploy-contract.mjs';
 import {limitedJSON} from './magi2-deploy-http.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
-// 変わっていても公開してよいもの。モデルの設定と、bot が作り直す人格カード（magi2 は公開時に最新を同梱する決まり）
-export const ALLOWED_CHANGES = Object.freeze(['config/ai-models.json', 'data/magi-context.json']);
+// 変わっていても公開してよいもの。モデルの設定、換算表、bot が作り直す人格カード。
+export const ALLOWED_CHANGES = Object.freeze(['config/ai-models.json', 'data/magi-context.json', 'data/magi-usage-pricing.json']);
 
 export function workerName(worker, root = repo) {
   const toml = readFileSync(join(root, 'workers', worker, 'wrangler.toml'), 'utf8');

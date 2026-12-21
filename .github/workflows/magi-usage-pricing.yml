@@ -1,0 +1,39 @@
+name: MAGI Usage Pricing
+
+on:
+  schedule:
+    # 毎週金曜 09:44 JST。ECB の直近営業日と公式価格表を確認する。
+    - cron: '44 0 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: magi-usage-pricing
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Fetch official prices and exchange rate
+        run: python .github/scripts/magi-usage-pricing.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Publish the verified price and exchange rate snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/magi-usage-pricing.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update MAGI usage rates" -- data/magi-usage-pricing.json
+          bash .github/scripts/push-with-retry.sh

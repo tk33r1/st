@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "checked": "2026-12-21",
+  "fxDate": "2026-12-18",
+  "jpyPerUsd": 161.500374,
+  "models": {
+    "openai": {
+      "id": "gpt-6-luna",
+      "standard": {
+        "input": 0.1,
+        "cached": 0.01,
+        "write": 0.125,
+        "writeHour": 0,
+        "output": 0.5,
+        "search": 0.01
+      },
+      "long": {
+        "above": 272000,
+        "input": 0.2,
+        "cached": 0.02,
+        "write": 0.25,
+        "writeHour": 0,
+        "output": 0.75,
+        "search": 0.01
+      }
+    },
+    "anthropic": {
+      "id": "claude-haiku-5-5",
+      "standard": {
+        "input": 0.1,
+        "cached": 0.01,
+        "write": 0.125,
+        "writeHour": 0.2,
+        "output": 0.5,
+        "search": 0.01
+      },
+      "long": {
+        "above": 100000,
+        "input": 0.5,
+        "cached": 0.05,
+        "write": 0.625,
+        "writeHour": 1.0,
+        "output": 2.5,
+        "search": 0.01
+      }
+    },
+    "deepseek": {
+      "id": "deepseek-flash",
+      "standard": {
+        "input": 0.15,
+        "cached": 0.003,
+        "write": 0,
+        "writeHour": 0,
+        "output": 0.6,
+        "search": 0
+      },
+      "peak": {
+        "input": 0.3,
+        "cached": 0.006,
+        "write": 0,
+        "writeHour": 0,
+        "output": 1.2,
+        "search": 0
+      }
+    },
+    "typesafe": {
+      "id": "jev-1.16.0",
+      "standard": {
+        "input": 0.042,
+        "cached": 0,
+        "write": 0,
+        "writeHour": 0,
+        "output": 0,
+        "search": 0
+      },
+      "promotion": {
+        "input": 0.021,
+        "through": "2026-12-31"
+      }
+    }
+  }
+}

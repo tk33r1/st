@@ -173,7 +173,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   - `deploy-worker.yml`（手動のみ）: 選んだ Worker を `wrangler deploy` で出す（`dry-run` ならバンドルの確認だけ）。
     リポジトリ Secrets に `CLOUDFLARE_API_TOKEN`（テンプレート「Edit Cloudflare Workers」で作り、ゾーン tk.st の
     Workers Routes の編集権限を含める）と `CLOUDFLARE_ACCOUNT_ID` を置く。`dj-request`・`games` の DB 更新には対象アカウントの
-    `Account > D1 > Edit` も追加する（上記テンプレートには含まれない）。DB 更新後、リポジトリ Secret `TYPESAFE_API_KEY` が
+    `Account > D1 > Edit` も追加する（上記テンプレートには含まれない。magi2 の価格表のテーブル作成にも使う）。DB 更新後、リポジトリ Secret `TYPESAFE_API_KEY` が
     あれば Worker へ同期する。`magi2` は出すたびに、リポジトリ Secret `ANTHROPIC_API_KEY` を Worker の `MAGI_ANTHROPIC_API_KEY` へ
     同期する（未設定ならデプロイを止める）。Anthropic のキーを入れ替えるときは、Cloudflare 側だけでなくリポジトリ Secret も替える
     （Cloudflare 側だけ替えると、次のデプロイで古いキーに戻る）。それ以外の既存 secret は Cloudflare 側のまま使う。
@@ -205,6 +205,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     候補が通れば確認なしで main に入れて関係する Worker を公開する（本人指定 2026-12-15。magi2 は MAGI Chat Gate を通ってから）。
     本番のコミットから、モデルの設定と人格カード以外の未公開の変更が main にある Worker は、一緒に出さないよう公開を見送って知らせる（`ai-model-deploy-plan.mjs`）。
     人の判断か調査が要るとき（2回続いた検査の不合格・停止予定・公開の見送りや失敗など）だけ、結論を先頭に書いた Issue で知らせる。運用詳細は `.github/AI_MODELS.md`。
+  - `magi-usage-pricing.yml`（毎週金曜09:44 JST＋手動）: 各AI社の公式価格表とECBのドル円換算レートを読み、`data/magi-usage-pricing.json` を更新する。MAGIは1トークン＝推定API原価0.1円、1日IPごと100トークン・全体1,000トークンで、各社の使用量で精算する。課金対象のモデルが切り替わるときは `ai-model-watch.yml` も同じ価格表を更新する（`workers/magi2/README.md`）。
   - `dependency-watch.yml`（毎日09:17 JST＋手動）: Node.jsの公式更新・サポート期限、npmのlockfileと同梱ライブラリ（MAGIアプリに写したものも）・固定Python依存・Androidの直接の依存（build.gradle。GitHubの依存グラフは読まない）の既知の脆弱性を点検し、GitHubのDependabotの警告（Actionsなど照合の対象外の分。Secret `DEPENDABOT_ALERTS_TOKEN`）も読み、見張りの見張りの稼働も見て、変化があったときだけIssueを更新する。通信・解析エラーも通知し、検査失敗にする。`.github/dependabot.yml`はnpm・GitHub Actions・pip・Android Gradleの更新PRを毎週月曜に作り、脆弱性の修正PRは随時作る。範囲・GitHub設定・更新手順は`.github/DEPENDENCIES.md`。
   - `dependency-automerge.yml`（MAGI Chat Gate・Dependency Update Check の完了時＋毎時＋手動）: Dependabot の PR のうち、`workers/`・`.github/scripts/` の開発用の npm 依存（lockfile で変わった項目がすべて `dev: true`）で、直接指定した依存が patch / minor（間接の依存は版の形を問わない）、lockfile で変わった版がすべて公開から7日以上たち、PR の検査（MAGI Chat Gate と `dependency-update-check.yml`）がすべて成功したものを、いまの main に合わせた候補（ブランチ `automerge/<番号>`）で同じ検査に通し、main が候補の親のままなら早送りで入れる（2026-11-05 本人承認、候補の検査は 2026-12-06 のレビューで追加）。1回に1件。対象外の PR は日本語の Issue「外部の部品の更新: 確認が必要なもの」1件にまとめる（GitHub の英語のメールの代わり。本人は Watch を Issues だけにしている）。サイト・APK に入る依存とそれを作る道具（reverse-recaptcha・magi-app）、メジャー、Actions・Android・pip・同梱ライブラリは人が判断する。条件は `dependency-automerge.mjs` の冒頭。
   - `automation-watch.yml`（毎日 08:50 JST＋手動）: 見張りの見張り。cron を持つ workflow をすべて自動で拾い、最新の定期実行の結果（✓ 正常・✗ 失敗・⚠ 予定の2倍＋3時間（最低12時間）を過ぎても動かない・無効。失敗の後に main での手動実行が成功していれば ✓）を固定の Issue「自動チェックの状態」に一覧で書く。失敗・停止の組が変わったときだけコメントで知らせる。**定期実行の workflow を足したら、`automation-watch.mjs` の `DESCRIPTIONS` に日本語の説明を足す**（無いと試験で止まる）。

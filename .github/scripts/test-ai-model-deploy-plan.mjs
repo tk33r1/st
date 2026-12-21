@@ -25,11 +25,12 @@ test('Cloudflare の失敗は例外にする（公開しないまま知らせる
   await assert.rejects(deployedSha({...args, fetcher: async () => new Response('no', {status: 403})}), /cloudflare_http_403/);
 });
 
-test('モデルの設定と人格カードだけの変更なら公開し、ほかの変更があれば見送る', () => {
+test('モデルの設定・人格カード・換算表だけの変更なら公開し、ほかの変更があれば見送る', () => {
   const git = changed => a => a[0] === 'cat-file' ? '' : changed.join('\n') + '\n';
-  const inputs = ['workers/magi2/src/index.js', 'config/ai-models.json', 'data/magi-context.json', 'data/magi-versions.json'];
-  assert.deepEqual(ALLOWED_CHANGES, ['config/ai-models.json', 'data/magi-context.json']);
-  assert.equal(decide({worker: 'magi2', deployed: SHA, target: 'b', inputs, git: git(['config/ai-models.json', 'data/magi-context.json'])}).ok, true);
+  const allowed = ['config/ai-models.json', 'data/magi-context.json', 'data/magi-usage-pricing.json'];
+  const inputs = ['workers/magi2/src/index.js', ...allowed, 'data/magi-versions.json'];
+  assert.deepEqual(ALLOWED_CHANGES, allowed);
+  assert.equal(decide({worker: 'magi2', deployed: SHA, target: 'b', inputs, git: git(allowed)}).ok, true);
   // 2026-12-15 の自動公開は、MAGI の更新履歴の追記も一緒に出していた
   const held = decide({worker: 'magi2', deployed: SHA, target: 'b', inputs, git: git(['config/ai-models.json', 'data/magi-versions.json'])});
   assert.deepEqual([held.ok, held.reason, held.files], [false, 'pending', ['data/magi-versions.json']]);

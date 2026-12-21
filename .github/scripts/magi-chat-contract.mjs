@@ -11,7 +11,7 @@ export const matrix = ['normal-off', 'normal-on', 'temporary-off', 'temporary-on
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
 const input = p => p === 'index.html' || p === 'config/ai-models.json' || p === 'data/magi-context.json'
-  || p === 'data/magi-versions.json' || p === '.node-version' || p === 'build.sh' || p === 'AGENTS.md'
+  || p === 'data/magi-usage-pricing.json' || p === 'data/magi-versions.json' || p === '.node-version' || p === 'build.sh' || p === 'AGENTS.md'
   || /^(magi-app\/(www\/|android\/|scripts\/|package|capacitor)|workers\/magi2\/|\.github\/(workflows\/|scripts\/.*magi.*\.(mjs|py)$))/.test(p) && !p.endsWith('.md');
 
 export function sourceFingerprint(revision) {

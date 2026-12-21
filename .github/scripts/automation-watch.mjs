@@ -22,6 +22,7 @@ export const DESCRIPTIONS = {
   'dependency-watch.yml': '外部の部品のセキュリティ・Node.js の点検',
   'dependency-automerge.yml': '開発用の部品の更新の自動取り込み',
   'ai-model-watch.yml': 'AI モデルの新しい版と動作の確認',
+  'magi-usage-pricing.yml': 'MAGI の換算に使う為替と AI モデルの単価を更新',
   'retail-tech-daily.yml': '日刊リテールテック',
   'nitori-daily.yml': '日刊ニトリ',
   'nitori-tiktok-fetch.yml': 'TikTok の人気動画の取得（日刊ニトリ用）',

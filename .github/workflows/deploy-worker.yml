@@ -7,7 +7,7 @@ name: Deploy Worker
 #   CLOUDFLARE_API_TOKEN  … Cloudflare の API トークン（テンプレート「Edit Cloudflare Workers」で作る。ルートを持つ
 #                           Worker があるので、ゾーン tk.st の Workers Routes の編集権限も要る）
 #   CLOUDFLARE_ACCOUNT_ID … Cloudflare のアカウント ID
-# dj-request の DB 更新には Account > D1 > Edit も追加する（上記テンプレートには含まれない）。
+# magi2・dj-request・games の DB 更新には Account > D1 > Edit も追加する（上記テンプレートには含まれない）。
 # Worker の既存 secret は維持する。magi2 の Anthropicキーと、dj-request の任意の TYPESAFE_API_KEY を同期する。
 # dry-run は Secrets なしで動く（バンドルできるかだけ確かめる）。
 

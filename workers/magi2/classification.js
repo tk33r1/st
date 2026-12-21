@@ -214,7 +214,7 @@ export async function classifyQuery(env, input, signal, log) {
     const reqSignal = ac ? ac.signal : signal;
     try {
       if (env.qaReserve) await env.qaReserve('typesafe', body);
-      const res = await fetch(INTENT_CLASSIFY.endpoint, {
+      const send = () => fetch(INTENT_CLASSIFY.endpoint, {
         method: 'POST', signal: reqSignal,
         headers: {
           'Content-Type': 'application/json',
@@ -223,6 +223,7 @@ export async function classifyQuery(env, input, signal, log) {
         },
         body: JSON.stringify(body),
       });
+      const res = env.usageMeter ? await env.usageMeter.fetch('typesafe', body, false, send, reqSignal) : await send();
       if (!res.ok) {
         if (env.onUpstreamError) await env.onUpstreamError('typesafe', res.clone(), { signal });
         await res.body?.cancel();
@@ -233,7 +234,7 @@ export async function classifyQuery(env, input, signal, log) {
       return { ok: true, noFallback: false };
     } catch (err) {
       log('classify', profile, 'failed', err.name);
-      return { ok: false, noFallback: /^qa_budget_/.test(err?.message || '') };
+      return { ok: false, noFallback: /^(qa_budget_|magi_cost_limit)/.test(err?.message || '') };
     } finally {
       if (timer !== null) clearTimeout(timer);
       if (ac) signal.removeEventListener('abort', onAbort);
