@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.7.2",
+      "date": "2026-12-21",
+      "changes": {
+        "ja": [
+          "1日の利用上限を回数から「MAGIトークン」に替えました。速い答えは1、ふつうの討議は8ほど、長い討議は最大20ほどで、IPアドレスごとに1日480トークンまで使えます。",
+          "ヘッダーの円グラフに、今日使ったMAGIトークンと目安を出すようにしました。",
+          "死にたい気持ちや自傷などの打ち明けを読み取ったときは、討議や採決をせずに短く受け止め、相談窓口の一覧を出すようにしました。"
+        ],
+        "en": [
+          "The daily limit now counts MAGI tokens instead of messages. A quick reply uses about 1, a normal debate about 8 and a long debate up to about 20, with 480 tokens per IP address a day.",
+          "The usage ring in the header shows the MAGI tokens used today and what each kind of reply uses.",
+          "When a message shares thoughts of suicide or self-harm, MAGI skips the debate and vote, replies briefly and shows a list of support lines."
+        ]
+      }
+    },
+    {
       "version": "7.7.1",
       "date": "2026-12-21",
       "changes": {
