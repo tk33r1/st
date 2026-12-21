@@ -85,7 +85,8 @@ try {
       const pop = await page.locator('#agent-usage-pop').innerText();
       assert.match(pop, new RegExp(`${scenario.reply.used}\\s*/ ${scenario.reply.limit}${scenario.tokens ? ' tokens' : ''}`)); assert.match(pop, /Resets daily at/);
       assert.equal(/MAGI tokens a day[\s\S]*normal debate about 8/.test(pop), scenario.reply.unit === 'token');
-      assert.equal(/¥0\.10 in estimated API cost/.test(pop), scenario.reply.unit === 'cost');
+      assert.doesNotMatch(pop, /[¥￥]|API cost|原価/i);
+      if (scenario.reply.unit === 'cost') assert.match(pop, /100 MAGI tokens per day/);
       assert.equal(/site-wide daily limit/.test(pop), !!scenario.warn);
       assert.equal(await page.locator('#btn-usage').getAttribute('aria-expanded'), 'true');
       await page.screenshot({ path: resolve(out, `${scenario.name}-usage.png`), clip: { x: 0, y: 0, width: 360, height: 280 } });
