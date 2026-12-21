@@ -10276,7 +10276,7 @@ function magiAcronymController(el) {
 }
 // MAGI_ACRONYM_END
     // 版番号の正本。スプラッシュとアプリ情報の両方がこれを表示する（版の更新はこの1行だけを書き換える）
-    const AGENT_SCREEN_VERSION = '7.7.3';
+    const AGENT_SCREEN_VERSION = '7.7.4';
     const agentHintHTML = () => agentTemporary() ? agentTemporaryHintHTML() : '<div class="agent-splash">'
       + '<svg aria-hidden="true" class="magi-emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">'
       // 枠の形は表示とマスクで共用し、線と発光を半透明の枠の外だけに描く。
@@ -15514,7 +15514,7 @@ function showFAQPanel() {
   var rows = [
     [tr('What is MAGI?', 'MAGIとは？'), tr('An experimental parody inspired by Evangelion’s MAGI. Three personas draw on Shinya Takeda’s personality and tk.st to discuss questions and produce a final answer.', '「新世紀エヴァンゲリオン」のMAGIに着想を得た実験的なパロディです。武田伸也の人格とtk.stをもとにした3人格が討議し、回答をまとめます。') + '</p><p>' + magiAcronymAbout()],
     [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose MAGI in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
-    [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 100 MAGI tokens per IP address per day. One MAGI token represents ¥0.10 in estimated API cost. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、IPアドレスごとに1日100 MAGIトークンまでです。1 MAGIトークンは推定API原価0.1円相当です。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
+    [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 100 MAGI tokens per IP address per day. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、IPアドレスごとに1日100 MAGIトークンまでです。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
     [tr('How do I save a conversation?', '会話を残すには？'), tr('Use Share conversation in the more menu to share or copy this chat. To back up all saved chats without images, choose Export all chats in Settings.', '︙の「会話を共有」でこの会話を共有・コピーできます。保存済みの全会話をバックアップするには「設定」から「全会話を書き出す」を選びます。画像は含まれません。')],
     [tr('Can I trust the answers?', '回答は正しい？'), tr('AI can make mistakes, even when the answer sounds confident. Check sources and dates for important information. If your question is about a particular place or time, include those details.', 'AIは断定的に答えていても間違えることがあります。重要な情報は出典と日時を確認してください。特定の場所や時期について聞くときは、その条件も書くと伝わりやすくなります。')],
     [tr('What if a reply stops or never arrives?', '回答が止まった・届かないときは？'), tr('Check your connection and wait briefly. Use the stop button if needed, then try again. On Android, replies can continue arriving in the background; on the Web or PWA, return to the screen to check progress. Keep a copy of a long question before reopening the app.', '接続を確認し、少し待ってください。必要なら停止ボタンで止めてから、もう一度試してください。Androidは別のアプリを使っている間も受信を続けます。Web・PWAは画面に戻って進み具合を確認してください。開き直す場合は、長い質問を控えておくと安心です。')],
