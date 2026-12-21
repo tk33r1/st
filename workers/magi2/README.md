@@ -77,7 +77,16 @@ npx wrangler deploy --config magi2/wrangler.toml --message "$(node ../.github/sc
 
 `GET /magi2/models`はモデル名・人格の説明に加えて`provider_label`と`privacy`を返す。段落の正本は`personas.js`の`PRIVACY`。日英の`[{text, requires?}]`を文字だけで持ち、画面が対応する機能の印をすべて満たす段落だけ表示する。送り先はOpenAI・DeepSeek・Anthropic。トップとアプリは10分で説明を取り直し、取得失敗・旧Workerでは会社名を挙げない案内を出す。`themes.light`はLuna、`themes.dark`はHaikuを返す。旧画面のため`synthesizer`はライトのモデルのまま維持する。
 
-`GET /magi2/usage`は今日（UTC）の通常チャットのIPごとの回数を`{used, limit, day, resets_at, global_full}`で返す（`global_full`は全利用者の合計が上限に達した日にtrue）。数えずに読むだけで、許可したOriginかAPIキーが要り、`Cache-Control: no-store`。アプリのヘッダーの円グラフが起動時・送信の後・画面に戻ったとき（60秒以上空いたら）に読む。取得は6秒で打ち切り、取得中に呼ばれたら終わった後に読み直す。旧Worker（404など）では円グラフを隠し、通信の失敗では前の値を残す。
+`GET /magi2/usage`は今日（UTC）の通常チャットのIPごとの利用量を`{used, limit, day, resets_at, global_full}`で返す（`global_full`は全利用者の合計が上限に達した日にtrue）。`?unit=token`を付けた画面にはMAGIトークンのまま`unit: "token"`を付けて返し、付けない配布済みの画面には割合を保って以前の60回に換算した値を返す（上限に達するまで60にしない）。数えずに読むだけで、許可したOriginかAPIキーが要り、`Cache-Control: no-store`。アプリのヘッダーの円グラフが起動時・送信の後・画面に戻ったとき（60秒以上空いたら）に読む。取得は6秒で打ち切り、取得中に呼ばれたら終わった後に読み直す。旧Worker（404など）では円グラフを隠し、通信の失敗では前の値を残す。
+
+## 利用量の数え方（MAGIトークン、2026-12-21 本人決定）
+
+通常チャットの1日の上限は、回数ではなくMAGIトークンで数える（IPごと`DEFAULTS.daily_limit`＝480、全体`DEFAULTS.global_daily_limit`＝2,400）。トークンは呼び出しをざっくり重みづけした利用量で、本当の料金ではない。重みは`DEFAULTS.tokens`で、`postUpstream`が呼び出しを送った時点で足す（応答の前に止めた呼び出しや失敗した呼び出しも数える。上流は受け取った要求を課金しうるため）。
+
+- Web検索のツールを付けた呼び出しは2、出力上限が512以上の本体の呼び出し（3人格・統合・判定・事実の回答・照合）は1、それより短い補助の呼び出し（題・次の質問・絵文字・議題化・記憶・ページ選び）は0。Jev（TypeSafe）は数えない。
+- 目安は、速い答えが1、ふつうの討議（第1回3人格＋反論3人格＋判定＋統合）が8、長い討議が最大20ほど。上限の値は、以前の回数の上限（IP 60回・全体300回）をふつうの討議8トークンで換算したもの。
+- 会話の初めに`countUpPair`でふつうの討議の量（`DEFAULTS.tokens.reserve`＝8）を予約し（上限に達していれば今までどおり429）、`done`・`error`を送る前に使った量との差を`settlePair`で足す（速い答えや呼び出しが無かった会話は予約を戻す。画面が`done`の直後に読む利用量に今回の分が入る）。8を予約するのは、同時に大量に送られたときに、終わりに合わせる前の会話の数を回数で数えていたころ（全体300回）と同じくらいに抑えるため。上限より下なら始めて最後まで答えるので、最後の1回で上限を少し超えることがある。
+- 404検索の会話の続き（通常チャットの行を使う）は、1回で`DEFAULTS.tokens.site_followup`＝2を数える（ページ選び0＋直接の回答1に、答え直しの分を見込んだ量）。
 
 ## 討議の回数（最大5回）
 
@@ -246,7 +255,7 @@ npx wrangler secret put ALERT_FROM     --config magi2/wrangler.toml   # 例: MAG
 
 どれかが無ければ、ログに `upstream_alert` を出すだけで会話は止めない。
 
-全利用者の合計にも1日の上限（`DEFAULTS.global_daily_limit`、いまは300回）を掛けている。Origin は名乗れるので、
+全利用者の合計にも1日の上限（`DEFAULTS.global_daily_limit`、いまは2,400 MAGIトークン）を掛けている。Origin は名乗れるので、
 IP を替えながら大量に呼ばれても費用に天井を作るため。超えた最初の1回で同じ仕組みのメールを送る（`alert:global`）。
 
 ## 読み上げ（C1・6.3 で有効化、2026-10-23）

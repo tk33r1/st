@@ -32,7 +32,7 @@ export const PRIVACY = {
   en: [
     {"title": "About MAGI", "text": "An experimental parody inspired by Evangelion’s MAGI: three personas draw on Shinya Takeda’s personality and summaries of tk.st, updated with the site. Not intended for practical work. Do not enter confidential or personal information."},
     {"title": "Voting", "text": "When MAGI voting is selected in the composer, eligible yes/no questions trigger deliberation and a vote. Choose Debate, or add “without taking a vote”, for an explanation only.", "requires": ["magi_panel"]},
-    {"title": "Limits", "text": "Up to 1,000 characters per input and 60 requests a day, with output length limits. Replies use the last 12 messages (about six exchanges)."},
+    {"title": "Limits", "text": "Up to 1,000 characters per input and 480 MAGI tokens a day (a quick reply uses about 1, a normal debate about 8), with output length limits. Replies use the last 12 messages (about six exchanges)."},
     {"title": "AI recipients", "text": "Discussion inputs, including images, go to OpenAI, DeepSeek and Anthropic. Anthropic generates the post-debate decision and clarification questions; on failure, the same material may be retried once with OpenAI. This uses the current text, recent chat, debate, persona card and screen context. Final answers use OpenAI in Light and Anthropic in Dark."},
     {"title": "Provider retention and training", "text": "OpenAI: sent to the US, retained up to 30 days for abuse monitoring, with no training by default. Anthropic: no training by default; normally deleted within 30 days, with safety and legal exceptions. DeepSeek: stored in China and may be used for training."},
     {"title": "Request classification", "text": "The current and up to two previous user messages go to TypeSafe AI (Jev), along with images attached to your latest message (including rendered first pages of PDFs) when supported by size and format. The first message also sets the chat language. Earlier images, ordinary AI replies and DJ context are excluded. Language stays with the chat on your device; classification results are not stored in the site database. TypeSafe states that API inputs are not used for training.", "requires": ["classification_state"]},
@@ -45,8 +45,8 @@ export const PRIVACY = {
     {"title": "Site guidance", "text": "Up to 500 characters of your latest message and the public page list go to OpenAI to select links. Links appear for that reply only and are not saved in history.", "requires": ["site_pages"]},
     {"title": "Images", "text": "Up to four images per message, resized on your device before being sent to AI providers like text."},
     {"title": "File attachments", "text": "Text, code and PDF files are read on your device; only the extracted text goes to the conversation’s AI providers, up to 10,000 characters per request including earlier attachments (older ones are then sent by name only). PDFs also send their first pages as images, within the four-image limit. Extracted file text is not sent to TypeSafe AI, though PDF page images attached to your latest message may be sent for classification.", "requires": ["attachments"]},
-    {"title": "Site storage", "text": "Rating a reply Good / Bad saves that exchange and your IP address in the database for up to one year. Unrated inputs are not saved there. Your IP and daily request count are recorded to enforce limits.", "excludes": ["conversation_storage"]},
-    {"title": "Site storage", "text": "Unless you turn off “Save chats on the site” in settings, each question and reply (including direct replies from one persona) are saved with your IP address in the site database for up to one year, to review and improve MAGI. Questions are saved as text; images only as a count and attachments only by name. Three-persona deliberation notes are not saved. Temporary chats and chats sent with the setting off are not saved, and turning it off does not delete what was already saved. Emoji reactions also save that exchange and your IP address for up to one year. Your IP and daily request count are recorded to enforce limits.", "requires": ["conversation_storage"]},
+    {"title": "Site storage", "text": "Rating a reply Good / Bad saves that exchange and your IP address in the database for up to one year. Unrated inputs are not saved there. Your IP and daily usage amount are recorded to enforce limits.", "excludes": ["conversation_storage"]},
+    {"title": "Site storage", "text": "Unless you turn off “Save chats on the site” in settings, each question and reply (including direct replies from one persona) are saved with your IP address in the site database for up to one year, to review and improve MAGI. Questions are saved as text; images only as a count and attachments only by name. Three-persona deliberation notes are not saved. Temporary chats and chats sent with the setting off are not saved, and turning it off does not delete what was already saved. Emoji reactions also save that exchange and your IP address for up to one year. Your IP and daily usage amount are recorded to enforce limits.", "requires": ["conversation_storage"]},
     {"title": "History on your device", "text": "History stays in your browser’s local storage. It is not permanent; export important chats.", "id": "history"},
     {"title": "Temporary chat", "text": "Temporary chats do not save conversation content in MAGI’s history, files or database. Ratings and sharing are unavailable; copy, retry and read aloud remain available when supported. IP and daily usage counters remain. Reloading or ending the chat discards it. Copying leaves text on the clipboard. External AI providers still receive the conversation and apply their own retention policies. Temporary audio bypasses Cloudflare’s audio cache.", "requires": ["temporary_chat"]},
     {"title": "Personalization", "text": "Your preferred name and custom instructions stay on this device and origin, without sync. When filled in, they go to the providers generating normal replies from the next message; leave them empty to stop. Temporary chats use them only when you explicitly enable personalization for that chat. The temporary choice does not change your normal-chat setting. A reply may reflect these settings and be saved with normal history or a rating.", "requires": ["personalization"]},
@@ -59,7 +59,7 @@ export const PRIVACY = {
   ja: [
     {"title": "MAGIについて", "text": "武田 伸也の人格とtk.stの要約をもとに、3人格が議論する実験的なパロディです。「新世紀エヴァンゲリオン」のMAGIに着想を得ています。実務での利用は想定していません。機密情報や個人情報は入力しないでください。"},
     {"title": "採決", "text": "入力欄で「採決」を選んでいるとき、賛否を問う質問では自動で審議・採決します。説明だけがほしいときは「討議」を選ぶか、「採決なしで」と添えてください。", "requires": ["magi_panel"]},
-    {"title": "利用上限", "text": "入力は1回1,000文字、1日60回まで。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
+    {"title": "利用上限", "text": "入力は1回1,000文字、1日480 MAGIトークンまで（速い答えは1、ふつうの討議は8ほど）。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
     {"title": "AIへの送信", "text": "討議する本文・画像はOpenAI・DeepSeek・Anthropicの3社へ送ります。討議後の判定と確認質問はAnthropicが生成し、失敗時は同じ材料をOpenAIへ1回送り直すことがあります。本文・直近の会話・討議・人格カード・画面の状況説明を使います。最終回答はライトがOpenAI、ダークがAnthropicです。"},
     {"title": "送信先での保存・学習", "text": "OpenAI：米国へ送信。不正利用監視のため最大30日保持し、既定では学習に使いません。Anthropic：既定では学習に使わず、通常30日以内に削除（安全管理・法令等の例外あり）。DeepSeek：中国のサーバーに保存し、学習に使うことがあります。"},
     {"title": "発言の分類", "text": "今回と直近2件までのユーザー本文に加え、最新の発言に添えた画像（PDFの先頭ページ画像を含む。対応形式・寸法のもの）をTypeSafe AI（Jev）へ送ります。初回は最初の発言から会話の言語も決めます。過去の画像・通常のAI回答・DJの状況説明は送りません。言語は端末の会話に保存し、分類結果はサイトのDBに保存しません。同社はAPI入力を学習に使わないとしています。", "requires": ["classification_state"]},
@@ -72,8 +72,8 @@ export const PRIVACY = {
     {"title": "サイト内の案内", "text": "最新の本文の先頭500文字までと公開ページ一覧をOpenAIへ送り、関連リンクを選びます。リンクはその回答だけに表示し、履歴には保存しません。", "requires": ["site_pages"]},
     {"title": "画像", "text": "1回4枚まで。端末で縮小してから、本文と同じようにAIへ送ります。"},
     {"title": "添付ファイル", "text": "テキスト・コード・PDFは端末で文字を取り出し、その文字だけを会話と同じAIへ送ります。前の添付も含めて1回1万文字までで、超えた古い添付は名前だけを送ります。PDFは先頭のページを画像でも送ります（画像の4枚の枠を使います）。取り出した文字はTypeSafe AIに送りませんが、最新の発言に添えたPDFのページ画像は発言の分類のため送ることがあります。", "requires": ["attachments"]},
-    {"title": "サイト側の保存", "text": "回答をGood / Badで評価した場合は、そのやり取りとIPアドレスをDBに最長1年保存します。評価しない入力はDBに保存しません。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "excludes": ["conversation_storage"]},
-    {"title": "サイト側の保存", "text": "設定の「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）を、MAGIの確認と改善のためにIPアドレスと一緒にサイトのDBへ最長1年保存します。質問は文字だけで、画像は枚数、添付ファイルは名前だけを保存します。3人格の討議内容は保存しません。一時チャットと、設定をオフにして送った会話は保存しません。オフにしても、保存済みの会話は消えません。絵文字のリアクションを付けた場合も、そのやり取りとIPアドレスを最長1年保存します。利用上限の管理用に、IPアドレスと日ごとの回数を記録します。", "requires": ["conversation_storage"]},
+    {"title": "サイト側の保存", "text": "回答をGood / Badで評価した場合は、そのやり取りとIPアドレスをDBに最長1年保存します。評価しない入力はDBに保存しません。利用上限の管理用に、IPアドレスと日ごとの利用量を記録します。", "excludes": ["conversation_storage"]},
+    {"title": "サイト側の保存", "text": "設定の「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）を、MAGIの確認と改善のためにIPアドレスと一緒にサイトのDBへ最長1年保存します。質問は文字だけで、画像は枚数、添付ファイルは名前だけを保存します。3人格の討議内容は保存しません。一時チャットと、設定をオフにして送った会話は保存しません。オフにしても、保存済みの会話は消えません。絵文字のリアクションを付けた場合も、そのやり取りとIPアドレスを最長1年保存します。利用上限の管理用に、IPアドレスと日ごとの利用量を記録します。", "requires": ["conversation_storage"]},
     {"title": "端末の履歴", "text": "履歴はブラウザのローカルストレージに保存します。永続的な保存ではないため、重要な会話は書き出してください。", "id": "history"},
     {"title": "一時チャット", "text": "一時チャットの会話内容はMAGIの履歴・ファイル・DBに保存しません。評価・共有は使えず、コピー・再試行・対応時の読み上げを使えます。IPと日ごとの利用回数は記録します。再読み込み・終了で内容を破棄します。コピー先には内容が残ります。外部AIには会話を送り、各社の保存方針が適用されます。一時チャットの音声はCloudflareの音声キャッシュを使いません。", "requires": ["temporary_chat"]},
     {"title": "パーソナライズ", "text": "呼び方とカスタム指示は端末・オリジンごとに保存し、同期しません。入力すると通常チャットの次の送信から、回答を生成する会社へ送ります（空なら送りません）。一時チャットでは、そのチャットの設定で明示的にオンにした場合だけ使います。一時での選択は通常チャットの設定を変更しません。設定を反映した回答は通常履歴や評価対象のやり取りに残ることがあります。", "requires": ["personalization"]},
@@ -161,8 +161,18 @@ export const DEFAULTS = {
   persona_history_max_chars: 400, // 人格の履歴に入れる、過去の回の自分の意見1件あたりの上限（意見は120字以内の指定）
   persona_response_max_chars: 4000, // 120字の指示を大きく外した応答が討議の入力を膨らませないための保険
   direct_persona_max_tokens: 1536, // 1人格への個別質問は本回答なので、討議カード（512）より出力上限に余裕を持たせる
-  daily_limit: 60,  // IP×日次の上限（メッセージ数）
-  global_daily_limit: 300, // 全利用者の合計の日次の上限。ふだんは多い日でも30回ほどなので、その10倍
+  // 通常チャットの上限は MAGIトークン（呼び出しをざっくり重みづけした利用量。下の tokens）で数える。
+  // ふつうの討議は1回8トークンほど（3人格×2回・判定・統合）なので、以前の回数の上限（IP 60回・全体300回）をそれぞれ8倍した値
+  daily_limit: 480,  // IP×日次の上限（MAGIトークン）
+  global_daily_limit: 2400, // 全利用者の合計の日次の上限（MAGIトークン）
+  // MAGIトークンの重み（→ src/index.js の magiTokenWeight）。本体の呼び出し（3人格・統合・判定・事実の回答）は1、
+  // Web検索つきは2、出力上限が main_min_output より小さい補助の呼び出し（題・次の質問・絵文字・議題化・記憶・ページ選び）は0。
+  // 送った時点で数える（応答の前に止めた呼び出しも、上流は受け取って課金しうるので数える）。
+  // 会話の初めに reserve（ふつうの討議の量）を予約して残りがあるかを確かめ、終わってから使った分に合わせる
+  // （残りが少しでもあれば始めるので、最後の1回で上限を少し超えることはある）。
+  // site_followup は404検索の会話の続き1回の量（ページ選び0＋直接の回答1。答え直しの分を見込んで2）。
+  // legacy_limit は、トークンを知らない配布済みの画面に /magi2/usage を回数として見せるときの上限（以前の60回）
+  tokens: { main_min_output: 512, main: 1, aux: 0, web: 2, reserve: 8, site_followup: 2, legacy_limit: 60 },
   // rate_limit の行（IP・全体の回数、通知を送った印）を残す日数。どの上限も当日（UTC）の行しか読まない。
   // 本番確認の予算ガード（qa:）の行は加算の記録なので、日次の整理で消さない
   rate_limit_retention_days: 7,
