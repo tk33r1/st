@@ -10,8 +10,8 @@ export function privacyFeatures(env) {
   return { privacy_contract: 1, temporary_chat: env.TEMPORARY_CHAT_ENABLED !== 'false',
     personalization: env.PERSONALIZATION_ENABLED !== 'false',
     temporary_personalization: env.TEMPORARY_CHAT_ENABLED !== 'false' && env.PERSONALIZATION_ENABLED !== 'false', temporary_speech: env.TEMPORARY_CHAT_ENABLED !== 'false',
-    // 会話をまたぐ記憶（MEMORY）とカレンダーに追加（CALENDAR）。止めたときは画面が送らない・メニューに出さない
-    memory: env.MEMORY_ENABLED !== 'false', calendar: env.CALENDAR_ENABLED !== 'false' };
+    // 会話をまたぐ記憶（MEMORY）。止めたときは画面が送らない
+    memory: env.MEMORY_ENABLED !== 'false' };
 }
 export function chatPrivacy(body) {
   const declared = ['privacy_contract', 'conversation_mode', 'personalization', 'temporary_personalization', 'memory'].some(key => Object.hasOwn(body, key));

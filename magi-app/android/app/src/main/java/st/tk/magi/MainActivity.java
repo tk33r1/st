@@ -19,7 +19,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MagiUpdatePlugin.class);
         registerPlugin(MagiLocationPlugin.class);
         registerPlugin(MagiScreenshotPlugin.class);
-        registerPlugin(MagiCalendarPlugin.class);
         super.onCreate(savedInstanceState);
         // 対応する全版（Android 8以降）で共通に画面端まで描き、SystemBarsが余白を画面へ伝える。
         EdgeToEdge.enable(this);
