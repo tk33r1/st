@@ -1,4 +1,4 @@
-import { BIDI_CONTROL_CHARS, INTENT_CLASSIFY, REPLY_LANGUAGE, SHARED } from './personas.js';
+import { BIDI_CONTROL_CHARS, CRISIS, INTENT_CLASSIFY, REPLY_LANGUAGE, SHARED } from './personas.js';
 
 // AI の JSON 出力が、決めたキーをちょうど持つ object か。
 export const exactKeys = (value, keys) => value && !Array.isArray(value) && typeof value === 'object'
@@ -114,8 +114,9 @@ export function classificationPayload({ profile = 'chat', texts = [], seed, hasL
     ...(!hasLanguage && languageSeed.trim() ? { language_seed: languageSeed } : {}),
     ...(hasImages ? { latest_images: refs } : {}),
   };
+  // votable と crisis は文字の発言だけで聞く（画像だけの発言の危機は判定しない）
   let names = cfg.profiles[profile].questions.filter(name => name === 'language'
-    ? !hasLanguage && !!languageSeed.trim() : name === 'votable' ? hasText : hasLatest);
+    ? !hasLanguage && !!languageSeed.trim() : name === 'votable' || name === 'crisis' ? hasText : hasLatest);
   if (!names.length) return null;
   // 直前の追加質問に対する回答だけ、通常のAI返信とは分けて分類の材料にする。
   if (profile === 'chat' && clarification) state.clarification = clarification;
@@ -174,6 +175,20 @@ export function acceptedChoice(name, answer, factMode = false) {
     && typeof answer.choice === 'string' && Object.hasOwn(question.criteria, answer.choice)
     && typeof answer.confidence === 'number' && Number.isFinite(answer.confidence)
     && answer.confidence >= INTENT_CLASSIFY.min_confidence[name] && answer.confidence <= 1 ? answer.choice : null;
+}
+
+// つらい気持ちの手元の規則（CRISIS.patterns）。Jev が risk と言えないときだけ使う
+export function crisisRule(text) {
+  const normalized = String(text || '').normalize('NFKC');
+  return CRISIS.patterns.some(re => re.test(normalized));
+}
+
+// crisis の判定。risk・none は Jev の答えのまま。uncertain・低確信・判定なし（キーなし・失敗・時間切れ）は手元の規則で risk か決める。
+// 返り値は { level: 'risk'|'none'|'uncertain'|null, source: 'jev'|'rule'|null }
+export function crisisVerdict(choice, text) {
+  if (choice === 'risk' || choice === 'none') return { level: choice, source: 'jev' };
+  if (crisisRule(text)) return { level: 'risk', source: 'rule' };
+  return { level: choice || null, source: choice ? 'jev' : null };
 }
 
 export async function classifyQuery(env, input, signal, log) {
@@ -250,6 +265,9 @@ export async function classifyQuery(env, input, signal, log) {
   return {
     langNote: languageNote(language),
     malice: ['identity', 'extraction', 'extreme'].includes(choices.malice) ? choices.malice : null,
+    // つらい気持ちへの備え（通常チャットだけ）。画面へ送る classification には入れない
+    crisis: profile === 'chat' ? crisisVerdict(choices.crisis, texts.at(-1)) : null,
+    crisisConfidence: choices.crisis ? answers.crisis.confidence : null,
     // Web検索へ所在地を渡すか（事実モードの一般会話だけ）。画面へ送る classification には入れない
     place: choices.place || null,
     maliceConfidence: choices.malice ? answers.malice.confidence : null,

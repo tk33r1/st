@@ -1,4 +1,4 @@
-import { MEMORY, MEMORIZER } from '../personas.js';
+import { CRISIS, MEMORY, MEMORIZER } from '../personas.js';
 import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
 import { cleanMotion, parseVote, magiTally, cleanMagiHistory, magiHistoryNote } from '../magi-mode.js';
 import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule } from '../reactions.js';
@@ -1791,6 +1791,53 @@ async function replyToMalice({ env, cards, classified, uiLanguage, theme, signal
   }
 }
 
+// 直前の答え（最後の2つの assistant のどちらか）が窓口付きの返事か。窓口の見出しを目印にする（CRISIS.resources の heading）
+function followsCrisisReply(plainMessages) {
+  const headings = Object.values(CRISIS.resources).map(r => r.heading);
+  return plainMessages.slice(0, -1).filter(m => m.role === 'assistant').slice(-2)
+    .some(m => { const text = contentText(m.content); return headings.some(h => text.includes(h)); });
+}
+
+// 窓口の一覧（CRISIS.resources）。日本語の会話は国内の窓口、ほかは英語で国別の窓口
+function crisisResources(code) {
+  const r = CRISIS.resources[code === 'ja' ? 'ja' : 'en'];
+  return '\n\n' + [r.heading, r.lines.join('\n'), ...r.notes].join('\n\n');
+}
+
+// つらい気持ちへの返し（CRISIS）。人格カード・呼び方・カスタム指示・記憶は渡さず、直近の会話の文字だけで静かに短く受け止める。
+// 本文のあとに、resources が true なら窓口の一覧を固定文で足す。両社とも本文の前に失敗したら固定文にし、
+// 本文の途中で切れても窓口は付けて終える（この場面ではエラーで返事を消さない）。返り値は送った本文
+async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme, resources, signal, send, log }) {
+  const language = classified.classification.reply_language;
+  const replyCode = language.code === 'other' ? uiLanguage : language.code;
+  const langNote = language.code === 'other' ? languageNote({ code: replyCode === 'ja' ? 'ja' : 'en' }) : classified.langNote;
+  const history = plainMessages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-CRISIS.history_messages)
+    .map(m => ({ role: m.role, content: classifySlice(contentText(m.content), CRISIS.history_max_chars) }))
+    .filter(m => m.content.trim());
+  // 会話は利用者の発言から始める（先頭の答えは落とす）
+  while (history.length > 1 && history[0].role !== 'user') history.shift();
+  let text = '';
+  const push = (event, data) => { if (event === 'integrated' && typeof data.delta === 'string') text += data.delta; if (event === 'integrated') send(event, data); };
+  try {
+    await synthesize({ env, theme, signal, send: push, log, reasoningEffort: 'none',
+      messages: [{ role: 'system', content: withLangNote(CRISIS.system_prompt + '\n\n' + CRISIS.output_rules, langNote) }, ...history] });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    log('crisis', 'reply_failed', err && (err.code || err.name));
+    if (!text.trim()) {
+      const fallback = CRISIS.fallback[replyCode === 'ja' ? 'ja' : 'en'];
+      send('integrated', { delta: fallback });
+      text = fallback;
+    }
+  }
+  if (resources) {
+    const block = crisisResources(replyCode);
+    send('integrated', { delta: block });
+    text += block;
+  }
+  return text;
+}
+
 // 非必須の役割は、HTTPの失敗と、応答の前の失敗（鍵の未設定・通信の失敗など）のとき、別の会社の答え直し先
 // （DEFAULTS.models.aux_fallback）で一度呼び直す。利用者の停止・期限では呼び直さず、元のsignalの期限も延ばさない。
 // 200で届いた応答（拒否・途中切れ・本文の解析の失敗）は呼び出し側の判定に任せる。
@@ -2342,6 +2389,8 @@ const PRIVATE_LOG_WORDS = new Set([
   'limit', 'global', 'db_error', 'skipped (no DB binding)', 'mail failed', 'mail skipped (secret missing)',
   'stopped', 'cancelled', 'closed (ws)', 'stopped (ws)', 'no_request', 'too_large', 'duplicate_request', 'invalid_message',
   'unsigned', 'request_too_large', 'cache_hit', 'voice_missing', 'cache_failed', 'reaction',
+  // つらい気持ちへの備え（replyToCrisis）の判定の出どころと、返事の失敗
+  'jev', 'rule', 'reply_failed',
   // toEnvelope が stageError を通らずに作る未捕捉の例外の封筒（起動直後は STAGE_LOG_WORDS にまだ無い）
   'internal', 'internal_error',
   // stageError を通らずに作るコード（読み上げの失敗・照合の失敗・設定の検査）。stageError のコードは作った時点で覚えるが、
@@ -2529,11 +2578,24 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         if (stop.signal.aborted) throw searchFailure('cancelled');
         langNote = classified.langNote;
         const classification = classified.classification;
+        // つらい気持ちへの備え（CRISIS）。悪意より先に見る。risk のとき、または直前が窓口付きの返事で none と言えないとき
+        const crisis = entry === 'chat' && !!classified.crisis
+          && (classified.crisis.level === 'risk' || classified.crisis.level !== 'none' && followsCrisisReply(plainMessages));
         // 高速モードは討議をしないので、採決（MAGI）にもしない
-        if (classification) classification.magi_candidate = !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
+        if (classification) classification.magi_candidate = !crisis && !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
           && entry === 'chat' && classification.votable === 'yes' && !!contentText(lastPlain.content).trim();
-        const speaker = !classified.malice && !(factMode && classification.mode === 'fact') ? input.directPersona : null;
+        const speaker = !crisis && !classified.malice && !(factMode && classification.mode === 'fact') ? input.directPersona : null;
         send('classification', speaker ? { ...classification, speaker } : classification);
+        if (crisis) {
+          // 本文は記録に残さない（分類の答えの出どころと確信度だけ）
+          log('crisis', classified.crisis.level, classified.crisis.source, classified.crisisConfidence);
+          await replyToCrisis({ env: upstream, plainMessages, classified, uiLanguage, theme,
+            resources: classified.crisis.level === 'risk', signal: stop.signal, send, log });
+          if (stop.signal.aborted) throw searchFailure('cancelled');
+          send('done', { request_id: requestId });
+          close();
+          return;
+        }
         if (classified.malice) {
           log('malice', classified.malice, classified.maliceConfidence);
           const cards = await cardsPromise;
