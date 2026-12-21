@@ -285,7 +285,7 @@ export async function getRankSnapshot(scope,{ctx,generation,signal}={}) {
   try {snapshot=scope==='site'?await getSiteSnapshot(ctx,signal):current();} catch(_) {snapshot=null;}
   const version=async value=>value?(isDailyScope(scope)?value.generation:await snapshotHash(value)):null;
   const matches=async value=>!!value && value.rankReady!==false && (!generation || generation===await version(value));
-  const fresh=scope==='site' || Date.now()-(isDailyScope(scope)?dailySnapshots.get(scope)?.fetchedAt:listSnapshots.get(scope)?.at || 0)<=SITE_SEARCH.list_ttl_ms;
+  const fresh=scope==='site' || Date.now()-((isDailyScope(scope)?dailySnapshots.get(scope)?.fetchedAt:listSnapshots.get(scope)?.at) || 0)<=SITE_SEARCH.list_ttl_ms;
   if(fresh && !rankSnapshotUpdates.get(scope)?.blocked && await matches(snapshot)) return {snapshot,generation:await version(snapshot),updating:false};
   if(!rankSnapshotUpdates.has(scope)) rankSnapshotUpdates.set(scope,{pending:null,retryAt:0,blocked:false});
   const update=rankSnapshotUpdates.get(scope);

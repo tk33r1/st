@@ -8,7 +8,7 @@ import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSea
 import { classifyImageAssets, classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, crisisRule, exactKeys, languageNote } from '../classification.js';
 import { devicePlace, readResearchResponse, requestPlace, researchLabelLanguage, researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult, withSourceIcons } from '../research.js';
 import { qaBudgetEnv } from '../qa-budget.js';
-import { createUsageMeter, MAGI_COST_GLOBAL, MAGI_COST_GLOBAL_LIMIT, MAGI_COST_IP_LIMIT, MAGI_COST_UNIT, magiCostKey, usagePricing } from '../usage-cost.js';
+import { costLimitOf, createUsageMeter, MAGI_COST_GLOBAL, MAGI_COST_GLOBAL_LIMIT, MAGI_COST_IP_LIMIT, MAGI_COST_UNIT, magiCostKey, reserveUsageCost, usagePricing } from '../usage-cost.js';
 import { sameSecret } from '../secret.js';
 import { hex, utf8Length } from '../bytes.js';
 // デプロイ時点の人格カード。wrangler がデプロイ時にバンドルへ取り込む（config/ai-models.json と同じ）。
@@ -248,15 +248,37 @@ function readRateCount(db, key, day) {
   return db.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
 }
 
-async function readCostBalance(db, ip, day) {
-  const [row, global] = await Promise.all([readRateCount(db, magiCostKey(ip), day), readRateCount(db, MAGI_COST_GLOBAL, day)]);
-  return { used: row?.count ?? 0, globalUsed: global?.count ?? 0 };
+// 統合1回の最小の予約額。ライトとダークの高いほう（いまの単価で約0.81円）。出力の上限いっぱいと、
+// どの統合にも入る固定の指示（骨格・役割（討議・採決・高速の長いほう）・統合人格のカード・口調の決まり）だけを見込む。
+// 質問・履歴・ページ一覧などは含めない
+function costHeadroom(snapshot) {
+  const at = Date.now();
+  const role = [SYNTHESIZER.role.chat, SYNTHESIZER.role.magi, FAST_REPLY.role].reduce((a, b) => b.length > a.length ? b : a);
+  const messages = [
+    { role: 'system', content: withCard({ ...SYNTHESIZER, system_prompt: SYNTHESIZER.system_prompt + '\n' + role },
+      personaCards.cards, PERSONA_CONTEXT.synth_header).system_prompt },
+    { role: 'system', content: SYNTHESIZER.voice_rules },
+  ];
+  return Math.max(...[DEFAULTS.models.synthesizer, DEFAULTS.models.synthesizer_dark]
+    .map(cfg => reserveUsageCost(snapshot, cfg.provider, { model: cfg.model, max_tokens: cfg.max_tokens, messages }, at)));
 }
 
-async function startCostMeter(db, ip, day, log) {
+// 残額が統合1回の予約額を下回ったら、その日の上限に達したと扱う（limited・globalFull）。
+// 予約は残額に収まるときしか通らず、精算はふつう予約より少なく戻すので、「使った額 ≥ 上限」にはまず届かない。
+// その基準では、入口を通った会話が分類・3人格の分だけ払って統合の予約で断られ、利用量の表示・全体上限の通知も出ない。
+// 入口（通常チャットと404の続き）・/magi2/usage・全体上限の通知はこの判定にそろえる。
+async function readCostBalance(db, ip, day, log, ctx) {
+  const [row, global, snapshot] = await Promise.all([readRateCount(db, magiCostKey(ip), day), readRateCount(db, MAGI_COST_GLOBAL, day),
+    usagePricing(db, log, ctx)]);
+  const used = row?.count ?? 0, globalUsed = global?.count ?? 0, headroom = costHeadroom(snapshot);
+  const ipFull = MAGI_COST_IP_LIMIT - used < headroom, globalFull = MAGI_COST_GLOBAL_LIMIT - globalUsed < headroom;
+  return { used, globalUsed, ipFull, globalFull, limited: ipFull ? 'ip' : globalFull ? 'global' : null };
+}
+
+async function startCostMeter(db, ip, day, log, ctx) {
   const key = magiCostKey(ip);
   return createUsageMeter({
-    snapshot: await usagePricing(db, log), log,
+    snapshot: await usagePricing(db, log, ctx), log,
     // countUpPair の比較は <。今回の予約を含めて上限を超えない値にする。
     reserve: step => countUpPair(db, key, MAGI_COST_GLOBAL, day, MAGI_COST_IP_LIMIT - step + 1, MAGI_COST_GLOBAL_LIMIT - step + 1, step),
     settle: delta => settlePair(db, key, MAGI_COST_GLOBAL, day, delta),
@@ -264,13 +286,14 @@ async function startCostMeter(db, ip, day, log) {
 }
 
 // 登録（react:）と取り消し（react-remove:）は別の枠で数える。登録の上限に達しても、トークンで所有を示す取り消しは止めない
+// 日次の上限に達した利用者は、分ごとの行にも書かない（読むだけで断る。連打のたびに D1 へ書き込まない）。
+// 利用者の日次とサイト全体の日次（登録と取り消しの合計）は一緒に進め、多数の IP からの連打でも D1 の書き込みの無料枠を使い切らない
 async function consumeReactionLimit(db, op, ip, now) {
-  const key = (op === 'remove' ? 'react-remove:' : 'react:') + ip;
-  for (const [period, limit] of [[now.slice(0, 16), DEFAULTS.reactions.minute_limit], [now.slice(0, 10), DEFAULTS.reactions.daily_limit]]) {
-    if (await countUp(db, key, period, limit) == null) {
-      throw stageError('rate_limit', 'reaction_limit_exceeded', 'リアクションの利用上限に達しました。時間を置いてお試しください', { http_status: 429, retryable: true });
-    }
-  }
+  const key = (op === 'remove' ? 'react-remove:' : 'react:') + ip, day = now.slice(0, 10), limits = DEFAULTS.reactions;
+  const exceeded = () => stageError('rate_limit', 'reaction_limit_exceeded', 'リアクションの利用上限に達しました。時間を置いてお試しください', { http_status: 429, retryable: true });
+  if (((await readRateCount(db, key, day))?.count ?? 0) >= limits.daily_limit) throw exceeded();
+  if (await countUp(db, key, now.slice(0, 16), limits.minute_limit) == null) throw exceeded();
+  if ((await countUpPair(db, key, 'react:global', day, limits.daily_limit, limits.global_daily_limit)).limited) throw exceeded();
 }
 
 // --- マルチモーダル入力（画像）---
@@ -776,7 +799,7 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
   const fail = searchFail({ requestId, cors });
   const started = Date.now();
   let rank = false; // ②の要求は site_rank の1行だけを残す（③の elapsed_ms に混ぜない）
-  let costMeter = null;
+  let costMeter = null, costDay = null;
   try {
     return await searchDeadline(SITE_SEARCH.request_timeout_ms, async signal => {
       const params = new URL(request.url).searchParams;
@@ -819,22 +842,23 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
       // 初回の AI 検索は従来どおり IP → 全体の順で、全体の上限で断った回も IP の回数を残す
       // 続きは通常チャットの MAGIトークンの行なので、続き1回の量（DEFAULTS.tokens.site_followup）を進める
       const costActive = history.length > 0 && env.MAGI_YEN_QUOTA === 'true';
-      const balance = costActive ? await readCostBalance(env.DB, ip, day) : null;
       const counted = costActive
-        ? { limited: balance.used >= MAGI_COST_IP_LIMIT ? 'ip' : balance.globalUsed >= MAGI_COST_GLOBAL_LIMIT ? 'global' : null }
+        ? { limited: (await readCostBalance(env.DB, ip, day, log, ctx)).limited }
         : history.length > 0
         ? await countUpPair(env.DB, quota.ipKey, quota.globalKey, day, quota.ipLimit, quota.globalLimit, DEFAULTS.tokens.site_followup)
         : await countUp(env.DB, quota.ipKey, day, quota.ipLimit) == null ? { limited: 'ip' }
           : await countUp(env.DB, quota.globalKey, day, quota.globalLimit) == null ? { limited: 'global' } : {};
       if (counted.limited === 'ip') return fail(429, 'daily_limit_exceeded');
       if (counted.limited === 'global') {
-        ctx.waitUntil(sendAlert(env, log, quota.alert, quota.subject, [
+        // 円建ての続きは通常チャットと同じ全体の枠なので、通常チャットと同じ通知（上限の値も円建て）
+        if (costActive) alertGlobalLimit(env, ctx, log, day, true, true);
+        else ctx.waitUntil(sendAlert(env, log, quota.alert, quota.subject, [
           `UTC日付: ${day}`, `全体上限: ${quota.globalLimit}`,
         ], true).catch(() => log('site_search', 'alert_failed')));
         return fail(429, 'global_daily_limit_exceeded');
       }
       if (signal.aborted) throw searchFailure('cancelled');
-      if (costActive) costMeter = await startCostMeter(env.DB, ip, day, log);
+      if (costActive) { costDay = day; costMeter = await startCostMeter(env.DB, ip, day, log, ctx); }
       const upstream = searchUpstream(env, ctx, log, '404検索');
       if (costMeter) upstream.usageMeter = costMeter;
       let langNote = languageNote({ code: body.locale }), language = replyLanguage;
@@ -867,8 +891,11 @@ async function handleSiteSearch(request, env, ctx, { requestId, cors, log }) {
       await costMeter?.finish();
       return reply(result, answer);
     }, request.signal);
-  } catch (_) {
-    if (costMeter?.limited) return fail(429, costMeter.limited === 'ip' ? 'daily_limit_exceeded' : 'global_daily_limit_exceeded');
+  } catch (error) {
+    const costLimited = costLimitOf(error);
+    // 途中で全体の予約に断られた回も、入口で断った回と同じく管理者へ知らせる（1日1通）
+    if (costLimited === 'global') alertGlobalLimit(env, ctx, log, costDay, true, true);
+    if (costLimited) return fail(429, costLimited === 'ip' ? 'daily_limit_exceeded' : 'global_daily_limit_exceeded');
     // ②がここに来るのは切断だけ（②の期限は内側で応答する）。②の記録は handleSiteRank の1行に任せる
     if (!rank) log('site_search', 'unavailable');
     return fail(503, 'search_unavailable');
@@ -1540,7 +1567,7 @@ async function synthesize({ env, messages, theme, signal, send, log, reasoningEf
     try {
       return await withTimeout(DEFAULTS.timeouts.synthesizer_ms, async parent => {
         const { ac, detach } = linkAbort(parent);
-        let noText = false;
+        let noText = false, completed = false;
         let first = setTimeout(() => { noText = true; ac.abort(); }, DEFAULTS.timeouts.synthesis_first_text_ms);
         const push = (event, value) => {
           if (ac.signal.aborted) return;
@@ -1561,11 +1588,18 @@ async function synthesize({ env, messages, theme, signal, send, log, reasoningEf
             split ? decisionPointSplitter(value => { point = value; }) : null);
           const answer = await readSynthesis(res.body, push, cfg.provider, ac.signal, splitter);
           if (split && point) split(point);
+          completed = true;
           return answer;
         } catch (error) {
           if (noText) throw stageError('synthesizer_call', 'first_text_timeout', '統合応答の本文が始まりませんでした', { retryable: true });
           throw error;
-        } finally { clearTimeout(first); detach(); ac.abort(); }
+        } finally {
+          // 読み終えた回は中止しない。readSynthesis は終端の印で読むのをやめるので、上流の接続はまだ閉じていないことがある。
+          // ここで中止すると、円建ての計量（usageMeter）が複製した本文から読む使用量まで捨てられ、予約のまま残る。
+          // 自分の側の本文は readSynthesis が閉じ、複製の側は終端まで読んで閉じる
+          clearTimeout(first); detach();
+          if (!completed) ac.abort();
+        }
       }, signal);
     } catch (error) {
       if (attempt || emitted || signal?.aborted) throw error;
@@ -1776,7 +1810,7 @@ async function researchAnswer({ upstream, messages, fallbackMessages = messages,
     const cfg = { ...model, reasoning_effort: RESEARCH.reasoning_effort };
     if (signal.aborted) throw searchFailure('cancelled');
     try {
-      const result = await withTimeout(RESEARCH.timeout_ms, async stop => {
+      const researchCall = async stop => {
         // 原案を表示する前に出典の実本文と照合する。未確認の値を先にストリームへ漏らさない。
         const reader = researchReader(cfg.provider, () => {}, RESEARCH.sources_max);
         let body = researchRequestBody(cfg, input, place);
@@ -1802,6 +1836,14 @@ async function researchAnswer({ upstream, messages, fallbackMessages = messages,
           body = { ...body, messages: [...body.messages, { role: 'assistant', content }] };
           reader.beginTurn();
         }
+      };
+      const result = await withTimeout(RESEARCH.timeout_ms, async parent => {
+        // 失敗した回は上流の接続を切る。円建ての計量が本文を複製して読む間は、こちらが読むのをやめても接続が残り、
+        // 上流が最後まで生成を続けて課金されうる。成功した回は切らない（計量が終端まで読む）
+        const { ac: call, detach } = linkAbort(parent);
+        try { return await researchCall(call.signal); }
+        catch (error) { call.abort(); throw error; }
+        finally { detach(); }
       }, signal);
       if (signal.aborted) throw searchFailure('cancelled');
       emitted = true;
@@ -2087,7 +2129,10 @@ async function readChatInput(request, parsed = null) {
   // content は文字列 or パート配列。本文と人格の過去の意見を正規化する
   const counters = { total: 0, imageBytes: 0, text: 0, attachment: 0 };
   messages = messages.map(m => normaliseMessage(m, counters));
-  if (privacy.personalization) checkText(JSON.stringify(privacy.personalization), 10000, counters);
+  // パーソナライズも記憶と同じく履歴の合計に数えない（chatPrivacy が文字数を検査済みの別枠）。JSON の大きさだけを確かめる
+  if (privacy.personalization && JSON.stringify(privacy.personalization).length > 10000) {
+    throw stageError('bad_request', 'text_too_long', '本文は 10000 文字までです', { retryable: false });
+  }
   // 記憶は履歴の合計に数えない。chatPrivacy が件数・1件・合計の文字数（MEMORY）で検査済みの別枠で、
   // 画面は履歴を件数でしか切らないので、数えると記憶が多い利用者だけ長い会話が history_too_long で続けられなくなる
   if (messages[messages.length - 1].role !== 'user') {
@@ -2378,6 +2423,8 @@ async function runDiscussion({ upstream, cards, plainMessages, messages = plainM
 // 個別対話。通常討議の人格カード・言語・添付・履歴を共用し、統合を挟まない。出力上限が広いのでタイムアウトも本回答と同じ枠にする。
 async function runPersonaAnswer({ upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise,
   page, music, personalization, signal, send, log }, speaker) {
+  // 1人格の答えがこの回の答えなので、高速回答の統合と同じくページ選びを待ってから人格に渡す（リンクだけ出して人格が知らない、にしない）
+  pageChoice = await settledPageChoice(pagesPromise, pageChoice, page, signal);
   const person = discussionPersonas({ cards, direct: true, guide, music, pageChoice, personalization, langNote }).find(p => p.codename === speaker);
   const content = messages.at(-1).content;
   const thread = personaThread(speaker, messages.slice(0, -1), langNote ? joinContent(content, langNote) : content);
@@ -2386,7 +2433,7 @@ async function runPersonaAnswer({ upstream, cards, messages, langNote, theme, gu
     person, thread, child, log, 1, theme ? PERSONA_TEMPERATURE[theme] : undefined), signal);
   if (signal.aborted) throw searchFailure('cancelled');
   send('integrated', { delta: answer });
-  sendPages(send, await settledPageChoice(pagesPromise, pageChoice, page, signal), signal);
+  sendPages(send, pageChoice, signal);
   return answer;
 }
 
@@ -2481,11 +2528,13 @@ const PRIVATE_LOG_WORDS = new Set([
   'light', 'dark', ...Object.keys(PROVIDERS), ...Object.keys(PROVIDER_NAMES), ...PERSONAS.map(p => p.codename), SYNTHESIZER.codename,
   ...Object.keys(INTENT_CLASSIFY.profiles), ...[INTENT_CLASSIFY.questions, INTENT_CLASSIFY.fact_questions]
     .flatMap(questions => Object.entries(questions).flatMap(([name, q]) => [name, ...Object.keys(q.criteria || {})])),
+  // 円建ての計量（usage-cost.js）と精算・記憶の抜き出しの固定語
+  'storage_read_failed', 'storage_write_failed', 'using last verified prices', 'estimate', 'refund', 'settle_error', 'invalid',
   // 例外は種類だけ（文は伏せる）
   'Error', 'TypeError', 'SyntaxError', 'RangeError', 'AbortError', 'TimeoutError',
 ]);
 // alert:… は sendAlert の鍵（会社名・状態・固定の名前だけでできる）。…_http_<状態> は上流の HTTP 状態だけを差し込んだ失敗の理由
-const PRIVATE_LOG_FORMS = /^(?:alert:[a-z-]+(?::(?:\d{3}|[a-z-]+))?|HTTP \d{3}|(?:after )?r\d{1,2}|(?:(?:render|speech|research)_)?http_\d{3}|(?:attempt|len|personas|cards|images)=\d+|finish_reason=(?:stop|length|content_filter|tool_calls|null|undefined)|\d{4}-\d{2}-\d{2})$/;
+const PRIVATE_LOG_FORMS = /^(?:alert:[a-z-]+(?::(?:\d{3}|[a-z-]+))?|HTTP \d{3}|(?:after )?r\d{1,2}|(?:(?:render|speech|research)_)?http_\d{3}|(?:attempt|len|personas|cards|images|count)=\d+|finish_reason=(?:stop|length|content_filter|tool_calls|null|undefined)|\d{4}-\d{2}-\d{2})$/;
 const privateLogValue = v => v == null || typeof v === 'number' || typeof v === 'boolean'
   || typeof v === 'string' && (PRIVATE_LOG_WORDS.has(v) || STAGE_LOG_WORDS.has(v) || PRIVATE_LOG_FORMS.test(v)) ? v : '[redacted]';
 const privateLog = log => (stage, ...args) => log(stage, ...args.map(privateLogValue));
@@ -2507,16 +2556,28 @@ async function speechEvent(env, spoken, lang, input, log) {
 // 同時に大量に送られても、終わりに合わせる前の会話の数は回数で数えていたころと同じくらいに収まる）。
 // 残りが無い・DB の失敗なら断る応答を、予約できたら null を返す。使った量との差は会話の終わりに settlePair で合わせる
 // note は断りの文の後ろに足す1文（つらい気持ちの窓口。crisisLimitNote）
+// サイト全体の上限に達したことを管理者へ知らせる（鍵 alert:global で1日1通）。入口で断った回のほか、円建てで会話・404の続きの
+// 途中に全体の予約で断られた回も送る（高い呼び出しが先に断られると、入口の判定に届くまで通知が遅れるため）
+function alertGlobalLimit(env, ctx, log, day, costActive, redact = false) {
+  const total = costActive ? MAGI_COST_GLOBAL_LIMIT / MAGI_COST_UNIT : DEFAULTS.global_daily_limit;
+  const where = costActive ? 'workers/magi2/usage-cost.js の MAGI_COST_GLOBAL_LIMIT' : 'workers/magi2/personas.js の DEFAULTS.global_daily_limit';
+  ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${total} MAGIトークン）に達しました`, [
+    `MAGI（magi2）の利用量が、UTC の ${day} に全利用者の合計で ${total} MAGIトークンに達しました。`,
+    '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
+    'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
+    `上限は ${where} です。`,
+  ], redact).catch(e => log('alert', 'failed', e && e.message)));
+}
+
 async function chatQuotaError(env, ctx, ip, day, { requestId, cors, log, note = '' }) {
   try {
     // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の量も進めない（全体の上限の日に試すたび used が増えない）
     const costActive = env.MAGI_YEN_QUOTA === 'true';
-    const current = costActive ? await readCostBalance(env.DB, ip, day) : null;
+    const current = costActive ? await readCostBalance(env.DB, ip, day, log, ctx) : null;
     const counted = costActive
-      ? { count: current.used, limited: current.used >= MAGI_COST_IP_LIMIT ? 'ip' : current.globalUsed >= MAGI_COST_GLOBAL_LIMIT ? 'global' : null }
+      ? { count: current.used, limited: current.limited }
       : await countUpPair(env.DB, ip, 'global', day, DEFAULTS.daily_limit, DEFAULTS.global_daily_limit, DEFAULTS.tokens.reserve);
     const ipLimit = costActive ? MAGI_COST_IP_LIMIT / MAGI_COST_UNIT : DEFAULTS.daily_limit;
-    const totalLimit = costActive ? MAGI_COST_GLOBAL_LIMIT / MAGI_COST_UNIT : DEFAULTS.global_daily_limit;
     log('rate_limit', ip, day, counted.count ?? 'limit');
     if (counted.limited === 'ip') {
       return httpError(429, {
@@ -2529,12 +2590,7 @@ async function chatQuotaError(env, ctx, ip, day, { requestId, cors, log, note = 
     // 上限に達したらメールを送る（1日1通。ふだんの利用を大きく超えるので、使われ方を確かめる合図になる）
     if (counted.limited === 'global') {
       log('rate_limit', 'global', day, 'limit');
-      ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${totalLimit} MAGIトークン）に達しました`, [
-        `MAGI（magi2）の利用量が、UTC の ${day} に全利用者の合計で ${totalLimit} MAGIトークンに達しました。`,
-        '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
-        'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
-        '上限は workers/magi2/usage-cost.js の MAGI_COST_GLOBAL_LIMIT です。',
-      ]).catch(e => log('alert', 'failed', e && e.message)));
+      alertGlobalLimit(env, ctx, log, day, costActive);
       return httpError(429, {
         stage: 'rate_limit', code: 'global_daily_limit_exceeded',
         message: '本日の利用上限に達しました。明日またお試しください' + note,
@@ -2610,7 +2666,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
     const limited = await chatQuotaError(env, ctx, quota, tokenDay, { requestId, cors, log, note });
     if (limited) return refuse(limited);
     if (env.MAGI_YEN_QUOTA === 'true') {
-      costMeter = await startCostMeter(env.DB, quota, tokenDay, log);
+      costMeter = await startCostMeter(env.DB, quota, tokenDay, log, ctx);
       upstream.usageMeter = costMeter;
     } else reserved = true;
   } else {
@@ -2697,6 +2753,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           log('crisis', classified.crisis.level, classified.crisis.source, classified.crisisConfidence);
           await replyToCrisis({ env: upstream, plainMessages, classified, uiLanguage, theme, signal: stop.signal, send, log });
           if (stop.signal.aborted) throw searchFailure('cancelled');
+          await settle();
           send('done', { request_id: requestId });
           close();
           return;
@@ -2756,7 +2813,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         const motion = motionEvent?.votable ? motionEvent.text : null;
         const shortDebate = !motion && !factMode && ['site', 'music'].includes(classification.intent);
 
-        const { cards, guide, pageChoice, pagesPromise } = await chatSitePages({ env, ctx, log, cardsPromise, classification, motion,
+        // ページ選びの呼び出しも、ほかの上流と同じく円建ての予約・精算（upstream.usageMeter）を通す
+        const { cards, guide, pageChoice, pagesPromise } = await chatSitePages({ env: upstream, ctx, log, cardsPromise, classification, motion,
           entry, page, wantSitePages, searchText, signal: stop.signal, pageSignal: pageStop.signal });
         // 回答の経路は 事実回答 → 高速 → 討議 の順に決める（事実の問いは高速の指定より優先する。保存する mode も同じ判定を使う）
         const factAnswer = factMode && classification.mode === 'fact';
@@ -2804,10 +2862,13 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           const speech = await speechEvent(env, spoken, speechLanguage(classification?.reply_language?.code), input, log);
           if (speech) send('speech', speech);
         }
+        // 確認質問で終えた回は、捨てるタイトル・記憶・ページ選びを先に止める（精算がそれらの応答を待たない）
+        if (clarified) pageStop.abort();
         await settle();
         send('done', { request_id: requestId });
         close();
       } catch (err) {
+        pageStop.abort();
         await settle();
         // 利用者が止めたときは、もう誰も読んでいないので何も送らない
         if (stop.signal.aborted) { log('client', 'stopped', err && (err.name || err.message)); close(); return; }
@@ -2817,11 +2878,14 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           log('error', 'upstream', 'timeout');
           send('error', toEnvelope(env2, requestId));
         } else {
-          const e = costMeter?.limited
-            ? toEnvelope(stageError('rate_limit', costMeter.limited === 'ip' ? 'daily_limit_exceeded' : 'global_daily_limit_exceeded',
+          const costLimited = costLimitOf(err);
+          const e = costLimited
+            ? toEnvelope(stageError('rate_limit', costLimited === 'ip' ? 'daily_limit_exceeded' : 'global_daily_limit_exceeded',
               '今日の利用枠が残り少ないため、回答を続けられません。', { retryable: false }), requestId)
             : toEnvelope(err, requestId);
-          if (input.privacyContract) { delete e.detail; e.message = '回答を受信できませんでした'; }
+          // 上限の案内は入力・上流のエラーを含まない固定文なので、新契約でもそのまま見せる（上限に気づけるように）
+          if (input.privacyContract) { delete e.detail; if (!costLimited) e.message = '回答を受信できませんでした'; }
+          if (costLimited === 'global') alertGlobalLimit(env, ctx, log, tokenDay, true);
           log('error', e.stage, e.code, e.message);
           send('error', e);
         }
@@ -3148,14 +3212,15 @@ async function handleUsage(request, env, ctx, { requestId, cors, log, authorized
     const unit = url?.searchParams.get('unit');
     const resets = new Date(day + 'T00:00:00Z'); resets.setUTCDate(resets.getUTCDate() + 1);
     if (env.MAGI_YEN_QUOTA === 'true') {
-      const { used, globalUsed } = await readCostBalance(env.DB, quotaKey(request), day);
-      const bounded = Math.min(used, MAGI_COST_IP_LIMIT);
+      const { used, ipFull, globalFull } = await readCostBalance(env.DB, quotaKey(request), day, log, ctx);
+      // 残額が統合1回分を下回った日は、送っても答えられないので満杯として返す
+      const bounded = ipFull ? MAGI_COST_IP_LIMIT : Math.min(used, MAGI_COST_IP_LIMIT);
       const scale = unit === 'token' ? limit : DEFAULTS.tokens.legacy_limit;
       const amount = unit === 'cost'
         ? { used: bounded / MAGI_COST_UNIT, limit: MAGI_COST_IP_LIMIT / MAGI_COST_UNIT, unit: 'cost' }
         : { used: bounded === MAGI_COST_IP_LIMIT ? scale : Math.min(scale - 1, Math.ceil(bounded * scale / MAGI_COST_IP_LIMIT)),
           limit: scale, ...(unit === 'token' ? { unit: 'token' } : {}) };
-      return jsonResponse({ ...amount, day, resets_at: resets.toISOString(), global_full: globalUsed >= MAGI_COST_GLOBAL_LIMIT }, noStore);
+      return jsonResponse({ ...amount, day, resets_at: resets.toISOString(), global_full: globalFull }, noStore);
     }
     const read = key => env.DB.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
     const [row, total] = await Promise.all([read(quotaKey(request)), read('global')]);

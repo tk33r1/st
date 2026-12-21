@@ -1,6 +1,6 @@
 import bundledUsagePricing from '../../data/magi-usage-pricing.json';
 import aiModels from '../../config/ai-models.json';
-import { readLimited } from './site-search.js';
+import { keepShared, readLimited } from './site-search.js';
 
 const MICRO_YEN = 1000000;
 export const MAGI_COST_UNIT = MICRO_YEN / 10;
@@ -55,10 +55,13 @@ async function writeSharedPricing(db, value) {
     .bind(pricingKey, value.checked, value.fxDate, JSON.stringify(value)).first();
 }
 
+// 取得は要求をまたいで共有するので、始めた要求の ctx.waitUntil に載せる（keepShared）。載せないと、始めた要求が先に終わったときに
+// 取得が打ち切られ、待っている別の要求まで決着しないまま残りうる。
 let pricing = bundledUsagePricing, pending, refreshAfter = 0;
-export async function usagePricing(db, log) {
+export async function usagePricing(db, log, ctx) {
   if (Date.now() < refreshAfter) return pricing;
-  pending ??= (async () => {
+  pending ??= keepShared(ctx, (async () => {
+    let retryAfter = 3600000;
     let shared;
     try {
       shared = await readSharedPricing(db);
@@ -75,27 +78,34 @@ export async function usagePricing(db, log) {
       }
       const value = JSON.parse(await readLimited(response, 16384, signal, 1500));
       if (!validUsagePricing(value) || comparePricing(value, pricing) < 0) throw new Error('pricing_invalid_or_older');
+      let next = value;
       if (!shared || comparePricing(value, shared) > 0) {
-        if (await writeSharedPricing(db, value)) pricing = value;
-        else {
-          // 別の Worker が先に保存した場合は、保存済みの版でそろえる。
-          const saved = await readSharedPricing(db);
-          if (!saved || comparePricing(saved, pricing) < 0) throw new Error('pricing_storage_outdated');
-          pricing = saved;
+        try {
+          if (!await writeSharedPricing(db, value)) {
+            // 別の Worker が先に同じ版以上を保存した場合は、保存済みの版でそろえる。
+            const saved = await readSharedPricing(db);
+            if (saved && comparePricing(saved, value) >= 0) next = saved;
+          }
+        } catch (error) {
+          // 保存に失敗しても、検証済みの新しい価格表はこの Worker で使う。保存は1分後の取得でやり直す
+          log('usage_pricing', 'storage_write_failed', error.name);
+          retryAfter = 60000;
         }
       }
-      refreshAfter = Date.now() + 3600000;
+      if (comparePricing(next, pricing) >= 0) pricing = next;
     } catch (error) {
       log('usage_pricing', error.name, 'using last verified prices');
-      refreshAfter = Date.now() + 60000;
+      retryAfter = 60000;
     } finally {
+      refreshAfter = Date.now() + retryAfter;
       pending = null;
     }
     return pricing;
-  })();
+  })());
   return pending;
 }
 
+// input は長文料金の判定に使うトークン数（予約では現実に近い見積もり、精算では実際の使用量）。
 function ratesFor(snapshot, provider, body, at, input) {
   const model = snapshot.models[provider];
   if (model.id !== body.model) throw new Error('usage_model_unpriced');
@@ -119,6 +129,10 @@ function webToolBudget(body) {
 }
 
 // 入力は UTF-8 の長さ・画像上限・検索結果の余裕から予約し、観測できた使用量へ合わせる。
+// 各社のトークンは1バイト以上を表すので、UTF-8 のバイト数がテキストの上限になる（日本語は1文字3バイトで、実際は約1トークン）。
+// 予約額はこの上限で計算するが、長文料金かどうかはバイト数で判定しない。日本語では実際の3倍の量と見なし、
+// 境界のずっと手前で5倍の単価を当てて、当日未使用でも1回の上限を超えてしまう。判定は文字数（UTF-16 の長さ）で行い、
+// 外れても精算で実際の使用量に合わせる。
 export function reserveUsageCost(snapshot, provider, body, at) {
   let images = 0;
   const payload = JSON.stringify(body, (_name, value) => {
@@ -129,9 +143,10 @@ export function reserveUsageCost(snapshot, provider, body, at) {
     return value;
   });
   const web = webToolBudget(body);
-  const input = enc.encode(payload).length * 2 + 2048 + images * 8192 + web.input;
+  const fixed = 2048 + images * 8192 + web.input;
+  const input = enc.encode(payload).length + fixed;
   const output = body.max_tokens ?? body.max_completion_tokens ?? body.max_output_tokens ?? 0;
-  const rates = ratesFor(snapshot, provider, body, at, input);
+  const rates = ratesFor(snapshot, provider, body, at, payload.length + fixed);
   const perMillion = input * Math.max(rates.input, rates.write) + output * rates.output;
   return Math.max(1, Math.ceil(snapshot.jpyPerUsd * (perMillion + web.searches * rates.search * MICRO_YEN)));
 }
@@ -188,6 +203,8 @@ export async function readCostUsage(response, stream) {
     if (text === '[DONE]') return true;
     if (!text) return false;
     const event = JSON.parse(text);
+    // ストリームの途中のエラー（Anthropic の error・Responses API の error）は終端。使用量は確定しないので予約を残す
+    if (event.type === 'error') { usage = null; return true; }
     const next = event.message?.usage ?? event.response?.usage ?? event.usage;
     if (next) usage = { ...usage, ...next };
     if (event.type === 'message_stop' || event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') {
@@ -226,11 +243,15 @@ function searchCalls(output) {
   return output.filter(item => item.type === 'web_search_call' && (!item.action?.type || item.action.type === 'search')).length;
 }
 
+// 予約の拒否は例外に印（costLimited: 'ip' | 'global'）を付けて投げる。会話のエラーは最後に届いた例外で決め、
+// 別の会社へ切り替えた後の障害（503 など）を上限の超過として返さない。
+export function costLimitOf(error) {
+  return error?.costLimited ?? null;
+}
+
 export function createUsageMeter({ snapshot, reserve, settle, log }) {
   const pending = [];
-  let limited = null;
   return {
-    get limited() { return limited; },
     finish() { return Promise.allSettled(pending); },
     async fetch(provider, body, stream, send, signal, smallerBody) {
       const at = Date.now();
@@ -243,26 +264,31 @@ export function createUsageMeter({ snapshot, reserve, settle, log }) {
         result = await reserve(estimate);
       }
       if (result.limited) {
-        limited = result.limited;
-        throw new Error('magi_cost_limit');
+        const error = new Error('magi_cost_limit');
+        error.costLimited = result.limited;
+        throw error;
       }
       if (signal?.aborted) {
         await settle(-estimate);
         throw signal.reason;
       }
       const response = await send(body);
-      if (response.ok) {
-        pending.push((async () => {
-          try {
-            const { usage, searches } = await readCostUsage(response.clone(), stream);
-            const measured = measuredUsageCost(snapshot, provider, body, at, usage, searches);
-            if (measured !== null && measured !== estimate) await settle(measured - estimate);
-            if (measured === null) log('usage_cost', provider, 'estimate');
-          } catch (error) {
-            log('usage_cost', provider, error.name, 'estimate');
-          }
-        })());
+      if (!response.ok) {
+        // 各社は HTTP のエラー（4xx・5xx・429）で返した呼び出しに課金しない。予約を戻し、再試行や他社への切り替えで積み増さない。
+        // 送信の例外や途中の中断は、上流が受け取って課金した可能性があるので予約を残す。
+        try { await settle(-estimate); } catch (error) { log('usage_cost', provider, error.name, 'refund'); }
+        return response;
       }
+      pending.push((async () => {
+        try {
+          const { usage, searches } = await readCostUsage(response.clone(), stream);
+          const measured = measuredUsageCost(snapshot, provider, body, at, usage, searches);
+          if (measured !== null && measured !== estimate) await settle(measured - estimate);
+          if (measured === null) log('usage_cost', provider, 'estimate');
+        } catch (error) {
+          log('usage_cost', provider, error.name, 'estimate');
+        }
+      })());
       return response;
     },
   };
