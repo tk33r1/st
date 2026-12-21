@@ -5,7 +5,7 @@ import { pickReaction, reactionSplitter, reactionText, userReaction, withReactio
 import { billingFailureBody, chatPageEvent, getSitePages, getSiteSnapshot, isBillingFailure, readLimited, resolveSiteHistory, searchDeadline, searchFailure, searchSlice, selectSitePages, sha256, siteGuide, snapshotHash } from '../site-search.js';
 import { rankCandidateHash, rankQuery, rankSearch, rankSiteUrl } from '../site-rank.js';
 import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSearchScope, normalizeScopeFilters, rankScopeConfig, rankScopeEnabled, scopeGeneration, searchScope } from '../search-scope.js';
-import { classifyImageAssets, classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, exactKeys, languageNote } from '../classification.js';
+import { classifyImageAssets, classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, crisisRule, exactKeys, languageNote } from '../classification.js';
 import { devicePlace, readResearchResponse, requestPlace, researchLabelLanguage, researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult, withSourceIcons } from '../research.js';
 import { qaBudgetEnv } from '../qa-budget.js';
 import { sameSecret } from '../secret.js';
@@ -1791,26 +1791,34 @@ async function replyToMalice({ env, cards, classified, uiLanguage, theme, signal
   }
 }
 
-// 直前の答え（最後の2つの assistant のどちらか）が窓口付きの返事か。窓口の見出しを目印にする（CRISIS.resources の heading）
-function followsCrisisReply(plainMessages) {
-  const headings = Object.values(CRISIS.resources).map(r => r.heading);
-  return plainMessages.slice(0, -1).filter(m => m.role === 'assistant').slice(-2)
-    .some(m => { const text = contentText(m.content); return headings.some(h => text.includes(h)); });
-}
-
 // 窓口の一覧（CRISIS.resources）。日本語の会話は国内の窓口、ほかは英語で国別の窓口
 function crisisResources(code) {
   const r = CRISIS.resources[code === 'ja' ? 'ja' : 'en'];
   return '\n\n' + [r.heading, r.lines.join('\n'), ...r.notes].join('\n\n');
 }
 
+// 直前の答え（最後の2つの assistant のどちらか）が窓口付きの返事か。Worker が足した一覧の全文を目印にする
+// （見出しだけだと、ふつうの答えにも書かれうる）
+function followsCrisisReply(plainMessages) {
+  const blocks = ['ja', 'en'].map(code => crisisResources(code).trim());
+  return plainMessages.slice(0, -1).filter(m => m.role === 'assistant').slice(-2)
+    .some(m => { const text = contentText(m.content).replace(/\r\n?/g, '\n'); return blocks.some(b => text.includes(b)); });
+}
+
+// 1日の上限で断る文の後ろに足す窓口の1文（分類より前なので手元の規則だけで見る）。当たらなければ空
+function crisisLimitNote(text) {
+  if (!crisisRule(text)) return '';
+  return ' ' + CRISIS.limit_note[/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? 'ja' : 'en'];
+}
+
 // つらい気持ちへの返し（CRISIS）。人格カード・呼び方・カスタム指示・記憶は渡さず、直近の会話の文字だけで静かに短く受け止める。
 // 本文のあとに、resources が true なら窓口の一覧を固定文で足す。両社とも本文の前に失敗したら固定文にし、
 // 本文の途中で切れても窓口は付けて終える（この場面ではエラーで返事を消さない）。返り値は送った本文
 async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme, resources, signal, send, log }) {
-  const language = classified.classification.reply_language;
-  const replyCode = language.code === 'other' ? uiLanguage : language.code;
-  const langNote = language.code === 'other' ? languageNote({ code: replyCode === 'ja' ? 'ja' : 'en' }) : classified.langNote;
+  // 返事は会話の言語（other なら利用者の文の言語の指定）で書かせる。窓口は ja だけ国内、other を含むほかは英語の国別。
+  // 両社失敗の固定文だけ、other のとき UI の言語を使う
+  const code = classified.classification.reply_language.code;
+  const fallbackCode = (code === 'other' ? uiLanguage : code) === 'ja' ? 'ja' : 'en';
   const history = plainMessages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-CRISIS.history_messages)
     .map(m => ({ role: m.role, content: classifySlice(contentText(m.content), CRISIS.history_max_chars) }))
     .filter(m => m.content.trim());
@@ -1820,18 +1828,18 @@ async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme
   const push = (event, data) => { if (event === 'integrated' && typeof data.delta === 'string') text += data.delta; if (event === 'integrated') send(event, data); };
   try {
     await synthesize({ env, theme, signal, send: push, log, reasoningEffort: 'none',
-      messages: [{ role: 'system', content: withLangNote(CRISIS.system_prompt + '\n\n' + CRISIS.output_rules, langNote) }, ...history] });
+      messages: [{ role: 'system', content: withLangNote(CRISIS.system_prompt + '\n\n' + CRISIS.output_rules, classified.langNote) }, ...history] });
   } catch (err) {
     if (signal.aborted) throw err;
-    log('crisis', 'reply_failed', err && (err.code || err.name));
+    log('crisis', 'reply_failed', err?.envelope?.code || err?.name);
     if (!text.trim()) {
-      const fallback = CRISIS.fallback[replyCode === 'ja' ? 'ja' : 'en'];
+      const fallback = CRISIS.fallback[fallbackCode];
       send('integrated', { delta: fallback });
       text = fallback;
     }
   }
   if (resources) {
-    const block = crisisResources(replyCode);
+    const block = crisisResources(code);
     send('integrated', { delta: block });
     text += block;
   }
@@ -2429,7 +2437,8 @@ async function speechEvent(env, spoken, lang, input, log) {
 }
 
 // 通常チャットの利用回数を、利用者（IP）と全体で一緒に数える。上限・DB の失敗なら断る応答を、数えられたら null を返す
-async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
+// note は断りの文の後ろに足す1文（つらい気持ちの窓口。crisisLimitNote）
+async function chatQuotaError(env, ctx, ip, { requestId, cors, log, note = '' }) {
   try {
     const day = utcDay();
     // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の回数も進めない（全体の上限の日に試すたび used が増えない）
@@ -2438,7 +2447,7 @@ async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
     if (counted.limited === 'ip') {
       return httpError(429, {
         stage: 'rate_limit', code: 'daily_limit_exceeded',
-        message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました`,
+        message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました` + note,
         retry_after_day: day, legacy_url: 'https://tk.st/magi/', retryable: false,
       }, requestId, cors);
     }
@@ -2454,7 +2463,7 @@ async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
       ]).catch(e => log('alert', 'failed', e && e.message)));
       return httpError(429, {
         stage: 'rate_limit', code: 'global_daily_limit_exceeded',
-        message: '本日の利用上限に達しました。明日またお試しください',
+        message: '本日の利用上限に達しました。明日またお試しください' + note,
         retry_after_day: day, retryable: false,
       }, requestId, cors);
     }
@@ -2519,7 +2528,9 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       log('client', 'stopped');
       return refuse(httpError(499, { stage: 'bad_request', code: 'cancelled', message: '要求が取り消されました', retryable: true }, requestId, cors));
     }
-    const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log });
+    // 上限で断る回も、つらい気持ちの打ち明け（手元の規則）には窓口の1文を添える。通常チャットだけ
+    const note = entry === 'chat' ? crisisLimitNote(contentText(lastPlain.content)) : '';
+    const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log, note });
     if (limited) return refuse(limited);
   } else {
     log('rate_limit', 'skipped (no DB binding)');
@@ -2579,8 +2590,11 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         langNote = classified.langNote;
         const classification = classified.classification;
         // つらい気持ちへの備え（CRISIS）。悪意より先に見る。risk のとき、または直前が窓口付きの返事で none と言えないとき
-        const crisis = entry === 'chat' && !!classified.crisis
+        // 文字の無い発言（画像・ファイルだけ）は、続きでもこの経路にしない（返事の会話が利用者の発言で終わらなくなる）
+        const crisis = entry === 'chat' && !!classified.crisis && !!contentText(lastPlain.content).trim()
           && (classified.crisis.level === 'risk' || classified.crisis.level !== 'none' && followsCrisisReply(plainMessages));
+        // 討議の枠を描く画面（fact_mode を送る今の画面とアプリ）に、事実回答と同じく人格の枠を出させず、討議として保存させない
+        if (crisis && factMode && classification) classification.mode = 'fact';
         // 高速モードは討議をしないので、採決（MAGI）にもしない
         if (classification) classification.magi_candidate = !crisis && !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
           && entry === 'chat' && classification.votable === 'yes' && !!contentText(lastPlain.content).trim();

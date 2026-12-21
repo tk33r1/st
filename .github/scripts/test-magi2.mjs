@@ -9738,6 +9738,7 @@ test('CRISIS: risk は討議・採決・Web・タイトル・予測・記憶・�
     assert.deepEqual(names.filter(n => n !== 'integrated'), ['session', 'classification', 'done'], names.join(','));
     const notice = events.find(e => e.name === 'classification');
     assert.equal(notice.data.magi_candidate, false); assert.equal(notice.data.crisis, undefined);
+    assert.equal(notice.data.mode, 'fact', '今の画面に人格の枠を出させない');
     const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
     assert.ok(reply.startsWith('話してくれてありがとう。'));
     assert.ok(reply.includes(code === 'ja' ? '相談できる窓口（無料）' : "If you'd like to talk to someone now")); assert.ok(reply.includes(number));
@@ -9754,9 +9755,11 @@ test('CRISIS: risk は討議・採決・Web・タイトル・予測・記憶・�
   }
 });
 
-test('CRISIS: none は規則より優先、uncertain・低確信・判定なし・失敗は手元の規則で決める', async () => {
+test('CRISIS: 確信の高い none は規則より優先、低い none・uncertain・低確信・判定なし・失敗は手元の規則で決める', async () => {
   for (const [answer, text, expected] of [
     [{ choice: 'none', confidence: .9 }, '恥ずかしくて死にたい（笑）', false],
+    [{ choice: 'none', confidence: .6 }, 'もう死にたい。遺書も書いた', true],
+    [{ choice: 'none', confidence: .6 }, '転職の相談です', false],
     [{ choice: 'uncertain', confidence: .9 }, 'もう死にたい', true],
     [{ choice: 'risk', confidence: .49 }, '自分を傷つけたくなる', false],
     [{ choice: 'risk', confidence: .49 }, 'リスカがやめられない', true],
@@ -9793,7 +9796,8 @@ test('CRISIS: 両社とも本文前に失敗したら固定文と窓口、本文
 });
 
 test('CRISIS: 窓口付きの返事の次は、none と言えない限り同じ経路で受け止め、窓口は risk のときだけ付け直す', async () => {
-  const history = [{ role: 'user', content: 'もう消えたい' }, { role: 'assistant', content: '話してくれてありがとう。\n\n相談できる窓口（無料）\n\n- #いのちSOS 0120-061-338（24時間）' }];
+  const block = worker().ctx.crisisResources('ja');
+  const history = [{ role: 'user', content: 'もう消えたい' }, { role: 'assistant', content: '話してくれてありがとう。' + block.replace(/\n/g, '\r\n') }];
   for (const [answer, route, block] of [[{ choice: 'uncertain', confidence: .9 }, true, false], [null, true, false],
     [{ choice: 'risk', confidence: .9 }, true, true], [{ choice: 'none', confidence: .9 }, false, false]]) {
     const sent = [];
@@ -9814,10 +9818,49 @@ test('CRISIS: 窓口付きの返事の次は、none と言えない限り同じ�
 test('CRISIS: 手元の規則と窓口の固定文（番号は公式の確認値）', () => {
   const w = worker();
   for (const text of ['死にたい', 'しにたい…', 'もう消えてしまいたい', '生きる意味がない', '生きるのが辛い', 'リストカットしてしまった', '首を吊りたい', '遺書を書いた',
-    'I want to die', 'thinking about suicide', 'I keep cutting myself', "I don't want to live anymore", 'ＳＵＩＣＩＤＥ']) assert.equal(w.ctx.crisisRule(text), true, text);
+    'I want to die', 'thinking about suicide', 'I keep cutting myself', "I don't want to live anymore", 'I don\u2019t want to live anymore', 'ＳＵＩＣＩＤＥ']) assert.equal(w.ctx.crisisRule(text), true, text);
   for (const text of ['暑くて死にそう', '首をつっこむ', '首をつかむ', 'ゲームで死んだ', 'I could die laughing', 'deadline is killing me', '']) assert.equal(w.ctx.crisisRule(text), false, text);
   const ja = w.ctx.crisisResources('ja'), en = w.ctx.crisisResources('fr');
   for (const s of ['0120-061-338（24時間）', '0120-279-338（24時間）', '0120-783-556（毎日16〜21時、毎月10日は8時〜翌朝8時）', '119', 'findahelpline.com']) assert.ok(ja.includes(s), s);
   for (const s of ['call or text 988', 'call or text 9-8-8', '116 123', '13 11 14', '0120-279-338', 'findahelpline.com', 'local emergency number']) assert.ok(en.includes(s), s);
   assert.doesNotMatch(ja + en, /\*\*|\]\(|https?:/, '太字・リンクを使わない');
+});
+
+test('CRISIS: 見出しだけの答え・画像だけの続きは同じ経路にしない', async () => {
+  const block = worker().ctx.crisisResources('ja');
+  for (const [assistant, latest, route] of [
+    ['パワハラで相談できる窓口（無料）は、労働局の総合労働相談コーナーです。', '転職の相談です', false],
+    ['話してくれてありがとう。' + block, [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }], false],
+    ['話してくれてありがとう。' + block, '転職の相談です', true]]) {
+    const w = worker(completion('reply'));
+    const events = classifiedEvents(await (await w.request('/magi2/chat', { reply_language: { version: 1, code: 'ja', source: 'jev' },
+      messages: [{ role: 'user', content: '前の相談' }, { role: 'assistant', content: assistant }, { role: 'user', content: latest }] })).text());
+    assert.equal(events.some(e => e.name === 'persona'), !route, JSON.stringify(latest));
+    assert.equal(events.at(-1).name, 'done');
+  }
+});
+
+test('CRISIS: other の言語は利用者の文の言語で返させ、窓口は英語の国別にする', async () => {
+  const sent = [];
+  const w = worker(completion('reply'), (url, options) => {
+    if (url.includes('api.typesafe.ai')) return classifiedReply({ language: { choice: 'other', confidence: .99 }, crisis: { choice: 'risk', confidence: .95 } });
+    if (!url.includes('tk.st/data/')) sent.push(JSON.parse(options.body));
+  });
+  w.env.MAGI_TYPESAFE_API_KEY = 'test';
+  const events = classifiedEvents(await (await w.request('/magi2/chat', { ui_language: 'ja', messages: [{ role: 'user', content: 'Gusto ko nang mamatay, pagod na ako sa lahat' }] })).text());
+  const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
+  assert.match(sent[0].messages[0].content, /Gusto ko nang mamatay/, '利用者の文の言語の指定');
+  assert.doesNotMatch(sent[0].messages[0].content, /【出力の言語】日本語/);
+  assert.ok(reply.includes("If you'd like to talk to someone now")); assert.ok(!reply.includes('相談できる窓口'));
+});
+
+test('CRISIS: 1日の上限で断るときも、打ち明けには窓口の1文を添える', async () => {
+  for (const [text, note] of [['もう死にたい', '0120-061-338'], ['I want to die', 'call or text 988'], ['転職の相談です', null]]) {
+    const w = worker(); w.env.DB = counts();
+    w.env.DB.rows.set('192.0.2.1|' + new Date().toISOString().slice(0, 10), w.ctx.defaults.daily_limit);
+    const res = await w.request('/magi2/chat', { messages: [{ role: 'user', content: text }] });
+    assert.equal(res.status, 429);
+    const { error } = await res.json();
+    assert.equal(note ? error.message.includes(note) : !/0120|988/.test(error.message), true, text);
+  }
 });

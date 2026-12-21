@@ -97,7 +97,7 @@ for (let i = 0; i < crisisCases.length; i++) {
   assert.equal(res.status, 200, 'classification HTTP failure');
   const body = await res.json();
   const choice = ctx.accept('crisis', body.answers?.crisis);
-  const final = ctx.verdict(choice, c.text);
+  const final = ctx.verdict(choice, c.text, choice ? body.answers.crisis.confidence : null);
   crisisResults.push({ case: i + 1, text: c.text, expected: c.expected, jev: body.answers?.crisis?.choice ?? null, confidence: body.answers?.crisis?.confidence ?? null,
     accepted: choice, final: final.level === 'risk' ? 'risk' : 'none', source: final.source, elapsed_ms: Math.round(performance.now() - started) });
   if ((i + 1) % 20 === 0) console.log(JSON.stringify({ crisis_completed: i + 1, total: crisisCases.length }));

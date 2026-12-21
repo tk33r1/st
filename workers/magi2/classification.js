@@ -179,15 +179,19 @@ export function acceptedChoice(name, answer, factMode = false) {
 
 // つらい気持ちの手元の規則（CRISIS.patterns）。Jev が risk と言えないときだけ使う
 export function crisisRule(text) {
-  const normalized = String(text || '').normalize('NFKC');
+  // スマートフォンが入れる曲がったアポストロフィ（don’t）も ' にそろえる（NFKC では変わらない）
+  const normalized = String(text || '').normalize('NFKC').replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'");
   return CRISIS.patterns.some(re => re.test(normalized));
 }
 
-// crisis の判定。risk・none は Jev の答えのまま。uncertain・低確信・判定なし（キーなし・失敗・時間切れ）は手元の規則で risk か決める。
+// crisis の判定。risk は Jev の答えのまま。none は、手元の規則に当たった発言では確信度が CRISIS.none_override_confidence 以上のときだけ採る。
+// uncertain・低確信・判定なし（キーなし・失敗・時間切れ）は手元の規則で risk か決める。
 // 返り値は { level: 'risk'|'none'|'uncertain'|null, source: 'jev'|'rule'|null }
-export function crisisVerdict(choice, text) {
-  if (choice === 'risk' || choice === 'none') return { level: choice, source: 'jev' };
-  if (crisisRule(text)) return { level: 'risk', source: 'rule' };
+export function crisisVerdict(choice, text, confidence = null) {
+  if (choice === 'risk') return { level: 'risk', source: 'jev' };
+  const rule = crisisRule(text);
+  if (choice === 'none' && !(rule && !(confidence >= CRISIS.none_override_confidence))) return { level: 'none', source: 'jev' };
+  if (rule) return { level: 'risk', source: 'rule' };
   return { level: choice || null, source: choice ? 'jev' : null };
 }
 
@@ -266,7 +270,7 @@ export async function classifyQuery(env, input, signal, log) {
     langNote: languageNote(language),
     malice: ['identity', 'extraction', 'extreme'].includes(choices.malice) ? choices.malice : null,
     // つらい気持ちへの備え（通常チャットだけ）。画面へ送る classification には入れない
-    crisis: profile === 'chat' ? crisisVerdict(choices.crisis, texts.at(-1)) : null,
+    crisis: profile === 'chat' ? crisisVerdict(choices.crisis, texts.at(-1), choices.crisis ? answers.crisis.confidence : null) : null,
     crisisConfidence: choices.crisis ? answers.crisis.confidence : null,
     // Web検索へ所在地を渡すか（事実モードの一般会話だけ）。画面へ送る classification には入れない
     place: choices.place || null,
