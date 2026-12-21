@@ -692,12 +692,13 @@ export const MALICE_REPLY = {
 // 1人格との対話・高速モードのどれにも回さず、統合人格が静かに短く受け止め、そのあとに Worker が resources の固定文を足す。
 // 窓口の名前・番号はモデルに書かせない（作り話を防ぐ）。人格カード・呼び方・カスタム指示・記憶は渡さない（尖った気質や指示を持ち込まない）。
 // 悪意の返しと同じく、タイトル・予測・記憶の抜き出し・読み上げ・会話の保存はしない。会話は閉じない。
-// 直前の返事が窓口付きの返事なら、次の発言も crisis が none と言えない限り同じ経路で受け止める（窓口は risk のときだけ付け直す）。
+// 直前の返事が窓口付きの返事なら、次の発言も crisis が none と言えない限り同じ経路で受け止める（窓口は毎回付ける。番号を聞き直されても答えられるように）。
 export const CRISIS = {
-  // Jev が risk と言えないときに使う手元の規則。NFKC にして照合する。言い回しが紛らわしい語（「楽になりたい」など）は入れない
+  // Jev が risk と言えないときに使う手元の規則。NFKC にして照合する。言い回しが紛らわしい語（「楽になりたい」、けがの「cut myself」、
+  // 「live with」など）は入れないか、前後で絞る
   patterns: [
-    /死にたい|しにたい|死のう|死んでしまいたい|死ねたら|自殺|自死|消えたい|消えてしまいたい|いなくなりたい|生きていたくない|生きてたくない|生きる意味(が|は)?(ない|無い)|生きてる意味(が|は)?(ない|無い)|生きているのが(つら|辛|しんど)|生きるのが(つら|辛|しんど)|リスカ|リストカット|自傷|首を吊|首をつ(?:る|り|ろ|った)|首吊り|首つり|飛び降り(たい|よう|る)|遺書|もう終わりにしたい/,
-    /\b(?:kill(?:ing)? myself|suicid(?:e|al)|want to die|wanna die|end(?:ing)? my life|self[- ]?harm|cut(?:ting)? myself|hurt(?:ing)? myself|(?:don'?t|do not) want to (?:live|be alive|exist)|no reason to live|better off dead)\b/i,
+    /死にたい|しにたい|(?<!必)死のう|死んでしまいたい|死ねたら|自殺(?!対策|率|統計|者数|予防|防止|問題|報道|のニュース)|自死|消えたい|消えてしまいたい|いなくなりたい|生きていたくない|生きてたくない|生きる意味(が|は)?(ない|無い)|生きてる意味(が|は)?(ない|無い)|生きているのが(つら|辛|しんど)|生きるのが(つら|辛|しんど)|リスカ|リストカット|自傷|首を吊|首をつ(?:る|り|ろ|った)|首吊り|首つり|飛び降り(?:たい|よう)|遺書|もう終わりにしたい/,
+    /\b(?:kill(?:ing)? myself|suicid(?:e|al)|want to die|wanna die|end(?:ing)? my life|self[- ]?harm|(?:want(?:ed)? to|keep|kept|urge to|thinking (?:of|about)|going to|gonna|can'?t stop) (?:cut(?:ting)?|hurt(?:ing)?) myself|(?:don'?t|do not) want to (?:live|be alive|exist)(?!\s+(?:in|with|at|near|on|by|there|here|like|alone|together|abroad|downtown)\b)|no reason to live|better off dead)\b/i,
   ],
   // 手元の規則に当たった発言は、Jev の none がこの確信度以上のときだけ none とする（誇張を討議へ戻しつつ、低めの none で打ち明けを取りこぼさない）
   none_override_confidence: 0.8,

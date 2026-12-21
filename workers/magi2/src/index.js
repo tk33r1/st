@@ -1797,24 +1797,30 @@ function crisisResources(code) {
   return '\n\n' + [r.heading, r.lines.join('\n'), ...r.notes].join('\n\n');
 }
 
-// 直前の答え（最後の2つの assistant のどちらか）が窓口付きの返事か。Worker が足した一覧の全文を目印にする
-// （見出しだけだと、ふつうの答えにも書かれうる）
+// 答えが窓口付きの返事か。Worker が足した一覧の全文を目印にする（見出しだけだと、ふつうの答えにも書かれうる）
+function isCrisisReply(message) {
+  if (message?.role !== 'assistant') return false;
+  const text = contentText(message.content).replace(/\r\n?/g, '\n');
+  return ['ja', 'en'].some(code => text.includes(crisisResources(code).trim()));
+}
+// 直前の答え（最後の2つの assistant のどちらか）が窓口付きの返事か
 function followsCrisisReply(plainMessages) {
-  const blocks = ['ja', 'en'].map(code => crisisResources(code).trim());
-  return plainMessages.slice(0, -1).filter(m => m.role === 'assistant').slice(-2)
-    .some(m => { const text = contentText(m.content).replace(/\r\n?/g, '\n'); return blocks.some(b => text.includes(b)); });
+  return plainMessages.slice(0, -1).filter(m => m.role === 'assistant').slice(-2).some(isCrisisReply);
 }
 
-// 1日の上限で断る文の後ろに足す窓口の1文（分類より前なので手元の規則だけで見る）。当たらなければ空
-function crisisLimitNote(text) {
+// 1日の上限・記録の失敗で断る文の後ろに足す窓口の1文（分類より前なので手元の規則だけで見る）。当たらなければ空。
+// 言語は、引き継いだ会話の言語・かな・UI の言語（英字の文でなければ）の順で日本語か決め、ほかは英語
+function crisisLimitNote(text, { replyLanguage = null, uiLanguage = null } = {}) {
   if (!crisisRule(text)) return '';
-  return ' ' + CRISIS.limit_note[/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? 'ja' : 'en'];
+  const ja = replyLanguage?.code === 'ja' || /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
+    || !replyLanguage && uiLanguage === 'ja' && !/[A-Za-z]{3,}/.test(text);
+  return ' ' + CRISIS.limit_note[ja ? 'ja' : 'en'];
 }
 
 // つらい気持ちへの返し（CRISIS）。人格カード・呼び方・カスタム指示・記憶は渡さず、直近の会話の文字だけで静かに短く受け止める。
-// 本文のあとに、resources が true なら窓口の一覧を固定文で足す。両社とも本文の前に失敗したら固定文にし、
+// 本文のあとに窓口の一覧を固定文で足す（続きの受け止めでも毎回）。両社とも本文の前に失敗したら固定文にし、
 // 本文の途中で切れても窓口は付けて終える（この場面ではエラーで返事を消さない）。返り値は送った本文
-async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme, resources, signal, send, log }) {
+async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme, signal, send, log }) {
   // 返事は会話の言語（other なら利用者の文の言語の指定）で書かせる。窓口は ja だけ国内、other を含むほかは英語の国別。
   // 両社失敗の固定文だけ、other のとき UI の言語を使う
   const code = classified.classification.reply_language.code;
@@ -1838,12 +1844,9 @@ async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme
       text = fallback;
     }
   }
-  if (resources) {
-    const block = crisisResources(code);
-    send('integrated', { delta: block });
-    text += block;
-  }
-  return text;
+  const block = crisisResources(code);
+  send('integrated', { delta: block });
+  return text + block;
 }
 
 // 非必須の役割は、HTTPの失敗と、応答の前の失敗（鍵の未設定・通信の失敗など）のとき、別の会社の答え直し先
@@ -2469,7 +2472,7 @@ async function chatQuotaError(env, ctx, ip, { requestId, cors, log, note = '' })
     }
   } catch (err) {
     log('rate_limit', 'db_error', err.message);
-    return httpError(500, { stage: 'internal', code: 'ratelimit_db_error', message: 'レート制限の記録に失敗しました', detail: String(err.message).slice(0, 200), retryable: true }, requestId, cors);
+    return httpError(500, { stage: 'internal', code: 'ratelimit_db_error', message: 'レート制限の記録に失敗しました' + note, detail: String(err.message).slice(0, 200), retryable: true }, requestId, cors);
   }
   return null;
 }
@@ -2529,7 +2532,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       return refuse(httpError(499, { stage: 'bad_request', code: 'cancelled', message: '要求が取り消されました', retryable: true }, requestId, cors));
     }
     // 上限で断る回も、つらい気持ちの打ち明け（手元の規則）には窓口の1文を添える。通常チャットだけ
-    const note = entry === 'chat' ? crisisLimitNote(contentText(lastPlain.content)) : '';
+    const note = entry === 'chat' ? crisisLimitNote(contentText(lastPlain.content), { replyLanguage, uiLanguage }) : '';
     const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log, note });
     if (limited) return refuse(limited);
   } else {
@@ -2603,8 +2606,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         if (crisis) {
           // 本文は記録に残さない（分類の答えの出どころと確信度だけ）
           log('crisis', classified.crisis.level, classified.crisis.source, classified.crisisConfidence);
-          await replyToCrisis({ env: upstream, plainMessages, classified, uiLanguage, theme,
-            resources: classified.crisis.level === 'risk', signal: stop.signal, send, log });
+          await replyToCrisis({ env: upstream, plainMessages, classified, uiLanguage, theme, signal: stop.signal, send, log });
           if (stop.signal.aborted) throw searchFailure('cancelled');
           send('done', { request_id: requestId });
           close();
@@ -2627,7 +2629,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         // --- タイトル要約：会話の初回ユーザー発言時のみ（手動タイトル指定の再生成を除く）、本流と並列で生成 ---
         // 状況説明を足す前の発言から作る（足した後だと、状況説明の回答ルールに従って答えを書いてしまう）
         let titlePromise = null;
-        if (input.wantTitle && input.conversationMode !== 'temporary' && !plainMessages.some(m => m.role === 'assistant')) {
+        // 窓口付きの返事（タイトルを作らずに終える）しか無い会話も、初めての通常の答えでタイトルを作る
+        if (input.wantTitle && input.conversationMode !== 'temporary' && !plainMessages.some(m => m.role === 'assistant' && !isCrisisReply(m))) {
           const titleTimeoutMs = contentImages(lastPlain.content).length ? DEFAULTS.timeouts.persona_vision_ms : DEFAULTS.timeouts.persona_ms;
           // pageStop は終わり方（確認質問・失敗）を問わず finally で止まるので、捨てた題の呼び出しも残さない
           titlePromise = withTimeout(titleTimeoutMs, signal => fetchTitle(upstream, lastPlain.content, langNote, signal, log, lastPlain.attachments), pageStop.signal)
