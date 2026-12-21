@@ -8225,6 +8225,66 @@ test('MAGIトークン: 本体の呼び出しは1、Web検索つきは2、短い
   assert.equal(weight(vm.runInContext('SITE_SEARCH.model', w.ctx)), 0);
 });
 
+test('円建てMAGI: Jevと統合の使用量で精算し、旧画面には同じ利用割合を返す', async () => {
+  const snapshot = JSON.parse(read('data/magi-usage-pricing.json'));
+  snapshot.jpyPerUsd = 160;
+  delete snapshot.models.typesafe.promotion;
+  const w = worker(undefined, (url, options) => {
+    if (url.endsWith('/magi-usage-pricing.json')) return Response.json(snapshot);
+    if (url.includes('api.typesafe.ai')) return Response.json({ answers: {}, usage: { input_tokens: 1000, output_tokens: 100 } });
+    if (url.includes('api.openai.com')) {
+      assert.equal(JSON.parse(options.body).stream_options.include_usage, true);
+      const events = [
+        { choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] },
+        { choices: [], usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 40, cache_write_tokens: 20 } } },
+      ];
+      return new Response(events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join('') + 'data: [DONE]\n\n');
+    }
+  }, true);
+  w.env.MAGI_YEN_QUOTA = 'true';
+  w.env.MAGI_TYPESAFE_API_KEY = 'test';
+  w.env.DB = counts();
+  const res = await w.request('/magi2/chat', { reply_mode: 'fast', title: false, messages: [{ role: 'user', content: '読書を続けたいです' }] });
+  assert.match(await res.text(), /event: done/);
+  await Promise.all(w.waits);
+  const day = new Date().toISOString().slice(0, 10);
+  assert.equal(w.env.DB.rows.get('magi-cost:ip:192.0.2.1|' + day), 8624);
+  assert.equal(w.env.DB.rows.get('magi-cost:global|' + day), 8624);
+  const usage = async unit => (await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/usage' + unit,
+    { headers: { Origin: 'https://tk.st', 'CF-Connecting-IP': '192.0.2.1' } }), w.env, {})).json();
+  const fresh = await usage('?unit=cost');
+  assert.deepEqual([fresh.used, fresh.limit, fresh.unit, fresh.global_full], [0.08624, 100, 'cost', false]);
+  const legacy = await usage('?unit=token');
+  assert.deepEqual([legacy.used, legacy.limit, legacy.unit], [1, 480, 'token']);
+  assert.equal((await usage('')).limit, 60);
+  w.env.DB.rows.set('magi-cost:global|' + day, 100000000);
+  assert.equal((await usage('?unit=cost')).global_full, true);
+  const blocked = await w.request('/magi2/chat', { messages: [{ role: 'user', content: '読書を続けたいです' }] });
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).error.code, 'global_daily_limit_exceeded');
+});
+
+test('円建てMAGI: 送信前の予約で残額を超える呼び出しを止め、切断で使用量が欠けても予約を残す', async () => {
+  const w = worker();
+  const snapshot = JSON.parse(read('data/magi-usage-pricing.json'));
+  const body = { model: snapshot.models.openai.id, max_completion_tokens: 512 };
+  const sent = [];
+  const settlements = [];
+  const meter = w.ctx.createUsageMeter({ snapshot, log() {},
+    reserve: async () => ({}), settle: async delta => settlements.push(delta) });
+  await meter.fetch('openai', body, true, async () => {
+    sent.push(1);
+    return new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n');
+  });
+  await meter.finish();
+  assert.equal(settlements.length, 0);
+  const rejected = w.ctx.createUsageMeter({ snapshot, log() {},
+    reserve: async () => ({ limited: 'ip' }), settle: async delta => settlements.push(delta) });
+  await assert.rejects(rejected.fetch('openai', body, true, async () => sent.push(2)), /magi_cost_limit/);
+  assert.deepEqual(sent, [1]);
+  assert.equal(rejected.limited, 'ip');
+});
+
 test('MAGIトークン: 会話の初めにふつうの討議の量を予約し、終わりに使った量へ合わせる。送った呼び出しは失敗しても数える', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'magi2-tokens-'));
   try {

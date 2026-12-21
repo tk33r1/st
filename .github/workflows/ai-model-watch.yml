@@ -95,7 +95,8 @@ jobs:
         fi
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git commit -m "Update AI models" -- config/ai-models.json
+        python .github/scripts/magi-usage-pricing.py --if-models-changed
+        git commit -m "Update AI models" -- config/ai-models.json data/magi-usage-pricing.json
         bash .github/scripts/push-with-retry.sh
         echo "applied=true" >> "$GITHUB_OUTPUT"
         echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
