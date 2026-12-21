@@ -31,6 +31,8 @@ const report = [];
 try {
   for (const scenario of [
     { name: 'low', scheme: 'dark', reply: usage(12), dash: '20.0 100', level: '' },
+    // MAGIトークンで返す Worker（?unit=token）。トークンの単位と目安を出す
+    { name: 'tokens', scheme: 'light', reply: usage(28, { limit: 400, unit: 'token' }), dash: '7.0 100', level: '', tokens: true },
     { name: 'high', scheme: 'light', reply: usage(50), dash: '83.3 100', level: 'high' },
     { name: 'full', scheme: 'dark', reply: usage(60), dash: '100.0 100', level: 'full' },
     { name: 'global', scheme: 'light', reply: usage(3, { global_full: true }), dash: '100.0 100', level: 'full', warn: true },
@@ -74,12 +76,16 @@ try {
       const ring = await page.evaluate(() => ({ dash: document.querySelector('.usage-fill').getAttribute('stroke-dasharray'),
         level: document.querySelector('.usage-wrap').dataset.level, label: document.getElementById('btn-usage').getAttribute('aria-label') }));
       assert.equal(ring.dash, scenario.dash); assert.equal(ring.level, scenario.level);
-      assert.match(ring.label, new RegExp(`${scenario.reply.used} of 60`));
+      assert.match(ring.label, new RegExp(`${scenario.reply.used} of ${scenario.reply.limit}`));
+      assert.equal(ring.label.includes(' MAGI tokens'), !!scenario.tokens);
+      // 画面はいつも ?unit=token を付けて読む（付けない旧画面には Worker が回数に換算して返す）
+      assert.ok(await page.evaluate(() => performance.getEntriesByType('resource').some(e => /\/magi2\/usage\?unit=token$/.test(e.name))));
       await page.locator('#bar').screenshot({ path: resolve(out, `${scenario.name}-header.png`) });
       // 円グラフのポップアップと︙のメニューは、片方を開くともう片方が閉じる
       await page.locator('#btn-usage').click();
       const pop = await page.locator('#agent-usage-pop').innerText();
-      assert.match(pop, new RegExp(`${scenario.reply.used}\\s*/ 60`)); assert.match(pop, /Resets daily at/);
+      assert.match(pop, new RegExp(`${scenario.reply.used}\\s*/ ${scenario.reply.limit}${scenario.tokens ? ' tokens' : ''}`)); assert.match(pop, /Resets daily at/);
+      assert.equal(/MAGI tokens a day[\s\S]*normal debate about 7/.test(pop), !!scenario.tokens);
       assert.equal(/site-wide daily limit/.test(pop), !!scenario.warn);
       assert.equal(await page.locator('#btn-usage').getAttribute('aria-expanded'), 'true');
       await page.screenshot({ path: resolve(out, `${scenario.name}-usage.png`), clip: { x: 0, y: 0, width: 360, height: 280 } });

@@ -32,7 +32,7 @@ export const PRIVACY = {
   en: [
     {"title": "About MAGI", "text": "An experimental parody inspired by Evangelion’s MAGI: three personas draw on Shinya Takeda’s personality and summaries of tk.st, updated with the site. Not intended for practical work. Do not enter confidential or personal information."},
     {"title": "Voting", "text": "When MAGI voting is selected in the composer, eligible yes/no questions trigger deliberation and a vote. Choose Debate, or add “without taking a vote”, for an explanation only.", "requires": ["magi_panel"]},
-    {"title": "Limits", "text": "Up to 1,000 characters per input and 60 requests a day, with output length limits. Replies use the last 12 messages (about six exchanges)."},
+    {"title": "Limits", "text": "Up to 1,000 characters per input and 400 MAGI tokens a day (a quick reply uses about 1, a normal debate about 7), with output length limits. Replies use the last 12 messages (about six exchanges)."},
     {"title": "AI recipients", "text": "Discussion inputs, including images, go to OpenAI, DeepSeek and Anthropic. Anthropic generates the post-debate decision and clarification questions; on failure, the same material may be retried once with OpenAI. This uses the current text, recent chat, debate, persona card and screen context. Final answers use OpenAI in Light and Anthropic in Dark."},
     {"title": "Provider retention and training", "text": "OpenAI: sent to the US, retained up to 30 days for abuse monitoring, with no training by default. Anthropic: no training by default; normally deleted within 30 days, with safety and legal exceptions. DeepSeek: stored in China and may be used for training."},
     {"title": "Request classification", "text": "The current and up to two previous user messages go to TypeSafe AI (Jev), along with images attached to your latest message (including rendered first pages of PDFs) when supported by size and format. The first message also sets the chat language. Earlier images, ordinary AI replies and DJ context are excluded. Language stays with the chat on your device; classification results are not stored in the site database. TypeSafe states that API inputs are not used for training.", "requires": ["classification_state"]},
@@ -59,7 +59,7 @@ export const PRIVACY = {
   ja: [
     {"title": "MAGIについて", "text": "武田 伸也の人格とtk.stの要約をもとに、3人格が議論する実験的なパロディです。「新世紀エヴァンゲリオン」のMAGIに着想を得ています。実務での利用は想定していません。機密情報や個人情報は入力しないでください。"},
     {"title": "採決", "text": "入力欄で「採決」を選んでいるとき、賛否を問う質問では自動で審議・採決します。説明だけがほしいときは「討議」を選ぶか、「採決なしで」と添えてください。", "requires": ["magi_panel"]},
-    {"title": "利用上限", "text": "入力は1回1,000文字、1日60回まで。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
+    {"title": "利用上限", "text": "入力は1回1,000文字、1日400 MAGIトークンまで（速い答えは1、ふつうの討議は7ほど）。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
     {"title": "AIへの送信", "text": "討議する本文・画像はOpenAI・DeepSeek・Anthropicの3社へ送ります。討議後の判定と確認質問はAnthropicが生成し、失敗時は同じ材料をOpenAIへ1回送り直すことがあります。本文・直近の会話・討議・人格カード・画面の状況説明を使います。最終回答はライトがOpenAI、ダークがAnthropicです。"},
     {"title": "送信先での保存・学習", "text": "OpenAI：米国へ送信。不正利用監視のため最大30日保持し、既定では学習に使いません。Anthropic：既定では学習に使わず、通常30日以内に削除（安全管理・法令等の例外あり）。DeepSeek：中国のサーバーに保存し、学習に使うことがあります。"},
     {"title": "発言の分類", "text": "今回と直近2件までのユーザー本文に加え、最新の発言に添えた画像（PDFの先頭ページ画像を含む。対応形式・寸法のもの）をTypeSafe AI（Jev）へ送ります。初回は最初の発言から会話の言語も決めます。過去の画像・通常のAI回答・DJの状況説明は送りません。言語は端末の会話に保存し、分類結果はサイトのDBに保存しません。同社はAPI入力を学習に使わないとしています。", "requires": ["classification_state"]},
@@ -161,8 +161,16 @@ export const DEFAULTS = {
   persona_history_max_chars: 400, // 人格の履歴に入れる、過去の回の自分の意見1件あたりの上限（意見は120字以内の指定）
   persona_response_max_chars: 4000, // 120字の指示を大きく外した応答が討議の入力を膨らませないための保険
   direct_persona_max_tokens: 1536, // 1人格への個別質問は本回答なので、討議カード（512）より出力上限に余裕を持たせる
-  daily_limit: 60,  // IP×日次の上限（メッセージ数）
-  global_daily_limit: 300, // 全利用者の合計の日次の上限。ふだんは多い日でも30回ほどなので、その10倍
+  // 通常チャットの上限は MAGIトークン（呼び出しをざっくり重みづけした利用量。下の tokens）で数える。
+  // ふつうの討議は1回7トークンほどなので、以前の回数の上限（IP 60回・全体300回）をそれぞれ7倍して丸めた値
+  daily_limit: 400,  // IP×日次の上限（MAGIトークン）
+  global_daily_limit: 2000, // 全利用者の合計の日次の上限（MAGIトークン）
+  // MAGIトークンの重み（→ src/index.js の magiTokenWeight）。本体の呼び出し（3人格・統合・判定・事実の回答）は1、
+  // Web検索つきは2、出力上限が main_min_output より小さい補助の呼び出し（題・次の質問・絵文字・議題化・記憶・ページ選び）は0。
+  // 会話の初めに reserve（ふつうの討議の量）を予約して残りがあるかを確かめ、終わってから使った分に合わせる
+  // （残りが少しでもあれば始めるので、最後の1回で上限を少し超えることはある）。
+  // legacy_limit は、トークンを知らない配布済みの画面に /magi2/usage を回数として見せるときの上限（以前の60回）
+  tokens: { main_min_output: 512, main: 1, aux: 0, web: 2, reserve: 7, legacy_limit: 60 },
   // rate_limit の行（IP・全体の回数、通知を送った印）を残す日数。どの上限も当日（UTC）の行しか読まない。
   // 本番確認の予算ガード（qa:）の行は加算の記録なので、日次の整理で消さない
   rate_limit_retention_days: 7,

@@ -213,14 +213,15 @@ async function countUp(db, key, period, limit) {
 
 // 利用者と全体の回数を1つの文で一緒に進める（SQLite の1文は原子的。2回目の書き込みの失敗で、片方だけ進んだまま断らない）。
 // どちらかが上限なら、どちらも進めずに上限の側（'ip' か 'global'）を返す。利用者の上限を先に判定する
-async function countUpPair(db, key, globalKey, period, limit, globalLimit) {
+// step は一度に進める量（通常チャットは MAGIトークンの予約分。上限より下なら step を足して上限を少し超えてよい）
+async function countUpPair(db, key, globalKey, period, limit, globalLimit, step = 1) {
   if (limit > 0 && globalLimit > 0) {
     const { results } = await db.prepare(`INSERT INTO rate_limit (ip, day, count)
-      SELECT k, ?3, 1 FROM (SELECT ?1 AS k UNION ALL SELECT ?2)
+      SELECT k, ?3, ?6 FROM (SELECT ?1 AS k UNION ALL SELECT ?2)
       WHERE COALESCE((SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?3), 0) < ?4
         AND COALESCE((SELECT count FROM rate_limit WHERE ip = ?2 AND day = ?3), 0) < ?5
-      ON CONFLICT(ip, day) DO UPDATE SET count = count + 1 RETURNING ip, count`)
-      .bind(key, globalKey, period, limit, globalLimit).all();
+      ON CONFLICT(ip, day) DO UPDATE SET count = count + ?6 RETURNING ip, count`)
+      .bind(key, globalKey, period, limit, globalLimit, step).all();
     const mine = (results || []).find(r => r.ip === key);
     if (mine) return { count: mine.count };
   }
@@ -233,6 +234,13 @@ async function countUpPair(db, key, globalKey, period, limit, globalLimit) {
 function countDownPair(db, key, globalKey, period) {
   return db.prepare('UPDATE rate_limit SET count = count - 1 WHERE day = ?3 AND ip IN (?1, ?2) AND count > 0')
     .bind(key, globalKey, period).run();
+}
+
+// countUpPair で予約した分を、実際に使った量に合わせる（delta は使った量 − 予約した量。0 より下げない）。
+// 上限は確かめない。予約の時点で残りがあった会話は、最後まで答える
+async function settlePair(db, key, globalKey, period, delta) {
+  return db.prepare('UPDATE rate_limit SET count = MAX(0, count + ?3) WHERE day = ?4 AND ip IN (?1, ?2)')
+    .bind(key, globalKey, delta, period).run();
 }
 
 // 登録（react:）と取り消し（react-remove:）は別の枠で数える。登録の上限に達しても、トークンで所有を示す取り消しは止めない
@@ -517,6 +525,14 @@ function anthropicSchema(value) {
     .map(([key, child]) => [key, anthropicSchema(child)]));
 }
 
+// MAGIトークンの重み（ざっくりした利用量。DEFAULTS.tokens）。Web検索のツールを付けた呼び出しは web、
+// 出力上限の大きい本体の呼び出しは main、短い補助の呼び出しは aux
+function magiTokenWeight(cfg, body) {
+  const t = DEFAULTS.tokens;
+  if (Array.isArray(body && body.tools) && body.tools.length) return t.web;
+  return (cfg.max_tokens || 0) >= t.main_min_output ? t.main : t.aux;
+}
+
 // 上流へのPOSTは通常の呼び出しとWeb検索で共通にする（認証・予算の予約・使用量の観測・課金障害の通知）。
 // 再試行と応答の解析は用途ごとに呼び出し側が持つ。キーが無いときは missingKey() の例外を投げる。
 async function postUpstream(env, cfg, { body, endpoint = PROVIDERS[cfg.provider].endpoint, stream, signal, missingKey }) {
@@ -527,6 +543,8 @@ async function postUpstream(env, cfg, { body, endpoint = PROVIDERS[cfg.provider]
   if (signal?.aborted) throw signal.reason ?? new DOMException('aborted', 'AbortError');
   if (env.qaReserve) await env.qaReserve(cfg.provider, body);
   const res = await fetch(endpoint, { method: 'POST', headers: requestHeaders(cfg.provider, key), body: JSON.stringify(body), signal });
+  // 通常チャットだけが数え先（env.magiTokens）を持つ。受け付けられた呼び出しだけを数える（失敗した呼び出しは課金されない）
+  if (res.ok && env.magiTokens) env.magiTokens.used += magiTokenWeight(cfg, body);
   if (typeof env.evalObserve === 'function') env.evalObserve(cfg.provider, cfg.model, res.clone(), !!stream);
   // 失敗は残高切れ・キーの失効でないかを見る（本文は呼び出し側も読むので複製を渡す）
   // 本文の分類を待つ。先に戻ると呼び出し側がabortし、複製した本文も読めなくなる。
@@ -2379,17 +2397,18 @@ async function speechEvent(env, spoken, lang, input, log) {
   return null;
 }
 
-// 通常チャットの利用回数を、利用者（IP）と全体で一緒に数える。上限・DB の失敗なら断る応答を、数えられたら null を返す
-async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
+// 通常チャットの利用量（MAGIトークン）を、利用者（IP）と全体で一緒に予約する（DEFAULTS.tokens.reserve。ふつうの討議の量なので、
+// 同時に大量に送られても、終わりに合わせる前の会話の数は回数で数えていたころと同じくらいに収まる）。
+// 残りが無い・DB の失敗なら断る応答を、予約できたら null を返す。使った量との差は会話の終わりに settlePair で合わせる
+async function chatQuotaError(env, ctx, ip, day, { requestId, cors, log }) {
   try {
-    const day = utcDay();
-    // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の回数も進めない（全体の上限の日に試すたび used が増えない）
-    const counted = await countUpPair(env.DB, ip, 'global', day, DEFAULTS.daily_limit, DEFAULTS.global_daily_limit);
+    // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の量も進めない（全体の上限の日に試すたび used が増えない）
+    const counted = await countUpPair(env.DB, ip, 'global', day, DEFAULTS.daily_limit, DEFAULTS.global_daily_limit, DEFAULTS.tokens.reserve);
     log('rate_limit', ip, day, counted.count ?? 'limit');
     if (counted.limited === 'ip') {
       return httpError(429, {
         stage: 'rate_limit', code: 'daily_limit_exceeded',
-        message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました`,
+        message: `本日の利用上限（${DEFAULTS.daily_limit} MAGIトークン/日）に達しました`,
         retry_after_day: day, legacy_url: 'https://tk.st/magi/', retryable: false,
       }, requestId, cors);
     }
@@ -2397,8 +2416,8 @@ async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
     // 上限に達したらメールを送る（1日1通。ふだんの利用を大きく超えるので、使われ方を確かめる合図になる）
     if (counted.limited === 'global') {
       log('rate_limit', 'global', day, 'limit');
-      ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${DEFAULTS.global_daily_limit}回）に達しました`, [
-        `MAGI（magi2）への質問が、UTC の ${day} に全利用者の合計で ${DEFAULTS.global_daily_limit} 回を超えました。`,
+      ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${DEFAULTS.global_daily_limit} MAGIトークン）に達しました`, [
+        `MAGI（magi2）の利用量が、UTC の ${day} に全利用者の合計で ${DEFAULTS.global_daily_limit} MAGIトークンに達しました。`,
         '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
         'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
         '上限は workers/magi2/personas.js の DEFAULTS.global_daily_limit です。',
@@ -2441,7 +2460,10 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
   }, { requestId, cors, log }, () => httpError(503, { stage: 'internal', code: 'evaluation_unavailable',
     message: '評価用の確認を行えませんでした', retryable: true }, requestId, cors));
   if (qa.response) return qa.response;
-  env = Object.assign(Object.create(qa.env), { privateChat: input.privacyContract });
+  // magiTokens: この会話で受け付けられた呼び出しの MAGIトークン（postUpstream が足す）。予約した日と同じ行に合わせる
+  const tokens = { used: 0 }, tokenDay = utcDay();
+  let reserved = false;
+  env = Object.assign(Object.create(qa.env), { privateChat: input.privacyContract, magiTokens: tokens });
 
   // 上流の呼び出しは、失敗を残高切れの通知に回す env で行う（bindings と secret は元の env から引き継ぐ）
   const upstream = Object.assign(Object.create(env), {
@@ -2470,8 +2492,9 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       log('client', 'stopped');
       return refuse(httpError(499, { stage: 'bad_request', code: 'cancelled', message: '要求が取り消されました', retryable: true }, requestId, cors));
     }
-    const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log });
+    const limited = await chatQuotaError(env, ctx, quota, tokenDay, { requestId, cors, log });
     if (limited) return refuse(limited);
+    reserved = true;
   } else {
     log('rate_limit', 'skipped (no DB binding)');
   }
@@ -2656,6 +2679,12 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         pageStop.abort();
         detachPages();
         detachRequest();
+        // 予約した分を、この会話で使った MAGIトークンに合わせる（速い答えや呼び出しの無かった会話は予約を戻す）
+        if (reserved) {
+          log('rate_limit', 'tokens', tokens.used);
+          if (tokens.used !== DEFAULTS.tokens.reserve) await settlePair(env.DB, quota, 'global', tokenDay, tokens.used - DEFAULTS.tokens.reserve)
+            .catch(e => log('rate_limit', 'settle_error', e && e.message));
+        }
       } })());
   };
   if (transport) { run(transport); return null; }
@@ -2956,9 +2985,11 @@ function handleModels(request, env, ctx, { cors, url }) {
   return jsonResponse(body, cors, 200, { 'Cache-Control': url.searchParams.get('capabilities') === '1' ? 'no-store' : 'public, max-age=600', Vary: 'Origin' });
 }
 
-// 今日の利用回数（IP×UTC日、通常チャットの上限）。アプリのヘッダーの円グラフが読む。数えずに読むだけ。
-// 全利用者の合計の上限に達した日は、IPの回数が残っていても送れないので global_full で知らせる
-async function handleUsage(request, env, ctx, { requestId, cors, log, authorized }) {
+// 今日の利用量（IP×UTC日、通常チャットの上限。MAGIトークン）。アプリのヘッダーの円グラフが読む。数えずに読むだけ。
+// 全利用者の合計の上限に達した日は、IPの量が残っていても送れないので global_full で知らせる。
+// ?unit=token の画面にはトークンのまま unit: 'token' を付けて返す。付けない配布済みの画面は「回」と表示するので、
+// 割合を保ったまま以前の回数の上限（DEFAULTS.tokens.legacy_limit）に換算して返す（上限に達するまでは満杯にしない）
+async function handleUsage(request, env, ctx, { requestId, cors, log, authorized, url }) {
   const noStore = { ...cors, 'Cache-Control': 'no-store' };
   if (!authorized) {
     return httpError(401, { stage: 'auth', code: 'unauthorized', message: '許可されていない Origin です', retryable: false }, requestId, noStore);
@@ -2970,7 +3001,10 @@ async function handleUsage(request, env, ctx, { requestId, cors, log, authorized
     const read = key => env.DB.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
     const [row, total] = await Promise.all([read(quotaKey(request)), read('global')]);
     const resets = new Date(day + 'T00:00:00Z'); resets.setUTCDate(resets.getUTCDate() + 1);
-    return jsonResponse({ used: Math.min(row ? row.count : 0, limit), limit, day, resets_at: resets.toISOString(),
+    const used = Math.min(row ? row.count : 0, limit), legacy = DEFAULTS.tokens.legacy_limit;
+    const amount = url && url.searchParams.get('unit') === 'token' ? { used, limit, unit: 'token' }
+      : { used: used >= limit ? legacy : Math.min(legacy - 1, Math.ceil(used * legacy / limit)), limit: legacy };
+    return jsonResponse({ ...amount, day, resets_at: resets.toISOString(),
       global_full: !!total && total.count >= DEFAULTS.global_daily_limit }, noStore);
   } catch (err) {
     log('usage', 'db_error', err && err.message);

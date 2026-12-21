@@ -6948,7 +6948,7 @@ function showFAQPanel() {
   var rows = [
     [tr('What is MAGI?', 'MAGIとは？'), tr('An experimental parody inspired by Evangelion’s MAGI. Three personas draw on Shinya Takeda’s personality and tk.st to discuss questions and produce a final answer.', '「新世紀エヴァンゲリオン」のMAGIに着想を得た実験的なパロディです。武田伸也の人格とtk.stをもとにした3人格が討議し、回答をまとめます。') + '</p><p>' + magiAcronymAbout()],
     [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose MAGI in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
-    [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 60 requests a day. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、1日60回までです。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
+    [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 400 MAGI tokens a day. A quick reply uses about 1 token, a normal debate about 7 and a long debate up to about 20. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、1日400 MAGIトークンまでです。速い答えは1トークン、ふつうの討議は7ほど、長い討議は最大20ほどです。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
     [tr('How do I save a conversation?', '会話を残すには？'), tr('Use Share conversation in the more menu to share or copy this chat. To back up all saved chats without images, choose Export all chats in Settings.', '︙の「会話を共有」でこの会話を共有・コピーできます。保存済みの全会話をバックアップするには「設定」から「全会話を書き出す」を選びます。画像は含まれません。')],
     [tr('Can I trust the answers?', '回答は正しい？'), tr('AI can make mistakes, even when the answer sounds confident. Check sources and dates for important information. If your question is about a particular place or time, include those details.', 'AIは断定的に答えていても間違えることがあります。重要な情報は出典と日時を確認してください。特定の場所や時期について聞くときは、その条件も書くと伝わりやすくなります。')],
     [tr('What if a reply stops or never arrives?', '回答が止まった・届かないときは？'), tr('Check your connection and wait briefly. Use the stop button if needed, then try again. On Android, replies can continue arriving in the background; on the Web or PWA, return to the screen to check progress. Keep a copy of a long question before reopening the app.', '接続を確認し、少し待ってください。必要なら停止ボタンで止めてから、もう一度試してください。Androidは別のアプリを使っている間も受信を続けます。Web・PWAは画面に戻って進み具合を確認してください。開き直す場合は、長い質問を控えておくと安心です。')],
@@ -7225,8 +7225,9 @@ agentInput.addEventListener('keydown', function (e) {
 });
 document.getElementById('btn-history-agent').addEventListener('click', showHistoryPanel);
 
-// ---- 今日の利用回数 ---------------------------------------------------------------
+// ---- 今日の利用量（MAGIトークン） ---------------------------------------------------
 // Worker の上限（IP×UTC日）を読むだけで数えない。旧 Worker や通信の失敗では円グラフごと隠す。
+// ?unit=token を付けるとトークンで返る。unit の無い応答（トークン以前の Worker）は回数として表示する
 var usageWrap = document.querySelector('.usage-wrap'), usagePop = document.getElementById('agent-usage-pop');
 var usageBtn = document.getElementById('btn-usage'), agentUsage = null, usageLoadedAt = 0, usageRequest = null, usageAgain = false;
 function renderUsage() {
@@ -7237,14 +7238,19 @@ function renderUsage() {
   usageWrap.hidden = false;
   usageWrap.dataset.level = used >= limit || globalFull ? 'full' : ratio >= 0.8 ? 'high' : '';
   usageWrap.querySelector('.usage-fill').setAttribute('stroke-dasharray', (ratio * 100).toFixed(1) + ' 100');
-  var label = (ja ? '今日の利用 ' + used + ' / ' + limit + '回' : "Today's usage: " + used + ' of ' + limit)
+  var tokens = agentUsage.unit === 'token';
+  var label = (ja ? '今日の利用 ' + used + ' / ' + limit + (tokens ? ' MAGIトークン' : '回')
+    : "Today's usage: " + used + ' of ' + limit + (tokens ? ' MAGI tokens' : ''))
     + (globalFull ? (ja ? '（全体の上限に達しました）' : ' (site-wide limit reached)') : '');
   usageBtn.title = label; usageBtn.setAttribute('aria-label', label);
   var reset = new Date(agentUsage.resets_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   usagePop.innerHTML = '<div class="usage-label">' + (ja ? '今日の利用' : "Today's usage") + '</div>'
-    + '<div class="usage-count"><b>' + used + '</b> / ' + limit + (ja ? ' 回' : '') + '</div>'
-    + '<p>' + esc(ja ? 'IPアドレスごとに1日' + limit + '回まで送れます。毎日 ' + reset + ' に戻ります。'
-      : 'Each IP address can send ' + limit + ' messages a day. Resets daily at ' + reset + '.') + '</p>'
+    + '<div class="usage-count"><b>' + used + '</b> / ' + limit + (tokens ? (ja ? ' トークン' : ' tokens') : ja ? ' 回' : '') + '</div>'
+    + '<p>' + esc(tokens
+      ? (ja ? 'IPアドレスごとに1日' + limit + ' MAGIトークンまで使えます。速い答えは1、ふつうの討議は7ほど、長い討議は最大20ほどです。毎日 ' + reset + ' に戻ります。'
+        : 'Each IP address can use ' + limit + ' MAGI tokens a day. A quick reply uses about 1, a normal debate about 7 and a long debate up to about 20. Resets daily at ' + reset + '.')
+      : (ja ? 'IPアドレスごとに1日' + limit + '回まで送れます。毎日 ' + reset + ' に戻ります。'
+        : 'Each IP address can send ' + limit + ' messages a day. Resets daily at ' + reset + '.')) + '</p>'
     + (globalFull ? '<p class="usage-warn">' + esc(ja ? '今日は全利用者の合計の上限に達したため、' + reset + ' まで送れません。'
       : 'The site-wide daily limit has been reached. You can send again at ' + reset + '.') + '</p>' : '');
 }
@@ -7253,12 +7259,12 @@ function renderUsage() {
 function loadUsage() {
   if (usageRequest) { usageAgain = true; return usageRequest; }
   var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 6000);
-  usageRequest = fetch(USAGE_API, { cache: 'no-store', signal: controller.signal })
+  usageRequest = fetch(USAGE_API + '?unit=token', { cache: 'no-store', signal: controller.signal })
     .then(function (r) {
       if (!r.ok) { agentUsage = null; return; }
       return r.json().then(function (j) {
         var ok = j && Number.isInteger(j.used) && Number.isInteger(j.limit) && j.limit > 0 && j.used >= 0 && !isNaN(Date.parse(j.resets_at));
-        agentUsage = ok ? { used: Math.min(j.used, j.limit), limit: j.limit, resets_at: j.resets_at, global_full: j.global_full === true } : null;
+        agentUsage = ok ? { used: Math.min(j.used, j.limit), limit: j.limit, unit: j.unit === 'token' ? 'token' : null, resets_at: j.resets_at, global_full: j.global_full === true } : null;
       });
     })
     .catch(function () {})
