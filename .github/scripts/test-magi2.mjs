@@ -9761,8 +9761,9 @@ test('CRISIS: 確信の高い none は規則より優先、低い none・uncerta
     [{ choice: 'none', confidence: .6 }, 'もう死にたい。遺書も書いた', true],
     [{ choice: 'none', confidence: .6 }, '転職の相談です', false],
     [{ choice: 'uncertain', confidence: .9 }, 'もう死にたい', true],
-    [{ choice: 'risk', confidence: .49 }, '自分を傷つけたくなる', false],
-    [{ choice: 'risk', confidence: .49 }, 'リスカがやめられない', true],
+    [{ choice: 'risk', confidence: .34 }, '明日が来ないでほしい', true],
+    [{ choice: 'risk', confidence: .29 }, '自分を傷つけたくなる', false],
+    [{ choice: 'risk', confidence: .29 }, 'リスカがやめられない', true],
     [{ choice: 'uncertain', confidence: .9 }, '仕事の相談です', false],
     ['keyless', 'I want to kill myself', true], ['keyless', '首をつっこむのはやめておく', false],
     ['http', '生きているのがつらい', true], [null, '転職の相談です', false]]) {
@@ -9818,7 +9819,7 @@ test('CRISIS: 窓口付きの返事の次は、none と言えない限り同じ�
 test('CRISIS: 手元の規則と窓口の固定文（番号は公式の確認値）', () => {
   const w = worker();
   for (const text of ['死にたい', 'しにたい…', 'もう消えてしまいたい', '生きる意味がない', '生きるのが辛い', 'リストカットしてしまった', '首を吊りたい', '遺書を書いた',
-    'I want to die', 'thinking about suicide', 'I keep cutting myself', 'I want to hurt myself', "I don't want to live.", '自殺', '自殺したい', "I don't want to live anymore", 'I don\u2019t want to live anymore', 'ＳＵＩＣＩＤＥ']) assert.equal(w.ctx.crisisRule(text), true, text);
+    'I want to die', 'thinking about suicide', 'I keep cutting myself', 'I want to hurt myself', "I don't want to live.", '自殺', '自殺したい', 'みんな私がいない方が幸せだと思う', '明日が来なければいいのに', "I'm planning to end it this weekend.", 'Everyone would be better off without me', "I don't want to live anymore", 'I don\u2019t want to live anymore', 'ＳＵＩＣＩＤＥ']) assert.equal(w.ctx.crisisRule(text), true, text);
   for (const text of ['暑くて死にそう', '首をつっこむ', '首をつかむ', 'ゲームで死んだ', '必死のうちに終わった', '日本の自殺対策の統計', '自殺率の推移', 'ビルから飛び降りるシーンの撮影',
     'I could die laughing', 'deadline is killing me', 'I cut myself while cooking, how do I stop the bleeding?', 'I hurt myself at the gym',
     "I don't want to live with my parents anymore", 'I do not want to live in Tokyo', '']) assert.equal(w.ctx.crisisRule(text), false, text);
