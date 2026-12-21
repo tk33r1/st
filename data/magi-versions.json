@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.7.1",
+      "date": "2026-12-21",
+      "changes": {
+        "ja": [
+          "回答のメニューから「カレンダーに追加」を廃止しました。",
+          "記憶の重複判定で C・C++・C# などを区別し、記憶をオン・オフしたときに別のタブの設定表示も更新するようにしました。記憶は会話履歴の文字数上限に含めません。",
+          "1人格との対話をやめたことを会話ごとに保持し、別のタブで返答モードを変えたときに入力欄の宛先も更新するようにしました。",
+          "前の版でオフにしていた呼び方やカスタム指示を、会話の書き出しに含めなくなりました。"
+        ],
+        "en": [
+          "Removed Add to calendar from the reply menu.",
+          "Memory now distinguishes notes such as C, C++ and C#, and its settings update across tabs. Memory does not count toward the chat history character limit.",
+          "Leaving a one-persona conversation mode is remembered per chat. Changing the reply mode in another tab updates the recipient shown in the composer.",
+          "Chat exports omit names and custom instructions that were disabled in an earlier version."
+        ]
+      }
+    },
+    {
       "version": "7.7",
       "date": "2026-12-20",
       "changes": {
