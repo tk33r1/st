@@ -1,5 +1,182 @@
 [
   {
+    "date": "20261222",
+    "title": "2026年12月22日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "オークワがシノプスのAI需要予測を使った自動納品の実証実験を始め、発注業務の自動化が店舗現場で検証される段階に入った。 セルフレジは拡大一辺倒から見直しの局面へ。米国では撤去の動きが出ており、国内でも不正防止や利用マナーが課題として浮上している。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "オークワがシノプスのAI需要予測を使った自動納品の実証実験を始め、発注業務の自動化が店舗現場で検証される段階に入った。",
+      "セルフレジは拡大一辺倒から見直しの局面へ。米国では撤去の動きが出ており、国内でも不正防止や利用マナーが課題として浮上している。",
+      "無人店舗では予約・決済・入室を1画面で扱う運用基盤の統合が進み、リテールAIのベンダー評価も業界で定着しつつある。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "オークワ、AI需要予測による自動納品の実証実験を開始",
+        "original_title": "",
+        "source": "ニュースメディアVOIX",
+        "source_id": "JP-02",
+        "summary": "スーパーのオークワは、シノプスのAI需要予測を用いた自動納品の実証実験を開始した。需要予測に基づいて商品の発注・納品を自動化する取り組みを店舗で検証する。別の報道では4店舗で2026年12月に開始するとされており、発注業務の省力化と欠品・過剰在庫の抑制につながるかが焦点となる。",
+        "why_it_matters": "AI需要予測と自動発注・納品を結びつける取り組みは、人手不足が深刻な地域スーパーにとって省力化の現実的な手段になり得る。需要予測の精度が店舗の発注業務をどこまで代替できるかが、普及の分岐点となる。ベンダーにとっては、予測モデルの提供にとどまらず、物流と店舗オペレーションまで含めた実装力が問われる段階に入ったことを示している。",
+        "tags": [
+          "AI需要予測",
+          "自動納品",
+          "スーパー"
+        ],
+        "search_terms": [
+          "AI需要予測 自動発注",
+          "automated replenishment AI",
+          "demand forecasting grocery Japan",
+          "オークワ 実証実験"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTFBpQld6N1paWDN1T3gxcE5fR3BxeTN3WTlPZWk0di0zU3RJU0YwYzBtb3JWNC14TlZUSThCaHZSaW9mRUxsSVFzZEdOZXg3UE9hYW5n?oc=5",
+        "source_pub_ts": 1797894119
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジに小銭を大量投入はNG行為？便利な使い方が周囲の迷惑になる",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-01",
+        "summary": "ウォーカープラスの記事では、セルフレジに小銭を大量に投入する行為が取り上げられ、本人は便利な使い方のつもりでも周囲にとっては迷惑になると指摘されている。SNSでも、セルフレジの使い方をめぐる賛否や「マナー」の捉え方が話題になっている。店舗側の運用ルールや案内表示のあり方を考えさせるテーマでもある。",
+        "why_it_matters": "セルフレジは利便性を高める一方、利用者同士のマナーや作業時間の差がストレスを生む。小銭の大量投入のような想定外の使い方は、会計の遅延や混雑の原因になりやすく、機器の設計や案内表示、混雑時の運用ルールを見直すきっかけになる。店舗DXでは、テクノロジーだけでなく生活者の使われ方まで含めた設計が重要だという示唆がある。",
+        "tags": [
+          "セルフレジ",
+          "買い物マナー",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "セルフレジ マナー問題",
+          "self-checkout etiquette",
+          "セルフレジ 小銭投入",
+          "self-checkout customer behavior"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE9DSW4wRFltR3RmYjR4YnUzWFY2TDU2NXhPNTlpOVk3NTRfaGMxTS1uRnhnNFZaUWo0bHloUEtIUjFSOXJ3RUpnalBjdFVRMzdsckZ5T2VWRkc2U2RjenprUVYtUnBsZVZIekU1ZVF6bFJGbGNadlFWaHJLQ1N5Sk0?oc=5",
+        "source_pub_ts": 1797894394
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "高千穂交易、セルフレジ不正防止システムの独占販売権を取得",
+        "original_title": "",
+        "source": "化学工業日報 電子版",
+        "source_id": "JP-07",
+        "summary": "化学工業日報によると、高千穂交易がセルフレジの不正防止システムの独占販売権を獲得した。セルフレジでのスキャン漏れや不正会計による損失は小売業の共通課題となっており、専用システムの販売網が強化される形となる。導入条件や対象店舗などの詳細は、報道の見出し情報からは確認できない。",
+        "why_it_matters": "セルフレジの拡大に伴い、不正・ロスへの対策は導入判断の重要項目になっている。独占販売権の付与は、特定の不正防止システムが流通網を通じて普及する可能性を示す。店舗側にとっては、既存のレジや監視設備との連携性や運用負荷が選定ポイントとなる。ベンダーは、不正防止を監視の強化ではなく顧客体験を損なわない仕組みとして提示できるかが差別化の鍵になりそうだ。",
+        "tags": [
+          "セルフレジ",
+          "不正防止",
+          "店舗防犯"
+        ],
+        "search_terms": [
+          "セルフレジ 不正防止",
+          "self-checkout loss prevention",
+          "独占販売権 流通",
+          "retail shrinkage prevention system"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE5xaEFEdmVOWUlNNzF4UV9xVmdLTGxSWDM1Qm9yRkpMT0RjUmxJc21TNmFVTUpBTExMd0dQZnhmcXhGdXQzRksxNVp5OU9LYjFPdFpz?oc=5",
+        "source_pub_ts": 1797883220
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "無人店舗の予約・会員管理と入退室管理が連携、予約・決済・入室を1画面に",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-12",
+        "summary": "店舗ごとに個別設計できる予約・会員管理システム「OptiLync」が、入退室管理「ALLIGATE」と連携した。RemoteLOCKと合わせることで、無人店舗の予約・決済・入室を1つの画面で扱えるようになった。無人店舗の運営で別々に管理されがちな業務を統合し、オペレーションの効率化を図る動きといえる。",
+        "why_it_matters": "無人店舗の普及は設備そのものより、予約・決済・入退室といったバックオフィスを横断した運用設計にかかっている。複数のシステムを一画面に集約すれば、店舗数を増やしても人員を増やさずに管理しやすくなる。SaaS同士が決済・入退室・会員データを連携させる動きは、無人店舗を単独の店舗ではなくデータでつながるプラットフォームとして捉え直す流れを示している。",
+        "tags": [
+          "無人店舗",
+          "予約管理",
+          "入退室管理"
+        ],
+        "search_terms": [
+          "無人店舗 予約決済 連携",
+          "unmanned store management system",
+          "入退室管理 SaaS",
+          "unattended retail access control"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE5xVkxpVDlJMXZlLVI4ZGJZcEhVMEZWSnVLdVBfMXRhaE1MdHRFWWU1VUhjYUN0R2dIbEN5aEJBYllHV0swMjVORk1hQ2E2cEhoem92anNwS3NXdFhiX0I4c2h1Y0xBd2N6VDBr?oc=5",
+        "source_pub_ts": 1797814802
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "Supership、リテールAIアワード2026でベンダー部門を受賞",
+        "original_title": "",
+        "source": "RBB TODAY",
+        "source_id": "JP-08",
+        "summary": "リテールAI協会が主催する「リテールAIアワード2026」において、Supershipがベンダー部門で受賞したことが発表された。小売業でのAI活用を支えるベンダーの取り組みが評価された形で、広告やデータ活用を手がける同社の技術力が業界で認められたことを示す。評価の具体的な理由は、報道の範囲では確認できない。",
+        "why_it_matters": "リテールAIアワードのような業界評価は、ベンダー選定時の信頼性を測る指標として機能しつつある。小売各社がAI施策を外部パートナーに委託する際、実績の可視化は重要な判断材料になる。リテールメディアやデータ活用を手がけるベンダーにとっては、受賞を契機に実導入事例をどれだけ示せるかが、今後の商談や差別化を左右すると考えられる。",
+        "tags": [
+          "リテールAI",
+          "アワード",
+          "ベンダー"
+        ],
+        "search_terms": [
+          "リテールAIアワード 受賞",
+          "retail AI award vendor",
+          "Supership リテールAI",
+          "retail AI vendor recognition"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTFBEY21NTU1zbHU2dnhFMHFXYV9BMjA2dGg0LTdnSVgzay1keEdPS1hhc1JKUUhlN0t6TW5tSlRaQS01N1pqYU9GeFdmX215SjNMQXNfdzYxbWZteV9SRWFidUlFZFlPaU5NT2FnUXM5dkEwYnFPdkhZWg?oc=5",
+        "source_pub_ts": 1797876602
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "人手不足なのに、なぜ米国の小売業はセルフレジを撤去するのか",
+        "original_title": "",
+        "source": "NewsPicks",
+        "source_id": "JP-10",
+        "summary": "NewsPicksは、人手不足が続く中で米国の小売業がセルフレジを撤去する動きを取り上げた。省人化の切り札として導入が進んだセルフレジだが、その見直しが米国小売業で起きていると伝えている。背景には、導入効果と運用負担のバランスを見直す動きがあるとみられ、日本の小売にとっても示唆のあるテーマとなる。",
+        "why_it_matters": "セルフレジは省人化の象徴だったが、ロス増加や顧客の使い勝手の問題から、万能ではないことが明らかになりつつある。日本でも導入拡大が続く中、米国の撤去事例は台数の多さよりも、どの店舗・客層に適合させるかを問い直す材料になる。有人レジや遠隔監視との組み合わせなど、人とテクノロジーの役割分担を設計し直す視点が求められる。",
+        "tags": [
+          "セルフレジ",
+          "米国小売",
+          "省人化"
+        ],
+        "search_terms": [
+          "セルフレジ 撤去 米国",
+          "self-checkout removal US retail",
+          "省人化 限界 小売",
+          "US grocers self-checkout rollback"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE03VUlXYlRlY1dBSmZ4bzQ5U3pQYnd0SXRuXzNCNnJ3eDRRQlBwd283Tk1va1c4aDVBYmhSUDN5Z0s2Nllxek4zZU9QRHlHcUQzakxtWWJZMWlqQU9lN1Q2V25B?oc=5",
+        "source_pub_ts": 1797835307
+      },
+      {
+        "region": "GLOBAL",
+        "category": "流通DX一般",
+        "title": "ウォルマート、年末の直前配送オプションを打ち出す",
+        "original_title": "Walmart touts last-minute holiday delivery options",
+        "source": "Retail Dive",
+        "source_id": "GL-01",
+        "summary": "Retail Diveによると、ウォルマートはホリデーシーズン終盤の駆け込み需要に向けて、直前の配送オプションを前面に打ち出している。年末の購買機会を取り込むため、直前注文に対応した配送の選択肢を示している点が特徴となる。具体的な配送条件や料金などの詳細は、見出し情報からは確認できない。",
+        "why_it_matters": "ホリデー期の直前配送は、店舗在庫とEC配送網をどう統合できるかが勝敗を分けるテーマになる。米国の大手が直前配送の選択肢を広げることで、店舗を起点とした在庫活用の重要性が一段と高まっている。日本の流通でも、店舗DXとEC物流をどう接続するかを考える材料になる。",
+        "tags": [
+          "ホリデー商戦",
+          "ラストマイル",
+          "EC物流"
+        ],
+        "search_terms": [
+          "直前配送 ホリデー商戦",
+          "last-minute holiday delivery",
+          "Walmart delivery options",
+          "ship-from-store retail fulfillment"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxNQmZDUjVZZllHNkpxT3d2QXhjVGtWWmZnR3dlWUMxc05ObWo2OXdaYldMM3g2RnNETU1GUUxHNm1vUjJWRk0zVG51TERkSHlQMkRRbmc4Rm5hZ01yeW0zUkJfRUt1bVpNVWhLWVFpcHppeG5yNE0zdS1CZlRaaHhZa0c1UlpZdUFUVVlqeTR4a2ZnTnpjeTFSNw?oc=5",
+        "source_pub_ts": 1797872923
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261221",
     "title": "2026年12月21日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "リテールメディアが世界の広告成長を牽引する見通しが示され、小売企業の購買データを広告事業にどう結びつけるかが収益の焦点になっている 無人店舗は完全自動化だけでは限界があり、人とテクノロジーを役割分担して運用する協調モデルが現実的な解として注目されている",
