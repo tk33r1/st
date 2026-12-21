@@ -7,6 +7,14 @@ CREATE TABLE IF NOT EXISTS rate_limit (
   PRIMARY KEY (ip, day)
 );
 
+-- 最後に検証できた価格表（migrations/0004_usage_pricing.sql と同じ）
+CREATE TABLE IF NOT EXISTS magi_usage_pricing (
+  model_key TEXT PRIMARY KEY,
+  checked   TEXT NOT NULL,
+  fx_date   TEXT NOT NULL,
+  snapshot  TEXT NOT NULL
+);
+
 -- いいね/絵文字リアクションが付いた回答の request/response 記録
 CREATE TABLE IF NOT EXISTS reactions (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

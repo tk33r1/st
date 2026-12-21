@@ -15,6 +15,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0;
 const price = value => Number.isFinite(value) && value >= 0 && value <= 250;
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
 const models = { openai: aiModels.openai.luna.id, anthropic: aiModels.anthropic.haiku.id, deepseek: aiModels.deepseek.flash.id, typesafe: aiModels.typesafe.jev.id };
+const pricingKey = Object.values(models).join('|');
 
 function validRates(value) {
   return value && ['input', 'cached', 'write', 'writeHour', 'output', 'search'].every(key => price(value[key])) && value.input > 0;
@@ -33,10 +34,38 @@ export function validUsagePricing(value) {
   return true;
 }
 
+function comparePricing(candidate, current) {
+  if (candidate.checked < current.checked || candidate.fxDate < current.fxDate) return -1;
+  return candidate.checked === current.checked && candidate.fxDate === current.fxDate ? 0 : 1;
+}
+
+async function readSharedPricing(db) {
+  const row = await db.prepare('SELECT snapshot FROM magi_usage_pricing WHERE model_key = ?1').bind(pricingKey).first();
+  const value = row ? JSON.parse(row.snapshot) : null;
+  return validUsagePricing(value) ? value : null;
+}
+
+async function writeSharedPricing(db, value) {
+  return db.prepare(`INSERT INTO magi_usage_pricing (model_key, checked, fx_date, snapshot)
+    VALUES (?1, ?2, ?3, ?4) ON CONFLICT(model_key) DO UPDATE
+    SET checked = excluded.checked, fx_date = excluded.fx_date, snapshot = excluded.snapshot
+    WHERE excluded.checked >= magi_usage_pricing.checked AND excluded.fx_date >= magi_usage_pricing.fx_date
+      AND (excluded.checked > magi_usage_pricing.checked OR excluded.fx_date > magi_usage_pricing.fx_date)
+    RETURNING model_key`)
+    .bind(pricingKey, value.checked, value.fxDate, JSON.stringify(value)).first();
+}
+
 let pricing = bundledUsagePricing, pending, refreshAfter = 0;
-export async function usagePricing(log) {
+export async function usagePricing(db, log) {
   if (Date.now() < refreshAfter) return pricing;
   pending ??= (async () => {
+    let shared;
+    try {
+      shared = await readSharedPricing(db);
+      if (shared && comparePricing(shared, pricing) >= 0) pricing = shared;
+    } catch (error) {
+      log('usage_pricing', 'storage_read_failed', error.name);
+    }
     try {
       const signal = AbortSignal.timeout(1500);
       const response = await fetch(pricingUrl, { signal, redirect: 'error', cf: { cacheTtl: 3600 } });
@@ -45,8 +74,16 @@ export async function usagePricing(log) {
         throw new Error('pricing_http');
       }
       const value = JSON.parse(await readLimited(response, 16384, signal, 1500));
-      if (!validUsagePricing(value) || value.checked < pricing.checked || value.fxDate < pricing.fxDate) throw new Error('pricing_invalid_or_older');
-      pricing = value;
+      if (!validUsagePricing(value) || comparePricing(value, pricing) < 0) throw new Error('pricing_invalid_or_older');
+      if (!shared || comparePricing(value, shared) > 0) {
+        if (await writeSharedPricing(db, value)) pricing = value;
+        else {
+          // 別の Worker が先に保存した場合は、保存済みの版でそろえる。
+          const saved = await readSharedPricing(db);
+          if (!saved || comparePricing(saved, pricing) < 0) throw new Error('pricing_storage_outdated');
+          pricing = saved;
+        }
+      }
       refreshAfter = Date.now() + 3600000;
     } catch (error) {
       log('usage_pricing', error.name, 'using last verified prices');
@@ -72,9 +109,13 @@ function ratesFor(snapshot, provider, body, at, input) {
   return model.standard;
 }
 
-function searchLimit(body) {
-  if (!body.tools?.length) return 0;
-  return body.max_tool_calls ?? body.tools.reduce((sum, tool) => sum + (tool.max_uses ?? 1), 0);
+function webToolBudget(body) {
+  let searches = 0, fetchedInput = 0;
+  for (const tool of body.tools ?? []) {
+    if (/^web_search(?:_|$)/.test(tool.type)) searches += tool.max_uses ?? body.max_tool_calls ?? 1;
+    if (/^web_fetch(?:_|$)/.test(tool.type)) fetchedInput += (tool.max_uses ?? 1) * (tool.max_content_tokens ?? 16384);
+  }
+  return { searches, input: searches * 8192 + fetchedInput };
 }
 
 // 入力は UTF-8 の長さ・画像上限・検索結果の余裕から予約し、観測できた使用量へ合わせる。
@@ -87,12 +128,12 @@ export function reserveUsageCost(snapshot, provider, body, at) {
     }
     return value;
   });
-  const searches = searchLimit(body);
-  const input = enc.encode(payload).length * 2 + 2048 + images * 8192 + searches * 16384;
+  const web = webToolBudget(body);
+  const input = enc.encode(payload).length * 2 + 2048 + images * 8192 + web.input;
   const output = body.max_tokens ?? body.max_completion_tokens ?? body.max_output_tokens ?? 0;
   const rates = ratesFor(snapshot, provider, body, at, input);
   const perMillion = input * Math.max(rates.input, rates.write) + output * rates.output;
-  return Math.max(1, Math.ceil(snapshot.jpyPerUsd * (perMillion + searches * rates.search * MICRO_YEN)));
+  return Math.max(1, Math.ceil(snapshot.jpyPerUsd * (perMillion + web.searches * rates.search * MICRO_YEN)));
 }
 
 export function measuredUsageCost(snapshot, provider, body, at, usage, webSearchCalls) {
@@ -191,10 +232,16 @@ export function createUsageMeter({ snapshot, reserve, settle, log }) {
   return {
     get limited() { return limited; },
     finish() { return Promise.allSettled(pending); },
-    async fetch(provider, body, stream, send, signal) {
+    async fetch(provider, body, stream, send, signal, smallerBody) {
       const at = Date.now();
-      const estimate = reserveUsageCost(snapshot, provider, body, at);
-      const result = await reserve(estimate);
+      let estimate = reserveUsageCost(snapshot, provider, body, at);
+      let result = await reserve(estimate);
+      if (result.limited && smallerBody && !signal?.aborted) {
+        // まだ各社に送っていないので、残額に収まる小さい構成を一度だけ試せる。
+        body = smallerBody;
+        estimate = reserveUsageCost(snapshot, provider, body, at);
+        result = await reserve(estimate);
+      }
       if (result.limited) {
         limited = result.limited;
         throw new Error('magi_cost_limit');
@@ -203,7 +250,7 @@ export function createUsageMeter({ snapshot, reserve, settle, log }) {
         await settle(-estimate);
         throw signal.reason;
       }
-      const response = await send();
+      const response = await send(body);
       if (response.ok) {
         pending.push((async () => {
           try {

@@ -173,7 +173,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   - `deploy-worker.yml`（手動のみ）: 選んだ Worker を `wrangler deploy` で出す（`dry-run` ならバンドルの確認だけ）。
     リポジトリ Secrets に `CLOUDFLARE_API_TOKEN`（テンプレート「Edit Cloudflare Workers」で作り、ゾーン tk.st の
     Workers Routes の編集権限を含める）と `CLOUDFLARE_ACCOUNT_ID` を置く。`dj-request`・`games` の DB 更新には対象アカウントの
-    `Account > D1 > Edit` も追加する（上記テンプレートには含まれない）。DB 更新後、リポジトリ Secret `TYPESAFE_API_KEY` が
+    `Account > D1 > Edit` も追加する（上記テンプレートには含まれない。magi2 の価格表のテーブル作成にも使う）。DB 更新後、リポジトリ Secret `TYPESAFE_API_KEY` が
     あれば Worker へ同期する。`magi2` は出すたびに、リポジトリ Secret `ANTHROPIC_API_KEY` を Worker の `MAGI_ANTHROPIC_API_KEY` へ
     同期する（未設定ならデプロイを止める）。Anthropic のキーを入れ替えるときは、Cloudflare 側だけでなくリポジトリ Secret も替える
     （Cloudflare 側だけ替えると、次のデプロイで古いキーに戻る）。それ以外の既存 secret は Cloudflare 側のまま使う。

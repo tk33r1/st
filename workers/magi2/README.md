@@ -83,9 +83,9 @@ npx wrangler deploy --config magi2/wrangler.toml --message "$(node ../.github/sc
 
 1 MAGIトークンは推定API原価0.1円相当。通常チャットと404検索の会話の続きはIPごと100 MAGIトークン（10円）、全体1,000 MAGIトークン（100円）まで。初回の404検索、検索②、読み上げはそれぞれの上限で管理する。
 
-- 各社への送信前に、入力・画像・出力上限・検索回数から見積もった額を、IPと全体の両方にD1で原子的に予約する。残額に収まらない呼び出しは送らない。日次リセットはUTCの0時。
-- 応答の `usage` と実行したWeb検索を、モデル別の入力・キャッシュ読み書き・出力・検索の単価で精算する。Jevや短い補助処理も含む。最終使用量を取得できない呼び出しは予約額を残す。上限の比較と集計には整数の百万分の1円を使う。
-- `data/magi-usage-pricing.json` は `magi-usage-pricing.yml` が毎週金曜09:44 JSTに、各社の公式価格表とECBのドル・円のクロスレートから更新する。課金対象のモデルが切り替わるときは `ai-model-watch.yml` も同じ換算表を更新する。読み取り・検証に失敗した場合は最後に検証した価格表を使う。
+- 各社への送信前に、入力・画像・出力上限・検索回数から見積もった額を、IPと全体の両方にD1で原子的に予約する。Anthropicのページ取得は取得本文の入力分を見込み、検索の従量料金は検索にだけ加える。予約が残額に収まらない場合、AnthropicのWeb検索は検索・取得を各1回に絞って送信前に見積もり直す。日次リセットはUTCの0時。
+- 応答の `usage` と実行したWeb検索を、モデル別の入力・キャッシュ読み書き・出力・検索の単価で精算する。Jevや短い補助処理も含む。最終使用量を取得できない呼び出しは予約額を残す。精算の結果その日の上限を超えることは許容し、以降の送信を止める。上限の比較と集計には整数の百万分の1円を使う。
+- `data/magi-usage-pricing.json` は `magi-usage-pricing.yml` が毎週金曜09:44 JSTに、各社の公式価格表とECBのドル・円のクロスレートから更新する。課金対象のモデルが切り替わるときは `ai-model-watch.yml` も同じ換算表を更新する。検証済み価格表をモデルの組み合わせごとにD1へ保存し、取得に失敗したWorkerも最後に保存した価格表を使う。
 - 円換算はAPI原価の推定。受信した使用量を基にするため、請求書の税・割引や、DeepSeekの中国の祝日による時間帯別料金の例外は反映しない。
 
 ## 討議の回数（最大5回）
@@ -431,6 +431,8 @@ IP は secret の `SEARCH_CLICK_SALT` を混ぜたハッシュの先頭16桁（`
 ```sh
 node .github/scripts/magi2-deploy-message.mjs
 ```
+
+価格表を共有するD1テーブルはActionsが公開前に用意する。手元から初めて出す場合は、`workers/` で `npx wrangler d1 execute tk-st-magi2-db --remote --config magi2/wrangler.toml --file magi2/migrations/0004_usage_pricing.sql` を先に実行する。
 
 本番依存に未コミットの変更があれば`-dirty`が付く。出した内容とgitの履歴が違うことを表すので、コミットして出し直すまで印を外さない。本番依存の一覧は`magi2-deploy-message.mjs`の`workerInputs`で、`test-magi2-deploy-message.mjs`が`src/index.js`のimportと照合する。手元からも従来どおりAnthropicキーの同期を先に行い、secretの値はコミットや公開ログに出さない。
 

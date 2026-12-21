@@ -256,7 +256,7 @@ async function readCostBalance(db, ip, day) {
 async function startCostMeter(db, ip, day, log) {
   const key = magiCostKey(ip);
   return createUsageMeter({
-    snapshot: await usagePricing(log), log,
+    snapshot: await usagePricing(db, log), log,
     // countUpPair の比較は <。今回の予約を含めて上限を超えない値にする。
     reserve: step => countUpPair(db, key, MAGI_COST_GLOBAL, day, MAGI_COST_IP_LIMIT - step + 1, MAGI_COST_GLOBAL_LIMIT - step + 1, step),
     settle: delta => settlePair(db, key, MAGI_COST_GLOBAL, day, delta),
@@ -555,7 +555,7 @@ function magiTokenWeight(cfg, body) {
 
 // 上流へのPOSTは通常の呼び出しとWeb検索で共通にする（認証・予算の予約・使用量の観測・課金障害の通知）。
 // 再試行と応答の解析は用途ごとに呼び出し側が持つ。キーが無いときは missingKey() の例外を投げる。
-async function postUpstream(env, cfg, { body, endpoint = PROVIDERS[cfg.provider].endpoint, stream, signal, missingKey }) {
+async function postUpstream(env, cfg, { body, smallerBody, onRequestBody, endpoint = PROVIDERS[cfg.provider].endpoint, stream, signal, missingKey }) {
   const key = env[PROVIDERS[cfg.provider].key];
   if (!key) throw missingKey();
   // 止めた後は予算を予約しない（503 の本文を読む間に止まった再試行などで、送らない呼び出しの分を台帳に積まない）。
@@ -565,8 +565,11 @@ async function postUpstream(env, cfg, { body, endpoint = PROVIDERS[cfg.provider]
   // 通常チャットだけが数え先（env.magiTokens）を持つ。送った時点で数える（応答の前に止めても、上流は受け取って課金しうる。
   // 応答を待たずに止めるのを繰り返して、上限を使わずに呼び出せないようにする）
   if (env.magiTokens) env.magiTokens.used += magiTokenWeight(cfg, body);
-  const send = () => fetch(endpoint, { method: 'POST', headers: requestHeaders(cfg.provider, key), body: JSON.stringify(body), signal });
-  const res = env.usageMeter ? await env.usageMeter.fetch(cfg.provider, body, stream, send, signal) : await send();
+  const send = value => {
+    onRequestBody?.(value);
+    return fetch(endpoint, { method: 'POST', headers: requestHeaders(cfg.provider, key), body: JSON.stringify(value), signal });
+  };
+  const res = env.usageMeter ? await env.usageMeter.fetch(cfg.provider, body, stream, send, signal, smallerBody) : await send(body);
   if (typeof env.evalObserve === 'function') env.evalObserve(cfg.provider, cfg.model, res.clone(), !!stream);
   // 失敗は残高切れ・キーの失効でないかを見る（本文は呼び出し側も読むので複製を渡す）
   // 本文の分類を待つ。先に戻ると呼び出し側がabortし、複製した本文も読めなくなる。
@@ -1779,7 +1782,14 @@ async function researchAnswer({ upstream, messages, fallbackMessages = messages,
         let body = researchRequestBody(cfg, input, place);
         for (let paused = 0; ; paused++) {
           if (stop.aborted) throw searchFailure('cancelled');
-          const res = await postUpstream(upstream, cfg, { body, stream: true, signal: stop,
+          // Luna の失敗で予約が残っていても、Haiku は小さい検索・取得の枠を試せる。
+          const smallerBody = upstream.usageMeter && cfg.provider === 'anthropic' && body.tools.some(tool => tool.max_uses > 1) ? {
+            ...body, max_tokens: Math.min(body.max_tokens, 4096),
+            tools: body.tools.map(tool => ({ ...tool, max_uses: 1,
+              ...(tool.name === 'web_fetch' ? { max_content_tokens: Math.min(tool.max_content_tokens, 4000) } : {}) })),
+          } : undefined;
+          const res = await postUpstream(upstream, cfg, { body, smallerBody, stream: true, signal: stop,
+            onRequestBody: sentBody => { body = sentBody; },
             endpoint: cfg.provider === 'openai' ? RESEARCH.openai_endpoint : PROVIDERS.anthropic.endpoint,
             missingKey: () => stageError('upstream', 'missing_api_key', 'Web検索のキーが未設定です', { retryable: false }) });
           if (!res.ok) {

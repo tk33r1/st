@@ -6025,7 +6025,7 @@ test('B2: 事実回答でも資料本文を渡し、Jevには本文・URLを含�
   assert.ok(w.inputs.some(call => !call.url.includes('typesafe.ai') && JSON.stringify(call.body).includes(shared.text)));
 });
 
-const a2Web = (provider,text='最新の答え') => {
+const a2Web = (provider,text='最新の答え', usage) => {
   const wire = data => 'data: '+JSON.stringify(data)+'\n\n';
   if(provider==='openai') return new Response([
     {type:'response.output_item.done',item:{type:'web_search_call',status:'completed',action:{type:'search',sources:[{url:'https://example.com/'}]}}},
@@ -6038,7 +6038,7 @@ const a2Web = (provider,text='最新の答え') => {
     {type:'content_block_start',index:1,content_block:{type:'text',text:''}},
     {type:'content_block_delta',index:1,delta:{type:'citations_delta',citation:{type:'web_search_result_location',url:'https://example.com/',title:'出典'}}},
     {type:'content_block_delta',index:1,delta:{type:'text_delta',text}},
-    {type:'content_block_stop',index:1},{type:'message_delta',delta:{stop_reason:'end_turn'}},{type:'message_stop'},
+    {type:'content_block_stop',index:1},{type:'message_delta',delta:{stop_reason:'end_turn'},usage},{type:'message_stop'},
   ].map(wire).join(''));
 };
 test('A2: 事実の確認はlowの1回答えで、votable=yesでも採決・人格を呼ばない',async()=>{
@@ -6103,6 +6103,46 @@ test('A2: WebのHTTP失敗は両テーマでAnthropicへ一度だけ答え直し
     assert.equal(events.at(-1)[0],'done');
     if(both){assert.equal(events.filter(([name])=>name==='sources').length,0);assert.ok(events.find(([name])=>name==='integrated')[1].delta.includes('手元の知識'));assert.equal(w.calls.length,1);}
   }
+});
+
+test('円建てMAGI: Web取得に検索手数料を足さず、先行予約が残っていても小さいAnthropic検索で答える', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'magi2-cost-research-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const snapshot = JSON.parse(read('data/magi-usage-pricing.json'));
+  const sent = [];
+  const w = a2Worker('research', 'yes', (url, _options, body) => {
+    if (url.endsWith('/magi-usage-pricing.json')) return Response.json(snapshot);
+    if (!body?.tools) return;
+    sent.push({ url, body });
+    return url.includes('openai') ? new Response('unavailable', { status: 503 })
+      : a2Web('anthropic', '最新の答え', { input_tokens: 1000, output_tokens: 60, server_tool_use: { web_search_requests: 1, web_fetch_requests: 1 } });
+  });
+  const file = join(dir, 'magi.sqlite');
+  w.env.DB = database(file);
+  w.env.MAGI_YEN_QUOTA = 'true';
+  const body = a2Body('今日の天気を確認して');
+  body.title = false;
+  const events = sseEvents(await (await w.request('/magi2/chat', body)).text());
+  await Promise.all(w.waits);
+  assert.equal(sent.length, 2, JSON.stringify({ events, rows: sqlite(file, 'SELECT ip, count FROM rate_limit', []).rows }));
+  assert.match(sent[0].url, /openai/);
+  assert.match(sent[1].url, /anthropic/);
+  assert.deepEqual(sent[1].body.tools.map(tool => tool.max_uses), [1, 1]);
+  assert.equal(sent[1].body.tools[1].max_content_tokens, 4000);
+  assert(events.some(([name]) => name === 'sources'));
+  assert.equal(events.at(-1)[0], 'done');
+  const at = Date.parse('2026-12-21T12:00:00Z');
+  const compact = sent[1].body;
+  const fetchTool = compact.tools[1];
+  const withFetch = w.ctx.reserveUsageCost(snapshot, 'anthropic', compact, at);
+  const withoutFetch = w.ctx.reserveUsageCost(snapshot, 'anthropic', { ...compact, tools: [compact.tools[0]] }, at);
+  assert(withFetch - withoutFetch < snapshot.jpyPerUsd * snapshot.models.anthropic.standard.search * 1000000);
+  const full = { ...compact, max_tokens: 8192, tools: [ { ...compact.tools[0], max_uses: 3 },
+    { ...fetchTool, max_uses: 3, max_content_tokens: 12000 } ] };
+  assert(w.ctx.reserveUsageCost(snapshot, 'anthropic', full, at) < 10000000);
+  const usage = { input_tokens: 1000, output_tokens: 60, server_tool_use: { web_search_requests: 1, web_fetch_requests: 1 } };
+  assert.equal(w.ctx.measuredUsageCost(snapshot, 'anthropic', compact, at, usage, null),
+    Math.ceil(snapshot.jpyPerUsd * (1000 * .1 + 60 * .5 + .01 * 1000000)));
 });
 
 test('A2: HTTP200内のOpenAI残高切れを日次1通で通知し、通常のSSE障害は通知せず答え直す',async()=>{
@@ -8225,7 +8265,10 @@ test('MAGIトークン: 本体の呼び出しは1、Web検索つきは2、短い
   assert.equal(weight(vm.runInContext('SITE_SEARCH.model', w.ctx)), 0);
 });
 
-test('円建てMAGI: Jevと統合の使用量で精算し、旧画面には同じ利用割合を返す', async () => {
+test('円建てMAGI: Jevと統合の使用量で精算し、旧画面には同じ利用割合を返す', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'magi2-cost-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'magi.sqlite');
   const snapshot = JSON.parse(read('data/magi-usage-pricing.json'));
   snapshot.jpyPerUsd = 160;
   delete snapshot.models.typesafe.promotion;
@@ -8243,13 +8286,14 @@ test('円建てMAGI: Jevと統合の使用量で精算し、旧画面には同�
   }, true);
   w.env.MAGI_YEN_QUOTA = 'true';
   w.env.MAGI_TYPESAFE_API_KEY = 'test';
-  w.env.DB = counts();
+  w.env.DB = database(file);
   const res = await w.request('/magi2/chat', { reply_mode: 'fast', title: false, messages: [{ role: 'user', content: '読書を続けたいです' }] });
   assert.match(await res.text(), /event: done/);
   await Promise.all(w.waits);
   const day = new Date().toISOString().slice(0, 10);
-  assert.equal(w.env.DB.rows.get('magi-cost:ip:192.0.2.1|' + day), 8624);
-  assert.equal(w.env.DB.rows.get('magi-cost:global|' + day), 8624);
+  const used = ip => sqlite(file, 'SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2', [ip, day]).row?.count;
+  assert.equal(used('magi-cost:ip:192.0.2.1'), 8624);
+  assert.equal(used('magi-cost:global'), 8624);
   const usage = async unit => (await w.ctx.worker.fetch(new Request('https://workers.tk.st/magi2/usage' + unit,
     { headers: { Origin: 'https://tk.st', 'CF-Connecting-IP': '192.0.2.1' } }), w.env, {})).json();
   const fresh = await usage('?unit=cost');
@@ -8257,11 +8301,30 @@ test('円建てMAGI: Jevと統合の使用量で精算し、旧画面には同�
   const legacy = await usage('?unit=token');
   assert.deepEqual([legacy.used, legacy.limit, legacy.unit], [1, 480, 'token']);
   assert.equal((await usage('')).limit, 60);
-  w.env.DB.rows.set('magi-cost:global|' + day, 100000000);
+  sqlite(file, 'UPDATE rate_limit SET count = ?3 WHERE ip = ?1 AND day = ?2', ['magi-cost:global', day, 100000000]);
   assert.equal((await usage('?unit=cost')).global_full, true);
   const blocked = await w.request('/magi2/chat', { messages: [{ role: 'user', content: '読書を続けたいです' }] });
   assert.equal(blocked.status, 429);
   assert.equal((await blocked.json()).error.code, 'global_daily_limit_exceeded');
+});
+
+test('円建てMAGI: 別のWorkerから検証済み価格を読めて、取得失敗や古い配信で巻き戻らない', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'magi2-pricing-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'magi.sqlite');
+  const bundled = JSON.parse(read('data/magi-usage-pricing.json'));
+  const nextDate = new Date(Date.parse(bundled.checked) + 7 * 86400000).toISOString().slice(0, 10);
+  const fresh = { ...bundled, checked: nextDate, fxDate: nextDate, jpyPerUsd: 170 };
+  const readSnapshot = ctx => ctx.usagePricing(database(file), () => {});
+  const publisher = worker(undefined, () => Response.json(fresh));
+  assert.equal((await readSnapshot(publisher.ctx)).jpyPerUsd, fresh.jpyPerUsd);
+  const outage = worker(undefined, () => new Response('', { status: 503 }));
+  assert.equal((await readSnapshot(outage.ctx)).jpyPerUsd, fresh.jpyPerUsd);
+  const stale = worker(undefined, () => Response.json(bundled));
+  assert.equal((await readSnapshot(stale.ctx)).jpyPerUsd, fresh.jpyPerUsd);
+  const rows = sqlite(file, 'SELECT snapshot FROM magi_usage_pricing', []).rows;
+  assert.equal(rows.length, 1);
+  assert.deepEqual(JSON.parse(rows[0].snapshot), fresh);
 });
 
 test('円建てMAGI: 送信前の予約で残額を超える呼び出しを止め、切断で使用量が欠けても予約を残す', async () => {
@@ -8283,6 +8346,21 @@ test('円建てMAGI: 送信前の予約で残額を超える呼び出しを止�
   await assert.rejects(rejected.fetch('openai', body, true, async () => sent.push(2)), /magi_cost_limit/);
   assert.deepEqual(sent, [1]);
   assert.equal(rejected.limited, 'ip');
+});
+
+test('円建てMAGI: 受け付け済みの呼び出しは精算後に上限を超えても実使用量を記録する', async () => {
+  const w = worker();
+  const snapshot = JSON.parse(read('data/magi-usage-pricing.json'));
+  const body = { model: snapshot.models.openai.id, max_completion_tokens: 512 };
+  const cap = 10000000;
+  let used = cap - w.ctx.reserveUsageCost(snapshot, 'openai', body, Date.now());
+  const meter = w.ctx.createUsageMeter({ snapshot, log() {},
+    reserve: async estimate => { used += estimate; return {}; }, settle: async delta => { used += delta; } });
+  await meter.fetch('openai', body, false, async () => Response.json({
+    usage: { prompt_tokens: 3500, completion_tokens: 512 },
+  }));
+  await meter.finish();
+  assert(used > cap);
 });
 
 test('円建てMAGI: SSEの終端まで読めば接続のクローズを待たずに精算できる', async () => {
