@@ -5,10 +5,12 @@
       "date": "2026-12-21",
       "changes": {
         "ja": [
-          "今日の利用量を、実際のAI使用量に基づくMAGIトークンで表示するようにしました。1 MAGIトークンは推定API原価0.1円相当で、1日あたりIPアドレスごとに100、全体で1,000トークンまで使えます。"
+          "今日の利用量を、実際のAI使用量に基づくMAGIトークンで表示するようにしました。1 MAGIトークンは推定API原価0.1円相当です。",
+          "1日あたりIPアドレスごとに100、全体で1,000 MAGIトークンまで使えます。モデル単価とドル円レートは毎週更新します。"
         ],
         "en": [
-          "Today's usage shows MAGI tokens based on actual AI usage. One MAGI token represents ¥0.10 in estimated API cost. The daily limits are 100 tokens per IP address and 1,000 site-wide."
+          "Today's usage shows MAGI tokens based on actual AI usage. One MAGI token represents ¥0.10 in estimated API cost.",
+          "The daily limits are 100 MAGI tokens per IP address and 1,000 site-wide. Model prices and the USD/JPY exchange rate are updated weekly."
         ]
       }
     },
