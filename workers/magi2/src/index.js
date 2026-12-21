@@ -1,11 +1,11 @@
-import { MEMORY, MEMORIZER } from '../personas.js';
+import { CRISIS, MEMORY, MEMORIZER } from '../personas.js';
 import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
 import { cleanMotion, parseVote, magiTally, cleanMagiHistory, magiHistoryNote } from '../magi-mode.js';
 import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule } from '../reactions.js';
 import { billingFailureBody, chatPageEvent, getSitePages, getSiteSnapshot, isBillingFailure, readLimited, resolveSiteHistory, searchDeadline, searchFailure, searchSlice, selectSitePages, sha256, siteGuide, snapshotHash } from '../site-search.js';
 import { rankCandidateHash, rankQuery, rankSearch, rankSiteUrl } from '../site-rank.js';
 import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSearchScope, normalizeScopeFilters, rankScopeConfig, rankScopeEnabled, scopeGeneration, searchScope } from '../search-scope.js';
-import { classifyImageAssets, classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, exactKeys, languageNote } from '../classification.js';
+import { classifyImageAssets, classifyQuery, cleanReplyLanguage, classifySlice, classifyTail, crisisRule, exactKeys, languageNote } from '../classification.js';
 import { devicePlace, readResearchResponse, requestPlace, researchLabelLanguage, researchMessages, researchPlaceLabel, researchReader, researchSourceBlocks, readResearchSource, researchVerificationRequest, startSourceIcons, verifiedResearchResult, withSourceIcons } from '../research.js';
 import { qaBudgetEnv } from '../qa-budget.js';
 import { sameSecret } from '../secret.js';
@@ -1791,6 +1791,64 @@ async function replyToMalice({ env, cards, classified, uiLanguage, theme, signal
   }
 }
 
+// 窓口の一覧（CRISIS.resources）。日本語の会話は国内の窓口、ほかは英語で国別の窓口
+function crisisResources(code) {
+  const r = CRISIS.resources[code === 'ja' ? 'ja' : 'en'];
+  return '\n\n' + [r.heading, r.lines.join('\n'), ...r.notes].join('\n\n');
+}
+
+// 答えが窓口付きの返事か。Worker が足した一覧の全文を目印にする（見出しだけだと、ふつうの答えにも書かれうる）
+function isCrisisReply(message) {
+  if (message?.role !== 'assistant') return false;
+  const text = contentText(message.content).replace(/\r\n?/g, '\n');
+  return ['ja', 'en'].some(code => text.includes(crisisResources(code).trim()));
+}
+// 直前の答え（最後の2つの assistant のどちらか）が窓口付きの返事か
+function followsCrisisReply(plainMessages) {
+  return plainMessages.slice(0, -1).filter(m => m.role === 'assistant').slice(-2).some(isCrisisReply);
+}
+
+// 1日の上限・記録の失敗で断る文の後ろに足す窓口の1文（分類より前なので手元の規則だけで見る）。当たらなければ空。
+// 言語は、引き継いだ会話の言語・かな・UI の言語（英字の文でなければ）の順で日本語か決め、ほかは英語
+function crisisLimitNote(text, { replyLanguage = null, uiLanguage = null } = {}) {
+  if (!crisisRule(text)) return '';
+  const ja = replyLanguage?.code === 'ja' || /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
+    || !replyLanguage && uiLanguage === 'ja' && !/[A-Za-z]{3,}/.test(text);
+  return ' ' + CRISIS.limit_note[ja ? 'ja' : 'en'];
+}
+
+// つらい気持ちへの返し（CRISIS）。人格カード・呼び方・カスタム指示・記憶は渡さず、直近の会話の文字だけで静かに短く受け止める。
+// 本文のあとに窓口の一覧を固定文で足す（続きの受け止めでも毎回）。両社とも本文の前に失敗したら固定文にし、
+// 本文の途中で切れても窓口は付けて終える（この場面ではエラーで返事を消さない）。返り値は送った本文
+async function replyToCrisis({ env, plainMessages, classified, uiLanguage, theme, signal, send, log }) {
+  // 返事は会話の言語（other なら利用者の文の言語の指定）で書かせる。窓口は ja だけ国内、other を含むほかは英語の国別。
+  // 両社失敗の固定文だけ、other のとき UI の言語を使う
+  const code = classified.classification.reply_language.code;
+  const fallbackCode = (code === 'other' ? uiLanguage : code) === 'ja' ? 'ja' : 'en';
+  const history = plainMessages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-CRISIS.history_messages)
+    .map(m => ({ role: m.role, content: classifySlice(contentText(m.content), CRISIS.history_max_chars) }))
+    .filter(m => m.content.trim());
+  // 会話は利用者の発言から始める（先頭の答えは落とす）
+  while (history.length > 1 && history[0].role !== 'user') history.shift();
+  let text = '';
+  const push = (event, data) => { if (event === 'integrated' && typeof data.delta === 'string') text += data.delta; if (event === 'integrated') send(event, data); };
+  try {
+    await synthesize({ env, theme, signal, send: push, log, reasoningEffort: 'none',
+      messages: [{ role: 'system', content: withLangNote(CRISIS.system_prompt + '\n\n' + CRISIS.output_rules, classified.langNote) }, ...history] });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    log('crisis', 'reply_failed', err?.envelope?.code || err?.name);
+    if (!text.trim()) {
+      const fallback = CRISIS.fallback[fallbackCode];
+      send('integrated', { delta: fallback });
+      text = fallback;
+    }
+  }
+  const block = crisisResources(code);
+  send('integrated', { delta: block });
+  return text + block;
+}
+
 // 非必須の役割は、HTTPの失敗と、応答の前の失敗（鍵の未設定・通信の失敗など）のとき、別の会社の答え直し先
 // （DEFAULTS.models.aux_fallback）で一度呼び直す。利用者の停止・期限では呼び直さず、元のsignalの期限も延ばさない。
 // 200で届いた応答（拒否・途中切れ・本文の解析の失敗）は呼び出し側の判定に任せる。
@@ -2342,6 +2400,8 @@ const PRIVATE_LOG_WORDS = new Set([
   'limit', 'global', 'db_error', 'skipped (no DB binding)', 'mail failed', 'mail skipped (secret missing)',
   'stopped', 'cancelled', 'closed (ws)', 'stopped (ws)', 'no_request', 'too_large', 'duplicate_request', 'invalid_message',
   'unsigned', 'request_too_large', 'cache_hit', 'voice_missing', 'cache_failed', 'reaction',
+  // つらい気持ちへの備え（replyToCrisis）の判定の出どころと、返事の失敗
+  'jev', 'rule', 'reply_failed',
   // toEnvelope が stageError を通らずに作る未捕捉の例外の封筒（起動直後は STAGE_LOG_WORDS にまだ無い）
   'internal', 'internal_error',
   // stageError を通らずに作るコード（読み上げの失敗・照合の失敗・設定の検査）。stageError のコードは作った時点で覚えるが、
@@ -2380,7 +2440,8 @@ async function speechEvent(env, spoken, lang, input, log) {
 }
 
 // 通常チャットの利用回数を、利用者（IP）と全体で一緒に数える。上限・DB の失敗なら断る応答を、数えられたら null を返す
-async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
+// note は断りの文の後ろに足す1文（つらい気持ちの窓口。crisisLimitNote）
+async function chatQuotaError(env, ctx, ip, { requestId, cors, log, note = '' }) {
   try {
     const day = utcDay();
     // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の回数も進めない（全体の上限の日に試すたび used が増えない）
@@ -2389,7 +2450,7 @@ async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
     if (counted.limited === 'ip') {
       return httpError(429, {
         stage: 'rate_limit', code: 'daily_limit_exceeded',
-        message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました`,
+        message: `本日の利用上限（${DEFAULTS.daily_limit}回/日）に達しました` + note,
         retry_after_day: day, legacy_url: 'https://tk.st/magi/', retryable: false,
       }, requestId, cors);
     }
@@ -2405,13 +2466,13 @@ async function chatQuotaError(env, ctx, ip, { requestId, cors, log }) {
       ]).catch(e => log('alert', 'failed', e && e.message)));
       return httpError(429, {
         stage: 'rate_limit', code: 'global_daily_limit_exceeded',
-        message: '本日の利用上限に達しました。明日またお試しください',
+        message: '本日の利用上限に達しました。明日またお試しください' + note,
         retry_after_day: day, retryable: false,
       }, requestId, cors);
     }
   } catch (err) {
     log('rate_limit', 'db_error', err.message);
-    return httpError(500, { stage: 'internal', code: 'ratelimit_db_error', message: 'レート制限の記録に失敗しました', detail: String(err.message).slice(0, 200), retryable: true }, requestId, cors);
+    return httpError(500, { stage: 'internal', code: 'ratelimit_db_error', message: 'レート制限の記録に失敗しました' + note, detail: String(err.message).slice(0, 200), retryable: true }, requestId, cors);
   }
   return null;
 }
@@ -2470,7 +2531,9 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
       log('client', 'stopped');
       return refuse(httpError(499, { stage: 'bad_request', code: 'cancelled', message: '要求が取り消されました', retryable: true }, requestId, cors));
     }
-    const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log });
+    // 上限で断る回も、つらい気持ちの打ち明け（手元の規則）には窓口の1文を添える。通常チャットだけ
+    const note = entry === 'chat' ? crisisLimitNote(contentText(lastPlain.content), { replyLanguage, uiLanguage }) : '';
+    const limited = await chatQuotaError(env, ctx, quota, { requestId, cors, log, note });
     if (limited) return refuse(limited);
   } else {
     log('rate_limit', 'skipped (no DB binding)');
@@ -2529,11 +2592,26 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         if (stop.signal.aborted) throw searchFailure('cancelled');
         langNote = classified.langNote;
         const classification = classified.classification;
+        // つらい気持ちへの備え（CRISIS）。悪意より先に見る。risk のとき、または直前が窓口付きの返事で none と言えないとき
+        // 文字の無い発言（画像・ファイルだけ）は、続きでもこの経路にしない（返事の会話が利用者の発言で終わらなくなる）
+        const crisis = entry === 'chat' && !!classified.crisis && !!contentText(lastPlain.content).trim()
+          && (classified.crisis.level === 'risk' || classified.crisis.level !== 'none' && followsCrisisReply(plainMessages));
+        // 討議の枠を描く画面（fact_mode を送る今の画面とアプリ）に、事実回答と同じく人格の枠を出させず、討議として保存させない
+        if (crisis && factMode && classification) classification.mode = 'fact';
         // 高速モードは討議をしないので、採決（MAGI）にもしない
-        if (classification) classification.magi_candidate = !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
+        if (classification) classification.magi_candidate = !crisis && !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
           && entry === 'chat' && classification.votable === 'yes' && !!contentText(lastPlain.content).trim();
-        const speaker = !classified.malice && !(factMode && classification.mode === 'fact') ? input.directPersona : null;
+        const speaker = !crisis && !classified.malice && !(factMode && classification.mode === 'fact') ? input.directPersona : null;
         send('classification', speaker ? { ...classification, speaker } : classification);
+        if (crisis) {
+          // 本文は記録に残さない（分類の答えの出どころと確信度だけ）
+          log('crisis', classified.crisis.level, classified.crisis.source, classified.crisisConfidence);
+          await replyToCrisis({ env: upstream, plainMessages, classified, uiLanguage, theme, signal: stop.signal, send, log });
+          if (stop.signal.aborted) throw searchFailure('cancelled');
+          send('done', { request_id: requestId });
+          close();
+          return;
+        }
         if (classified.malice) {
           log('malice', classified.malice, classified.maliceConfidence);
           const cards = await cardsPromise;
@@ -2551,7 +2629,8 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         // --- タイトル要約：会話の初回ユーザー発言時のみ（手動タイトル指定の再生成を除く）、本流と並列で生成 ---
         // 状況説明を足す前の発言から作る（足した後だと、状況説明の回答ルールに従って答えを書いてしまう）
         let titlePromise = null;
-        if (input.wantTitle && input.conversationMode !== 'temporary' && !plainMessages.some(m => m.role === 'assistant')) {
+        // 窓口付きの返事（タイトルを作らずに終える）しか無い会話も、初めての通常の答えでタイトルを作る
+        if (input.wantTitle && input.conversationMode !== 'temporary' && !plainMessages.some(m => m.role === 'assistant' && !isCrisisReply(m))) {
           const titleTimeoutMs = contentImages(lastPlain.content).length ? DEFAULTS.timeouts.persona_vision_ms : DEFAULTS.timeouts.persona_ms;
           // pageStop は終わり方（確認質問・失敗）を問わず finally で止まるので、捨てた題の呼び出しも残さない
           titlePromise = withTimeout(titleTimeoutMs, signal => fetchTitle(upstream, lastPlain.content, langNote, signal, log, lastPlain.attachments), pageStop.signal)

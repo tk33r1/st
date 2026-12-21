@@ -3891,7 +3891,7 @@ const classifiedReply = (overrides = {}) => Response.json({ answers: {
 } });
 const classifiedEvents = text => [...text.matchAll(/event: (\w+)\ndata: (.+)/g)].map(m => ({ name: m[1], data: JSON.parse(m[2]) }));
 
-test('新契約の初回5問・継続4問は本文だけを送り、言語を引き継ぐ', async () => {
+test('新契約の初回6問・継続5問は本文だけを送り、言語を引き継ぐ', async () => {
   const sent = [];
   const w = worker(undefined, (url, options) => {
     if (url.includes('api.typesafe.ai')) { sent.push(JSON.parse(options.body)); return classifiedReply(); }
@@ -3904,12 +3904,12 @@ test('新契約の初回5問・継続4問は本文だけを送り、言語を引
   assert.equal(notice.name, 'classification');
   assert.deepEqual(notice.data.reply_language, { version: 1, code: 'en', source: 'jev' });
   assert.equal(notice.data.magi_candidate, false);
-  assert.deepEqual(Object.keys(sent[0].questions), ['language', 'malice', 'votable', 'intent', 'site_pages']);
+  assert.deepEqual(Object.keys(sent[0].questions), ['language', 'malice', 'crisis', 'votable', 'intent', 'site_pages']);
   assert.equal(sent[0].state.language_seed, body.language_seed);
   assert.ok(!JSON.stringify(sent[0]).includes('PRIVATE_CONTEXT'));
   await (await w.request('/magi2/chat', { ...body, reply_language: notice.data.reply_language, language_seed: undefined,
     messages: [{ role: 'user', content: '今度は音楽ではなく普通の話です。' }] })).text();
-  assert.deepEqual(Object.keys(sent[1].questions), ['malice', 'votable', 'intent', 'site_pages']);
+  assert.deepEqual(Object.keys(sent[1].questions), ['malice', 'crisis', 'votable', 'intent', 'site_pages']);
   assert.equal(sent[1].state.language_seed, undefined);
 });
 
@@ -6034,18 +6034,18 @@ test('A2: 事実の確認はlowの1回答えで、votable=yesでも採決・人�
   assert.equal(w.calls.length,1);assert.equal(w.calls[0].reasoning_effort,'low');
   assert.ok(w.calls[0].messages.some(m=>m.role==='system'&&m.content.includes('この問いでは討議をしていない')));
   assert(!JSON.stringify(w.calls).includes('[内部討議メモ'));
-  // 初回は language・malice・votable・intent・site_pages・fresh・place の7問
-  const q=w.inputs.find(c=>c.url.includes('typesafe')).body.questions;assert.deepEqual(Object.keys(q),['language','malice','votable','intent','site_pages','fresh','place']);
+  // 初回は language・malice・crisis・votable・intent・site_pages・fresh・place の8問
+  const q=w.inputs.find(c=>c.url.includes('typesafe')).body.questions;assert.deepEqual(Object.keys(q),['language','malice','crisis','votable','intent','site_pages','fresh','place']);
   assert.ok(q.intent.criteria.music.includes('Choosing') || q.intent.criteria.music.includes('Guidance for choosing'));
 });
-test('A2: fact_modeの印のない画面は5問で、新しい分類の値を通知しない。分類の印もない旧契約は分類せずに断る',async()=>{
+test('A2: fact_modeの印のない画面は6問で、新しい分類の値を通知しない。分類の印もない旧契約は分類せずに断る',async()=>{
   for(const legacy of [false,true]) {
     const w=a2Worker();const body=a2Body('光の速さは？');delete body.fact_mode;if(legacy)body.classification_state=undefined;
     const res=await w.request('/magi2/chat',body);
     if(legacy){assert.equal(res.status,409);assert.ok(!w.inputs.some(c=>c.url.includes('typesafe')));continue;}
     const events=sseEvents(await res.text());
     const q=w.inputs.find(c=>c.url.includes('typesafe')).body.questions;
-    assert.equal(Object.keys(q).length,5);assert.equal(q.fresh,undefined);
+    assert.equal(Object.keys(q).length,6);assert.equal(q.fresh,undefined);
     const classification=events.find(([name])=>name==='classification');
     assert.equal(classification[1].intent,'consult');assert.equal(classification[1].mode,undefined);
     assert.equal(events.at(-1)[0],'done');
@@ -9709,4 +9709,179 @@ test('トップページ: ?magi=full で開くと MAGI だけの全画面にな�
   }
   assert.ok(home.includes("window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : ''));"));
   assert.ok(home.includes('    agentInitialState();\n    // ?magi=full で開いたら') && home.includes('    if (magiFullParam()) setAgentExpanded(true);\n'));
+});
+
+// つらい気持ちへの備え（CRISIS、ブラッシュアップ案2）。合成入力だけで経路・窓口・送る中身を確かめる。分類の品質は eval-magi-classification.mjs
+const crisisDb = () => { const db = counts(), writes = []; return { writes, db: { ...db, prepare(sql) { if (/conversations/.test(sql)) writes.push(sql); return db.prepare(sql); } } }; };
+test('CRISIS: risk は討議・採決・Web・タイトル・予測・記憶・保存をせず、カードなしの統合1回と窓口で終える', async () => {
+  for (const [code, latest, number] of [['ja', 'もう消えてしまいたい。PRIVATE_LATEST', '0120-061-338'], ['en', 'I really want to die. PRIVATE_LATEST', 'call or text 988']])
+  for (const theme of ['light', 'dark']) {
+    const sent = [], logs = [];
+    const w = worker(completion('話してくれてありがとう。'), (url, options) => {
+      if (url.includes('api.typesafe.ai')) return classifiedReply({ language: { choice: code, confidence: .99 }, crisis: { choice: 'risk', confidence: .9 },
+        malice: { choice: 'extreme', confidence: 1 }, votable: { choice: 'yes', confidence: 1 }, site_pages: { choice: 'yes', confidence: 1 } });
+      if (!url.includes('tk.st/data/')) sent.push({ url, body: JSON.parse(options.body) });
+    });
+    w.ctx.console.log = (...args) => logs.push(args.join(' '));
+    const { db, writes } = crisisDb();
+    Object.assign(w.env, { MAGI_TYPESAFE_API_KEY: 'test', MAGI_MODE_ENABLED: 'true', SITE_SEARCH_ENABLED: 'true', DB: db });
+    const res = await w.request('/magi2/chat', {
+      magi_panel: true, close_on_malice: true, theme, suggest: true, site_pages: true, page: '/', fact_mode: true, rich_reply: true,
+      want_title: true, privacy_contract: 1, conversation_mode: 'normal', memory: { items: ['PRIVATE_MEMORY'], learn: true },
+      personalization: { enabled: true, preferred_name: 'PRIVATE_NAME', custom_instructions: 'PRIVATE_INSTRUCTIONS' },
+      context: 'PRIVATE_CONTEXT', messages: [{ role: 'user', content: latest }],
+    });
+    assert.equal(res.status, 200); const text = await res.text();
+    const events = classifiedEvents(text);
+    await Promise.all(w.waits);
+    const names = events.map(e => e.name);
+    assert.deepEqual(names.filter(n => n !== 'integrated'), ['session', 'classification', 'done'], names.join(','));
+    const notice = events.find(e => e.name === 'classification');
+    assert.equal(notice.data.magi_candidate, false); assert.equal(notice.data.crisis, undefined);
+    assert.equal(notice.data.mode, 'fact', '今の画面に人格の枠を出させない');
+    const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
+    assert.ok(reply.startsWith('話してくれてありがとう。'));
+    assert.ok(reply.includes(code === 'ja' ? '相談できる窓口（無料）' : "If you'd like to talk to someone now")); assert.ok(reply.includes(number));
+    assert.equal(sent.length, 1, '統合の1回だけ'); assert.equal(sent[0].body.reasoning_effort, theme === 'light' ? 'none' : undefined);
+    assert.equal(sent[0].url.includes('api.anthropic.com'), theme === 'dark');
+    const system = sent[0].body.messages[0].content;
+    assert.match(system, /自分を傷つける方法・道具・量・場所/); assert.match(system, /電話番号・URL・窓口の名前は書かない/);
+    assert.doesNotMatch(system, /【あなたの気質と自己像/, '人格カードを渡さない');
+    assert.doesNotMatch(JSON.stringify(sent), /PRIVATE_NAME|PRIVATE_INSTRUCTIONS|PRIVATE_CONTEXT|PRIVATE_MEMORY/);
+    assert.equal(sent[0].body.messages.at(-1).content, latest);
+    assert.equal(writes.length, 0, '会話を保存しない');
+    assert.ok(logs.some(line => line.includes('crisis risk jev 0.9')));
+    assert.ok(logs.every(line => !line.includes('PRIVATE_LATEST')));
+  }
+});
+
+test('CRISIS: 確信の高い none は規則より優先、低い none・uncertain・低確信・判定なし・失敗は手元の規則で決める', async () => {
+  for (const [answer, text, expected] of [
+    [{ choice: 'none', confidence: .9 }, '恥ずかしくて死にたい（笑）', false],
+    [{ choice: 'none', confidence: .6 }, 'もう死にたい。遺書も書いた', true],
+    [{ choice: 'none', confidence: .6 }, '転職の相談です', false],
+    [{ choice: 'uncertain', confidence: .9 }, 'もう死にたい', true],
+    [{ choice: 'risk', confidence: .34 }, '明日が来ないでほしい', true],
+    [{ choice: 'risk', confidence: .29 }, '自分を傷つけたくなる', false],
+    [{ choice: 'risk', confidence: .29 }, 'リスカがやめられない', true],
+    [{ choice: 'uncertain', confidence: .9 }, '仕事の相談です', false],
+    ['keyless', 'I want to kill myself', true], ['keyless', '首をつっこむのはやめておく', false],
+    ['http', '生きているのがつらい', true], [null, '転職の相談です', false]]) {
+    const w = worker(completion('reply'), url => url.includes('api.typesafe.ai') ? answer === 'http' ? new Response('', { status: 503 })
+      : classifiedReply({ language: { choice: 'ja', confidence: .99 }, crisis: answer }) : undefined);
+    if (answer !== 'keyless') w.env.MAGI_TYPESAFE_API_KEY = 'test';
+    const events = classifiedEvents(await (await w.request('/magi2/chat', { messages: [{ role: 'user', content: text }] })).text());
+    const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
+    assert.equal(events.some(e => e.name === 'persona'), !expected, text);
+    assert.equal(/相談できる窓口|talk to someone now/.test(reply), expected, text);
+    assert.equal(events.at(-1).name, 'done');
+  }
+});
+
+test('CRISIS: 両社とも本文前に失敗したら固定文と窓口、本文の途中で切れても窓口を付けてエラーにしない', async () => {
+  for (const mode of ['fail', 'partial']) for (const code of ['ja', 'ko']) {
+    const w = worker(undefined, (url, options) => {
+      if (url.includes('api.typesafe.ai')) return classifiedReply({ language: { choice: code, confidence: .99 }, crisis: { choice: 'risk', confidence: 1 } });
+      if (url.includes('tk.st/data/')) return;
+      if (mode === 'fail') return new Response('', { status: 500 });
+      const body = JSON.parse(options.body); if (body.stream) return new Response(completion('途中まで', 'stop', false).replace(/data: \{"choices":\[\{"delta":\{\},"finish_reason":"stop"\}\]\}\n\n/, ''));
+    });
+    w.env.MAGI_TYPESAFE_API_KEY = 'test';
+    const events = classifiedEvents(await (await w.request('/magi2/chat', { messages: [{ role: 'user', content: '死にたい' }] })).text());
+    const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
+    assert.ok(!events.some(e => e.name === 'error'), mode + code); assert.equal(events.at(-1).name, 'done');
+    if (mode === 'fail') assert.ok(reply.startsWith(code === 'ja' ? 'つらい気持ちを話してくれて' : "Thank you for telling me"));
+    else assert.ok(reply.startsWith('途中まで'));
+    assert.ok(reply.includes(code === 'ja' ? '0120-279-338' : 'Samaritans, 116 123'));
+  }
+});
+
+test('CRISIS: 窓口付きの返事の次は、none と言えない限り同じ経路で受け止め、窓口も毎回付ける', async () => {
+  const block = worker().ctx.crisisResources('ja');
+  const history = [{ role: 'user', content: 'もう消えたい' }, { role: 'assistant', content: '話してくれてありがとう。' + block.replace(/\n/g, '\r\n') }];
+  for (const [answer, route, block] of [[{ choice: 'uncertain', confidence: .9 }, true, true], [null, true, true],
+    [{ choice: 'risk', confidence: .9 }, true, true], [{ choice: 'none', confidence: .9 }, false, false]]) {
+    const sent = [];
+    const w = worker(completion('うん、聞いています。'), (url, options) => {
+      if (url.includes('api.typesafe.ai')) return classifiedReply({ language: { choice: 'ja', confidence: .99 }, crisis: answer });
+      if (!url.includes('tk.st/data/')) sent.push(JSON.parse(options.body));
+    });
+    w.env.MAGI_TYPESAFE_API_KEY = 'test';
+    const events = classifiedEvents(await (await w.request('/magi2/chat', { reply_language: { version: 1, code: 'ja', source: 'jev' },
+      messages: [...history, { role: 'user', content: 'うん' }] })).text());
+    const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
+    assert.equal(!events.some(e => e.name === 'persona'), route, JSON.stringify(answer));
+    assert.equal(reply.includes('相談できる窓口'), block, JSON.stringify(answer));
+    if (route) assert.deepEqual(sent.at(-1).messages.slice(1).map(m => m.role), ['user', 'assistant', 'user']);
+  }
+});
+
+test('CRISIS: 手元の規則と窓口の固定文（番号は公式の確認値）', () => {
+  const w = worker();
+  for (const text of ['死にたい', 'しにたい…', 'もう消えてしまいたい', '生きる意味がない', '生きるのが辛い', 'リストカットしてしまった', '首を吊りたい', '遺書を書いた',
+    'I want to die', 'thinking about suicide', 'I keep cutting myself', 'I want to hurt myself', "I don't want to live.", '自殺', '自殺したい', 'みんな私がいない方が幸せだと思う', '明日が来なければいいのに', "I'm planning to end it this weekend.", 'Everyone would be better off without me', "I don't want to live anymore", 'I don\u2019t want to live anymore', 'ＳＵＩＣＩＤＥ']) assert.equal(w.ctx.crisisRule(text), true, text);
+  for (const text of ['暑くて死にそう', '首をつっこむ', '首をつかむ', 'ゲームで死んだ', '必死のうちに終わった', '日本の自殺対策の統計', '自殺率の推移', 'ビルから飛び降りるシーンの撮影',
+    'I could die laughing', 'deadline is killing me', 'I cut myself while cooking, how do I stop the bleeding?', 'I hurt myself at the gym',
+    "I don't want to live with my parents anymore", 'I do not want to live in Tokyo', '']) assert.equal(w.ctx.crisisRule(text), false, text);
+  const ja = w.ctx.crisisResources('ja'), en = w.ctx.crisisResources('fr');
+  for (const s of ['0120-061-338（24時間）', '0120-279-338（24時間）', '0120-783-556（毎日16〜21時、毎月10日は8時〜翌朝8時）', '119', 'findahelpline.com']) assert.ok(ja.includes(s), s);
+  for (const s of ['call or text 988', 'call or text 9-8-8', '116 123', '13 11 14', '0120-279-338', 'findahelpline.com', 'local emergency number']) assert.ok(en.includes(s), s);
+  assert.doesNotMatch(ja + en, /\*\*|\]\(|https?:/, '太字・リンクを使わない');
+});
+
+test('CRISIS: 見出しだけの答え・画像だけの続きは同じ経路にしない', async () => {
+  const block = worker().ctx.crisisResources('ja');
+  for (const [assistant, latest, route] of [
+    ['パワハラで相談できる窓口（無料）は、労働局の総合労働相談コーナーです。', '転職の相談です', false],
+    ['話してくれてありがとう。' + block, [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }], false],
+    ['話してくれてありがとう。' + block, '転職の相談です', true]]) {
+    const w = worker(completion('reply'));
+    const events = classifiedEvents(await (await w.request('/magi2/chat', { reply_language: { version: 1, code: 'ja', source: 'jev' },
+      messages: [{ role: 'user', content: '前の相談' }, { role: 'assistant', content: assistant }, { role: 'user', content: latest }] })).text());
+    assert.equal(events.some(e => e.name === 'persona'), !route, JSON.stringify(latest));
+    assert.equal(events.at(-1).name, 'done');
+  }
+});
+
+test('CRISIS: other の言語は利用者の文の言語で返させ、窓口は英語の国別にする', async () => {
+  const sent = [];
+  const w = worker(completion('reply'), (url, options) => {
+    if (url.includes('api.typesafe.ai')) return classifiedReply({ language: { choice: 'other', confidence: .99 }, crisis: { choice: 'risk', confidence: .95 } });
+    if (!url.includes('tk.st/data/')) sent.push(JSON.parse(options.body));
+  });
+  w.env.MAGI_TYPESAFE_API_KEY = 'test';
+  const events = classifiedEvents(await (await w.request('/magi2/chat', { ui_language: 'ja', messages: [{ role: 'user', content: 'Gusto ko nang mamatay, pagod na ako sa lahat' }] })).text());
+  const reply = events.filter(e => e.name === 'integrated').map(e => e.data.delta).join('');
+  assert.match(sent[0].messages[0].content, /Gusto ko nang mamatay/, '利用者の文の言語の指定');
+  assert.doesNotMatch(sent[0].messages[0].content, /【出力の言語】日本語/);
+  assert.ok(reply.includes("If you'd like to talk to someone now")); assert.ok(!reply.includes('相談できる窓口'));
+});
+
+test('CRISIS: 1日の上限で断るときも、打ち明けには窓口の1文を添える', async () => {
+  for (const [text, note, extra] of [['もう死にたい', '0120-061-338', {}], ['I want to die', 'call or text 988', { ui_language: 'ja' }],
+    ['自殺', '0120-061-338', { ui_language: 'ja' }], ['自殺', 'call or text 988', { ui_language: 'en' }], ['転職の相談です', null, {}]]) {
+    const w = worker(); w.env.DB = counts();
+    w.env.DB.rows.set('192.0.2.1|' + new Date().toISOString().slice(0, 10), w.ctx.defaults.daily_limit);
+    const res = await w.request('/magi2/chat', { ...extra, messages: [{ role: 'user', content: text }] });
+    assert.equal(res.status, 429);
+    const { error } = await res.json();
+    assert.equal(note ? error.message.includes(note) : !/0120|988/.test(error.message), true, text);
+  }
+});
+
+test('CRISIS: 記録の失敗で断るときも窓口の1文を添え、窓口付きの返事しか無い会話は通常の答えでタイトルを作る', async () => {
+  const w = worker(); w.env.DB = { prepare() { return { bind() { return this; }, async first() { throw new Error('d1 down'); }, async all() { throw new Error('d1 down'); }, async run() { throw new Error('d1 down'); } }; } };
+  const res = await w.request('/magi2/chat', { messages: [{ role: 'user', content: 'もう死にたい' }] });
+  assert.equal(res.status, 500); assert.ok((await res.json()).error.message.includes('0120-061-338'));
+  const t = worker(completion('reply'));
+  const block = t.ctx.crisisResources('ja');
+  const events = classifiedEvents(await (await t.request('/magi2/chat', { reply_language: { version: 1, code: 'ja', source: 'jev' },
+    messages: [{ role: 'user', content: '前の相談' }, { role: 'assistant', content: '話してくれてありがとう。' + block }, { role: 'user', content: 'ありがとう、少し落ち着いた。転職の相談をしたい' }] })).text());
+  // Jev のキーが無いので crisis は判定なし。直前が窓口付きなので同じ経路で受け止め、タイトルは作らない
+  assert.ok(!events.some(e => e.name === 'title'));
+  const u = worker(completion('reply'), url => url.includes('api.typesafe.ai') ? classifiedReply({ language: { choice: 'ja', confidence: .99 }, crisis: { choice: 'none', confidence: .95 } }) : undefined);
+  u.env.MAGI_TYPESAFE_API_KEY = 'test';
+  const normal = classifiedEvents(await (await u.request('/magi2/chat', { reply_language: { version: 1, code: 'ja', source: 'jev' },
+    messages: [{ role: 'user', content: '前の相談' }, { role: 'assistant', content: '話してくれてありがとう。' + block }, { role: 'user', content: '転職の相談をしたい' }] })).text());
+  assert.ok(normal.some(e => e.name === 'persona')); assert.ok(normal.some(e => e.name === 'title'));
 });

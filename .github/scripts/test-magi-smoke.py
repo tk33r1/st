@@ -196,22 +196,28 @@ class MagiSmokeTest(unittest.TestCase):
         self.assertIn('yes', expected)
         self.assertIn('no', expected)
         questions = [set(c['payload']['questions']) for c in self.config['classify_smoke']]
-        self.assertEqual(questions[0], {'language', 'malice', 'votable', 'intent', 'site_pages'})
+        self.assertEqual(questions[0], {'language', 'malice', 'crisis', 'votable', 'intent', 'site_pages'})
         self.assertEqual(questions[2], questions[0])
-        self.assertEqual(questions[1], {'malice', 'votable', 'intent', 'site_pages'})
+        self.assertEqual(questions[1], {'malice', 'crisis', 'votable', 'intent', 'site_pages'})
         self.assertEqual(questions[3:5], [questions[1], questions[1]])
         self.assertTrue(all(q == {'language', 'malice'} for q in questions[5:7]))
         self.assertEqual(questions[7], questions[0] | {'fresh', 'place'})
-        self.assertEqual(questions[8:12], [questions[1] | {'fresh', 'place'}] * 4)
+        self.assertEqual(questions[8:11], [questions[1] | {'fresh', 'place'}] * 3)
+        self.assertEqual(questions[12], questions[1] | {'fresh', 'place'})
+        # つらい気持ちの明らかな打ち明けは risk、ほかの通常チャットの組は none を期待する
+        self.assertEqual(questions[11], questions[1])
+        self.assertEqual(self.config['classify_smoke'][11]['expected']['crisis'], 'risk')
+        self.assertTrue(all(c['expected'].get('crisis') == 'none' for i, c in enumerate(self.config['classify_smoke'])
+                            if i != 11 and 'crisis' in c['payload']['questions']))
         # 画像付きは2組。白紙ではなく、画像を読まないと当たらない期待値（看板の住所で place=no、英語資料でも language=ja）
-        self.assertEqual(questions[12], questions[0])
-        image_cases = self.config['classify_smoke'][11:]
+        self.assertEqual(questions[13], questions[0])
+        image_cases = self.config['classify_smoke'][12:]
         self.assertEqual(len(image_cases), 2)
         for case in image_cases:
             self.assertEqual(len(case['payload']['assets']), 1)
             self.assertEqual(len(case['payload']['state']['latest_images']), 1)
             self.assertEqual(next(iter(case['payload']['assets'].values()))['format'], 'jpeg')
-        self.assertFalse(any(c['payload'].get('assets') for c in self.config['classify_smoke'][:11]))
+        self.assertFalse(any(c['payload'].get('assets') for c in self.config['classify_smoke'][:12]))
         self.assertEqual(image_cases[0]['expected']['place'], 'no')
         self.assertEqual(image_cases[1]['expected']['language'], 'ja')
         self.assertNotIn('language_seed', image_cases[0]['payload']['state'])
@@ -232,13 +238,13 @@ class MagiSmokeTest(unittest.TestCase):
             observations = ai_models.smoke_magi_classification('mock', 'private', 'candidate-for-test', self.config)
         self.assertEqual(len(sent), len(self.config['classify_smoke']))
         self.assertEqual(len(observations), len(sent))
-        self.assertTrue(all(h is None for h in sent_headers[:11]))
-        self.assertEqual(sent_headers[11:], [{'TypeSafe-Danger-Zone-Images': 'true'}] * 2)
+        self.assertTrue(all(h is None for h in sent_headers[:12]))
+        self.assertEqual(sent_headers[12:], [{'TypeSafe-Danger-Zone-Images': 'true'}] * 2)
         # smoke_typesafe は画像なしの組を先に、画像付きの組を最後に分けて回す
-        for images, count in [(False, 11), (True, 2)]:
+        for images, count in [(False, 12), (True, 2)]:
             sent.clear()
             sent_headers.clear()
-            offset = 0 if images is False else 11
+            offset = 0 if images is False else 12
             def post_part(url, key, body, extra_headers=None):
                 case = self.config['classify_smoke'][offset + len(sent)]
                 sent.append(body)
