@@ -8285,6 +8285,18 @@ test('円建てMAGI: 送信前の予約で残額を超える呼び出しを止�
   assert.equal(rejected.limited, 'ip');
 });
 
+test('円建てMAGI: SSEの終端まで読めば接続のクローズを待たずに精算できる', async () => {
+  const w = worker();
+  const body = new ReadableStream({ start(controller) {
+    controller.enqueue(new TextEncoder().encode('data: {"usage":{"input_tokens":10,"output_tokens":5}}\n\ndata: [DONE]\n\n'));
+  } });
+  const limit = AbortSignal.timeout(1000);
+  const result = await Promise.race([w.ctx.readCostUsage(new Response(body), true),
+    new Promise((_, reject) => limit.addEventListener('abort', () => reject(new Error('usage stream did not finish'))))]);
+  assert.equal(result.usage.input_tokens, 10);
+  assert.equal(result.usage.output_tokens, 5);
+});
+
 test('MAGIトークン: 会話の初めにふつうの討議の量を予約し、終わりに使った量へ合わせる。送った呼び出しは失敗しても数える', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'magi2-tokens-'));
   try {

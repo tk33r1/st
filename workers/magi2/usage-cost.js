@@ -129,27 +129,55 @@ export function measuredUsageCost(snapshot, provider, body, at, usage, webSearch
 }
 
 export async function readCostUsage(response, stream) {
-  const signal = AbortSignal.timeout(300000);
-  const raw = await readLimited(response, 2 * 1024 * 1024, signal, 300000);
+  const bytes = 2 * 1024 * 1024, timeout = 300000;
   if (!stream) {
-    const data = JSON.parse(raw);
+    const data = JSON.parse(await readLimited(response, bytes, null, timeout));
     return { usage: data.usage, searches: searchCalls(data.output) };
   }
-  let usage = null, searches = null, complete = false;
-  for (const line of raw.split('\n')) {
-    if (!line.startsWith('data:')) continue;
+  let usage = null, searches = null;
+  const reader = response.body?.getReader();
+  if (!reader) return { usage, searches };
+  const decoder = new TextDecoder();
+  let stop, buffer = '', size = 0;
+  const stopped = new Promise(resolve => { stop = resolve; });
+  const timer = setTimeout(stop, timeout);
+  const frame = line => {
+    if (!line.startsWith('data:')) return false;
     const text = line.slice(5).trim();
-    if (text === '[DONE]') { complete = true; continue; }
-    if (!text) continue;
+    if (text === '[DONE]') return true;
+    if (!text) return false;
     const event = JSON.parse(text);
     const next = event.message?.usage ?? event.response?.usage ?? event.usage;
     if (next) usage = { ...usage, ...next };
     if (event.type === 'message_stop' || event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') {
-      complete = true;
       searches = searchCalls(event.response?.output);
+      return true;
     }
+    return false;
+  };
+  try {
+    while (size < bytes) {
+      const chunk = await Promise.race([reader.read(), stopped]);
+      if (!chunk) break;
+      if (chunk.done) {
+        if (frame(buffer + decoder.decode())) return { usage, searches };
+        break;
+      }
+      size += chunk.value.byteLength;
+      if (size > bytes) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      let end;
+      while ((end = buffer.indexOf('\n')) !== -1) {
+        if (frame(buffer.slice(0, end))) return { usage, searches };
+        buffer = buffer.slice(end + 1);
+      }
+    }
+    return { usage: null, searches: null };
+  } finally {
+    clearTimeout(timer);
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
-  return { usage: complete ? usage : null, searches };
 }
 
 function searchCalls(output) {
