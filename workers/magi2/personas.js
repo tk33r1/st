@@ -32,7 +32,7 @@ export const PRIVACY = {
   en: [
     {"title": "About MAGI", "text": "An experimental parody inspired by Evangelion’s MAGI: three personas draw on Shinya Takeda’s personality and summaries of tk.st, updated with the site. Not intended for practical work. Do not enter confidential or personal information."},
     {"title": "Voting", "text": "When MAGI voting is selected in the composer, eligible yes/no questions trigger deliberation and a vote. Choose Debate, or add “without taking a vote”, for an explanation only.", "requires": ["magi_panel"]},
-    {"title": "Limits", "text": "Up to 1,000 characters per input and 100 MAGI tokens per IP address per day (¥0.10 in estimated API cost per MAGI token), with output length limits. Replies use the last 12 messages (about six exchanges)."},
+    {"title": "Limits", "text": "Up to 1,000 characters per input and 100 MAGI tokens per IP address per day, with output length limits. Replies use the last 12 messages (about six exchanges)."},
     {"title": "AI recipients", "text": "Discussion inputs, including images, go to OpenAI, DeepSeek and Anthropic. Anthropic generates the post-debate decision and clarification questions; on failure, the same material may be retried once with OpenAI. This uses the current text, recent chat, debate, persona card and screen context. Final answers use OpenAI in Light and Anthropic in Dark."},
     {"title": "Provider retention and training", "text": "OpenAI: sent to the US, retained up to 30 days for abuse monitoring, with no training by default. Anthropic: no training by default; normally deleted within 30 days, with safety and legal exceptions. DeepSeek: stored in China and may be used for training."},
     {"title": "Request classification", "text": "The current and up to two previous user messages go to TypeSafe AI (Jev), along with images attached to your latest message (including rendered first pages of PDFs) when supported by size and format. The first message also sets the chat language. Earlier images, ordinary AI replies and DJ context are excluded. Language stays with the chat on your device; classification results are not stored in the site database. TypeSafe states that API inputs are not used for training.", "requires": ["classification_state"]},
@@ -59,7 +59,7 @@ export const PRIVACY = {
   ja: [
     {"title": "MAGIについて", "text": "武田 伸也の人格とtk.stの要約をもとに、3人格が議論する実験的なパロディです。「新世紀エヴァンゲリオン」のMAGIに着想を得ています。実務での利用は想定していません。機密情報や個人情報は入力しないでください。"},
     {"title": "採決", "text": "入力欄で「採決」を選んでいるとき、賛否を問う質問では自動で審議・採決します。説明だけがほしいときは「討議」を選ぶか、「採決なしで」と添えてください。", "requires": ["magi_panel"]},
-    {"title": "利用上限", "text": "入力は1回1,000文字、IPアドレスごとに1日100 MAGIトークンまで（1 MAGIトークンは推定API原価0.1円相当）。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
+    {"title": "利用上限", "text": "入力は1回1,000文字、IPアドレスごとに1日100 MAGIトークンまでです。出力にも長さの制限があります。回答に使う履歴は直近12メッセージ（約6往復）です。"},
     {"title": "AIへの送信", "text": "討議する本文・画像はOpenAI・DeepSeek・Anthropicの3社へ送ります。討議後の判定と確認質問はAnthropicが生成し、失敗時は同じ材料をOpenAIへ1回送り直すことがあります。本文・直近の会話・討議・人格カード・画面の状況説明を使います。最終回答はライトがOpenAI、ダークがAnthropicです。"},
     {"title": "送信先での保存・学習", "text": "OpenAI：米国へ送信。不正利用監視のため最大30日保持し、既定では学習に使いません。Anthropic：既定では学習に使わず、通常30日以内に削除（安全管理・法令等の例外あり）。DeepSeek：中国のサーバーに保存し、学習に使うことがあります。"},
     {"title": "発言の分類", "text": "今回と直近2件までのユーザー本文に加え、最新の発言に添えた画像（PDFの先頭ページ画像を含む。対応形式・寸法のもの）をTypeSafe AI（Jev）へ送ります。初回は最初の発言から会話の言語も決めます。過去の画像・通常のAI回答・DJの状況説明は送りません。言語は端末の会話に保存し、分類結果はサイトのDBに保存しません。同社はAPI入力を学習に使わないとしています。", "requires": ["classification_state"]},

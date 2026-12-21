@@ -5096,6 +5096,9 @@ test('modelsはAnthropicとテーマ別の統合、日英の文字段落・機�
     assert.ok(data.privacy[lang].length >= 10);
     assert.ok(data.privacy[lang].some(row => row.text.includes('Anthropic'))); assert.ok(data.privacy[lang].every(row=>!row.text.includes('Gemini')));
     assert.ok(data.privacy[lang].some(row => row.requires?.includes('site_pages')));
+    const limits = data.privacy[lang].find(row => row.title === (lang === 'ja' ? '利用上限' : 'Limits'));
+    assert.match(limits.text, /100 MAGI/);
+    assert.doesNotMatch(limits.text, /[¥￥]|API cost|原価/i);
     for (const row of data.privacy[lang]) {
       assert.equal(typeof row.text, 'string'); assert.ok(!/[<>]/.test(row.text));
       if (row.requires) assert.ok(row.requires.every(name => typeof name === 'string'));

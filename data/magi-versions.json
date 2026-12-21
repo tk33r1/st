@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "7.7.3",
+      "date": "2026-12-21",
+      "changes": {
+        "ja": [
+          "今日の利用量を、実際のAI使用量に基づくMAGIトークンで表示するようにしました。",
+          "1日あたりIPアドレスごとに100、全体で1,000 MAGIトークンまで使えます。"
+        ],
+        "en": [
+          "Today's usage shows MAGI tokens based on actual AI usage.",
+          "The daily limits are 100 MAGI tokens per IP address and 1,000 site-wide."
+        ]
+      }
+    },
+    {
       "version": "7.7.2",
       "date": "2026-12-21",
       "changes": {
