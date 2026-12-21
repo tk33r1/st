@@ -835,13 +835,21 @@
     body.rampage-shake-hard { animation: rampageShakeHard 0.26s cubic-bezier(0.36, 0.07, 0.19, 0.97) }
     body.rampage-shake-blast { animation: rampageShakeBlast 0.62s cubic-bezier(0.2, 0.8, 0.3, 1) }
 
-    #rampage-canvas, #rampage-fx {
+    #rampage-panel, #rampage-canvas, #rampage-fx {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       z-index: 9997;
       pointer-events: none;
+    }
+
+    #rampage-panel { z-index: 9996; }
+    #rampage-volume { width: 100%; accent-color: #e0524e; }
+    body.rampage-active :is(#view-arsenal, #act-arsenal, #view-arsenal *) { cursor: pointer !important; }
+    @media (prefers-reduced-motion: reduce) {
+      body.rampage-active .meltdown-element, body.rampage-active .rebuilding-element { transition: opacity .15s !important; }
+      body.rampage-active .rampage-mended { animation: none; }
     }
 
     /* moving effects (fire, smoke, embers) sit above the permanent damage */
@@ -4374,6 +4382,10 @@
         </div>
         <div id="view-arsenal" class="hidden">
           <div class="px-3 pt-3 pb-1 text-[10px] tracking-wider text-dim" data-ja="アーセナル">ARSENAL</div>
+          <label class="block px-3 pb-2 text-xs text-secondary">
+            <span data-ja="効果音">Sound FX</span> <output id="rampage-level" for="rampage-volume">0%</output>
+            <input id="rampage-volume" type="range" min="0" max="100" step="5" value="0">
+          </label>
           <div id="arsenal-list" class="px-3 pb-2 space-y-2"></div>
         </div>
       </aside>
@@ -5267,7 +5279,7 @@ function cleanAgentAlternativesItem(item) {
     const magiFullParam = () => { try { return new URLSearchParams(window.location.search).get('magi') === 'full'; } catch (err) { return false; } };
     // ?magi=full（MAGI だけを全画面で使う URL）は残し、再読み込みやブックマークでも全画面のまま開けるようにする。
     const clearCmdParam = () => { if (window.location.search) { try { window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : '')); } catch (err) { } } };
-    // Randomised fly-off transform, shared by `meltdown` and rampage's section collapse
+    // Randomised fly-off transform for `meltdown`
     // (the CSS reads --dx/--dy/--deg); clearTransformVars is its inverse.
     const setTransformVars = el => {
       el.style.setProperty('--dx', `${(Math.random() - 0.5) * 300}px`);
@@ -6589,30 +6601,133 @@ function cleanAgentAlternativesItem(item) {
         }
         document.body.classList.add('rampage-active');
 
-        const canvas = document.createElement('canvas');
-        canvas.id = 'rampage-canvas';
-        document.body.appendChild(canvas);
-        const ctx = canvas.getContext('2d');
-        // A second, transient layer: fire, smoke, embers and the shell in flight are redrawn
-        // from scratch every frame here, so moving effects never stain the permanent damage.
-        const fxc = document.createElement('canvas');
-        fxc.id = 'rampage-fx';
-        document.body.appendChild(fxc);
-        const fx = fxc.getContext('2d');
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const resize = () => {
-          const prev = (canvas.width && canvas.height) ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
-          canvas.width = window.innerWidth * dpr; canvas.height = window.innerHeight * dpr;
-          canvas.style.width = window.innerWidth + 'px'; canvas.style.height = window.innerHeight + 'px';
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          fxc.width = window.innerWidth * dpr; fxc.height = window.innerHeight * dpr;
-          fxc.style.width = window.innerWidth + 'px'; fxc.style.height = window.innerHeight + 'px';
-          fx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          if (prev) ctx.putImageData(prev, 0, 0);
+        // 下から液晶と亀裂（再描画可能）、煤・擦り傷などの表面、飛散物。
+        const layer = id => {
+          const el = document.createElement('canvas');
+          el.id = id;
+          el.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(el);
+          return el.getContext('2d');
         };
-        resize(); // re-bound with everything else in LISTENERS, below
+        const panel = layer('rampage-panel'), ctx = layer('rampage-canvas'), fx = layer('rampage-fx');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        const wounds = [];
+        let width = 0, height = 0, panelRaf = null;
+        const refreshPanel = () => {
+          if (panelRaf == null) panelRaf = requestAnimationFrame(paintPanel);
+        };
+        const resize = () => {
+          const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+          // 大画面で3枚分の描画バッファが膨らまないよう上限を設ける。
+          const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4000000 / (w * h)));
+          if (width) {
+            for (const hit of wounds) {
+              hit.x *= w / width; hit.y *= h / height;
+              hit.sx *= w / width; hit.sy *= h / height;
+            }
+            for (const s of sections) if (s.dead) {
+              const r = s.rect;
+              s.rect = new DOMRect(r.x * w / width, r.y * h / height, r.width * w / width, r.height * h / height);
+            }
+          }
+          for (const g of [panel, ctx, fx]) {
+            g.canvas.width = Math.round(w * dpr); g.canvas.height = Math.round(h * dpr);
+            g.canvas.style.width = w + 'px'; g.canvas.style.height = h + 'px';
+            g.setTransform(g.canvas.width / w, 0, 0, g.canvas.height / h, 0, 0);
+          }
+          surfaceDirty = true;
+          width = w; height = h;
+          refreshPanel();
+        };
 
-        const rnd = (a, b) => a + Math.random() * (b - a);
+        // 焦げ・擦り傷もHPを持つ傷に結び付ける。描画手順と乱数の初期値を保存し、
+        // 修復・回転時だけ同じ形を再描画する。射撃中は追加分だけ描く。
+        let surfaceSeed = null, surfaceDirty = false;
+        const rnd = (a, b) => {
+          if (surfaceSeed == null) return a + Math.random() * (b - a);
+          surfaceSeed = (Math.imul(1664525, surfaceSeed) + 1013904223) >>> 0;
+          return a + surfaceSeed / 4294967296 * (b - a);
+        };
+        const paintMark = (w, mark) => {
+          ctx.save();
+          ctx.scale(width / mark.width, height / mark.height);
+          ctx.globalAlpha = w.loss / w.peak;
+          surfaceSeed = mark.seed;
+          try { mark.draw(); }
+          finally { surfaceSeed = null; ctx.restore(); }
+        };
+        const addMark = (w, draw) => {
+          if (!w || w.loss < 1e-6) return; // 修復後の遅延描画を捨てる
+          if (!w.marks) w.marks = [];
+          if (w.marks.length >= 128) return;
+          const mark = { width, height, seed: Math.floor(Math.random() * 4294967296), draw };
+          w.marks.push(mark);
+          paintMark(w, mark);
+        };
+
+        // アーセナルで音量を上げたときだけ音声を初期化。ノイズと短い共鳴を重ねる。
+        const volume = document.getElementById('rampage-volume');
+        const level = document.getElementById('rampage-level');
+        let audio = null, master, noise, lastSound = 0;
+        const tune = () => {
+          const value = Number(volume.value);
+          level.textContent = value + '%';
+          if (!value && !audio) return;
+          if (!audio) {
+            try {
+              audio = new AudioContext();
+              master = audio.createGain();
+              master.connect(audio.destination);
+              noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+              const samples = noise.getChannelData(0);
+              for (let i = 0; i < samples.length; i++) samples[i] = rnd(-1, 1);
+            } catch (_) {
+              if (audio) audio.close().catch(() => {});
+              audio = null; volume.disabled = true; level.textContent = tr('Unavailable', '利用不可');
+              return;
+            }
+          }
+          master.gain.value = 0.26 * value / 100;
+          if (value && audio.state === 'suspended') audio.resume().catch(() => {});
+        };
+        const sound = (kind, x) => {
+          if (!audio || !master.gain.value || audio.state !== 'running') return;
+          const now = audio.currentTime;
+          if (kind === 'coin' || kind === 'flame' || kind === 'repair') {
+            if (now - lastSound < 0.065) return;
+            lastSound = now;
+          }
+          const pan = audio.createStereoPanner();
+          pan.pan.value = Math.min(1, Math.max(-1, x * 2 / width - 1)) * 0.8;
+          pan.connect(master);
+          const voice = (hz, endHz, duration, strength, delay = 0, hiss = false) => {
+            const t = now + delay, gain = audio.createGain();
+            const src = hiss ? audio.createBufferSource() : audio.createOscillator();
+            const node = hiss ? audio.createBiquadFilter() : src;
+            if (hiss) { src.buffer = noise; src.connect(node); }
+            node.frequency.setValueAtTime(hz * rnd(0.94, 1.06), t);
+            node.frequency.exponentialRampToValueAtTime(endHz, t + duration);
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(strength, t + 0.004);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+            node.connect(gain); gain.connect(pan);
+            src.start(t); src.stop(t + duration);
+          };
+          if (kind === 'repair') return voice(550, 1280, 0.17, 0.12);
+          if (kind === 'coin') return voice(8100, 2600, 0.11, 0.24, 0, true);
+          if (kind === 'flame') return voice(940, 210, 0.32, 0.9, 0, true);
+          if (kind === 'shock') voice(1800, 42, 0.9, 0.3);
+          const heavy = kind === 'grenade' || kind === 'shock', hammer = kind === 'hammer';
+          const duration = heavy ? 0.94 : kind === 'mg' ? 0.15 : 0.38;
+          voice(hammer ? 145 : 210, heavy ? 28 : 47, duration, 0.77);
+          voice(hammer ? 3600 : 9000, 160, duration, 0.97, 0, true);
+          for (let i = 0; i < (kind === 'mg' ? 1 : 5); i++) {
+            const pitch = rnd(1900, 6100);
+            voice(pitch, pitch * 0.97, rnd(0.06, 0.19), rnd(0.05, 0.13), i * rnd(0.03, 0.09));
+          }
+          if (kind === 'mg' || kind === 'sg') voice(3500, 2800, 0.12, 0.08, rnd(0.3, 0.49));
+        };
+        volume.value = '0'; volume.disabled = false; tune();
 
         // --- Transient FX layer -------------------------------------------------------
         // Fire, smoke, embers and the shell in flight are simulated here and redrawn each
@@ -6641,6 +6756,8 @@ function cleanAgentAlternativesItem(item) {
           fxRaf = parts.length ? requestAnimationFrame(fxFrame) : null;
         };
         const emit = (p) => {
+          // 弾・充填など進行に関わるものは落とさず、装飾粒子だけを間引く。
+          if (!p.essential && parts.length >= (reduced.matches ? 70 : 380)) return p;
           p.age = 0; parts.push(p);
           if (fxRaf == null) { fxPrev = performance.now(); fxRaf = requestAnimationFrame(fxFrame); }
           return p;
@@ -6696,12 +6813,13 @@ function cleanAgentAlternativesItem(item) {
         const ember = (x, y, vx, vy, cool, mark) => emit({
           x, y, vx, vy, cool, mark, px: x, py: y, ttl: rnd(0.5, 1.5), add: true, w: rnd(0.8, 2),
           end(p) { // burning debris scorches wherever it comes to rest
-            if (!p.mark || p.cool) return;
-            ctx.save();
-            const r = rnd(2, 6), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-            g.addColorStop(0, 'rgba(10,7,5,0.45)'); g.addColorStop(1, 'rgba(10,7,5,0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
+            if (!p.mark || p.cool || p.x < 0 || p.x >= width || p.y < 0 || p.y >= height) return;
+            const { x, y } = p;
+            addMark(p.mark, () => {
+              const r = rnd(2, 6), g = ctx.createRadialGradient(x, y, 0, x, y, r);
+              g.addColorStop(0, 'rgba(10,7,5,0.45)'); g.addColorStop(1, 'rgba(10,7,5,0)');
+              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            });
           },
           step(p, dt) {
             p.px = p.x; p.py = p.y;
@@ -6734,7 +6852,7 @@ function cleanAgentAlternativesItem(item) {
         const shockRing = (x, y, reach, ttl, w, alpha) =>
           ringFx(x, y, 6, 6 + reach, ttl, w, 2.4, k => `rgba(255,232,198,${alpha * (1 - k) * (1 - k)})`);
         // Overpressure: the whole pane whites out for a single blink at detonation.
-        const blastFlash = (alpha, ttl) => emit({
+        const blastFlash = (alpha, ttl) => !reduced.matches && emit({
           ttl, add: true, step() { },
           draw(p, k) {
             fx.fillStyle = `rgba(255,244,222,${alpha * (1 - k) * (1 - k)})`;
@@ -6761,87 +6879,176 @@ function cleanAgentAlternativesItem(item) {
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         };
 
-        // Draws one impact's glass damage and returns the power used (no flash/shake;
-        // see recoil() — kept separate so a shotgun blast kicks once, not per pellet).
-        const drawImpact = (x, y, forcePower, reach = 1) => {
-          // Most shots are small chips; a few are big shatters.
-          const power = forcePower != null ? forcePower : Math.pow(rnd(0, 1), 2.2) * 1.5 + 0.4;
-          const holeR = rnd(1.2, 2.6) * (0.7 + power * 0.4);
-          ctx.save();
-          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-          // faint pulverized halo around the hit
-          const haloR = holeR * rnd(2.2, 3.8);
-          const halo = ctx.createRadialGradient(x, y, holeR * 0.5, x, y, haloR);
-          halo.addColorStop(0, 'rgba(225,228,235,0.10)');
-          halo.addColorStop(0.6, 'rgba(225,228,235,0.03)');
-          halo.addColorStop(1, 'rgba(225,228,235,0)');
-          ctx.fillStyle = halo;
-          ctx.beginPath(); ctx.arc(x, y, haloR, 0, Math.PI * 2); ctx.fill();
-
-          // unevenly-spaced radial fractures, each a different length
-          const spokes = Math.floor(rnd(5, 8) + power * 2);
-          const angles = [], lens = [];
-          let a0 = rnd(0, Math.PI * 2);
-          for (let i = 0; i < spokes; i++) {
-            a0 += (Math.PI * 2 / spokes) * rnd(0.45, 1.7);
-            angles.push(a0);
-            lens.push(rnd(20, 110) * power * reach * rnd(0.5, 1.3)); // wide spread in length
+        // 傷ごとに亀裂を固定する。描き直しや修復のたびに乱数で形が変わらないよう
+        // 線の交差判定用の頂点と、明るさ別にまとめた描画用のパスを持つ。
+        const fracture = (hit, power, reach, blunt) => {
+          const { x, y } = hit, span = Math.min(360, 96 * power * reach);
+          const edges = [], paths = Array.from({ length: 5 }, () => new Path2D());
+          const rays = [], count = Math.floor(rnd(5, 8) + power * 2 + (blunt ? 2 : 0));
+          const rot = rnd(0, 2 * Math.PI);
+          // 今回の破断域と重なる過去の線だけを画面座標から着弾点基準に変換。
+          const obstacles = [];
+          for (const w of wounds) {
+            if (!w.glass || Math.abs(x - w.x) > span + w.glass.span * w.sx ||
+                Math.abs(y - w.y) > span + w.glass.span * w.sy) continue;
+            for (const [a, b] of w.glass.edges) {
+              const u = w.x - x + a.x * w.sx, v = w.y - y + a.y * w.sy;
+              const dx = (b.x - a.x) * w.sx, dy = (b.y - a.y) * w.sy;
+              if (Math.abs(u) <= span + Math.abs(dx) && Math.abs(v) <= span + Math.abs(dy))
+                obstacles.push({ u, v, dx, dy });
+            }
           }
-
-          // each fracture: faintly heavier at the hole, tapering to a hairline, jagged + branching
-          angles.forEach((ang, idx) => {
-            const len = lens[idx];
-            const segs = Math.floor(rnd(4, 9));
-            let cx = x + Math.cos(ang) * holeR, cy = y + Math.sin(ang) * holeR, a = ang;
-            let w = rnd(0.7, 1.4) * Math.min(1.3, 0.7 + power * 0.4);
-            for (let s = 0; s < segs; s++) {
-              a += rnd(-0.24, 0.24);
-              const step = len / segs;
-              const nx = cx + Math.cos(a) * step, ny = cy + Math.sin(a) * step;
-              stroke(cx, cy, nx, ny, Math.max(0.3, w), 0.5 - s * 0.05);
-              // splinter branch
-              if (Math.random() > 0.5 && s > 0) {
-                let ba = a + (Math.random() < 0.5 ? 1 : -1) * rnd(0.4, 1.1);
-                let bx = nx, by = ny, bw = w * 0.55;
-                const bsegs = Math.floor(rnd(1, 4));
-                for (let b = 0; b < bsegs; b++) {
-                  ba += rnd(-0.3, 0.3);
-                  const bl = step * rnd(0.4, 1.0);
-                  const ex = bx + Math.cos(ba) * bl, ey = by + Math.sin(ba) * bl;
-                  stroke(bx, by, ex, ey, Math.max(0.25, bw), 0.3);
-                  bx = ex; by = ey; bw *= 0.7;
-                }
+          const line = (a, b, tone) => {
+            let t = 1;
+            const dx = b.x - a.x, dy = b.y - a.y;
+            for (const o of obstacles) {
+              const det = dx * o.dy - dy * o.dx;
+              if (Math.abs(det) < 1e-6) continue;
+              const u = o.u - a.x, v = o.v - a.y;
+              const d = (u * o.dy - v * o.dx) / det, s = (u * dy - v * dx) / det;
+              if (d > 0.0001 && d < t && s >= 0 && s <= 1) t = d;
+            }
+            // 最初にぶつかったヒビで止める。短い線も次の着弾時の障害物になる。
+            const end = t === 1 ? b : { x: a.x + t * dx, y: a.y + t * dy };
+            edges.push([a, end]);
+            paths[tone].moveTo(a.x, a.y); paths[tone].lineTo(end.x, end.y);
+            return end;
+          };
+          const point = (p, angle, len) => ({ x: p.x + Math.cos(angle) * len, y: p.y + Math.sin(angle) * len });
+          for (let i = 0; i < count; i++) {
+            let angle = rot + (i + rnd(-0.32, 0.32)) * Math.PI * 2 / count;
+            const ray = [{ x: 0, y: 0 }], length = span * rnd(0.38, 1);
+            const step = Math.min(20, length / 6);
+            for (let d = 0; d < length;) {
+              const len = Math.min(length - d, step * (d < 35 ? 0.48 : 1) * rnd(0.7, 1.3));
+              d += len; angle += rnd(-0.16, 0.16);
+              const p = ray[ray.length - 1], to = point(p, angle, len);
+              const q = line(p, to, d < length * 0.3 ? 2 : d < length * 0.68 ? 1 : 0);
+              ray.push(q);
+              if (q !== to || q.x + x < 0 || q.y + y < 0 || q.x + x > width || q.y + y > height) break;
+              if (d > 22 && Math.random() < 0.19) {
+                const a = angle + (Math.random() < 0.5 ? -1 : 1) * rnd(0.35, 0.9);
+                const tip = point(q, a, len * 0.8);
+                if (line(q, tip, 0) === tip) line(tip, point(tip, a + rnd(-0.3, 0.3), len * 0.7), 0);
               }
-              cx = nx; cy = ny; w *= 0.72;
+            }
+            rays.push(ray);
+          }
+          // 同心円を重ねず、隣の亀裂の実際の頂点を結ぶ。割れた面の一部が光を拾う。
+          rays.forEach((r, i) => {
+            const s = rays[(i + 1) % count];
+            for (const j of (blunt ? [1, 2, 3, 5, 7, 10] : [2, 4])) {
+              if (!r[j] || !s[j] || Math.random() < (j > 5 ? 0.68 : 0.32)) continue;
+              const p = r[j], q = s[j];
+              const m = { x: (p.x + q.x) * 0.53 + rnd(-2, 2), y: (p.y + q.y) * 0.53 + rnd(-2, 2) };
+              if (line(p, m, 1) !== m || line(m, q, 0) !== q || j > 5 || Math.random() > 0.48) continue;
+              const face = paths[3];
+              face.moveTo(p.x, p.y); face.lineTo(m.x, m.y); face.lineTo(q.x, q.y);
+              face.lineTo(s[j - 1].x, s[j - 1].y); face.lineTo(r[j - 1].x, r[j - 1].y); face.closePath();
             }
           });
-
-          // irregular web rings linking adjacent fractures (the connective cracks)
-          const ringCount = Math.floor(rnd(1, 3) + power);
-          for (let r = 1; r <= ringCount; r++) {
-            const frac = r / (ringCount + 1);
-            for (let i = 0; i < angles.length; i++) {
-              const j = (i + 1) % angles.length;
-              const rr1 = holeR + lens[i] * frac * rnd(0.75, 1.15);
-              const rr2 = holeR + lens[j] * frac * rnd(0.75, 1.15);
-              const p1x = x + Math.cos(angles[i]) * rr1, p1y = y + Math.sin(angles[i]) * rr1;
-              const p2x = x + Math.cos(angles[j]) * rr2, p2y = y + Math.sin(angles[j]) * rr2;
-              if (Math.random() > 0.3) stroke(p1x, p1y, p2x, p2y, rnd(0.3, 0.6), 0.2 - r * 0.03);
-            }
+          const grit = paths[4], radius = blunt ? 12 : 2 + power * 2;
+          for (let i = 0; i < (blunt ? 75 : 14); i++) {
+            const a = rnd(0, Math.PI * 2), p = point({ x: 0, y: 0 }, a, radius * Math.random());
+            const b = point(p, a + 1, rnd(0.5, 3)), c = point(p, a - 0.4, rnd(1, 4));
+            grit.moveTo(p.x, p.y); grit.lineTo(b.x, b.y); grit.lineTo(c.x, c.y); grit.closePath();
           }
+          // 芯が抜けた縁も、周囲の放射状の亀裂と同じ方向に欠ける。
+          const hole = new Path2D();
+          for (const ray of rays) {
+            const p = ray[1], r = rnd(0.64, 1.28) / Math.hypot(p.x, p.y);
+            hole.lineTo(p.x * r, p.y * r);
+          }
+          hole.closePath();
+          return { paths, edges, span, blunt, radius, hole };
+        };
 
-          // the bullet hole: a small jagged shattered polygon, not a clean circle
-          jaggedPath(ctx, x, y, holeR, Math.floor(rnd(7, 12)), 0.2);
-          ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fill();
-          ctx.strokeStyle = 'rgba(225,228,235,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
-          ctx.restore();
-          return power;
+        // 内部パネル。黒い染みの縁で色が分かれ、断線した列だけが端まで残る。
+        const bleed = w => {
+          const level = Math.min(1, (w.stress - 1) / 3);
+          if (level <= 0) return;
+          const radius = 5 + 49 * Math.sqrt(level);
+          const colors = ['#ef4486', '#4ce4a2', '#6580fd', '#020203', '#cefaff'];
+          for (let i = 0; i < 14 * level; i++) {
+            const offset = Math.round(Math.sin(w.seed + i * 37) * radius * 0.55);
+            panel.fillStyle = colors[i % colors.length]; panel.globalAlpha = 0.32 + level * 0.46;
+            const end = Math.sin(w.seed) > 0 ? height : -height;
+            panel.fillRect(Math.round(w.x) + offset, w.y, i % 4 ? 1 : 2, end);
+            if (i === 7) panel.fillRect(w.x, Math.round(w.y) + offset, w.x > width / 2 ? width : -width, 1);
+          }
+          panel.globalAlpha = 1;
+          // 染みの輪郭を固定し、濃い中心の外にだけ細い干渉色を残す。
+          panel.save(); panel.translate(w.x, w.y);
+          panel.scale(radius, radius * 0.86);
+          if (!w.ink) {
+            w.ink = new Path2D();
+            for (let i = 0; i < 96; i++) {
+              const a = i * Math.PI / 48, phase = w.seed + a * 3;
+              const r = 0.91 + 0.16 * Math.sin(phase) + 0.13 * Math.cos(a * 5) +
+                0.08 * Math.cos(phase + a * 6) + 0.05 * Math.sin(phase * 7) + rnd(-0.05, 0.05);
+              w.ink.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            w.ink.closePath();
+          }
+          panel.lineJoin = 'round';
+          panel.lineWidth = 0.21; panel.strokeStyle = '#44226766'; panel.stroke(w.ink);
+          panel.lineWidth = 0.09; panel.strokeStyle = '#5957949c'; panel.stroke(w.ink);
+          panel.fillStyle = '#000002'; panel.fill(w.ink);
+          panel.restore();
+        };
+        function paintPanel() {
+          panelRaf = null;
+          if (surfaceDirty) {
+            ctx.clearRect(0, 0, width, height);
+            for (const w of wounds) if (w.marks) for (const mark of w.marks) paintMark(w, mark);
+            surfaceDirty = false;
+          }
+          panel.clearRect(0, 0, width, height);
+          for (const w of wounds) if (w.stress > 1) bleed(w);
+          for (const w of wounds) {
+            if (!w.glass) continue;
+            const { paths, blunt, radius, hole } = w.glass;
+            panel.save(); panel.translate(w.x, w.y); panel.scale(w.sx, w.sy);
+            panel.globalAlpha = Math.min(1, w.loss / w.peak * 1.4);
+            panel.fillStyle = 'rgba(196,224,251,.1)'; panel.fill(paths[3]);
+            panel.lineCap = 'round';
+            for (let i = 0; i < 3; i++) {
+              panel.translate(0.65, 0.65);
+              panel.strokeStyle = 'rgba(0,2,6,.76)'; panel.lineWidth = 1.3 + i * 0.36; panel.stroke(paths[i]);
+              panel.translate(-0.65, -0.65);
+              panel.strokeStyle = 'rgba(210,228,248,' + (0.36 + 0.2 * i) + ')';
+              panel.lineWidth = 0.53 + i * 0.33; panel.stroke(paths[i]);
+            }
+            panel.fillStyle = 'rgba(226,239,255,.73)'; panel.fill(paths[4]);
+            if (!blunt || w.stress > 1.7) {
+              const scale = radius * 0.37 + w.stress * (blunt ? 3.6 : 1.8);
+              panel.scale(scale, scale);
+              panel.fillStyle = '#030408'; panel.fill(hole);
+              panel.strokeStyle = 'rgba(223,241,255,.55)'; panel.lineWidth = 0.85 / scale; panel.stroke(hole);
+            }
+            panel.restore();
+          }
+        }
+
+        const drawImpact = (x, y, amount, power, reach = 1, blunt = false, kind = 'impact') => {
+          const w = damageAt(x, y, amount, blunt ? 0.95 : Math.min(1.8, amount * 0.065), kind);
+          if (!w) return;
+          if (!w.glass || (blunt && !w.glass.blunt)) {
+            w.glass = null;
+            w.sx = w.sy = 1;
+            w.glass = fracture(w, power, reach, blunt);
+            refreshPanel();
+          } else if (w.stress > 1) {
+            // 破損済みの箇所は亀裂の重ね描きを避け、欠けと飛散を増やす。
+            for (let i = 0; i < 3; i++) chip(x, y, rnd(-125, 125), -rnd(45, 185));
+          }
+          return w;
         };
 
         // One shake, its amplitude scaled continuously by power through --kick, so a graze
         // and a direct hit no longer rattle the screen by the same amount.
         const kick = (power, blast) => {
+          if (reduced.matches) return;
           const hard = power > 1.2;
           document.body.style.setProperty('--kick', (blast ? power : hard ? power / 1.6 : Math.max(0.35, power)).toFixed(2));
           document.body.classList.remove('rampage-shake', 'rampage-shake-hard', 'rampage-shake-blast');
@@ -6873,7 +7080,7 @@ function cleanAgentAlternativesItem(item) {
               fx.closePath(); fx.fill();
             }
           });
-          kick(power);
+          if (hot) kick(power);
         };
         // The instant of contact: a hot ring flaring out and gone in a breath, so a hit
         // registers at once instead of waiting for the eye to find the new scar.
@@ -6891,7 +7098,7 @@ function cleanAgentAlternativesItem(item) {
           const extras = (SECTION_EXTRA[sel] || []).map(s => document.querySelector(s)).filter(Boolean);
           return { el, extras, hp: 300, max: 300, dead: false, bar: null };
         }).filter(Boolean);
-        const flownEls = [], rampageIntervals = [], strippedEls = [], rampageTimers = [];
+        const flownEls = new Set(), strippedEls = new Set(), rampageTimers = [];
         // Staged effects (a blast settling over ~half a second) run on timers; a ceasefire
         // in the middle of one must not keep painting a canvas that is already gone.
         // 撃つたびに足すので、済んだタイマーは一覧から外す（長く撃ち続けても配列が伸びない）
@@ -6905,13 +7112,15 @@ function cleanAgentAlternativesItem(item) {
 
         // `bucket` records the section's own debris as well, so nano repair can fly back
         // exactly what this collapse threw off (flownEls stays the catch-all for teardown).
-        const flyOff = (el, bucket) => {
-          if (!el || !el.style) return;
-          setTransformVars(el);
+        const flyOff = ({ el, dx, distance }, bucket) => {
+          const push = dx / Math.max(20, distance);
+          el.style.setProperty('--dx', (push * rnd(100, 360) + rnd(-50, 50)) + 'px');
+          el.style.setProperty('--dy', height + 'px');
+          el.style.setProperty('--deg', (push * rnd(60, 210) + rnd(-25, 25)) + 'deg');
           el.classList.remove('rebuilding-element');
           el.classList.add('meltdown-element');
-          flownEls.push(el);
-          if (bucket) bucket.push(el);
+          flownEls.add(el);
+          bucket.push(el);
         };
         const SECTION_JA = {
           'TITLEBAR': 'タイトルバー',
@@ -6923,7 +7132,13 @@ function cleanAgentAlternativesItem(item) {
           'TERMINAL-FOOTER': 'ターミナルフッター'
         };
         const nameOf = (s) => { const en = (s.el.id || 'section').toUpperCase(); return { en, ja: SECTION_JA[en] || 'セクション' }; };
-        const collapseSection = (s) => {
+        // 言語変更後も同じ診断だけを解決し、他のコマンドのエラーを残す。
+        const clearCollapseProblem = s => {
+          const i = problems.indexOf(s.problem);
+          s.problem = null;
+          if (i >= 0) problems.splice(i, 1);
+        };
+        const collapseSection = (s, x, y) => {
           s.dead = true;
           // Once it has flown off, the element's own rect is meaningless — remember the
           // footprint it left behind so nano repair has something to aim at.
@@ -6935,16 +7150,21 @@ function cleanAgentAlternativesItem(item) {
           const els = [s.el, ...s.extras].flatMap(r => [r, ...r.querySelectorAll('*')]).filter(el => !safe.has(el) && !el.closest('#input-line'));
           // The section box itself can't fly when it holds the protected input (e.g. #panel),
           // so strip its frame (border/bg/shadow) — otherwise an empty outline lingers.
-          [s.el, ...s.extras].forEach(r => { if (safe.has(r)) { r.classList.add('rampage-stripped'); strippedEls.push(r); s.stripped.push(r); } });
+          [s.el, ...s.extras].forEach(r => { if (safe.has(r)) { r.classList.add('rampage-stripped'); strippedEls.add(r); s.stripped.push(r); } });
+          // 先に位置を読み切り、着弾点に近い要素から外側へ。親の枠は最後に落とす。
+          const debris = els.map(el => {
+            const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - x;
+            const distance = Math.hypot(dx, r.top + r.height / 2 - y);
+            return { el, dx, distance, delay: Math.min(440, distance * 0.6) + (el === s.el ? 180 : 0) };
+          }).sort((a, b) => a.delay - b.delay);
           let i = 0;
-          const iv = setInterval(() => { // staggered fly-off, exactly like meltdown.sh
-            for (let k = 0; k < 6; k++) {
-              if (i >= els.length) { clearInterval(iv); return; }
-              flyOff(els[i++], s.flown);
-            }
+          const started = performance.now();
+          const iv = setInterval(() => {
+            const elapsed = reduced.matches ? Infinity : performance.now() - started;
+            while (i < debris.length && debris[i].delay <= elapsed) flyOff(debris[i++], s.flown);
+            if (i >= debris.length) { clearInterval(iv); s.iv = null; }
           }, 25);
           s.iv = iv;
-          rampageIntervals.push(iv);
           const { en: nameEn, ja: nameJa } = nameOf(s);
 
           const termMsg = tr(
@@ -6958,34 +7178,71 @@ function cleanAgentAlternativesItem(item) {
             `${nameJa} 崩壊 — 構造的整合性喪失`
           );
           addProblem('error', probMsg, { file: 'rampage.exe' });
+          s.problem = problems[problems.length - 1];
         };
 
         const hpColor = (f) => f > 0.5 ? '#4eb85a' : f > 0.25 ? '#e0a93e' : '#e0524e';
         const updateBar = (s) => {
           if (s.dead) return;
-          const r = s.el.getBoundingClientRect();
-          if (r.width < 2 || r.height < 2) return;
+          const r = visibleRect(s);
+          if (!r || r.width < 2 || r.height < 2) { if (s.bar) s.bar.hidden = true; return; }
+          if (s.bar) s.bar.hidden = false;
           if (!s.bar) { s.bar = document.createElement('div'); s.bar.className = 'rampage-hpbar'; s.bar.innerHTML = '<i></i>'; DOM.app.appendChild(s.bar); }
           const f = Math.max(0, s.hp / s.max);
           s.bar.style.cssText = `left:${r.left + 4}px;top:${r.top + 4}px;width:${Math.min(120, r.width - 8)}px;`;
           s.bar.firstChild.style.cssText = `width:${f * 100}%;background:${hpColor(f)};`;
         };
 
-        const damageAt = (x, y, amount) => {
-          // pick the most specific (smallest) non-dead section containing the point
+        // 画面外に退避しているドックや、閉じたサイドバーは被弾しない。
+        const visibleRect = (s, el = s.el) => {
+          if (s.dead || (s.el === sidebarEl && sidebarHidden()) || (s.el === agentDockEl && !agentDockOpen())) return null;
+          const r = el.getBoundingClientRect();
+          const left = Math.max(0, r.left), top = Math.max(0, r.top);
+          const right = Math.min(width, r.right), bottom = Math.min(height, r.bottom);
+          return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : null;
+        };
+        const sectionAt = (x, y) => {
+          if (x < 0 || y < 0 || x >= width || y >= height) return null;
           let hit = null, best = Infinity;
           for (const s of sections) {
-            if (s.dead) continue;
-            const r = s.el.getBoundingClientRect();
-            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            for (const el of [s.el, ...s.extras]) {
+              const r = visibleRect(s, el);
+              if (!r || x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+              if (isMobile() && (el === sidebarEl || el === agentDockEl)) return s;
               const area = r.width * r.height;
               if (area < best) { best = area; hit = s; }
             }
           }
-          if (!hit) return;
-          hit.hp -= amount;
-          if (hit.hp <= 0) { hit.hp = 0; collapseSection(hit); }
+          return hit;
+        };
+
+        // 同種の傷だけをまとめる。表面の擦り傷をガラス破断の起点にはしない。
+        const damageAt = (x, y, amount, stress = 0, kind = 'impact', hit = sectionAt(x, y)) => {
+          if (!hit || hit.dead || amount <= 0) return null;
+          let w = null, distance = Infinity, nearbyCrack = false;
+          for (const other of wounds) {
+            if (other.section !== hit) continue;
+            const d = Math.hypot(x - other.x, y - other.y);
+            if ((other.glass || other.stress > 1) && d > 32 && d < 94) nearbyCrack = true;
+            if (other.kind === kind && d < distance) { distance = d; w = other; }
+          }
+          if (!w || distance > (stress >= 0.9 ? 32 : 18)) {
+            w = { section: hit, kind, x, y, sx: 1, sy: 1, loss: 0, peak: 0, stress: 0, heat: 0, time: 0, seed: rnd(0, 6.28) };
+            wounds.push(w);
+          }
+          if (stress >= 0.9 && nearbyCrack) stress += 0.65;
+          const loss = Math.min(hit.hp, amount);
+          if (w.loss < w.peak) { if (w.marks) surfaceDirty = true; refreshPanel(); }
+          w.loss += loss; w.peak = Math.max(w.peak, w.loss);
+          // 同じ場所を撃ち続けても、欠損が最大になった後はHPと飛散物だけを更新。
+          if (w.stress < 5 && stress > 0) {
+            w.stress = Math.min(5, w.stress + stress);
+            refreshPanel();
+          }
+          hit.hp -= loss;
+          if (hit.hp < 1e-6) { hit.hp = 0; collapseSection(hit, x, y); }
           else updateBar(hit);
+          return w;
         };
 
         // Bring a collapsed section back: stop whatever is still flying off, un-strip the
@@ -6993,18 +7250,20 @@ function cleanAgentAlternativesItem(item) {
         const reviveSection = (s) => {
           s.dead = false;
           if (s.iv) { clearInterval(s.iv); s.iv = null; }
-          s.stripped.forEach(el => el.classList.remove('rampage-stripped'));
+          s.stripped.forEach(el => { el.classList.remove('rampage-stripped'); strippedEls.delete(el); });
           s.flown.forEach(el => {
             el.classList.remove('meltdown-element');
             el.classList.add('rebuilding-element');
-            later(1000, () => { el.classList.remove('rebuilding-element'); clearTransformVars(el); });
+            later(1000, () => {
+              if (!el.classList.contains('rebuilding-element')) return;
+              el.classList.remove('rebuilding-element'); clearTransformVars(el); flownEls.delete(el);
+            });
           });
           s.flown = []; s.stripped = []; s.rect = null;
           const { en, ja } = nameOf(s);
           printToTerminal(`<div class="text-xs mt-1 font-bold" style="color:#4eb85a;">${tr(`✓ ${en} RESTORED — structural integrity recovered.`, `✓ ${ja} 復旧 — 構造的整合性を回復しました。`)}</div>`);
-          // the collapse filed a diagnostic; mending the section is what resolves it
-          const pi = problems.findIndex(p => p.file === 'rampage.exe' && (p.msg.startsWith(en) || p.msg.startsWith(ja)));
-          if (pi >= 0) { problems.splice(pi, 1); recountProblems(); }
+          clearCollapseProblem(s);
+          recountProblems();
           later(1050, () => { // the bar can only be placed once it has flown home
             updateBar(s);
             s.el.classList.add('rampage-mended'); // one green pulse through the mended section
@@ -7012,23 +7271,28 @@ function cleanAgentAlternativesItem(item) {
           });
         };
 
-        // The inverse of damageAt: put HP back into the section under the cursor. A live
-        // section that still has damage wins; otherwise a collapsed one whose old footprint
-        // the cursor is over, which comes back once it is 40% mended.
+        // 生きている区画では照準近くの傷だけを直す。崩壊中は跡地を長押しして
+        // 40%まで復旧できる。画面回転で区画の位置が変わっても傷の持ち主にHPを返す。
         const healAt = (x, y, amount) => {
-          let live = null, best = Infinity, dead = null;
-          for (const s of sections) {
-            const r = s.dead ? s.rect : s.el.getBoundingClientRect();
-            if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
-            if (s.dead) { if (!dead) dead = s; continue; }
-            const area = r.width * r.height;
-            if (area < best) { best = area; live = s; }
+          let target = null, best = Infinity;
+          for (const w of wounds) {
+            const s = w.section, d = Math.hypot(w.x - x, w.y - y);
+            const r = s.rect;
+            const inRuins = s.dead && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+            if (d > 46 && !inRuins) continue;
+            if (d < best) { best = d; target = w; }
           }
-          const s = (live && live.hp < live.max) ? live : (dead || live);
-          if (!s || s.hp >= s.max) return;
-          s.hp = Math.min(s.max, s.hp + amount);
+          if (!target) return;
+          const s = target.section, restored = Math.min(amount, target.loss);
+          target.stress *= 1 - restored / target.loss;
+          target.heat = 0;
+          target.loss -= restored;
+          if (target.marks) surfaceDirty = true;
+          if (target.loss < 1e-6) wounds.splice(wounds.indexOf(target), 1);
+          s.hp = Math.min(s.max, s.hp + restored);
           if (s.dead) { if (s.hp >= s.max * 0.4) reviveSection(s); }
           else updateBar(s);
+          refreshPanel();
         };
 
         // Arsenal. Switch via the target icon in the activity bar (Arsenal view), or run `rampage <name>`.
@@ -7037,7 +7301,13 @@ function cleanAgentAlternativesItem(item) {
         const weapon = () => WEAPONS[wIdx].key;
 
         const announce = () => { rampageWeaponKey = WEAPONS[wIdx].key; renderArsenal(); printToTerminal(`<div class="text-xs mt-1" style="color:#e0524e;">${tr(`▸ Armed: <b>${WEAPONS[wIdx].label}</b>`, `▸ 装備: <b>${WEAPONS[wIdx].label_ja}</b>`)}</div>`); };
-        const setWeapon = (key) => { const i = WEAPONS.findIndex(w => w.key === key); if (i >= 0 && i !== wIdx) { wIdx = i; announce(); } };
+        const setWeapon = key => {
+          const i = WEAPONS.findIndex(w => w.key === key);
+          if (i < 0 || i === wIdx) return;
+          onCancel();
+          wIdx = i;
+          announce();
+        };
         rampageSetWeapon = setWeapon;
         rampageWeaponKey = WEAPONS[wIdx].key;
         // Reveal the Arsenal icon in the activity bar and reflect the armed weapon.
@@ -7047,7 +7317,7 @@ function cleanAgentAlternativesItem(item) {
         // when it is ready — whichever weapon happens to be in hand.
         shockReadyAt = performance.now() + 18000;
         let shockWasReady = false;
-        rampageIntervals.push(setInterval(() => {
+        const arsenalTimer = setInterval(() => {
           const ready = performance.now() >= shockReadyAt;
           if (ready && !shockWasReady) {
             printToTerminal(`<div class="text-xs mt-1" style="color:#7fd4ff;">${tr('▸ SHOCK CANNON: energy charge complete. Hold to charge, release at 120% to fire.',
@@ -7055,7 +7325,7 @@ function cleanAgentAlternativesItem(item) {
           }
           shockWasReady = ready;
           renderArsenal(); // cheap, and it keeps the countdown honest even when the view is closed
-        }, 1000));
+        }, 1000);
         renderArsenal();
 
         let holdTimer = null, lastX = 0, lastY = 0, scratching = false, slx = 0, sly = 0;
@@ -7128,51 +7398,56 @@ function cleanAgentAlternativesItem(item) {
         // brass and hazes the air with powder smoke — the tells of a gun being emptied.
         let mgClimb = 0;
         const fireMG = (x, y) => {
+          sound('mg', x);
           mgClimb = Math.min(17, mgClimb + 1.4); // the muzzle walks up the longer you hold
           const ax = x + rnd(-6, 6), ay = y - mgClimb + rnd(-6, 6);
-          const power = drawImpact(ax, ay);
+          const power = rnd(0.48, 1.05);
+          drawImpact(ax, ay, 4, power);
           hitFlash(ax, ay, power);
           recoil(x, y - mgClimb * 0.6, power);
           casing(x + rnd(3, 12), y - mgClimb * 0.6 + rnd(-5, 5));
           if (Math.random() > 0.55) puff(x + rnd(-9, 9), y - mgClimb * 0.6 - rnd(0, 8), rnd(4, 9), rnd(0.7, 1.4), rnd(-34, 34), -rnd(20, 60), rnd(0.05, 0.11), 0.2);
-          damageAt(ax, ay, 4);
         };
         // shotgun: one blast throwing a cone of pellets. They do NOT all land at once — the
         // farther a pellet flies the later it bites, so the spread visibly opens outward.
         const fireShotgun = (x, y) => {
-          drawImpact(x, y, rnd(0.9, 1.5)); // central concussion
+          sound('sg', x);
+          drawImpact(x, y, 7, rnd(0.9, 1.5)); // central concussion
           hitFlash(x, y, 1.8);
           const pellets = Math.floor(rnd(10, 18));
           for (let i = 0; i < pellets; i++) {
             const ang = rnd(0, Math.PI * 2);
             const dist = Math.pow(Math.random(), 0.6) * rnd(55, 160);
-            later(dist * 0.34, () => drawImpact(x + Math.cos(ang) * dist, y + Math.sin(ang) * dist, rnd(0.3, 0.85)));
+            later(dist * 0.34, () => drawImpact(x + Math.cos(ang) * dist, y + Math.sin(ang) * dist, 10 / pellets, rnd(0.3, 0.65)));
           }
           for (let i = 0; i < 7; i++) { // the cone of smoke the muzzle dumps out with it
             const a = rnd(0, Math.PI * 2), s = rnd(60, 200);
             puff(x + rnd(-8, 8), y + rnd(-8, 8), rnd(8, 18), rnd(0.7, 1.5), Math.cos(a) * s, Math.sin(a) * s * 0.9 - 30, rnd(0.07, 0.15), 0.3);
           }
           casing(x + rnd(6, 16), y + rnd(-6, 6), true); // the hull kicked clear
-          recoil(x, y, 1.7); damageAt(x, y, 17); // one big kick for the whole blast
+          recoil(x, y, 1.7);
         };
         // coin: a fine bright scratch traced along the drag, like keying a car's paint.
         // Pressure follows speed — drag it slowly and it bites deep and bright; whip it
         // across and it barely marks, exactly as a hand does.
         const scratchSeg = (x1, y1, x2, y2) => {
+          sound('coin', x2);
           const d = Math.hypot(x2 - x1, y2 - y1);
           const bite = Math.max(0.15, Math.min(1, 26 / (d + 8)));
-          const jx = rnd(-1.5, 1.5), jy = rnd(-1.5, 1.5); // hand jitter
-          stroke(x1, y1, x2 + jx, y2 + jy, rnd(0.3, 0.6) + bite * 0.6, 0.25 + bite * 0.5);
-          if (Math.random() > 0.75 - bite * 0.3) { // tiny metal/paint fleck catching the light
-            ctx.save(); ctx.fillStyle = `rgba(235,238,245,${0.4 + bite * 0.4})`;
-            ctx.beginPath(); ctx.arc(x2 + rnd(-2, 2), y2 + rnd(-2, 2), rnd(0.4, 1.1), 0, Math.PI * 2); ctx.fill(); ctx.restore();
-          }
+          const scratch = damageAt(x2, y2, 0.4 * (0.5 + bite), 0, 'scratch');
+          addMark(scratch, () => {
+            const jx = rnd(-1.5, 1.5), jy = rnd(-1.5, 1.5); // hand jitter
+            stroke(x1, y1, x2 + jx, y2 + jy, rnd(0.3, 0.6) + bite * 0.6, 0.25 + bite * 0.5);
+            if (rnd(0, 1) > 0.75 - bite * 0.3) { // tiny metal/paint fleck catching the light
+              ctx.save(); ctx.fillStyle = `rgba(235,238,245,${0.4 + bite * 0.4})`;
+              ctx.beginPath(); ctx.arc(x2 + rnd(-2, 2), y2 + rnd(-2, 2), rnd(0.4, 1.1), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            }
+          });
           if (Math.random() > 0.84 - bite * 0.24) { // a spark struck off the surface
             const a = Math.atan2(y2 - y1, x2 - x1) + rnd(-2.4, 2.4), sp = rnd(40, 160);
             ember(x2, y2, Math.cos(a) * sp, Math.sin(a) * sp - rnd(10, 70), true);
           }
           if (Math.random() > 0.82) puff(x2, y2, rnd(2, 5), rnd(0.5, 0.9), rnd(-22, 22), -rnd(5, 26), 0.07, 0); // ground-off powder
-          damageAt(x2, y2, 0.4 * (0.5 + bite)); // only lightly scratches — barely dents HP
         };
         // Heat leaves nothing like a bullet does: there is no entry point, so no hole and no
         // radial star. A thermal crack WANDERS — it opens somewhere inside the burn, drifts
@@ -7186,8 +7461,8 @@ function cleanAgentAlternativesItem(item) {
             a += rnd(-0.55, 0.55); // no straight runs: the split follows the heat
             const len = rnd(4, 11), nx = cx + Math.cos(a) * len, ny = cy + Math.sin(a) * len;
             stroke(cx, cy, nx, ny, Math.max(0.25, w), 0.38 - i * 0.025);
-            if (Math.random() > 0.82) { // an occasional shallow fork
-              const ba = a + (Math.random() < 0.5 ? 1 : -1) * rnd(0.3, 0.8);
+            if (rnd(0, 1) > 0.82) { // an occasional shallow fork
+              const ba = a + (rnd(0, 1) < 0.5 ? 1 : -1) * rnd(0.3, 0.8);
               stroke(nx, ny, nx + Math.cos(ba) * len * 0.7, ny + Math.sin(ba) * len * 0.7, Math.max(0.22, w * 0.6), 0.2);
             }
             cx = nx; cy = ny; w *= 0.9;
@@ -7207,26 +7482,39 @@ function cleanAgentAlternativesItem(item) {
         // cursor is sweeping, so it reads as a nozzle rather than a puddle of light; the fire
         // rolls out, rises and cools into smoke on its own, and the surface chars underneath.
         const flame = (x, y) => {
-          const cx = x + rnd(-9, 9), cy = y + rnd(-9, 9), r = rnd(10, 26);
-          ctx.save(); // the char that stays on the glass
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-          g.addColorStop(0, 'rgba(12,7,4,0.6)');    // burnt through to black at the core
-          g.addColorStop(0.32, 'rgba(45,22,9,0.42)');
-          g.addColorStop(0.62, 'rgba(190,84,28,0.2)'); // still glowing brown at the edge of the burn
-          g.addColorStop(1, 'rgba(255,160,40,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-          // soot laid down in feathered patches, the same deposit a blast leaves — this is
-          // what makes a burn read as burnt once the flame has moved on
-          if (Math.random() > 0.45) sootPatch(x + rnd(-15, 15), y + rnd(-15, 15), rnd(9, 21), rnd(0.05, 0.15));
-          if (Math.random() > 0.8) heatCrack(x, y); // the surface splitting under the heat
-          if (Math.random() > 0.8) blister(x, y);     // char bubbling up off it
-          damageAt(x, y, 2.5); // sustained burn
+          sound('flame', x);
+          const burn = damageAt(x, y, 2.5, 0, 'burn');
+          addMark(burn, () => {
+            const cx = x + rnd(-9, 9), cy = y + rnd(-9, 9), r = rnd(10, 26);
+            ctx.save(); // the char that stays on the glass
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            g.addColorStop(0, 'rgba(12,7,4,0.6)');    // burnt through to black at the core
+            g.addColorStop(0.32, 'rgba(45,22,9,0.42)');
+            g.addColorStop(0.62, 'rgba(190,84,28,0.2)'); // still glowing brown at the edge of the burn
+            g.addColorStop(1, 'rgba(255,160,40,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            // soot laid down in feathered patches, the same deposit a blast leaves — this is
+            // what makes a burn read as burnt once the flame has moved on
+            if (rnd(0, 1) > 0.45) sootPatch(x + rnd(-15, 15), y + rnd(-15, 15), rnd(9, 21), rnd(0.05, 0.15));
+            if (rnd(0, 1) > 0.8) heatCrack(x, y); // the surface splitting under the heat
+            if (rnd(0, 1) > 0.8) blister(x, y);     // char bubbling up off it
+          });
+          // 火を離せば冷える。熱を溜めた場所だけが変色し、やがて液晶まで焼ける。
+          if (burn) {
+            const now = performance.now();
+            burn.heat = Math.min(32, burn.heat * Math.exp((burn.time - now) / 1300) + 1);
+            burn.time = now;
+            if (burn.heat > 8 && burn.stress < 5) {
+              burn.stress = Math.min(5, burn.stress + burn.heat * 0.006);
+              refreshPanel();
+            }
+          }
           const sp = rnd(120, 330), spread = rnd(-0.5, 0.5); // fuel thrown along the sweep, fanning out
           const dx = aimDX * Math.cos(spread) - aimDY * Math.sin(spread);
           const dy = aimDX * Math.sin(spread) + aimDY * Math.cos(spread);
           fire(x + rnd(-6, 6), y + rnd(-6, 6), rnd(7, 15), rnd(0.26, 0.46), dx * sp, dy * sp - 30, 0.55);
-          if (Math.random() > 0.55) ember(x, y, dx * sp * 0.6 + rnd(-40, 40), dy * sp * 0.6 - rnd(60, 180), false, true);
+          if (Math.random() > 0.55) ember(x, y, dx * sp * 0.6 + rnd(-40, 40), dy * sp * 0.6 - rnd(60, 180), false, burn);
           if (Math.random() > 0.7) puff(x + rnd(-10, 10), y + rnd(-10, 10), rnd(6, 14), rnd(0.9, 1.7), dx * 40, dy * 40 - rnd(20, 50), rnd(0.08, 0.16), 0.35);
         };
         // grenade launcher: lob a shell that arcs in from below, then detonates on impact.
@@ -7269,7 +7557,7 @@ function cleanAgentAlternativesItem(item) {
           g.addColorStop(0.5, 'rgba(26,20,14,0.24)'); g.addColorStop(1, 'rgba(26,20,14,0)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
           for (let i = 0; i < 46; i++) { // overlapping feathered patches → organic mottling
-            const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.55) * R;
+            const a = rnd(0, Math.PI * 2), d = Math.pow(rnd(0, 1), 0.55) * R;
             sootPatch(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(10, 34) * (1 - d / R * 0.4), rnd(0.05, 0.18) * (1 - d / R * 0.7));
           }
           let e = ctx.createRadialGradient(x, y, 0, x, y, R * 0.42); // residual heat burn
@@ -7285,7 +7573,7 @@ function cleanAgentAlternativesItem(item) {
           recoil(sx, window.innerHeight - 4, 0.7); // launcher blooms at the muzzle, below frame
           puff(sx, window.innerHeight - 6, rnd(10, 18), rnd(0.8, 1.4), rnd(-20, 20), -rnd(30, 70), 0.28, 0.3);
           emit({
-            x: sx, y: sy, ttl: T, px: sx, py: sy, rot: rnd(0, Math.PI * 2), spin: rnd(-18, 18), trail: 0,
+            essential: true, x: sx, y: sy, ttl: T, px: sx, py: sy, rot: rnd(0, Math.PI * 2), spin: rnd(-18, 18), trail: 0,
             vx: (tx - sx) / T, vy: (ty - sy) / T - 0.5 * G * T,
             step(p, dt) {
               p.px = p.x; p.py = p.y;
@@ -7316,6 +7604,21 @@ function cleanAgentAlternativesItem(item) {
         // lifting off the crater for seconds. Everything that moves is a particle; everything
         // that lasts is painted onto the damage canvas underneath.
         const detonate = (x, y) => {
+          sound('grenade', x);
+          // 同一区画への爆風は爆心の傷に集約。隣接区画には修復位置の分かる破片痕を付ける。
+          const center = sectionAt(x, y);
+          let damage = 26;
+          for (const [dist, amount] of [[60, 6], [130, 3]]) {
+            for (let i = 0; i < 6; i++) {
+              const a = i * Math.PI / 3 + (dist > 100 ? 0.5 : 0);
+              const px = x + Math.cos(a) * dist, py = y + Math.sin(a) * dist;
+              const section = sectionAt(px, py);
+              if (!section) continue;
+              if (section === center) damage += amount;
+              else drawImpact(px, py, amount, 0.48);
+            }
+          }
+          const blast = drawImpact(x, y, damage, rnd(1.8, 2.4), 2, false, 'blast');
           const R = rnd(150, 185);
 
           // --- t=0: overpressure, pressure front, fireball, embers ---
@@ -7330,7 +7633,7 @@ function cleanAgentAlternativesItem(item) {
           }
           for (let i = 0; i < 34; i++) {     // embers thrown clear of the blast
             const a = rnd(0, Math.PI * 2), sp = rnd(160, 780);
-            ember(x, y, Math.cos(a) * sp, Math.sin(a) * sp - rnd(40, 170), false, true);
+            ember(x, y, Math.cos(a) * sp, Math.sin(a) * sp - rnd(40, 170), false, blast);
           }
           for (let i = 0; i < 10; i++) {     // the dust ring rolling out behind the front
             const a = rnd(0, Math.PI * 2), sp = rnd(170, 350);
@@ -7353,17 +7656,14 @@ function cleanAgentAlternativesItem(item) {
           }
           kick(1, true); // one hard slam, ringing down
 
-          // permanent: the deep central crater and its long fractures (hidden by the flash)
-          drawImpact(x, y, rnd(1.8, 2.4), 2.0);
-
           // --- t=90ms: the scorch settles onto the glass while the fireball still covers it ---
-          later(90, () => {
+          later(90, () => addMark(blast, () => {
             drawSoot(x, y, R);
             ctx.save(); // blackened crater mouth over the impact hole
             jaggedPath(ctx, x, y, 12, Math.floor(rnd(9, 13)), 0.25);
             ctx.fillStyle = 'rgba(0,0,0,0.92)'; ctx.fill();
             ctx.strokeStyle = 'rgba(200,205,214,0.5)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
-          });
+          }));
 
           // --- t=120..250ms: shrapnel gouges carved outward, in waves under the fire ---
           const shards = Math.floor(rnd(20, 30));
@@ -7371,27 +7671,18 @@ function cleanAgentAlternativesItem(item) {
           let ga = rnd(0, Math.PI * 2);
           for (let i = 0; i < shards; i++) { ga += (Math.PI * 2 / shards) * rnd(0.5, 1.6); angles.push(ga); } // uneven spread
           for (let w = 0; w < 4; w++) {
-            later(120 + w * 42, () => {
+            later(120 + w * 42, () => addMark(blast, () => {
               for (let i = w; i < angles.length; i += 4) {
                 const a = angles[i];
                 gouge(x + Math.cos(a) * rnd(6, 14), y + Math.sin(a) * rnd(6, 14), a, rnd(70, 200), rnd(0.9, 1.8));
               }
-            });
+            }));
           }
-
-          // AoE, falling off with distance: the seat of the blast takes the worst of it and
-          // neighbouring sections catch the splash.
-          damageAt(x, y, 26);
-          [[60, 6], [130, 3]].forEach(([dist, amt]) => {
-            for (let i = 0; i < 6; i++) {
-              const a = (i / 6) * Math.PI * 2 + (dist > 100 ? 0.5 : 0);
-              damageAt(x + Math.cos(a) * dist, y + Math.sin(a) * dist, amt);
-            }
-          });
         };
         const fireGrenade = (tx, ty) => {
           // Lob first, detonate on arrival — and never paint into a canvas a ceasefire removed.
-          lobShell(tx, ty, () => { if (rampageTeardown) detonate(tx, ty); });
+          const u = tx / width, v = ty / height;
+          lobShell(tx, ty, () => { if (rampageTeardown) detonate(u * width, v * height); });
         };
         // --- Shock cannon ---------------------------------------------------------------
         // The ship's gun, and nothing like the rest of the arsenal. It runs off a reserve
@@ -7420,7 +7711,7 @@ function cleanAgentAlternativesItem(item) {
           shockStart = performance.now();
           shockFx = emit({
             // ttl is only a backstop — the charge normally ends on release, not on a timer
-            x: lastX, y: lastY, ttl: 600, add: true, full: false,
+            essential: true, x: lastX, y: lastY, ttl: 600, add: true, full: false,
             step(p) { p.x = lastX; p.y = lastY; }, // the charge follows the cursor
             draw(p) {
               const c = shockCharge(), t = performance.now();
@@ -7475,6 +7766,7 @@ function cleanAgentAlternativesItem(item) {
         // flowing away from the viewer converges; only the debris it tears loose comes back
         // out at them. A beam drawn from edge to edge would read as a broadside instead.
         const fireShock = (tx, ty) => {
+          sound('shock', tx);
           const T = 1.25;
           const far = Math.hypot(window.innerWidth, window.innerHeight) * 1.1; // past every corner
           const R_BURN = 300, R_KILL = 470;
@@ -7489,13 +7781,13 @@ function cleanAgentAlternativesItem(item) {
           }
 
           emit({
-            ttl: T, add: true, step() { },
+            essential: true, ttl: T, add: true, step() { },
             draw(p, k) {
               const t = performance.now() / 1000;
               const open = Math.min(1, k / 0.09);
               const fade = k < 0.66 ? 1 : 1 - (k - 0.66) / 0.34;
               // the room lit by what is leaving it
-              fx.fillStyle = `rgba(80,145,255,${0.15 * fade * open})`;
+              fx.fillStyle = `rgba(80,145,255,${(reduced.matches ? 0 : 0.15) * fade * open})`;
               fx.fillRect(0, 0, window.innerWidth, window.innerHeight);
               // the bore: streaks running from the near field INTO the vanishing point. They
               // shrink as they go, which is what says "away from you" and not "across you".
@@ -7539,7 +7831,7 @@ function cleanAgentAlternativesItem(item) {
           });
 
           // --- what it leaves: a hole punched clean through, and everything around it torn ---
-          later(140, () => {
+          const scorch = () => {
             ctx.save();
             const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R_BURN);
             g.addColorStop(0, 'rgba(2,3,7,0.9)');
@@ -7549,7 +7841,7 @@ function cleanAgentAlternativesItem(item) {
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R_BURN, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
             for (let i = 0; i < 26; i++) { // soot banked around the bore
-              const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.5) * R_BURN;
+              const a = rnd(0, Math.PI * 2), d = Math.pow(rnd(0, 1), 0.5) * R_BURN;
               sootPatch(tx + Math.cos(a) * d, ty + Math.sin(a) * d, rnd(24, 60), rnd(0.05, 0.14));
             }
             let ga = rnd(0, Math.PI * 2);
@@ -7557,21 +7849,32 @@ function cleanAgentAlternativesItem(item) {
               ga += (Math.PI * 2 / 34) * rnd(0.5, 1.6);
               gouge(tx + Math.cos(ga) * R_BURN * 0.5, ty + Math.sin(ga) * R_BURN * 0.5, ga, rnd(120, 420), rnd(1.2, 2.6));
             }
+          };
+          later(140, () => {
             for (let i = 0; i < 16; i++) { // the rim giving way
               const a = (i / 16) * Math.PI * 2 + rnd(-0.1, 0.1), d = R_BURN * rnd(0.85, 1.15);
               const qx = tx + Math.cos(a) * d, qy = ty + Math.sin(a) * d;
               if (qx < -40 || qy < -40 || qx > window.innerWidth + 40 || qy > window.innerHeight + 40) continue;
-              drawImpact(qx, qy, rnd(1.1, 1.9), 2.2);
+              drawImpact(qx, qy, 6, rnd(1.1, 1.9), 2.2);
             }
           });
 
           // --- one shot, and everything near the bore goes with it, nearest first ---
-          sections.filter(s => !s.dead).map(s => {
-            const r = s.el.getBoundingClientRect();
-            const gx = Math.max(r.left - tx, 0, tx - r.right), gy = Math.max(r.top - ty, 0, ty - r.bottom);
-            return { s, d: Math.hypot(gx, gy) }; // nearest point of the box to the bore
-          }).filter(o => o.d < R_KILL).sort((a, b) => a.d - b.d)
-            .forEach((o, i) => later(180 + i * 130, () => { if (!o.s.dead) { o.s.hp = 0; collapseSection(o.s); } }));
+          const closest = s => {
+            const r = visibleRect(s);
+            if (!r) return null;
+            const x = Math.max(r.left, Math.min(tx, r.right - 0.01));
+            const y = Math.max(r.top, Math.min(ty, r.bottom - 0.01));
+            return { s, x, y, d: Math.hypot(x - tx, y - ty) };
+          };
+          const origin = sectionAt(tx, ty);
+          sections.map(closest).filter(o => o && o.d < R_KILL).sort((a, b) => a.d - b.d)
+            .forEach(({ s }, i) => later(180 + i * 130, () => {
+              const point = closest(s);
+              if (!point || point.d >= R_KILL) return;
+              const hit = damageAt(point.x, point.y, s.hp, 4, 'shock', s);
+              if (s === origin) addMark(hit, scorch);
+            }));
 
           for (let i = 0; i < 26; i++) { // the wound smoking afterwards
             const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.6) * R_BURN;
@@ -7598,10 +7901,7 @@ function cleanAgentAlternativesItem(item) {
           fireShock(lastX, lastY);
         };
         // --- Nano repair --------------------------------------------------------------
-        // The one weapon that runs the machine backwards: it erases damage from the glass
-        // (destination-out with a soft edge, so cracks fade out rather than being punched
-        // out) and pours HP back in. Hold it over a collapsed section's footprint and the
-        // section flies home.
+        // 傷ごとの回復量に合わせて表面・亀裂・液晶を一緒に戻す。
         const mote = (x, y, tx, ty, blue) => emit({
           x, y, tx, ty, blue, px: x, py: y, ttl: rnd(0.26, 0.46), add: true, w: rnd(0.7, 1.6),
           step(p, dt) {
@@ -7621,12 +7921,7 @@ function cleanAgentAlternativesItem(item) {
         // A ring that closes inward — the blast's shock front played backwards.
         const healRing = (x, y) => ringFx(x, y, 66, 4, 0.5, 1.2, 1, k => `rgba(120,240,200,${0.32 * (1 - k)})`);
         const mend = (x, y) => {
-          ctx.save(); // lift the damage off the glass, softly, so it heals rather than cuts
-          ctx.globalCompositeOperation = 'destination-out';
-          const R = 46, g = ctx.createRadialGradient(x, y, 0, x, y, R);
-          g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(0.6, 'rgba(0,0,0,0.13)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
+          sound('repair', x);
           healAt(x, y, 3);
           for (let i = 0; i < 3; i++) { // nanites drawn in out of the surrounding damage
             const a = rnd(0, Math.PI * 2), d = rnd(40, 115);
@@ -7663,41 +7958,11 @@ function cleanAgentAlternativesItem(item) {
           // Heavy: the head still has to be hauled back up, so click-spam cannot outrun it.
           if (performance.now() < hammerNext) return;
           hammerNext = performance.now() + cadence(240);
+          sound('hammer', x);
           recoil(x, y, 2, false);
           kick(1.1, true); // the heaviest single hit in the arsenal
           shockRing(x, y, 130, 0.26, 2.2, 0.26);
-          drawImpact(x, y, rnd(1.5, 2.1), 1.7); // the long radial fractures, as any hard hit throws
-
-          // Blunt force crazes glass in CONCENTRIC rings — tighter and far denser than the
-          // sparse web a bullet leaves, and the giveaway that this was struck, not shot.
-          ctx.save(); ctx.lineCap = 'round';
-          for (let r = 1; r <= 5; r++) {
-            const rr = 14 + r * rnd(13, 22), seg = 22 + r * 4;
-            let prev = null;
-            for (let i = 0; i <= seg; i++) {
-              const a = (i / seg) * Math.PI * 2, d = rr * rnd(0.86, 1.14);
-              const cur = [x + Math.cos(a) * d, y + Math.sin(a) * d];
-              if (prev && Math.random() > 0.12) stroke(prev[0], prev[1], cur[0], cur[1], rnd(0.3, 0.8), 0.34 - r * 0.04);
-              prev = cur;
-            }
-          }
-          ctx.restore();
-
-          // The pulverised core: powdered glass catching the light. Painted OVER the dark
-          // hole the impact left, so the crush reads as white grit with depth beneath it.
-          ctx.save();
-          const R = rnd(17, 26);
-          const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-          g.addColorStop(0, 'rgba(238,242,250,0.7)');
-          g.addColorStop(0.6, 'rgba(225,232,245,0.32)');
-          g.addColorStop(1, 'rgba(225,232,245,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-          for (let i = 0; i < 70; i++) {
-            const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.6) * R * 1.15;
-            ctx.fillStyle = `rgba(240,244,252,${rnd(0.15, 0.7)})`;
-            ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(0.4, 1.5), 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
+          drawImpact(x, y, 45, rnd(1.5, 2.1), 1.7, true);
 
           for (let i = 0; i < 16; i++) { // chips knocked loose, thrown up and out
             const a = rnd(0, Math.PI * 2), sp = rnd(60, 340);
@@ -7708,7 +7973,6 @@ function cleanAgentAlternativesItem(item) {
             puff(x + Math.cos(a) * rnd(0, 20), y + Math.sin(a) * rnd(0, 20), rnd(10, 20), rnd(0.7, 1.4),
               Math.cos(a) * rnd(60, 150), Math.sin(a) * rnd(40, 110), rnd(0.1, 0.2), 0);
           }
-          damageAt(x, y, 45); // one section, hit hard — no splash, all of it lands where it fell
         };
         // 即時の一発と長押し中の連射で、毎回最新の座標を使う。
         const startHeldFire = (fire, ms) => {
@@ -7717,11 +7981,11 @@ function cleanAgentAlternativesItem(item) {
           holdTimer = setInterval(shoot, cadence(ms));
         };
         const onDown = (e) => {
-          if (multiTouch) return; // a two-finger scroll is in progress — don't fire
+          if (multiTouch || e.target.closest?.('#act-arsenal, #view-arsenal, #input-line')) return;
           if (e.pointerType === 'mouse' && e.button !== 0) return; // left button fires; right cycles weapon
-          // Allow clicks to pass through to underlying controls, but still fire the weapon at the clicked position!
-          // This keeps the UI fully functional (buttons work, text inputs focus) while taking damage simultaneously.
+          // 武器選択・音量調整とコマンド入力は誤射させない。他のUIは発射中も操作できる。
           lastX = e.clientX; lastY = e.clientY;
+          if (audio && audio.state === 'suspended' && master.gain.value) audio.resume().catch(() => {});
           const w = weapon();
           if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
           const actions = {
@@ -7791,6 +8055,7 @@ function cleanAgentAlternativesItem(item) {
         // Registered from a table, so a ceasefire cannot drift out of sync with setup —
         // the same list is walked in reverse to tear it all down.
         const LISTENERS = [
+          [volume, 'input', tune],
           [document, 'pointerdown', onDown, true],
           [document, 'pointermove', onMove, true],
           [document, 'pointerup', onUp, true],
@@ -7805,19 +8070,26 @@ function cleanAgentAlternativesItem(item) {
           [window, 'resize', resize],
           [window, 'resize', repositionBars]
         ];
+        resize();
         LISTENERS.forEach(([t, ev, fn, o]) => t.addEventListener(ev, fn, o));
 
         rampageTeardown = () => {
           releaseCharge(false); // a ceasefire mid-charge must not let one last shot off
           stop();
-          rampageIntervals.forEach(clearInterval);
+          clearInterval(arsenalTimer);
           rampageTimers.forEach(clearTimeout);
           if (fxRaf != null) { cancelAnimationFrame(fxRaf); fxRaf = null; }
           parts.length = 0;
+          if (audio) audio.close().catch(() => {});
           LISTENERS.forEach(([t, ev, fn, o]) => t.removeEventListener(ev, fn, o));
-          canvas.remove();
-          fxc.remove();
-          sections.forEach(s => { if (s.bar) s.bar.remove(); });
+          if (panelRaf != null) cancelAnimationFrame(panelRaf);
+          for (const g of [panel, ctx, fx]) g.canvas.remove();
+          sections.forEach(s => {
+            if (s.iv) clearInterval(s.iv);
+            if (s.bar) s.bar.remove();
+            clearCollapseProblem(s);
+          });
+          recountProblems();
           // heal: fly collapsed sections back into place (same vars `meltdown`/`rebuild` use)
           flownEls.forEach(el => { el.classList.remove('meltdown-element', 'rebuilding-element'); clearTransformVars(el); });
           strippedEls.forEach(el => el.classList.remove('rampage-stripped'));
@@ -7834,8 +8106,8 @@ function cleanAgentAlternativesItem(item) {
           }
         };
 
-        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over damage to mend it. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Extensions) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
-          `RAMPAGE モード: 装備 &nbsp;·&nbsp; ${WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（拡張機能の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
+        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over a damaged spot to mend it. Sound FX is off by default. Adjust the volume in Arsenal. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Extensions) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
+          `RAMPAGE モード: 装備 &nbsp;·&nbsp; ${WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。効果音は初期状態でオフです。アーセナルで音量を調整できます。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（拡張機能の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
       },
       choreomania() {
         document.body.classList.toggle('choreomania-active');
