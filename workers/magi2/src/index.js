@@ -1,7 +1,6 @@
-import { CRISIS, MEMORY, MEMORIZER } from '../personas.js';
-import { ATTACHMENTS, CONVERSATION_STORE, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
+import { ATTACHMENTS, CONVERSATION_STORE, CRISIS, DEBATE, DEFAULTS, FACT_ANSWER, FAST_REPLY, INTENT_CLASSIFY, LINE_CONTROL_RE, MAGI_MODE, MALICE_REPLY, MEMORIZER, MEMORY, MUSIC_CONSULT, PERSONAS, PERSONA_CONTEXT, PERSONA_GUIDE, PERSONA_TEMPERATURE, PRIVACY, PROMPT_REACTION, PROVIDERS, RESEARCH, SEARCH_CLICK, SHARED, SITE_GUIDE, SPEECH, SITE_RANK, SITE_SEARCH, STREAM, SUGGESTER, SYNTHESIZER, SYNTH_BIAS, TEXT_CONTROL_RE, TITLER } from '../personas.js';
 import { cleanMotion, parseVote, magiTally, cleanMagiHistory, magiHistoryNote } from '../magi-mode.js';
-import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule } from '../reactions.js';
+import { pickReaction, reactionSplitter, reactionText, userReaction, withReactionRule, withSystemRule } from '../reactions.js';
 import { billingFailureBody, chatPageEvent, getSitePages, getSiteSnapshot, isBillingFailure, readLimited, resolveSiteHistory, searchDeadline, searchFailure, searchSlice, selectSitePages, sha256, siteGuide, snapshotHash } from '../site-search.js';
 import { rankCandidateHash, rankQuery, rankSearch, rankSiteUrl } from '../site-rank.js';
 import { filterRankItems, getDailySnapshot, getRankSnapshot, isDailyScope, isSearchScope, normalizeScopeFilters, rankScopeConfig, rankScopeEnabled, scopeGeneration, searchScope } from '../search-scope.js';
@@ -16,7 +15,6 @@ import { hex, utf8Length } from '../bytes.js';
 import bundledContext from '../../../data/magi-context.json';
 import { getVersionHistory, versionHistoryMaxAge } from '../versions.js';
 import { displayVersions, versionStyle } from '../version-history.js';
-
 import { speechLanguage, speechParts, speechSign, speechVerify } from '../speech.js';
 import { chatPrivacy, privacyFeatures, personalizationNote, withMemory } from '../privacy.js';
 
@@ -229,12 +227,6 @@ async function countUpPair(db, key, globalKey, period, limit, globalLimit, step 
   if (!(limit > 0)) return { limited: 'ip' };
   const row = await readRateCount(db, key, period);
   return { limited: (row ? row.count : 0) >= limit ? 'ip' : 'global' };
-}
-
-// countUpPair で進めた1回を、利用者と全体の両方から1つの文で戻す（実際には上流へ送らずに終わった分だけに使う）
-function countDownPair(db, key, globalKey, period) {
-  return db.prepare('UPDATE rate_limit SET count = count - 1 WHERE day = ?3 AND ip IN (?1, ?2) AND count > 0')
-    .bind(key, globalKey, period).run();
 }
 
 // countUpPair で予約した分を、実際に使った量に合わせる（delta は使った量 − 予約した量。0 より下げない）。
@@ -631,7 +623,7 @@ async function alertUpstream(env, log, provider, res, ctx, signal) {
   if (body === null) return;
   const detail = env.privateChat ? '上流エラーの本文は非表示です。' : body;
   log('upstream_alert', provider, res.status, detail.slice(0, 200));
-  const task = sendAlert(env, log, `alert:${provider}:${res.status}`, `[MAGI] ${PROVIDER_NAMES[provider] || provider} の呼び出しが HTTP ${res.status} で失敗しています`, [
+  const task = sendAlert(env, log, ...providerAlert(provider, res.status), [
     `MAGI（magi2）で、${PROVIDER_ROLES[provider] || provider} の API の呼び出しが失敗しています。`,
     '',
     upstreamFailureText(res.status, env.privateChat ? '' : body),
@@ -660,15 +652,14 @@ async function sendAlert(env, log, key, subject, lines, redact = false, signal =
     try { return await sendAlert(env, log, key, subject, lines, redact, ac.signal); } finally { clearTimeout(timer); }
   }
   if (!env.DB || !env.RESEND_API_KEY || !env.ALERT_TO || !env.ALERT_FROM) { log('alert', 'mail skipped (secret missing)', key); return; }
-  if (signal?.aborted) return;
+  if (signal.aborted) return;
   const day = utcDay();
   if (await countUp(env.DB, key, day, 1) == null) return; // 今日はもう送った
   let sent = false, res;
   try {
-    if (signal?.aborted) return; // finally で印を消す
+    if (signal.aborted) return; // finally で印を消す
     res = await fetch('https://api.resend.com/emails', {
-      ...(signal ? { signal } : {}),
-      method: 'POST',
+      method: 'POST', signal,
       headers: { 'Authorization': `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: env.ALERT_FROM,
@@ -693,6 +684,14 @@ async function sendAlert(env, log, key, subject, lines, redact = false, signal =
   }
 }
 
+// 応答を待たせずに通知を裏で送る（失敗はログだけ）
+function alertLater(env, ctx, log, ...args) {
+  ctx.waitUntil(sendAlert(env, log, ...args).catch(e => log('alert', 'failed', e && e.message)));
+}
+// 会社の呼び出しの失敗の通知の、鍵と件名
+const providerAlert = (provider, status) => [`alert:${provider}:${status}`,
+  `[MAGI] ${PROVIDER_NAMES[provider] || provider} の呼び出しが HTTP ${status} で失敗しています`];
+
 // 検索は本文を判定にだけ使い、例外・本文をログにも通知にも渡さない。
 // signal を渡すと（②の通知）、その signal で止まる通知を待って返す。渡さなければ（③とチャット）いままでどおり
 // ctx.waitUntil に任せて待たない。{ billingFailure: true } は、呼び出し元が課金障害と確かめ済みの印で、
@@ -702,7 +701,7 @@ function searchUpstream(env, ctx, log, purpose, signal = null) {
     onUpstreamError: async (provider, res, { billingFailure = false } = {}) => {
       if (!billingFailure && await billingFailureBody(res, provider, SITE_RANK.error_body_max_bytes, null) === null) return;
       log('site_search', 'upstream_alert', provider, res.status);
-      const task = sendAlert(env, log, `alert:${provider}:${res.status}`, `[MAGI] ${PROVIDER_NAMES[provider] || provider} の呼び出しが HTTP ${res.status} で失敗しています`, [
+      const task = sendAlert(env, log, ...providerAlert(provider, res.status), [
         `用途: ${purpose}`, `会社: ${PROVIDER_NAMES[provider] || provider}`, upstreamFailureText(res.status),
       ], true, signal).catch(() => log('site_search', 'alert_failed'));
       if (signal) return task;
@@ -1177,18 +1176,15 @@ async function storeConversationTurn(env, row, log) {
   }
 }
 
-// 毎日、次の定期処理までに期限を迎える行も先に消す（最長365日。新規保存を止めた後も削除を続ける）。
-async function cleanupConversationTurns(env, now) {
+// 毎日、次の定期処理までに期限を迎える行も先に消す（最長365日。会話の新規保存を止めた後も削除を続ける）。
+// リアクション（評価）の行も会話と同じ扱い（IP と発言を期限なしに残さない）
+const cleanupExpired = (table, days) => async (env, now) => {
   if (!env.DB) return;
-  const cutoff = new Date(now - (CONVERSATION_STORE.retention_days - 1) * 864e5).toISOString();
-  await env.DB.prepare('DELETE FROM conversations WHERE created_at <= ?1').bind(cutoff).run();
-}
-// リアクション（評価）の行も、会話と同じく期限を迎えたものを毎日消す（IP と発言を期限なしに残さない）
-async function cleanupReactions(env, now) {
-  if (!env.DB) return;
-  const cutoff = new Date(now - (DEFAULTS.reactions.retention_days - 1) * 864e5).toISOString();
-  await env.DB.prepare('DELETE FROM reactions WHERE created_at <= ?1').bind(cutoff).run();
-}
+  const cutoff = new Date(now - (days - 1) * 864e5).toISOString();
+  await env.DB.prepare(`DELETE FROM ${table} WHERE created_at <= ?1`).bind(cutoff).run();
+};
+const cleanupConversationTurns = cleanupExpired('conversations', CONVERSATION_STORE.retention_days);
+const cleanupReactions = cleanupExpired('reactions', DEFAULTS.reactions.retention_days);
 // rate_limit の古い行を消す（生の IP を日ごとに残し続けない）。day は 'YYYY-MM-DD' か分単位の 'YYYY-MM-DDTHH:MM' で、
 // 日付の文字列で比べれば両方に効く。本番確認の予算ガード（qa:）は残す（DEFAULTS.rate_limit_retention_days）
 async function cleanupRateLimits(env, now) {
@@ -1524,11 +1520,7 @@ async function synthesize({ env, messages, theme, signal, send, log, reasoningEf
   const { synthesizer: light, synthesizer_dark: dark } = DEFAULTS.models;
   const [primary, alternate] = theme === 'dark' ? [dark, light] : [light, dark];
   if (reaction) messages = withReactionRule(messages, !!reaction.open);
-  if (split) {
-    const at = messages.findIndex(m => m.role !== 'system');
-    const rule = { role: 'system', content: SYNTHESIZER.split_rule };
-    messages = at < 0 ? [...messages, rule] : [...messages.slice(0, at), rule, ...messages.slice(at)];
-  }
+  if (split) messages = withSystemRule(messages, SYNTHESIZER.split_rule);
   let emitted = false;
   for (const [attempt, model] of [primary, alternate].entries()) {
     const cfg = reasoningEffort ? { ...model, reasoning_effort: reasoningEffort } : model;
@@ -2519,24 +2511,24 @@ async function speechEvent(env, spoken, lang, input, log) {
   return null;
 }
 
+// サイト全体の上限に達したことを管理者へ知らせる（鍵 alert:global で1日1通）。通常チャットと404の続きの入口で断った回に送る
+function alertGlobalLimit(env, ctx, log, day, costActive, redact = false) {
+  const total = costActive ? MAGI_COST_GLOBAL_LIMIT / MAGI_COST_UNIT : DEFAULTS.global_daily_limit;
+  const where = costActive ? 'workers/magi2/usage-cost.js の MAGI_COST_GLOBAL_LIMIT' : 'workers/magi2/personas.js の DEFAULTS.global_daily_limit';
+  alertLater(env, ctx, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${total} MAGIトークン）に達しました`, [
+    `MAGI（magi2）の利用量が、UTC の ${day} に全利用者の合計で ${total} MAGIトークンに達しました。`,
+    '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
+    'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
+    `上限は ${where} です。`,
+  ], redact);
+}
+
 // 円建て（MAGI_YEN_QUOTA）では、ここで今日の実費が上限未満かを見るだけで、使った分は呼び出しごとに足す（startCostMeter）。
 // 上限未満なら最後まで答えるので、最後の1会話の分だけ上限を超えうる。以下の予約は、円建てを切ったときの数え方。
 // 通常チャットの利用量（MAGIトークン）を、利用者（IP）と全体で一緒に予約する（DEFAULTS.tokens.reserve。ふつうの討議の量なので、
 // 同時に大量に送られても、終わりに合わせる前の会話の数は回数で数えていたころと同じくらいに収まる）。
 // 残りが無い・DB の失敗なら断る応答を、予約できたら null を返す。使った量との差は会話の終わりに settlePair で合わせる
 // note は断りの文の後ろに足す1文（つらい気持ちの窓口。crisisLimitNote）
-// サイト全体の上限に達したことを管理者へ知らせる（鍵 alert:global で1日1通）。通常チャットと404の続きの入口で断った回に送る
-function alertGlobalLimit(env, ctx, log, day, costActive, redact = false) {
-  const total = costActive ? MAGI_COST_GLOBAL_LIMIT / MAGI_COST_UNIT : DEFAULTS.global_daily_limit;
-  const where = costActive ? 'workers/magi2/usage-cost.js の MAGI_COST_GLOBAL_LIMIT' : 'workers/magi2/personas.js の DEFAULTS.global_daily_limit';
-  ctx.waitUntil(sendAlert(env, log, 'alert:global', `[MAGI] 本日のサイト全体の上限（${total} MAGIトークン）に達しました`, [
-    `MAGI（magi2）の利用量が、UTC の ${day} に全利用者の合計で ${total} MAGIトークンに達しました。`,
-    '今日（UTC）の残りは、どの利用者にも「本日の利用上限に達しました」と返しています。',
-    'ふだんの利用を大きく超えているので、ログ（wrangler tail）で使われ方を確かめてください。',
-    `上限は ${where} です。`,
-  ], redact).catch(e => log('alert', 'failed', e && e.message)));
-}
-
 async function chatQuotaError(env, ctx, ip, day, { requestId, cors, log, note = '' }) {
   try {
     // 利用者と全体を一緒に数える。全体の上限で断る回は利用者の量も進めない（全体の上限の日に試すたび used が増えない）
@@ -2606,12 +2598,12 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
   const upstream = Object.assign(Object.create(env), {
     onUpstreamError: (provider, res, { signal } = {}) => alertUpstream(env, log, provider, res, ctx, signal).catch(e => log('upstream_alert', 'failed', e && e.message)),
     // Web検索の全体の上限に当たった日。ほかの全体の上限と同じく1日1通だけ知らせる（その回はWebなしで答える）
-    onResearchLimit: day => ctx.waitUntil(sendAlert(env, log, 'alert:research-global', `[MAGI] 本日のWeb検索の全体の上限（${RESEARCH.global_daily_limit}回）に達しました`, [
+    onResearchLimit: day => alertLater(env, ctx, log, 'alert:research-global', `[MAGI] 本日のWeb検索の全体の上限（${RESEARCH.global_daily_limit}回）に達しました`, [
       `MAGI（magi2）のWeb検索が、UTC の ${day} に全利用者の合計で ${RESEARCH.global_daily_limit} 回を超えました。`,
       '今日（UTC）の残りは、Webで調べる質問にもWebなしで答えています（答えの先頭に、Webで確認できなかった旨を出します）。',
       'Web検索は通常の回答より単価が高いので、ログ（wrangler tail）で使われ方を確かめてください。',
       '上限は workers/magi2/personas.js の RESEARCH.global_daily_limit です。',
-    ]).catch(e => log('alert', 'failed', e && e.message))),
+    ]),
   });
   const { ac: stop, detach: detachRequest } = linkAbort(request.signal);
   // 公開カードだけを並行取得し、分類APIは利用制限の確認後に開始する。
@@ -2717,9 +2709,9 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         const crisis = entry === 'chat' && !!classified.crisis && !!contentText(lastPlain.content).trim()
           && (classified.crisis.level === 'risk' || classified.crisis.level !== 'none' && followsCrisisReply(plainMessages));
         // 討議の枠を描く画面（fact_mode を送る今の画面とアプリ）に、事実回答と同じく人格の枠を出させず、討議として保存させない
-        if (crisis && factMode && classification) classification.mode = 'fact';
+        if (crisis && factMode) classification.mode = 'fact';
         // 高速モードは討議をしないので、採決（MAGI）にもしない
-        if (classification) classification.magi_candidate = !crisis && !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
+        classification.magi_candidate = !crisis && !classified.malice && !fast && classification.mode !== 'fact' && env.MAGI_MODE_ENABLED === 'true' && magiPanel
           && entry === 'chat' && classification.votable === 'yes' && !!contentText(lastPlain.content).trim();
         const speaker = !crisis && !classified.malice && !(factMode && classification.mode === 'fact') ? input.directPersona : null;
         send('classification', speaker ? { ...classification, speaker } : classification);
@@ -2738,7 +2730,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           send('closed', { reason: 'malice' });
           return await finishReply();
         }
-        const motionPromise = classification?.magi_candidate ? withTimeout(MAGI_MODE.motion_ms,
+        const motionPromise = classification.magi_candidate ? withTimeout(MAGI_MODE.motion_ms,
           signal => createMotion(upstream, discussMessages, langNote, signal, log), stop.signal)
           .catch(() => notVotable('failed')) : null;
 
@@ -2787,7 +2779,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           entry, page, wantSitePages, searchText, signal: stop.signal, pageSignal: pageStop.signal });
         // 回答の経路は 事実回答 → 高速 → 討議 の順に決める（事実の問いは高速の指定より優先する。保存する mode も同じ判定を使う）
         const factAnswer = factMode && classification.mode === 'fact';
-        const music = classification?.intent === 'music';
+        const music = classification.intent === 'music';
         const common = { upstream, cards, messages, langNote, theme, guide, pageChoice, pagesPromise, page,
           personalization: withMemory(input.personalization, input.memory), rich: richReply, codeBlocks, reaction, signal: stop.signal, send, log };
         const answer = factAnswer
@@ -2808,7 +2800,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         // 答えの後のページ選びの待ち（runFactAnswer）の間に切断されていても書く
         if (storeConversation && input.conversationMode !== 'temporary' && entry === 'chat' && typeof answer === 'string' && answer.trim()) {
           ctx.waitUntil(storeConversationTurn(env, { message: lastPlain, answer, ip, conversationId, theme,
-            intent: classification?.intent || null, mode: motion ? 'magi' : speaker ? 'direct:' + speaker : fast && !factAnswer ? 'fast' : classification?.mode || null }, log));
+            intent: classification.intent || null, mode: motion ? 'magi' : speaker ? 'direct:' + speaker : fast && !factAnswer ? 'fast' : classification.mode || null }, log));
         }
         // Webの回答は統合を通らないので、答えの後に別の呼び出しで絵文字を1回だけ選ぶ（予測と並列。done の前に待つ）
         const reactionPromise = reaction && webAnswered && !reacted && answer !== null
@@ -2828,7 +2820,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         if (reactionPromise) await reactionPromise;
         // 読み上げの署名（読み上げ設計§5.2）。確認質問・DJ の相談・読み上げを止めているときは送らない（ほかの条件は speechEvent）
         if (!speaker && speechReady(env) && entry !== 'dj-request' && !clarified && !stop.signal.aborted) {
-          const speech = await speechEvent(env, spoken, speechLanguage(classification?.reply_language?.code), input, log);
+          const speech = await speechEvent(env, spoken, speechLanguage(classification.reply_language?.code), input, log);
           if (speech) send('speech', speech);
         }
         await finishReply();
@@ -2999,18 +2991,18 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
       }
       if (counted.limited) {
         log('speech', 'global_limit', day);
-        ctx.waitUntil(sendAlert(env, log, 'alert:speech-global', `[MAGI] 本日の読み上げの全体の上限（${SPEECH.global_daily_limit}区切り）に達しました`, [
+        alertLater(env, ctx, log, 'alert:speech-global', `[MAGI] 本日の読み上げの全体の上限（${SPEECH.global_daily_limit}区切り）に達しました`, [
           `MAGI（magi2）の読み上げが、UTC の ${day} に全利用者の合計で ${SPEECH.global_daily_limit} 区切りを超えました。`,
           '今日（UTC）の残りは、どの利用者にも「本日の読み上げの上限に達しました」と返しています。',
           '無料版の公正利用の範囲を超えていないか、ログ（wrangler tail）で使われ方を確かめてください。',
           '上限は workers/magi2/personas.js の SPEECH.global_daily_limit です。',
-        ]).catch(e => log('alert', 'failed', e && e.message)));
+        ]);
         return fail(429, 'rate_limit', 'speech_global_limit_exceeded', '本日の読み上げの上限に達しました');
       }
       // 回数を進めている間に取り消されたら、Fish Audio へ送らずに終え、進めた分を両方とも戻す。
       // 切断した要求の中の書き込みは打ち切られうるので、戻す書き込みは waitUntil に載せる
       if (request.signal.aborted) {
-        ctx.waitUntil(countDownPair(env.DB, 'speech:' + ip, 'speech:global', day).catch(e => log('speech', 'db_error', e && e.message)));
+        ctx.waitUntil(settlePair(env.DB, 'speech:' + ip, 'speech:global', day, -1).catch(e => log('speech', 'db_error', e && e.message)));
         log('speech', 'failed', 'speech_cancelled', Date.now() - started);
         return fail(499, 'upstream', 'speech_cancelled', '読み上げできませんでした', true);
       }
@@ -3055,12 +3047,12 @@ async function handleSpeech(request, env, ctx, { requestId, cors, log }) {
     // 声のモデルが消えた・非公開になった（400 {"message":"Reference not found"}。実装前確認§0.2）
     else if (res.status === 400 && /reference not found/i.test(await readLimited(res.clone(), 500, stop.signal, 2000))) {
       log('speech', 'voice_missing');
-      ctx.waitUntil(sendAlert(env, log, 'alert:fishaudio:voice', '[MAGI] 読み上げの声のモデルが見つかりません', [
+      alertLater(env, ctx, log, 'alert:fishaudio:voice', '[MAGI] 読み上げの声のモデルが見つかりません', [
         `MAGI（magi2）の読み上げで、Fish Audio が声のモデル（${SPEECH.voice_id}）を見つけられませんでした（HTTP 400：参照先が見つかりません）。`,
         '声のモデルが消えたか、非公開になった可能性があります。読み上げは画面に「読み上げできませんでした」と返しています。',
         '声のモデルを作り直したら workers/magi2/personas.js の SPEECH.voice_id を直して出してください。止めるときは SPEECH_ENABLED を "false" にします。',
         '同じ通知は UTC の1日に1通です。',
-      ]).catch(e => log('alert', 'failed', e && e.message)));
+      ]);
     }
     res.body?.cancel().catch(() => {});
     return upstreamFailed(502, 'speech_http_' + res.status);

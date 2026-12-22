@@ -8914,7 +8914,7 @@ test('第9の見直し: 読み上げの回数を進める間に取り消され�
   const dir = mkdtempSync(join(tmpdir(), 'tk-st-magi2-'));
   try {
     const real = database(join(dir, 'db.sqlite')), day = '2026-12-18';
-    const up = vm.runInContext('countUpPair', w.ctx), down = vm.runInContext('countDownPair', w.ctx);
+    const up = vm.runInContext('countUpPair', w.ctx), down = (...a) => vm.runInContext('settlePair', w.ctx)(...a, -1);
     await up(real, 'speech:a', 'speech:global', day, 5, 5); await up(real, 'speech:b', 'speech:global', day, 5, 5);
     await down(real, 'speech:a', 'speech:global', day); await down(real, 'speech:a', 'speech:global', day);
     const rows = await real.prepare('SELECT ip, count FROM rate_limit ORDER BY ip').bind().all();

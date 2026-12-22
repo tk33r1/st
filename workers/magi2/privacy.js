@@ -7,9 +7,9 @@ const invalid = () => {
   throw error;
 };
 export function privacyFeatures(env) {
-  return { privacy_contract: 1, temporary_chat: env.TEMPORARY_CHAT_ENABLED !== 'false',
-    personalization: env.PERSONALIZATION_ENABLED !== 'false',
-    temporary_personalization: env.TEMPORARY_CHAT_ENABLED !== 'false' && env.PERSONALIZATION_ENABLED !== 'false', temporary_speech: env.TEMPORARY_CHAT_ENABLED !== 'false',
+  const temporary = env.TEMPORARY_CHAT_ENABLED !== 'false', personalization = env.PERSONALIZATION_ENABLED !== 'false';
+  return { privacy_contract: 1, temporary_chat: temporary, personalization,
+    temporary_personalization: temporary && personalization, temporary_speech: temporary,
     // 会話をまたぐ記憶（MEMORY）。止めたときは画面が送らない
     memory: env.MEMORY_ENABLED !== 'false' };
 }

@@ -67,9 +67,10 @@ export function reactionSplitter(onReaction, open = false) {
   };
 }
 
-// 統合に絵文字の印を書かせる指示。system の最後（履歴・今回の発言の直前）に足す
-export function withReactionRule(messages, open = false) {
-  const at = messages.findIndex(m => m.role !== 'system');
-  const rule = { role: 'system', content: reactionText(open, 'answer_rule') };
+// system の最後（履歴・今回の発言の直前）に指示を1つ足す
+export function withSystemRule(messages, content) {
+  const at = messages.findIndex(m => m.role !== 'system'), rule = { role: 'system', content };
   return at < 0 ? [...messages, rule] : [...messages.slice(0, at), rule, ...messages.slice(at)];
 }
+// 統合に絵文字の印を書かせる指示
+export const withReactionRule = (messages, open = false) => withSystemRule(messages, reactionText(open, 'answer_rule'));
