@@ -2908,14 +2908,14 @@ function client(src, isHome = false) {
     AbortController, JSON, TextDecoder, console: { error() {} }, window: {}, AGENT_API: 'mock', AGENT_MAX_HISTORY: 12, AGENT_PERSONAS: [],
     setTimeout(fn, ms) { const id = {}; timers.set(id, { fn, ms }); return id; }, clearTimeout(id) { timers.delete(id); },
     document: { createElement: element, documentElement: { lang: 'en', getAttribute: () => 'light' } },
-    agentLog: { ...element(), children: [] }, agentInput: { ...element(), value: 'q' }, agentSendBtn: element(), attachBtn: element(), agentDegraded: element(), agentTitle: '',
-    agentHistory: [], agentBusy: false, agentDead: false, agentClosed: false, agentGen: 0, agentCtrl: null, attachments: [], attachNotice: '', pendingReactions: {}, historyLoading: false, nativeHistory: null, nativeInput: null, nativeConversation: null, nativeAndroid: false, sharedLoading: false, agentShared: null, cleanAgentShared: () => null, renderSharedDocument() {},
+    agentLog: { ...element(), children: [] }, agentInput: { ...element(), value: 'q' }, agentSendBtn: element(), attachBtn: element(), agentTitle: '',
+    agentHistory: [], agentBusy: false, agentClosed: false, agentGen: 0, agentCtrl: null, attachments: [], attachNotice: '', pendingReactions: {}, historyLoading: false, nativeHistory: null, nativeInput: null, nativeConversation: null, nativeAndroid: false, sharedLoading: false, agentShared: null, cleanAgentShared: () => null, renderSharedDocument() {},
     localStorage: { removeItem() {} }, safeGet(key) { return ctx.localStorage.getItem?.(key) ?? null; }, readSavedSessions: () => ctx.safeParse ? ctx.safeParse(ctx.safeGet('magi_saved_sessions'), []) : [], loadSavedSessions: () => [], writeSavedSessions() {}, renderSavedSessionsList() {}, genMid: () => 'm1', setAgentSuggestion() {}, fitAgentInput() {}, renderAttachTray() {}, userContentHTML: () => '',
     userBubbleEl: element, agentUserEl() { return ctx.document.createElement('div'); }, markAgentStarted() {}, agentPromptAt: () => null, renderAgentRich(body, text) { if (body) body.textContent = text; }, renderAgentRichSoon(body, text) { if (body) body.textContent = text; }, agentRichPlain: s => s, agentTurnEl: element, splashOnly: () => false, isDarkNow: () => false, cssEsc: s => s, tr: s => s, isJa: () => ctx.document.documentElement.lang === 'ja', pickLang: s => s, announceAgent() {},
     personaCardsHTML: () => '', reactionBarHTML: () => '', replyBarHTML: () => '', agentScroll() {}, safeStore() {}, safeRemove() {}, saveCurrentHistory() {}, syncCurrentToSaved() {}, updateAgentActionButtons() {},
     agentPrivacyState: { preparing: false, switching: false }, agentTemporary: () => false, agentPrivateStorage: () => false, agentPrivacyRequest: async () => null, agentPrivacyExpected: () => null, syncAgentPrivacyUI() {}, queueMicrotask,
     agentSpeechPlayer: null, setupReplyBar() {}, refreshSpeechFeature() {}, syncRetryButtons() {}, refreshReplyTimes() {}, agentRetryEls: () => [], agentRetryPair: () => [], agentLastSend: null,
-    updateSendState() {}, loadUsage() {}, archiveCurrentHistory() {}, closeAgentPanels() {}, setAgentTitle() {}, showSplashIfEmpty() {}, renderAgentPages() {}, renderAgentError(e) { errors.push(e); }, agentDegrade() {}, setAgentInputEnabled(enabled) { ctx.agentInput.disabled = ctx.agentSendBtn.disabled = ctx.attachBtn.disabled = !enabled; },
+    updateSendState() {}, loadUsage() {}, archiveCurrentHistory() {}, closeAgentPanels() {}, setAgentTitle() {}, showSplashIfEmpty() {}, renderAgentPages() {}, renderAgentError(e) { errors.push(e); }, setAgentInputEnabled(enabled) { ctx.agentInput.disabled = ctx.agentSendBtn.disabled = ctx.attachBtn.disabled = !enabled; },
   });
   vm.runInContext(between(src, '// AGENT_MANAGEMENT_BEGIN', '// AGENT_MANAGEMENT_END'), ctx);
   if (!isHome) vm.runInContext(between(src, 'async function locationForMessage(', '// 共通のアプリ管理にAndroid専用'), ctx);
@@ -3092,7 +3092,7 @@ test('両画面はdone欠落を保存せず、送信から300秒の期限で入�
 test('モバイルの新規会話と保存会話切り替えは古い回答を混ぜない', async () => {
   for (const switchSession of [false, true]) {
     const c = client(mobile);
-    vm.runInContext(between(mobile, 'var agentGen = 0', 'function agentDegrade('), c.ctx);
+    vm.runInContext(between(mobile, 'var agentGen = 0', 'function renderAgentError('), c.ctx);
     let release; const gate = new Promise(r => { release = r; });
     c.ctx.fetch = async () => ({ ok: true, body: {} });
     c.ctx.parseSSE = async (_, handlers) => { await gate; handlers.integrated({ delta: 'old answer' }); handlers.done(); };
@@ -3114,13 +3114,11 @@ test('両画面は接続前・受信途中の通信失敗で質問と画像を�
     c.ctx.agentHistory.push({ role: 'user', content: 'previous question' }, { role: 'assistant', content: 'previous answer' });
     const attachment = { url: 'data:image/jpeg;base64,AAAA', thumb: 'data:image/jpeg;base64,AAAA' };
     c.ctx.attachments.push(attachment);
-    // 以前の実装が通信失敗を永久停止にしないことも、実際のagentDegradeで検出する。
-    c.ctx.renderAgentSuggest = () => {};
-    vm.runInContext(between(src, 'function agentDegrade(', 'function renderAgentError('), c.ctx);
+    // 通信に失敗しても入力欄を閉じたままにせず、同じ会話で送り直せる
     c.ctx.fetch = async () => { if (!duringStream) throw new TypeError('Failed to fetch'); return { ok: true, body: {} }; };
     c.ctx.parseSSE = async (_, h) => { h.integrated({ delta: 'partial' }); throw new TypeError('connection lost'); };
     await c.ctx.agentSend();
-    assert.equal(c.ctx.agentDead, false); assert.equal(c.ctx.agentBusy, false);
+    assert.equal(c.ctx.agentBusy, false);
     assert.equal(c.ctx.agentInput.disabled, false); assert.equal(c.ctx.agentSendBtn.disabled, false); assert.equal(c.ctx.attachBtn.disabled, false);
     assert.equal(c.ctx.agentInput.value, 'q'); assert.equal(c.ctx.attachments[0], attachment);
     assert.equal(c.ctx.agentHistory.length, 2); assert.equal(c.errors.at(-1).code, 'network_error');
@@ -3153,11 +3151,11 @@ test('モバイルは保存容量超過や保存禁止でもタイトル・回�
     c.ctx.parseSSE = async (_, h) => { h.title({ text: 'new title' }); h.integrated({ delta: 'answer' }); h.done(); };
     await c.ctx.agentSend();
     assert.equal(c.ctx.barTitle.textContent, 'new title'); assert.equal(c.ctx.agentHistory.at(-1).content, 'answer');
-    assert.equal(c.ctx.agentDead, false); assert.equal(c.ctx.agentBusy, false); assert.equal(c.ctx.agentInput.disabled, false);
+    assert.equal(c.ctx.agentBusy, false); assert.equal(c.ctx.agentInput.disabled, false);
     assert.equal(c.errors.length, 0); assert.equal(c.timers.size, 0);
     c.ctx.setAgentTitle(''); assert.equal(c.ctx.barTitle.textContent, 'MAGI');
     c.ctx.renderHistoryToLog = () => {};
-    vm.runInContext(between(mobile, 'var agentGen = 0', 'function agentDegrade('), c.ctx);
+    vm.runInContext(between(mobile, 'var agentGen = 0', 'function renderAgentError('), c.ctx);
     vm.runInContext(between(mobile, 'function loadSavedSession(', 'function deleteSavedSession('), c.ctx);
     c.ctx.loadSavedSession('saved');
     if (!blocked) assert.equal(c.ctx.agentHistory[0].content, 'saved question');
@@ -7151,10 +7149,11 @@ test('絵文字JSON: 必要時の1要求だけで読み、検査済みキャッ�
 test('回答の日時: 保存した at を使い、無ければ送ったときの mid から読む。画面を開いた後に付けた mid は使わない', () => {
   const ctx = speechCtx();
   const sent = Date.UTC(2026, 9, 24, 6, 38), opened = sent + 3600e3, mid = 'm' + sent.toString(36) + 'ab12';
-  assert.equal(ctx.agentReplyAt({ at: sent + 5, mid }, opened), sent + 5);
-  assert.equal(ctx.agentReplyAt({ mid }, opened), sent);
-  assert.equal(ctx.agentReplyAt({ mid: 'm' + (opened + 1).toString(36) + 'zz' }, opened), null);
-  for (const bad of [{ at: 'x' }, { at: 1000 }, { at: Date.now() + 864e6 }, { mid: 'legacy' }, {}, null]) assert.equal(ctx.agentReplyAt(bad, opened), null);
+  assert.equal(ctx.agentValidAt(sent + 5), sent + 5);
+  assert.equal(ctx.agentMidAt(mid, opened), sent);
+  assert.equal(ctx.agentMidAt('m' + (opened + 1).toString(36) + 'zz', opened), null);
+  for (const bad of ['x', 1000, Date.now() + 864e6, undefined, null]) assert.equal(ctx.agentValidAt(bad), null);
+  for (const bad of ['legacy', undefined, null]) assert.equal(ctx.agentMidAt(bad, opened), null);
   // 質問の日時: 保存した at、無ければ続く回答の mid（送ったとき）、それも無ければ回答の at。両画面で同じ
   for (const src of [home, mobile]) {
     const p = vm.createContext({ AGENT_OPENED_AT: opened });
@@ -9627,7 +9626,6 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
     {
       let splashed = 0;
       c.ctx.agentHistory = [{ role: 'user', content: 'Q1' }, { role: 'assistant', mid: 'a1', content: 'A1' }];
-      c.ctx.agentDead = false;
       c.ctx.agentInput.value = '';
       c.ctx.attachments = [];
       c.ctx.agentLog.innerHTML = '';
@@ -9803,7 +9801,8 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
     assert.match(src, /if \(agentBusy && id === currentSessionId\) \{ dropAgentRequest\(\); agentBusy = false; \}\s*\n\s*agentChatMarkRead\(id\);/);
     assert.match(src, /if \(keptMid === false\)/);
     assert.match(src, /if \(nameInput && !nameInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden\s*\n\s*&& !confirm\(/);
-    assert.match(src, /function emojiReduced\(\)/);
+    assert.match(src, /function agentReducedMotion\(\)/);
+    assert.match(src, /if \(agentReducedMotion\(\)\) \{ dialog\.style\.transition = ''; dialog\.style\.transform = ''; return; \}/);
     assert.match(src, /function emojiTouchEnded\(e, id\)/);
     if (isHome) {
       assert.match(src, /\.agent-history-row\.is-active/);

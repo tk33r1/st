@@ -176,7 +176,7 @@ function renderAgentClarify(turn, raw, interactive) {
   var panel = document.createElement('div'); panel.className = 'agent-clarify';
   var state = {value:value, picks:[], other:[]}; turn._clarify = interactive ? state : null;
   var ja = document.documentElement.lang === 'ja';
-  var active = function () { return interactive && !agentBusy && !agentDead && !agentClosed && lastAgentTurn() === turn; };
+  var active = function () { return interactive && !agentBusy && !agentClosed && lastAgentTurn() === turn; };
   value.questions.forEach(function (q, i) {
     var group = document.createElement('fieldset'), legend = document.createElement('legend');
     legend.textContent = (i + 1) + '. ' + q.question; group.appendChild(legend);
@@ -566,12 +566,11 @@ function agentHaptic(ms) {
     if (navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(ms || 12);
   } catch (_) {}
 }
-// 回答の日時（ミリ秒）。保存した at を使い、無い回答は mid の先頭（送ったときの時刻を36進で8桁）から読む。
-// 画面を開いた後（openedAt 以降）に付けた mid は、mid の無かった古い回答に後から付けたもので時刻を表さない
-function agentReplyAt(item, openedAt) {
-  var at = agentValidAt(item && item.at);
-  return at !== null ? at : agentMidAt(item && item.mid, openedAt);
+// 端末の「動きを減らす」設定がオンか
+function agentReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
+// 回答の日時は、保存した at（agentValidAt）か、送ったときの時刻が入った mid の先頭（agentMidAt）から読む（使うのは agentPromptAt）
 // 日時の下限（2024年）。読み込みの途中で呼ばれても使えるよう、変数ではなく関数で返す
 function agentTimeFloor() { return Date.UTC(2024, 0, 1); }
 // 保存した日時（ミリ秒）として使える値か。下限より前と、端末の時刻より1日以上先は捨てる
@@ -604,7 +603,7 @@ function agentRetryInput(user, mid, lastSend) {
   return lastSend && lastSend.mid === mid && lastSend.atts.length ? { text: text, atts: lastSend.atts.slice() } : null;
 }
 // 以下は統合人格の回答の操作列（評価のメニュー・［もう一度］・日時）。画面の agentLog・agentHistory・ICON_*・agentItemFor・
-// reactionStoreFor・getReactionContext・(un)registerReaction・agentLastSend・agentClosed・agentDead などを使う
+// reactionStoreFor・getReactionContext・(un)registerReaction・agentLastSend・agentClosed などを使う
 // 評価・リアクションの見た目（value = 旧形式の 'good' | 'bad'、絵文字、又は null）
 function showRating(bar, value, animate) {
   var em = value && (AGENT_RATINGS[value] || value);
@@ -1000,7 +999,6 @@ function openAgentEmojiPicker(bar, opener, current) {
   grid.addEventListener('keydown', function (e) { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); showTones(e.target.closest('[data-tones]'), true); } });
   var toneClosedByDown = false, handle = dialog.querySelector('.emoji-handle'), sheetDrag = null, suppressSheetClick = false;
   function isEmojiSheet() { return !!(handle && getComputedStyle(handle).display !== 'none'); }
-  function emojiReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function emojiTouchEnded(e, id) { return !e.changedTouches || Array.prototype.some.call(e.changedTouches, function (t) { return t.identifier === id; }); }
   function endEmojiDrag(timeStamp, cancelled) {
     var state = sheetDrag; sheetDrag = null;
@@ -1010,7 +1008,7 @@ function openAgentEmojiPicker(bar, opener, current) {
     if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
       closeAgentEmojiPicker(true); return;
     }
-    if (emojiReduced()) { dialog.style.transition = ''; dialog.style.transform = ''; return; }
+    if (agentReducedMotion()) { dialog.style.transition = ''; dialog.style.transform = ''; return; }
     dialog.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
     dialog.style.transform = '';
     setTimeout(function () { if (!sheetDrag) dialog.style.transition = ''; }, 200);
@@ -1155,7 +1153,7 @@ function refreshReplyTimes() {
 // ［もう一度］で送る内容（{ text, atts, mid（置き換える回答） }）。会話の最後の回答で、閉じていない会話のときだけ。送れなければ null
 function agentRetryFor(btn) {
   var item = agentItemFor(btn);
-  if (!item || item !== agentHistory[agentHistory.length - 1] || item.closed || item.clarify || agentClosed || agentDead) return null;
+  if (!item || item !== agentHistory[agentHistory.length - 1] || item.closed || item.clarify || agentClosed) return null;
   var again = agentRetryInput(agentHistory[agentHistory.length - 2], item.mid, agentLastSend);
   return again && { text: again.text, atts: again.atts, mid: item.mid };
 }
@@ -1471,9 +1469,8 @@ function personaDescHTML(p) {
 var agentLog = document.getElementById('agent-log');
 var agentInput = document.getElementById('agent-input');
 var agentSendBtn = document.getElementById('agent-send');
-var agentDegraded = document.getElementById('agent-degraded');
 var barTitle = document.getElementById('bar-title');
-var agentHistory = [], agentBusy = false, agentDead = false, agentTitle = '', agentTitleManual = false;
+var agentHistory = [], agentBusy = false, agentTitle = '', agentTitleManual = false;
 var agentClosed = false;
 var pendingReactions = {};
 
@@ -1588,7 +1585,7 @@ function queueAgentScrollBottom() {
   });
 }
 agentScrollBottom.addEventListener('click', function () {
-  agentLog.scrollTo({ top: agentLog.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  agentLog.scrollTo({ top: agentLog.scrollHeight, behavior: agentReducedMotion() ? 'instant' : 'smooth' });
 });
 agentLog.addEventListener('scroll', queueAgentScrollBottom, { passive: true });
 agentLog.addEventListener('load', queueAgentScrollBottom, true);
@@ -1745,7 +1742,7 @@ function replyBarHTML() {
     + '</div>';
 }
 var agentSpeechOn = false, agentSpeechPlayer = null;
-var AGENT_OPENED_AT = Date.now(); // これより後に付けた mid は送った時刻を表さない（agentReplyAt）
+var AGENT_OPENED_AT = Date.now(); // これより後に付けた mid は送った時刻を表さない（agentMidAt）
 var agentLastSend = null; // 画像付きの質問を送り直すための原寸。この画面で最後に送った質問の分だけ持つ
 function agentSpeech() {
   return agentSpeechPlayer || (agentSpeechPlayer = createAgentSpeech(SPEECH_API, {
@@ -3148,11 +3145,12 @@ function showAgentSettings() {
   bindAgentMemorySettings(panel);
   var form = panel.querySelector('form'), name = panel.querySelector('#personal-name'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
   var current = refreshAgentPersonalization();
+  function leave() { closeAgentPanels(); document.getElementById('btn-more-agent').focus(); }
   if (!current) {
     panel.querySelector('.personal-actions').hidden = false;
     status.textContent = tr('Could not read personalization settings. Close this screen, check storage and try again.', 'パーソナライズ設定を読み込めませんでした。この画面を閉じて保存先を確認し、再試行してください。');
     form.querySelectorAll('input, textarea, button:not([data-personal="cancel"])').forEach(function (control) { control.disabled = true; });
-    panel.querySelector('[data-personal="cancel"]').addEventListener('click', function () { closeAgentPanels(); document.getElementById('btn-more-agent').focus(); });
+    panel.querySelector('[data-personal="cancel"]').addEventListener('click', leave);
     return;
   }
   // 呼び方とカスタム指示にオン・オフは無い。入力したものだけを使い、空なら使わない（本人指定 2026-12-20）
@@ -3168,7 +3166,7 @@ function showAgentSettings() {
       // 別タブの更新を未確認のまま上書きしない。読込失敗も入力を残して知らせる。
       if (JSON.stringify(readAgentPersonalization()) !== loaded) { status.textContent = tr('Settings changed in another tab. Reopen this panel.', '別のタブで設定が変更されました。この画面を開き直してください。'); return; }
       saveAgentPersonalization({ version: 1, enabled: !!(name.value.trim() || instructions.value.trim()), preferred_name: name.value, custom_instructions: instructions.value });
-      closeAgentPanels(); document.getElementById('btn-more-agent').focus();
+      leave();
       announceAgent(tr('Personalization saved.', 'パーソナライズを保存しました。'));
     } catch (error) { status.textContent = error.message === 'invalid_personalization' ? tr('Check the length and characters of your settings.', '設定の文字数と使用できる文字を確認してください。') : tr('Could not save settings. Existing chats and settings were kept.', '設定を保存できませんでした。既存の会話と設定は保持しています。'); }
   }
@@ -3180,7 +3178,7 @@ function showAgentSettings() {
   });
   form.addEventListener('input', count); count();
   form.addEventListener('submit', function (event) { event.preventDefault(); save(); });
-  panel.querySelector('[data-personal="cancel"]').addEventListener('click', function () { closeAgentPanels(); document.getElementById('btn-more-agent').focus(); });
+  panel.querySelector('[data-personal="cancel"]').addEventListener('click', leave);
 }
 function agentTemporaryPersonalizationLabel() {
   return agentPrivacyState.temporaryPersonalization ? tr('Personalized', 'パーソナライズ') : tr('Without personalization', 'パーソナライズなし');
@@ -3195,7 +3193,7 @@ function closeAgentPrivacyDialog(immediate) {
   var dialog = document.getElementById('agent-privacy-dialog');
   if (!dialog) return false;
   if (immediate !== true && dialog.open && dialog.classList.contains('agent-temporary-settings-dialog')
-    && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    && !agentReducedMotion()) {
     if (dialog.classList.contains('is-closing')) return true;
     dialog.classList.add('is-closing');
     var timer = setTimeout(finish, 220);
@@ -3332,7 +3330,7 @@ function agentEndTemporary() {
   Object.keys(pendingReactions).forEach(function (key) { delete pendingReactions[key]; });
   agentLastSend = null; attachments = []; agentHistory = []; agentReplyLanguage = null; currentSessionId = null;
   if (typeof agentTitleManual !== 'undefined') agentTitleManual = false;
-  agentInput.value = ''; agentBusy = false; agentDead = false; agentClosed = false;
+  agentInput.value = ''; agentBusy = false; agentClosed = false;
   if (typeof agentShared !== 'undefined') { agentShared = null; renderSharedDocument(); }
   closeAgentPrivacyDialog(true);
   agentLog.replaceChildren(); agentPrivacyState.mode = 'normal'; agentPrivacyState.temporaryPersonalization = false;
@@ -3370,7 +3368,7 @@ async function toggleAgentTemporary() {
       try {
         if (saved && !saved.deleted) {
           agentHistory = cleanHistory(saved.history); currentSessionId = saved.id; agentReplyLanguage = saved.language;
-          agentClosed = saved.closed; agentDead = saved.dead; agentInput.value = saved.draft; attachments = saved.attachments; agentLastSend = saved.lastSend;
+          agentClosed = saved.closed; agentInput.value = saved.draft; attachments = saved.attachments; agentLastSend = saved.lastSend;
           if (typeof agentShared !== 'undefined') { agentShared = saved.shared; renderSharedDocument(); }
           setAgentTitle(saved.title, saved.customTitle === true); renderHistoryToLog(agentHistory);
           if (typeof agentSavedBase !== 'undefined') agentSavedBase = latest ? { id: latest.id, stamp: latest.timestamp, text: JSON.stringify(agentHistory) } : null;
@@ -3380,7 +3378,7 @@ async function toggleAgentTemporary() {
         }
       } finally { agentPrivacyState.renderOnly = false; }
       // 新しいチャット（履歴なし）から入った・戻り先が消えていた場合は履歴を描いても空のままなので、スプラッシュを描き直す
-      if (!agentLog.children.length && !agentDead) renderAgentSplash();
+      if (!agentLog.children.length) renderAgentSplash();
     } else {
       if (typeof nativeInput !== 'undefined' && nativeInput) await nativeInput.stopVoice();
       var warning = false;
@@ -3391,17 +3389,16 @@ async function toggleAgentTemporary() {
       var row = null;
       try { row = agentStoredSessions().find(function (session) { return session.id === currentSessionId; }); } catch (_) { warning = true; }
       agentPrivacyState.suspended = { id: currentSessionId, history: agentHistory.slice(), title: agentTitle, customTitle: typeof agentTitleManual !== 'undefined' ? agentTitleManual : false, language: agentReplyLanguage,
-        closed: agentClosed, dead: agentDead, draft: agentInput.value, attachments: attachments.slice(), lastSend: agentLastSend, persisted: !!row, revision: row ? JSON.stringify(row) : null,
+        closed: agentClosed, draft: agentInput.value, attachments: attachments.slice(), lastSend: agentLastSend, persisted: !!row, revision: row ? JSON.stringify(row) : null,
         shared: typeof agentShared !== 'undefined' ? agentShared : null };
       dropAgentRequest(); if (agentSpeechPlayer) agentSpeechPlayer.stop();
       agentPrivacyState.mode = 'temporary'; agentPrivacyState.temporaryPersonalization = false; currentSessionId = 'temporary_' + Date.now();
-      agentHistory = []; attachments = []; agentReplyLanguage = null; agentBusy = false; agentDead = false; agentClosed = false; agentLastSend = null;
+      agentHistory = []; attachments = []; agentReplyLanguage = null; agentBusy = false; agentClosed = false; agentLastSend = null;
       if (typeof agentShared !== 'undefined') { agentShared = null; renderSharedDocument(); }
       agentInput.value = ''; agentLog.replaceChildren(); setAgentTitle(''); renderHistoryToLog([]);
       if (warning) announceAgent(tr('Normal chat has unsaved changes held in memory. Reloading will discard them.', '通常会話の未保存分はメモリに保持しています。再読み込みすると失われます。'));
     }
-    agentDegraded.classList.add('hidden'); agentDegraded.textContent = '';
-    renderAttachTray(); fitAgentInput(); setAgentControlsEnabled(!agentClosed && !agentDead); updateAgentActionButtons();
+    renderAttachTray(); fitAgentInput(); setAgentControlsEnabled(!agentClosed); updateAgentActionButtons();
   } finally { agentPrivacyState.switching = false; syncAgentPrivacyUI(); }
 }
 function syncAgentPrivacyUI() {
@@ -3928,7 +3925,7 @@ function turnHTML(item) {
 function renderHistoryToLog(history) {
   if (agentSpeechPlayer) agentSpeechPlayer.stop();
   agentClosed = false;
-  if (!agentDead) setAgentControlsEnabled(true);
+  setAgentControlsEnabled(true);
   agentLog.innerHTML = '';
   agentClarifyPlaceholder(false);
   if (typeof renderAgentReplyMode === 'function' && typeof document !== 'undefined' && typeof document.getElementById === 'function') renderAgentReplyMode();
@@ -3969,7 +3966,7 @@ function renderAgentSplash() {
   mountMagiAcronym(agentLog);
 }
 function showSplashIfEmpty() {
-  if (!agentLog.children.length && !agentDead) renderAgentSplash();
+  if (!agentLog.children.length) renderAgentSplash();
 }
 function cleanHistory(history) {
   return Array.isArray(history) ? history.filter(function (m) {
@@ -4064,12 +4061,11 @@ function resetAgent() {
   if (nativeInput) nativeInput.stopVoice();
   sharedLoading = false; agentShared = null; persistSharedDocument();
   archiveCurrentHistory();
-  agentHistory = []; agentBusy = false; agentDead = false; agentClosed = false;
+  agentHistory = []; agentBusy = false; agentClosed = false;
   safeRemove('magi_current_history');
   safeRemove('magi_current_title');
   agentLog.innerHTML = '';
   agentClarifyPlaceholder(false);
-  agentDegraded.classList.add('hidden'); agentDegraded.textContent = '';
   announceAgent('');
   setAgentControlsEnabled(true); agentInput.value = ''; fitAgentInput();
   if (nativeHistory && nativeHistory.active) attachments.forEach(function (a) { if (a.file) nativeHistory.releaseImage(a.file); });
@@ -4080,14 +4076,6 @@ function resetAgent() {
   setAgentTitle('', false);
   showSplashIfEmpty();
   updateAgentActionButtons();
-}
-function agentDegrade(msg) {
-  agentDead = true;
-  agentDegraded.textContent = msg || tr('MAGI is currently unreachable. Check your connection and try again.', 'MAGIに接続できません。接続を確認して、もう一度お試しください。');
-  agentDegraded.classList.remove('hidden');
-  announceAgent(agentDegraded.textContent);
-  setAgentControlsEnabled(false);
-  renderAgentSuggest();
 }
 function renderAgentError(env) {
   env = env || {};
@@ -4363,7 +4351,7 @@ async function addAttachments(files) {
   finally { agentPrivacyState.attachmentJobs--; syncAgentPrivacyUI(); }
 }
 async function addAgentAttachments(files) {
-  if (agentDead || agentClosed) return;
+  if (agentClosed) return;
   var generation = agentGen;
   var list = Array.prototype.slice.call(files || []);
   var stale = function () { return generation !== agentGen; };
@@ -4428,7 +4416,7 @@ function refreshAgentCameraSeen() {
 function flyToTray(frozen, from) {
   var chips = attachTray.querySelectorAll('.attach-chip'), chip = chips[chips.length - 1];
   var to = chip && chip.getBoundingClientRect();
-  if (!to || !to.width || !from.width || !frozen.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { frozen.remove(); return; }
+  if (!to || !to.width || !from.width || !frozen.animate || agentReducedMotion()) { frozen.remove(); return; }
   frozen.className = 'agent-camera-fly'; frozen.setAttribute('aria-hidden', 'true');
   frozen.style.cssText = 'left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px';
   document.body.appendChild(frozen);
@@ -4439,7 +4427,7 @@ function flyToTray(frozen, from) {
   motion.onfinish = motion.oncancel = function () { frozen.remove(); };
 }
 function showAgentCamera() {
-  if (agentTemporary() || agentDead || agentClosed || attachBtn.disabled) return;
+  if (agentTemporary() || agentClosed || attachBtn.disabled) return;
   if (agentAttachCount(attachments, 'image') >= ATTACH_MAX) { noticeAttach(tr('Up to ' + ATTACH_MAX + ' images', '画像は最大' + ATTACH_MAX + '枚までです')); return; }
   // 映像を主役にし、操作はカメラアプリと同じ形で見せる。文言はaria-labelと読み上げ用の状態に置き、画面に文を出すのはエラーのときだけ。
   var icon = function (body) { return '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>'; };
@@ -4469,7 +4457,7 @@ function showAgentCamera() {
   var originalClose = panel.onAgentClose;
   function valid() {
     return !closed && panel.isConnected && generation === agentGen && session === currentSessionId
-      && !agentTemporary() && !agentPrivacyState.switching && !agentPrivacyState.preparing && !agentDead && !agentClosed;
+      && !agentTemporary() && !agentPrivacyState.switching && !agentPrivacyState.preparing && !agentClosed;
   }
   function stop() {
     request++; clearTimeout(timer); timer = null;
@@ -5228,13 +5216,13 @@ function startAgentBranch(end, draft, overrideAnswer) {
   if (typeof nativeInput !== 'undefined' && nativeInput) nativeInput.stopVoice();
   agentBranchOrigin = currentSessionId;
   agentHistory = prefix; currentSessionId = null; agentSavedBase = null; agentLastSend = null;
-  agentDead = false; agentClosed = false; agentDegraded.classList.add('hidden');
+  agentClosed = false;
   ensureAgentConversation();
   // 1問目の編集（履歴が空）では元会話の言語を固定せず、編集後の初回発言から再判定させる。
   saveAgentLanguage(prefix.length ? language : null, true);
   setAgentTitle(Array.from(tr('Branch · ', '分岐 · ') + name).slice(0, 100).join(''), false);
   renderHistoryToLog(agentHistory);
-  if (!agentHistory.length && !agentDead && typeof renderAgentSplash === 'function') renderAgentSplash();
+  if (!agentHistory.length && typeof renderAgentSplash === 'function') renderAgentSplash();
   persistReactions(); updateAgentActionButtons();
   agentInput.value = '';
   if (draft) {
@@ -5259,10 +5247,10 @@ function agentEditPrompt(el) {
 function addQuoteButton(box, close) {
   var button = document.createElement('button');
   button.type = 'button'; button.className = 'chat-inline-action'; button.textContent = tr('Quote selection', '選択部分を引用');
-  if (agentClosed || agentDead || agentInput.disabled) button.disabled = true;
+  if (agentClosed || agentInput.disabled) button.disabled = true;
   button.addEventListener('pointerdown', function (event) { event.preventDefault(); });
   button.addEventListener('click', function () {
-    if (agentClosed || agentDead || agentInput.disabled) return;
+    if (agentClosed || agentInput.disabled) return;
     var sel = window.getSelection();
     if (!sel || !sel.rangeCount || !box.contains(sel.getRangeAt(0).commonAncestorContainer) || !sel.toString().trim()) return;
     var quote = sel.toString().trim().split('\n').map(function (s) { return '> ' + s; }).join('\n') + '\n';
@@ -5510,7 +5498,7 @@ function setupPersonaActions(turn, item) {
   function button(host, title, run) {
     var action = document.createElement('button'); action.type = 'button'; action.className = 'chat-inline-action ask-persona';
     action.textContent = title; action.addEventListener('click', function () {
-      if (agentBusy || agentClosed || agentDead || !turn.isConnected) return;
+      if (agentBusy || agentClosed || !turn.isConnected) return;
       if (agentInput.value.trim()) { agentToast(tr('Finish your draft first.', '先に入力中のメッセージを送るか、下書きを消してください。')); return; }
       agentInput.value = '';
       run();
@@ -5833,7 +5821,7 @@ function agentReplyItem(r) {
 async function agentSend(recovered, retry) {
       if (agentPrivacyState.preparing || agentPrivacyState.switching || agentTemporary() && agentPrivacyState.background) return;
       if (agentPrivacyState.attachmentJobs) return;
-      if (agentBusy || agentDead || agentClosed) return;
+      if (agentBusy || agentClosed) return;
       var requestPrivacy = null, privacyGeneration = agentGen;
       agentPrivacyState.preparing = true; syncAgentPrivacyUI();
       // 保存した会話（IndexedDB）からの復元を待ってから送る。待たずに送ると、欠けた履歴で組み立てて保存分を上書きする
@@ -5854,7 +5842,7 @@ async function agentSend(recovered, retry) {
       if (privacyGeneration !== agentGen) return;
 
   if (agentSpeechPlayer) agentSpeechPlayer.stop();
-  if (historyLoading || sharedLoading || agentBusy || agentDead || agentClosed) return;
+  if (historyLoading || sharedLoading || agentBusy || agentClosed) return;
   // 音声入力中の送信は確定だけにする。保存列の復元は新規送信と区別する。
   if (!recovered && !retry && nativeInput && nativeInput.listening()) { nativeInput.finishVoice(); return; }
   var savedUser = recovered ? agentHistory.at(-1) : null;
@@ -6102,13 +6090,12 @@ async function agentSend(recovered, retry) {
       loadUsage();
       // 短い返しで閉じる会話は、下の closeAgentConversation が閉じる。ここで開けてフォーカスすると
       // スマホでキーボードが一瞬開く
-      if (agentDead) agentSendBtn.disabled = true;
-      else if (!(closedReply && completed && !errored)) { setAgentControlsEnabled(true); if (!document.hidden) agentInput.focus({ preventScroll: true }); }
+      if (!(closedReply && completed && !errored)) { setAgentControlsEnabled(true); if (!document.hidden) agentInput.focus({ preventScroll: true }); }
     }
   }
   if (dropped()) return; // 予約したリアクションは finally で消してある
   // 考え直しは、停止時に採決や完成済みの回答を残す処理より先に扱う。受信を復元した質問も送り直せる。
-  var rethink = ctrl.rethink && !agentDead && !agentClosed ? agentRethinkMerge(text, atts, agentInput.value, attachments) : null;
+  var rethink = ctrl.rethink && !agentClosed ? agentRethinkMerge(text, atts, agentInput.value, attachments) : null;
   // 送り直しは、モードを選んだ再生成ならそのモードのまま（入力欄のモードに戻さない）
   // 受信を復元した送信には retry が無いので、保存した送信時のモード（reply_mode・magi_panel から決めたもの）を引き継ぐ
   var sentMode = retry && retry.mode || (recovered ? (fastReply ? 'fast' : requestMagiPanel ? 'vote' : 'debate') : undefined);
@@ -6493,7 +6480,6 @@ function bindAgentPage(panel, opener) {
 function bindDrawerSwipe(panel, sheet) {
   if (!panel || !sheet) return;
   var drag = null, suppressClick = false, closing = false;
-  var reduced = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
   function clearStyles() {
     sheet.style.transition = ''; sheet.style.transform = '';
     panel.style.transition = ''; panel.style.backgroundColor = '';
@@ -6501,7 +6487,7 @@ function bindDrawerSwipe(panel, sheet) {
   function closeAnimated() {
     if (closing || !panel.isConnected) return;
     closing = true;
-    if (reduced()) { removeAgentPanel(panel); return; }
+    if (agentReducedMotion()) { removeAgentPanel(panel); return; }
     panel.style.pointerEvents = 'none';
     sheet.style.animation = 'none';
     sheet.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
@@ -6548,7 +6534,7 @@ function bindDrawerSwipe(panel, sheet) {
       closeAnimated();
       return;
     }
-    if (reduced()) { clearStyles(); return; }
+    if (agentReducedMotion()) { clearStyles(); return; }
     sheet.style.transition = 'transform 200ms var(--ease-spring)';
     sheet.style.transform = 'translateX(0)';
     panel.style.transition = 'background-color 200ms ease';
@@ -6565,7 +6551,6 @@ function bindDrawerSwipe(panel, sheet) {
 function bindSheetSwipe(panel, body, scrollEl, headerOnly) {
   if (!panel || !body) return;
   var drag = null, suppressClick = false, closing = false;
-  var reduced = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
   function clearStyles() {
     body.style.transition = ''; body.style.transform = '';
     panel.style.transition = ''; panel.style.backgroundColor = '';
@@ -6573,7 +6558,7 @@ function bindSheetSwipe(panel, body, scrollEl, headerOnly) {
   function closeAnimated() {
     if (closing || !panel.isConnected) return;
     closing = true;
-    if (reduced()) { removeAgentPanel(panel); return; }
+    if (agentReducedMotion()) { removeAgentPanel(panel); return; }
     panel.style.pointerEvents = 'none';
     body.style.animation = 'none';
     body.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
@@ -6622,7 +6607,7 @@ function bindSheetSwipe(panel, body, scrollEl, headerOnly) {
     if (!cancelled && (state.dy > Math.min(80, state.h * 0.25) || (recent && state.vy > 0.35 && state.dy > 24))) {
       closeAnimated(); return;
     }
-    if (reduced()) { clearStyles(); return; }
+    if (agentReducedMotion()) { clearStyles(); return; }
     body.style.transition = 'transform 200ms var(--ease-spring)';
     body.style.transform = 'translateY(0)';
     panel.style.transition = 'background-color 200ms ease';
@@ -6794,7 +6779,6 @@ function loadSavedSession(id) {
   safeStore('magi_current_history', agentHistory);
   setAgentTitle(session.title || '', session.custom_title === true);
   saveAgentLanguage(session.reply_language, true); // 開いただけでは保存し直さない（更新時刻と一覧の並びを変えない）
-  agentDead = false; agentDegraded.classList.add('hidden'); agentDegraded.textContent = '';
   setAgentSuggestion('');
   // 入力中の文と添付は、離れた会話へ向けたもの。開いた会話の次の質問に付けない（新しい会話と同じく空にする）
   agentInput.value = ''; fitAgentInput();
@@ -7749,7 +7733,7 @@ async function initNativeInputs() {
     cancel.addEventListener('click', function () { nativeInput.stopVoice(); });
     stop.addEventListener('click', function () { nativeInput.finishVoice(); });
     voice.addEventListener('click', function () {
-      if (!agentTemporary() && !agentBusy && !agentDead && !agentClosed && !sharedLoading) nativeInput.startVoice();
+      if (!agentTemporary() && !agentBusy && !agentClosed && !sharedLoading) nativeInput.startVoice();
     });
   }
 }
