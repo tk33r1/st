@@ -5064,6 +5064,9 @@ function agentChatRowFor(list, id) {
 // 名前の変更は行の下に入力欄を開く。Enter・保存で確定、Esc・キャンセルで閉じる
 function agentChatRename(list, row, session) {
   list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
+  // メニューを開いた後で一覧が描き直されていれば、いまの行に開く（古い行は画面から外れている）
+  row = agentChatRowFor(list, session.id) || row;
+  if (!row.isConnected) return;
   var editor = document.createElement('div'); editor.className = 'chat-editor';
   var name = document.createElement('input'); name.value = session.title; name.maxLength = 100;
   name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
@@ -5074,7 +5077,10 @@ function agentChatRename(list, row, session) {
   }
   function save() {
     if (!name.value.trim()) { name.focus(); return; }
-    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) back();
+    // 保存中の描き直しでは入力欄を残さない（一覧は描き直しても開いている入力欄を残す）
+    editor.setAttribute('data-saving', '');
+    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) { editor.remove(); back(); }
+    else editor.removeAttribute('data-saving');
   }
   function button(label, click) {
     var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = label;

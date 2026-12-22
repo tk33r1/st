@@ -316,6 +316,10 @@
         if (copies.length) conflict({ type: 'copied', ids: copies.map(function (c) { return c.id; }) });
         if (kept.length) conflict({ type: 'kept', ids: kept.map(function (r) { return r.id; }) });
         settle();
+      }).catch(function (e) {
+        // 書いた後の片付け（一覧・知らせ）で例外が出ても、待ち行列を止めない。止まると以後の保存がすべて黙って捨てられる
+        try { settle(); } catch (_) {}
+        try { fail(e); } catch (_) {}
       });
     }
     // 切り替え済みの端末は、作った時点から窓口を使う（画面は init の完了を待たずに一覧を読み書きする）。
