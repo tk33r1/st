@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.7.4",
+      "date": "2026-12-23",
+      "changes": {
+        "ja": [
+          "MAGIのヘッダーを低くし、設定などの画面の見出しも同じ高さにそろえました。",
+          "チャット名を変更するときに一覧が更新されても、入力欄が開くようにしました。",
+          "Web版で、保存の途中でエラーが起きた後に、以後の会話が保存されなくなることがある不具合を直しました。"
+        ],
+        "en": [
+          "The MAGI header is shorter, and the headings of Settings and similar screens match its height.",
+          "Renaming a chat now opens the name field even if the chat list was refreshed in the meantime.",
+          "Fixed an issue on the web where an error while saving could stop later chats from being saved."
+        ]
+      }
+    },
+    {
       "version": "7.7.3",
       "date": "2026-12-21",
       "changes": {
