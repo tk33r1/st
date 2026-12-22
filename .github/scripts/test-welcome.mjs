@@ -179,6 +179,21 @@ test('タイトルバーの部品はどの幅でも重ならず、はみ出さ�
   }
 });
 
+test('MAGI のヘッダーの下端は隣のパンくずの中央にそろい、設定などの画面の見出しも同じ高さになる', async t => {
+  const page = await start(t, 1440, 900);
+  const box = selector => page.locator(selector).boundingBox();
+  const header = await box('#agentdock-header'), crumb = await box('#breadcrumb');
+  assert.ok(Math.abs(header.y + header.height - (crumb.y + crumb.height / 2)) <= 1, JSON.stringify({ header, crumb }));
+  for (const id of ['settings', 'about']) {
+    await page.click('#btn-more-agent');
+    await page.click('#btn-' + id + '-agent');
+    await page.locator('.agent-info-page:visible').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
+    const head = await box('.agent-page-head:visible');
+    assert.deepEqual([head.y, head.height], [header.y, header.height], id);
+    await page.click('.agent-page-back:visible');
+  }
+});
+
 test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近くでも指定した位置で止まる', async t => {
   const page = await start(t, 1440, 900);
   const grid = page.locator('#phi-grid');

@@ -165,7 +165,7 @@ try {
       assert.equal(await page.locator('#agent-settings-panel h2').textContent(), 'Settings');
       assert.equal(await page.locator('#agent-settings-panel h2').evaluate(el => getComputedStyle(el).fontSize), '16px');
       await page.locator('.agent-info-page:visible').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
-      assert.equal((await page.locator('.agent-page-head:visible').boundingBox()).y + 54, (await page.locator('#bar').boundingBox()).height);
+      assert.equal((await page.locator('.agent-page-head:visible').boundingBox()).y + 48, (await page.locator('#bar').boundingBox()).height);
       await page.screenshot({ path: resolve(out, 'android-management-header.png'), animations: 'disabled' });
       await page.locator('.agent-page-back:visible').click();
       assert.equal(await page.locator('.agent-info-page').count(), 0);

@@ -741,7 +741,7 @@ try {
     await page.locator('#btn-history-agent').click(); await page.locator('#btn-reset').click();
     if (name === 'app-320') await page.setViewportSize({ width, height: 565 });
     const header = await page.locator('#agentdock-header, #bar').boundingBox();
-    assert.equal(header.height, 54);
+    assert.equal(header.height, 48);
     for (const id of ['settings', 'about']) {
       await page.locator('#btn-more-agent').click();
       await page.locator('#btn-' + id + '-agent').click();
