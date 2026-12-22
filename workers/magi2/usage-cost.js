@@ -1,6 +1,6 @@
 import bundledUsagePricing from '../../data/magi-usage-pricing.json';
 import aiModels from '../../config/ai-models.json';
-import { keepShared, readLimited } from './site-search.js';
+import { keepShared, readLimited, searchDeadline } from './site-search.js';
 
 const MICRO_YEN = 1000000;
 export const MAGI_COST_UNIT = MICRO_YEN / 10;
@@ -102,10 +102,11 @@ export async function usagePricing(db, log, ctx) {
     }
     return pricing;
   })());
-  return pending;
+  // 取得が決着しなくても会話を止めず、手元の価格表で進める
+  return searchDeadline(2500, () => pending).catch(() => pricing);
 }
 
-// input は長文料金の判定に使うトークン数（予約では現実に近い見積もり、精算では実際の使用量）。
+// input は長文料金の判定に使うトークン数。
 function ratesFor(snapshot, provider, body, at, input) {
   const model = snapshot.models[provider];
   if (model.id !== body.model) throw new Error('usage_model_unpriced');
@@ -119,21 +120,14 @@ function ratesFor(snapshot, provider, body, at, input) {
   return model.standard;
 }
 
-function webToolBudget(body) {
-  let searches = 0, fetchedInput = 0;
-  for (const tool of body.tools ?? []) {
-    if (/^web_search(?:_|$)/.test(tool.type)) searches += tool.max_uses ?? body.max_tool_calls ?? 1;
-    if (/^web_fetch(?:_|$)/.test(tool.type)) fetchedInput += (tool.max_uses ?? 1) * (tool.max_content_tokens ?? 16384);
-  }
-  return { searches, input: searches * 8192 + fetchedInput };
+// 実績（usage）が届かなかった呼び出しの概算。日本語などは1文字、英数字は4文字を1トークンとみなし、
+// 送った本文・届いた回答・始まった検索だけを数える（届いていない分は足さない）。
+const ROUGH_IMAGE_TOKENS = 1500;
+function roughTokens(text) {
+  const wide = (text.match(/\P{ASCII}/gu) || []).length;
+  return Math.ceil(wide + (text.length - wide) / 4);
 }
-
-// 入力は UTF-8 の長さ・画像上限・検索結果の余裕から予約し、観測できた使用量へ合わせる。
-// 各社のトークンは1バイト以上を表すので、UTF-8 のバイト数がテキストの上限になる（日本語は1文字3バイトで、実際は約1トークン）。
-// 予約額はこの上限で計算するが、長文料金かどうかはバイト数で判定しない。日本語では実際の3倍の量と見なし、
-// 境界のずっと手前で5倍の単価を当てて、当日未使用でも1回の上限を超えてしまう。判定は文字数（UTF-16 の長さ）で行い、
-// 外れても精算で実際の使用量に合わせる。
-export function reserveUsageCost(snapshot, provider, body, at) {
+export function roughUsageCost(snapshot, provider, body, at, { output = 0, searches = 0 } = {}) {
   let images = 0;
   const payload = JSON.stringify(body, (_name, value) => {
     if (value?.type === 'image_url' || value?.type === 'input_image' || value?.type === 'image') {
@@ -142,13 +136,9 @@ export function reserveUsageCost(snapshot, provider, body, at) {
     }
     return value;
   });
-  const web = webToolBudget(body);
-  const fixed = 2048 + images * 8192 + web.input;
-  const input = enc.encode(payload).length + fixed;
-  const output = body.max_tokens ?? body.max_completion_tokens ?? body.max_output_tokens ?? 0;
-  const rates = ratesFor(snapshot, provider, body, at, payload.length + fixed);
-  const perMillion = input * Math.max(rates.input, rates.write) + output * rates.output;
-  return Math.max(1, Math.ceil(snapshot.jpyPerUsd * (perMillion + web.searches * rates.search * MICRO_YEN)));
+  const input = roughTokens(payload) + images * ROUGH_IMAGE_TOKENS;
+  const rates = ratesFor(snapshot, provider, body, at, input);
+  return Math.ceil(snapshot.jpyPerUsd * (input * rates.input + output * rates.output + searches * rates.search * MICRO_YEN));
 }
 
 export function measuredUsageCost(snapshot, provider, body, at, usage, webSearchCalls) {
@@ -184,15 +174,17 @@ export function measuredUsageCost(snapshot, provider, body, at, usage, webSearch
     + written * rates.write + hour * rates.writeHour + searches * rates.search * MICRO_YEN));
 }
 
+// 応答の複製から使用量を読む。最後まで届かなければ usage は null で、届いた回答の量（output）と検索の数だけを返す。
 export async function readCostUsage(response, stream) {
   const bytes = 2 * 1024 * 1024, timeout = 300000;
   if (!stream) {
     const data = JSON.parse(await readLimited(response, bytes, null, timeout));
     return { usage: data.usage, searches: searchCalls(data.output) };
   }
-  let usage = null, searches = null;
+  let usage = null, searches = null, output = 0, started = 0;
+  const partial = () => ({ usage: null, searches: started, output });
   const reader = response.body?.getReader();
-  if (!reader) return { usage, searches };
+  if (!reader) return partial();
   const decoder = new TextDecoder();
   let stop, buffer = '', size = 0;
   const stopped = new Promise(resolve => { stop = resolve; });
@@ -203,22 +195,27 @@ export async function readCostUsage(response, stream) {
     if (text === '[DONE]') return true;
     if (!text) return false;
     const event = JSON.parse(text);
-    // ストリームの途中のエラー（Anthropic の error・Responses API の error）は終端。使用量は確定しないので予約を残す
+    // ストリームの途中のエラー（Anthropic の error・Responses API の error）は終端。使用量は確定しないので、届いた分から概算する
     if (event.type === 'error') { usage = null; return true; }
     const next = event.message?.usage ?? event.response?.usage ?? event.usage;
     if (next) usage = { ...usage, ...next };
+    const delta = event.choices?.[0]?.delta?.content ?? event.delta?.text ?? event.delta;
+    if (typeof delta === 'string') output += roughTokens(delta);
+    if (event.type === 'response.output_item.done' && event.item) started += searchCalls([event.item]);
+    if (event.content_block?.type === 'server_tool_use' && event.content_block.name === 'web_search') started++;
     if (event.type === 'message_stop' || event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') {
       searches = searchCalls(event.response?.output);
       return true;
     }
     return false;
   };
+  const done = () => usage ? { usage, searches, output } : partial();
   try {
     while (size < bytes) {
       const chunk = await Promise.race([reader.read(), stopped]);
       if (!chunk) break;
       if (chunk.done) {
-        if (frame(buffer + decoder.decode())) return { usage, searches };
+        if (frame(buffer + decoder.decode())) return done();
         break;
       }
       size += chunk.value.byteLength;
@@ -226,11 +223,13 @@ export async function readCostUsage(response, stream) {
       buffer += decoder.decode(chunk.value, { stream: true });
       let end;
       while ((end = buffer.indexOf('\n')) !== -1) {
-        if (frame(buffer.slice(0, end))) return { usage, searches };
+        if (frame(buffer.slice(0, end))) return done();
         buffer = buffer.slice(end + 1);
       }
     }
-    return { usage: null, searches: null };
+    return partial();
+  } catch (_) {
+    return partial(); // 利用者が止めた・通信が切れた・形が崩れた
   } finally {
     clearTimeout(timer);
     void reader.cancel().catch(() => {});
@@ -243,53 +242,38 @@ function searchCalls(output) {
   return output.filter(item => item.type === 'web_search_call' && (!item.action?.type || item.action.type === 'search')).length;
 }
 
-// 予約の拒否は例外に印（costLimited: 'ip' | 'global'）を付けて投げる。会話のエラーは最後に届いた例外で決め、
-// 別の会社へ切り替えた後の障害（503 など）を上限の超過として返さない。
-export function costLimitOf(error) {
-  return error?.costLimited ?? null;
-}
-
-export function createUsageMeter({ snapshot, reserve, settle, log }) {
+// 実際に使った分だけを add で足す。上限は会話の初めに確かめ、始めた会話は最後まで答える。
+export function createUsageMeter({ snapshot, add, log, ctx }) {
   const pending = [];
+  const record = async (copy, { provider, body, stream, signal, at }) => {
+    let received = false, seen = {};
+    try {
+      const response = await copy;
+      if (!response) return; // HTTP エラーは課金されない
+      received = true;
+      seen = await readCostUsage(response, stream);
+    } catch (_) {
+      // 応答の前に利用者が止めた分は上流が受け取っているので入力だけを数える。送れなかった通信の失敗は数えない
+      if (!received && !signal?.aborted) return;
+    }
+    try {
+      const measured = measuredUsageCost(snapshot, provider, body, at, seen.usage, seen.searches);
+      if (measured === null) log('usage_cost', provider, 'estimate');
+      const cost = measured ?? roughUsageCost(snapshot, provider, body, at, { output: seen.output, searches: seen.searches ?? 0 });
+      if (cost > 0) await add(cost);
+    } catch (error) {
+      log('usage_cost', provider, error.name, 'failed');
+    }
+  };
   return {
     finish() { return Promise.allSettled(pending); },
-    async fetch(provider, body, stream, send, signal, smallerBody) {
-      const at = Date.now();
-      let estimate = reserveUsageCost(snapshot, provider, body, at);
-      let result = await reserve(estimate);
-      if (result.limited && smallerBody && !signal?.aborted) {
-        // まだ各社に送っていないので、残額に収まる小さい構成を一度だけ試せる。
-        body = smallerBody;
-        estimate = reserveUsageCost(snapshot, provider, body, at);
-        result = await reserve(estimate);
-      }
-      if (result.limited) {
-        const error = new Error('magi_cost_limit');
-        error.costLimited = result.limited;
-        throw error;
-      }
-      if (signal?.aborted) {
-        await settle(-estimate);
-        throw signal.reason;
-      }
-      const response = await send(body);
-      if (!response.ok) {
-        // 各社は HTTP のエラー（4xx・5xx・429）で返した呼び出しに課金しない。予約を戻し、再試行や他社への切り替えで積み増さない。
-        // 送信の例外や途中の中断は、上流が受け取って課金した可能性があるので予約を残す。
-        try { await settle(-estimate); } catch (error) { log('usage_cost', provider, error.name, 'refund'); }
-        return response;
-      }
-      pending.push((async () => {
-        try {
-          const { usage, searches } = await readCostUsage(response.clone(), stream);
-          const measured = measuredUsageCost(snapshot, provider, body, at, usage, searches);
-          if (measured !== null && measured !== estimate) await settle(measured - estimate);
-          if (measured === null) log('usage_cost', provider, 'estimate');
-        } catch (error) {
-          log('usage_cost', provider, error.name, 'estimate');
-        }
-      })());
-      return response;
+    async fetch(provider, body, stream, send, signal) {
+      const at = Date.now(), sent = send();
+      // 呼び出し側が本文を読み始める前に複製する（sent への登録はこちらが先）。切断されても書き終えるよう waitUntil に載せる
+      const task = record(sent.then(response => response.ok ? response.clone() : null), { provider, body, stream, signal, at });
+      pending.push(task);
+      ctx?.waitUntil?.(task);
+      return sent;
     },
   };
 }

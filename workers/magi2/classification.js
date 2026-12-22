@@ -234,7 +234,7 @@ export async function classifyQuery(env, input, signal, log) {
       return { ok: true, noFallback: false };
     } catch (err) {
       log('classify', profile, 'failed', err.name);
-      return { ok: false, noFallback: /^(qa_budget_|magi_cost_limit)/.test(err?.message || '') };
+      return { ok: false, noFallback: /^qa_budget_/.test(err?.message || '') };
     } finally {
       if (timer !== null) clearTimeout(timer);
       if (ac) signal.removeEventListener('abort', onAbort);

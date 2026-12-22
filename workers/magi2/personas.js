@@ -186,8 +186,8 @@ export const DEFAULTS = {
     max_request_bytes: 12 * 1024 * 1024,
   },
   // retention_days: リアクション（評価）の行の保存期限。会話の保存（CONVERSATION_STORE）と同じ最長1年。毎日の cron で消す
-  // global_daily_limit はサイト全体の1日の登録・取り消しの合計。1回で D1 に3〜4行書くので、無料枠（10万行/日）を使い切らない値にする
-  reactions: { minute_limit: 30, daily_limit: 480, global_daily_limit: 10000, max_request_bytes: 128 * 1024, retention_days: 365 },
+  // global_daily_limit はサイト全体の1日の登録・取り消しの合計。1回で D1 に3行ほど書くので、無料枠（10万行/日）を使い切らない値にする
+  reactions: { daily_limit: 480, global_daily_limit: 10000, max_request_bytes: 128 * 1024, retention_days: 365 },
   // 画像付きは前処理（デコード・タイル化）のぶん遅くなるので人格側の猶予を広げる
   // suggest_ms は次の質問の予測の上限。統合の答えが出た後に待つぶん入力欄の再開が遅れるので短く切る
   // 最長の目安は約250秒：討議予算90秒＋開始済みの判定20秒・画像人格45秒、
