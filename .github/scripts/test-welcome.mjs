@@ -125,13 +125,11 @@ test('MAGI を開き直した後は幅をまたいでも入力を続けられ、
   }
 });
 
-test('phi とドラッグのガイドは独立して開閉し、ガイドの近くでも指定した位置で止まる', async t => {
+test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近くでも指定した位置で止まる', async t => {
   const page = await start(t, 1440, 900);
-  await page.fill('#cmd-input', 'phi');
-  await page.keyboard.press('Enter');
-  await page.waitForSelector('#phi-grid.show span');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#phi-grid span', { state: 'hidden' });
+  const grid = page.locator('#phi-grid');
+  const lines = () => grid.evaluate(el => ['::before', '::after'].map(part => getComputedStyle(el, part).content));
+  assert.deepEqual(await lines(), ['none', 'none']);
   const ide = await page.locator('#ide').boundingBox();
   for (const [id, axis, ratio] of [['sidebar', 'x', .382], ['agentdock', 'x', .618], ['panel', 'y', .618]]) {
     const handle = page.locator('#' + id + '-resizer');
@@ -143,8 +141,10 @@ test('phi とドラッグのガイドは独立して開閉し、ガイドの近�
     await page.mouse.move(x, y);
     const guide = '#phi-grid.near-' + axis;
     await page.waitForSelector(guide);
+    assert.deepEqual((await lines()).map(v => v !== 'none'), [axis === 'x', axis === 'y']);
     await page.mouse.up();
     await page.waitForSelector(guide, { state: 'detached' });
+    assert.deepEqual(await lines(), ['none', 'none']);
     await afterLayout(page);
     const moved = await handle.boundingBox();
     assert.ok(Math.abs(moved[axis] + 2.5 - (axis === 'x' ? x : y)) < 2);

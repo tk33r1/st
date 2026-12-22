@@ -1123,14 +1123,13 @@
     }
 
     #ide { position: relative; min-height: 0 }
-    /* phi は作業領域の黄金分割を表示。ドラッグ中は近づいた軸だけを示し、位置は吸着させない。 */
+    /* ドラッグ中、黄金分割に近づいた軸だけにガイドを出す。位置は吸着させない。 */
     #phi-grid {
       position: absolute;
       inset: 0;
       pointer-events: none;
       z-index: 20;
       color: var(--primary-color);
-      font: 11px/1.6 var(--font-mono);
     }
     #phi-grid::before, #phi-grid::after {
       position: absolute;
@@ -1138,38 +1137,15 @@
       border: dashed currentColor;
       border-width: 0;
     }
-    #phi-grid:is(.show, .near-x)::before {
+    #phi-grid.near-x::before {
       content: '';
       inset: 0 var(--phi-minor);
       border-inline-width: 1px;
     }
-    #phi-grid:is(.show, .near-y)::after {
+    #phi-grid.near-y::after {
       content: '';
       inset: var(--phi-minor) 0;
       border-block-width: 1px;
-    }
-    #phi-grid span {
-      display: none;
-      position: absolute;
-      top: 5px;
-      transform: translateX(-50%);
-      padding: 1px 5px;
-      background: var(--bg-color);
-      border: 1px solid currentColor;
-      border-radius: 4px;
-    }
-    #phi-grid.show span { display: block }
-    #phi-grid span:first-child { left: var(--phi-minor) }
-    #phi-grid span:last-child { left: calc(100% - var(--phi-minor)) }
-    @container (min-width: 421px) {
-      #ide:has(#phi-grid.show) .gs-files { position: relative }
-      #ide:has(#phi-grid.show) .gs-files::after {
-        content: '';
-        position: absolute;
-        inset: 0 auto 0 var(--phi-minor);
-        border-left: 1px dashed var(--primary-color);
-        pointer-events: none;
-      }
     }
     #titlebar { position: relative; min-height: 42px }
     .palette-launch {
@@ -4551,7 +4527,7 @@
     </header>
 
     <div id="ide" class="flex flex-1">
-      <div id="phi-grid" aria-hidden="true"><span>38.2%</span><span>61.8%</span></div>
+      <div id="phi-grid" aria-hidden="true"></div>
       <nav id="activitybar" class="flex flex-col items-center bg-surface border-r border-color"
         aria-label="Activity Bar">
         <button class="act-btn active" data-act="explorer" title="Explorer" data-ja-title="エクスプローラー"
@@ -5923,7 +5899,7 @@ function cleanAgentAlternativesItem(item) {
     // Commands that stay runnable but are never advertised (Tab completion, IntelliSense,
     // Command Palette, side-bar search). 'sudo' is a hidden mechanic — listing it would
     // give away the akutagawa easter egg before the letter hints at it.
-    const UNLISTED_CMDS = new Set(['sudo', 'phi']);
+    const UNLISTED_CMDS = new Set(['sudo']);
     // The extension a hidden command is delivered by. Almost always itself, but `rebuild`
     // rides on `meltdown` and has no marketplace entry of its own — which is why installing
     // `rebuild` directly (e.g. from `?cmd=rebuild`) put an extension in the set that nothing
@@ -6992,15 +6968,8 @@ function cleanAgentAlternativesItem(item) {
       if (pausedAt === null) tick();
     }
 
-    const phiGrid = document.getElementById('phi-grid');
     const commands = {
       help: renderFAQ,
-      phi() {
-        const on = phiGrid.classList.toggle('show');
-        return msgHTML('text-xs my-1 text-primary',
-          on ? 'φ ≈ 1.618 · 38.2% / 61.8% · Esc to hide guides' : 'Golden ratio guides off',
-          on ? 'φ ≈ 1.618 · 38.2% / 61.8% · Esc でガイドを閉じる' : '黄金分割ガイドを閉じました');
-      },
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
       sudo(args) {
         if (!args || args.length === 0) return `<div class="text-xs my-1 text-red-500">usage: sudo &lt;command&gt;</div>`;
@@ -9140,7 +9109,6 @@ function cleanAgentAlternativesItem(item) {
     async function softReload() {
       if (reloading || !booted) return;
       reloading = true;
-      phiGrid.classList.remove('show');
       sessionGen++;
       const overlay = document.getElementById('close-overlay');
       if (overlay) overlay.remove();
@@ -9575,6 +9543,7 @@ function cleanAgentAlternativesItem(item) {
 
     // --- Drag-to-resize: sidebar width (X) & bottom panel height (Y) ---
     (function setupResizers() {
+      const phiGrid = document.getElementById('phi-grid');
       const editorGroup = document.getElementById('editor-group');
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
       // Generic drag: `start()` measures once at pointerdown and returns the onMove(ev) that
@@ -17069,10 +17038,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       // Esc that cancels a conversion would otherwise still close the palette from here.
       if (isImeKey(e)) return;
       const dlg = openDialog();
-      if (!dlg) {
-        if (e.key === 'Escape' && !e.defaultPrevented && !overlayActive() && !e.target.closest('#agentdock, dialog')) phiGrid.classList.remove('show');
-        return;
-      }
+      if (!dlg) return;
       if (e.key === 'Escape') {
         if (dlg === apkModal) closeApkDownloadModal();
         else closePalette(true);
