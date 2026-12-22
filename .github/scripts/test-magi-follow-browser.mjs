@@ -44,7 +44,12 @@ try {
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('https://tk.st/' + (surface === 'pwa' ? 'magi-app/www/' : ''), { waitUntil: 'domcontentloaded' });
-    if (surface === 'web' && !await page.locator('#agent-input').isVisible()) await page.locator('#activitybar [data-act="agent"]').click();
+    if (surface === 'web') {
+      // 画面外にスライドした入力欄も寸法はあるので、開閉ボタンの状態で判断する。
+      const toggle = page.locator('#activitybar [data-act="agent"]');
+      if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    }
     await page.locator('#agent-input').fill('改修の提案を検討しています。'); await page.locator('#agent-send').click();
     await page.waitForFunction(() => typeof followPush === 'function');
     await page.evaluate(() => {
