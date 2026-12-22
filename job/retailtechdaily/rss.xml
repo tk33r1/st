@@ -5,12 +5,26 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 21 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 21 Dec 2026 05:24:45 +0900</lastBuildDate>
+    <pubDate>Wed, 23 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 23 Dec 2026 06:48:55 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月23日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261223/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261223/</guid>
+      <pubDate>Wed, 23 Dec 2026 08:00:00 +0900</pubDate>
+      <description>国内では、需要予測や物流など業務単位で導入できるシステムの提供が広がり、中堅企業にもDXの選択肢が見えてきた。 海外では、AIショッピングボットとEC大手の関係が、小売の販売チャネルと顧客接点の主導権を左右する論点になりつつある。</description>
+    </item>
+    <item>
+      <title>2026年12月22日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261222/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261222/</guid>
+      <pubDate>Tue, 22 Dec 2026 08:00:00 +0900</pubDate>
+      <description>オークワがシノプスのAI需要予測を使った自動納品の実証実験を始め、発注業務の自動化が店舗現場で検証される段階に入った。 セルフレジは拡大一辺倒から見直しの局面へ。米国では撤去の動きが出ており、国内でも不正防止や利用マナーが課題として浮上している。</description>
+    </item>
     <item>
       <title>2026年12月21日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261221/</link>
@@ -101,20 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261209/</guid>
       <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
       <description>リテールメディアでは、購買データと広告IDを業態横断で結ぶ動きが広がっており、データ連携の範囲が競争力を左右し始めている。 店舗DXは省人化と業務効率化に軸足が移っており、AI人員計画やAI接客、モバイルオーダーなど現場の負荷軽減を狙った取り組みが相次いでいる。</description>
-    </item>
-    <item>
-      <title>2026年12月8日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261208/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261208/</guid>
-      <pubDate>Tue, 08 Dec 2026 08:00:00 +0900</pubDate>
-      <description>在庫管理や物流の領域でAIエージェントや自動化設備の導入が進み、業務の会話型操作や倉庫の省人化が現実の選択肢になってきた 大手小売グループは物流網の再設計や拠点の見直しに踏み込み、固定費削減と配送体制の最適化を両立させる段階に入っている</description>
-    </item>
-    <item>
-      <title>2026年12月7日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261207/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261207/</guid>
-      <pubDate>Mon, 07 Dec 2026 08:00:00 +0900</pubDate>
-      <description>電子棚札（電子値札）が決済サービスと結びつき始めた。ペイディは商品価格を月割りの支払額で示し、実店舗での『ご褒美消費』を促す狙いを報じられている。棚札が購買心理に働きかける新たな接点になりつつある。 セルフレジをめぐる生活者の反応が、SNSで共感と摩擦の両面から広がっている。外国人旅行客の操作支援の場面や、100円ショップでの『おもてなし』の体験が注目を集めた。非対面化の進展に伴い、言語や表示設計の重要性が一層高まっている。</description>
     </item>
   </channel>
 </rss>

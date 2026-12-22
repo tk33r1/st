@@ -37,7 +37,8 @@ try {
     await page.waitForFunction(() => typeof personaCardsHTML === 'function');
     if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#activitybar [data-act="agent"]').click();
     await page.evaluate(theme => {
-      document.documentElement.setAttribute('data-theme', theme); resetAgent(); ensureAgentConversation();
+      // 会話の初期化で直前に開いたスマホのドックを閉じない。
+      document.documentElement.setAttribute('data-theme', theme); resetAgent(true); ensureAgentConversation();
       const debate = Object.fromEntries(['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'].map(k => [k, { round1: '週末は、気になる街を歩いてみよう。予定を詰めすぎず、寄り道を楽しんでもいい。', round2: '…' }]));
       const item = { role: 'assistant', mid: 'm_hover_fixture', content: '土曜の午後、気になっていた街を歩いてみよう。', debate };
       agentHistory.push({ role: 'user', content: '週末、少し気分を変えたい。' }, item);
@@ -222,7 +223,10 @@ try {
         underline: getComputedStyle(el, '::after').height, background: getComputedStyle(el, '::after').backgroundColor,
       }));
       assert.equal(selected.transform, 'none'); assert.equal(selected.shadow, 'none'); assert.equal(selected.underline, '3px');
-      assert.equal(selected.background, theme === 'dark' ? 'rgb(74, 222, 128)' : 'rgb(21, 128, 61)');
+      const primary = surface === 'web'
+        ? { dark: 'rgb(99, 230, 174)', light: 'rgb(8, 115, 79)' }
+        : { dark: 'rgb(74, 222, 128)', light: 'rgb(21, 128, 61)' };
+      assert.equal(selected.background, primary[theme], key + ': selected reaction uses the theme accent');
       for (const host of [user, reply, cards.first()]) {
         await host.scrollIntoViewIfNeeded(); await host.hover();
         const more = palette.locator('[data-actions]'); await more.hover();

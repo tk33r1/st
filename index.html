@@ -17,7 +17,7 @@
     })(window, document, 'script', 'dataLayer', 'GTM-59NWV9XK');</script>
   <!-- End Google Tag Manager -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f3f4f6">
+  <meta name="theme-color" content="#f5f7f8">
   <meta name="description"
     content="Portfolio of Shinya Takeda (武田 伸也). Technical Marketing Lead, UI Designer, Data Analyst, AI Agent Architect, Web3 Explorer, and DJ Human Choreomania Project (人類踊狂計画). Explore my projects and philosophy through this interactive terminal.">
   <meta name="robots" content="max-image-preview:large">
@@ -49,24 +49,20 @@
     :root {
       color-scheme: light; /* スクロールバー・入力欄などブラウザが描く部品もテーマに合わせる */
       --phi: 1.618;
-      --bg-color: #f3f4f6;
-      --surface-color: #ffffff;
+      --phi-minor: calc(100% / var(--phi) / var(--phi));
+      --explorer-width: 14rem;
+      --bg-color: #ffffff;
+      --surface-color: #f5f7f8;
       --surface-alt: #f9fafb;
       --surface-hover: #e5e7eb;
-      --text-color: #1f2937;
-      --primary-color: #15803d;
-      --primary-bg: #dcfce7;
-      --primary-bg-hover: #bbf7d0;
-      --secondary-color: #4b5563;
-      /* One step fainter than --secondary-color, for section labels and captions.
-         A *colour*, never `opacity`, because opacity composites toward the
-         background and drops those (mostly 10px) strings under the 4.5:1 floor —
-         --secondary-color at 70% measures 3.58 here and 3.08 in dark. Dark has no
-         headroom to go fainter than --secondary-color and still clear 4.5, so
-         there the two tones nearly meet; the hierarchy is carried by the size and
-         letter-spacing those labels already have. */
-      --dim-color: #616a75;
-      --border-color: #d1d5db;
+      --text-color: #172331;
+      --primary-color: #08734f;
+      --primary-bg: #dcf4e8;
+      --primary-bg-hover: #c2ecda;
+      --secondary-color: #505f70;
+      /* 小さいラベルは不透明色で背景とのコントラストを保つ。 */
+      --dim-color: #5f6c7b;
+      --border-color: #dfe4e8;
       --bpm: 60;
       --duration-fast: calc(0.1s * var(--phi));
       --duration-normal: calc(0.162s * var(--phi));
@@ -79,14 +75,14 @@
       --radius-pill: 999px;
       --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
       --border-subtle: rgba(0, 0, 0, 0.06);
-      --glass-bg: rgba(243, 244, 246, 0.8);
+      --glass-bg: rgba(245, 247, 248, 0.8);
       --glass-surface: rgba(255, 255, 255, 0.86);
       --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
       --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
       --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
       --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06);
       --music-color: #8b5cf6;
-      /* 文字・アイコンに使う色は、明るい背景（#f3f4f6〜#ffffff）で 4.5:1 以上にする。ダークは下で明るい色に替える */
+      /* 文字・アイコンに使う色は、明るい背景（#f5f7f8〜#ffffff）で 4.5:1 以上にする。ダークは下で明るい色に替える */
       --bike-color: #c2410c;
       --error-color: #b91c1c;
       --warn-color: #b45309;
@@ -94,20 +90,20 @@
 
     [data-theme="dark"] {
       color-scheme: dark;
-      --bg-color: #0c0c0c;
-      --surface-color: #1a1a1a;
-      --surface-alt: #111111;
-      --surface-hover: #222222;
-      --text-color: #d4d4d4;
-      --primary-color: #4ade80;
-      --primary-bg: #4ade8026;
-      --primary-bg-hover: #4ade8040;
-      --secondary-color: #888888;
-      --dim-color: #8f8f8f;
-      --border-color: #333333;
+      --bg-color: #111518;
+      --surface-color: #181d21;
+      --surface-alt: #14191d;
+      --surface-hover: #232b31;
+      --text-color: #e5edf3;
+      --primary-color: #63e6ae;
+      --primary-bg: #1a352d;
+      --primary-bg-hover: #20483b;
+      --secondary-color: #a1afbb;
+      --dim-color: #97a6b4;
+      --border-color: #2b3238;
       --border-subtle: rgba(255, 255, 255, 0.06);
-      --glass-bg: rgba(12, 12, 12, 0.78);
-      --glass-surface: rgba(26, 26, 30, 0.86);
+      --glass-bg: rgba(17, 21, 24, 0.78);
+      --glass-surface: rgba(24, 29, 33, 0.86);
       --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
       --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
       --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.48);
@@ -455,7 +451,7 @@
       will-change: transform, filter;
     }
 
-    .glow { text-shadow: 0 0 8px currentColor }
+    .glow { text-shadow: 0 0 8px color-mix(in srgb, currentColor 24%, transparent) }
 
     /* --- bpm: tap-tempo checker printed by the `bpm` command ---------------- */
     .bpm-tap {
@@ -727,47 +723,83 @@
 
     .meditation-overlay {
       position: fixed;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle at center, #111827 0%, #000 100%);
-      z-index: 10000;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      background: transparent;
+      color: #e4edf3;
+      font-family: var(--font-mono);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+      outline: none;
+      color-scheme: dark;
+    }
+    .meditation-overlay::backdrop { background: transparent }
+    .meditation-field, .meditation-field canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+    .meditation-field {
+      background: radial-gradient(ellipse at 50% 44%, #0b1a27, #050c16 48%, #02050b);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .meditation-bar {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(22px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
       display: flex;
       align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transition: opacity 4s ease;
+      gap: 4px;
+      color: #a2b6c5;
+      font-size: 12px;
+      transition: opacity 1.8s;
     }
-
-    .meditation-text {
+    .meditation-bar span { margin-right: auto; letter-spacing: .055em; white-space: nowrap }
+    .meditation-bar small { font-size: 11px; line-height: 1.3 }
+    .meditation-bar span::before {
+      content: ''; display: inline-block; width: 9px; height: 9px; border: 1px solid var(--med-color);
+      border-radius: 50%; margin-right: 9px; box-shadow: 0 0 12px color-mix(in srgb, var(--med-color) 35%, transparent);
+    }
+    .meditation-bar button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 6px;
+      color: inherit; background: transparent; font-size: inherit; cursor: pointer; touch-action: manipulation;
+    }
+    .meditation-bar button:hover, .meditation-bar button:focus-visible { color: white; background: #ffffff0d }
+    .meditation-bar button:focus-visible { outline: 1px solid var(--med-color) }
+    .meditation-bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+    .meditation-bar [aria-pressed=true] .off, .meditation-bar [aria-pressed=false] .on { display: none }
+    .meditation-overlay[data-quiet] .meditation-bar:not(:hover):not(:focus-within) { opacity: .34 }
+    .meditation-overlay[data-quiet] .meditation-bar:hover, .meditation-bar:focus-within { transition: none }
+    .meditation-caption {
       position: absolute;
-      color: rgba(255, 255, 255, 0.5);
-      font-size: 13px;
+      top: min(78%, calc(44% + 62vw));
+      width: 100%;
       text-align: center;
-      letter-spacing: 0.05em;
-      line-height: var(--phi);
-      pointer-events: none;
-      transition: opacity 2s ease-in-out;
-      opacity: 0;
-    }
-
-    .meditation-spiral-wrapper {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      line-height: 1.6;
+      padding: 0 16px;
+      text-wrap: balance;
       pointer-events: none;
     }
-
-    .meditation-spiral {
-      width: 120vmin;
-      height: 120vmin;
-      animation: spin calc(8640s / var(--bpm)) linear infinite;
+    .meditation-cue { font-size: clamp(15px, 2.3vmin, 19px); letter-spacing: .06em; font-weight: 400 }
+    .meditation-help { margin-top: 9px; color: #99afc0; font-size: clamp(12px, 1.6vmin, 14px) }
+    @media (max-height: 480px) {
+      .meditation-caption { top: 76% }
+      .meditation-help { margin-top: 2px }
+      .meditation-bar { top: env(safe-area-inset-top, 0px) }
+    }
+    @media (pointer: coarse), (max-width: 420px) {
+      .meditation-bar kbd { display: none }
+    }
+    @media (max-width: 360px) {
+      .meditation-bar small { position: absolute; right: 12px; top: 100%; white-space: nowrap }
     }
 
     .meltdown-element {
@@ -835,13 +867,21 @@
     body.rampage-shake-hard { animation: rampageShakeHard 0.26s cubic-bezier(0.36, 0.07, 0.19, 0.97) }
     body.rampage-shake-blast { animation: rampageShakeBlast 0.62s cubic-bezier(0.2, 0.8, 0.3, 1) }
 
-    #rampage-canvas, #rampage-fx {
+    #rampage-panel, #rampage-canvas, #rampage-fx {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       z-index: 9997;
       pointer-events: none;
+    }
+
+    #rampage-panel { z-index: 9996; }
+    #rampage-volume { width: 100%; accent-color: #e0524e; }
+    body.rampage-active :is(#view-arsenal, #act-arsenal, #view-arsenal *) { cursor: pointer !important; }
+    @media (prefers-reduced-motion: reduce) {
+      body.rampage-active .meltdown-element, body.rampage-active .rebuilding-element { transition: opacity .15s !important; }
+      body.rampage-active .rampage-mended { animation: none; }
     }
 
     /* moving effects (fire, smoke, embers) sit above the permanent damage */
@@ -989,6 +1029,7 @@
       transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);
     }
 
+    .arsenal-tag:empty { display: none }
     .arsenal-item:hover {
       color: #e0524e;
       border-color: rgba(224, 82, 78, 0.6);
@@ -1082,7 +1123,54 @@
       overflow: hidden;
     }
 
-    #ide { min-height: 0 }
+    #ide { position: relative; min-height: 0 }
+    /* ドラッグ中、黄金分割に近づいた軸だけにガイドを出す。位置は吸着させない。 */
+    #phi-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      color: var(--primary-color);
+    }
+    #phi-grid::before, #phi-grid::after {
+      position: absolute;
+      opacity: .65;
+      border: dashed currentColor;
+      border-width: 0;
+    }
+    #phi-grid.near-x::before {
+      content: '';
+      inset: 0 var(--phi-minor);
+      border-inline-width: 1px;
+    }
+    #phi-grid.near-y::after {
+      content: '';
+      inset: var(--phi-minor) 0;
+      border-block-width: 1px;
+    }
+    #titlebar { position: relative; min-height: 42px }
+    .palette-launch {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      background: var(--bg-color);
+      color: var(--secondary-color);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 12px;
+      transition: border-color var(--duration-fast), color var(--duration-fast);
+    }
+    .palette-launch:is(:hover, :focus-visible) { border-color: var(--primary-color); color: var(--text-color) }
+    #titlebar .palette-launch {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(var(--phi-minor), 480px);
+      height: 28px;
+    }
+    #palette-keys { margin-left: auto; font-size: 11px }
+    #breadcrumb { font-size: 11px; border-color: var(--border-subtle) }
 
     #editor-group {
       min-width: 0;
@@ -1133,6 +1221,7 @@
     }
 
     .act-btn.active {
+      background: var(--primary-bg);
       color: var(--primary-color);
       border-left-color: var(--primary-color);
     }
@@ -1153,7 +1242,7 @@
     }
 
     #sidebar {
-      width: 14rem;
+      width: var(--explorer-width);
       flex-shrink: 0;
       overflow-y: auto;
     }
@@ -1218,6 +1307,9 @@
     }
 
     .tree-item:hover { background-color: var(--surface-hover) }
+    #sidebar-tree .tree-item, #tree-folder { min-height: 31px }
+    #sidebar-tree .tree-item span:first-child { width: 14px; text-align: center }
+    #view-explorer > div:first-child { padding: 15px 13px 8px; letter-spacing: .1em; font-size: 11px }
 
     .tree-item.active {
       background-color: var(--primary-bg);
@@ -1686,6 +1778,7 @@
     }
 
     .ed-tab.active {
+      box-shadow: inset 0 2px var(--primary-color);
       background-color: var(--bg-color);
       color: var(--text-color);
     }
@@ -1790,7 +1883,9 @@
     }
 
     @media (max-width: 767px) {
-        #ide { position: relative }
+        #titlebar { min-height: 38px }
+        #titlebar .palette-launch { display: none }
+        #sidebar-tree .tree-item, #tree-folder { min-height: 44px }
 
         #activitybar {
           position: relative;
@@ -1799,6 +1894,7 @@
 
         #sidebar {
           position: absolute;
+          max-width: calc(100% - 3rem);
           top: 0;
           bottom: 0;
           left: 3rem;
@@ -1808,7 +1904,6 @@
         }
 
         #sidebar.open { transform: translateX(0) }
-        #panel { height: 33.75% }
         #sidebar-resizer { display: none }
 
         #terminal-footer {
@@ -1880,7 +1975,7 @@
     #agentdock {
       --agent-header-height: 54px;
       position: relative;
-      width: calc(14rem * var(--phi));
+      width: calc(var(--explorer-width) * var(--phi));
       flex-shrink: 0;
       min-height: 0;
       overflow: hidden;
@@ -2614,15 +2709,21 @@
     }
     .agent-personas[hidden] { display: none; }
     .magi-starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 18px auto 12px; max-width: 480px; }
-    .magi-starter { display: flex; align-items: flex-start; gap: 8px; width: 100%; font: inherit; font-size: 13px; text-align: left; line-height: 1.5; padding: 11px 14px; min-height: 44px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); color: var(--text-color); background: var(--surface-color); box-shadow: var(--shadow-sm); cursor: pointer; overflow-wrap: anywhere; transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast); }
+    .magi-starter {
+      display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 44px;
+      font: inherit; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere;
+      padding: 11px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+      color: var(--text-color); background: var(--bg-color); cursor: pointer;
+      transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring);
+    }
     .magi-starter > span { min-width: 0; flex: 1; }
-    .magi-starter-label { display: block; color: var(--primary-color); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+    .magi-starter-label { display: block; color: var(--text-color); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
     .magi-starter-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--secondary-color); font-size: 12.5px; }
     .magi-starter-more { grid-column: 1 / -1; text-align: left; font-size: 13px; }
     .magi-starter-more summary { cursor: pointer; padding: 8px 12px; color: var(--secondary-color); }
     .magi-starter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin-top: 4px; }
     .magi-starter::after { content: '↗'; margin-left: auto; color: var(--primary-color); font-family: var(--font-mono); font-size: 13px; }
-    .magi-starter:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .magi-starter:hover { transform: translateY(-1px) }
     .debate-toggle { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-alt); color: var(--secondary-color); margin: 0 0 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); padding: 6px 14px; min-height: 36px; font-size: 12.5px; font-weight: 500; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast); }
     .debate-toggle::before { content: '⬡'; color: var(--primary-color); font-size: 13px; }
     .debate-toggle::after { content: ''; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration-fast) var(--ease-spring); }
@@ -2812,8 +2913,8 @@
     }
 
     .magi-emblem {
-      width: 88px;
-      height: 88px;
+      width: 76px;
+      height: 76px;
       display: inline-block;
     }
 
@@ -2837,7 +2938,11 @@
 
     .magi-emblem .hn {fill:var(--primary-color);font-family:var(--font-mono);font-size:13px;font-weight:700;}
 
-    .magi-title {font-family:var(--font-mono);font-size:1.65rem;font-weight:700;letter-spacing:0.35em;text-indent:0.35em;color:var(--primary-color);margin:0.45rem auto 0.35rem;width:fit-content;border-block:3px double var(--secondary-color);padding:0.08rem 0.35rem;}
+    .magi-title {
+      font: 700 21px/var(--phi) var(--font-mono);
+      letter-spacing: .24em; text-indent: .24em; color: var(--text-color);
+      margin: 0 auto; width: fit-content;
+    }
 
     .magi-sub {
       font-family: var(--font-mono);
@@ -2897,7 +3002,7 @@
       flex-wrap: wrap;
     }
 
-    .magi-node {background:var(--surface-alt);font-family:var(--font-mono);font-size:11px;letter-spacing:0.05em;color:var(--secondary-color);border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:0.32rem 0.78rem;cursor:pointer;transition:color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);}
+    .magi-node {background:var(--surface-alt);font-family:var(--font-mono);font-size:11px;letter-spacing:0.05em;color:var(--secondary-color);border:1px solid var(--border-subtle);border-radius:5px;padding:0.32rem 0.78rem;cursor:pointer;transition:color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);}
 
     .magi-node:hover {
       color: var(--primary-color);
@@ -2928,9 +3033,9 @@
       padding: 0.45rem 1rem;
       color: var(--primary-color);
       text-decoration: none;
-      border: 1px solid var(--primary-color);
-      border-radius: 10px;
-      background: var(--primary-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: transparent;
       transition: background-color var(--duration-fast), transform var(--duration-fast);
     }
 
@@ -2956,7 +3061,14 @@
       font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      color: var(--primary-color);
+      color: var(--text-color);
+    }
+
+    @media (max-height: 790px) {
+      .magi-emblem { width: 55px; height: 55px }
+      .magi-starter { padding: 9px 12px }
+      .magi-stores { margin-top: 8px }
+      .magi-starters { margin-block: 13px 8px }
     }
 
     .magi-android-text .l2 {
@@ -3024,7 +3136,12 @@
         #app.magi-expanded #agent-log { padding-inline: max(1rem, (100% - 52rem) / 2); font-size: 16px }
         #app.magi-expanded #agent-compose-area { max-width: 54rem; margin-inline: auto }
         #app.magi-expanded .persona-text { font-size: 15px; line-height: 1.7 }
+    }
+
+    /* Explorer と MAGI の間に約520pxを残せる幅から、3列で開く。 */
+    @media (min-width: 1156px) {
         #agentdock { transition: transform var(--duration-normal) ease, width var(--duration-normal) ease }
+        body.resizing-x #agentdock { transition: none }
 
         #agentdock.collapsed {
           width: 0 !important;
@@ -3039,13 +3156,13 @@
         }
     }
 
-    @media (max-width: 767px) {
+    @media (max-width: 1155px) {
         #agentdock {
           position: absolute;
           top: 0;
           bottom: 0;
           right: 0;
-          width: min(88%, calc(14rem * var(--phi)));
+          width: min(88%, calc(var(--explorer-width) * var(--phi))) !important;
           transform: translateX(100%);
           transition: transform var(--duration-normal) ease;
           z-index: 50;
@@ -3054,7 +3171,9 @@
         #agentdock.open { transform: translateX(0) }
         #agentdock-resizer { display: none }
         #app.magi-expanded #agentdock { width: 100% !important }
+    }
 
+    @media (max-width: 767px) {
         /* スマホでは会話の文字をアプリ（magi-app）と同じ大きさにする。PC の幅ではドック幅に合わせて調整 */
         #agent-log { font-size: 16px }
         .agent-user>span { padding: 0.65rem 1rem; line-height: 1.65 }
@@ -3102,6 +3221,10 @@
     }
 
     #cmd-palette-input:focus { border-bottom-color: var(--primary-color) }
+    @media (pointer: coarse) {
+      #cmd-palette-input { font-size: 16px }
+      #cmd-palette-list .cp-item { min-height: 44px }
+    }
 
     #cmd-palette-list {
       overflow-y: auto;
@@ -3436,39 +3559,126 @@
     }
 
     #panel.collapsed, #panel-resizer.collapsed { display: none }
-    .gs-wrap { max-width: 760px }
-
-    .gs-hero {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-      flex-wrap: wrap;
+    /* Welcome の各列はドックをドラッグした後の本文幅で決める。 */
+    .gs-wrap { container-type: inline-size; max-width: 653px }
+    .gs-body { margin: 13px 0 0 13px; --file-column: var(--phi-minor) }
+    .gs-hero { display: flex; align-items: center; gap: 34px; margin-bottom: 34px }
+    .gs-hero pre { font-size: 13px; line-height: 1; transition: text-shadow var(--duration-normal) }
+    @media (hover: hover) {
+      .gs-hero pre:hover { text-shadow: 0 0 8px currentColor }
     }
-
+    #display-name-el { font-size: 26px; font-weight: 700; letter-spacing: -.045em; line-height: 1.25 }
+    #about-version-el .version-badge { font-size: .8em }
+    #display-name-el span { font-size: 12px; font-weight: 400; letter-spacing: 0 }
+    #header-job-title { font-size: 14px }
+    .gs-caption { font-size: 11px; color: var(--dim-color) }
     .gs-h {
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: var(--primary-color);
-      margin-bottom: 0.5rem;
+      margin: 0 0 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .13em;
+      color: var(--dim-color);
     }
-
-    .gs-tips { padding-top: 0.25rem }
-
-    .gs-tip-row {
-      display: flex;
+    .gs-file {
+      display: grid;
+      grid-template-columns: var(--file-column) 1fr 21px;
       align-items: center;
-      gap: 0.6rem;
-      padding: 0.2rem 0;
-      font-size: 0.8125rem;
+      width: 100%;
+      min-height: 45px;
+      font-size: 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background-color var(--duration-fast);
+    }
+    .gs-file:first-of-type { border-top: 1px solid var(--border-subtle) }
+    .gs-file:is(:hover, :focus-visible) { background: var(--surface-alt); color: var(--primary-color) }
+    .gs-file-name { display: flex; align-items: center; gap: 10px }
+    .gs-file-name span { width: 17px; text-align: center }
+    .gs-file small { color: var(--secondary-color); font-size: 13px }
+    .gs-file svg { color: var(--secondary-color); transition: transform var(--duration-fast) }
+    .gs-file:is(:hover, :focus-visible) svg { transform: translateX(3px); color: var(--primary-color) }
+    .gs-file[data-cmd="contact"] path { transform: rotate(-45deg); transform-origin: center }
+    .gs-wrap .palette-launch { display: none }
+    .gs-tips { margin-top: 26px }
+    .gs-tips .gs-compact { display: none }
+    @media (max-height: 839px) {
+      .gs-tips .gs-preview { display: none }
+      .gs-tips span.gs-compact { display: inline }
+      .gs-tips .gs-tip-row.gs-compact { display: grid }
+    }
+    .gs-tips summary { width: fit-content; cursor: pointer; color: var(--secondary-color); font-size: 12px; padding: 5px 0 }
+    .gs-tips summary:hover { color: var(--primary-color) }
+    .gs-tip-row {
+      display: grid;
+      grid-template-columns: var(--file-column) 1fr;
+      align-items: center;
+      min-height: 30px;
+      font-size: 13px;
       color: var(--secondary-color);
     }
-
-    .gs-tip-row .gs-keys {
-      width: 9rem;
-      flex-shrink: 0;
-      color: var(--text-color);
-      white-space: nowrap;
+    .gs-keys { color: var(--text-color); white-space: nowrap }
+    @container (max-width: 560px) {
+      .gs-body { margin: 0 }
+      .gs-hero { gap: 21px; margin-bottom: 21px }
+      .gs-hero pre { font-size: 10px }
+      #display-name-el { font-size: 21px }
+      #header-job-title { font-size: 13px }
+      .gs-caption { font-size: 10px }
+    }
+    @container (max-width: 420px) {
+      .gs-body { --file-column: 44% }
+      .gs-hero { gap: 13px; margin-bottom: 26px }
+      .gs-hero pre { font-size: 8px }
+      #display-name-el { font-size: 19px }
+      #display-name-el span { font-size: 10px }
+      #header-job-title, .gs-file small { font-size: 12px }
+      .gs-file { font-size: 13px; min-height: 54px; grid-template-columns: var(--file-column) 1fr 16px }
+      .gs-file-name { gap: 6px }
+    }
+    @container (max-width: 300px) {
+      .gs-body { --file-column: 48% }
+      .gs-caption { display: none }
+      .gs-file { font-size: 12px }
+      .gs-file small { font-size: 11px }
+    }
+    @container (max-width: 240px) {
+      .gs-hero { flex-wrap: wrap }
+      .gs-file { grid-template-columns: 1fr 16px }
+      .gs-file small { grid-area: 2 / 1; padding-left: 23px }
+      .gs-tip-row { grid-template-columns: 1fr; padding-block: 5px }
+    }
+    @media (max-height: 839px) {
+      .gs-body { margin-top: 0 }
+      .gs-hero { margin-bottom: 21px }
+      .gs-tips { margin-top: 13px }
+    }
+    @media (max-width: 767px) {
+      .gs-wrap { padding-top: 13px }
+      .gs-tips { display: none }
+      .gs-wrap .palette-launch {
+        display: flex;
+        width: 100%;
+        min-height: 44px;
+        margin-top: 21px;
+        padding: 0 13px;
+        background: var(--surface-alt);
+        font-size: 13px;
+      }
+      .gs-wrap .palette-launch::after { content: '›'; margin-left: auto; font-size: 18px }
+    }
+    @media (max-width: 767px) and (max-height: 765px) {
+      .gs-wrap { padding-top: 0 }
+      .gs-hero { margin-bottom: 13px }
+      .gs-file { min-height: 44px }
+      .gs-wrap .palette-launch { margin-top: 13px }
+    }
+    @media (max-width: 767px) and (max-height: 680px) {
+      #panel { height: 24% }
+      .gs-hero pre { font-size: 7px }
+      #display-name-el { font-size: 17px }
+      #display-name-el span { display: none }
+      .gs-wrap .palette-launch { margin-top: 8px }
     }
 
     .gs-kbd {
@@ -3992,7 +4202,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-22T05:12:54+09:00",
+          "dateModified": "2026-12-23T06:53:11+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -4047,7 +4257,7 @@
               "name": "How do I switch to Japanese or dark mode?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "For Japanese, install the language pack from Extensions (the four-square icon) and run japanese. The gear icon or Ctrl/Cmd+, toggles light and dark. Every visit starts in English and light mode."
+                "text": "For Japanese, install the language pack from Extensions (the four-square icon) and run japanese. The gear icon or Ctrl/Cmd+, toggles light and dark. Every visit starts in English. The theme follows your last choice, or your device setting if you have not chosen one."
               }
             },
             {
@@ -4128,7 +4338,7 @@
         paint: function (t) {
           document.documentElement.setAttribute('data-theme', t);
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute('content', t === 'dark' ? '#0c0c0c' : '#f3f4f6');
+          if (m) m.setAttribute('content', t === 'dark' ? '#181d21' : '#f5f7f8');
         }
       };
       // Color mode, chosen in MAGI's Settings (light / dark / system). Only that choice is saved
@@ -4305,6 +4515,10 @@
               class="window-icon" viewBox="0 0 100 100" stroke-width="15"><use href="#ic-win-maximize" /></svg></button>
         </div>
       </div>
+      <button id="title-palette" class="palette-launch" type="button" aria-haspopup="dialog" aria-controls="cmd-palette">
+        <svg aria-hidden="true" width="15" height="15" stroke-width="1.8"><use href="#ic-search" /></svg>
+        <span data-ja="コマンドパレット">Command Palette</span><span id="palette-keys" aria-hidden="true"></span>
+      </button>
       <div class="flex items-center gap-4">
         <button id="btn-reload" class="flex items-center gap-2 cursor-pointer ml-2 transition-opacity hover:opacity-70"
           title="Reload Terminal" data-ja-title="ターミナルを再読み込み" data-ja-aria="ターミナルを再読み込み" aria-label="Reload Terminal">
@@ -4314,6 +4528,7 @@
     </header>
 
     <div id="ide" class="flex flex-1">
+      <div id="phi-grid" aria-hidden="true"></div>
       <nav id="activitybar" class="flex flex-col items-center bg-surface border-r border-color"
         aria-label="Activity Bar">
         <button class="act-btn active" data-act="explorer" title="Explorer" data-ja-title="エクスプローラー"
@@ -4331,7 +4546,7 @@
         <button id="act-arsenal" class="act-btn hidden" data-act="arsenal" title="Arsenal — switch weapon"
           data-ja-title="アーセナル — 武器を切替" data-ja-aria="アーセナル" aria-label="Arsenal"><svg aria-hidden="true" width="22"
             height="22" stroke-width="1.7"><use href="#ic-arsenal" /></svg></button>
-        <button class="act-btn mt-auto" data-act="agent" title="MAGI" aria-label="MAGI"><svg aria-hidden="true"
+        <button class="act-btn mt-auto" data-act="agent" title="MAGI" aria-label="MAGI" aria-controls="agentdock"><svg aria-hidden="true"
             width="22" height="22" stroke-width="1.7"><use href="#ic-agent" /></svg></button>
         <button class="act-btn" data-act="settings" title="Toggle theme" data-ja-title="テーマを切替" data-ja-aria="テーマを切替"
           aria-label="Toggle theme"><svg aria-hidden="true" width="22" height="22" stroke-width="1.7"><use href="#ic-settings" /></svg></button>
@@ -4374,6 +4589,10 @@
         </div>
         <div id="view-arsenal" class="hidden">
           <div class="px-3 pt-3 pb-1 text-[10px] tracking-wider text-dim" data-ja="アーセナル">ARSENAL</div>
+          <label class="block px-3 pb-2 text-xs text-secondary">
+            <span data-ja="効果音">Sound FX</span> <output id="rampage-level" for="rampage-volume">0%</output>
+            <input id="rampage-volume" type="range" min="0" max="100" step="5" value="0">
+          </label>
           <div id="arsenal-list" class="px-3 pb-2 space-y-2"></div>
         </div>
       </aside>
@@ -4403,7 +4622,7 @@
         </div>
         <div id="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize panel"
           title="Drag to resize"></div>
-        <div id="panel" class="flex flex-col border-t border-color bg-surface">
+        <div id="panel" class="flex flex-col border-t border-color bg-surface-alt">
           <div id="panel-tabs" role="tablist" aria-label="Panel"
             class="flex items-center border-b border-color text-[10px] tracking-wider text-secondary bg-surface-alt">
             <!-- Every label sits in its own <span>. .panel-tab is excluded from the choreomania
@@ -4450,12 +4669,12 @@
       </main>
       <div id="agentdock-resizer" role="separator" aria-orientation="vertical" aria-label="Resize agent panel"
         title="Drag to resize"></div>
-      <aside id="agentdock" class="flex flex-col bg-surface border-l border-color" aria-label="MAGI">
+      <aside id="agentdock" class="flex flex-col bg-surface-alt border-l border-color" aria-label="MAGI">
         <div id="agentdock-header" class="flex items-center">
           <button id="btn-history-agent" class="dock-icon-btn" type="button" title="Chats" aria-label="Chats" data-ja-title="チャット" data-ja-aria="チャット" aria-haspopup="dialog" aria-expanded="false">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
           </button>
-          <div id="agentdock-title" class="text-primary glow select-none">MAGI</div>
+          <div id="agentdock-title" class="text-normal select-none">MAGI</div>
           <div class="flex items-center">
             <button id="btn-temporary-agent" class="dock-icon-btn" type="button" aria-label="Temporary chat" aria-pressed="false"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.4"><path class="temporary-mask" d="M12 2.6C7 2.6 3.6 5.9 3.6 10c0 3 1.7 5 3.9 6.3 1.5.9 2.4 2.2 2.9 3.6.4 1.1.9 1.6 1.6 1.6s1.2-.5 1.6-1.6c.5-1.4 1.4-2.7 2.9-3.6 2.2-1.3 3.9-3.3 3.9-6.3 0-4.1-3.4-7.4-8.4-7.4Z"/><circle class="temporary-eye" cx="8.8" cy="10.2" r="2.2"/><circle class="temporary-eye" cx="15.2" cy="10.2" r="2.2"/></svg></button>
             <!-- Kebab Menu (More Options) -->
@@ -5137,6 +5356,10 @@ function cleanAgentAlternativesItem(item) {
         if (copies.length) conflict({ type: 'copied', ids: copies.map(function (c) { return c.id; }) });
         if (kept.length) conflict({ type: 'kept', ids: kept.map(function (r) { return r.id; }) });
         settle();
+      }).catch(function (e) {
+        // 書いた後の片付け（一覧・知らせ）で例外が出ても、待ち行列を止めない。止まると以後の保存がすべて黙って捨てられる
+        try { settle(); } catch (_) {}
+        try { fail(e); } catch (_) {}
       });
     }
     // 切り替え済みの端末は、作った時点から窓口を使う（画面は init の完了を待たずに一覧を読み書きする）。
@@ -5260,14 +5483,14 @@ function cleanAgentAlternativesItem(item) {
       } catch (__) { return; /* storage is irrecoverable — silently drop */ }
       return put(val);
     };
-    const verBadge = () => ` <span class="text-secondary" style="font-size: 0.8em; opacity: 0.8;">ver.${currentVersion}.0</span>`;
+    const verBadge = () => ` <span class="text-secondary version-badge">ver.${currentVersion}.0</span>`;
     // replaceState, not pushState: the URL is a shareable label for the current view, not a
     // history stack — nothing here listens for popstate, so a pushed entry would let Back
     // restore a `?cmd=…` URL the page then fails to act on (URL and screen out of sync).
     const magiFullParam = () => { try { return new URLSearchParams(window.location.search).get('magi') === 'full'; } catch (err) { return false; } };
     // ?magi=full（MAGI だけを全画面で使う URL）は残し、再読み込みやブックマークでも全画面のまま開けるようにする。
     const clearCmdParam = () => { if (window.location.search) { try { window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : '')); } catch (err) { } } };
-    // Randomised fly-off transform, shared by `meltdown` and rampage's section collapse
+    // Randomised fly-off transform for `meltdown`
     // (the CSS reads --dx/--dy/--deg); clearTransformVars is its inverse.
     const setTransformVars = el => {
       el.style.setProperty('--dx', `${(Math.random() - 0.5) * 300}px`);
@@ -5287,7 +5510,7 @@ function cleanAgentAlternativesItem(item) {
     // Live value of a root custom property. Read (not cached) on purpose: `theme`
     // and `bpm` rewrite these at runtime, so callers must see the current value.
     const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-    const getPrimaryColor = () => cssVar('--primary-color', '#4ade80');
+    const getPrimaryColor = () => cssVar('--primary-color', '#63e6ae');
     const getBpm = () => parseInt(cssVar('--bpm', '60'), 10) || 60;
     // CSS.escape is unavailable in older WebViews; the raw value is a safe enough
     // fallback because every selector built with this is an internal id/codename.
@@ -5531,8 +5754,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'nav',
         question: 'How do I switch to Japanese or dark mode?',
         question_ja: '日本語表示やダークモードに切り替えるには？',
-        answer: 'For Japanese, install the language pack from Extensions (the four-square icon) and run `japanese`. The gear icon or {Ctrl/Cmd+,} toggles light and dark. Every visit starts in English and light mode.',
-        answer_ja: '日本語表示にするには、拡張機能（4つの四角のアイコン）から言語パックをインストールし、`japanese` を実行します。テーマ（ライト/ダーク）の切り替えは歯車アイコンまたは {Ctrl/Cmd+,} で行えます。なお、アクセス時は毎回初期状態（英語・ライトモード）で始まります。'
+        answer: 'For Japanese, install the language pack from Extensions (the four-square icon) and run `japanese`. The gear icon or {Ctrl/Cmd+,} toggles light and dark. Every visit starts in English. The theme follows your last choice, or your device setting if you have not chosen one.',
+        answer_ja: '日本語表示にするには、拡張機能（4つの四角のアイコン）から言語パックをインストールし、`japanese` を実行します。テーマ（ライト/ダーク）の切り替えは歯車アイコンまたは {Ctrl/Cmd+,} で行えます。なお、表示言語は毎回英語で始まります。テーマは前回選んだもの、選んでいなければ端末の設定に従います。'
       },
       {
         sec: 'nav',
@@ -5793,7 +6016,7 @@ function cleanAgentAlternativesItem(item) {
     // `theme <color>` picks an accent per theme: the bright shade reads on the dark background, the deep one on
     // the light background (a dark-mode white or yellow on #fff would make every primary text vanish).
     // applyTheme() re-applies it, so the gear's Light/Dark switch keeps the accent readable; `theme reset` drops it.
-    const THEME_COLORS = { green: ['#4ade80', '#15803d'], blue: ['#60a5fa', '#1d4ed8'], pink: ['#f472b6', '#be185d'], orange: ['#fb923c', '#c2410c'],
+    const THEME_COLORS = { green: ['#63e6ae', '#08734f'], blue: ['#60a5fa', '#1d4ed8'], pink: ['#f472b6', '#be185d'], orange: ['#fb923c', '#c2410c'],
       purple: ['#c084fc', '#7e22ce'], white: ['#ffffff', '#374151'], red: ['#f87171', '#b91c1c'], yellow: ['#fbbf24', '#a16207'], cyan: ['#22d3ee', '#0e7490'] };
     let themeAccent = null;
     function applyAccent() {
@@ -5927,6 +6150,16 @@ function cleanAgentAlternativesItem(item) {
     }
 
     DOM.output.addEventListener('click', async (e) => {
+      const file = e.target.closest('.gs-file');
+      if (file) {
+        clearCmdParam();
+        await handleCommand(file.dataset.cmd);
+        // タッチ操作でソフトキーボードを出さず、開いた文書にフォーカスを移す。
+        if (file.dataset.cmd === activeTab) DOM.output.focus({ preventScroll: true });
+        return;
+      }
+      const launcher = e.target.closest('.palette-launch');
+      if (launcher) { openPalette('>', launcher); return; }
       const identifyBtn = e.target.closest('[data-action="identify"]');
       if (identifyBtn) {
         e.preventDefault();
@@ -6350,6 +6583,396 @@ function cleanAgentAlternativesItem(item) {
       setBpmStatus(root, 0);
     });
 
+    // 呼吸の深さ (0〜1) を光と音で共有する。縦長の画面では幅に合わせて輪を少し大きくする。
+    function meditationSky(canvas, accent) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return () => {};
+      const tau = Math.PI * 2, phi = (1 + Math.sqrt(5)) / 2, golden = tau / (phi * phi);
+      const font = cssVar('--font-mono', 'monospace');
+      // 背景はごく淡い静止した光点にして、呼吸中に視線を誘う動きを減らす。
+      const dust = Array.from({ length: 140 }, (_, i) => ({
+        angle: i * golden, radius: 65 + 580 * Math.sqrt(i / 140),
+        size: .45 + Math.random() * 1.15, phase: Math.random() * tau
+      }));
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      halo.addColorStop(0, '#f1ffff');
+      halo.addColorStop(.12, accent + 'b0');
+      halo.addColorStop(.45, accent + '36');
+      halo.addColorStop(1, accent + '00');
+      function glow(r, alpha) {
+        ctx.save();
+        ctx.scale(r, r); ctx.fillStyle = halo; ctx.globalAlpha = alpha;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+      }
+      // カーソルが光に変わる数秒だけ、一本の黄金螺旋を薄く浮かべる。
+      const spiral = new Path2D();
+      for (let j = 0; j <= 240; j++) {
+        const a = j * .04, r = 9 * phi ** (a * 4 / tau);
+        spiral.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      return (time, breath, clarity, distraction, thought, release, cursor, pulse, still, spiralAlpha) => {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        const dpr = Math.min(devicePixelRatio, 2, 2200 / Math.max(w, h));
+        const width = Math.round(w * dpr), height = Math.round(h * dpr);
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        const unit = Math.min(w * 1.48, h) / 1000;
+        const t = still ? 0 : time, b = still ? .48 : breath;
+        const radius = (131 + 68 * b) * (.55 + .45 * clarity);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.translate(w / 2, h * .44);
+        ctx.save();
+        ctx.scale(unit, unit);
+        ctx.globalCompositeOperation = 'lighter';
+        glow(430, clarity * (.07 + .06 * breath));
+        ctx.fillStyle = '#b8dde8'; ctx.globalAlpha = clarity * .18;
+        for (const p of dust) {
+          ctx.fillRect(Math.cos(p.angle) * p.radius, Math.sin(p.angle) * p.radius, p.size, p.size);
+        }
+        if (spiralAlpha > 0) {
+          ctx.strokeStyle = accent;
+          ctx.globalAlpha = spiralAlpha;
+          ctx.stroke(spiral);
+        }
+
+        // 呼吸の目印はひとつの柔らかい輪。雑念が消えると光点の中心に戻る。
+        const offset = still ? 0 : distraction;
+        ctx.translate(offset * 12, -offset * 6);
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 20; i++) {
+          const f = i / 19;
+          ctx.strokeStyle = i < 12 ? accent : '#a1dcff';
+          ctx.globalAlpha = (.046 + .042 * breath) * clarity;
+          ctx.beginPath();
+          for (let j = 0; j <= 180; j++) {
+            const a = j * tau / 180;
+            const r = radius + (6 + offset * 5) * Math.sin(a * 2 + t * .08 + f * 3)
+              + 3 * Math.cos(a * 3 - t * .1 - f * 2) - 8 * f;
+            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath(); ctx.stroke();
+        }
+        ctx.translate(-offset * 12, offset * 6);
+        glow(92 + 66 * b, (.26 + .22 * breath) * clarity);
+        glow(25 + 14 * b, .9 * clarity);
+        ctx.beginPath(); ctx.arc(0, 0, 3 + 3 * b, 0, tau);
+        ctx.fillStyle = '#ecffff'; ctx.globalAlpha = clarity; ctx.fill();
+        ctx.restore();
+
+        if (clarity < 1) {
+          ctx.fillStyle = accent; ctx.globalAlpha = (1 - clarity) * pulse;
+          ctx.fillRect(cursor.x - .8, cursor.y - 10, 1.6, 20);
+        }
+        if (!thought) return;
+        const x = thought.side * Math.min(w * .24, unit * 280), y = -Math.min(h * .25, unit * 335);
+        ctx.font = Math.max(14, unit * 20) + 'px ' + font;
+        ctx.fillStyle = '#d1dce7'; ctx.textAlign = 'center';
+        ctx.globalAlpha = .7 * distraction * (1 - release);
+        ctx.fillText(thought.text, x, y);
+        if (release > 0 && !still) {
+          ctx.globalAlpha = Math.sin(release * Math.PI) * .6;
+          for (let i = 0; i < 70; i++) {
+            const p = dust[i];
+            ctx.fillRect(x + 43 * Math.sin(p.angle) + Math.cos(p.phase) * 65 * release,
+              y + 56 * Math.sin(p.phase) * release - release * 24, p.size, p.size);
+          }
+        }
+      };
+    }
+
+    // 端末内で波音と開放的な和音を合成する。音量・音色の変化には短い余韻をつける。
+    function meditationSound(audio) {
+      const out = audio.createGain();
+      out.gain.value = 0;
+      out.connect(audio.destination);
+      function tone(hz, level, bell = false) {
+        const osc = audio.createOscillator(), gain = audio.createGain();
+        osc.frequency.value = hz;
+        gain.gain.value = level;
+        osc.connect(gain).connect(out);
+        const now = audio.currentTime;
+        if (bell) {
+          gain.gain.setValueAtTime(0, now);
+          gain.gain.linearRampToValueAtTime(level, now + .09);
+          gain.gain.exponentialRampToValueAtTime(.00001, now + 10);
+        }
+        osc.start();
+        if (bell) osc.stop(now + 11);
+        return osc;
+      }
+      tone(146.83, .042);
+      tone(220, .022);
+      const shimmer = tone(293.66, .012);
+      const wave = audio.createBufferSource(), filter = audio.createBiquadFilter(), tide = audio.createGain();
+      wave.buffer = audio.createBuffer(2, audio.sampleRate * 5, audio.sampleRate);
+      for (let i = 0; i < 2; i++) {
+        const channel = wave.buffer.getChannelData(i);
+        for (let j = 0; j < channel.length; j++) channel[j] = Math.random() * 2 - 1;
+      }
+      filter.type = 'lowpass'; filter.Q.value = -4;
+      wave.loop = true;
+      wave.connect(filter).connect(tide).connect(out);
+      wave.start();
+      return {
+        update(breath, drift, volume) {
+          const now = audio.currentTime;
+          out.gain.setTargetAtTime(volume, now, .1);
+          filter.frequency.setTargetAtTime(280 + 990 * breath, now, .18);
+          tide.gain.setTargetAtTime(.07 + .13 * breath, now, .2);
+          shimmer.detune.setTargetAtTime(3 + drift * 21, now, .35);
+        },
+        bell() { tone(587.33, .065, true); tone(880, .022, true); tone(1182, .008, true); }
+      };
+    }
+
+    function runMeditation(duration, silent, resolve) {
+      const overlay = document.createElement('dialog');
+      const accent = THEME_COLORS[themeAccent || 'green'][0];
+      overlay.className = 'meditation-overlay';
+      overlay.style.setProperty('--med-color', accent);
+      overlay.setAttribute('aria-label', tr('Meditation', '瞑想'));
+      overlay.innerHTML = `
+        <div class="meditation-field">
+          <canvas aria-hidden="true"></canvas>
+          <div class="meditation-caption" role="status" aria-atomic="true">
+            <div class="meditation-cue"></div><div class="meditation-help"></div>
+          </div>
+        </div>
+        <div class="meditation-bar">
+          <span>meditation.bin</span>
+          <button type="button" data-sound aria-pressed="false" aria-label="${tr('Sound', '音')}">
+            <small>${tr('Hold for sound', '長押しで音が出ます')}</small>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
+              <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/>
+            </svg>
+          </button>
+          <button type="button" data-exit aria-label="${tr('Exit meditation', '瞑想を終了')}">
+            <kbd>Esc</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>`;
+      const field = overlay.querySelector('.meditation-field'), bar = overlay.querySelector('.meditation-bar');
+      const cue = overlay.querySelector('.meditation-cue'), help = overlay.querySelector('.meditation-help');
+      const soundButton = overlay.querySelector('[data-sound]'), exit = overlay.querySelector('[data-exit]');
+      const draw = meditationSky(field.querySelector('canvas'), accent);
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const touch = matchMedia('(pointer: coarse)').matches;
+      const events = new AbortController(), listener = { signal: events.signal };
+      const bpm = Math.min(120, getBpm());
+      const clamp = v => Math.min(1, Math.max(0, v));
+      const smooth = v => .5 - .5 * Math.cos(Math.PI * clamp(v));
+      const thoughts = [
+        { at: 66, text: tr('Tomorrow…', '明日のこと。'), side: -1 },
+        { at: 94, text: tr('What if…', 'もしも。'), side: 1 }
+      ];
+      const guide = touch ? tr('Hold to inhale. Lift to exhale.', '長押しで吸って、離して吐く。')
+        : tr('Hold Space to inhale. Release to exhale.', 'Space を押しながら吸って、離して吐く。');
+      const now = () => performance.now() / 1000;
+      let origin = now(), pausedAt = document.hidden ? origin : null;
+      const elapsed = () => (pausedAt ?? now()) - origin;
+      let frame, lastPaint = -1, held = null, closed = false, rang = false;
+      let spaceDown = false;
+      let audio, sound, soundOn = !silent;
+      let inhale = 4, exhale = 6, pressedAt = null, releasedAt = null;
+      let nextCycle = 15, anchor = 0;
+
+      // 呼吸の長さは端末内で、この回の間だけ学習する。割り込み時は今の大きさを出発点にする。
+      function breathAt(t) {
+        if (held !== null) return anchor + (1 - anchor) * smooth((t - pressedAt) / inhale);
+        if (t < nextCycle) return anchor * smooth((nextCycle - t) / exhale);
+        const phase = (t - nextCycle) % (inhale + exhale);
+        // 自動吸気の頂点で押し始めても、輪と音がそこからさらに膨らむ余地を残す。
+        return .8 * (phase < inhale ? smooth(phase / inhale) : smooth(1 - (phase - inhale) / exhale));
+      }
+      function learn(mean, sample) {
+        return sample >= 1 && sample <= 10 ? mean * .55 + sample * .45 : mean;
+      }
+      function press(id) {
+        if (held !== null || pausedAt !== null || elapsed() >= duration - 15) return;
+        const t = elapsed();
+        anchor = breathAt(t);
+        if (releasedAt !== null) exhale = learn(exhale, t - releasedAt);
+        held = id; pressedAt = t;
+        enableSound();
+      }
+      function release(id, cancelled = false) {
+        if (held === null || id !== held) return;
+        const t = elapsed();
+        anchor = breathAt(t);
+        if (!cancelled) {
+          inhale = learn(inhale, t - pressedAt);
+          const thought = thoughts.find(item => t >= item.at && t < item.at + 14);
+          if (thought) thought.releaseAt ??= t;
+        }
+        held = null; releasedAt = cancelled ? null : t;
+        nextCycle = t + exhale;
+      }
+
+      function audioOff() {
+        soundOn = false;
+        soundButton.setAttribute('aria-pressed', 'false');
+        soundButton.title = tr('Turn sound on', '音をオンにする');
+        sound?.update(0, 0, 0);
+      }
+      function enableSound() {
+        if (!soundOn || closed) return;
+        try {
+          if (!audio) audio = new AudioContext();
+          if (!sound) sound = meditationSound(audio);
+          if (audio.state !== 'running') audio.resume().catch(audioOff);
+          soundButton.querySelector('small')?.remove();
+          soundButton.setAttribute('aria-pressed', 'true');
+          soundButton.title = tr('Mute', '消音する');
+        } catch { audioOff(); }
+      }
+      if (silent) soundButton.remove();
+      soundButton.title = tr('Turn sound on', '音をオンにする');
+      // URL からの自動起動は最初の呼吸または音ボタンまで待つ。
+      if (navigator.userActivation?.isActive && !new URLSearchParams(location.search).has('cmd')) enableSound();
+      soundButton.onclick = () => {
+        if (soundOn && sound) audioOff();
+        else {
+          soundOn = true;
+          enableSound();
+        }
+        overlay.focus({ preventScroll: true });
+      };
+
+      function caption(text, hint = '') {
+        if (cue.textContent !== text) {
+          cue.textContent = text;
+          if (text && !reduced.matches) cue.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650, easing: 'ease-out' });
+        }
+        if (help.textContent !== hint) help.textContent = hint;
+      }
+      function paint(t) {
+        const remaining = duration - t, still = reduced.matches;
+        const intro = pressedAt === null ? t : Math.max(t, 7);
+        const opacity = still ? 1 : smooth(intro / 3) * smooth(remaining / 3);
+        const clarity = still ? 1 : smooth((intro - 3) / 4) * smooth((remaining - 3) / 5);
+        const quiet = t >= 129 && remaining > 15;
+        field.style.opacity = String(opacity);
+        bar.style.opacity = opacity < 1 ? String(.4 + .6 * opacity) : '';
+        overlay.toggleAttribute('data-quiet', quiet);
+        const cursor = { x: 0, y: 0 };
+        if (clarity < 1) {
+          // ダイアログにフォーカスが移るとキャレット自体は非表示になる。
+          const rect = DOM.input.getBoundingClientRect();
+          if (rect.height) {
+            cursor.x = (rect.left - innerWidth / 2) * (1 - clarity);
+            cursor.y = (rect.top + rect.height / 2 - innerHeight * .44) * (1 - clarity);
+          }
+        }
+        const pulse = .65 + .35 * Math.cos(t * bpm / 60 * Math.PI * 2);
+        const level = breathAt(t);
+        const rising = held !== null || (t >= nextCycle && (t - nextCycle) % (inhale + exhale) < inhale);
+        const thought = thoughts.find(item => t >= item.at && t < item.at + 18);
+        let drift = 0, scatter = 0;
+        if (thought) {
+          const age = t - thought.at;
+          const letGo = thought.releaseAt ?? thought.at + 14;
+          scatter = smooth((t - letGo) / 3.5);
+          drift = smooth(age / 3) * (1 - scatter);
+        }
+        const spiralAlpha = still || pressedAt !== null ? 0 : .12 * clarity * smooth((10 - t) / 4);
+        draw(t, level, clarity, drift, thought, scatter, cursor, pulse, still, spiralAlpha);
+
+        if (remaining <= 15) {
+          caption(remaining > 5 ? tr('Come back when you’re ready.', 'ゆっくり、ここに戻って。') : '');
+          if (!rang) { rang = true; if (soundOn) sound?.bell(); }
+        } else if (intro < 6) caption(t < 2 ? '' : tr('Settling in…', '静かに、ここへ。'));
+        else if (t < 15 && pressedAt === null) caption(tr('Just be here.', 'ただ、ここに。'), guide);
+        else if (t < 60) {
+          if (held !== null && t - pressedAt >= inhale) caption(tr('Release gently', 'ゆっくり離して'));
+          else caption(rising ? tr('Breathe in', '吸って') : tr('Breathe out', '吐いて'),
+            t < 35 ? guide : tr('At your own pace.', '自分のペースで。'));
+        } else if (thought && thought.releaseAt == null && scatter < .95) {
+          if (t < thought.at + 4) caption(tr('Notice it.', '気づいて。'));
+          else caption(tr('Let it go.', '手放して。'), thought === thoughts[0] ? tr('With your next exhale.', '次に吐く息と一緒に。') : '');
+        } else if (t >= 120 && t < 129) caption(tr('You can let go now.', 'もう、手を離して大丈夫。'));
+        else caption('');
+        if (soundOn && sound) sound.update(level, drift, smooth(intro / 5) * smooth(remaining / 10));
+      }
+      function tick() {
+        const t = elapsed();
+        if (t >= duration) return finish(true);
+        if (t - lastPaint >= 1 / (reduced.matches ? 10 : 30)) { paint(t); lastPaint = t; }
+        frame = requestAnimationFrame(tick);
+      }
+      function finish(returned) {
+        if (closed) return;
+        closed = true;
+        events.abort(); cancelAnimationFrame(frame);
+        // 押したまま帰還したとき、入力欄に流れ込む同じ Space のリピートだけ止める。
+        if (spaceDown) {
+          const guard = new AbortController();
+          const end = () => guard.abort();
+          const onSpace = e => {
+            if (e.code !== 'Space') return;
+            if (e.type === 'keydown' && e.repeat) e.preventDefault();
+            else end();
+          };
+          const opts = { capture: true, signal: guard.signal };
+          window.addEventListener('keydown', onSpace, opts);
+          window.addEventListener('keyup', onSpace, opts);
+          // ダイアログを閉じる際の要素の blur では解除しない。
+          window.addEventListener('blur', end, { signal: guard.signal });
+        }
+        if (audio) {
+          sound?.update(0, 0, 0);
+          if (returned && audio.state === 'running') setTimeout(() => audio.close(), 450);
+          else audio.close();
+        }
+        overlay.close(); overlay.remove(); meditationTeardown = null;
+        if (returned && !touch) DOM.input.focus({ preventScroll: true });
+        resolve(returned ? msgHTML('my-3 text-xs text-secondary', 'Returned to reality.', '現実に戻りました。') : null);
+      }
+      exit.onclick = () => finish(true);
+      overlay.oncancel = e => { e.preventDefault(); finish(true); };
+      overlay.oncontextmenu = e => e.preventDefault();
+      overlay.onpointerdown = e => {
+        if (e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
+        e.preventDefault();
+        overlay.focus({ preventScroll: true });
+        overlay.setPointerCapture(e.pointerId);
+        press(e.pointerId);
+      };
+      overlay.onpointerup = e => {
+        if (held === e.pointerId) enableSound();
+        release(e.pointerId);
+      };
+      overlay.onlostpointercapture = overlay.onpointercancel = e => release(e.pointerId, true);
+      overlay.onkeydown = e => {
+        if (e.key === 'Escape') { e.preventDefault(); finish(true); return; }
+        if (e.code !== 'Space') return;
+        spaceDown = true;
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        if (!e.repeat) press('space');
+      };
+      overlay.onkeyup = e => {
+        if (e.code === 'Space') { spaceDown = false; release('space'); }
+      };
+      window.addEventListener('blur', () => { spaceDown = false; release(held, true); }, listener);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && pausedAt === null) {
+          pausedAt = now(); release(held, true); cancelAnimationFrame(frame);
+          audio?.suspend().catch(audioOff);
+        } else if (!document.hidden && pausedAt !== null) {
+          origin += now() - pausedAt; pausedAt = null;
+          if (audio && soundOn) enableSound();
+          tick();
+        }
+      }, listener);
+
+      meditationTeardown = () => finish(false);
+      document.body.appendChild(overlay);
+      overlay.showModal();
+      overlay.focus({ preventScroll: true });
+      if (pausedAt === null) tick();
+    }
+
     const commands = {
       help: renderFAQ,
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
@@ -6589,30 +7212,133 @@ function cleanAgentAlternativesItem(item) {
         }
         document.body.classList.add('rampage-active');
 
-        const canvas = document.createElement('canvas');
-        canvas.id = 'rampage-canvas';
-        document.body.appendChild(canvas);
-        const ctx = canvas.getContext('2d');
-        // A second, transient layer: fire, smoke, embers and the shell in flight are redrawn
-        // from scratch every frame here, so moving effects never stain the permanent damage.
-        const fxc = document.createElement('canvas');
-        fxc.id = 'rampage-fx';
-        document.body.appendChild(fxc);
-        const fx = fxc.getContext('2d');
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const resize = () => {
-          const prev = (canvas.width && canvas.height) ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
-          canvas.width = window.innerWidth * dpr; canvas.height = window.innerHeight * dpr;
-          canvas.style.width = window.innerWidth + 'px'; canvas.style.height = window.innerHeight + 'px';
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          fxc.width = window.innerWidth * dpr; fxc.height = window.innerHeight * dpr;
-          fxc.style.width = window.innerWidth + 'px'; fxc.style.height = window.innerHeight + 'px';
-          fx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          if (prev) ctx.putImageData(prev, 0, 0);
+        // 下から液晶と亀裂（再描画可能）、煤・擦り傷などの表面、飛散物。
+        const layer = id => {
+          const el = document.createElement('canvas');
+          el.id = id;
+          el.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(el);
+          return el.getContext('2d');
         };
-        resize(); // re-bound with everything else in LISTENERS, below
+        const panel = layer('rampage-panel'), ctx = layer('rampage-canvas'), fx = layer('rampage-fx');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        const wounds = [];
+        let width = 0, height = 0, panelRaf = null;
+        const refreshPanel = () => {
+          if (panelRaf == null) panelRaf = requestAnimationFrame(paintPanel);
+        };
+        const resize = () => {
+          const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+          // 大画面で3枚分の描画バッファが膨らまないよう上限を設ける。
+          const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4000000 / (w * h)));
+          if (width) {
+            for (const hit of wounds) {
+              hit.x *= w / width; hit.y *= h / height;
+              hit.sx *= w / width; hit.sy *= h / height;
+            }
+            for (const s of sections) if (s.dead) {
+              const r = s.rect;
+              s.rect = new DOMRect(r.x * w / width, r.y * h / height, r.width * w / width, r.height * h / height);
+            }
+          }
+          for (const g of [panel, ctx, fx]) {
+            g.canvas.width = Math.round(w * dpr); g.canvas.height = Math.round(h * dpr);
+            g.canvas.style.width = w + 'px'; g.canvas.style.height = h + 'px';
+            g.setTransform(g.canvas.width / w, 0, 0, g.canvas.height / h, 0, 0);
+          }
+          surfaceDirty = true;
+          width = w; height = h;
+          refreshPanel();
+        };
 
-        const rnd = (a, b) => a + Math.random() * (b - a);
+        // 焦げ・擦り傷もHPを持つ傷に結び付ける。描画手順と乱数の初期値を保存し、
+        // 修復・回転時だけ同じ形を再描画する。射撃中は追加分だけ描く。
+        let surfaceSeed = null, surfaceDirty = false;
+        const rnd = (a, b) => {
+          if (surfaceSeed == null) return a + Math.random() * (b - a);
+          surfaceSeed = (Math.imul(1664525, surfaceSeed) + 1013904223) >>> 0;
+          return a + surfaceSeed / 4294967296 * (b - a);
+        };
+        const paintMark = (w, mark) => {
+          ctx.save();
+          ctx.scale(width / mark.width, height / mark.height);
+          ctx.globalAlpha = w.loss / w.peak;
+          surfaceSeed = mark.seed;
+          try { mark.draw(); }
+          finally { surfaceSeed = null; ctx.restore(); }
+        };
+        const addMark = (w, draw) => {
+          if (!w || w.loss < 1e-6) return; // 修復後の遅延描画を捨てる
+          if (!w.marks) w.marks = [];
+          if (w.marks.length >= 128) return;
+          const mark = { width, height, seed: Math.floor(Math.random() * 4294967296), draw };
+          w.marks.push(mark);
+          paintMark(w, mark);
+        };
+
+        // アーセナルで音量を上げたときだけ音声を初期化。ノイズと短い共鳴を重ねる。
+        const volume = document.getElementById('rampage-volume');
+        const level = document.getElementById('rampage-level');
+        let audio = null, master, noise, lastSound = 0;
+        const tune = () => {
+          const value = Number(volume.value);
+          level.textContent = value + '%';
+          if (!value && !audio) return;
+          if (!audio) {
+            try {
+              audio = new AudioContext();
+              master = audio.createGain();
+              master.connect(audio.destination);
+              noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+              const samples = noise.getChannelData(0);
+              for (let i = 0; i < samples.length; i++) samples[i] = rnd(-1, 1);
+            } catch (_) {
+              if (audio) audio.close().catch(() => {});
+              audio = null; volume.disabled = true; level.textContent = tr('Unavailable', '利用不可');
+              return;
+            }
+          }
+          master.gain.value = 0.26 * value / 100;
+          if (value && audio.state === 'suspended') audio.resume().catch(() => {});
+        };
+        const sound = (kind, x) => {
+          if (!audio || !master.gain.value || audio.state !== 'running') return;
+          const now = audio.currentTime;
+          if (kind === 'coin' || kind === 'flame' || kind === 'repair') {
+            if (now - lastSound < 0.065) return;
+            lastSound = now;
+          }
+          const pan = audio.createStereoPanner();
+          pan.pan.value = Math.min(1, Math.max(-1, x * 2 / width - 1)) * 0.8;
+          pan.connect(master);
+          const voice = (hz, endHz, duration, strength, delay = 0, hiss = false) => {
+            const t = now + delay, gain = audio.createGain();
+            const src = hiss ? audio.createBufferSource() : audio.createOscillator();
+            const node = hiss ? audio.createBiquadFilter() : src;
+            if (hiss) { src.buffer = noise; src.connect(node); }
+            node.frequency.setValueAtTime(hz * rnd(0.94, 1.06), t);
+            node.frequency.exponentialRampToValueAtTime(endHz, t + duration);
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(strength, t + 0.004);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+            node.connect(gain); gain.connect(pan);
+            src.start(t); src.stop(t + duration);
+          };
+          if (kind === 'repair') return voice(550, 1280, 0.17, 0.12);
+          if (kind === 'coin') return voice(8100, 2600, 0.11, 0.24, 0, true);
+          if (kind === 'flame') return voice(940, 210, 0.32, 0.9, 0, true);
+          if (kind === 'shock') voice(1800, 42, 0.9, 0.3);
+          const heavy = kind === 'grenade' || kind === 'shock', hammer = kind === 'hammer';
+          const duration = heavy ? 0.94 : kind === 'mg' ? 0.15 : 0.38;
+          voice(hammer ? 145 : 210, heavy ? 28 : 47, duration, 0.77);
+          voice(hammer ? 3600 : 9000, 160, duration, 0.97, 0, true);
+          for (let i = 0; i < (kind === 'mg' ? 1 : 5); i++) {
+            const pitch = rnd(1900, 6100);
+            voice(pitch, pitch * 0.97, rnd(0.06, 0.19), rnd(0.05, 0.13), i * rnd(0.03, 0.09));
+          }
+          if (kind === 'mg' || kind === 'sg') voice(3500, 2800, 0.12, 0.08, rnd(0.3, 0.49));
+        };
+        volume.value = '0'; volume.disabled = false; tune();
 
         // --- Transient FX layer -------------------------------------------------------
         // Fire, smoke, embers and the shell in flight are simulated here and redrawn each
@@ -6641,6 +7367,8 @@ function cleanAgentAlternativesItem(item) {
           fxRaf = parts.length ? requestAnimationFrame(fxFrame) : null;
         };
         const emit = (p) => {
+          // 弾・充填など進行に関わるものは落とさず、装飾粒子だけを間引く。
+          if (!p.essential && parts.length >= (reduced.matches ? 70 : 380)) return p;
           p.age = 0; parts.push(p);
           if (fxRaf == null) { fxPrev = performance.now(); fxRaf = requestAnimationFrame(fxFrame); }
           return p;
@@ -6696,12 +7424,13 @@ function cleanAgentAlternativesItem(item) {
         const ember = (x, y, vx, vy, cool, mark) => emit({
           x, y, vx, vy, cool, mark, px: x, py: y, ttl: rnd(0.5, 1.5), add: true, w: rnd(0.8, 2),
           end(p) { // burning debris scorches wherever it comes to rest
-            if (!p.mark || p.cool) return;
-            ctx.save();
-            const r = rnd(2, 6), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-            g.addColorStop(0, 'rgba(10,7,5,0.45)'); g.addColorStop(1, 'rgba(10,7,5,0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
+            if (!p.mark || p.cool || p.x < 0 || p.x >= width || p.y < 0 || p.y >= height) return;
+            const { x, y } = p;
+            addMark(p.mark, () => {
+              const r = rnd(2, 6), g = ctx.createRadialGradient(x, y, 0, x, y, r);
+              g.addColorStop(0, 'rgba(10,7,5,0.45)'); g.addColorStop(1, 'rgba(10,7,5,0)');
+              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            });
           },
           step(p, dt) {
             p.px = p.x; p.py = p.y;
@@ -6734,7 +7463,7 @@ function cleanAgentAlternativesItem(item) {
         const shockRing = (x, y, reach, ttl, w, alpha) =>
           ringFx(x, y, 6, 6 + reach, ttl, w, 2.4, k => `rgba(255,232,198,${alpha * (1 - k) * (1 - k)})`);
         // Overpressure: the whole pane whites out for a single blink at detonation.
-        const blastFlash = (alpha, ttl) => emit({
+        const blastFlash = (alpha, ttl) => !reduced.matches && emit({
           ttl, add: true, step() { },
           draw(p, k) {
             fx.fillStyle = `rgba(255,244,222,${alpha * (1 - k) * (1 - k)})`;
@@ -6761,87 +7490,176 @@ function cleanAgentAlternativesItem(item) {
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         };
 
-        // Draws one impact's glass damage and returns the power used (no flash/shake;
-        // see recoil() — kept separate so a shotgun blast kicks once, not per pellet).
-        const drawImpact = (x, y, forcePower, reach = 1) => {
-          // Most shots are small chips; a few are big shatters.
-          const power = forcePower != null ? forcePower : Math.pow(rnd(0, 1), 2.2) * 1.5 + 0.4;
-          const holeR = rnd(1.2, 2.6) * (0.7 + power * 0.4);
-          ctx.save();
-          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-          // faint pulverized halo around the hit
-          const haloR = holeR * rnd(2.2, 3.8);
-          const halo = ctx.createRadialGradient(x, y, holeR * 0.5, x, y, haloR);
-          halo.addColorStop(0, 'rgba(225,228,235,0.10)');
-          halo.addColorStop(0.6, 'rgba(225,228,235,0.03)');
-          halo.addColorStop(1, 'rgba(225,228,235,0)');
-          ctx.fillStyle = halo;
-          ctx.beginPath(); ctx.arc(x, y, haloR, 0, Math.PI * 2); ctx.fill();
-
-          // unevenly-spaced radial fractures, each a different length
-          const spokes = Math.floor(rnd(5, 8) + power * 2);
-          const angles = [], lens = [];
-          let a0 = rnd(0, Math.PI * 2);
-          for (let i = 0; i < spokes; i++) {
-            a0 += (Math.PI * 2 / spokes) * rnd(0.45, 1.7);
-            angles.push(a0);
-            lens.push(rnd(20, 110) * power * reach * rnd(0.5, 1.3)); // wide spread in length
+        // 傷ごとに亀裂を固定する。描き直しや修復のたびに乱数で形が変わらないよう
+        // 線の交差判定用の頂点と、明るさ別にまとめた描画用のパスを持つ。
+        const fracture = (hit, power, reach, blunt) => {
+          const { x, y } = hit, span = Math.min(360, 96 * power * reach);
+          const edges = [], paths = Array.from({ length: 5 }, () => new Path2D());
+          const rays = [], count = Math.floor(rnd(5, 8) + power * 2 + (blunt ? 2 : 0));
+          const rot = rnd(0, 2 * Math.PI);
+          // 今回の破断域と重なる過去の線だけを画面座標から着弾点基準に変換。
+          const obstacles = [];
+          for (const w of wounds) {
+            if (!w.glass || Math.abs(x - w.x) > span + w.glass.span * w.sx ||
+                Math.abs(y - w.y) > span + w.glass.span * w.sy) continue;
+            for (const [a, b] of w.glass.edges) {
+              const u = w.x - x + a.x * w.sx, v = w.y - y + a.y * w.sy;
+              const dx = (b.x - a.x) * w.sx, dy = (b.y - a.y) * w.sy;
+              if (Math.abs(u) <= span + Math.abs(dx) && Math.abs(v) <= span + Math.abs(dy))
+                obstacles.push({ u, v, dx, dy });
+            }
           }
-
-          // each fracture: faintly heavier at the hole, tapering to a hairline, jagged + branching
-          angles.forEach((ang, idx) => {
-            const len = lens[idx];
-            const segs = Math.floor(rnd(4, 9));
-            let cx = x + Math.cos(ang) * holeR, cy = y + Math.sin(ang) * holeR, a = ang;
-            let w = rnd(0.7, 1.4) * Math.min(1.3, 0.7 + power * 0.4);
-            for (let s = 0; s < segs; s++) {
-              a += rnd(-0.24, 0.24);
-              const step = len / segs;
-              const nx = cx + Math.cos(a) * step, ny = cy + Math.sin(a) * step;
-              stroke(cx, cy, nx, ny, Math.max(0.3, w), 0.5 - s * 0.05);
-              // splinter branch
-              if (Math.random() > 0.5 && s > 0) {
-                let ba = a + (Math.random() < 0.5 ? 1 : -1) * rnd(0.4, 1.1);
-                let bx = nx, by = ny, bw = w * 0.55;
-                const bsegs = Math.floor(rnd(1, 4));
-                for (let b = 0; b < bsegs; b++) {
-                  ba += rnd(-0.3, 0.3);
-                  const bl = step * rnd(0.4, 1.0);
-                  const ex = bx + Math.cos(ba) * bl, ey = by + Math.sin(ba) * bl;
-                  stroke(bx, by, ex, ey, Math.max(0.25, bw), 0.3);
-                  bx = ex; by = ey; bw *= 0.7;
-                }
+          const line = (a, b, tone) => {
+            let t = 1;
+            const dx = b.x - a.x, dy = b.y - a.y;
+            for (const o of obstacles) {
+              const det = dx * o.dy - dy * o.dx;
+              if (Math.abs(det) < 1e-6) continue;
+              const u = o.u - a.x, v = o.v - a.y;
+              const d = (u * o.dy - v * o.dx) / det, s = (u * dy - v * dx) / det;
+              if (d > 0.0001 && d < t && s >= 0 && s <= 1) t = d;
+            }
+            // 最初にぶつかったヒビで止める。短い線も次の着弾時の障害物になる。
+            const end = t === 1 ? b : { x: a.x + t * dx, y: a.y + t * dy };
+            edges.push([a, end]);
+            paths[tone].moveTo(a.x, a.y); paths[tone].lineTo(end.x, end.y);
+            return end;
+          };
+          const point = (p, angle, len) => ({ x: p.x + Math.cos(angle) * len, y: p.y + Math.sin(angle) * len });
+          for (let i = 0; i < count; i++) {
+            let angle = rot + (i + rnd(-0.32, 0.32)) * Math.PI * 2 / count;
+            const ray = [{ x: 0, y: 0 }], length = span * rnd(0.38, 1);
+            const step = Math.min(20, length / 6);
+            for (let d = 0; d < length;) {
+              const len = Math.min(length - d, step * (d < 35 ? 0.48 : 1) * rnd(0.7, 1.3));
+              d += len; angle += rnd(-0.16, 0.16);
+              const p = ray[ray.length - 1], to = point(p, angle, len);
+              const q = line(p, to, d < length * 0.3 ? 2 : d < length * 0.68 ? 1 : 0);
+              ray.push(q);
+              if (q !== to || q.x + x < 0 || q.y + y < 0 || q.x + x > width || q.y + y > height) break;
+              if (d > 22 && Math.random() < 0.19) {
+                const a = angle + (Math.random() < 0.5 ? -1 : 1) * rnd(0.35, 0.9);
+                const tip = point(q, a, len * 0.8);
+                if (line(q, tip, 0) === tip) line(tip, point(tip, a + rnd(-0.3, 0.3), len * 0.7), 0);
               }
-              cx = nx; cy = ny; w *= 0.72;
+            }
+            rays.push(ray);
+          }
+          // 同心円を重ねず、隣の亀裂の実際の頂点を結ぶ。割れた面の一部が光を拾う。
+          rays.forEach((r, i) => {
+            const s = rays[(i + 1) % count];
+            for (const j of (blunt ? [1, 2, 3, 5, 7, 10] : [2, 4])) {
+              if (!r[j] || !s[j] || Math.random() < (j > 5 ? 0.68 : 0.32)) continue;
+              const p = r[j], q = s[j];
+              const m = { x: (p.x + q.x) * 0.53 + rnd(-2, 2), y: (p.y + q.y) * 0.53 + rnd(-2, 2) };
+              if (line(p, m, 1) !== m || line(m, q, 0) !== q || j > 5 || Math.random() > 0.48) continue;
+              const face = paths[3];
+              face.moveTo(p.x, p.y); face.lineTo(m.x, m.y); face.lineTo(q.x, q.y);
+              face.lineTo(s[j - 1].x, s[j - 1].y); face.lineTo(r[j - 1].x, r[j - 1].y); face.closePath();
             }
           });
-
-          // irregular web rings linking adjacent fractures (the connective cracks)
-          const ringCount = Math.floor(rnd(1, 3) + power);
-          for (let r = 1; r <= ringCount; r++) {
-            const frac = r / (ringCount + 1);
-            for (let i = 0; i < angles.length; i++) {
-              const j = (i + 1) % angles.length;
-              const rr1 = holeR + lens[i] * frac * rnd(0.75, 1.15);
-              const rr2 = holeR + lens[j] * frac * rnd(0.75, 1.15);
-              const p1x = x + Math.cos(angles[i]) * rr1, p1y = y + Math.sin(angles[i]) * rr1;
-              const p2x = x + Math.cos(angles[j]) * rr2, p2y = y + Math.sin(angles[j]) * rr2;
-              if (Math.random() > 0.3) stroke(p1x, p1y, p2x, p2y, rnd(0.3, 0.6), 0.2 - r * 0.03);
-            }
+          const grit = paths[4], radius = blunt ? 12 : 2 + power * 2;
+          for (let i = 0; i < (blunt ? 75 : 14); i++) {
+            const a = rnd(0, Math.PI * 2), p = point({ x: 0, y: 0 }, a, radius * Math.random());
+            const b = point(p, a + 1, rnd(0.5, 3)), c = point(p, a - 0.4, rnd(1, 4));
+            grit.moveTo(p.x, p.y); grit.lineTo(b.x, b.y); grit.lineTo(c.x, c.y); grit.closePath();
           }
+          // 芯が抜けた縁も、周囲の放射状の亀裂と同じ方向に欠ける。
+          const hole = new Path2D();
+          for (const ray of rays) {
+            const p = ray[1], r = rnd(0.64, 1.28) / Math.hypot(p.x, p.y);
+            hole.lineTo(p.x * r, p.y * r);
+          }
+          hole.closePath();
+          return { paths, edges, span, blunt, radius, hole };
+        };
 
-          // the bullet hole: a small jagged shattered polygon, not a clean circle
-          jaggedPath(ctx, x, y, holeR, Math.floor(rnd(7, 12)), 0.2);
-          ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fill();
-          ctx.strokeStyle = 'rgba(225,228,235,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
-          ctx.restore();
-          return power;
+        // 内部パネル。黒い染みの縁で色が分かれ、断線した列だけが端まで残る。
+        const bleed = w => {
+          const level = Math.min(1, (w.stress - 1) / 3);
+          if (level <= 0) return;
+          const radius = 5 + 49 * Math.sqrt(level);
+          const colors = ['#ef4486', '#4ce4a2', '#6580fd', '#020203', '#cefaff'];
+          for (let i = 0; i < 14 * level; i++) {
+            const offset = Math.round(Math.sin(w.seed + i * 37) * radius * 0.55);
+            panel.fillStyle = colors[i % colors.length]; panel.globalAlpha = 0.32 + level * 0.46;
+            const end = Math.sin(w.seed) > 0 ? height : -height;
+            panel.fillRect(Math.round(w.x) + offset, w.y, i % 4 ? 1 : 2, end);
+            if (i === 7) panel.fillRect(w.x, Math.round(w.y) + offset, w.x > width / 2 ? width : -width, 1);
+          }
+          panel.globalAlpha = 1;
+          // 染みの輪郭を固定し、濃い中心の外にだけ細い干渉色を残す。
+          panel.save(); panel.translate(w.x, w.y);
+          panel.scale(radius, radius * 0.86);
+          if (!w.ink) {
+            w.ink = new Path2D();
+            for (let i = 0; i < 96; i++) {
+              const a = i * Math.PI / 48, phase = w.seed + a * 3;
+              const r = 0.91 + 0.16 * Math.sin(phase) + 0.13 * Math.cos(a * 5) +
+                0.08 * Math.cos(phase + a * 6) + 0.05 * Math.sin(phase * 7) + rnd(-0.05, 0.05);
+              w.ink.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            w.ink.closePath();
+          }
+          panel.lineJoin = 'round';
+          panel.lineWidth = 0.21; panel.strokeStyle = '#44226766'; panel.stroke(w.ink);
+          panel.lineWidth = 0.09; panel.strokeStyle = '#5957949c'; panel.stroke(w.ink);
+          panel.fillStyle = '#000002'; panel.fill(w.ink);
+          panel.restore();
+        };
+        function paintPanel() {
+          panelRaf = null;
+          if (surfaceDirty) {
+            ctx.clearRect(0, 0, width, height);
+            for (const w of wounds) if (w.marks) for (const mark of w.marks) paintMark(w, mark);
+            surfaceDirty = false;
+          }
+          panel.clearRect(0, 0, width, height);
+          for (const w of wounds) if (w.stress > 1) bleed(w);
+          for (const w of wounds) {
+            if (!w.glass) continue;
+            const { paths, blunt, radius, hole } = w.glass;
+            panel.save(); panel.translate(w.x, w.y); panel.scale(w.sx, w.sy);
+            panel.globalAlpha = Math.min(1, w.loss / w.peak * 1.4);
+            panel.fillStyle = 'rgba(196,224,251,.1)'; panel.fill(paths[3]);
+            panel.lineCap = 'round';
+            for (let i = 0; i < 3; i++) {
+              panel.translate(0.65, 0.65);
+              panel.strokeStyle = 'rgba(0,2,6,.76)'; panel.lineWidth = 1.3 + i * 0.36; panel.stroke(paths[i]);
+              panel.translate(-0.65, -0.65);
+              panel.strokeStyle = 'rgba(210,228,248,' + (0.36 + 0.2 * i) + ')';
+              panel.lineWidth = 0.53 + i * 0.33; panel.stroke(paths[i]);
+            }
+            panel.fillStyle = 'rgba(226,239,255,.73)'; panel.fill(paths[4]);
+            if (!blunt || w.stress > 1.7) {
+              const scale = radius * 0.37 + w.stress * (blunt ? 3.6 : 1.8);
+              panel.scale(scale, scale);
+              panel.fillStyle = '#030408'; panel.fill(hole);
+              panel.strokeStyle = 'rgba(223,241,255,.55)'; panel.lineWidth = 0.85 / scale; panel.stroke(hole);
+            }
+            panel.restore();
+          }
+        }
+
+        const drawImpact = (x, y, amount, power, reach = 1, blunt = false, kind = 'impact') => {
+          const w = damageAt(x, y, amount, blunt ? 0.95 : Math.min(1.8, amount * 0.065), kind);
+          if (!w) return;
+          if (!w.glass || (blunt && !w.glass.blunt)) {
+            w.glass = null;
+            w.sx = w.sy = 1;
+            w.glass = fracture(w, power, reach, blunt);
+            refreshPanel();
+          } else if (w.stress > 1) {
+            // 破損済みの箇所は亀裂の重ね描きを避け、欠けと飛散を増やす。
+            for (let i = 0; i < 3; i++) chip(x, y, rnd(-125, 125), -rnd(45, 185));
+          }
+          return w;
         };
 
         // One shake, its amplitude scaled continuously by power through --kick, so a graze
         // and a direct hit no longer rattle the screen by the same amount.
         const kick = (power, blast) => {
+          if (reduced.matches) return;
           const hard = power > 1.2;
           document.body.style.setProperty('--kick', (blast ? power : hard ? power / 1.6 : Math.max(0.35, power)).toFixed(2));
           document.body.classList.remove('rampage-shake', 'rampage-shake-hard', 'rampage-shake-blast');
@@ -6873,7 +7691,7 @@ function cleanAgentAlternativesItem(item) {
               fx.closePath(); fx.fill();
             }
           });
-          kick(power);
+          if (hot) kick(power);
         };
         // The instant of contact: a hot ring flaring out and gone in a breath, so a hit
         // registers at once instead of waiting for the eye to find the new scar.
@@ -6891,7 +7709,7 @@ function cleanAgentAlternativesItem(item) {
           const extras = (SECTION_EXTRA[sel] || []).map(s => document.querySelector(s)).filter(Boolean);
           return { el, extras, hp: 300, max: 300, dead: false, bar: null };
         }).filter(Boolean);
-        const flownEls = [], rampageIntervals = [], strippedEls = [], rampageTimers = [];
+        const flownEls = new Set(), strippedEls = new Set(), rampageTimers = [];
         // Staged effects (a blast settling over ~half a second) run on timers; a ceasefire
         // in the middle of one must not keep painting a canvas that is already gone.
         // 撃つたびに足すので、済んだタイマーは一覧から外す（長く撃ち続けても配列が伸びない）
@@ -6905,13 +7723,15 @@ function cleanAgentAlternativesItem(item) {
 
         // `bucket` records the section's own debris as well, so nano repair can fly back
         // exactly what this collapse threw off (flownEls stays the catch-all for teardown).
-        const flyOff = (el, bucket) => {
-          if (!el || !el.style) return;
-          setTransformVars(el);
+        const flyOff = ({ el, dx, distance }, bucket) => {
+          const push = dx / Math.max(20, distance);
+          el.style.setProperty('--dx', (push * rnd(100, 360) + rnd(-50, 50)) + 'px');
+          el.style.setProperty('--dy', height + 'px');
+          el.style.setProperty('--deg', (push * rnd(60, 210) + rnd(-25, 25)) + 'deg');
           el.classList.remove('rebuilding-element');
           el.classList.add('meltdown-element');
-          flownEls.push(el);
-          if (bucket) bucket.push(el);
+          flownEls.add(el);
+          bucket.push(el);
         };
         const SECTION_JA = {
           'TITLEBAR': 'タイトルバー',
@@ -6923,7 +7743,13 @@ function cleanAgentAlternativesItem(item) {
           'TERMINAL-FOOTER': 'ターミナルフッター'
         };
         const nameOf = (s) => { const en = (s.el.id || 'section').toUpperCase(); return { en, ja: SECTION_JA[en] || 'セクション' }; };
-        const collapseSection = (s) => {
+        // 言語変更後も同じ診断だけを解決し、他のコマンドのエラーを残す。
+        const clearCollapseProblem = s => {
+          const i = problems.indexOf(s.problem);
+          s.problem = null;
+          if (i >= 0) problems.splice(i, 1);
+        };
+        const collapseSection = (s, x, y) => {
           s.dead = true;
           // Once it has flown off, the element's own rect is meaningless — remember the
           // footprint it left behind so nano repair has something to aim at.
@@ -6935,16 +7761,21 @@ function cleanAgentAlternativesItem(item) {
           const els = [s.el, ...s.extras].flatMap(r => [r, ...r.querySelectorAll('*')]).filter(el => !safe.has(el) && !el.closest('#input-line'));
           // The section box itself can't fly when it holds the protected input (e.g. #panel),
           // so strip its frame (border/bg/shadow) — otherwise an empty outline lingers.
-          [s.el, ...s.extras].forEach(r => { if (safe.has(r)) { r.classList.add('rampage-stripped'); strippedEls.push(r); s.stripped.push(r); } });
+          [s.el, ...s.extras].forEach(r => { if (safe.has(r)) { r.classList.add('rampage-stripped'); strippedEls.add(r); s.stripped.push(r); } });
+          // 先に位置を読み切り、着弾点に近い要素から外側へ。親の枠は最後に落とす。
+          const debris = els.map(el => {
+            const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - x;
+            const distance = Math.hypot(dx, r.top + r.height / 2 - y);
+            return { el, dx, distance, delay: Math.min(440, distance * 0.6) + (el === s.el ? 180 : 0) };
+          }).sort((a, b) => a.delay - b.delay);
           let i = 0;
-          const iv = setInterval(() => { // staggered fly-off, exactly like meltdown.sh
-            for (let k = 0; k < 6; k++) {
-              if (i >= els.length) { clearInterval(iv); return; }
-              flyOff(els[i++], s.flown);
-            }
+          const started = performance.now();
+          const iv = setInterval(() => {
+            const elapsed = reduced.matches ? Infinity : performance.now() - started;
+            while (i < debris.length && debris[i].delay <= elapsed) flyOff(debris[i++], s.flown);
+            if (i >= debris.length) { clearInterval(iv); s.iv = null; }
           }, 25);
           s.iv = iv;
-          rampageIntervals.push(iv);
           const { en: nameEn, ja: nameJa } = nameOf(s);
 
           const termMsg = tr(
@@ -6958,34 +7789,72 @@ function cleanAgentAlternativesItem(item) {
             `${nameJa} 崩壊 — 構造的整合性喪失`
           );
           addProblem('error', probMsg, { file: 'rampage.exe' });
+          s.problem = problems[problems.length - 1];
         };
 
         const hpColor = (f) => f > 0.5 ? '#4eb85a' : f > 0.25 ? '#e0a93e' : '#e0524e';
         const updateBar = (s) => {
           if (s.dead) return;
-          const r = s.el.getBoundingClientRect();
-          if (r.width < 2 || r.height < 2) return;
+          const r = visibleRect(s);
+          if (!r || r.width < 2 || r.height < 2) { if (s.bar) s.bar.hidden = true; return; }
+          if (s.bar) s.bar.hidden = false;
           if (!s.bar) { s.bar = document.createElement('div'); s.bar.className = 'rampage-hpbar'; s.bar.innerHTML = '<i></i>'; DOM.app.appendChild(s.bar); }
           const f = Math.max(0, s.hp / s.max);
           s.bar.style.cssText = `left:${r.left + 4}px;top:${r.top + 4}px;width:${Math.min(120, r.width - 8)}px;`;
           s.bar.firstChild.style.cssText = `width:${f * 100}%;background:${hpColor(f)};`;
         };
 
-        const damageAt = (x, y, amount) => {
-          // pick the most specific (smallest) non-dead section containing the point
+        // 画面外に退避しているドックや、閉じたサイドバーは被弾しない。
+        const visibleRect = (s, el = s.el) => {
+          if (s.dead || (s.el === sidebarEl && sidebarHidden()) || (s.el === agentDockEl && !agentDockOpen())) return null;
+          const r = el.getBoundingClientRect();
+          const left = Math.max(0, r.left), top = Math.max(0, r.top);
+          const right = Math.min(width, r.right), bottom = Math.min(height, r.bottom);
+          return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : null;
+        };
+        const sectionAt = (x, y) => {
+          if (x < 0 || y < 0 || x >= width || y >= height) return null;
           let hit = null, best = Infinity;
           for (const s of sections) {
-            if (s.dead) continue;
-            const r = s.el.getBoundingClientRect();
-            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-              const area = r.width * r.height;
+            for (const el of [s.el, ...s.extras]) {
+              const r = visibleRect(s, el);
+              if (!r || x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+              // 重なった部分は前面の MAGI、次にスマホのサイドバーを優先する。
+              if (el === agentDockEl && dockOverlay.matches) return s;
+              const area = el === sidebarEl && isMobile() ? 0 : r.width * r.height;
               if (area < best) { best = area; hit = s; }
             }
           }
-          if (!hit) return;
-          hit.hp -= amount;
-          if (hit.hp <= 0) { hit.hp = 0; collapseSection(hit); }
+          return hit;
+        };
+
+        // 同種の傷だけをまとめる。表面の擦り傷をガラス破断の起点にはしない。
+        const damageAt = (x, y, amount, stress = 0, kind = 'impact', hit = sectionAt(x, y)) => {
+          if (!hit || hit.dead || amount <= 0) return null;
+          let w = null, distance = Infinity, nearbyCrack = false;
+          for (const other of wounds) {
+            if (other.section !== hit) continue;
+            const d = Math.hypot(x - other.x, y - other.y);
+            if ((other.glass || other.stress > 1) && d > 32 && d < 94) nearbyCrack = true;
+            if (other.kind === kind && d < distance) { distance = d; w = other; }
+          }
+          if (!w || distance > (stress >= 0.9 ? 32 : 18)) {
+            w = { section: hit, kind, x, y, sx: 1, sy: 1, loss: 0, peak: 0, stress: 0, heat: 0, time: 0, seed: rnd(0, 6.28) };
+            wounds.push(w);
+          }
+          if (stress >= 0.9 && nearbyCrack) stress += 0.65;
+          const loss = Math.min(hit.hp, amount);
+          if (w.loss < w.peak) { if (w.marks) surfaceDirty = true; refreshPanel(); }
+          w.loss += loss; w.peak = Math.max(w.peak, w.loss);
+          // 同じ場所を撃ち続けても、欠損が最大になった後はHPと飛散物だけを更新。
+          if (w.stress < 5 && stress > 0) {
+            w.stress = Math.min(5, w.stress + stress);
+            refreshPanel();
+          }
+          hit.hp -= loss;
+          if (hit.hp < 1e-6) { hit.hp = 0; collapseSection(hit, x, y); }
           else updateBar(hit);
+          return w;
         };
 
         // Bring a collapsed section back: stop whatever is still flying off, un-strip the
@@ -6993,18 +7862,20 @@ function cleanAgentAlternativesItem(item) {
         const reviveSection = (s) => {
           s.dead = false;
           if (s.iv) { clearInterval(s.iv); s.iv = null; }
-          s.stripped.forEach(el => el.classList.remove('rampage-stripped'));
+          s.stripped.forEach(el => { el.classList.remove('rampage-stripped'); strippedEls.delete(el); });
           s.flown.forEach(el => {
             el.classList.remove('meltdown-element');
             el.classList.add('rebuilding-element');
-            later(1000, () => { el.classList.remove('rebuilding-element'); clearTransformVars(el); });
+            later(1000, () => {
+              if (!el.classList.contains('rebuilding-element')) return;
+              el.classList.remove('rebuilding-element'); clearTransformVars(el); flownEls.delete(el);
+            });
           });
           s.flown = []; s.stripped = []; s.rect = null;
           const { en, ja } = nameOf(s);
           printToTerminal(`<div class="text-xs mt-1 font-bold" style="color:#4eb85a;">${tr(`✓ ${en} RESTORED — structural integrity recovered.`, `✓ ${ja} 復旧 — 構造的整合性を回復しました。`)}</div>`);
-          // the collapse filed a diagnostic; mending the section is what resolves it
-          const pi = problems.findIndex(p => p.file === 'rampage.exe' && (p.msg.startsWith(en) || p.msg.startsWith(ja)));
-          if (pi >= 0) { problems.splice(pi, 1); recountProblems(); }
+          clearCollapseProblem(s);
+          recountProblems();
           later(1050, () => { // the bar can only be placed once it has flown home
             updateBar(s);
             s.el.classList.add('rampage-mended'); // one green pulse through the mended section
@@ -7012,23 +7883,28 @@ function cleanAgentAlternativesItem(item) {
           });
         };
 
-        // The inverse of damageAt: put HP back into the section under the cursor. A live
-        // section that still has damage wins; otherwise a collapsed one whose old footprint
-        // the cursor is over, which comes back once it is 40% mended.
+        // 生きている区画では照準近くの傷だけを直す。崩壊中は跡地を長押しして
+        // 40%まで復旧できる。画面回転で区画の位置が変わっても傷の持ち主にHPを返す。
         const healAt = (x, y, amount) => {
-          let live = null, best = Infinity, dead = null;
-          for (const s of sections) {
-            const r = s.dead ? s.rect : s.el.getBoundingClientRect();
-            if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
-            if (s.dead) { if (!dead) dead = s; continue; }
-            const area = r.width * r.height;
-            if (area < best) { best = area; live = s; }
+          let target = null, best = Infinity;
+          for (const w of wounds) {
+            const s = w.section, d = Math.hypot(w.x - x, w.y - y);
+            const r = s.rect;
+            const inRuins = s.dead && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+            if (d > 46 && !inRuins) continue;
+            if (d < best) { best = d; target = w; }
           }
-          const s = (live && live.hp < live.max) ? live : (dead || live);
-          if (!s || s.hp >= s.max) return;
-          s.hp = Math.min(s.max, s.hp + amount);
+          if (!target) return;
+          const s = target.section, restored = Math.min(amount, target.loss);
+          target.stress *= 1 - restored / target.loss;
+          target.heat = 0;
+          target.loss -= restored;
+          if (target.marks) surfaceDirty = true;
+          if (target.loss < 1e-6) wounds.splice(wounds.indexOf(target), 1);
+          s.hp = Math.min(s.max, s.hp + restored);
           if (s.dead) { if (s.hp >= s.max * 0.4) reviveSection(s); }
           else updateBar(s);
+          refreshPanel();
         };
 
         // Arsenal. Switch via the target icon in the activity bar (Arsenal view), or run `rampage <name>`.
@@ -7037,7 +7913,13 @@ function cleanAgentAlternativesItem(item) {
         const weapon = () => WEAPONS[wIdx].key;
 
         const announce = () => { rampageWeaponKey = WEAPONS[wIdx].key; renderArsenal(); printToTerminal(`<div class="text-xs mt-1" style="color:#e0524e;">${tr(`▸ Armed: <b>${WEAPONS[wIdx].label}</b>`, `▸ 装備: <b>${WEAPONS[wIdx].label_ja}</b>`)}</div>`); };
-        const setWeapon = (key) => { const i = WEAPONS.findIndex(w => w.key === key); if (i >= 0 && i !== wIdx) { wIdx = i; announce(); } };
+        const setWeapon = key => {
+          const i = WEAPONS.findIndex(w => w.key === key);
+          if (i < 0 || i === wIdx) return;
+          onCancel();
+          wIdx = i;
+          announce();
+        };
         rampageSetWeapon = setWeapon;
         rampageWeaponKey = WEAPONS[wIdx].key;
         // Reveal the Arsenal icon in the activity bar and reflect the armed weapon.
@@ -7047,7 +7929,7 @@ function cleanAgentAlternativesItem(item) {
         // when it is ready — whichever weapon happens to be in hand.
         shockReadyAt = performance.now() + 18000;
         let shockWasReady = false;
-        rampageIntervals.push(setInterval(() => {
+        const arsenalTimer = setInterval(() => {
           const ready = performance.now() >= shockReadyAt;
           if (ready && !shockWasReady) {
             printToTerminal(`<div class="text-xs mt-1" style="color:#7fd4ff;">${tr('▸ SHOCK CANNON: energy charge complete. Hold to charge, release at 120% to fire.',
@@ -7055,7 +7937,7 @@ function cleanAgentAlternativesItem(item) {
           }
           shockWasReady = ready;
           renderArsenal(); // cheap, and it keeps the countdown honest even when the view is closed
-        }, 1000));
+        }, 1000);
         renderArsenal();
 
         let holdTimer = null, lastX = 0, lastY = 0, scratching = false, slx = 0, sly = 0;
@@ -7128,51 +8010,56 @@ function cleanAgentAlternativesItem(item) {
         // brass and hazes the air with powder smoke — the tells of a gun being emptied.
         let mgClimb = 0;
         const fireMG = (x, y) => {
+          sound('mg', x);
           mgClimb = Math.min(17, mgClimb + 1.4); // the muzzle walks up the longer you hold
           const ax = x + rnd(-6, 6), ay = y - mgClimb + rnd(-6, 6);
-          const power = drawImpact(ax, ay);
+          const power = rnd(0.48, 1.05);
+          drawImpact(ax, ay, 4, power);
           hitFlash(ax, ay, power);
           recoil(x, y - mgClimb * 0.6, power);
           casing(x + rnd(3, 12), y - mgClimb * 0.6 + rnd(-5, 5));
           if (Math.random() > 0.55) puff(x + rnd(-9, 9), y - mgClimb * 0.6 - rnd(0, 8), rnd(4, 9), rnd(0.7, 1.4), rnd(-34, 34), -rnd(20, 60), rnd(0.05, 0.11), 0.2);
-          damageAt(ax, ay, 4);
         };
         // shotgun: one blast throwing a cone of pellets. They do NOT all land at once — the
         // farther a pellet flies the later it bites, so the spread visibly opens outward.
         const fireShotgun = (x, y) => {
-          drawImpact(x, y, rnd(0.9, 1.5)); // central concussion
+          sound('sg', x);
+          drawImpact(x, y, 7, rnd(0.9, 1.5)); // central concussion
           hitFlash(x, y, 1.8);
           const pellets = Math.floor(rnd(10, 18));
           for (let i = 0; i < pellets; i++) {
             const ang = rnd(0, Math.PI * 2);
             const dist = Math.pow(Math.random(), 0.6) * rnd(55, 160);
-            later(dist * 0.34, () => drawImpact(x + Math.cos(ang) * dist, y + Math.sin(ang) * dist, rnd(0.3, 0.85)));
+            later(dist * 0.34, () => drawImpact(x + Math.cos(ang) * dist, y + Math.sin(ang) * dist, 10 / pellets, rnd(0.3, 0.65)));
           }
           for (let i = 0; i < 7; i++) { // the cone of smoke the muzzle dumps out with it
             const a = rnd(0, Math.PI * 2), s = rnd(60, 200);
             puff(x + rnd(-8, 8), y + rnd(-8, 8), rnd(8, 18), rnd(0.7, 1.5), Math.cos(a) * s, Math.sin(a) * s * 0.9 - 30, rnd(0.07, 0.15), 0.3);
           }
           casing(x + rnd(6, 16), y + rnd(-6, 6), true); // the hull kicked clear
-          recoil(x, y, 1.7); damageAt(x, y, 17); // one big kick for the whole blast
+          recoil(x, y, 1.7);
         };
         // coin: a fine bright scratch traced along the drag, like keying a car's paint.
         // Pressure follows speed — drag it slowly and it bites deep and bright; whip it
         // across and it barely marks, exactly as a hand does.
         const scratchSeg = (x1, y1, x2, y2) => {
+          sound('coin', x2);
           const d = Math.hypot(x2 - x1, y2 - y1);
           const bite = Math.max(0.15, Math.min(1, 26 / (d + 8)));
-          const jx = rnd(-1.5, 1.5), jy = rnd(-1.5, 1.5); // hand jitter
-          stroke(x1, y1, x2 + jx, y2 + jy, rnd(0.3, 0.6) + bite * 0.6, 0.25 + bite * 0.5);
-          if (Math.random() > 0.75 - bite * 0.3) { // tiny metal/paint fleck catching the light
-            ctx.save(); ctx.fillStyle = `rgba(235,238,245,${0.4 + bite * 0.4})`;
-            ctx.beginPath(); ctx.arc(x2 + rnd(-2, 2), y2 + rnd(-2, 2), rnd(0.4, 1.1), 0, Math.PI * 2); ctx.fill(); ctx.restore();
-          }
+          const scratch = damageAt(x2, y2, 0.4 * (0.5 + bite), 0, 'scratch');
+          addMark(scratch, () => {
+            const jx = rnd(-1.5, 1.5), jy = rnd(-1.5, 1.5); // hand jitter
+            stroke(x1, y1, x2 + jx, y2 + jy, rnd(0.3, 0.6) + bite * 0.6, 0.25 + bite * 0.5);
+            if (rnd(0, 1) > 0.75 - bite * 0.3) { // tiny metal/paint fleck catching the light
+              ctx.save(); ctx.fillStyle = `rgba(235,238,245,${0.4 + bite * 0.4})`;
+              ctx.beginPath(); ctx.arc(x2 + rnd(-2, 2), y2 + rnd(-2, 2), rnd(0.4, 1.1), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            }
+          });
           if (Math.random() > 0.84 - bite * 0.24) { // a spark struck off the surface
             const a = Math.atan2(y2 - y1, x2 - x1) + rnd(-2.4, 2.4), sp = rnd(40, 160);
             ember(x2, y2, Math.cos(a) * sp, Math.sin(a) * sp - rnd(10, 70), true);
           }
           if (Math.random() > 0.82) puff(x2, y2, rnd(2, 5), rnd(0.5, 0.9), rnd(-22, 22), -rnd(5, 26), 0.07, 0); // ground-off powder
-          damageAt(x2, y2, 0.4 * (0.5 + bite)); // only lightly scratches — barely dents HP
         };
         // Heat leaves nothing like a bullet does: there is no entry point, so no hole and no
         // radial star. A thermal crack WANDERS — it opens somewhere inside the burn, drifts
@@ -7186,8 +8073,8 @@ function cleanAgentAlternativesItem(item) {
             a += rnd(-0.55, 0.55); // no straight runs: the split follows the heat
             const len = rnd(4, 11), nx = cx + Math.cos(a) * len, ny = cy + Math.sin(a) * len;
             stroke(cx, cy, nx, ny, Math.max(0.25, w), 0.38 - i * 0.025);
-            if (Math.random() > 0.82) { // an occasional shallow fork
-              const ba = a + (Math.random() < 0.5 ? 1 : -1) * rnd(0.3, 0.8);
+            if (rnd(0, 1) > 0.82) { // an occasional shallow fork
+              const ba = a + (rnd(0, 1) < 0.5 ? 1 : -1) * rnd(0.3, 0.8);
               stroke(nx, ny, nx + Math.cos(ba) * len * 0.7, ny + Math.sin(ba) * len * 0.7, Math.max(0.22, w * 0.6), 0.2);
             }
             cx = nx; cy = ny; w *= 0.9;
@@ -7207,26 +8094,39 @@ function cleanAgentAlternativesItem(item) {
         // cursor is sweeping, so it reads as a nozzle rather than a puddle of light; the fire
         // rolls out, rises and cools into smoke on its own, and the surface chars underneath.
         const flame = (x, y) => {
-          const cx = x + rnd(-9, 9), cy = y + rnd(-9, 9), r = rnd(10, 26);
-          ctx.save(); // the char that stays on the glass
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-          g.addColorStop(0, 'rgba(12,7,4,0.6)');    // burnt through to black at the core
-          g.addColorStop(0.32, 'rgba(45,22,9,0.42)');
-          g.addColorStop(0.62, 'rgba(190,84,28,0.2)'); // still glowing brown at the edge of the burn
-          g.addColorStop(1, 'rgba(255,160,40,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-          // soot laid down in feathered patches, the same deposit a blast leaves — this is
-          // what makes a burn read as burnt once the flame has moved on
-          if (Math.random() > 0.45) sootPatch(x + rnd(-15, 15), y + rnd(-15, 15), rnd(9, 21), rnd(0.05, 0.15));
-          if (Math.random() > 0.8) heatCrack(x, y); // the surface splitting under the heat
-          if (Math.random() > 0.8) blister(x, y);     // char bubbling up off it
-          damageAt(x, y, 2.5); // sustained burn
+          sound('flame', x);
+          const burn = damageAt(x, y, 2.5, 0, 'burn');
+          addMark(burn, () => {
+            const cx = x + rnd(-9, 9), cy = y + rnd(-9, 9), r = rnd(10, 26);
+            ctx.save(); // the char that stays on the glass
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            g.addColorStop(0, 'rgba(12,7,4,0.6)');    // burnt through to black at the core
+            g.addColorStop(0.32, 'rgba(45,22,9,0.42)');
+            g.addColorStop(0.62, 'rgba(190,84,28,0.2)'); // still glowing brown at the edge of the burn
+            g.addColorStop(1, 'rgba(255,160,40,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            // soot laid down in feathered patches, the same deposit a blast leaves — this is
+            // what makes a burn read as burnt once the flame has moved on
+            if (rnd(0, 1) > 0.45) sootPatch(x + rnd(-15, 15), y + rnd(-15, 15), rnd(9, 21), rnd(0.05, 0.15));
+            if (rnd(0, 1) > 0.8) heatCrack(x, y); // the surface splitting under the heat
+            if (rnd(0, 1) > 0.8) blister(x, y);     // char bubbling up off it
+          });
+          // 火を離せば冷える。熱を溜めた場所だけが変色し、やがて液晶まで焼ける。
+          if (burn) {
+            const now = performance.now();
+            burn.heat = Math.min(32, burn.heat * Math.exp((burn.time - now) / 1300) + 1);
+            burn.time = now;
+            if (burn.heat > 8 && burn.stress < 5) {
+              burn.stress = Math.min(5, burn.stress + burn.heat * 0.006);
+              refreshPanel();
+            }
+          }
           const sp = rnd(120, 330), spread = rnd(-0.5, 0.5); // fuel thrown along the sweep, fanning out
           const dx = aimDX * Math.cos(spread) - aimDY * Math.sin(spread);
           const dy = aimDX * Math.sin(spread) + aimDY * Math.cos(spread);
           fire(x + rnd(-6, 6), y + rnd(-6, 6), rnd(7, 15), rnd(0.26, 0.46), dx * sp, dy * sp - 30, 0.55);
-          if (Math.random() > 0.55) ember(x, y, dx * sp * 0.6 + rnd(-40, 40), dy * sp * 0.6 - rnd(60, 180), false, true);
+          if (Math.random() > 0.55) ember(x, y, dx * sp * 0.6 + rnd(-40, 40), dy * sp * 0.6 - rnd(60, 180), false, burn);
           if (Math.random() > 0.7) puff(x + rnd(-10, 10), y + rnd(-10, 10), rnd(6, 14), rnd(0.9, 1.7), dx * 40, dy * 40 - rnd(20, 50), rnd(0.08, 0.16), 0.35);
         };
         // grenade launcher: lob a shell that arcs in from below, then detonates on impact.
@@ -7269,7 +8169,7 @@ function cleanAgentAlternativesItem(item) {
           g.addColorStop(0.5, 'rgba(26,20,14,0.24)'); g.addColorStop(1, 'rgba(26,20,14,0)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
           for (let i = 0; i < 46; i++) { // overlapping feathered patches → organic mottling
-            const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.55) * R;
+            const a = rnd(0, Math.PI * 2), d = Math.pow(rnd(0, 1), 0.55) * R;
             sootPatch(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(10, 34) * (1 - d / R * 0.4), rnd(0.05, 0.18) * (1 - d / R * 0.7));
           }
           let e = ctx.createRadialGradient(x, y, 0, x, y, R * 0.42); // residual heat burn
@@ -7285,7 +8185,7 @@ function cleanAgentAlternativesItem(item) {
           recoil(sx, window.innerHeight - 4, 0.7); // launcher blooms at the muzzle, below frame
           puff(sx, window.innerHeight - 6, rnd(10, 18), rnd(0.8, 1.4), rnd(-20, 20), -rnd(30, 70), 0.28, 0.3);
           emit({
-            x: sx, y: sy, ttl: T, px: sx, py: sy, rot: rnd(0, Math.PI * 2), spin: rnd(-18, 18), trail: 0,
+            essential: true, x: sx, y: sy, ttl: T, px: sx, py: sy, rot: rnd(0, Math.PI * 2), spin: rnd(-18, 18), trail: 0,
             vx: (tx - sx) / T, vy: (ty - sy) / T - 0.5 * G * T,
             step(p, dt) {
               p.px = p.x; p.py = p.y;
@@ -7316,6 +8216,21 @@ function cleanAgentAlternativesItem(item) {
         // lifting off the crater for seconds. Everything that moves is a particle; everything
         // that lasts is painted onto the damage canvas underneath.
         const detonate = (x, y) => {
+          sound('grenade', x);
+          // 同一区画への爆風は爆心の傷に集約。隣接区画には修復位置の分かる破片痕を付ける。
+          const center = sectionAt(x, y);
+          let damage = 26;
+          for (const [dist, amount] of [[60, 6], [130, 3]]) {
+            for (let i = 0; i < 6; i++) {
+              const a = i * Math.PI / 3 + (dist > 100 ? 0.5 : 0);
+              const px = x + Math.cos(a) * dist, py = y + Math.sin(a) * dist;
+              const section = sectionAt(px, py);
+              if (!section) continue;
+              if (section === center) damage += amount;
+              else drawImpact(px, py, amount, 0.48);
+            }
+          }
+          const blast = drawImpact(x, y, damage, rnd(1.8, 2.4), 2, false, 'blast');
           const R = rnd(150, 185);
 
           // --- t=0: overpressure, pressure front, fireball, embers ---
@@ -7330,7 +8245,7 @@ function cleanAgentAlternativesItem(item) {
           }
           for (let i = 0; i < 34; i++) {     // embers thrown clear of the blast
             const a = rnd(0, Math.PI * 2), sp = rnd(160, 780);
-            ember(x, y, Math.cos(a) * sp, Math.sin(a) * sp - rnd(40, 170), false, true);
+            ember(x, y, Math.cos(a) * sp, Math.sin(a) * sp - rnd(40, 170), false, blast);
           }
           for (let i = 0; i < 10; i++) {     // the dust ring rolling out behind the front
             const a = rnd(0, Math.PI * 2), sp = rnd(170, 350);
@@ -7353,17 +8268,14 @@ function cleanAgentAlternativesItem(item) {
           }
           kick(1, true); // one hard slam, ringing down
 
-          // permanent: the deep central crater and its long fractures (hidden by the flash)
-          drawImpact(x, y, rnd(1.8, 2.4), 2.0);
-
           // --- t=90ms: the scorch settles onto the glass while the fireball still covers it ---
-          later(90, () => {
+          later(90, () => addMark(blast, () => {
             drawSoot(x, y, R);
             ctx.save(); // blackened crater mouth over the impact hole
             jaggedPath(ctx, x, y, 12, Math.floor(rnd(9, 13)), 0.25);
             ctx.fillStyle = 'rgba(0,0,0,0.92)'; ctx.fill();
             ctx.strokeStyle = 'rgba(200,205,214,0.5)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
-          });
+          }));
 
           // --- t=120..250ms: shrapnel gouges carved outward, in waves under the fire ---
           const shards = Math.floor(rnd(20, 30));
@@ -7371,27 +8283,18 @@ function cleanAgentAlternativesItem(item) {
           let ga = rnd(0, Math.PI * 2);
           for (let i = 0; i < shards; i++) { ga += (Math.PI * 2 / shards) * rnd(0.5, 1.6); angles.push(ga); } // uneven spread
           for (let w = 0; w < 4; w++) {
-            later(120 + w * 42, () => {
+            later(120 + w * 42, () => addMark(blast, () => {
               for (let i = w; i < angles.length; i += 4) {
                 const a = angles[i];
                 gouge(x + Math.cos(a) * rnd(6, 14), y + Math.sin(a) * rnd(6, 14), a, rnd(70, 200), rnd(0.9, 1.8));
               }
-            });
+            }));
           }
-
-          // AoE, falling off with distance: the seat of the blast takes the worst of it and
-          // neighbouring sections catch the splash.
-          damageAt(x, y, 26);
-          [[60, 6], [130, 3]].forEach(([dist, amt]) => {
-            for (let i = 0; i < 6; i++) {
-              const a = (i / 6) * Math.PI * 2 + (dist > 100 ? 0.5 : 0);
-              damageAt(x + Math.cos(a) * dist, y + Math.sin(a) * dist, amt);
-            }
-          });
         };
         const fireGrenade = (tx, ty) => {
           // Lob first, detonate on arrival — and never paint into a canvas a ceasefire removed.
-          lobShell(tx, ty, () => { if (rampageTeardown) detonate(tx, ty); });
+          const u = tx / width, v = ty / height;
+          lobShell(tx, ty, () => { if (rampageTeardown) detonate(u * width, v * height); });
         };
         // --- Shock cannon ---------------------------------------------------------------
         // The ship's gun, and nothing like the rest of the arsenal. It runs off a reserve
@@ -7420,7 +8323,7 @@ function cleanAgentAlternativesItem(item) {
           shockStart = performance.now();
           shockFx = emit({
             // ttl is only a backstop — the charge normally ends on release, not on a timer
-            x: lastX, y: lastY, ttl: 600, add: true, full: false,
+            essential: true, x: lastX, y: lastY, ttl: 600, add: true, full: false,
             step(p) { p.x = lastX; p.y = lastY; }, // the charge follows the cursor
             draw(p) {
               const c = shockCharge(), t = performance.now();
@@ -7475,6 +8378,7 @@ function cleanAgentAlternativesItem(item) {
         // flowing away from the viewer converges; only the debris it tears loose comes back
         // out at them. A beam drawn from edge to edge would read as a broadside instead.
         const fireShock = (tx, ty) => {
+          sound('shock', tx);
           const T = 1.25;
           const far = Math.hypot(window.innerWidth, window.innerHeight) * 1.1; // past every corner
           const R_BURN = 300, R_KILL = 470;
@@ -7489,13 +8393,13 @@ function cleanAgentAlternativesItem(item) {
           }
 
           emit({
-            ttl: T, add: true, step() { },
+            essential: true, ttl: T, add: true, step() { },
             draw(p, k) {
               const t = performance.now() / 1000;
               const open = Math.min(1, k / 0.09);
               const fade = k < 0.66 ? 1 : 1 - (k - 0.66) / 0.34;
               // the room lit by what is leaving it
-              fx.fillStyle = `rgba(80,145,255,${0.15 * fade * open})`;
+              fx.fillStyle = `rgba(80,145,255,${(reduced.matches ? 0 : 0.15) * fade * open})`;
               fx.fillRect(0, 0, window.innerWidth, window.innerHeight);
               // the bore: streaks running from the near field INTO the vanishing point. They
               // shrink as they go, which is what says "away from you" and not "across you".
@@ -7539,7 +8443,7 @@ function cleanAgentAlternativesItem(item) {
           });
 
           // --- what it leaves: a hole punched clean through, and everything around it torn ---
-          later(140, () => {
+          const scorch = () => {
             ctx.save();
             const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R_BURN);
             g.addColorStop(0, 'rgba(2,3,7,0.9)');
@@ -7549,7 +8453,7 @@ function cleanAgentAlternativesItem(item) {
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R_BURN, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
             for (let i = 0; i < 26; i++) { // soot banked around the bore
-              const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.5) * R_BURN;
+              const a = rnd(0, Math.PI * 2), d = Math.pow(rnd(0, 1), 0.5) * R_BURN;
               sootPatch(tx + Math.cos(a) * d, ty + Math.sin(a) * d, rnd(24, 60), rnd(0.05, 0.14));
             }
             let ga = rnd(0, Math.PI * 2);
@@ -7557,21 +8461,32 @@ function cleanAgentAlternativesItem(item) {
               ga += (Math.PI * 2 / 34) * rnd(0.5, 1.6);
               gouge(tx + Math.cos(ga) * R_BURN * 0.5, ty + Math.sin(ga) * R_BURN * 0.5, ga, rnd(120, 420), rnd(1.2, 2.6));
             }
+          };
+          later(140, () => {
             for (let i = 0; i < 16; i++) { // the rim giving way
               const a = (i / 16) * Math.PI * 2 + rnd(-0.1, 0.1), d = R_BURN * rnd(0.85, 1.15);
               const qx = tx + Math.cos(a) * d, qy = ty + Math.sin(a) * d;
               if (qx < -40 || qy < -40 || qx > window.innerWidth + 40 || qy > window.innerHeight + 40) continue;
-              drawImpact(qx, qy, rnd(1.1, 1.9), 2.2);
+              drawImpact(qx, qy, 6, rnd(1.1, 1.9), 2.2);
             }
           });
 
           // --- one shot, and everything near the bore goes with it, nearest first ---
-          sections.filter(s => !s.dead).map(s => {
-            const r = s.el.getBoundingClientRect();
-            const gx = Math.max(r.left - tx, 0, tx - r.right), gy = Math.max(r.top - ty, 0, ty - r.bottom);
-            return { s, d: Math.hypot(gx, gy) }; // nearest point of the box to the bore
-          }).filter(o => o.d < R_KILL).sort((a, b) => a.d - b.d)
-            .forEach((o, i) => later(180 + i * 130, () => { if (!o.s.dead) { o.s.hp = 0; collapseSection(o.s); } }));
+          const closest = s => {
+            const r = visibleRect(s);
+            if (!r) return null;
+            const x = Math.max(r.left, Math.min(tx, r.right - 0.01));
+            const y = Math.max(r.top, Math.min(ty, r.bottom - 0.01));
+            return { s, x, y, d: Math.hypot(x - tx, y - ty) };
+          };
+          const origin = sectionAt(tx, ty);
+          sections.map(closest).filter(o => o && o.d < R_KILL).sort((a, b) => a.d - b.d)
+            .forEach(({ s }, i) => later(180 + i * 130, () => {
+              const point = closest(s);
+              if (!point || point.d >= R_KILL) return;
+              const hit = damageAt(point.x, point.y, s.hp, 4, 'shock', s);
+              if (s === origin) addMark(hit, scorch);
+            }));
 
           for (let i = 0; i < 26; i++) { // the wound smoking afterwards
             const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.6) * R_BURN;
@@ -7598,10 +8513,7 @@ function cleanAgentAlternativesItem(item) {
           fireShock(lastX, lastY);
         };
         // --- Nano repair --------------------------------------------------------------
-        // The one weapon that runs the machine backwards: it erases damage from the glass
-        // (destination-out with a soft edge, so cracks fade out rather than being punched
-        // out) and pours HP back in. Hold it over a collapsed section's footprint and the
-        // section flies home.
+        // 傷ごとの回復量に合わせて表面・亀裂・液晶を一緒に戻す。
         const mote = (x, y, tx, ty, blue) => emit({
           x, y, tx, ty, blue, px: x, py: y, ttl: rnd(0.26, 0.46), add: true, w: rnd(0.7, 1.6),
           step(p, dt) {
@@ -7621,12 +8533,7 @@ function cleanAgentAlternativesItem(item) {
         // A ring that closes inward — the blast's shock front played backwards.
         const healRing = (x, y) => ringFx(x, y, 66, 4, 0.5, 1.2, 1, k => `rgba(120,240,200,${0.32 * (1 - k)})`);
         const mend = (x, y) => {
-          ctx.save(); // lift the damage off the glass, softly, so it heals rather than cuts
-          ctx.globalCompositeOperation = 'destination-out';
-          const R = 46, g = ctx.createRadialGradient(x, y, 0, x, y, R);
-          g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(0.6, 'rgba(0,0,0,0.13)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
+          sound('repair', x);
           healAt(x, y, 3);
           for (let i = 0; i < 3; i++) { // nanites drawn in out of the surrounding damage
             const a = rnd(0, Math.PI * 2), d = rnd(40, 115);
@@ -7663,41 +8570,11 @@ function cleanAgentAlternativesItem(item) {
           // Heavy: the head still has to be hauled back up, so click-spam cannot outrun it.
           if (performance.now() < hammerNext) return;
           hammerNext = performance.now() + cadence(240);
+          sound('hammer', x);
           recoil(x, y, 2, false);
           kick(1.1, true); // the heaviest single hit in the arsenal
           shockRing(x, y, 130, 0.26, 2.2, 0.26);
-          drawImpact(x, y, rnd(1.5, 2.1), 1.7); // the long radial fractures, as any hard hit throws
-
-          // Blunt force crazes glass in CONCENTRIC rings — tighter and far denser than the
-          // sparse web a bullet leaves, and the giveaway that this was struck, not shot.
-          ctx.save(); ctx.lineCap = 'round';
-          for (let r = 1; r <= 5; r++) {
-            const rr = 14 + r * rnd(13, 22), seg = 22 + r * 4;
-            let prev = null;
-            for (let i = 0; i <= seg; i++) {
-              const a = (i / seg) * Math.PI * 2, d = rr * rnd(0.86, 1.14);
-              const cur = [x + Math.cos(a) * d, y + Math.sin(a) * d];
-              if (prev && Math.random() > 0.12) stroke(prev[0], prev[1], cur[0], cur[1], rnd(0.3, 0.8), 0.34 - r * 0.04);
-              prev = cur;
-            }
-          }
-          ctx.restore();
-
-          // The pulverised core: powdered glass catching the light. Painted OVER the dark
-          // hole the impact left, so the crush reads as white grit with depth beneath it.
-          ctx.save();
-          const R = rnd(17, 26);
-          const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-          g.addColorStop(0, 'rgba(238,242,250,0.7)');
-          g.addColorStop(0.6, 'rgba(225,232,245,0.32)');
-          g.addColorStop(1, 'rgba(225,232,245,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-          for (let i = 0; i < 70; i++) {
-            const a = rnd(0, Math.PI * 2), d = Math.pow(Math.random(), 0.6) * R * 1.15;
-            ctx.fillStyle = `rgba(240,244,252,${rnd(0.15, 0.7)})`;
-            ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(0.4, 1.5), 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
+          drawImpact(x, y, 45, rnd(1.5, 2.1), 1.7, true);
 
           for (let i = 0; i < 16; i++) { // chips knocked loose, thrown up and out
             const a = rnd(0, Math.PI * 2), sp = rnd(60, 340);
@@ -7708,7 +8585,6 @@ function cleanAgentAlternativesItem(item) {
             puff(x + Math.cos(a) * rnd(0, 20), y + Math.sin(a) * rnd(0, 20), rnd(10, 20), rnd(0.7, 1.4),
               Math.cos(a) * rnd(60, 150), Math.sin(a) * rnd(40, 110), rnd(0.1, 0.2), 0);
           }
-          damageAt(x, y, 45); // one section, hit hard — no splash, all of it lands where it fell
         };
         // 即時の一発と長押し中の連射で、毎回最新の座標を使う。
         const startHeldFire = (fire, ms) => {
@@ -7717,11 +8593,11 @@ function cleanAgentAlternativesItem(item) {
           holdTimer = setInterval(shoot, cadence(ms));
         };
         const onDown = (e) => {
-          if (multiTouch) return; // a two-finger scroll is in progress — don't fire
+          if (multiTouch || e.target.closest?.('#act-arsenal, #view-arsenal, #input-line')) return;
           if (e.pointerType === 'mouse' && e.button !== 0) return; // left button fires; right cycles weapon
-          // Allow clicks to pass through to underlying controls, but still fire the weapon at the clicked position!
-          // This keeps the UI fully functional (buttons work, text inputs focus) while taking damage simultaneously.
+          // 武器選択・音量調整とコマンド入力は誤射させない。他のUIは発射中も操作できる。
           lastX = e.clientX; lastY = e.clientY;
+          if (audio && audio.state === 'suspended' && master.gain.value) audio.resume().catch(() => {});
           const w = weapon();
           if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
           const actions = {
@@ -7791,6 +8667,7 @@ function cleanAgentAlternativesItem(item) {
         // Registered from a table, so a ceasefire cannot drift out of sync with setup —
         // the same list is walked in reverse to tear it all down.
         const LISTENERS = [
+          [volume, 'input', tune],
           [document, 'pointerdown', onDown, true],
           [document, 'pointermove', onMove, true],
           [document, 'pointerup', onUp, true],
@@ -7805,19 +8682,26 @@ function cleanAgentAlternativesItem(item) {
           [window, 'resize', resize],
           [window, 'resize', repositionBars]
         ];
+        resize();
         LISTENERS.forEach(([t, ev, fn, o]) => t.addEventListener(ev, fn, o));
 
         rampageTeardown = () => {
           releaseCharge(false); // a ceasefire mid-charge must not let one last shot off
           stop();
-          rampageIntervals.forEach(clearInterval);
+          clearInterval(arsenalTimer);
           rampageTimers.forEach(clearTimeout);
           if (fxRaf != null) { cancelAnimationFrame(fxRaf); fxRaf = null; }
           parts.length = 0;
+          if (audio) audio.close().catch(() => {});
           LISTENERS.forEach(([t, ev, fn, o]) => t.removeEventListener(ev, fn, o));
-          canvas.remove();
-          fxc.remove();
-          sections.forEach(s => { if (s.bar) s.bar.remove(); });
+          if (panelRaf != null) cancelAnimationFrame(panelRaf);
+          for (const g of [panel, ctx, fx]) g.canvas.remove();
+          sections.forEach(s => {
+            if (s.iv) clearInterval(s.iv);
+            if (s.bar) s.bar.remove();
+            clearCollapseProblem(s);
+          });
+          recountProblems();
           // heal: fly collapsed sections back into place (same vars `meltdown`/`rebuild` use)
           flownEls.forEach(el => { el.classList.remove('meltdown-element', 'rebuilding-element'); clearTransformVars(el); });
           strippedEls.forEach(el => el.classList.remove('rampage-stripped'));
@@ -7834,8 +8718,8 @@ function cleanAgentAlternativesItem(item) {
           }
         };
 
-        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over damage to mend it. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Extensions) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
-          `RAMPAGE モード: 装備 &nbsp;·&nbsp; ${WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（拡張機能の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
+        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over a damaged spot to mend it. Sound FX is off by default. Adjust the volume in Arsenal. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Extensions) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
+          `RAMPAGE モード: 装備 &nbsp;·&nbsp; ${WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。効果音は初期状態でオフです。アーセナルで音量を調整できます。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（拡張機能の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
       },
       choreomania() {
         document.body.classList.toggle('choreomania-active');
@@ -7849,90 +8733,20 @@ function cleanAgentAlternativesItem(item) {
             'CHOREOMANIA モードを解除。現実に戻りました。');
         }
       },
-      meditation() {
+      meditation(args = []) {
         if (meditationTeardown) return msgHTML('my-3 text-xs text-red-500', 'Meditation is already active.',
           'メディテーションは既に起動しています。');
-        return new Promise(resolve => {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          const primaryColor = getPrimaryColor();
-          const overlay = document.createElement('div');
-          overlay.className = 'meditation-overlay';
-
-          // Two Fibonacci spirals (golden angle offset)
-          const spiralPath = 'M 0 0 A 1 1 0 0 1 1 1 A 1 1 0 0 1 0 2 A 2 2 0 0 1 -2 0 A 3 3 0 0 1 1 -3 A 5 5 0 0 1 6 2 A 8 8 0 0 1 -2 10 A 13 13 0 0 1 -15 -3 A 21 21 0 0 1 6 -24 A 34 34 0 0 1 40 10 A 55 55 0 0 1 -15 65 A 89 89 0 0 1 -104 -24 A 144 144 0 0 1 40 -168 A 233 233 0 0 1 273 65 A 377 377 0 0 1 -104 442 A 610 610 0 0 1 -714 -168 A 987 987 0 0 1 273 -1155';
-          const svgWrapper = document.createElement('div');
-          svgWrapper.className = 'meditation-spiral-wrapper';
-          svgWrapper.innerHTML = `<svg aria-hidden="true" class="meditation-spiral" viewBox="-1200 -1200 2400 2400" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <radialGradient id="med-fade" cx="50%" cy="50%" r="50%">
-                <stop offset="50%" stop-color="white" stop-opacity="1"/>
-                <stop offset="100%" stop-color="white" stop-opacity="0"/>
-              </radialGradient>
-              <mask id="med-mask">
-                <rect x="-1200" y="-1200" width="2400" height="2400" fill="url(#med-fade)"/>
-              </mask>
-            </defs>
-            <g mask="url(#med-mask)">
-              <path d="${spiralPath}" fill="none" stroke="${primaryColor}" stroke-width="1" stroke-linecap="round" opacity="0.15"/>
-              <path d="${spiralPath}" fill="none" stroke="${primaryColor}" stroke-width="1" stroke-linecap="round" opacity="0.08" transform="rotate(137.508)"/>
-            </g>
-          </svg>`;
-          overlay.appendChild(svgWrapper);
-
-          const textContainer = document.createElement('div');
-          textContainer.className = 'meditation-text';
-          textContainer.setAttribute('aria-live', 'polite');
-          overlay.appendChild(textContainer);
-          document.body.appendChild(overlay);
-
-          let isMeditating = true;
-          void overlay.offsetWidth;
-          overlay.style.opacity = '1';
-          const messages = tr(
-            ["Look forward.", "Inhale deeply...", "...and exhale gently.", "Quietly close your eyes.", "Enjoy the feeling of simply being still.", "Feel the weight of your body.", "Feel the sounds around you.", "Let them be...", "Feel your natural breath.", "Let your mind be completely free.", "Bring your awareness back to the present.", "Take a moment to notice how you feel."],
-            ["前を見つめて。", "深く息を吸って…", "…そっと吐き出して。", "静かに目を閉じて。", "ただ静止している感覚を味わって。", "身体の重みを感じて。", "周りの音を感じて。", "そのまま...", "自然な呼吸を感じて。", "心を完全に自由にして。", "意識を今この瞬間に戻して。", "今の自分の感覚に、意識を向けてみて。"]);
-          (async () => {
-            await delay(4000);
-            for (const msg of messages) {
-              if (!isMeditating) break;
-              textContainer.innerHTML = msg; textContainer.style.opacity = '1';
-              await delay(6000);
-              if (!isMeditating) break;
-              textContainer.style.opacity = '0';
-              await delay(4000);
-            }
-            if (isMeditating) {
-              textContainer.innerHTML = tr("Breathe...<br><span style='font-size:10px;opacity:0.3;'>(Press ESC or Click to return)</span>", "呼吸して…<br><span style='font-size:10px;opacity:0.3;'>（ESC かクリックで戻る）</span>");
-              textContainer.style.opacity = '1';
-            }
-          })();
-          let timeoutId;
-          meditationTeardown = () => {
-            isMeditating = false;
-            clearTimeout(timeoutId);
-            document.removeEventListener('click', exitMeditation); document.removeEventListener('keydown', exitMeditation);
-            overlay.remove(); meditationTeardown = null;
-            // Settle the promise handleCommand() is awaiting; a bare teardown (softReload)
-            // would otherwise leave that await pending forever. null → no terminal output.
-            resolve(null);
-          };
-          const exitMeditation = async (e) => {
-            if (e.type === 'keydown' && e.key !== 'Escape') return;
-            e.stopPropagation(); e.preventDefault();
-            isMeditating = false;
-            overlay.style.opacity = '0';
-            document.removeEventListener('click', exitMeditation); document.removeEventListener('keydown', exitMeditation);
-            await delay(4000); overlay.remove(); meditationTeardown = null;
-            resolve(msgHTML('my-3 text-xs text-secondary', 'Returned to reality.',
-              '現実に戻りました。'));
-          };
-          timeoutId = setTimeout(() => {
-            if (isMeditating) {
-              document.addEventListener('click', exitMeditation);
-              document.addEventListener('keydown', exitMeditation);
-            }
-          }, 0);
-        });
+        const options = args.map(arg => arg.toLowerCase());
+        const lengths = options.filter(arg => arg !== 'silent');
+        const length = lengths[0] ?? '3';
+        if (lengths.length > 1 || options.length > lengths.length + 1 || !['3', '5', '10', 'infinity'].includes(length)) {
+          return msgHTML('my-3 text-xs text-secondary', 'Usage: meditation [3|5|10|infinity] [silent]',
+            '使い方　meditation [3|5|10|infinity] [silent]');
+        }
+        const duration = length === 'infinity' ? Infinity : Number(length) * 60;
+        agentSpeechPlayer?.stop();
+        if (rampageTeardown) rampageTeardown();
+        return new Promise(resolve => runMeditation(duration, options.includes('silent'), resolve));
       },
       matrix() {
         if (matrixTeardown) return msgHTML('my-3 text-xs text-red-500', 'Matrix is already active.',
@@ -8107,16 +8921,38 @@ function cleanAgentAlternativesItem(item) {
       else await printToTerminal(result, 100);
     }
 
-    const WELCOME_TIPS = [
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">⇧</span> <span class="gs-kbd">P</span>', 'Command Palette — run any command', 'コマンドパレット — 任意のコマンドを実行'],
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">B</span>', 'Toggle the side bar', 'サイドバーを開閉'],
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">J</span>', 'Toggle the bottom panel', '下部パネルを開閉'],
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">\`</span>', 'Focus the terminal', 'ターミナルに移動'],
-      ['<span class="gs-kbd">Tab</span>', 'Accept suggestion', '候補を確定'],
+    const WELCOME_FILES = [
+      ['about', 'About Shinya', '自己紹介'],
+      ['pages', 'Explore projects', '制作物を見る'],
+      ['timeline', 'Life & career', 'これまでの歩み'],
+      ['contact', 'Get in touch', 'お問い合わせ']
     ];
-    const welcomeHTML = () => `<div class="gs-wrap fade-in">
+    function welcomeFile([cmd, en, ja]) {
+      const { name, icon } = treeMeta(cmd);
+      const hint = cmd === 'contact' ? `<span class="sr-only">${tr(' (opens in a new tab)', '（別タブで開く）')}</span>` : '';
+      return `<button type="button" class="gs-file" data-cmd="${cmd}">
+        <span class="gs-file-name"><span aria-hidden="true" style="color:${iconColor(cmd)}">${icon}</span>${esc(name)}</span>
+        <small>${tr(en, ja)}${hint}</small>
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M3 10H17M11 4L17 10L11 16"/></svg>
+      </button>`;
+    }
+
+    const macKeys = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
+    const modKey = macKeys ? '⌘' : 'Ctrl';
+    const WELCOME_TIPS = [
+      [[modKey, '⇧', 'P'], 'Command Palette', 'コマンドパレット'],
+      [[modKey, 'B'], 'Toggle the side bar', 'サイドバーを開閉'],
+      [[modKey, 'J'], 'Toggle the bottom panel', '下部パネルを開閉'],
+      [[modKey, '`'], 'Focus the terminal', 'ターミナルに移動'],
+      [['Tab'], 'Accept suggestion', '候補を確定'],
+    ];
+    const tipRow = ([keys, en, ja], cls = '') => `<div class="gs-tip-row ${cls}">
+      <span class="gs-keys">${keys.map(key => `<kbd class="gs-kbd">${key}</kbd>`).join(' ')}</span>
+      <span>${tr(en, ja)}</span>
+    </div>`;
+    const welcomeHTML = () => `<div class="gs-wrap"><div class="gs-body">
       <div class="gs-hero">
-        <pre class="text-xs md:text-sm glow m-0 leading-tight text-primary">
+        <pre class="m-0 text-primary" aria-hidden="true">
 ███████╗████████╗
 ██╔════╝╚══██╔══╝
 ███████╗<span style="opacity:0">╚══</span>██║
@@ -8124,16 +8960,28 @@ function cleanAgentAlternativesItem(item) {
 ███████║<span style="opacity:0">╚══</span>██║
 ╚══════╝<span style="opacity:0">╚══</span>╚═╝</pre>
         <div class="flex flex-col justify-center space-y-1">
-          <div id="display-name-el" class="text-lg font-bold glow text-primary">${esc(displayName())}${currentVersion > 1 ? verBadge() : ''}</div>
-          <div id="header-job-title" class="text-secondary text-xs dynamic-job-title">${esc(config.job_title)}</div>
-          <div class="text-secondary text-[10px]"><span class="text-primary">Web2</span> ${tr('standalone system · Get Started', '自己完結型システム · 起動')}</div>
+          <div id="display-name-el">${esc(displayName())}${currentVersion > 1 ? verBadge() : ''}</div>
+          <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
+          <div class="gs-caption"><span class="text-primary">Web2</span> ${tr('standalone system · Get Started', '自己完結型システム · 起動')}</div>
         </div>
       </div>
+      <h2 class="gs-h">${tr('Open file', 'ファイルを開く')}</h2>
+      <div class="gs-files">${WELCOME_FILES.map(welcomeFile).join('')}</div>
+      <button class="palette-launch" type="button" aria-haspopup="dialog" aria-controls="cmd-palette">
+        <svg aria-hidden="true" width="15" height="15" stroke-width="1.8"><use href="#ic-search" /></svg>
+        ${tr('Command Palette', 'コマンドパレット')}
+      </button>
       <div class="gs-tips">
-        <div class="gs-h">${tr('Tips', 'ヒント')}</div>
-        ${WELCOME_TIPS.map(([keys, en, ja]) => `<div class="gs-tip-row"><span class="gs-keys">${keys}</span><span>${esc(tr(en, ja))}</span></div>`).join('')}
+        <div class="gs-preview">
+          <h2 class="gs-h">${tr('Shortcuts', 'ショートカット')}</h2>
+          ${WELCOME_TIPS.slice(0, 2).map(tip => tipRow(tip)).join('')}
+        </div>
+        <details>
+          <summary><span class="gs-preview">${tr('More shortcuts', 'ほかのショートカット')}</span><span class="gs-compact">${tr('Keyboard shortcuts', 'キーボードショートカット')}</span></summary>
+          ${WELCOME_TIPS.map((tip, i) => tipRow(tip, i < 2 ? 'gs-compact' : '')).join('')}
+        </details>
       </div>
-    </div>`;
+    </div></div>`;
 
     async function boot() {
       // A soft reload keeps the session's language (only a full load starts in English), so
@@ -8250,7 +9098,7 @@ function cleanAgentAlternativesItem(item) {
       // 外れた要素は closest() で親をたどれず、スマホでドックが閉じていた
       if (!e.target.isConnected) return;
       if (sidebarEl.classList.contains('open') && !e.target.closest('#sidebar, #activitybar')) { sidebarEl.classList.remove('open'); return; }
-      if (isMobile() && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="agent"], [data-act="settings"]')) { closeAgentDock(); return; }
+      if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="agent"], [data-act="settings"]')) { closeAgentDock(); return; }
       if (!window.getSelection().toString() && !e.target.closest('a, button, summary, select, textarea, label, input, [role="button"], [role="tab"], .cursor-pointer, .window-btn, #sidebar, #activitybar, #agentdock, [data-act="agent"]')) DOM.input.focus({ preventScroll: true });
     });
     document.getElementById('copyright-year').textContent = new Date().getFullYear();
@@ -8454,22 +9302,35 @@ function cleanAgentAlternativesItem(item) {
         return;
       }
       const wait = Math.ceil((shockReadyAt - performance.now()) / 1000);
+      // the shock cannon is the one weapon that is not always available: show its reserve
+      // a bare countdown, not a word: the row is too narrow to take one without wrapping
+      const tagOf = w => w.key !== 'shock' ? { text: '', style: '' }
+        : wait > 0 ? { text: `${wait}s`, style: 'margin-left:auto;font-size:10px;opacity:0.6;' }
+          : { text: tr('READY', '充填完了'), style: 'margin-left:auto;font-size:10px;color:#4eb85a;' };
+      // The 1-second tick only touches what changed: rebuilding the buttons would drop keyboard
+      // focus and swallow a click whose press and release straddle a tick.
+      const items = list.querySelectorAll('.arsenal-item');
+      if (items.length === RAMPAGE_WEAPONS.length && RAMPAGE_WEAPONS.every((w, i) => items[i].dataset.weapon === w.key)) {
+        RAMPAGE_WEAPONS.forEach((w, i) => {
+          const btn = items[i], on = w.key === rampageWeaponKey, tag = tagOf(w), label = btn.querySelector('.arsenal-label'), mark = btn.querySelector('.arsenal-tag');
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-pressed', String(on));
+          if (label.textContent !== tr(w.label, w.label_ja)) label.textContent = tr(w.label, w.label_ja);
+          if (mark.textContent !== tag.text) mark.textContent = tag.text;
+          if (mark.getAttribute('style') !== tag.style) mark.setAttribute('style', tag.style);
+        });
+        return;
+      }
       list.innerHTML = RAMPAGE_WEAPONS.map(w => {
-        const on = w.key === rampageWeaponKey;
-        // the shock cannon is the one weapon that is not always available: show its reserve
-        // a bare countdown, not a word: the row is too narrow to take one without wrapping
-        const tag = w.key !== 'shock' ? ''
-          : wait > 0
-            ? `<span style="margin-left:auto;font-size:10px;opacity:0.6;">${wait}s</span>`
-            : `<span style="margin-left:auto;font-size:10px;color:#4eb85a;">${tr('READY', '充填完了')}</span>`;
-        return `<button type="button" class="arsenal-item${on ? ' active' : ''}" data-weapon="${esc(w.key)}" aria-pressed="${on}"><span style="white-space:nowrap;">${esc(tr(w.label, w.label_ja))}</span>${tag}</button>`;
+        const on = w.key === rampageWeaponKey, tag = tagOf(w);
+        return `<button type="button" class="arsenal-item${on ? ' active' : ''}" data-weapon="${esc(w.key)}" aria-pressed="${on}"><span class="arsenal-label" style="white-space:nowrap;">${esc(tr(w.label, w.label_ja))}</span><span class="arsenal-tag" style="${tag.style}">${esc(tag.text)}</span></button>`;
       }).join('');
     }
     const showSidebarView = (name) => SIDEBAR_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== name));
     // Mark one activity-bar icon as the active view. Note the click handler below
     // uses its own variant that leaves the MAGI button alone (the dock's open state
     // owns that one); this form is for resetting the bar back to a known view.
-    // MAGI のボタンはドックの開閉が持つ（setAgentActive）。ビューの切り替えで消さない
+    // MAGI のボタンはドックの開閉が持つ（syncAgentDock）。ビューの切り替えで消さない
     const setActiveActBtn = (act) =>
       document.querySelectorAll('#activitybar .act-btn').forEach(x => { if (x.dataset.act !== 'agent') x.classList.toggle('active', x.dataset.act === act); });
     const currentView = () => SIDEBAR_VIEWS.find(v => !document.getElementById('view-' + v).classList.contains('hidden')) || 'explorer';
@@ -8700,6 +9561,7 @@ function cleanAgentAlternativesItem(item) {
 
     // --- Drag-to-resize: sidebar width (X) & bottom panel height (Y) ---
     (function setupResizers() {
+      const phiGrid = document.getElementById('phi-grid');
       const editorGroup = document.getElementById('editor-group');
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
       // Generic drag: `start()` measures once at pointerdown and returns the onMove(ev) that
@@ -8714,13 +9576,24 @@ function cleanAgentAlternativesItem(item) {
           try { resizer.setPointerCapture(e.pointerId); } catch (_) { }
           document.body.classList.add(axisClass);
           resizer.classList.add('resizer-active');
-          const onMove = start();
+          const resize = start();
+          const horizontal = axisClass === 'resizing-x';
+          const guide = horizontal ? 'near-x' : 'near-y';
+          const rect = phiGrid.getBoundingClientRect();
+          const size = horizontal ? rect.width : rect.height;
+          const minor = size / Number(cssVar('--phi')) ** 2;
+          const onMove = (ev) => {
+            if (ev.pointerId !== e.pointerId) return;
+            const edge = resize(ev) - (horizontal ? rect.left : rect.top);
+            phiGrid.classList.toggle(guide, Math.abs(Math.min(edge, size - edge) - minor) <= 8);
+          };
           // 離した・取り消された（タッチの中断）・捕捉を失った（ウィンドウの切り替え）のどれでも、同じく後片付けする
           const up = (ev) => {
             if (ev.pointerId !== e.pointerId) return;
             try { resizer.releasePointerCapture(ev.pointerId); } catch (_) { }
             document.body.classList.remove(axisClass);
             resizer.classList.remove('resizer-active');
+            phiGrid.classList.remove(guide);
             window.removeEventListener('pointermove', onMove);
             ['pointerup', 'pointercancel'].forEach(type => window.removeEventListener(type, up));
             resizer.removeEventListener('lostpointercapture', up);
@@ -8735,15 +9608,27 @@ function cleanAgentAlternativesItem(item) {
       }
       bindResizer(document.getElementById('sidebar-resizer'), 'resizing-x', () => {
         const left = sidebarEl.getBoundingClientRect().left, max = window.innerWidth * 0.6;
-        return (ev) => { sidebarEl.style.width = clamp(ev.clientX - left, 140, max) + 'px'; };
+        return (ev) => {
+          const width = clamp(ev.clientX - left, 140, max);
+          sidebarEl.style.width = width + 'px';
+          return left + width;
+        };
       });
       bindResizer(DOM.panelResizer, 'resizing-y', () => {
         const rect = editorGroup.getBoundingClientRect();
-        return (ev) => { DOM.panel.style.height = clamp(rect.bottom - ev.clientY, 64, rect.height - 80) + 'px'; };
+        return (ev) => {
+          const height = clamp(rect.bottom - ev.clientY, 64, rect.height - 80);
+          DOM.panel.style.height = height + 'px';
+          return rect.bottom - height;
+        };
       });
       bindResizer(document.getElementById('agentdock-resizer'), 'resizing-x', () => {
         const right = agentDockEl.getBoundingClientRect().right, max = window.innerWidth * 0.6;
-        return (ev) => { agentDockEl.style.width = clamp(right - ev.clientX, 220, max) + 'px'; };
+        return (ev) => {
+          const width = clamp(right - ev.clientX, 220, max);
+          agentDockEl.style.width = width + 'px';
+          return right - width;
+        };
       });
     })();
 
@@ -10113,7 +10998,12 @@ function initAgentPrivacy() {
       if (agentSpeechPlayer) agentSpeechPlayer.stop();
     });
   }
-  new MutationObserver(syncAgentPrivacyUI).observe(agentLog, { childList: true, subtree: true });
+  // Every chunk of a streaming reply changes the log, so the sync runs at most once a frame.
+  var privacySyncFrame = 0;
+  new MutationObserver(function () {
+    if (privacySyncFrame) return;
+    privacySyncFrame = requestAnimationFrame(function () { privacySyncFrame = 0; syncAgentPrivacyUI(); });
+  }).observe(agentLog, { childList: true, subtree: true });
   syncAgentPrivacyUI();
 }
 setTimeout(initAgentPrivacy, 0);
@@ -10477,12 +11367,35 @@ function magiAcronymController(el) {
       else safeRemove('magi_current_title');
     }
 
-    const agentDockOpen = () => isMobile() ? agentDockEl.classList.contains('open') : !agentDockEl.classList.contains('collapsed');
-    function setAgentActive(on) { agentActBtn.classList.toggle('active', on); }
+    const dockOverlay = matchMedia('(max-width: 1155px)');
+    // 手動で開閉するまでは画面幅に従う。クラスと inert は常に実際の表示に合わせる。
+    let agentDockPreference = null;
+    const agentDockOpen = () => agentDockPreference ?? !dockOverlay.matches;
+    function syncAgentDock() {
+      const on = agentDockOpen();
+      agentDockEl.classList.toggle('open', on);
+      agentDockEl.classList.toggle('collapsed', !on);
+      if (!on) {
+        // 幅の変更で隠れる場合も、プレビューと許可待ちの両方を通常の終了処理で破棄する。
+        const camera = document.getElementById('agent-camera-panel');
+        if (camera) removeAgentPanel(camera);
+        if (agentDockEl.contains(document.activeElement)) agentActBtn.focus({ preventScroll: true });
+      }
+      agentActBtn.classList.toggle('active', on);
+      agentActBtn.setAttribute('aria-expanded', String(on));
+      agentDockEl.inert = !on;
+    }
+    dockOverlay.addEventListener('change', () => {
+      syncAgentDock();
+      if (agentDockOpen() && !agentLog.children.length && !agentDead) renderAgentSplash();
+    });
+    function setAgentDockOpen(on) {
+      agentDockPreference = on;
+      syncAgentDock();
+      if (on && !agentLog.children.length && !agentDead) renderAgentSplash();
+    }
     function openAgentDock() {
-      if (isMobile()) agentDockEl.classList.add('open'); else agentDockEl.classList.remove('collapsed');
-      setAgentActive(true);
-      if (!agentLog.children.length && !agentDead) renderAgentSplash();
+      setAgentDockOpen(true);
       if (!agentDead) agentInput.focus({ preventScroll: true });
       refreshSpeechFeature();
     }
@@ -10491,8 +11404,7 @@ function magiAcronymController(el) {
       const app = document.getElementById('app');
       if (app.classList.contains('magi-expanded') === on) return;
       const atEnd = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop < 48;
-      // 縦横を切り替えても両方の幅でドックを開いたままにする。
-      if (on) { agentDockEl.classList.add('open'); agentDockEl.classList.remove('collapsed'); }
+      if (on) setAgentDockOpen(true);
       app.classList.toggle('magi-expanded', on);
       expandAgentButton.setAttribute('aria-pressed', String(on));
       fitAgentInput();
@@ -10501,21 +11413,14 @@ function magiAcronymController(el) {
     expandAgentButton.addEventListener('click', () => setAgentExpanded(expandAgentButton.getAttribute('aria-pressed') !== 'true'));
     function closeAgentDock() {
       setAgentExpanded(false);
-      var cameraPanel = document.getElementById('agent-camera-panel'); if (cameraPanel) removeAgentPanel(cameraPanel);
-      agentDockEl.classList.remove('open'); agentDockEl.classList.add('collapsed');
-      setAgentActive(false);
+      setAgentDockOpen(false);
     }
     function toggleAgentDock() { agentDockOpen() ? closeAgentDock() : openAgentDock(); }
-    // 初期状態：デスクトップは展開、モバイルはオーバーレイなので閉。フォーカスは奪わない。
+    // 初期表示でフォーカスを奪わず、会話の切り替えでは開閉状態を保つ。
     function agentInitialState(keepOpen = false) {
       if (agentTemporary()) return;
-      if (isMobile()) {
-        if (!keepOpen) {
-          agentDockEl.classList.remove('open');
-          setAgentActive(false);
-        }
-      }
-      else { agentDockEl.classList.remove('collapsed'); setAgentActive(true); }
+      if (!keepOpen) agentDockPreference = null;
+      syncAgentDock();
 
       agentSavedBase = null;
       // 本文が別の会話 ID と組なら（別のタブが別の会話を書いた後）、ここでは開かず、保存した会話から今の ID の分を開く。
@@ -10566,7 +11471,20 @@ function magiAcronymController(el) {
       agentInitialState(keepOpen); // also refreshes the share button
       closeAgentPanels();
     }
-    const agentScroll = () => { agentLog.scrollTop = agentLog.scrollHeight; };
+    // The log follows a streaming reply only while the reader is at its end. Scrolling up to
+    // re-read stops the follow (each chunk no longer drags them back down); reaching the end
+    // again, by hand or with the ↓ button, resumes it. Sending and opening a chat force it.
+    let agentFollowTail = true, agentLastScrollTop = 0;
+    const agentScroll = (force) => {
+      if (force === true) agentFollowTail = true;
+      if (agentFollowTail) agentLog.scrollTop = agentLog.scrollHeight;
+    };
+    agentLog.addEventListener('scroll', () => {
+      const top = agentLog.scrollTop;
+      if (agentLog.scrollHeight - agentLog.clientHeight - top < 48) agentFollowTail = true;
+      else if (top < agentLastScrollTop - 1) agentFollowTail = false;
+      agentLastScrollTop = top;
+    }, { passive: true });
     // One announcement per finished turn (see the comment on #agent-log). Replaying a saved
     // session deliberately says nothing: the reader asked for it and can walk the log.
     const agentStatusEl = document.getElementById('agent-status');
@@ -13134,6 +14052,15 @@ function showAgentCamera() {
       if (!dragHasFiles(e) || agentDead || agentClosed) return;
       e.preventDefault(); agentDockEl.classList.remove('dragging'); addAttachments(e.dataTransfer.files);
     });
+    // A file dropped anywhere else (or on the dock while it can't attach) would make the browser
+    // open it and leave the page, losing a reply in flight. Only the dock takes files; a file
+    // input keeps its own drop. The dock's handlers run first and mark the events they used.
+    const keepsFileDrop = (e) => e.target instanceof HTMLInputElement && e.target.type === 'file';
+    ['dragover', 'drop'].forEach((type) => document.addEventListener(type, (e) => {
+      if (e.defaultPrevented || !dragHasFiles(e) || keepsFileDrop(e)) return;
+      e.preventDefault();
+      if (type === 'dragover') e.dataTransfer.dropEffect = 'none';
+    }));
     // 送信済みサムネはクリックで拡大／縮小
     agentLog.addEventListener('click', (e) => {
       const img = e.target.closest('.agent-imgs img');
@@ -13594,6 +14521,9 @@ function agentChatRowFor(list, id) {
 // 名前の変更は行の下に入力欄を開く。Enter・保存で確定、Esc・キャンセルで閉じる
 function agentChatRename(list, row, session) {
   list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
+  // メニューを開いた後で一覧が描き直されていれば、いまの行に開く（古い行は画面から外れている）
+  row = agentChatRowFor(list, session.id) || row;
+  if (!row.isConnected) return;
   var editor = document.createElement('div'); editor.className = 'chat-editor';
   var name = document.createElement('input'); name.value = session.title; name.maxLength = 100;
   name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
@@ -13604,7 +14534,10 @@ function agentChatRename(list, row, session) {
   }
   function save() {
     if (!name.value.trim()) { name.focus(); return; }
-    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) back();
+    // 保存中の描き直しでは入力欄を残さない（一覧は描き直しても開いている入力欄を残す）
+    editor.setAttribute('data-saving', '');
+    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) { editor.remove(); back(); }
+    else editor.removeAttribute('data-saving');
   }
   function button(label, click) {
     var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = label;
@@ -14414,7 +15347,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
       agentLog.appendChild(u); markAgentStarted();
       const mid = genMid(); pendingReactions[mid] = {};
       const turn = agentTurnEl(mid, fastReply ? '' : personaCardsHTML(), '', true);
-      agentLog.appendChild(turn); agentScroll();
+      agentLog.appendChild(turn); agentScroll(true);
       const replyEl = turn.querySelector('.agent-reply');
       const replyBody = replyEl.querySelector('.agent-reply-body');
       const thinking = startMagiThinking(replyEl.querySelector('.agent-who'), startedAt);
@@ -14933,7 +15866,7 @@ async function unregisterReaction(bar, target) {
       });
       markAgentStarted();
       syncRetryButtons();
-      agentScroll();
+      agentScroll(true);
       refreshSpeechFeature();
     }
 
@@ -15319,6 +16252,13 @@ function showHistoryPanel() {
         return;
       }
 
+      // A rename editor that is open survives the redraw (a reply finishing, another tab's change):
+      // it goes back under its chat's row with the typed name, the focus and the selection.
+      const editor = listContainer.querySelector('.chat-editor:not([data-saving])');
+      const editorFor = editor && editor.previousElementSibling ? editor.previousElementSibling.dataset.id : null;
+      const editorFocus = editor && editor.contains(document.activeElement) ? document.activeElement : null;
+      const editorSel = editorFocus && editorFocus.tagName === 'INPUT' ? [editorFocus.selectionStart, editorFocus.selectionEnd] : null;
+      if (editor) editor.remove();
       listContainer.innerHTML = '<div class="agent-about-card agent-history-rows">' + sessions.map(session => {
         const active = !agentTemporary() && currentSessionId && session.id === currentSessionId;
         return `
@@ -15331,6 +16271,14 @@ function showHistoryPanel() {
       `;
       }).join('') + '</div>';
       agentChatTools(listContainer, sessions);
+      const editorRow = editorFor && agentChatRowFor(listContainer, editorFor);
+      if (editorRow) {
+        editorRow.after(editor);
+        if (editorFocus) {
+          editorFocus.focus({ preventScroll: true });
+          if (editorSel) editorFocus.setSelectionRange(editorSel[0], editorSel[1]);
+        }
+      }
     }
 
     function loadSavedSession(id) {
@@ -15886,10 +16834,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     const LINE_H = 20;
     function updateGutter() {
       // #editor-content はガターと同じ行で引き伸ばされるので、その高さはガターより低くならない（ガターを伸ばすと
-      // 本文も伸び、行数が増え続ける）。引き伸ばされない #output-area（flow-root で中の余白も含む）に上下の余白を足して測る
+      // 本文も伸び、行数が増え続ける）。本文は切り上げ、空きは上の余白を除いて収まる行だけを描く。
       const cs = getComputedStyle(DOM.editorContent);
-      const h = Math.max(DOM.output.offsetHeight + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0), DOM.editor.clientHeight);
-      const n = Math.max(1, Math.ceil(h / LINE_H));
+      const room = DOM.editor.clientHeight - parseFloat(cs.paddingTop);
+      const n = Math.max(1, Math.ceil(DOM.output.offsetHeight / LINE_H), Math.floor(room / LINE_H));
       if (DOM.gutter.childElementCount === n) return; // 行数が同じなら作り直さない
       let html = '';
       for (let i = 1; i <= n; i++) html += `<div class="ed-ln">${i}</div>`;
@@ -16057,8 +17005,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const active = paletteList.querySelector('.cp-item.active');
       if (active) active.scrollIntoView({ block: 'nearest' });
     }
-    function openPalette(initial) {
+    let paletteLauncher = null;
+    function openPalette(initial, launcher = null) {
       if (overlayActive()) return;
+      paletteLauncher = launcher;
       closeSuggest();
       paletteEl.classList.remove('hidden');
       paletteSel = 0;
@@ -16067,7 +17017,13 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       paletteInput.focus();
       paletteInput.setSelectionRange(paletteInput.value.length, paletteInput.value.length);
     }
-    function closePalette() { paletteEl.classList.add('hidden'); paletteInput.value = ''; }
+    function closePalette(cancelled = false) {
+      paletteEl.classList.add('hidden');
+      paletteInput.value = '';
+      // タップで閉じたときは、ターミナルに移ってキーボードが再び出ないよう起点へ戻す。
+      if (cancelled) (paletteLauncher?.offsetWidth ? paletteLauncher : DOM.input).focus({ preventScroll: true });
+      paletteLauncher = null;
+    }
     function movePalette(dir) { if (!paletteFiltered.length) return; paletteSel = wrapIndex(paletteSel, dir, paletteFiltered.length); renderPalette(); }
     function runPaletteSel() { const it = paletteFiltered[paletteSel]; if (!it) return; closePalette(); it.run(); }
     paletteInput.addEventListener('input', () => { paletteSel = 0; renderPalette(); });
@@ -16075,7 +17031,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (isImeKey(e)) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); movePalette(e.key === 'ArrowDown' ? 1 : -1); }
       else if (e.key === 'Enter') { e.preventDefault(); runPaletteSel(); }
-      else if (e.key === 'Escape') { e.preventDefault(); closePalette(); DOM.input.focus({ preventScroll: true }); }
+      else if (e.key === 'Escape') { e.preventDefault(); closePalette(true); }
     });
     // ホバーは選択の印だけを付け替える。一覧を組み直してスクロールすると、マウスの下の行がずれる
     paletteList.addEventListener('mousemove', (e) => {
@@ -16090,10 +17046,11 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const it = e.target.closest('.cp-item'); if (!it) return;
       paletteSel = +it.dataset.i; runPaletteSel();
     });
-    // 背景を押して閉じたときも、Esc と同じく入力欄へ戻す（押した背景は消えるので、フォーカスが body に落ちる）
-    paletteEl.addEventListener('mousedown', (e) => { if (e.target === paletteEl) { e.preventDefault(); closePalette(); DOM.input.focus({ preventScroll: true }); } });
+    paletteEl.addEventListener('mousedown', (e) => { if (e.target === paletteEl) { e.preventDefault(); closePalette(true); } });
 
     // --- Status bar remote badge → opens the palette ---
+    document.getElementById('palette-keys').textContent = WELCOME_TIPS[0][0].join(' ');
+    document.getElementById('title-palette').addEventListener('click', e => openPalette('>', e.currentTarget));
     document.getElementById('remote-badge').addEventListener('click', () => openPalette('>'));
 
     // --- APK Download Modal Control ---
@@ -16147,10 +17104,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       // Esc that cancels a conversion would otherwise still close the palette from here.
       if (isImeKey(e)) return;
       const dlg = openDialog();
-      if (!dlg) return; // includes the case where the palette input just handled Escape itself
+      if (!dlg) return;
       if (e.key === 'Escape') {
         if (dlg === apkModal) closeApkDownloadModal();
-        else { closePalette(); DOM.input.focus({ preventScroll: true }); }
+        else closePalette(true);
         return;
       }
       // aria-modal="true" promises the dialog is the only reachable content, so Tab has to
@@ -16167,7 +17124,6 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     // --- Global keyboard shortcuts ---
     let chordK = false, chordTimer = null;
     // macOS の Ctrl+B / Ctrl+P / Ctrl+K は入力欄の Emacs 風の移動なので、Mac では ⌘ だけを修飾キーとみなす
-    const macKeys = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
     document.addEventListener('keydown', (e) => {
       if (overlayActive() || expandAgentButton.getAttribute('aria-pressed') === 'true') return;
       const mod = macKeys ? e.metaKey && !e.ctrlKey : e.ctrlKey || e.metaKey;

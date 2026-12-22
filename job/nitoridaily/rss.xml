@@ -5,12 +5,26 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 21 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 21 Dec 2026 05:30:46 +0900</lastBuildDate>
+    <pubDate>Wed, 23 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 23 Dec 2026 06:51:24 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月23日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261223/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261223/</guid>
+      <pubDate>Wed, 23 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ニトリの暮らし提案が「調理」「収納」「空間」へ広がっており、レンジ調理用のたこやきメーカーや熱いまま収納できるヘアアイロンポーチなど、低価格で用途を絞った新商品が相次いで打ち出された。 シアターソファの取扱店舗を全国219店舗へ拡大するなど、店舗網を活かした販売強化の動きが見られる。新生活向けの8スタイルのWEB先行公開と合わせ、単品販売から空間提案への移行が進んでいる。</description>
+    </item>
+    <item>
+      <title>2026年12月22日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261222/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261222/</guid>
+      <pubDate>Tue, 22 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ニトリは全自動コーヒーメーカーや3WAYソファなど、1万円台前後で機能を絞り込んだ新商品を相次いで打ち出し、年末年始の生活需要に合わせた提案を強めています。 高機能と低価格の両立を支える商品開発の進め方や、マーケットプレイスでの「共に売れる売場づくり」が注目され、SPAとしての企画・開発力を示す動きが目立ちました。</description>
+    </item>
     <item>
       <title>2026年12月21日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261221/</link>
@@ -101,20 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261209/</guid>
       <pubDate>Wed, 09 Dec 2026 08:00:00 +0900</pubDate>
       <description>ニトリが手持ちの化粧水をミスト化する電動機器を発売し、既存品を生かす設計で美容領域に低価格で踏み込んだ 寝具売り場に並ぶリカバリーウェアや品薄だった「たい焼きクッション」の再入荷が示すように、売り場の文脈や限定感を生かした商品企画がヒットを生んでいる</description>
-    </item>
-    <item>
-      <title>2026年12月8日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261208/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261208/</guid>
-      <pubDate>Tue, 08 Dec 2026 08:00:00 +0900</pubDate>
-      <description>ニトリはフィリピンで9店舗目となる「NITORI アヤラモール ヌバリ店」を開店し、アジアでの店舗網拡大を継続している。 顧客情報約3762万件の漏えいが報じられ、ネット通販と会員基盤を支えるデータ管理とセキュリティ体制が改めて問われる局面となった。</description>
-    </item>
-    <item>
-      <title>2026年12月7日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261207/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261207/</guid>
-      <pubDate>Mon, 07 Dec 2026 08:00:00 +0900</pubDate>
-      <description>年間ヒットランキング2026の部門別売れ筋1位が続々と公表され、寝具などでは「機能性」と「快適性」が商品選びの軸になっていることが示された。 ニトリ環八用賀店でスマートロッカーとロボット倉庫の実証が同時に進むほか、BigQueryによるデータ基盤の進化も報じられ、店舗起点の物流・DXの試行が加速している。</description>
     </item>
   </channel>
 </rss>

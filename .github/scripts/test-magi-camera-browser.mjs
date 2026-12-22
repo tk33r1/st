@@ -145,6 +145,8 @@ try {
     await page.evaluate(() => window.releaseCamera()); await stopped();
     assert.equal(await page.locator('#agent-attach-tray img').count(), 0);
     // getUserMedia非対応のタッチ端末では説明を表示し、写真の添付を残す。
+    // resetAgent() はスマホ幅ではドックを閉じるので、次の操作の前に開き直す。
+    if (target === 'web') await page.locator('[data-act="agent"]').click();
     await page.evaluate(() => { navigator.mediaDevices.getUserMedia = undefined; });
     await open();
     assert.match(await panel.locator('[role="status"]').innerText(), /cannot open the camera/);
@@ -161,14 +163,14 @@ try {
     await context.addInitScript(() => {
       localStorage.setItem('st-analytics', 'off'); sessionStorage.setItem('magi_transport', 'sse');
       window.cameraCalls = 0; window.noCamera = true;
-      navigator.mediaDevices.getUserMedia = () => { window.cameraCalls++; return Promise.reject(new DOMException('unused', 'NotAllowedError')); };
+      const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = constraints => { window.cameraCalls++; return acquire(constraints); };
       navigator.mediaDevices.enumerateDevices = async () => window.noCamera ? [] : [{ kind: 'videoinput', deviceId: '', groupId: '', label: '' }];
     });
     await routeLocal(context, posts);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('https://tk.st/' + (target === 'pwa' ? 'magi-app/www/' : ''), { waitUntil: 'domcontentloaded' });
-    if (target === 'web') await page.evaluate(() => document.querySelector('[data-act="agent"]').click());
     const camera = page.locator('#agent-attach-menu [data-source="camera"]');
     const toggle = () => page.evaluate(() => document.getElementById('agent-attach').click());
     await toggle();
@@ -179,6 +181,23 @@ try {
     await toggle(); await page.waitForTimeout(100); await toggle(); await toggle();
     assert.equal(await camera.isVisible(), true);
     assert.equal(await page.evaluate(() => window.cameraCalls), 0);
+    if (target === 'web') {
+      // PC の初期表示からタブレット幅に移り、ドックが自動的に隠れる場合も合成カメラを解放する。
+      await camera.click();
+      await page.locator('#agent-camera-panel[data-state="ready"]').waitFor();
+      const track = await page.locator('#agent-camera-panel video').evaluateHandle(video => video.srcObject.getVideoTracks()[0]);
+      assert.equal(await track.evaluate(t => t.readyState), 'live');
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.waitForSelector('#agentdock[inert]', { state: 'attached' });
+      assert.equal(await track.evaluate(t => t.readyState), 'ended');
+      assert.equal(await page.locator('#agent-camera-panel').count(), 0);
+      await page.keyboard.press('Control+Shift+p');
+      await page.locator('#cmd-palette-input').waitFor();
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForSelector('#agentdock:not([inert])');
+      assert.equal(await page.evaluate(() => window.cameraCalls), 1);
+    }
     assert.deepEqual(posts, []); assert.deepEqual(errors, []);
     console.log(`${target}: desktop camera menu follows the detected camera`);
     await context.close();
