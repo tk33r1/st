@@ -65,7 +65,7 @@ try {
     });
     const page = await context.newPage(); page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto('https://tk.st/' + (mobile ? 'magi-app/www/' : ''));
-    if (!mobile && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
+    if (!mobile && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
     await page.locator('#btn-temporary-agent').waitFor();
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
     assert.equal(await page.locator('#btn-personalization-agent').count(), 0);

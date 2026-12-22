@@ -65,7 +65,7 @@ try {
       await route.continue();
     });
     await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
-    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     const mode = page.locator('#agent-mode'), menu = page.locator('#agent-mode-menu');
     // 1段のときは「討議 ∨」を隠すので、表示中の名前は出している方の札から読む
     const modeLabel = async () => (await mode.locator('[data-mode-label]:not([hidden])').textContent()).trim();
@@ -248,7 +248,7 @@ try {
 
     // 開き直しても、高速の回答には人格の枠を出さず、討議の回答には出す
     await page.reload({ waitUntil: 'domcontentloaded' });
-    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     await until(async () => (await page.locator('.agent-turn').count()) === 3, name + ' restored');
     assert.deepEqual(await page.locator('.agent-turn').evaluateAll(list => list.map(t => t.querySelectorAll('.persona-card').length)), [3, 0, 0], name);
     await input.focus();
@@ -317,7 +317,7 @@ try {
     assert.equal(bodies.at(-1).magi_panel, false);
     assert.ok(!JSON.stringify(bodies.at(-1)).includes('alternatives'));
     await page.reload({ waitUntil: 'domcontentloaded' });
-    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     await last.locator('.persona-actions').waitFor();
     assert.match(await last.locator('.agent-who').innerText(), /BALTHASAR-2/);
     assert.equal(await last.locator('.reply-bar').getAttribute('data-target'), 'BALTHASAR-2');
@@ -369,7 +369,7 @@ try {
       assert.equal(await page.locator('#agentdock-header .drawer-new, #btn-reset-agent').count(), 0);
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 700 });
-        if (!await page.locator('#agentdock.open').count()) await page.locator('#activitybar [data-act="agent"]').click();
+        if (!await page.locator('#agentdock.open').count()) await page.locator('#btn-toggle-agent').click();
         await expand.click();
         for (const viewport of [{ width: 844, height: 390 }, { width, height: 700 }]) {
           await page.setViewportSize(viewport);
@@ -493,7 +493,7 @@ try {
 
     // リロードしても手動設定の印が残り、再生成でAIタイトルに上書きされない
     await page.reload({ waitUntil: 'domcontentloaded' });
-    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     await until(async () => (await page.locator('.agent-turn').count()) === 1, name + ' reload after manual rename');
     assert.equal(await page.evaluate(() => agentTitle), '手動のチャット名', name + ' manual title restored on reload');
 

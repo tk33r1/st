@@ -79,7 +79,7 @@ test('タブレットは MAGI を本文に重ねて開け、全画面からも�
   const width = async () => (await page.locator('#editor').boundingBox()).width;
   assert.ok(await width() > 700);
   assert.ok(await dock.evaluate(el => el.inert));
-  await page.click('[data-act="agent"]');
+  await page.click('#btn-toggle-agent');
   await page.waitForSelector('.agent-splash');
   assert.ok(await width() > 700);
   await page.click('#btn-expand-agent');
@@ -94,7 +94,7 @@ test('タブレットは MAGI を本文に重ねて開け、全画面からも�
 
 test('MAGI を開き直した後は幅をまたいでも入力を続けられ、明示的に閉じた状態も保つ', async t => {
   const page = await start(t, 1024, 768);
-  const toggle = page.locator('[data-act="agent"]');
+  const toggle = page.locator('#btn-toggle-agent');
   const dock = page.locator('#agentdock');
   const input = page.locator('#agent-input');
   for (const width of [1024, 1156, 1155]) {
@@ -122,6 +122,60 @@ test('MAGI を開き直した後は幅をまたいでも入力を続けられ、
     await afterLayout(page);
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert.ok(await dock.evaluate(el => el.inert));
+  }
+});
+
+const layoutState = page => page.evaluate(() => ({
+  buttons: ['sidebar', 'panel', 'agent'].map(k => document.getElementById('btn-toggle-' + k).getAttribute('aria-expanded') === 'true'),
+  // 実際に画面の中に見えているか（スライドで外に出たものは閉じている）
+  shown: ['sidebar', 'panel', 'agentdock'].map(id => {
+    const r = document.getElementById(id).getBoundingClientRect(), min = innerWidth < 768 ? document.getElementById('activitybar').getBoundingClientRect().right : 0;
+    return r.width > 0 && r.height > 0 && r.left < innerWidth - 1 && r.right > min + 1;
+  }),
+}));
+const expectLayout = async (page, expected, label) => {
+  await afterLayout(page);
+  assert.deepEqual(await layoutState(page), { buttons: expected, shown: expected }, label);
+};
+
+test('タイトルバーの3つのボタンでサイドバー・ターミナル・MAGI を別々に開閉し、ほかの操作の結果も映す', async t => {
+  const page = await start(t, 1440, 900);
+  assert.equal(await page.locator('#activitybar [data-act="agent"]').count(), 0);
+  await expectLayout(page, [true, true, true], '初期');
+  await page.click('#btn-toggle-sidebar'); await expectLayout(page, [false, true, true], 'サイドバーを閉じる');
+  await page.click('#btn-toggle-panel'); await expectLayout(page, [false, false, true], 'ターミナルを閉じる');
+  await page.click('#btn-toggle-agent'); await expectLayout(page, [false, false, false], 'MAGI を閉じる');
+  await page.click('#btn-toggle-agent'); await page.click('#btn-toggle-panel'); await page.click('#btn-toggle-sidebar');
+  await expectLayout(page, [true, true, true], '開き直す');
+  await page.keyboard.press('Control+b'); await page.keyboard.press('Control+j'); await page.click('#btn-close-agent');
+  await expectLayout(page, [false, false, false], 'ショートカットと ✕');
+  await page.click('#activitybar [data-act="search"]'); await expectLayout(page, [true, false, false], 'アクティビティバー');
+  // 重なって開く幅でも3つは独立している
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.click('#btn-toggle-agent'); await page.click('#btn-toggle-panel'); await expectLayout(page, [true, true, true], 'タブレット');
+  await page.click('#btn-toggle-sidebar'); await expectLayout(page, [false, true, true], 'タブレットでサイドバーだけ');
+});
+
+test('スマホの3つのボタンは、重なる引き出しを1つだけ開く', async t => {
+  const page = await start(t, 390, 844);
+  await expectLayout(page, [false, true, false], '初期');
+  await page.tap('#btn-toggle-sidebar'); await expectLayout(page, [true, true, false], 'サイドバー');
+  await page.tap('#btn-toggle-agent'); await expectLayout(page, [false, true, true], 'MAGI に替える');
+  await page.tap('#btn-toggle-sidebar'); await expectLayout(page, [true, true, false], 'サイドバーに替える');
+  await page.tap('#btn-toggle-sidebar'); await expectLayout(page, [false, true, false], '閉じる');
+  await page.tap('#btn-toggle-panel'); await expectLayout(page, [false, false, false], 'ターミナルを閉じる');
+  await page.tap('#btn-toggle-agent'); await page.tap('#btn-toggle-agent'); await expectLayout(page, [false, false, false], 'MAGI を開いて閉じる');
+});
+
+test('タイトルバーの部品はどの幅でも重ならず、はみ出さない', async t => {
+  const page = await start(t, 1440, 900);
+  for (const width of [320, 360, 389, 390, 767, 768, 820, 906, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await afterLayout(page);
+    const boxes = await page.evaluate(() => ['#window-btns', '#title-palette', '#layout-toggles', '#btn-reload']
+      .map(s => document.querySelector(s).getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.right]));
+    boxes.forEach(([left, right], i) => assert.ok(left >= (i ? boxes[i - 1][1] : 0) && right <= width, width + ' ' + JSON.stringify(boxes)));
+    assert.equal((await page.locator('#titlebar').boundingBox()).height, width < 768 ? 38 : 42, String(width));
   }
 });
 

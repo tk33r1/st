@@ -58,7 +58,7 @@ async function open(name, path, width, seed) {
     await route.continue();
   });
   await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
-  if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+  if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
   await page.waitForFunction(() => window.webHistory && webHistory.loaded);
   return { context, page, errors, posts, dialogs };
 }

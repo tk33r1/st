@@ -46,7 +46,7 @@ try {
     await page.goto('https://tk.st/' + (surface === 'pwa' ? 'magi-app/www/' : ''), { waitUntil: 'domcontentloaded' });
     if (surface === 'web') {
       // 画面外にスライドした入力欄も寸法はあるので、開閉ボタンの状態で判断する。
-      const toggle = page.locator('#activitybar [data-act="agent"]');
+      const toggle = page.locator('#btn-toggle-agent');
       if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
       assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
     }

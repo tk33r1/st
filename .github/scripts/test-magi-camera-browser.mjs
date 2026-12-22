@@ -52,7 +52,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('https://tk.st/' + (target === 'pwa' ? 'magi-app/www/' : ''), { waitUntil: 'domcontentloaded' });
-    if (target === 'web') await page.evaluate(() => document.querySelector('[data-act="agent"]').click());
+    if (target === 'web') await page.evaluate(() => document.querySelector('#btn-toggle-agent').click());
     const panel = page.locator('#agent-camera-panel'), shoot = panel.locator('[data-camera="shoot"]');
     async function open() {
       await page.locator('#agent-attach').click();
@@ -146,7 +146,7 @@ try {
     assert.equal(await page.locator('#agent-attach-tray img').count(), 0);
     // getUserMedia非対応のタッチ端末では説明を表示し、写真の添付を残す。
     // resetAgent() はスマホ幅ではドックを閉じるので、次の操作の前に開き直す。
-    if (target === 'web') await page.locator('[data-act="agent"]').click();
+    if (target === 'web') await page.locator('#btn-toggle-agent').click();
     await page.evaluate(() => { navigator.mediaDevices.getUserMedia = undefined; });
     await open();
     assert.match(await panel.locator('[role="status"]').innerText(), /cannot open the camera/);

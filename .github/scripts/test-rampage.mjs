@@ -170,8 +170,8 @@ test('モバイルの右端への爆風と散弾が画面外のMAGIを壊さな�
 test('タブレットで MAGI に重なったエディターとターミナルは被弾しない', async t => {
   const { page, arm, stop } = await start(t, { viewport: { width: 820, height: 800 }, reducedMotion: 'reduce' });
   await arm('hammer');
-  // ポインターで開くとアクティビティバーにも着弾するので、キーで開く。
-  await page.locator('[data-act="agent"]').press('Enter');
+  // ポインターで開くとタイトルバーにも着弾するので、キーで開く。
+  await page.locator('#btn-toggle-agent').press('Enter');
   await page.locator('#agentdock.open').waitFor();
   for (const [width, behind] of [[820, '#editor'], [1024, '#panel']]) {
     await page.setViewportSize({ width, height: 800 });

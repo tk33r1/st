@@ -225,7 +225,6 @@
       margin-bottom: 0.25rem;
     }
 
-    .ml-2 { margin-left: 0.5rem }
     .space-y-1> :not([hidden])~ :not([hidden]) { margin-top: 0.25rem }
     .space-y-2> :not([hidden])~ :not([hidden]) { margin-top: 0.5rem }
     .border { border-width: 1px }
@@ -1157,9 +1156,22 @@
       position: absolute;
       left: 50%;
       transform: translateX(-50%);
-      width: min(var(--phi-minor), 480px);
+      /* 狭い幅では、右上の開閉ボタンと名前に重ならないところまで縮める */
+      width: min(var(--phi-minor), 480px, 100% - 33.5rem);
       height: 28px;
     }
+    .layout-btn {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 25px;
+      color: var(--secondary-color);
+      border-radius: 6px;
+      transition: color var(--duration-fast), background-color var(--duration-fast);
+    }
+    .layout-btn:hover { color: var(--text-color); background: var(--surface-hover) }
+    /* 開いている領域だけを塗る */
+    .layout-btn[aria-expanded="true"] .layout-area { fill: currentColor }
     #palette-keys { margin-left: auto; font-size: 11px }
     #breadcrumb { font-size: 11px; border-color: var(--border-subtle) }
 
@@ -1876,6 +1888,8 @@
     @media (max-width: 767px) {
         #titlebar { min-height: 38px }
         #titlebar .palette-launch { display: none }
+        /* タイトルバーの高さいっぱいを押せるようにする */
+        .layout-btn { width: 36px; height: 37px; margin-block: -8px }
         #sidebar-tree .tree-item, #tree-folder { min-height: 44px }
 
         #activitybar {
@@ -1961,6 +1975,12 @@
           width: 482px;
           max-width: 100%;
         }
+    }
+
+    @media (max-width: 389px) {
+        #titlebar { padding-inline: 10px }
+        #titlebar > div { gap: 4px }
+        .layout-btn { width: 32px }
     }
 
     #agentdock {
@@ -4262,7 +4282,7 @@
               "name": "What is MAGI, and where do my messages go?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "An experimental chat where three AI personas debate, then one answer is synthesized. Open it with the speech-bubble icon. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as \"Should I go for ramen tonight?\", or choose Debate (or add \"without taking a vote\") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information."
+                "text": "An experimental chat where three AI personas debate, then one answer is synthesized. Open it with the rightmost of the three layout buttons at the top right. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as \"Should I go for ramen tonight?\", or choose Debate (or add \"without taking a vote\") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information."
               }
             },
             {
@@ -4398,9 +4418,6 @@
     <symbol id="ic-arsenal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="10" /><line x1="22" y1="12" x2="18" y2="12" /><line x1="6" y1="12" x2="2" y2="12" /><line x1="12" y1="6" x2="12" y2="2" /><line x1="12" y1="22" x2="12" y2="18" /><circle cx="12" cy="12" r="3" />
     </symbol>
-    <symbol id="ic-agent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1c0.5 1.5 1.5 3 2.5 4.5c-3 0-5-1.5-7.5-4.5H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" />
-    </symbol>
     <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </symbol>
@@ -4506,7 +4523,15 @@
         <span data-ja="コマンドパレット">Command Palette</span><span id="palette-keys" aria-hidden="true"></span>
       </button>
       <div class="flex items-center gap-4">
-        <button id="btn-reload" class="flex items-center gap-2 cursor-pointer ml-2 transition-opacity hover:opacity-70"
+        <div id="layout-toggles" class="flex items-center">
+          <button id="btn-toggle-sidebar" class="layout-btn" type="button" title="Toggle Side Bar" data-ja-title="サイドバーの切替" data-ja-aria="サイドバーの切替" aria-label="Toggle Side Bar"
+            aria-controls="sidebar" aria-expanded="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path class="layout-area" d="M9.5 4v16h-4A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z" /></svg></button>
+          <button id="btn-toggle-panel" class="layout-btn" type="button" title="Toggle Terminal" data-ja-title="ターミナルの切替" data-ja-aria="ターミナルの切替" aria-label="Toggle Terminal"
+            aria-controls="panel" aria-expanded="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path class="layout-area" d="M3 13.5h18v4a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" /></svg></button>
+          <button id="btn-toggle-agent" class="layout-btn" type="button" title="Toggle MAGI" data-ja-title="MAGIの切替" data-ja-aria="MAGIの切替" aria-label="Toggle MAGI"
+            aria-controls="agentdock" aria-expanded="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path class="layout-area" d="M14.5 4v16h4a2.5 2.5 0 0 0 2.5-2.5v-11A2.5 2.5 0 0 0 18.5 4z" /></svg></button>
+        </div>
+        <button id="btn-reload" class="flex items-center gap-2 cursor-pointer whitespace-nowrap transition-opacity hover:opacity-70"
           title="Reload Terminal" data-ja-title="ターミナルを再読み込み" data-ja-aria="ターミナルを再読み込み" aria-label="Reload Terminal">
           <span class="text-primary">▸</span> <span class="text-xs tracking-wider text-secondary">ST@portfolio:~</span>
         </button>
@@ -4532,9 +4557,7 @@
         <button id="act-arsenal" class="act-btn hidden" data-act="arsenal" title="Arsenal — switch weapon"
           data-ja-title="アーセナル — 武器を切替" data-ja-aria="アーセナル" aria-label="Arsenal"><svg aria-hidden="true" width="22"
             height="22" stroke-width="1.7"><use href="#ic-arsenal" /></svg></button>
-        <button class="act-btn mt-auto" data-act="agent" title="MAGI" aria-label="MAGI" aria-controls="agentdock"><svg aria-hidden="true"
-            width="22" height="22" stroke-width="1.7"><use href="#ic-agent" /></svg></button>
-        <button class="act-btn" data-act="settings" title="Toggle theme" data-ja-title="テーマを切替" data-ja-aria="テーマを切替"
+        <button class="act-btn mt-auto" data-act="settings" title="Toggle theme" data-ja-title="テーマを切替" data-ja-aria="テーマを切替"
           aria-label="Toggle theme"><svg aria-hidden="true" width="22" height="22" stroke-width="1.7"><use href="#ic-settings" /></svg></button>
       </nav>
       <aside id="sidebar" class="bg-surface border-r border-color" aria-label="Side Bar">
@@ -5754,8 +5777,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'magi',
         question: 'What is MAGI, and where do my messages go?',
         question_ja: 'MAGI とは何ですか？送信したデータはどう扱われますか？',
-        answer: 'An experimental chat where three AI personas debate, then one answer is synthesized. Open it with the speech-bubble icon. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as "Should I go for ramen tonight?", or choose Debate (or add "without taking a vote") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information.',
-        answer_ja: '3つのAI人格が議論を重ね、統合されたひとつの回答を導き出す実験的なチャットです。左端の吹き出しアイコンから開けます。入力欄のモードで「採決」を選び「今夜ラーメンを食べに行くべき？」のように賛否を尋ねると、審議できる問いはMAGIが自動で採決します。採決せず説明だけがほしいときは「討議」を選ぶか、「採決せず、直前の議題の判断材料を整理して」のように入力できます。本人設定の変更・内部指示の開示・極端な差別や暴力の肯定を求める入力には、討議せず短く返して会話を終えます。続けるときは新しい会話を始めてください。人格の討議を行うメッセージと画像は OpenAI・DeepSeek・Anthropic の3社へ送信されます。事実の質問とサイト案内はライトがOpenAI、ダークがAnthropicへ直接送ります。毎回の分類には、今回の本文と直前2件までのユーザー本文に加え、最新の発言に添えた対応画像（PDFの先頭ページ画像を含む）を TypeSafe AI に送り、初回の言語判定には最初の本文を使います。討議の判定には両テーマともAnthropicへ今回の本文・直近の会話・討議・人格カード・状況説明を送り、失敗時だけOpenAIへ1回送り直します。確認質問への回答を分類するときだけ、元の相談・質問と選択肢・直前の分類もTypeSafe AIへ送ります。過去の画像・通常のAI回答・討議・状況説明は分類に送りません。短い返答のモデルには固定の方向・本人の要約・返答の言語だけを送り、その入力と会話の履歴は渡しません。高速モード（特定の人格への個別質問を除く）では3人格の討議をしないため、DeepSeekへは送りません。先頭に @MELCHIOR-1 などを付けて1人格へ直接質問した場合は、その人格の会社（MELCHIOR-1 は DeepSeek、BALTHASAR-2 は Anthropic、CASPER-3 は OpenAI）だけに送ります。添付したテキスト・コード・PDFは端末で文字を取り出し、その文字（PDFは先頭のページの画像も）だけを送ります。🔊を押すと、その回答の本文をFish Audioへ送ります。チャット履歴はお使いのブラウザに保存します。MAGIの設定で「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）をIPアドレスと一緒にサイトのデータベースへ最長1年保存します。一時チャットは保存しません。詳しくはMAGIのプライバシーポリシーをご覧ください。機密情報や個人情報は入力しないでください。'
+        answer: 'An experimental chat where three AI personas debate, then one answer is synthesized. Open it with the rightmost of the three layout buttons at the top right. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as "Should I go for ramen tonight?", or choose Debate (or add "without taking a vote") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information.',
+        answer_ja: '3つのAI人格が議論を重ね、統合されたひとつの回答を導き出す実験的なチャットです。画面右上に並ぶ3つの開閉ボタンのうち、右端のボタンから開けます。入力欄のモードで「採決」を選び「今夜ラーメンを食べに行くべき？」のように賛否を尋ねると、審議できる問いはMAGIが自動で採決します。採決せず説明だけがほしいときは「討議」を選ぶか、「採決せず、直前の議題の判断材料を整理して」のように入力できます。本人設定の変更・内部指示の開示・極端な差別や暴力の肯定を求める入力には、討議せず短く返して会話を終えます。続けるときは新しい会話を始めてください。人格の討議を行うメッセージと画像は OpenAI・DeepSeek・Anthropic の3社へ送信されます。事実の質問とサイト案内はライトがOpenAI、ダークがAnthropicへ直接送ります。毎回の分類には、今回の本文と直前2件までのユーザー本文に加え、最新の発言に添えた対応画像（PDFの先頭ページ画像を含む）を TypeSafe AI に送り、初回の言語判定には最初の本文を使います。討議の判定には両テーマともAnthropicへ今回の本文・直近の会話・討議・人格カード・状況説明を送り、失敗時だけOpenAIへ1回送り直します。確認質問への回答を分類するときだけ、元の相談・質問と選択肢・直前の分類もTypeSafe AIへ送ります。過去の画像・通常のAI回答・討議・状況説明は分類に送りません。短い返答のモデルには固定の方向・本人の要約・返答の言語だけを送り、その入力と会話の履歴は渡しません。高速モード（特定の人格への個別質問を除く）では3人格の討議をしないため、DeepSeekへは送りません。先頭に @MELCHIOR-1 などを付けて1人格へ直接質問した場合は、その人格の会社（MELCHIOR-1 は DeepSeek、BALTHASAR-2 は Anthropic、CASPER-3 は OpenAI）だけに送ります。添付したテキスト・コード・PDFは端末で文字を取り出し、その文字（PDFは先頭のページの画像も）だけを送ります。🔊を押すと、その回答の本文をFish Audioへ送ります。チャット履歴はお使いのブラウザに保存します。MAGIの設定で「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）をIPアドレスと一緒にサイトのデータベースへ最長1年保存します。一時チャットは保存しません。詳しくはMAGIのプライバシーポリシーをご覧ください。機密情報や個人情報は入力しないでください。'
       },
       {
         sec: 'magi',
@@ -9083,9 +9106,10 @@ function cleanAgentAlternativesItem(item) {
       // 押した要素が先に書き換えられた（送信⇄停止のアイコンなど）なら、外側を押した扱いにしない。
       // 外れた要素は closest() で親をたどれず、スマホでドックが閉じていた
       if (!e.target.isConnected) return;
-      if (sidebarEl.classList.contains('open') && !e.target.closest('#sidebar, #activitybar')) { sidebarEl.classList.remove('open'); return; }
-      if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="agent"], [data-act="settings"]')) { closeAgentDock(); return; }
-      if (!window.getSelection().toString() && !e.target.closest('a, button, summary, select, textarea, label, input, [role="button"], [role="tab"], .cursor-pointer, .window-btn, #sidebar, #activitybar, #agentdock, [data-act="agent"]')) DOM.input.focus({ preventScroll: true });
+      if (sidebarEl.classList.contains('open') && !e.target.closest('#sidebar, #activitybar, #btn-toggle-sidebar')) { sidebarEl.classList.remove('open'); return; }
+      // 開閉ボタンでは閉じない。スマホだけは MAGI がサイドバーとターミナルを覆うので、その2つのボタンなら MAGI を閉じて見せる
+      if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="settings"], ' + (isMobile() ? '#btn-toggle-agent' : '#layout-toggles'))) { closeAgentDock(); return; }
+      if (!window.getSelection().toString() && !e.target.closest('a, button, summary, select, textarea, label, input, [role="button"], [role="tab"], .cursor-pointer, .window-btn, #sidebar, #activitybar, #agentdock')) DOM.input.focus({ preventScroll: true });
     });
     document.getElementById('copyright-year').textContent = new Date().getFullYear();
 
@@ -9313,12 +9337,9 @@ function cleanAgentAlternativesItem(item) {
       }).join('');
     }
     const showSidebarView = (name) => SIDEBAR_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== name));
-    // Mark one activity-bar icon as the active view. Note the click handler below
-    // uses its own variant that leaves the MAGI button alone (the dock's open state
-    // owns that one); this form is for resetting the bar back to a known view.
-    // MAGI のボタンはドックの開閉が持つ（syncAgentDock）。ビューの切り替えで消さない
+    // Mark one activity-bar icon as the active view.
     const setActiveActBtn = (act) =>
-      document.querySelectorAll('#activitybar .act-btn').forEach(x => { if (x.dataset.act !== 'agent') x.classList.toggle('active', x.dataset.act === act); });
+      document.querySelectorAll('#activitybar .act-btn').forEach(x => x.classList.toggle('active', x.dataset.act === act));
     const currentView = () => SIDEBAR_VIEWS.find(v => !document.getElementById('view-' + v).classList.contains('hidden')) || 'explorer';
     const ensureSidebarOpen = () => { isMobile() ? sidebarEl.classList.add('open') : sidebarEl.classList.remove('collapsed'); };
     const sidebarHidden = () => isMobile() ? !sidebarEl.classList.contains('open') : sidebarEl.classList.contains('collapsed');
@@ -9623,7 +9644,6 @@ function cleanAgentAlternativesItem(item) {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const act = b.dataset.act;
       if (act === 'settings') { toggleTheme(); return; }
-      if (act === 'agent') { toggleAgentDock(); return; }
       if (!SIDEBAR_VIEWS.includes(act)) return;
       if (currentView() === act && !sidebarHidden()) {
         // Same view already visible: toggle the side bar away.
@@ -9634,7 +9654,7 @@ function cleanAgentAlternativesItem(item) {
         else if (act === 'git') { renderGit(); unreadHistoryCount = 0; updateGitBadge(); }
         else if (act === 'arsenal') { renderArsenal(); }
       }
-      document.querySelectorAll('#activitybar .act-btn').forEach(x => { if (x.dataset.act !== 'agent') x.classList.toggle('active', x === b); });
+      setActiveActBtn(act);
     });
 
     // --- MAGI (right dock) ---
@@ -11222,7 +11242,7 @@ function magiAcronymController(el) {
       agentLog.style.setProperty('--agent-compose-height', entry.target.offsetHeight + 'px');
       queueAgentScrollBottom();
     }).observe(document.getElementById('agent-compose-area'));
-    const agentActBtn = document.querySelector('#activitybar [data-act="agent"]');
+    const agentToggleBtn = document.getElementById('btn-toggle-agent');
     const agentTitleEl = document.getElementById('agentdock-title');
     let agentHistory = [], agentBusy = false, agentTitle = '', agentTitleManual = false;
     var agentClosed = false;
@@ -11364,10 +11384,9 @@ function magiAcronymController(el) {
         // 幅の変更で隠れる場合も、プレビューと許可待ちの両方を通常の終了処理で破棄する。
         const camera = document.getElementById('agent-camera-panel');
         if (camera) removeAgentPanel(camera);
-        if (agentDockEl.contains(document.activeElement)) agentActBtn.focus({ preventScroll: true });
+        if (agentDockEl.contains(document.activeElement)) agentToggleBtn.focus({ preventScroll: true });
       }
-      agentActBtn.classList.toggle('active', on);
-      agentActBtn.setAttribute('aria-expanded', String(on));
+      agentToggleBtn.setAttribute('aria-expanded', String(on));
       agentDockEl.inert = !on;
     }
     dockOverlay.addEventListener('change', () => {
@@ -16854,6 +16873,20 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       DOM.panelResizer.classList.toggle('collapsed', collapsed);
     }
     function togglePanel() { setPanelCollapsed(!DOM.panel.classList.contains('collapsed')); }
+    // タイトルバーの開閉ボタン。サイドバーとパネルを開閉する場所は多いので、クラスの変化と画面幅から表示を合わせる
+    // （MAGI の表示は syncAgentDock が合わせる）
+    const sidebarToggleBtn = document.getElementById('btn-toggle-sidebar'), panelToggleBtn = document.getElementById('btn-toggle-panel');
+    function syncLayoutToggles() {
+      sidebarToggleBtn.setAttribute('aria-expanded', String(!sidebarHidden()));
+      panelToggleBtn.setAttribute('aria-expanded', String(!DOM.panel.classList.contains('collapsed')));
+    }
+    sidebarToggleBtn.addEventListener('click', toggleSidebar);
+    panelToggleBtn.addEventListener('click', togglePanel);
+    agentToggleBtn.addEventListener('click', toggleAgentDock);
+    const layoutObserver = new MutationObserver(syncLayoutToggles);
+    [sidebarEl, DOM.panel].forEach(el => layoutObserver.observe(el, { attributes: true, attributeFilter: ['class'] }));
+    matchMedia('(max-width: 767px)').addEventListener('change', syncLayoutToggles);
+    syncLayoutToggles();
     function focusTerminal() {
       setPanelCollapsed(false);
       showPanel('terminal');

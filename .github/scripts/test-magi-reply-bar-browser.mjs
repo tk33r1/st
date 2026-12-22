@@ -58,7 +58,7 @@ try {
       await route.continue();
     });
     await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
-    if (name.startsWith('home') && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (name.startsWith('home') && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     await page.locator('#agent-input').fill('開館時間を教えて');
     await page.locator('#agent-send').click();
     const bar = page.locator('.agent-reply .reply-bar').last();
@@ -139,7 +139,7 @@ try {
     });
     await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
     const home = name.startsWith('home');
-    if (home && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (home && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     if (name === 'home-dark') await page.locator('[data-act="settings"]').click();
     await page.locator('#agent-input').fill('開館時間を確認して');
     const sentAt = external.length;
@@ -474,7 +474,7 @@ try {
 
     // 履歴から開き直しても、保存した署名で 🔊 と［ソース］が出る
     await page.reload({ waitUntil: 'domcontentloaded' });
-    if (home && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+    if (home && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
     const restored = page.locator('.agent-reply .reply-bar').last();
     await until(async () => (await restored.locator('[data-act="speak"]:not([hidden])').count()) === 1, 'restored speak');
     assert.equal(await restored.locator('[data-act="sources"]:not([hidden])').count(), 1);

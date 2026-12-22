@@ -71,7 +71,7 @@ try {
         await route.continue();
       });
       await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
-      if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#activitybar [data-act="agent"]').click();
+      if (name === 'home' && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
       await page.locator('#agent-input').fill('受信の確認');
       await page.locator('#agent-send').click();
       const body = page.locator('.agent-reply-body').last();

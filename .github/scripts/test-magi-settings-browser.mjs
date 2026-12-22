@@ -39,7 +39,7 @@ try {
     });
     const page = await context.newPage();
     await page.goto('https://tk.st/' + (mobile ? 'magi-app/www/' : ''));
-    if (!mobile && await page.locator('#agentdock').evaluate(e => innerWidth < 768 ? !e.classList.contains('open') : e.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
+    if (!mobile && await page.locator('#agentdock').evaluate(e => innerWidth < 768 ? !e.classList.contains('open') : e.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
     await page.locator('#btn-more-agent').click();
     await page.screenshot({ path: resolve(out, mobile ? 'app-menu.png' : 'web-menu.png') });
     await page.locator('#btn-about-agent').click();

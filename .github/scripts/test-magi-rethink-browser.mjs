@@ -54,7 +54,7 @@ try {
       return route.abort();
     });
     await page.goto('https://tk.st/' + (surface === 'pwa' ? 'magi-app/www/' : ''));
-    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#activitybar [data-act="agent"]').click();
+    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
     await page.locator('#agent-input').fill('Should I renovate?');
     await page.locator('#agent-send').click();
     // parseSSEは同じチャンクのverdictまで同期で受信してから次の読み取りを待つ。

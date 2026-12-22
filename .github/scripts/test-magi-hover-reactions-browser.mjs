@@ -35,7 +35,7 @@ try {
     await page.goto('https://tk.st/' + (surface === 'app' ? 'magi-app/www/' : ''));
     if (surface === 'web') await page.waitForFunction(() => !document.getElementById('input-line').classList.contains('hidden'));
     await page.waitForFunction(() => typeof personaCardsHTML === 'function');
-    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#activitybar [data-act="agent"]').click();
+    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
     await page.evaluate(theme => {
       // 会話の初期化で直前に開いたスマホのドックを閉じない。
       document.documentElement.setAttribute('data-theme', theme); resetAgent(true); ensureAgentConversation();
@@ -323,7 +323,7 @@ try {
     assert.equal(reactions.at(-1).op, 'remove'); assert.equal(reactions.at(-1).target, 'integrated');
     await page.reload();
     if (surface === 'web') await page.waitForFunction(() => !document.getElementById('input-line').classList.contains('hidden'));
-    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#activitybar [data-act="agent"]').click();
+    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
     await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
     await page.locator('.persona-card').first().waitFor();
     await assertPersonaBadges();

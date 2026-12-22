@@ -220,7 +220,7 @@ try {
       await context.addInitScript(() => { sessionStorage.setItem('magi_transport', 'sse'); localStorage.setItem('st-analytics', 'off'); });
       await routes(context); page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto('https://tk.st/' + (surface === 'pwa' ? 'magi-app/www/' : ''));
-      if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
+      if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
       await ready();
     }
     for (const id of matrix) {

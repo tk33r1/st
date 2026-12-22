@@ -69,7 +69,7 @@ try {
     const page = await context.newPage(); page.on('pageerror', error => pageErrors.push(error.message));
     const open = async () => {
       await page.goto('https://tk.st/' + (target === 'pwa' ? 'magi-app/www/' : ''));
-      if (target === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
+      if (target === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
       await page.locator('#agent-input').waitFor();
     };
     const send = async (text, count) => {

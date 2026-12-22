@@ -112,7 +112,7 @@ try {
       return { id, token };
     }
     await page.goto('https://tk.st/' + (surface === 'web' ? '' : 'magi-app/www/'));
-    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('[data-act="agent"]').click();
+    if (surface === 'web' && await page.locator('#agentdock').evaluate(el => el.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
     await ready();
     // 呼び方にオン・オフは無い。入力して保存すれば開き直しても残り、空にして保存すれば使わない
     await page.evaluate(() => showAgentSettings());
