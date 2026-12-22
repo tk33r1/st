@@ -11376,9 +11376,13 @@ function magiAcronymController(el) {
     }
 
     const dockOverlay = matchMedia('(max-width: 1155px)');
-    const agentDockOpen = () => dockOverlay.matches ? agentDockEl.classList.contains('open') : !agentDockEl.classList.contains('collapsed');
+    // 手動で開閉するまでは画面幅に従う。クラスと inert は常に実際の表示に合わせる。
+    let agentDockPreference = null;
+    const agentDockOpen = () => agentDockPreference ?? !dockOverlay.matches;
     function syncAgentDock() {
       const on = agentDockOpen();
+      agentDockEl.classList.toggle('open', on);
+      agentDockEl.classList.toggle('collapsed', !on);
       if (!on) {
         // 幅の変更で隠れる場合も、プレビューと許可待ちの両方を通常の終了処理で破棄する。
         const camera = document.getElementById('agent-camera-panel');
@@ -11393,10 +11397,8 @@ function magiAcronymController(el) {
       syncAgentDock();
       if (agentDockOpen() && !agentLog.children.length && !agentDead) renderAgentSplash();
     });
-    // 両方のクラスがない初期状態だけ画面幅に従う。手動の開閉は幅をまたいでも維持する。
     function setAgentDockOpen(on) {
-      agentDockEl.classList.toggle('open', on);
-      agentDockEl.classList.toggle('collapsed', !on);
+      agentDockPreference = on;
       syncAgentDock();
       if (on && !agentLog.children.length && !agentDead) renderAgentSplash();
     }
@@ -11425,7 +11427,7 @@ function magiAcronymController(el) {
     // 初期表示でフォーカスを奪わず、会話の切り替えでは開閉状態を保つ。
     function agentInitialState(keepOpen = false) {
       if (agentTemporary()) return;
-      if (!keepOpen) agentDockEl.classList.remove('open', 'collapsed');
+      if (!keepOpen) agentDockPreference = null;
       syncAgentDock();
 
       agentSavedBase = null;

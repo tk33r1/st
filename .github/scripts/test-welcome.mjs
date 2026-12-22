@@ -97,6 +97,13 @@ test('MAGI を開き直した後は幅をまたいでも入力を続けられ、
   const toggle = page.locator('[data-act="agent"]');
   const dock = page.locator('#agentdock');
   const input = page.locator('#agent-input');
+  for (const width of [1024, 1156, 1155]) {
+    await page.setViewportSize({ width, height: 768 });
+    await afterLayout(page);
+    const open = width >= 1156;
+    assert.equal(await toggle.getAttribute('aria-expanded'), String(open));
+    assert.deepEqual(await dock.evaluate(el => [el.classList.contains('open'), el.classList.contains('collapsed'), el.inert]), [open, !open, !open]);
+  }
   await toggle.click();
   await page.click('#btn-close-agent');
   await toggle.click();
