@@ -227,7 +227,7 @@ async function countUpPair(db, key, globalKey, period, limit, globalLimit, step 
     if (mine) return { count: mine.count };
   }
   if (!(limit > 0)) return { limited: 'ip' };
-  const row = await db.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, period).first();
+  const row = await readRateCount(db, key, period);
   return { limited: (row ? row.count : 0) >= limit ? 'ip' : 'global' };
 }
 
@@ -1612,6 +1612,11 @@ function synthHistoryMessages(messages) {
   });
 }
 
+function replyFormatRule(rich, codeBlocks) {
+  if (!rich) return SYNTHESIZER.brief_rule;
+  return codeBlocks ? SYNTHESIZER.rich_rules_code : SYNTHESIZER.rich_rules;
+}
+
 // 事実回答の入力は、本番と保存済み出典の評価で同じ順序から作る。
 function factAnswerMessages({ cards, messages, langNote, theme = null, guide = null, personalization = null,
   pageChoice = null, siteOnly = false, research = false, rich = false, codeBlocks = false }) {
@@ -1625,7 +1630,7 @@ function factAnswerMessages({ cards, messages, langNote, theme = null, guide = n
     ...(siteOnly ? [{ role: 'system', content: FACT_ANSWER.site_prompt }] : []),
     { role: 'system', content: SYNTHESIZER.voice_rules },
     // Webの回答は出典の照合の契約（RESEARCH.answer_rules）を優先し、書式の指示を足さない
-    ...(research ? [] : [{ role: 'system', content: rich ? (codeBlocks ? SYNTHESIZER.rich_rules_code : SYNTHESIZER.rich_rules) : SYNTHESIZER.brief_rule }]),
+    ...(research ? [] : [{ role: 'system', content: replyFormatRule(rich, codeBlocks) }]),
     ...synthHistoryMessages(imageOnlyLast(messages)),
   ];
 }
@@ -2231,7 +2236,7 @@ function discussionSynthesisMessages({ cards, motion, bias, guide, pageChoice, m
     ...(music ? [{ role: 'system', content: MUSIC_CONSULT.system_note }] : []),
     { role: 'system', content: SYNTHESIZER.voice_rules },
     // 採決の説明（MAGI）は従来の短い説明のまま
-    ...(motion ? [] : [{ role: 'system', content: rich ? (codeBlocks ? SYNTHESIZER.rich_rules_code : SYNTHESIZER.rich_rules) : SYNTHESIZER.brief_rule }]),
+    ...(motion ? [] : [{ role: 'system', content: replyFormatRule(rich, codeBlocks) }]),
     { role: 'system', content: SYNTHESIZER.constraint_rules + personalizationNote(personalization) },
     ...synthHistoryMessages(history),
     { role: 'user', content },
@@ -2424,7 +2429,7 @@ async function runDirectAnswer({ upstream, cards, messages, langNote, theme = nu
 async function chatSitePages({ env, ctx, log, cardsPromise, classification, motion, entry, page, wantSitePages, searchText, signal, pageSignal }) {
   const searchOn = env.SITE_SEARCH_ENABLED === 'true';
   const allowPages = !motion && entry !== 'dj-request' && classification.intent !== 'music' && classification.site_pages !== 'no' && wantSitePages;
-  const wantPages = allowPages && wantSitePages && searchOn && env.DB && searchText.trim();
+  const wantPages = allowPages && searchOn && env.DB && searchText.trim();
   const indexPromise = searchOn && env.DB && ((allowPages && page) || wantPages) ? getSitePages(ctx, 'ja', pageSignal).catch(() => null) : null;
   const cards = await cardsPromise;
   // サイト案内（画面が page を送ったときだけ）。3人格を長く待たせないよう、索引は短い期限で待つ。
@@ -2683,6 +2688,11 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
         stopPing(); stop.signal.removeEventListener('abort', close);
         if (!closed) { closed = true; try { sink.end(); } catch (_) {} }
       };
+      const finishReply = async () => {
+        await settle();
+        send('done', { request_id: requestId });
+        close();
+      };
       stop.signal.addEventListener('abort', close, { once: true });
       if (stop.signal.aborted) close();
       else {
@@ -2718,10 +2728,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           log('crisis', classified.crisis.level, classified.crisis.source, classified.crisisConfidence);
           await replyToCrisis({ env: upstream, plainMessages, classified, uiLanguage, theme, signal: stop.signal, send, log });
           if (stop.signal.aborted) throw searchFailure('cancelled');
-          await settle();
-          send('done', { request_id: requestId });
-          close();
-          return;
+          return await finishReply();
         }
         if (classified.malice) {
           log('malice', classified.malice, classified.maliceConfidence);
@@ -2729,10 +2736,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           await replyToMalice({ env: upstream, cards, classified, uiLanguage, theme, signal: stop.signal, send, log });
           if (stop.signal.aborted) throw searchFailure('cancelled');
           send('closed', { reason: 'malice' });
-          await settle();
-          send('done', { request_id: requestId });
-          close();
-          return;
+          return await finishReply();
         }
         const motionPromise = classification?.magi_candidate ? withTimeout(MAGI_MODE.motion_ms,
           signal => createMotion(upstream, discussMessages, langNote, signal, log), stop.signal)
@@ -2827,9 +2831,7 @@ async function handleChat(request, env, ctx, { requestId, cors, log, place = req
           const speech = await speechEvent(env, spoken, speechLanguage(classification?.reply_language?.code), input, log);
           if (speech) send('speech', speech);
         }
-        await settle();
-        send('done', { request_id: requestId });
-        close();
+        await finishReply();
       } catch (err) {
         await settle();
         // 利用者が止めたときは、もう誰も読んでいないので何も送らない
@@ -3151,10 +3153,15 @@ function handleModels(request, env, ctx, { cors, url }) {
   return jsonResponse(body, cors, 200, { 'Cache-Control': url.searchParams.get('capabilities') === '1' ? 'no-store' : 'public, max-age=600', Vary: 'Origin' });
 }
 
+// 旧画面の単位に切り上げて換算する。実際に上限に達するまでは表示を満杯にしない。
+function scaleUsage(used, limit, displayLimit) {
+  if (used >= limit) return displayLimit;
+  return Math.min(displayLimit - 1, Math.ceil(used * displayLimit / limit));
+}
+
 // 今日の利用量（IP×UTC日、通常チャットの上限。MAGIトークン）。アプリのヘッダーの円グラフが読む。数えずに読むだけ。
 // 全利用者の合計の上限に達した日は、IPの量が残っていても送れないので global_full で知らせる。
-// ?unit=token の画面にはトークンのまま unit: 'token' を付けて返す。付けない配布済みの画面は「回」と表示するので、
-// 割合を保ったまま以前の回数の上限（DEFAULTS.tokens.legacy_limit）に換算して返す（上限に達するまでは満杯にしない）
+// 円建てでは ?unit=cost に実費ベースの量を返す。旧画面は ?unit=token なら旧トークン、指定なしなら回数で表示する。
 async function handleUsage(request, env, ctx, { requestId, cors, log, authorized, url }) {
   const noStore = { ...cors, 'Cache-Control': 'no-store' };
   if (!authorized) {
@@ -3172,15 +3179,14 @@ async function handleUsage(request, env, ctx, { requestId, cors, log, authorized
       const scale = unit === 'token' ? limit : DEFAULTS.tokens.legacy_limit;
       const amount = unit === 'cost'
         ? { used: bounded / MAGI_COST_UNIT, limit: MAGI_COST_IP_LIMIT / MAGI_COST_UNIT, unit: 'cost' }
-        : { used: bounded === MAGI_COST_IP_LIMIT ? scale : Math.min(scale - 1, Math.ceil(bounded * scale / MAGI_COST_IP_LIMIT)),
+        : { used: scaleUsage(bounded, MAGI_COST_IP_LIMIT, scale),
           limit: scale, ...(unit === 'token' ? { unit: 'token' } : {}) };
       return jsonResponse({ ...amount, day, resets_at: resets.toISOString(), global_full: globalUsed >= MAGI_COST_GLOBAL_LIMIT }, noStore);
     }
-    const read = key => env.DB.prepare('SELECT count FROM rate_limit WHERE ip = ?1 AND day = ?2').bind(key, day).first();
-    const [row, total] = await Promise.all([read(quotaKey(request)), read('global')]);
+    const [row, total] = await Promise.all([readRateCount(env.DB, quotaKey(request), day), readRateCount(env.DB, 'global', day)]);
     const used = Math.min(row ? row.count : 0, limit), legacy = DEFAULTS.tokens.legacy_limit;
     const amount = unit === 'token' || unit === 'cost' ? { used, limit, unit: 'token' }
-      : { used: used >= limit ? legacy : Math.min(legacy - 1, Math.ceil(used * legacy / limit)), limit: legacy };
+      : { used: scaleUsage(used, limit, legacy), limit: legacy };
     return jsonResponse({ ...amount, day, resets_at: resets.toISOString(),
       global_full: !!total && total.count >= DEFAULTS.global_daily_limit }, noStore);
   } catch (err) {

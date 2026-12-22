@@ -10,7 +10,6 @@ export const magiCostKey = ip => 'magi-cost:ip:' + ip;
 export const MAGI_COST_GLOBAL = 'magi-cost:global';
 
 const pricingUrl = 'https://tk.st/data/magi-usage-pricing.json';
-const enc = new TextEncoder();
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const price = value => Number.isFinite(value) && value >= 0 && value <= 250;
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));

@@ -1,5 +1,5 @@
 import { SITE_RANK, SITE_SEARCH } from './personas.js';
-import { fetchSearchSource, getSiteSnapshot, keepShared, readSearchText, searchDeadline, searchFailure, sha256, snapshotHash } from './site-search.js';
+import { fetchSearchSource, getSiteSnapshot, keepShared, readSearchText, searchDeadline, searchFailure, snapshotHash } from './site-search.js';
 import { rankTargets, toRankCandidate } from './site-rank.js';
 import { utf8Length } from './bytes.js';
 
