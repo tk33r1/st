@@ -727,47 +727,83 @@
 
     .meditation-overlay {
       position: fixed;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle at center, #111827 0%, #000 100%);
-      z-index: 10000;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      background: transparent;
+      color: #e4edf3;
+      font-family: var(--font-mono);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+      outline: none;
+      color-scheme: dark;
+    }
+    .meditation-overlay::backdrop { background: transparent }
+    .meditation-field, .meditation-field canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+    .meditation-field {
+      background: radial-gradient(ellipse at 50% 44%, #0b1a27, #050c16 48%, #02050b);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .meditation-bar {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(22px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
       display: flex;
       align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transition: opacity 4s ease;
+      gap: 4px;
+      color: #a2b6c5;
+      font-size: 12px;
+      transition: opacity 1.8s;
     }
-
-    .meditation-text {
+    .meditation-bar span { margin-right: auto; letter-spacing: .055em; white-space: nowrap }
+    .meditation-bar small { font-size: 11px; line-height: 1.3 }
+    .meditation-bar span::before {
+      content: ''; display: inline-block; width: 9px; height: 9px; border: 1px solid var(--med-color);
+      border-radius: 50%; margin-right: 9px; box-shadow: 0 0 12px color-mix(in srgb, var(--med-color) 35%, transparent);
+    }
+    .meditation-bar button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 6px;
+      color: inherit; background: transparent; font-size: inherit; cursor: pointer; touch-action: manipulation;
+    }
+    .meditation-bar button:hover, .meditation-bar button:focus-visible { color: white; background: #ffffff0d }
+    .meditation-bar button:focus-visible { outline: 1px solid var(--med-color) }
+    .meditation-bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+    .meditation-bar [aria-pressed=true] .off, .meditation-bar [aria-pressed=false] .on { display: none }
+    .meditation-overlay[data-quiet] .meditation-bar:not(:hover):not(:focus-within) { opacity: .34 }
+    .meditation-overlay[data-quiet] .meditation-bar:hover, .meditation-bar:focus-within { transition: none }
+    .meditation-caption {
       position: absolute;
-      color: rgba(255, 255, 255, 0.5);
-      font-size: 13px;
+      top: min(78%, calc(44% + 62vw));
+      width: 100%;
       text-align: center;
-      letter-spacing: 0.05em;
-      line-height: var(--phi);
-      pointer-events: none;
-      transition: opacity 2s ease-in-out;
-      opacity: 0;
-    }
-
-    .meditation-spiral-wrapper {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      line-height: 1.6;
+      padding: 0 16px;
+      text-wrap: balance;
       pointer-events: none;
     }
-
-    .meditation-spiral {
-      width: 120vmin;
-      height: 120vmin;
-      animation: spin calc(8640s / var(--bpm)) linear infinite;
+    .meditation-cue { font-size: clamp(15px, 2.3vmin, 19px); letter-spacing: .06em; font-weight: 400 }
+    .meditation-help { margin-top: 9px; color: #99afc0; font-size: clamp(12px, 1.6vmin, 14px) }
+    @media (max-height: 480px) {
+      .meditation-caption { top: 76% }
+      .meditation-help { margin-top: 2px }
+      .meditation-bar { top: env(safe-area-inset-top, 0px) }
+    }
+    @media (pointer: coarse), (max-width: 420px) {
+      .meditation-bar kbd { display: none }
+    }
+    @media (max-width: 360px) {
+      .meditation-bar small { position: absolute; right: 12px; top: 100%; white-space: nowrap }
     }
 
     .meltdown-element {
@@ -6362,6 +6398,411 @@ function cleanAgentAlternativesItem(item) {
       setBpmStatus(root, 0);
     });
 
+    // 呼吸の深さ (0〜1) を光と音で共有する。縦長の画面では幅に合わせて輪を少し大きくする。
+    function meditationSky(canvas, accent) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return () => {};
+      const tau = Math.PI * 2, phi = (1 + Math.sqrt(5)) / 2, golden = tau / (phi * phi);
+      const font = cssVar('--font-mono', 'monospace');
+      const dust = Array.from({ length: 620 }, (_, i) => ({
+        angle: i * golden, radius: 32 + 660 * Math.pow(i / 620, 1.4),
+        size: .45 + Math.random() * 1.15, phase: Math.random() * tau
+      }));
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      halo.addColorStop(0, '#f1ffff');
+      halo.addColorStop(.12, accent + 'b0');
+      halo.addColorStop(.45, accent + '36');
+      halo.addColorStop(1, accent + '00');
+      function glow(r, alpha) {
+        ctx.save();
+        ctx.scale(r, r); ctx.fillStyle = halo; ctx.globalAlpha = alpha;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+      }
+      function circle(r, width, alpha) {
+        ctx.globalAlpha = alpha; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, tau); ctx.stroke();
+      }
+      // 黄金螺旋とその上をたどる光点。90度進むたびに半径が黄金比で増える。
+      const spiral = new Path2D();
+      for (let i = 0; i < 2; i++) {
+        for (let j = 0; j <= 300; j++) {
+          const a = j * .04, r = 9 * phi ** (a * 4 / tau);
+          const x = Math.cos(a + i * golden) * r, y = Math.sin(a + i * golden) * r;
+          if (!j) spiral.moveTo(x, y);
+          else spiral.lineTo(x, y);
+          if (j % 20 === 0) { spiral.moveTo(x + 1.6, y); spiral.arc(x, y, 1.6, 0, tau); spiral.moveTo(x, y); }
+        }
+      }
+      return (time, breath, clarity, distraction, thought, release, cursor, pulse, still) => {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        const dpr = Math.min(devicePixelRatio, 2, 2200 / Math.max(w, h));
+        const width = Math.round(w * dpr), height = Math.round(h * dpr);
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        const unit = Math.min(w * 1.48, h) / 1000;
+        const t = still ? 0 : time, b = still ? .48 : breath;
+        const radius = (131 + 68 * b) * (.55 + .45 * clarity);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.translate(w / 2, h * .44);
+        ctx.save();
+        ctx.scale(unit, unit);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = accent;
+        glow(430, clarity * (.07 + .06 * breath));
+        ctx.fillStyle = '#b8dde8';
+        for (const p of dust) {
+          const a = p.angle + .017 * t + .035 * Math.sin(t * .3 + p.phase);
+          const r = p.radius * (1 - .16 * b) + 6 * Math.sin(p.phase + t * .42);
+          ctx.globalAlpha = clarity * (.28 + .22 * Math.sin(t * .54 + p.phase));
+          ctx.fillRect(Math.cos(a) * r, Math.sin(a) * r, p.size, p.size);
+        }
+        ctx.save();
+        ctx.rotate(.042 * t - .5 * b);
+        ctx.scale(radius / 205, radius / 205);
+        ctx.globalAlpha = .21 * clarity; ctx.lineWidth = 1;
+        ctx.stroke(spiral);
+        ctx.restore();
+
+        // 光の帯は少しずつ位相の違う閉曲線を重ねる。雑念が消えると同じ中心に戻る。
+        const offset = still ? 0 : distraction;
+        ctx.translate(offset * 21, -offset * 10);
+        circle(radius + 24, .8, .27 * clarity);
+        circle(radius + 30, .55, .11 * clarity);
+        circle(305 - 90 * b, 1, .22 * b * clarity);
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 34; i++) {
+          const f = i / 33;
+          ctx.strokeStyle = i < 20 ? accent : '#a1dcff';
+          ctx.globalAlpha = (.07 + .085 * breath) * clarity;
+          ctx.beginPath();
+          for (let j = 0; j <= 180; j++) {
+            const a = j * tau / 180;
+            const r = radius + 15 * Math.sin(a * 3 + t * .21 + f * 3)
+              + (7 + offset * 11) * Math.cos(a * 5 - t * .34 - f * 4) - 12 * f;
+            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath(); ctx.stroke();
+        }
+        ctx.translate(-offset * 21, offset * 10);
+        glow(92 + 66 * b, (.26 + .22 * breath) * clarity);
+        glow(25 + 14 * b, .9 * clarity);
+        ctx.beginPath(); ctx.arc(0, 0, 3 + 3 * b, 0, tau);
+        ctx.fillStyle = '#ecffff'; ctx.globalAlpha = clarity; ctx.fill();
+        ctx.restore();
+
+        if (clarity < 1) {
+          ctx.fillStyle = accent; ctx.globalAlpha = (1 - clarity) * pulse;
+          ctx.fillRect(cursor.x - .8, cursor.y - 10, 1.6, 20);
+        }
+        if (!thought) return;
+        const x = thought.side * Math.min(w * .24, unit * 280), y = -Math.min(h * .25, unit * 335);
+        ctx.font = Math.max(14, unit * 20) + 'px ' + font;
+        ctx.fillStyle = '#d1dce7'; ctx.textAlign = 'center';
+        ctx.globalAlpha = .7 * distraction * (1 - release);
+        ctx.fillText(thought.text, x, y);
+        if (release > 0 && !still) {
+          ctx.globalAlpha = Math.sin(release * Math.PI) * .6;
+          for (let i = 0; i < 70; i++) {
+            const p = dust[i];
+            ctx.fillRect(x + 43 * Math.sin(p.angle) + Math.cos(p.phase) * 65 * release,
+              y + 56 * Math.sin(p.phase) * release - release * 24, p.size, p.size);
+          }
+        }
+      };
+    }
+
+    // 端末内で波音と開放的な和音を合成する。音量・音色の変化には短い余韻をつける。
+    function meditationSound(audio) {
+      const out = audio.createGain();
+      out.gain.value = 0;
+      out.connect(audio.destination);
+      function tone(hz, level, bell = false) {
+        const osc = audio.createOscillator(), gain = audio.createGain();
+        osc.frequency.value = hz;
+        gain.gain.value = level;
+        osc.connect(gain).connect(out);
+        const now = audio.currentTime;
+        if (bell) {
+          gain.gain.setValueAtTime(0, now);
+          gain.gain.linearRampToValueAtTime(level, now + .09);
+          gain.gain.exponentialRampToValueAtTime(.00001, now + 10);
+        }
+        osc.start();
+        if (bell) osc.stop(now + 11);
+        return osc;
+      }
+      tone(146.83, .042);
+      tone(220, .022);
+      const shimmer = tone(293.66, .012);
+      const wave = audio.createBufferSource(), filter = audio.createBiquadFilter(), tide = audio.createGain();
+      wave.buffer = audio.createBuffer(2, audio.sampleRate * 5, audio.sampleRate);
+      for (let i = 0; i < 2; i++) {
+        const channel = wave.buffer.getChannelData(i);
+        for (let j = 0; j < channel.length; j++) channel[j] = Math.random() * 2 - 1;
+      }
+      filter.type = 'lowpass'; filter.Q.value = -4;
+      wave.loop = true;
+      wave.connect(filter).connect(tide).connect(out);
+      wave.start();
+      return {
+        update(breath, drift, volume) {
+          const now = audio.currentTime;
+          out.gain.setTargetAtTime(volume, now, .1);
+          filter.frequency.setTargetAtTime(280 + 990 * breath, now, .18);
+          tide.gain.setTargetAtTime(.07 + .13 * breath, now, .2);
+          shimmer.detune.setTargetAtTime(3 + drift * 21, now, .35);
+        },
+        bell() { tone(587.33, .065, true); tone(880, .022, true); tone(1182, .008, true); }
+      };
+    }
+
+    function runMeditation(duration, silent, resolve) {
+      const overlay = document.createElement('dialog');
+      const accent = THEME_COLORS[themeAccent || 'green'][0];
+      overlay.className = 'meditation-overlay';
+      overlay.style.setProperty('--med-color', accent);
+      overlay.setAttribute('aria-label', tr('Meditation', '瞑想'));
+      overlay.innerHTML = `
+        <div class="meditation-field">
+          <canvas aria-hidden="true"></canvas>
+          <div class="meditation-caption" role="status" aria-atomic="true">
+            <div class="meditation-cue"></div><div class="meditation-help"></div>
+          </div>
+        </div>
+        <div class="meditation-bar">
+          <span>meditation.bin</span>
+          <button type="button" data-sound aria-pressed="false" aria-label="${tr('Sound', '音')}">
+            <small>${tr('Hold for sound', '長押しで音が出ます')}</small>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
+              <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/>
+            </svg>
+          </button>
+          <button type="button" data-exit aria-label="${tr('Exit meditation', '瞑想を終了')}">
+            <kbd>Esc</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>`;
+      const field = overlay.querySelector('.meditation-field'), bar = overlay.querySelector('.meditation-bar');
+      const cue = overlay.querySelector('.meditation-cue'), help = overlay.querySelector('.meditation-help');
+      const soundButton = overlay.querySelector('[data-sound]'), exit = overlay.querySelector('[data-exit]');
+      const draw = meditationSky(field.querySelector('canvas'), accent);
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const touch = matchMedia('(pointer: coarse)').matches;
+      const events = new AbortController(), listener = { signal: events.signal };
+      const bpm = Math.min(120, getBpm());
+      const clamp = v => Math.min(1, Math.max(0, v));
+      const smooth = v => .5 - .5 * Math.cos(Math.PI * clamp(v));
+      const thoughts = [
+        { at: 66, text: tr('Tomorrow…', '明日のこと。'), side: -1 },
+        { at: 94, text: tr('What if…', 'もしも。'), side: 1 }
+      ];
+      const guide = touch ? tr('Hold to inhale. Lift to exhale.', '長押しで吸って、離して吐く。')
+        : tr('Hold Space to inhale. Release to exhale.', 'Space を押しながら吸って、離して吐く。');
+      const now = () => performance.now() / 1000;
+      let origin = now(), pausedAt = document.hidden ? origin : null;
+      const elapsed = () => (pausedAt ?? now()) - origin;
+      let frame, lastPaint = -1, held = null, closed = false, rang = false;
+      let spaceDown = false;
+      let audio, sound, soundOn = !silent;
+      let inhale = 4, exhale = 6, pressedAt = null, releasedAt = null;
+      let nextCycle = 15, anchor = 0;
+
+      // 呼吸の長さは端末内で、この回の間だけ学習する。割り込み時は今の大きさを出発点にする。
+      function breathAt(t) {
+        if (held !== null) return anchor + (1 - anchor) * smooth((t - pressedAt) / inhale);
+        if (t < nextCycle) return anchor * smooth((nextCycle - t) / exhale);
+        const phase = (t - nextCycle) % (inhale + exhale);
+        // 自動吸気の頂点で押し始めても、輪と音がそこからさらに膨らむ余地を残す。
+        return .8 * (phase < inhale ? smooth(phase / inhale) : smooth(1 - (phase - inhale) / exhale));
+      }
+      function learn(mean, sample) {
+        return sample >= 1 && sample <= 10 ? mean * .55 + sample * .45 : mean;
+      }
+      function press(id) {
+        if (held !== null || pausedAt !== null || elapsed() >= duration - 15) return;
+        const t = elapsed();
+        anchor = breathAt(t);
+        if (releasedAt !== null) exhale = learn(exhale, t - releasedAt);
+        held = id; pressedAt = t;
+        enableSound();
+      }
+      function release(id, cancelled = false) {
+        if (held === null || id !== held) return;
+        const t = elapsed();
+        anchor = breathAt(t);
+        if (!cancelled) {
+          inhale = learn(inhale, t - pressedAt);
+          const thought = thoughts.find(item => t >= item.at && t < item.at + 14);
+          if (thought) thought.releaseAt ??= t;
+        }
+        held = null; releasedAt = cancelled ? null : t;
+        nextCycle = t + exhale;
+      }
+
+      function audioOff() {
+        soundOn = false;
+        soundButton.setAttribute('aria-pressed', 'false');
+        soundButton.title = tr('Turn sound on', '音をオンにする');
+        sound?.update(0, 0, 0);
+      }
+      function enableSound() {
+        if (!soundOn || closed) return;
+        try {
+          if (!audio) audio = new AudioContext();
+          if (!sound) sound = meditationSound(audio);
+          if (audio.state !== 'running') audio.resume().catch(audioOff);
+          soundButton.querySelector('small')?.remove();
+          soundButton.setAttribute('aria-pressed', 'true');
+          soundButton.title = tr('Mute', '消音する');
+        } catch { audioOff(); }
+      }
+      if (silent) soundButton.remove();
+      soundButton.title = tr('Turn sound on', '音をオンにする');
+      // URL からの自動起動は最初の呼吸または音ボタンまで待つ。
+      if (navigator.userActivation?.isActive && !new URLSearchParams(location.search).has('cmd')) enableSound();
+      soundButton.onclick = () => {
+        if (soundOn && sound) audioOff();
+        else {
+          soundOn = true;
+          enableSound();
+        }
+        overlay.focus({ preventScroll: true });
+      };
+
+      function caption(text, hint = '') {
+        if (cue.textContent !== text) {
+          cue.textContent = text;
+          if (text && !reduced.matches) cue.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650, easing: 'ease-out' });
+        }
+        if (help.textContent !== hint) help.textContent = hint;
+      }
+      function paint(t) {
+        const remaining = duration - t, still = reduced.matches;
+        const intro = pressedAt === null ? t : Math.max(t, 7);
+        const opacity = still ? 1 : smooth(intro / 3) * smooth(remaining / 3);
+        const clarity = still ? 1 : smooth((intro - 3) / 4) * smooth((remaining - 3) / 5);
+        const quiet = t >= 129 && remaining > 15;
+        field.style.opacity = String(opacity);
+        bar.style.opacity = opacity < 1 ? String(.4 + .6 * opacity) : '';
+        overlay.toggleAttribute('data-quiet', quiet);
+        const cursor = { x: 0, y: 0 };
+        if (clarity < 1) {
+          // ダイアログにフォーカスが移るとキャレット自体は非表示になる。
+          const rect = DOM.input.getBoundingClientRect();
+          if (rect.height) {
+            cursor.x = (rect.left - innerWidth / 2) * (1 - clarity);
+            cursor.y = (rect.top + rect.height / 2 - innerHeight * .44) * (1 - clarity);
+          }
+        }
+        const pulse = .65 + .35 * Math.cos(t * bpm / 60 * Math.PI * 2);
+        const level = breathAt(t);
+        const rising = held !== null || (t >= nextCycle && (t - nextCycle) % (inhale + exhale) < inhale);
+        const thought = thoughts.find(item => t >= item.at && t < item.at + 18);
+        let drift = 0, scatter = 0;
+        if (thought) {
+          const age = t - thought.at;
+          const letGo = thought.releaseAt ?? thought.at + 14;
+          scatter = smooth((t - letGo) / 3.5);
+          drift = smooth(age / 3) * (1 - scatter);
+        }
+        draw(t, level, clarity, drift, thought, scatter, cursor, pulse, still);
+
+        if (remaining <= 15) {
+          caption(remaining > 5 ? tr('Come back when you’re ready.', 'ゆっくり、ここに戻って。') : '');
+          if (!rang) { rang = true; if (soundOn) sound?.bell(); }
+        } else if (intro < 6) caption(t < 2 ? '' : tr('Settling in…', '静かに、ここへ。'));
+        else if (t < 15 && pressedAt === null) caption(tr('Just be here.', 'ただ、ここに。'), guide);
+        else if (t < 60) {
+          if (held !== null && t - pressedAt >= inhale) caption(tr('Release gently', 'ゆっくり離して'));
+          else caption(rising ? tr('Breathe in', '吸って') : tr('Breathe out', '吐いて'),
+            t < 35 ? guide : tr('At your own pace.', '自分のペースで。'));
+        } else if (thought && thought.releaseAt == null && scatter < .95) {
+          if (t < thought.at + 4) caption(tr('Notice it.', '気づいて。'));
+          else caption(tr('Let it go.', '手放して。'), thought === thoughts[0] ? tr('With your next exhale.', '次に吐く息と一緒に。') : '');
+        } else if (t >= 120 && t < 129) caption(tr('You can let go now.', 'もう、手を離して大丈夫。'));
+        else caption('');
+        if (soundOn && sound) sound.update(level, drift, smooth(intro / 5) * smooth(remaining / 10));
+      }
+      function tick() {
+        const t = elapsed();
+        if (t >= duration) return finish(true);
+        if (t - lastPaint >= 1 / (reduced.matches ? 10 : 30)) { paint(t); lastPaint = t; }
+        frame = requestAnimationFrame(tick);
+      }
+      function finish(returned) {
+        if (closed) return;
+        closed = true;
+        events.abort(); cancelAnimationFrame(frame);
+        // 押したまま帰還したとき、入力欄に流れ込む同じ Space のリピートだけ止める。
+        if (spaceDown) {
+          const guard = new AbortController();
+          const end = () => guard.abort();
+          const onSpace = e => {
+            if (e.code !== 'Space') return;
+            if (e.type === 'keydown' && e.repeat) e.preventDefault();
+            else end();
+          };
+          const opts = { capture: true, signal: guard.signal };
+          window.addEventListener('keydown', onSpace, opts);
+          window.addEventListener('keyup', onSpace, opts);
+          // ダイアログを閉じる際の要素の blur では解除しない。
+          window.addEventListener('blur', end, { signal: guard.signal });
+        }
+        if (audio) {
+          sound?.update(0, 0, 0);
+          if (returned && audio.state === 'running') setTimeout(() => audio.close(), 450);
+          else audio.close();
+        }
+        overlay.close(); overlay.remove(); meditationTeardown = null;
+        if (returned && !touch) DOM.input.focus({ preventScroll: true });
+        resolve(returned ? msgHTML('my-3 text-xs text-secondary', 'Returned to reality.', '現実に戻りました。') : null);
+      }
+      exit.onclick = () => finish(true);
+      overlay.oncancel = e => { e.preventDefault(); finish(true); };
+      overlay.oncontextmenu = e => e.preventDefault();
+      overlay.onpointerdown = e => {
+        if (e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
+        e.preventDefault();
+        overlay.focus({ preventScroll: true });
+        overlay.setPointerCapture(e.pointerId);
+        press(e.pointerId);
+      };
+      overlay.onpointerup = e => {
+        if (held === e.pointerId) enableSound();
+        release(e.pointerId);
+      };
+      overlay.onlostpointercapture = overlay.onpointercancel = e => release(e.pointerId, true);
+      overlay.onkeydown = e => {
+        if (e.key === 'Escape') { e.preventDefault(); finish(true); return; }
+        if (e.code !== 'Space') return;
+        spaceDown = true;
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        if (!e.repeat) press('space');
+      };
+      overlay.onkeyup = e => {
+        if (e.code === 'Space') { spaceDown = false; release('space'); }
+      };
+      window.addEventListener('blur', () => { spaceDown = false; release(held, true); }, listener);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && pausedAt === null) {
+          pausedAt = now(); release(held, true); cancelAnimationFrame(frame);
+          audio?.suspend().catch(audioOff);
+        } else if (!document.hidden && pausedAt !== null) {
+          origin += now() - pausedAt; pausedAt = null;
+          if (audio && soundOn) enableSound();
+          tick();
+        }
+      }, listener);
+
+      meditationTeardown = () => finish(false);
+      document.body.appendChild(overlay);
+      overlay.showModal();
+      overlay.focus({ preventScroll: true });
+      if (pausedAt === null) tick();
+    }
+
     const commands = {
       help: renderFAQ,
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
@@ -8121,90 +8562,20 @@ function cleanAgentAlternativesItem(item) {
             'CHOREOMANIA モードを解除。現実に戻りました。');
         }
       },
-      meditation() {
+      meditation(args = []) {
         if (meditationTeardown) return msgHTML('my-3 text-xs text-red-500', 'Meditation is already active.',
           'メディテーションは既に起動しています。');
-        return new Promise(resolve => {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          const primaryColor = getPrimaryColor();
-          const overlay = document.createElement('div');
-          overlay.className = 'meditation-overlay';
-
-          // Two Fibonacci spirals (golden angle offset)
-          const spiralPath = 'M 0 0 A 1 1 0 0 1 1 1 A 1 1 0 0 1 0 2 A 2 2 0 0 1 -2 0 A 3 3 0 0 1 1 -3 A 5 5 0 0 1 6 2 A 8 8 0 0 1 -2 10 A 13 13 0 0 1 -15 -3 A 21 21 0 0 1 6 -24 A 34 34 0 0 1 40 10 A 55 55 0 0 1 -15 65 A 89 89 0 0 1 -104 -24 A 144 144 0 0 1 40 -168 A 233 233 0 0 1 273 65 A 377 377 0 0 1 -104 442 A 610 610 0 0 1 -714 -168 A 987 987 0 0 1 273 -1155';
-          const svgWrapper = document.createElement('div');
-          svgWrapper.className = 'meditation-spiral-wrapper';
-          svgWrapper.innerHTML = `<svg aria-hidden="true" class="meditation-spiral" viewBox="-1200 -1200 2400 2400" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <radialGradient id="med-fade" cx="50%" cy="50%" r="50%">
-                <stop offset="50%" stop-color="white" stop-opacity="1"/>
-                <stop offset="100%" stop-color="white" stop-opacity="0"/>
-              </radialGradient>
-              <mask id="med-mask">
-                <rect x="-1200" y="-1200" width="2400" height="2400" fill="url(#med-fade)"/>
-              </mask>
-            </defs>
-            <g mask="url(#med-mask)">
-              <path d="${spiralPath}" fill="none" stroke="${primaryColor}" stroke-width="1" stroke-linecap="round" opacity="0.15"/>
-              <path d="${spiralPath}" fill="none" stroke="${primaryColor}" stroke-width="1" stroke-linecap="round" opacity="0.08" transform="rotate(137.508)"/>
-            </g>
-          </svg>`;
-          overlay.appendChild(svgWrapper);
-
-          const textContainer = document.createElement('div');
-          textContainer.className = 'meditation-text';
-          textContainer.setAttribute('aria-live', 'polite');
-          overlay.appendChild(textContainer);
-          document.body.appendChild(overlay);
-
-          let isMeditating = true;
-          void overlay.offsetWidth;
-          overlay.style.opacity = '1';
-          const messages = tr(
-            ["Look forward.", "Inhale deeply...", "...and exhale gently.", "Quietly close your eyes.", "Enjoy the feeling of simply being still.", "Feel the weight of your body.", "Feel the sounds around you.", "Let them be...", "Feel your natural breath.", "Let your mind be completely free.", "Bring your awareness back to the present.", "Take a moment to notice how you feel."],
-            ["前を見つめて。", "深く息を吸って…", "…そっと吐き出して。", "静かに目を閉じて。", "ただ静止している感覚を味わって。", "身体の重みを感じて。", "周りの音を感じて。", "そのまま...", "自然な呼吸を感じて。", "心を完全に自由にして。", "意識を今この瞬間に戻して。", "今の自分の感覚に、意識を向けてみて。"]);
-          (async () => {
-            await delay(4000);
-            for (const msg of messages) {
-              if (!isMeditating) break;
-              textContainer.innerHTML = msg; textContainer.style.opacity = '1';
-              await delay(6000);
-              if (!isMeditating) break;
-              textContainer.style.opacity = '0';
-              await delay(4000);
-            }
-            if (isMeditating) {
-              textContainer.innerHTML = tr("Breathe...<br><span style='font-size:10px;opacity:0.3;'>(Press ESC or Click to return)</span>", "呼吸して…<br><span style='font-size:10px;opacity:0.3;'>（ESC かクリックで戻る）</span>");
-              textContainer.style.opacity = '1';
-            }
-          })();
-          let timeoutId;
-          meditationTeardown = () => {
-            isMeditating = false;
-            clearTimeout(timeoutId);
-            document.removeEventListener('click', exitMeditation); document.removeEventListener('keydown', exitMeditation);
-            overlay.remove(); meditationTeardown = null;
-            // Settle the promise handleCommand() is awaiting; a bare teardown (softReload)
-            // would otherwise leave that await pending forever. null → no terminal output.
-            resolve(null);
-          };
-          const exitMeditation = async (e) => {
-            if (e.type === 'keydown' && e.key !== 'Escape') return;
-            e.stopPropagation(); e.preventDefault();
-            isMeditating = false;
-            overlay.style.opacity = '0';
-            document.removeEventListener('click', exitMeditation); document.removeEventListener('keydown', exitMeditation);
-            await delay(4000); overlay.remove(); meditationTeardown = null;
-            resolve(msgHTML('my-3 text-xs text-secondary', 'Returned to reality.',
-              '現実に戻りました。'));
-          };
-          timeoutId = setTimeout(() => {
-            if (isMeditating) {
-              document.addEventListener('click', exitMeditation);
-              document.addEventListener('keydown', exitMeditation);
-            }
-          }, 0);
-        });
+        const options = args.map(arg => arg.toLowerCase());
+        const lengths = options.filter(arg => arg !== 'silent');
+        const length = lengths[0] ?? '3';
+        if (lengths.length > 1 || options.length > lengths.length + 1 || !['3', '5', '10', 'infinity'].includes(length)) {
+          return msgHTML('my-3 text-xs text-secondary', 'Usage: meditation [3|5|10|infinity] [silent]',
+            '使い方　meditation [3|5|10|infinity] [silent]');
+        }
+        const duration = length === 'infinity' ? Infinity : Number(length) * 60;
+        agentSpeechPlayer?.stop();
+        if (rampageTeardown) rampageTeardown();
+        return new Promise(resolve => runMeditation(duration, options.includes('silent'), resolve));
       },
       matrix() {
         if (matrixTeardown) return msgHTML('my-3 text-xs text-red-500', 'Matrix is already active.',
