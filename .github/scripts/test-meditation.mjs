@@ -52,6 +52,41 @@ async function start(t, options = {}) {
   return { page, modal, input, run, advance, cue };
 }
 
+test('黄金螺旋は導入だけ。最初の操作、10秒経過、動きを減らす設定で消える', async t => {
+  const { page, modal, advance, run } = await start(t);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 300)));
+  // 螺旋だけが保存した Path2D を描く。毎フレーム描き直す呼吸の輪と区別する。
+  await page.evaluate(() => {
+    const ctx = CanvasRenderingContext2D.prototype;
+    const stroke = ctx.stroke;
+    ctx.stroke = function (path) {
+      if (this.canvas.closest('.meditation-field') && path instanceof Path2D) window.spiralAlpha = this.globalAlpha;
+      return stroke.apply(this, arguments);
+    };
+  });
+  const opacityAfter = async ms => {
+    await page.evaluate(() => { window.spiralAlpha = 0; });
+    await advance(ms);
+    return page.evaluate(() => window.spiralAlpha);
+  };
+  const intro = await opacityAfter(6000);
+  assert.ok(intro > 0 && intro <= .13);
+  await page.keyboard.down('Space');
+  assert.equal(await opacityAfter(300), 0);
+  await page.keyboard.up('Space');
+  assert.equal(await opacityAfter(300), 0);
+  await page.keyboard.press('Escape');
+  await run('meditation silent');
+  assert.ok(await opacityAfter(6000) > 0);
+  assert.equal(await opacityAfter(4200), 0);
+  assert.equal(await opacityAfter(125000), 0);
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await run('meditation silent');
+  assert.equal(await opacityAfter(6000), 0);
+  assert.equal(await modal.locator('canvas').count(), 1);
+});
+
 test('直リンクは無音で開始し、押す・離す・雑念の解放・静寂・帰還が続く', async t => {
   const { page, modal, input, advance, cue } = await start(t);
   await advance(9000);
@@ -96,7 +131,7 @@ test('自動吸気の頂点でも長押しで光と音が変化し、離した�
   await advance(19000 - Math.round(elapsed));
   const label = () => modal.locator('.meditation-cue').textContent();
   const frequency = () => page.evaluate(() => window.contexts[0].filter.frequency.value);
-  // 粒子は常に動くため、画像全体の差分ではなく中央の光点の半径を観測する。
+  // 呼吸に同期しているか、中央の光点の半径で確認する。
   await modal.locator('canvas').evaluate(canvas => {
     const ctx = canvas.getContext('2d'), arc = ctx.arc;
     ctx.arc = function (x, y, r, ...args) {

@@ -6404,8 +6404,9 @@ function cleanAgentAlternativesItem(item) {
       if (!ctx) return () => {};
       const tau = Math.PI * 2, phi = (1 + Math.sqrt(5)) / 2, golden = tau / (phi * phi);
       const font = cssVar('--font-mono', 'monospace');
-      const dust = Array.from({ length: 620 }, (_, i) => ({
-        angle: i * golden, radius: 32 + 660 * Math.pow(i / 620, 1.4),
+      // 背景はごく淡い静止した光点にして、呼吸中に視線を誘う動きを減らす。
+      const dust = Array.from({ length: 140 }, (_, i) => ({
+        angle: i * golden, radius: 65 + 580 * Math.sqrt(i / 140),
         size: .45 + Math.random() * 1.15, phase: Math.random() * tau
       }));
       const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -6419,22 +6420,13 @@ function cleanAgentAlternativesItem(item) {
         ctx.fillRect(-1, -1, 2, 2);
         ctx.restore();
       }
-      function circle(r, width, alpha) {
-        ctx.globalAlpha = alpha; ctx.lineWidth = width;
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, tau); ctx.stroke();
-      }
-      // 黄金螺旋とその上をたどる光点。90度進むたびに半径が黄金比で増える。
+      // カーソルが光に変わる数秒だけ、一本の黄金螺旋を薄く浮かべる。
       const spiral = new Path2D();
-      for (let i = 0; i < 2; i++) {
-        for (let j = 0; j <= 300; j++) {
-          const a = j * .04, r = 9 * phi ** (a * 4 / tau);
-          const x = Math.cos(a + i * golden) * r, y = Math.sin(a + i * golden) * r;
-          if (!j) spiral.moveTo(x, y);
-          else spiral.lineTo(x, y);
-          if (j % 20 === 0) { spiral.moveTo(x + 1.6, y); spiral.arc(x, y, 1.6, 0, tau); spiral.moveTo(x, y); }
-        }
+      for (let j = 0; j <= 240; j++) {
+        const a = j * .04, r = 9 * phi ** (a * 4 / tau);
+        spiral.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
-      return (time, breath, clarity, distraction, thought, release, cursor, pulse, still) => {
+      return (time, breath, clarity, distraction, thought, release, cursor, pulse, still, spiralAlpha) => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return;
         const dpr = Math.min(devicePixelRatio, 2, 2200 / Math.max(w, h));
@@ -6449,43 +6441,35 @@ function cleanAgentAlternativesItem(item) {
         ctx.save();
         ctx.scale(unit, unit);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = accent;
         glow(430, clarity * (.07 + .06 * breath));
-        ctx.fillStyle = '#b8dde8';
+        ctx.fillStyle = '#b8dde8'; ctx.globalAlpha = clarity * .18;
         for (const p of dust) {
-          const a = p.angle + .017 * t + .035 * Math.sin(t * .3 + p.phase);
-          const r = p.radius * (1 - .16 * b) + 6 * Math.sin(p.phase + t * .42);
-          ctx.globalAlpha = clarity * (.28 + .22 * Math.sin(t * .54 + p.phase));
-          ctx.fillRect(Math.cos(a) * r, Math.sin(a) * r, p.size, p.size);
+          ctx.fillRect(Math.cos(p.angle) * p.radius, Math.sin(p.angle) * p.radius, p.size, p.size);
         }
-        ctx.save();
-        ctx.rotate(.042 * t - .5 * b);
-        ctx.scale(radius / 205, radius / 205);
-        ctx.globalAlpha = .21 * clarity; ctx.lineWidth = 1;
-        ctx.stroke(spiral);
-        ctx.restore();
+        if (spiralAlpha > 0) {
+          ctx.strokeStyle = accent;
+          ctx.globalAlpha = spiralAlpha;
+          ctx.stroke(spiral);
+        }
 
-        // 光の帯は少しずつ位相の違う閉曲線を重ねる。雑念が消えると同じ中心に戻る。
+        // 呼吸の目印はひとつの柔らかい輪。雑念が消えると光点の中心に戻る。
         const offset = still ? 0 : distraction;
-        ctx.translate(offset * 21, -offset * 10);
-        circle(radius + 24, .8, .27 * clarity);
-        circle(radius + 30, .55, .11 * clarity);
-        circle(305 - 90 * b, 1, .22 * b * clarity);
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 34; i++) {
-          const f = i / 33;
-          ctx.strokeStyle = i < 20 ? accent : '#a1dcff';
-          ctx.globalAlpha = (.07 + .085 * breath) * clarity;
+        ctx.translate(offset * 12, -offset * 6);
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 20; i++) {
+          const f = i / 19;
+          ctx.strokeStyle = i < 12 ? accent : '#a1dcff';
+          ctx.globalAlpha = (.046 + .042 * breath) * clarity;
           ctx.beginPath();
           for (let j = 0; j <= 180; j++) {
             const a = j * tau / 180;
-            const r = radius + 15 * Math.sin(a * 3 + t * .21 + f * 3)
-              + (7 + offset * 11) * Math.cos(a * 5 - t * .34 - f * 4) - 12 * f;
+            const r = radius + (6 + offset * 5) * Math.sin(a * 2 + t * .08 + f * 3)
+              + 3 * Math.cos(a * 3 - t * .1 - f * 2) - 8 * f;
             ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
           }
           ctx.closePath(); ctx.stroke();
         }
-        ctx.translate(-offset * 21, offset * 10);
+        ctx.translate(-offset * 12, offset * 6);
         glow(92 + 66 * b, (.26 + .22 * breath) * clarity);
         glow(25 + 14 * b, .9 * clarity);
         ctx.beginPath(); ctx.arc(0, 0, 3 + 3 * b, 0, tau);
@@ -6706,7 +6690,8 @@ function cleanAgentAlternativesItem(item) {
           scatter = smooth((t - letGo) / 3.5);
           drift = smooth(age / 3) * (1 - scatter);
         }
-        draw(t, level, clarity, drift, thought, scatter, cursor, pulse, still);
+        const spiralAlpha = still || pressedAt !== null ? 0 : .12 * clarity * smooth((10 - t) / 4);
+        draw(t, level, clarity, drift, thought, scatter, cursor, pulse, still, spiralAlpha);
 
         if (remaining <= 15) {
           caption(remaining > 5 ? tr('Come back when you’re ready.', 'ゆっくり、ここに戻って。') : '');
