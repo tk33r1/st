@@ -1029,6 +1029,7 @@
       transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);
     }
 
+    .arsenal-tag:empty { display: none }
     .arsenal-item:hover {
       color: #e0524e;
       border-color: rgba(224, 82, 78, 0.6);
@@ -5355,6 +5356,10 @@ function cleanAgentAlternativesItem(item) {
         if (copies.length) conflict({ type: 'copied', ids: copies.map(function (c) { return c.id; }) });
         if (kept.length) conflict({ type: 'kept', ids: kept.map(function (r) { return r.id; }) });
         settle();
+      }).catch(function (e) {
+        // 書いた後の片付け（一覧・知らせ）で例外が出ても、待ち行列を止めない。止まると以後の保存がすべて黙って捨てられる
+        try { settle(); } catch (_) {}
+        try { fail(e); } catch (_) {}
       });
     }
     // 切り替え済みの端末は、作った時点から窓口を使う（画面は init の完了を待たずに一覧を読み書きする）。
@@ -9297,15 +9302,28 @@ function cleanAgentAlternativesItem(item) {
         return;
       }
       const wait = Math.ceil((shockReadyAt - performance.now()) / 1000);
+      // the shock cannon is the one weapon that is not always available: show its reserve
+      // a bare countdown, not a word: the row is too narrow to take one without wrapping
+      const tagOf = w => w.key !== 'shock' ? { text: '', style: '' }
+        : wait > 0 ? { text: `${wait}s`, style: 'margin-left:auto;font-size:10px;opacity:0.6;' }
+          : { text: tr('READY', '充填完了'), style: 'margin-left:auto;font-size:10px;color:#4eb85a;' };
+      // The 1-second tick only touches what changed: rebuilding the buttons would drop keyboard
+      // focus and swallow a click whose press and release straddle a tick.
+      const items = list.querySelectorAll('.arsenal-item');
+      if (items.length === RAMPAGE_WEAPONS.length && RAMPAGE_WEAPONS.every((w, i) => items[i].dataset.weapon === w.key)) {
+        RAMPAGE_WEAPONS.forEach((w, i) => {
+          const btn = items[i], on = w.key === rampageWeaponKey, tag = tagOf(w), label = btn.querySelector('.arsenal-label'), mark = btn.querySelector('.arsenal-tag');
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-pressed', String(on));
+          if (label.textContent !== tr(w.label, w.label_ja)) label.textContent = tr(w.label, w.label_ja);
+          if (mark.textContent !== tag.text) mark.textContent = tag.text;
+          if (mark.getAttribute('style') !== tag.style) mark.setAttribute('style', tag.style);
+        });
+        return;
+      }
       list.innerHTML = RAMPAGE_WEAPONS.map(w => {
-        const on = w.key === rampageWeaponKey;
-        // the shock cannon is the one weapon that is not always available: show its reserve
-        // a bare countdown, not a word: the row is too narrow to take one without wrapping
-        const tag = w.key !== 'shock' ? ''
-          : wait > 0
-            ? `<span style="margin-left:auto;font-size:10px;opacity:0.6;">${wait}s</span>`
-            : `<span style="margin-left:auto;font-size:10px;color:#4eb85a;">${tr('READY', '充填完了')}</span>`;
-        return `<button type="button" class="arsenal-item${on ? ' active' : ''}" data-weapon="${esc(w.key)}" aria-pressed="${on}"><span style="white-space:nowrap;">${esc(tr(w.label, w.label_ja))}</span>${tag}</button>`;
+        const on = w.key === rampageWeaponKey, tag = tagOf(w);
+        return `<button type="button" class="arsenal-item${on ? ' active' : ''}" data-weapon="${esc(w.key)}" aria-pressed="${on}"><span class="arsenal-label" style="white-space:nowrap;">${esc(tr(w.label, w.label_ja))}</span><span class="arsenal-tag" style="${tag.style}">${esc(tag.text)}</span></button>`;
       }).join('');
     }
     const showSidebarView = (name) => SIDEBAR_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== name));
@@ -10980,7 +10998,12 @@ function initAgentPrivacy() {
       if (agentSpeechPlayer) agentSpeechPlayer.stop();
     });
   }
-  new MutationObserver(syncAgentPrivacyUI).observe(agentLog, { childList: true, subtree: true });
+  // Every chunk of a streaming reply changes the log, so the sync runs at most once a frame.
+  var privacySyncFrame = 0;
+  new MutationObserver(function () {
+    if (privacySyncFrame) return;
+    privacySyncFrame = requestAnimationFrame(function () { privacySyncFrame = 0; syncAgentPrivacyUI(); });
+  }).observe(agentLog, { childList: true, subtree: true });
   syncAgentPrivacyUI();
 }
 setTimeout(initAgentPrivacy, 0);
@@ -11448,7 +11471,20 @@ function magiAcronymController(el) {
       agentInitialState(keepOpen); // also refreshes the share button
       closeAgentPanels();
     }
-    const agentScroll = () => { agentLog.scrollTop = agentLog.scrollHeight; };
+    // The log follows a streaming reply only while the reader is at its end. Scrolling up to
+    // re-read stops the follow (each chunk no longer drags them back down); reaching the end
+    // again, by hand or with the ↓ button, resumes it. Sending and opening a chat force it.
+    let agentFollowTail = true, agentLastScrollTop = 0;
+    const agentScroll = (force) => {
+      if (force === true) agentFollowTail = true;
+      if (agentFollowTail) agentLog.scrollTop = agentLog.scrollHeight;
+    };
+    agentLog.addEventListener('scroll', () => {
+      const top = agentLog.scrollTop;
+      if (agentLog.scrollHeight - agentLog.clientHeight - top < 48) agentFollowTail = true;
+      else if (top < agentLastScrollTop - 1) agentFollowTail = false;
+      agentLastScrollTop = top;
+    }, { passive: true });
     // One announcement per finished turn (see the comment on #agent-log). Replaying a saved
     // session deliberately says nothing: the reader asked for it and can walk the log.
     const agentStatusEl = document.getElementById('agent-status');
@@ -14016,6 +14052,15 @@ function showAgentCamera() {
       if (!dragHasFiles(e) || agentDead || agentClosed) return;
       e.preventDefault(); agentDockEl.classList.remove('dragging'); addAttachments(e.dataTransfer.files);
     });
+    // A file dropped anywhere else (or on the dock while it can't attach) would make the browser
+    // open it and leave the page, losing a reply in flight. Only the dock takes files; a file
+    // input keeps its own drop. The dock's handlers run first and mark the events they used.
+    const keepsFileDrop = (e) => e.target instanceof HTMLInputElement && e.target.type === 'file';
+    ['dragover', 'drop'].forEach((type) => document.addEventListener(type, (e) => {
+      if (e.defaultPrevented || !dragHasFiles(e) || keepsFileDrop(e)) return;
+      e.preventDefault();
+      if (type === 'dragover') e.dataTransfer.dropEffect = 'none';
+    }));
     // 送信済みサムネはクリックで拡大／縮小
     agentLog.addEventListener('click', (e) => {
       const img = e.target.closest('.agent-imgs img');
@@ -14476,6 +14521,9 @@ function agentChatRowFor(list, id) {
 // 名前の変更は行の下に入力欄を開く。Enter・保存で確定、Esc・キャンセルで閉じる
 function agentChatRename(list, row, session) {
   list.querySelectorAll('.chat-editor').forEach(function (el) { el.remove(); });
+  // メニューを開いた後で一覧が描き直されていれば、いまの行に開く（古い行は画面から外れている）
+  row = agentChatRowFor(list, session.id) || row;
+  if (!row.isConnected) return;
   var editor = document.createElement('div'); editor.className = 'chat-editor';
   var name = document.createElement('input'); name.value = session.title; name.maxLength = 100;
   name.setAttribute('aria-label', tr('Chat name', 'チャット名')); name.autocomplete = 'off';
@@ -14486,7 +14534,10 @@ function agentChatRename(list, row, session) {
   }
   function save() {
     if (!name.value.trim()) { name.focus(); return; }
-    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) back();
+    // 保存中の描き直しでは入力欄を残さない（一覧は描き直しても開いている入力欄を残す）
+    editor.setAttribute('data-saving', '');
+    if (agentChatUpdate(session, { title: name.value.trim(), custom_title: true })) { editor.remove(); back(); }
+    else editor.removeAttribute('data-saving');
   }
   function button(label, click) {
     var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = label;
@@ -15296,7 +15347,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
       agentLog.appendChild(u); markAgentStarted();
       const mid = genMid(); pendingReactions[mid] = {};
       const turn = agentTurnEl(mid, fastReply ? '' : personaCardsHTML(), '', true);
-      agentLog.appendChild(turn); agentScroll();
+      agentLog.appendChild(turn); agentScroll(true);
       const replyEl = turn.querySelector('.agent-reply');
       const replyBody = replyEl.querySelector('.agent-reply-body');
       const thinking = startMagiThinking(replyEl.querySelector('.agent-who'), startedAt);
@@ -15815,7 +15866,7 @@ async function unregisterReaction(bar, target) {
       });
       markAgentStarted();
       syncRetryButtons();
-      agentScroll();
+      agentScroll(true);
       refreshSpeechFeature();
     }
 
@@ -16201,6 +16252,13 @@ function showHistoryPanel() {
         return;
       }
 
+      // A rename editor that is open survives the redraw (a reply finishing, another tab's change):
+      // it goes back under its chat's row with the typed name, the focus and the selection.
+      const editor = listContainer.querySelector('.chat-editor:not([data-saving])');
+      const editorFor = editor && editor.previousElementSibling ? editor.previousElementSibling.dataset.id : null;
+      const editorFocus = editor && editor.contains(document.activeElement) ? document.activeElement : null;
+      const editorSel = editorFocus && editorFocus.tagName === 'INPUT' ? [editorFocus.selectionStart, editorFocus.selectionEnd] : null;
+      if (editor) editor.remove();
       listContainer.innerHTML = '<div class="agent-about-card agent-history-rows">' + sessions.map(session => {
         const active = !agentTemporary() && currentSessionId && session.id === currentSessionId;
         return `
@@ -16213,6 +16271,14 @@ function showHistoryPanel() {
       `;
       }).join('') + '</div>';
       agentChatTools(listContainer, sessions);
+      const editorRow = editorFor && agentChatRowFor(listContainer, editorFor);
+      if (editorRow) {
+        editorRow.after(editor);
+        if (editorFocus) {
+          editorFocus.focus({ preventScroll: true });
+          if (editorSel) editorFocus.setSelectionRange(editorSel[0], editorSel[1]);
+        }
+      }
     }
 
     function loadSavedSession(id) {
