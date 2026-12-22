@@ -167,6 +167,30 @@ test('モバイルの右端への爆風と散弾が画面外のMAGIを壊さな�
   await stop();
 });
 
+test('タブレットで MAGI に重なったエディターとターミナルは被弾しない', async t => {
+  const { page, arm, stop } = await start(t, { viewport: { width: 820, height: 800 }, reducedMotion: 'reduce' });
+  await arm('hammer');
+  // ポインターで開くとアクティビティバーにも着弾するので、キーで開く。
+  await page.locator('[data-act="agent"]').press('Enter');
+  await page.locator('#agentdock.open').waitFor();
+  for (const [width, behind] of [[820, '#editor'], [1024, '#panel']]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const dock = await page.locator('#agentdock').boundingBox();
+    const area = await page.locator(behind).boundingBox();
+    const x = width - 115, y = area.y + area.height / 2;
+    assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('#agentdock'), [x, y]));
+    await page.mouse.click(x, y);
+    const bars = page.locator('.rampage-hpbar');
+    assert.equal(await bars.count(), 1);
+    const bar = await bars.boundingBox();
+    assert.ok(bar.x >= dock.x && bar.x + bar.width <= dock.x + dock.width, behind);
+    assert.equal(await bars.locator('i').evaluate(el => el.style.width), width === 820 ? '85%' : '70%');
+    await page.waitForTimeout(300); // ハンマーの次の一撃まで待つ
+  }
+  await stop();
+});
+
 test('タッチ操作、縦横回転と動きを減らす設定', async t => {
   const { page, stop } = await start(t, {
     viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true,

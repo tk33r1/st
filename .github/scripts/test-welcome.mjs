@@ -1,0 +1,145 @@
+// node --test .github/scripts/test-welcome.mjs
+// ローカルのトップページだけを読み、計測・外部サイト・MAGI の通信を止めて検査する。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const file = fileURLToPath(new URL('../../index.html', import.meta.url));
+// 動きを減らす設定でもトランジションの最終値が反映されるのは次の描画時。
+const afterLayout = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+async function start(t, width, height, query = '') {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width, height }, reducedMotion: 'reduce', colorScheme: 'light',
+    isMobile: width < 768, hasTouch: width < 768,
+  });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  const url = 'http://localhost/' + query;
+  await page.context().route('**/*', r => r.request().url() === url
+    ? r.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : r.abort());
+  await page.goto(url);
+  await page.waitForSelector('.gs-file', { state: 'attached' });
+  return page;
+}
+
+test('Welcome から既存のタブと連絡先を開き、パレットとショートカットを使える', async t => {
+  const page = await start(t, 1440, 900);
+  await afterLayout(page);
+  assert.ok(await page.locator('#editor').evaluate(el => el.scrollHeight === el.clientHeight));
+  for (const cmd of ['about', 'pages', 'timeline']) {
+    await page.locator(`.gs-file[data-cmd="${cmd}"]`).click();
+    await page.waitForSelector(`#edtab-${cmd}[aria-selected="true"]`);
+    assert.ok(await page.locator('#output-area').evaluate(el => document.activeElement === el));
+    await page.click('#edtab-welcome');
+  }
+  await page.evaluate(() => { window.open = (...args) => { window.opened = args; }; });
+  await page.click('.gs-file[data-cmd="contact"]');
+  assert.deepEqual(await page.evaluate(() => window.opened), ['https://tk.st/contact/', '_blank', 'noopener,noreferrer']);
+  await page.click('.gs-tips summary');
+  assert.equal(await page.locator('.gs-tip-row:visible').count(), 5);
+  await page.click('#title-palette');
+  assert.equal(await page.inputValue('#cmd-palette-input'), '>');
+  await page.fill('#cmd-palette-input', '>pages');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#edtab-pages.active');
+  assert.equal(await page.locator('#edtab-pages').count(), 1);
+});
+
+test('スマホは日本語でも4ファイルとパレットをタップできる', async t => {
+  const page = await start(t, 390, 844, '?cmd=japanese');
+  await page.waitForSelector('html[lang="ja"] .gs-file');
+  await page.tap('[data-act="settings"]');
+  for (const [width, height] of [[390, 844], [360, 740], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await afterLayout(page);
+    const editor = await page.locator('#editor').boundingBox();
+    const items = await page.locator('.gs-file, .gs-wrap .palette-launch').all();
+    assert.equal(items.length, 5);
+    for (const item of items) {
+      const box = await item.boundingBox();
+      assert.ok(box.height >= 44 && box.x + box.width <= width && box.y + box.height <= editor.y + editor.height, String(width));
+    }
+  }
+  await page.tap('.gs-wrap .palette-launch');
+  await page.waitForSelector('#cmd-palette-input');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('.gs-wrap .palette-launch').evaluate(el => document.activeElement === el));
+  await page.tap('.gs-file[data-cmd="about"]');
+  await page.waitForSelector('#edtab-about.active');
+});
+
+test('タブレットは MAGI を本文に重ねて開け、全画面からも戻れる', async t => {
+  const page = await start(t, 1024, 768);
+  const dock = page.locator('#agentdock');
+  const width = async () => (await page.locator('#editor').boundingBox()).width;
+  assert.ok(await width() > 700);
+  assert.ok(await dock.evaluate(el => el.inert));
+  await page.click('[data-act="agent"]');
+  await page.waitForSelector('.agent-splash');
+  assert.ok(await width() > 700);
+  await page.click('#btn-expand-agent');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await afterLayout(page);
+  await page.waitForSelector('#app.magi-expanded');
+  assert.equal((await dock.boundingBox()).width, 1280);
+  await page.click('#btn-expand-agent');
+  await page.waitForSelector('#editor');
+  assert.ok(await width() > 600 && await width() < 700);
+});
+
+test('MAGI を開き直した後は幅をまたいでも入力を続けられ、明示的に閉じた状態も保つ', async t => {
+  const page = await start(t, 1024, 768);
+  const toggle = page.locator('[data-act="agent"]');
+  const dock = page.locator('#agentdock');
+  const input = page.locator('#agent-input');
+  await toggle.click();
+  await page.click('#btn-close-agent');
+  await toggle.click();
+  await input.fill('書きかけ');
+  for (const width of [1280, 1155, 1156]) {
+    await page.setViewportSize({ width, height: 768 });
+    await afterLayout(page);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(await dock.evaluate(el => !el.inert && el.getBoundingClientRect().left < innerWidth));
+    assert.ok(await input.evaluate(el => document.activeElement === el));
+    assert.equal(await input.inputValue(), '書きかけ');
+  }
+  await page.click('#btn-close-agent');
+  for (const width of [1024, 1280]) {
+    await page.setViewportSize({ width, height: 768 });
+    await afterLayout(page);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok(await dock.evaluate(el => el.inert));
+  }
+});
+
+test('phi とドラッグのガイドは独立して開閉し、ガイドの近くでも指定した位置で止まる', async t => {
+  const page = await start(t, 1440, 900);
+  await page.fill('#cmd-input', 'phi');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#phi-grid.show span');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#phi-grid span', { state: 'hidden' });
+  const ide = await page.locator('#ide').boundingBox();
+  for (const [id, axis, ratio] of [['sidebar', 'x', .382], ['agentdock', 'x', .618], ['panel', 'y', .618]]) {
+    const handle = page.locator('#' + id + '-resizer');
+    const box = await handle.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const x = axis === 'x' ? ide.width * ratio + 5 : box.x + 20;
+    const y = axis === 'y' ? ide.y + ide.height * ratio + 5 : box.y + 20;
+    await page.mouse.move(x, y);
+    const guide = '#phi-grid.near-' + axis;
+    await page.waitForSelector(guide);
+    await page.mouse.up();
+    await page.waitForSelector(guide, { state: 'detached' });
+    await afterLayout(page);
+    const moved = await handle.boundingBox();
+    assert.ok(Math.abs(moved[axis] + 2.5 - (axis === 'x' ? x : y)) < 2);
+  }
+});

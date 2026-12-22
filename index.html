@@ -17,7 +17,7 @@
     })(window, document, 'script', 'dataLayer', 'GTM-59NWV9XK');</script>
   <!-- End Google Tag Manager -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f3f4f6">
+  <meta name="theme-color" content="#f5f7f8">
   <meta name="description"
     content="Portfolio of Shinya Takeda (武田 伸也). Technical Marketing Lead, UI Designer, Data Analyst, AI Agent Architect, Web3 Explorer, and DJ Human Choreomania Project (人類踊狂計画). Explore my projects and philosophy through this interactive terminal.">
   <meta name="robots" content="max-image-preview:large">
@@ -49,24 +49,20 @@
     :root {
       color-scheme: light; /* スクロールバー・入力欄などブラウザが描く部品もテーマに合わせる */
       --phi: 1.618;
-      --bg-color: #f3f4f6;
-      --surface-color: #ffffff;
+      --phi-minor: calc(100% / var(--phi) / var(--phi));
+      --explorer-width: 14rem;
+      --bg-color: #ffffff;
+      --surface-color: #f5f7f8;
       --surface-alt: #f9fafb;
       --surface-hover: #e5e7eb;
-      --text-color: #1f2937;
-      --primary-color: #15803d;
-      --primary-bg: #dcfce7;
-      --primary-bg-hover: #bbf7d0;
-      --secondary-color: #4b5563;
-      /* One step fainter than --secondary-color, for section labels and captions.
-         A *colour*, never `opacity`, because opacity composites toward the
-         background and drops those (mostly 10px) strings under the 4.5:1 floor —
-         --secondary-color at 70% measures 3.58 here and 3.08 in dark. Dark has no
-         headroom to go fainter than --secondary-color and still clear 4.5, so
-         there the two tones nearly meet; the hierarchy is carried by the size and
-         letter-spacing those labels already have. */
-      --dim-color: #616a75;
-      --border-color: #d1d5db;
+      --text-color: #172331;
+      --primary-color: #08734f;
+      --primary-bg: #dcf4e8;
+      --primary-bg-hover: #c2ecda;
+      --secondary-color: #505f70;
+      /* 小さいラベルは不透明色で背景とのコントラストを保つ。 */
+      --dim-color: #5f6c7b;
+      --border-color: #dfe4e8;
       --bpm: 60;
       --duration-fast: calc(0.1s * var(--phi));
       --duration-normal: calc(0.162s * var(--phi));
@@ -79,14 +75,14 @@
       --radius-pill: 999px;
       --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
       --border-subtle: rgba(0, 0, 0, 0.06);
-      --glass-bg: rgba(243, 244, 246, 0.8);
+      --glass-bg: rgba(245, 247, 248, 0.8);
       --glass-surface: rgba(255, 255, 255, 0.86);
       --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
       --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
       --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
       --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06);
       --music-color: #8b5cf6;
-      /* 文字・アイコンに使う色は、明るい背景（#f3f4f6〜#ffffff）で 4.5:1 以上にする。ダークは下で明るい色に替える */
+      /* 文字・アイコンに使う色は、明るい背景（#f5f7f8〜#ffffff）で 4.5:1 以上にする。ダークは下で明るい色に替える */
       --bike-color: #c2410c;
       --error-color: #b91c1c;
       --warn-color: #b45309;
@@ -94,20 +90,20 @@
 
     [data-theme="dark"] {
       color-scheme: dark;
-      --bg-color: #0c0c0c;
-      --surface-color: #1a1a1a;
-      --surface-alt: #111111;
-      --surface-hover: #222222;
-      --text-color: #d4d4d4;
-      --primary-color: #4ade80;
-      --primary-bg: #4ade8026;
-      --primary-bg-hover: #4ade8040;
-      --secondary-color: #888888;
-      --dim-color: #8f8f8f;
-      --border-color: #333333;
+      --bg-color: #111518;
+      --surface-color: #181d21;
+      --surface-alt: #14191d;
+      --surface-hover: #232b31;
+      --text-color: #e5edf3;
+      --primary-color: #63e6ae;
+      --primary-bg: #1a352d;
+      --primary-bg-hover: #20483b;
+      --secondary-color: #a1afbb;
+      --dim-color: #97a6b4;
+      --border-color: #2b3238;
       --border-subtle: rgba(255, 255, 255, 0.06);
-      --glass-bg: rgba(12, 12, 12, 0.78);
-      --glass-surface: rgba(26, 26, 30, 0.86);
+      --glass-bg: rgba(17, 21, 24, 0.78);
+      --glass-surface: rgba(24, 29, 33, 0.86);
       --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
       --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
       --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.48);
@@ -455,7 +451,7 @@
       will-change: transform, filter;
     }
 
-    .glow { text-shadow: 0 0 8px currentColor }
+    .glow { text-shadow: 0 0 8px color-mix(in srgb, currentColor 24%, transparent) }
 
     /* --- bpm: tap-tempo checker printed by the `bpm` command ---------------- */
     .bpm-tap {
@@ -1126,7 +1122,78 @@
       overflow: hidden;
     }
 
-    #ide { min-height: 0 }
+    #ide { position: relative; min-height: 0 }
+    /* phi は作業領域の黄金分割を表示。ドラッグ中は近づいた軸だけを示し、位置は吸着させない。 */
+    #phi-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      color: var(--primary-color);
+      font: 11px/1.6 var(--font-mono);
+    }
+    #phi-grid::before, #phi-grid::after {
+      position: absolute;
+      opacity: .65;
+      border: dashed currentColor;
+      border-width: 0;
+    }
+    #phi-grid:is(.show, .near-x)::before {
+      content: '';
+      inset: 0 var(--phi-minor);
+      border-inline-width: 1px;
+    }
+    #phi-grid:is(.show, .near-y)::after {
+      content: '';
+      inset: var(--phi-minor) 0;
+      border-block-width: 1px;
+    }
+    #phi-grid span {
+      display: none;
+      position: absolute;
+      top: 5px;
+      transform: translateX(-50%);
+      padding: 1px 5px;
+      background: var(--bg-color);
+      border: 1px solid currentColor;
+      border-radius: 4px;
+    }
+    #phi-grid.show span { display: block }
+    #phi-grid span:first-child { left: var(--phi-minor) }
+    #phi-grid span:last-child { left: calc(100% - var(--phi-minor)) }
+    @container (min-width: 421px) {
+      #ide:has(#phi-grid.show) .gs-files { position: relative }
+      #ide:has(#phi-grid.show) .gs-files::after {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 var(--phi-minor);
+        border-left: 1px dashed var(--primary-color);
+        pointer-events: none;
+      }
+    }
+    #titlebar { position: relative; min-height: 42px }
+    .palette-launch {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      background: var(--bg-color);
+      color: var(--secondary-color);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 12px;
+      transition: border-color var(--duration-fast), color var(--duration-fast);
+    }
+    .palette-launch:is(:hover, :focus-visible) { border-color: var(--primary-color); color: var(--text-color) }
+    #titlebar .palette-launch {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(var(--phi-minor), 480px);
+      height: 28px;
+    }
+    #palette-keys { margin-left: auto; font-size: 11px }
+    #breadcrumb { font-size: 11px; border-color: var(--border-subtle) }
 
     #editor-group {
       min-width: 0;
@@ -1177,6 +1244,7 @@
     }
 
     .act-btn.active {
+      background: var(--primary-bg);
       color: var(--primary-color);
       border-left-color: var(--primary-color);
     }
@@ -1197,7 +1265,7 @@
     }
 
     #sidebar {
-      width: 14rem;
+      width: var(--explorer-width);
       flex-shrink: 0;
       overflow-y: auto;
     }
@@ -1262,6 +1330,9 @@
     }
 
     .tree-item:hover { background-color: var(--surface-hover) }
+    #sidebar-tree .tree-item, #tree-folder { min-height: 31px }
+    #sidebar-tree .tree-item span:first-child { width: 14px; text-align: center }
+    #view-explorer > div:first-child { padding: 15px 13px 8px; letter-spacing: .1em; font-size: 11px }
 
     .tree-item.active {
       background-color: var(--primary-bg);
@@ -1730,6 +1801,7 @@
     }
 
     .ed-tab.active {
+      box-shadow: inset 0 2px var(--primary-color);
       background-color: var(--bg-color);
       color: var(--text-color);
     }
@@ -1834,7 +1906,9 @@
     }
 
     @media (max-width: 767px) {
-        #ide { position: relative }
+        #titlebar { min-height: 38px }
+        #titlebar .palette-launch { display: none }
+        #sidebar-tree .tree-item, #tree-folder { min-height: 44px }
 
         #activitybar {
           position: relative;
@@ -1843,6 +1917,7 @@
 
         #sidebar {
           position: absolute;
+          max-width: calc(100% - 3rem);
           top: 0;
           bottom: 0;
           left: 3rem;
@@ -1852,7 +1927,6 @@
         }
 
         #sidebar.open { transform: translateX(0) }
-        #panel { height: 33.75% }
         #sidebar-resizer { display: none }
 
         #terminal-footer {
@@ -1924,7 +1998,7 @@
     #agentdock {
       --agent-header-height: 54px;
       position: relative;
-      width: calc(14rem * var(--phi));
+      width: calc(var(--explorer-width) * var(--phi));
       flex-shrink: 0;
       min-height: 0;
       overflow: hidden;
@@ -2658,15 +2732,21 @@
     }
     .agent-personas[hidden] { display: none; }
     .magi-starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 18px auto 12px; max-width: 480px; }
-    .magi-starter { display: flex; align-items: flex-start; gap: 8px; width: 100%; font: inherit; font-size: 13px; text-align: left; line-height: 1.5; padding: 11px 14px; min-height: 44px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); color: var(--text-color); background: var(--surface-color); box-shadow: var(--shadow-sm); cursor: pointer; overflow-wrap: anywhere; transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast); }
+    .magi-starter {
+      display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 44px;
+      font: inherit; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere;
+      padding: 11px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+      color: var(--text-color); background: var(--bg-color); cursor: pointer;
+      transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring);
+    }
     .magi-starter > span { min-width: 0; flex: 1; }
-    .magi-starter-label { display: block; color: var(--primary-color); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+    .magi-starter-label { display: block; color: var(--text-color); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
     .magi-starter-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--secondary-color); font-size: 12.5px; }
     .magi-starter-more { grid-column: 1 / -1; text-align: left; font-size: 13px; }
     .magi-starter-more summary { cursor: pointer; padding: 8px 12px; color: var(--secondary-color); }
     .magi-starter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin-top: 4px; }
     .magi-starter::after { content: '↗'; margin-left: auto; color: var(--primary-color); font-family: var(--font-mono); font-size: 13px; }
-    .magi-starter:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .magi-starter:hover { transform: translateY(-1px) }
     .debate-toggle { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-alt); color: var(--secondary-color); margin: 0 0 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); padding: 6px 14px; min-height: 36px; font-size: 12.5px; font-weight: 500; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast); }
     .debate-toggle::before { content: '⬡'; color: var(--primary-color); font-size: 13px; }
     .debate-toggle::after { content: ''; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration-fast) var(--ease-spring); }
@@ -2856,8 +2936,8 @@
     }
 
     .magi-emblem {
-      width: 88px;
-      height: 88px;
+      width: 76px;
+      height: 76px;
       display: inline-block;
     }
 
@@ -2881,7 +2961,11 @@
 
     .magi-emblem .hn {fill:var(--primary-color);font-family:var(--font-mono);font-size:13px;font-weight:700;}
 
-    .magi-title {font-family:var(--font-mono);font-size:1.65rem;font-weight:700;letter-spacing:0.35em;text-indent:0.35em;color:var(--primary-color);margin:0.45rem auto 0.35rem;width:fit-content;border-block:3px double var(--secondary-color);padding:0.08rem 0.35rem;}
+    .magi-title {
+      font: 700 21px/var(--phi) var(--font-mono);
+      letter-spacing: .24em; text-indent: .24em; color: var(--text-color);
+      margin: 0 auto; width: fit-content;
+    }
 
     .magi-sub {
       font-family: var(--font-mono);
@@ -2941,7 +3025,7 @@
       flex-wrap: wrap;
     }
 
-    .magi-node {background:var(--surface-alt);font-family:var(--font-mono);font-size:11px;letter-spacing:0.05em;color:var(--secondary-color);border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:0.32rem 0.78rem;cursor:pointer;transition:color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);}
+    .magi-node {background:var(--surface-alt);font-family:var(--font-mono);font-size:11px;letter-spacing:0.05em;color:var(--secondary-color);border:1px solid var(--border-subtle);border-radius:5px;padding:0.32rem 0.78rem;cursor:pointer;transition:color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast);}
 
     .magi-node:hover {
       color: var(--primary-color);
@@ -2972,9 +3056,9 @@
       padding: 0.45rem 1rem;
       color: var(--primary-color);
       text-decoration: none;
-      border: 1px solid var(--primary-color);
-      border-radius: 10px;
-      background: var(--primary-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: transparent;
       transition: background-color var(--duration-fast), transform var(--duration-fast);
     }
 
@@ -3000,7 +3084,14 @@
       font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      color: var(--primary-color);
+      color: var(--text-color);
+    }
+
+    @media (max-height: 790px) {
+      .magi-emblem { width: 55px; height: 55px }
+      .magi-starter { padding: 9px 12px }
+      .magi-stores { margin-top: 8px }
+      .magi-starters { margin-block: 13px 8px }
     }
 
     .magi-android-text .l2 {
@@ -3068,7 +3159,12 @@
         #app.magi-expanded #agent-log { padding-inline: max(1rem, (100% - 52rem) / 2); font-size: 16px }
         #app.magi-expanded #agent-compose-area { max-width: 54rem; margin-inline: auto }
         #app.magi-expanded .persona-text { font-size: 15px; line-height: 1.7 }
+    }
+
+    /* Explorer と MAGI の間に約520pxを残せる幅から、3列で開く。 */
+    @media (min-width: 1156px) {
         #agentdock { transition: transform var(--duration-normal) ease, width var(--duration-normal) ease }
+        body.resizing-x #agentdock { transition: none }
 
         #agentdock.collapsed {
           width: 0 !important;
@@ -3083,13 +3179,13 @@
         }
     }
 
-    @media (max-width: 767px) {
+    @media (max-width: 1155px) {
         #agentdock {
           position: absolute;
           top: 0;
           bottom: 0;
           right: 0;
-          width: min(88%, calc(14rem * var(--phi)));
+          width: min(88%, calc(var(--explorer-width) * var(--phi))) !important;
           transform: translateX(100%);
           transition: transform var(--duration-normal) ease;
           z-index: 50;
@@ -3098,7 +3194,9 @@
         #agentdock.open { transform: translateX(0) }
         #agentdock-resizer { display: none }
         #app.magi-expanded #agentdock { width: 100% !important }
+    }
 
+    @media (max-width: 767px) {
         /* スマホでは会話の文字をアプリ（magi-app）と同じ大きさにする。PC の幅ではドック幅に合わせて調整 */
         #agent-log { font-size: 16px }
         .agent-user>span { padding: 0.65rem 1rem; line-height: 1.65 }
@@ -3146,6 +3244,10 @@
     }
 
     #cmd-palette-input:focus { border-bottom-color: var(--primary-color) }
+    @media (pointer: coarse) {
+      #cmd-palette-input { font-size: 16px }
+      #cmd-palette-list .cp-item { min-height: 44px }
+    }
 
     #cmd-palette-list {
       overflow-y: auto;
@@ -3480,39 +3582,126 @@
     }
 
     #panel.collapsed, #panel-resizer.collapsed { display: none }
-    .gs-wrap { max-width: 760px }
-
-    .gs-hero {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-      flex-wrap: wrap;
+    /* Welcome の各列はドックをドラッグした後の本文幅で決める。 */
+    .gs-wrap { container-type: inline-size; max-width: 653px }
+    .gs-body { margin: 13px 0 0 13px; --file-column: var(--phi-minor) }
+    .gs-hero { display: flex; align-items: center; gap: 34px; margin-bottom: 34px }
+    .gs-hero pre { font-size: 13px; line-height: 1; transition: text-shadow var(--duration-normal) }
+    @media (hover: hover) {
+      .gs-hero pre:hover { text-shadow: 0 0 8px currentColor }
     }
-
+    #display-name-el { font-size: 26px; font-weight: 700; letter-spacing: -.045em; line-height: 1.25 }
+    #about-version-el .version-badge { font-size: .8em }
+    #display-name-el span { font-size: 12px; font-weight: 400; letter-spacing: 0 }
+    #header-job-title { font-size: 14px }
+    .gs-caption { font-size: 11px; color: var(--dim-color) }
     .gs-h {
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: var(--primary-color);
-      margin-bottom: 0.5rem;
+      margin: 0 0 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .13em;
+      color: var(--dim-color);
     }
-
-    .gs-tips { padding-top: 0.25rem }
-
-    .gs-tip-row {
-      display: flex;
+    .gs-file {
+      display: grid;
+      grid-template-columns: var(--file-column) 1fr 21px;
       align-items: center;
-      gap: 0.6rem;
-      padding: 0.2rem 0;
-      font-size: 0.8125rem;
+      width: 100%;
+      min-height: 45px;
+      font-size: 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background-color var(--duration-fast);
+    }
+    .gs-file:first-of-type { border-top: 1px solid var(--border-subtle) }
+    .gs-file:is(:hover, :focus-visible) { background: var(--surface-alt); color: var(--primary-color) }
+    .gs-file-name { display: flex; align-items: center; gap: 10px }
+    .gs-file-name span { width: 17px; text-align: center }
+    .gs-file small { color: var(--secondary-color); font-size: 13px }
+    .gs-file svg { color: var(--secondary-color); transition: transform var(--duration-fast) }
+    .gs-file:is(:hover, :focus-visible) svg { transform: translateX(3px); color: var(--primary-color) }
+    .gs-file[data-cmd="contact"] path { transform: rotate(-45deg); transform-origin: center }
+    .gs-wrap .palette-launch { display: none }
+    .gs-tips { margin-top: 26px }
+    .gs-tips .gs-compact { display: none }
+    @media (max-height: 839px) {
+      .gs-tips .gs-preview { display: none }
+      .gs-tips span.gs-compact { display: inline }
+      .gs-tips .gs-tip-row.gs-compact { display: grid }
+    }
+    .gs-tips summary { width: fit-content; cursor: pointer; color: var(--secondary-color); font-size: 12px; padding: 5px 0 }
+    .gs-tips summary:hover { color: var(--primary-color) }
+    .gs-tip-row {
+      display: grid;
+      grid-template-columns: var(--file-column) 1fr;
+      align-items: center;
+      min-height: 30px;
+      font-size: 13px;
       color: var(--secondary-color);
     }
-
-    .gs-tip-row .gs-keys {
-      width: 9rem;
-      flex-shrink: 0;
-      color: var(--text-color);
-      white-space: nowrap;
+    .gs-keys { color: var(--text-color); white-space: nowrap }
+    @container (max-width: 560px) {
+      .gs-body { margin: 0 }
+      .gs-hero { gap: 21px; margin-bottom: 21px }
+      .gs-hero pre { font-size: 10px }
+      #display-name-el { font-size: 21px }
+      #header-job-title { font-size: 13px }
+      .gs-caption { font-size: 10px }
+    }
+    @container (max-width: 420px) {
+      .gs-body { --file-column: 44% }
+      .gs-hero { gap: 13px; margin-bottom: 26px }
+      .gs-hero pre { font-size: 8px }
+      #display-name-el { font-size: 19px }
+      #display-name-el span { font-size: 10px }
+      #header-job-title, .gs-file small { font-size: 12px }
+      .gs-file { font-size: 13px; min-height: 54px; grid-template-columns: var(--file-column) 1fr 16px }
+      .gs-file-name { gap: 6px }
+    }
+    @container (max-width: 300px) {
+      .gs-body { --file-column: 48% }
+      .gs-caption { display: none }
+      .gs-file { font-size: 12px }
+      .gs-file small { font-size: 11px }
+    }
+    @container (max-width: 240px) {
+      .gs-hero { flex-wrap: wrap }
+      .gs-file { grid-template-columns: 1fr 16px }
+      .gs-file small { grid-area: 2 / 1; padding-left: 23px }
+      .gs-tip-row { grid-template-columns: 1fr; padding-block: 5px }
+    }
+    @media (max-height: 839px) {
+      .gs-body { margin-top: 0 }
+      .gs-hero { margin-bottom: 21px }
+      .gs-tips { margin-top: 13px }
+    }
+    @media (max-width: 767px) {
+      .gs-wrap { padding-top: 13px }
+      .gs-tips { display: none }
+      .gs-wrap .palette-launch {
+        display: flex;
+        width: 100%;
+        min-height: 44px;
+        margin-top: 21px;
+        padding: 0 13px;
+        background: var(--surface-alt);
+        font-size: 13px;
+      }
+      .gs-wrap .palette-launch::after { content: '›'; margin-left: auto; font-size: 18px }
+    }
+    @media (max-width: 767px) and (max-height: 765px) {
+      .gs-wrap { padding-top: 0 }
+      .gs-hero { margin-bottom: 13px }
+      .gs-file { min-height: 44px }
+      .gs-wrap .palette-launch { margin-top: 13px }
+    }
+    @media (max-width: 767px) and (max-height: 680px) {
+      #panel { height: 24% }
+      .gs-hero pre { font-size: 7px }
+      #display-name-el { font-size: 17px }
+      #display-name-el span { display: none }
+      .gs-wrap .palette-launch { margin-top: 8px }
     }
 
     .gs-kbd {
@@ -4172,7 +4361,7 @@
         paint: function (t) {
           document.documentElement.setAttribute('data-theme', t);
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute('content', t === 'dark' ? '#0c0c0c' : '#f3f4f6');
+          if (m) m.setAttribute('content', t === 'dark' ? '#181d21' : '#f5f7f8');
         }
       };
       // Color mode, chosen in MAGI's Settings (light / dark / system). Only that choice is saved
@@ -4349,6 +4538,10 @@
               class="window-icon" viewBox="0 0 100 100" stroke-width="15"><use href="#ic-win-maximize" /></svg></button>
         </div>
       </div>
+      <button id="title-palette" class="palette-launch" type="button" aria-haspopup="dialog" aria-controls="cmd-palette">
+        <svg aria-hidden="true" width="15" height="15" stroke-width="1.8"><use href="#ic-search" /></svg>
+        <span data-ja="コマンドパレット">Command Palette</span><span id="palette-keys" aria-hidden="true"></span>
+      </button>
       <div class="flex items-center gap-4">
         <button id="btn-reload" class="flex items-center gap-2 cursor-pointer ml-2 transition-opacity hover:opacity-70"
           title="Reload Terminal" data-ja-title="ターミナルを再読み込み" data-ja-aria="ターミナルを再読み込み" aria-label="Reload Terminal">
@@ -4358,6 +4551,7 @@
     </header>
 
     <div id="ide" class="flex flex-1">
+      <div id="phi-grid" aria-hidden="true"><span>38.2%</span><span>61.8%</span></div>
       <nav id="activitybar" class="flex flex-col items-center bg-surface border-r border-color"
         aria-label="Activity Bar">
         <button class="act-btn active" data-act="explorer" title="Explorer" data-ja-title="エクスプローラー"
@@ -4375,7 +4569,7 @@
         <button id="act-arsenal" class="act-btn hidden" data-act="arsenal" title="Arsenal — switch weapon"
           data-ja-title="アーセナル — 武器を切替" data-ja-aria="アーセナル" aria-label="Arsenal"><svg aria-hidden="true" width="22"
             height="22" stroke-width="1.7"><use href="#ic-arsenal" /></svg></button>
-        <button class="act-btn mt-auto" data-act="agent" title="MAGI" aria-label="MAGI"><svg aria-hidden="true"
+        <button class="act-btn mt-auto" data-act="agent" title="MAGI" aria-label="MAGI" aria-controls="agentdock"><svg aria-hidden="true"
             width="22" height="22" stroke-width="1.7"><use href="#ic-agent" /></svg></button>
         <button class="act-btn" data-act="settings" title="Toggle theme" data-ja-title="テーマを切替" data-ja-aria="テーマを切替"
           aria-label="Toggle theme"><svg aria-hidden="true" width="22" height="22" stroke-width="1.7"><use href="#ic-settings" /></svg></button>
@@ -4451,7 +4645,7 @@
         </div>
         <div id="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize panel"
           title="Drag to resize"></div>
-        <div id="panel" class="flex flex-col border-t border-color bg-surface">
+        <div id="panel" class="flex flex-col border-t border-color bg-surface-alt">
           <div id="panel-tabs" role="tablist" aria-label="Panel"
             class="flex items-center border-b border-color text-[10px] tracking-wider text-secondary bg-surface-alt">
             <!-- Every label sits in its own <span>. .panel-tab is excluded from the choreomania
@@ -4498,12 +4692,12 @@
       </main>
       <div id="agentdock-resizer" role="separator" aria-orientation="vertical" aria-label="Resize agent panel"
         title="Drag to resize"></div>
-      <aside id="agentdock" class="flex flex-col bg-surface border-l border-color" aria-label="MAGI">
+      <aside id="agentdock" class="flex flex-col bg-surface-alt border-l border-color" aria-label="MAGI">
         <div id="agentdock-header" class="flex items-center">
           <button id="btn-history-agent" class="dock-icon-btn" type="button" title="Chats" aria-label="Chats" data-ja-title="チャット" data-ja-aria="チャット" aria-haspopup="dialog" aria-expanded="false">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
           </button>
-          <div id="agentdock-title" class="text-primary glow select-none">MAGI</div>
+          <div id="agentdock-title" class="text-normal select-none">MAGI</div>
           <div class="flex items-center">
             <button id="btn-temporary-agent" class="dock-icon-btn" type="button" aria-label="Temporary chat" aria-pressed="false"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.4"><path class="temporary-mask" d="M12 2.6C7 2.6 3.6 5.9 3.6 10c0 3 1.7 5 3.9 6.3 1.5.9 2.4 2.2 2.9 3.6.4 1.1.9 1.6 1.6 1.6s1.2-.5 1.6-1.6c.5-1.4 1.4-2.7 2.9-3.6 2.2-1.3 3.9-3.3 3.9-6.3 0-4.1-3.4-7.4-8.4-7.4Z"/><circle class="temporary-eye" cx="8.8" cy="10.2" r="2.2"/><circle class="temporary-eye" cx="15.2" cy="10.2" r="2.2"/></svg></button>
             <!-- Kebab Menu (More Options) -->
@@ -5308,7 +5502,7 @@ function cleanAgentAlternativesItem(item) {
       } catch (__) { return; /* storage is irrecoverable — silently drop */ }
       return put(val);
     };
-    const verBadge = () => ` <span class="text-secondary" style="font-size: 0.8em; opacity: 0.8;">ver.${currentVersion}.0</span>`;
+    const verBadge = () => ` <span class="text-secondary version-badge">ver.${currentVersion}.0</span>`;
     // replaceState, not pushState: the URL is a shareable label for the current view, not a
     // history stack — nothing here listens for popstate, so a pushed entry would let Back
     // restore a `?cmd=…` URL the page then fails to act on (URL and screen out of sync).
@@ -5335,7 +5529,7 @@ function cleanAgentAlternativesItem(item) {
     // Live value of a root custom property. Read (not cached) on purpose: `theme`
     // and `bpm` rewrite these at runtime, so callers must see the current value.
     const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-    const getPrimaryColor = () => cssVar('--primary-color', '#4ade80');
+    const getPrimaryColor = () => cssVar('--primary-color', '#63e6ae');
     const getBpm = () => parseInt(cssVar('--bpm', '60'), 10) || 60;
     // CSS.escape is unavailable in older WebViews; the raw value is a safe enough
     // fallback because every selector built with this is an internal id/codename.
@@ -5729,7 +5923,7 @@ function cleanAgentAlternativesItem(item) {
     // Commands that stay runnable but are never advertised (Tab completion, IntelliSense,
     // Command Palette, side-bar search). 'sudo' is a hidden mechanic — listing it would
     // give away the akutagawa easter egg before the letter hints at it.
-    const UNLISTED_CMDS = new Set(['sudo']);
+    const UNLISTED_CMDS = new Set(['sudo', 'phi']);
     // The extension a hidden command is delivered by. Almost always itself, but `rebuild`
     // rides on `meltdown` and has no marketplace entry of its own — which is why installing
     // `rebuild` directly (e.g. from `?cmd=rebuild`) put an extension in the set that nothing
@@ -5841,7 +6035,7 @@ function cleanAgentAlternativesItem(item) {
     // `theme <color>` picks an accent per theme: the bright shade reads on the dark background, the deep one on
     // the light background (a dark-mode white or yellow on #fff would make every primary text vanish).
     // applyTheme() re-applies it, so the gear's Light/Dark switch keeps the accent readable; `theme reset` drops it.
-    const THEME_COLORS = { green: ['#4ade80', '#15803d'], blue: ['#60a5fa', '#1d4ed8'], pink: ['#f472b6', '#be185d'], orange: ['#fb923c', '#c2410c'],
+    const THEME_COLORS = { green: ['#63e6ae', '#08734f'], blue: ['#60a5fa', '#1d4ed8'], pink: ['#f472b6', '#be185d'], orange: ['#fb923c', '#c2410c'],
       purple: ['#c084fc', '#7e22ce'], white: ['#ffffff', '#374151'], red: ['#f87171', '#b91c1c'], yellow: ['#fbbf24', '#a16207'], cyan: ['#22d3ee', '#0e7490'] };
     let themeAccent = null;
     function applyAccent() {
@@ -5975,6 +6169,16 @@ function cleanAgentAlternativesItem(item) {
     }
 
     DOM.output.addEventListener('click', async (e) => {
+      const file = e.target.closest('.gs-file');
+      if (file) {
+        clearCmdParam();
+        await handleCommand(file.dataset.cmd);
+        // タッチ操作でソフトキーボードを出さず、開いた文書にフォーカスを移す。
+        if (file.dataset.cmd === activeTab) DOM.output.focus({ preventScroll: true });
+        return;
+      }
+      const launcher = e.target.closest('.palette-launch');
+      if (launcher) { openPalette('>', launcher); return; }
       const identifyBtn = e.target.closest('[data-action="identify"]');
       if (identifyBtn) {
         e.preventDefault();
@@ -6788,8 +6992,15 @@ function cleanAgentAlternativesItem(item) {
       if (pausedAt === null) tick();
     }
 
+    const phiGrid = document.getElementById('phi-grid');
     const commands = {
       help: renderFAQ,
+      phi() {
+        const on = phiGrid.classList.toggle('show');
+        return msgHTML('text-xs my-1 text-primary',
+          on ? 'φ ≈ 1.618 · 38.2% / 61.8% · Esc to hide guides' : 'Golden ratio guides off',
+          on ? 'φ ≈ 1.618 · 38.2% / 61.8% · Esc でガイドを閉じる' : '黄金分割ガイドを閉じました');
+      },
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
       sudo(args) {
         if (!args || args.length === 0) return `<div class="text-xs my-1 text-red-500">usage: sudo &lt;command&gt;</div>`;
@@ -7634,8 +7845,9 @@ function cleanAgentAlternativesItem(item) {
             for (const el of [s.el, ...s.extras]) {
               const r = visibleRect(s, el);
               if (!r || x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
-              if (isMobile() && (el === sidebarEl || el === agentDockEl)) return s;
-              const area = r.width * r.height;
+              // 重なった部分は前面の MAGI、次にスマホのサイドバーを優先する。
+              if (el === agentDockEl && dockOverlay.matches) return s;
+              const area = el === sidebarEl && isMobile() ? 0 : r.width * r.height;
               if (area < best) { best = area; hit = s; }
             }
           }
@@ -8735,16 +8947,38 @@ function cleanAgentAlternativesItem(item) {
       else await printToTerminal(result, 100);
     }
 
-    const WELCOME_TIPS = [
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">⇧</span> <span class="gs-kbd">P</span>', 'Command Palette — run any command', 'コマンドパレット — 任意のコマンドを実行'],
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">B</span>', 'Toggle the side bar', 'サイドバーを開閉'],
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">J</span>', 'Toggle the bottom panel', '下部パネルを開閉'],
-      ['<span class="gs-kbd">Ctrl</span> <span class="gs-kbd">\`</span>', 'Focus the terminal', 'ターミナルに移動'],
-      ['<span class="gs-kbd">Tab</span>', 'Accept suggestion', '候補を確定'],
+    const WELCOME_FILES = [
+      ['about', 'About Shinya', '自己紹介'],
+      ['pages', 'Explore projects', '制作物を見る'],
+      ['timeline', 'Life & career', 'これまでの歩み'],
+      ['contact', 'Get in touch', 'お問い合わせ']
     ];
-    const welcomeHTML = () => `<div class="gs-wrap fade-in">
+    function welcomeFile([cmd, en, ja]) {
+      const { name, icon } = treeMeta(cmd);
+      const hint = cmd === 'contact' ? `<span class="sr-only">${tr(' (opens in a new tab)', '（別タブで開く）')}</span>` : '';
+      return `<button type="button" class="gs-file" data-cmd="${cmd}">
+        <span class="gs-file-name"><span aria-hidden="true" style="color:${iconColor(cmd)}">${icon}</span>${esc(name)}</span>
+        <small>${tr(en, ja)}${hint}</small>
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M3 10H17M11 4L17 10L11 16"/></svg>
+      </button>`;
+    }
+
+    const macKeys = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
+    const modKey = macKeys ? '⌘' : 'Ctrl';
+    const WELCOME_TIPS = [
+      [[modKey, '⇧', 'P'], 'Command Palette', 'コマンドパレット'],
+      [[modKey, 'B'], 'Toggle the side bar', 'サイドバーを開閉'],
+      [[modKey, 'J'], 'Toggle the bottom panel', '下部パネルを開閉'],
+      [[modKey, '`'], 'Focus the terminal', 'ターミナルに移動'],
+      [['Tab'], 'Accept suggestion', '候補を確定'],
+    ];
+    const tipRow = ([keys, en, ja], cls = '') => `<div class="gs-tip-row ${cls}">
+      <span class="gs-keys">${keys.map(key => `<kbd class="gs-kbd">${key}</kbd>`).join(' ')}</span>
+      <span>${tr(en, ja)}</span>
+    </div>`;
+    const welcomeHTML = () => `<div class="gs-wrap"><div class="gs-body">
       <div class="gs-hero">
-        <pre class="text-xs md:text-sm glow m-0 leading-tight text-primary">
+        <pre class="m-0 text-primary" aria-hidden="true">
 ███████╗████████╗
 ██╔════╝╚══██╔══╝
 ███████╗<span style="opacity:0">╚══</span>██║
@@ -8752,16 +8986,28 @@ function cleanAgentAlternativesItem(item) {
 ███████║<span style="opacity:0">╚══</span>██║
 ╚══════╝<span style="opacity:0">╚══</span>╚═╝</pre>
         <div class="flex flex-col justify-center space-y-1">
-          <div id="display-name-el" class="text-lg font-bold glow text-primary">${esc(displayName())}${currentVersion > 1 ? verBadge() : ''}</div>
-          <div id="header-job-title" class="text-secondary text-xs dynamic-job-title">${esc(config.job_title)}</div>
-          <div class="text-secondary text-[10px]"><span class="text-primary">Web2</span> ${tr('standalone system · Get Started', '自己完結型システム · 起動')}</div>
+          <div id="display-name-el">${esc(displayName())}${currentVersion > 1 ? verBadge() : ''}</div>
+          <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
+          <div class="gs-caption"><span class="text-primary">Web2</span> ${tr('standalone system · Get Started', '自己完結型システム · 起動')}</div>
         </div>
       </div>
+      <h2 class="gs-h">${tr('Open file', 'ファイルを開く')}</h2>
+      <div class="gs-files">${WELCOME_FILES.map(welcomeFile).join('')}</div>
+      <button class="palette-launch" type="button" aria-haspopup="dialog" aria-controls="cmd-palette">
+        <svg aria-hidden="true" width="15" height="15" stroke-width="1.8"><use href="#ic-search" /></svg>
+        ${tr('Command Palette', 'コマンドパレット')}
+      </button>
       <div class="gs-tips">
-        <div class="gs-h">${tr('Tips', 'ヒント')}</div>
-        ${WELCOME_TIPS.map(([keys, en, ja]) => `<div class="gs-tip-row"><span class="gs-keys">${keys}</span><span>${esc(tr(en, ja))}</span></div>`).join('')}
+        <div class="gs-preview">
+          <h2 class="gs-h">${tr('Shortcuts', 'ショートカット')}</h2>
+          ${WELCOME_TIPS.slice(0, 2).map(tip => tipRow(tip)).join('')}
+        </div>
+        <details>
+          <summary><span class="gs-preview">${tr('More shortcuts', 'ほかのショートカット')}</span><span class="gs-compact">${tr('Keyboard shortcuts', 'キーボードショートカット')}</span></summary>
+          ${WELCOME_TIPS.map((tip, i) => tipRow(tip, i < 2 ? 'gs-compact' : '')).join('')}
+        </details>
       </div>
-    </div>`;
+    </div></div>`;
 
     async function boot() {
       // A soft reload keeps the session's language (only a full load starts in English), so
@@ -8878,7 +9124,7 @@ function cleanAgentAlternativesItem(item) {
       // 外れた要素は closest() で親をたどれず、スマホでドックが閉じていた
       if (!e.target.isConnected) return;
       if (sidebarEl.classList.contains('open') && !e.target.closest('#sidebar, #activitybar')) { sidebarEl.classList.remove('open'); return; }
-      if (isMobile() && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="agent"], [data-act="settings"]')) { closeAgentDock(); return; }
+      if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="agent"], [data-act="settings"]')) { closeAgentDock(); return; }
       if (!window.getSelection().toString() && !e.target.closest('a, button, summary, select, textarea, label, input, [role="button"], [role="tab"], .cursor-pointer, .window-btn, #sidebar, #activitybar, #agentdock, [data-act="agent"]')) DOM.input.focus({ preventScroll: true });
     });
     document.getElementById('copyright-year').textContent = new Date().getFullYear();
@@ -8894,6 +9140,7 @@ function cleanAgentAlternativesItem(item) {
     async function softReload() {
       if (reloading || !booted) return;
       reloading = true;
+      phiGrid.classList.remove('show');
       sessionGen++;
       const overlay = document.getElementById('close-overlay');
       if (overlay) overlay.remove();
@@ -9097,7 +9344,7 @@ function cleanAgentAlternativesItem(item) {
     // Mark one activity-bar icon as the active view. Note the click handler below
     // uses its own variant that leaves the MAGI button alone (the dock's open state
     // owns that one); this form is for resetting the bar back to a known view.
-    // MAGI のボタンはドックの開閉が持つ（setAgentActive）。ビューの切り替えで消さない
+    // MAGI のボタンはドックの開閉が持つ（syncAgentDock）。ビューの切り替えで消さない
     const setActiveActBtn = (act) =>
       document.querySelectorAll('#activitybar .act-btn').forEach(x => { if (x.dataset.act !== 'agent') x.classList.toggle('active', x.dataset.act === act); });
     const currentView = () => SIDEBAR_VIEWS.find(v => !document.getElementById('view-' + v).classList.contains('hidden')) || 'explorer';
@@ -9342,13 +9589,24 @@ function cleanAgentAlternativesItem(item) {
           try { resizer.setPointerCapture(e.pointerId); } catch (_) { }
           document.body.classList.add(axisClass);
           resizer.classList.add('resizer-active');
-          const onMove = start();
+          const resize = start();
+          const horizontal = axisClass === 'resizing-x';
+          const guide = horizontal ? 'near-x' : 'near-y';
+          const rect = phiGrid.getBoundingClientRect();
+          const size = horizontal ? rect.width : rect.height;
+          const minor = size / Number(cssVar('--phi')) ** 2;
+          const onMove = (ev) => {
+            if (ev.pointerId !== e.pointerId) return;
+            const edge = resize(ev) - (horizontal ? rect.left : rect.top);
+            phiGrid.classList.toggle(guide, Math.abs(Math.min(edge, size - edge) - minor) <= 8);
+          };
           // 離した・取り消された（タッチの中断）・捕捉を失った（ウィンドウの切り替え）のどれでも、同じく後片付けする
           const up = (ev) => {
             if (ev.pointerId !== e.pointerId) return;
             try { resizer.releasePointerCapture(ev.pointerId); } catch (_) { }
             document.body.classList.remove(axisClass);
             resizer.classList.remove('resizer-active');
+            phiGrid.classList.remove(guide);
             window.removeEventListener('pointermove', onMove);
             ['pointerup', 'pointercancel'].forEach(type => window.removeEventListener(type, up));
             resizer.removeEventListener('lostpointercapture', up);
@@ -9363,15 +9621,27 @@ function cleanAgentAlternativesItem(item) {
       }
       bindResizer(document.getElementById('sidebar-resizer'), 'resizing-x', () => {
         const left = sidebarEl.getBoundingClientRect().left, max = window.innerWidth * 0.6;
-        return (ev) => { sidebarEl.style.width = clamp(ev.clientX - left, 140, max) + 'px'; };
+        return (ev) => {
+          const width = clamp(ev.clientX - left, 140, max);
+          sidebarEl.style.width = width + 'px';
+          return left + width;
+        };
       });
       bindResizer(DOM.panelResizer, 'resizing-y', () => {
         const rect = editorGroup.getBoundingClientRect();
-        return (ev) => { DOM.panel.style.height = clamp(rect.bottom - ev.clientY, 64, rect.height - 80) + 'px'; };
+        return (ev) => {
+          const height = clamp(rect.bottom - ev.clientY, 64, rect.height - 80);
+          DOM.panel.style.height = height + 'px';
+          return rect.bottom - height;
+        };
       });
       bindResizer(document.getElementById('agentdock-resizer'), 'resizing-x', () => {
         const right = agentDockEl.getBoundingClientRect().right, max = window.innerWidth * 0.6;
-        return (ev) => { agentDockEl.style.width = clamp(right - ev.clientX, 220, max) + 'px'; };
+        return (ev) => {
+          const width = clamp(right - ev.clientX, 220, max);
+          agentDockEl.style.width = width + 'px';
+          return right - width;
+        };
       });
     })();
 
@@ -11105,12 +11375,33 @@ function magiAcronymController(el) {
       else safeRemove('magi_current_title');
     }
 
-    const agentDockOpen = () => isMobile() ? agentDockEl.classList.contains('open') : !agentDockEl.classList.contains('collapsed');
-    function setAgentActive(on) { agentActBtn.classList.toggle('active', on); }
+    const dockOverlay = matchMedia('(max-width: 1155px)');
+    const agentDockOpen = () => dockOverlay.matches ? agentDockEl.classList.contains('open') : !agentDockEl.classList.contains('collapsed');
+    function syncAgentDock() {
+      const on = agentDockOpen();
+      if (!on) {
+        // 幅の変更で隠れる場合も、プレビューと許可待ちの両方を通常の終了処理で破棄する。
+        const camera = document.getElementById('agent-camera-panel');
+        if (camera) removeAgentPanel(camera);
+        if (agentDockEl.contains(document.activeElement)) agentActBtn.focus({ preventScroll: true });
+      }
+      agentActBtn.classList.toggle('active', on);
+      agentActBtn.setAttribute('aria-expanded', String(on));
+      agentDockEl.inert = !on;
+    }
+    dockOverlay.addEventListener('change', () => {
+      syncAgentDock();
+      if (agentDockOpen() && !agentLog.children.length && !agentDead) renderAgentSplash();
+    });
+    // 両方のクラスがない初期状態だけ画面幅に従う。手動の開閉は幅をまたいでも維持する。
+    function setAgentDockOpen(on) {
+      agentDockEl.classList.toggle('open', on);
+      agentDockEl.classList.toggle('collapsed', !on);
+      syncAgentDock();
+      if (on && !agentLog.children.length && !agentDead) renderAgentSplash();
+    }
     function openAgentDock() {
-      if (isMobile()) agentDockEl.classList.add('open'); else agentDockEl.classList.remove('collapsed');
-      setAgentActive(true);
-      if (!agentLog.children.length && !agentDead) renderAgentSplash();
+      setAgentDockOpen(true);
       if (!agentDead) agentInput.focus({ preventScroll: true });
       refreshSpeechFeature();
     }
@@ -11119,8 +11410,7 @@ function magiAcronymController(el) {
       const app = document.getElementById('app');
       if (app.classList.contains('magi-expanded') === on) return;
       const atEnd = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop < 48;
-      // 縦横を切り替えても両方の幅でドックを開いたままにする。
-      if (on) { agentDockEl.classList.add('open'); agentDockEl.classList.remove('collapsed'); }
+      if (on) setAgentDockOpen(true);
       app.classList.toggle('magi-expanded', on);
       expandAgentButton.setAttribute('aria-pressed', String(on));
       fitAgentInput();
@@ -11129,21 +11419,14 @@ function magiAcronymController(el) {
     expandAgentButton.addEventListener('click', () => setAgentExpanded(expandAgentButton.getAttribute('aria-pressed') !== 'true'));
     function closeAgentDock() {
       setAgentExpanded(false);
-      var cameraPanel = document.getElementById('agent-camera-panel'); if (cameraPanel) removeAgentPanel(cameraPanel);
-      agentDockEl.classList.remove('open'); agentDockEl.classList.add('collapsed');
-      setAgentActive(false);
+      setAgentDockOpen(false);
     }
     function toggleAgentDock() { agentDockOpen() ? closeAgentDock() : openAgentDock(); }
-    // 初期状態：デスクトップは展開、モバイルはオーバーレイなので閉。フォーカスは奪わない。
+    // 初期表示でフォーカスを奪わず、会話の切り替えでは開閉状態を保つ。
     function agentInitialState(keepOpen = false) {
       if (agentTemporary()) return;
-      if (isMobile()) {
-        if (!keepOpen) {
-          agentDockEl.classList.remove('open');
-          setAgentActive(false);
-        }
-      }
-      else { agentDockEl.classList.remove('collapsed'); setAgentActive(true); }
+      if (!keepOpen) agentDockEl.classList.remove('open', 'collapsed');
+      syncAgentDock();
 
       agentSavedBase = null;
       // 本文が別の会話 ID と組なら（別のタブが別の会話を書いた後）、ここでは開かず、保存した会話から今の ID の分を開く。
@@ -16514,10 +16797,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     const LINE_H = 20;
     function updateGutter() {
       // #editor-content はガターと同じ行で引き伸ばされるので、その高さはガターより低くならない（ガターを伸ばすと
-      // 本文も伸び、行数が増え続ける）。引き伸ばされない #output-area（flow-root で中の余白も含む）に上下の余白を足して測る
+      // 本文も伸び、行数が増え続ける）。本文は切り上げ、空きは上の余白を除いて収まる行だけを描く。
       const cs = getComputedStyle(DOM.editorContent);
-      const h = Math.max(DOM.output.offsetHeight + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0), DOM.editor.clientHeight);
-      const n = Math.max(1, Math.ceil(h / LINE_H));
+      const room = DOM.editor.clientHeight - parseFloat(cs.paddingTop);
+      const n = Math.max(1, Math.ceil(DOM.output.offsetHeight / LINE_H), Math.floor(room / LINE_H));
       if (DOM.gutter.childElementCount === n) return; // 行数が同じなら作り直さない
       let html = '';
       for (let i = 1; i <= n; i++) html += `<div class="ed-ln">${i}</div>`;
@@ -16685,8 +16968,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const active = paletteList.querySelector('.cp-item.active');
       if (active) active.scrollIntoView({ block: 'nearest' });
     }
-    function openPalette(initial) {
+    let paletteLauncher = null;
+    function openPalette(initial, launcher = null) {
       if (overlayActive()) return;
+      paletteLauncher = launcher;
       closeSuggest();
       paletteEl.classList.remove('hidden');
       paletteSel = 0;
@@ -16695,7 +16980,13 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       paletteInput.focus();
       paletteInput.setSelectionRange(paletteInput.value.length, paletteInput.value.length);
     }
-    function closePalette() { paletteEl.classList.add('hidden'); paletteInput.value = ''; }
+    function closePalette(cancelled = false) {
+      paletteEl.classList.add('hidden');
+      paletteInput.value = '';
+      // タップで閉じたときは、ターミナルに移ってキーボードが再び出ないよう起点へ戻す。
+      if (cancelled) (paletteLauncher?.offsetWidth ? paletteLauncher : DOM.input).focus({ preventScroll: true });
+      paletteLauncher = null;
+    }
     function movePalette(dir) { if (!paletteFiltered.length) return; paletteSel = wrapIndex(paletteSel, dir, paletteFiltered.length); renderPalette(); }
     function runPaletteSel() { const it = paletteFiltered[paletteSel]; if (!it) return; closePalette(); it.run(); }
     paletteInput.addEventListener('input', () => { paletteSel = 0; renderPalette(); });
@@ -16703,7 +16994,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (isImeKey(e)) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); movePalette(e.key === 'ArrowDown' ? 1 : -1); }
       else if (e.key === 'Enter') { e.preventDefault(); runPaletteSel(); }
-      else if (e.key === 'Escape') { e.preventDefault(); closePalette(); DOM.input.focus({ preventScroll: true }); }
+      else if (e.key === 'Escape') { e.preventDefault(); closePalette(true); }
     });
     // ホバーは選択の印だけを付け替える。一覧を組み直してスクロールすると、マウスの下の行がずれる
     paletteList.addEventListener('mousemove', (e) => {
@@ -16718,10 +17009,11 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const it = e.target.closest('.cp-item'); if (!it) return;
       paletteSel = +it.dataset.i; runPaletteSel();
     });
-    // 背景を押して閉じたときも、Esc と同じく入力欄へ戻す（押した背景は消えるので、フォーカスが body に落ちる）
-    paletteEl.addEventListener('mousedown', (e) => { if (e.target === paletteEl) { e.preventDefault(); closePalette(); DOM.input.focus({ preventScroll: true }); } });
+    paletteEl.addEventListener('mousedown', (e) => { if (e.target === paletteEl) { e.preventDefault(); closePalette(true); } });
 
     // --- Status bar remote badge → opens the palette ---
+    document.getElementById('palette-keys').textContent = WELCOME_TIPS[0][0].join(' ');
+    document.getElementById('title-palette').addEventListener('click', e => openPalette('>', e.currentTarget));
     document.getElementById('remote-badge').addEventListener('click', () => openPalette('>'));
 
     // --- APK Download Modal Control ---
@@ -16775,10 +17067,13 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       // Esc that cancels a conversion would otherwise still close the palette from here.
       if (isImeKey(e)) return;
       const dlg = openDialog();
-      if (!dlg) return; // includes the case where the palette input just handled Escape itself
+      if (!dlg) {
+        if (e.key === 'Escape' && !e.defaultPrevented && !overlayActive() && !e.target.closest('#agentdock, dialog')) phiGrid.classList.remove('show');
+        return;
+      }
       if (e.key === 'Escape') {
         if (dlg === apkModal) closeApkDownloadModal();
-        else { closePalette(); DOM.input.focus({ preventScroll: true }); }
+        else closePalette(true);
         return;
       }
       // aria-modal="true" promises the dialog is the only reachable content, so Tab has to
@@ -16795,7 +17090,6 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     // --- Global keyboard shortcuts ---
     let chordK = false, chordTimer = null;
     // macOS の Ctrl+B / Ctrl+P / Ctrl+K は入力欄の Emacs 風の移動なので、Mac では ⌘ だけを修飾キーとみなす
-    const macKeys = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
     document.addEventListener('keydown', (e) => {
       if (overlayActive() || expandAgentButton.getAttribute('aria-pressed') === 'true') return;
       const mod = macKeys ? e.metaKey && !e.ctrlKey : e.ctrlKey || e.metaKey;
