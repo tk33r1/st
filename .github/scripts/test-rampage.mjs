@@ -205,3 +205,25 @@ test('タッチ操作、縦横回転と動きを減らす設定', async t => {
   assert.ok(await marked(page, 662, 204));
   await stop();
 });
+
+test('Arsenalは毎秒の更新でボタンを作り直さず、フォーカスを保つ', async t => {
+  const { page, stop } = await start(t);
+  await page.locator('#act-arsenal').click();
+  const active = () => page.evaluate(() => document.activeElement?.dataset.weapon ?? null);
+  const reserve = page.locator('[data-weapon=shock] .arsenal-tag');
+  const before = await reserve.textContent();
+  assert.match(before, /^\d+s$/);
+  const grenade = await page.locator('[data-weapon=grenade]').elementHandle();
+  await grenade.focus();
+  await page.waitForFunction(text => document.querySelector('[data-weapon=shock] .arsenal-tag').textContent !== text, before);
+  assert.equal(await grenade.evaluate(el => el.isConnected), true);
+  assert.equal(await active(), 'grenade');
+  await page.keyboard.press('Enter');
+  await page.locator('[data-weapon=grenade][aria-pressed=true]').waitFor();
+  assert.equal(await active(), 'grenade');
+  // 言語の切り替えは、次の毎秒の更新で同じボタンのまま一覧に反映される。
+  await page.evaluate(() => setLanguage('ja'));
+  await page.locator('[data-weapon=grenade]', { hasText: 'グレネードランチャー' }).waitFor();
+  assert.equal(await grenade.evaluate(el => el.isConnected), true);
+  await stop();
+});
