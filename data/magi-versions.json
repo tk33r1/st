@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.7.5",
+      "date": "2026-12-23",
+      "changes": {
+        "ja": [
+          "「バグを報告」や設定に書きかけの内容があるときは、画面を閉じる前に確認するようにしました。",
+          "開いている会話を一覧で選び直しても、入力中の文・添付・受信中の回答が消えないようにしました。",
+          "覚えていることを直している途中で表示言語を切り替えるときも、確認してから破棄するようにしました。"
+        ],
+        "en": [
+          "Closing Report a bug or Settings now asks first if you have unsaved input.",
+          "Selecting the chat you already have open no longer clears your draft, attachments or a reply in progress.",
+          "Switching the display language now asks first if you are editing a memory note."
+        ]
+      }
+    },
+    {
       "version": "7.7.4",
       "date": "2026-12-23",
       "changes": {
