@@ -50,6 +50,46 @@ test('Welcome から既存のタブと連絡先を開き、パレットとショ
   assert.equal(await page.locator('#edtab-pages').count(), 1);
 });
 
+test('PC のパレットはタイトルバーの入力欄に重ねて開き、候補はその直下に出る', async t => {
+  const page = await start(t, 1440, 900);
+  await afterLayout(page);
+  for (const open of [() => page.click('#title-palette'), () => page.keyboard.press('Control+Shift+P')]) {
+    const launcher = await page.locator('#title-palette').boundingBox();
+    await open();
+    await page.waitForSelector('#cmd-palette.anchored #cmd-palette-input:focus');
+    const box = await page.locator('#cmd-palette-box').boundingBox();
+    const input = await page.locator('#cmd-palette-input').boundingBox();
+    const list = await page.locator('#cmd-palette-list').boundingBox();
+    assert.ok(Math.abs(box.x - launcher.x) < 1 && Math.abs(box.width - launcher.width) < 1, JSON.stringify([box, launcher])); // 1440 では入力欄も 480px
+    assert.ok(Math.abs(input.y + input.height / 2 - (launcher.y + launcher.height / 2)) < 1);
+    assert.ok(Math.abs(list.y - (input.y + input.height)) < 2);
+    assert.equal(await page.locator('#cmd-palette').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+    await page.keyboard.press('Escape');
+  }
+  // 外を押すと閉じて、起点の入力欄にフォーカスが戻る（押した物は動かさない）
+  await page.click('#title-palette');
+  await page.waitForSelector('#cmd-palette.anchored #cmd-palette-input:focus');
+  await page.mouse.click(720, 600);
+  assert.ok(await page.locator('#cmd-palette').isHidden());
+  assert.ok(await page.locator('#title-palette').evaluate(el => document.activeElement === el));
+  // 入力欄が狭い幅でも、候補は入力欄の真下を中心に 480px まで広がり、画面からはみ出さない
+  await page.setViewportSize({ width: 820, height: 700 });
+  await afterLayout(page);
+  const launcher = await page.locator('#title-palette').boundingBox();
+  await page.click('#title-palette');
+  const box = await page.locator('#cmd-palette-box').boundingBox();
+  assert.ok(Math.abs(box.width - Math.max(launcher.width, 480)) < 1);
+  assert.ok(Math.abs(box.x + box.width / 2 - (launcher.x + launcher.width / 2)) < 1 && box.x >= 8 && box.x + box.width <= 812);
+});
+
+test('スマホのパレットは入力欄に寄せず、従来どおり上から出る', async t => {
+  const page = await start(t, 390, 844);
+  await page.tap('.gs-wrap .palette-launch');
+  await page.waitForSelector('#cmd-palette-input');
+  assert.equal(await page.locator('#cmd-palette.anchored').count(), 0);
+  assert.ok(Math.abs((await page.locator('#cmd-palette-box').boundingBox()).y - 844 * 0.08) < 1);
+});
+
 test('スマホは日本語でも4ファイルとパレットをタップできる', async t => {
   const page = await start(t, 390, 844, '?cmd=japanese');
   await page.waitForSelector('html[lang="ja"] .gs-file');

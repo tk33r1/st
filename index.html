@@ -3383,6 +3383,27 @@
       overflow: hidden;
     }
 
+    /* PC でクイック入力が「上」のときは、タイトルバーの入力欄にそのまま重ねて開き、候補をその直下に出す
+       （VS Code のコマンドセンターと同じ）。画面は暗くしない。外を押したときは従来どおり閉じるだけで、
+       押した物は動かさない（タッチでキーボードが出たり、開いたままの別の起動ボタンで開き直したりしないため）。
+       位置と幅は placePalette() が入力欄から測って入れる。入力欄が隠れるスマホと「中央」は従来どおり */
+    #cmd-palette.anchored { background: transparent }
+    #cmd-palette.anchored #cmd-palette-box {
+      position: absolute;
+      margin: 0;
+      top: var(--cp-top);
+      left: var(--cp-left);
+      width: var(--cp-width);
+      max-height: min(62vh, 100vh - var(--cp-top) - 8px);
+      border-color: var(--primary-color);
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #cmd-palette.anchored #cmd-palette-input {
+      height: var(--cp-input-height);
+      padding-block: 0;
+    }
+
     #cmd-palette-input {
       width: 100%;
       padding: 0.6rem 0.75rem;
@@ -17439,10 +17460,31 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (active) active.scrollIntoView({ block: 'nearest' });
     }
     let paletteLauncher = null;
+    // タイトルバーの入力欄が見えている PC では、クリックでもショートカットでも、その入力欄に重ねて開く。
+    // 入力欄の上下中央と左右中央に合わせる。幅は候補の説明が読める 480px（入力欄の方が広ければその幅）。
+    const titlePalette = document.getElementById('title-palette');
+    const paletteInputHeight = 34;
+    function placePalette() {
+      const r = titlePalette.getBoundingClientRect();
+      const anchored = document.documentElement.dataset.quick !== 'center' && r.width > 0 && r.bottom > 0;
+      paletteEl.classList.toggle('anchored', anchored);
+      if (!anchored) return;
+      const vw = document.documentElement.clientWidth;
+      const width = Math.min(Math.max(r.width, 480), vw - 16);
+      const left = Math.min(Math.max(r.left + (r.width - width) / 2, 8), vw - 8 - width);
+      // 1 は箱の上の枠線。入力欄そのものの上下中央を入力欄（起点）に合わせる
+      const top = Math.max(r.top + (r.height - paletteInputHeight) / 2 - 1, 0);
+      paletteEl.style.setProperty('--cp-top', top + 'px');
+      paletteEl.style.setProperty('--cp-left', left + 'px');
+      paletteEl.style.setProperty('--cp-width', width + 'px');
+      paletteEl.style.setProperty('--cp-input-height', paletteInputHeight + 'px');
+    }
+    addEventListener('resize', () => { if (!paletteEl.classList.contains('hidden')) placePalette(); });
     function openPalette(initial, launcher = null) {
       if (overlayActive()) return;
       paletteLauncher = launcher;
       closeSuggest();
+      placePalette();
       paletteEl.classList.remove('hidden');
       paletteSel = 0;
       paletteInput.value = initial || '';
