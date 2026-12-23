@@ -1134,7 +1134,10 @@
       --primary-end: var(--left-end, -1);
       --secondary-end: var(--right-end, -1);
     }
-    #ide:has(> #panel.collapsed) { grid-template-rows: minmax(0, 1fr) 0 0 }
+    /* ターミナルの開閉は MAGI と同じ長さ・緩急で、下の行の高さを動かして滑らせる。動かすのは開閉の間（.sliding）だけ。
+       行の数と種類（auto）を開閉でそろえないと補間されずに一瞬で切り替わる。 */
+    #ide:has(> #panel.sliding) { transition: grid-template-rows var(--duration-normal) ease }
+    #ide:has(> #panel.collapsed) { grid-template-rows: minmax(0, 1fr) auto 0px }
     #ide:has(> #activitybar.hidden) { --activity-width: 0px }
     :root[data-side="right"] #ide {
       --primary: 6;
@@ -1246,8 +1249,15 @@
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
-      min-height: 6rem;
+      /* 最小の高さは行（clamp の 6rem）が持つ。ここで持つと、開き始めの低い行から下へはみ出す */
+      min-height: 0;
     }
+    /* 開閉の間（JS の startSlide が付ける .sliding）だけ中身をパネルの枠で切って滑らせ、閉じるときは滑り終えてから隠す。
+       普段はコマンド候補がパネルの上へはみ出すので、開いている間は切らない */
+    #panel.collapsed, #panel.sliding { overflow: hidden }
+    #panel.collapsed { border-top-width: 0; visibility: hidden }
+    #panel.sliding { transition: border-top-width var(--duration-normal) ease, visibility 0s }
+    #panel.collapsed.sliding { transition: border-top-width var(--duration-normal) ease, visibility 0s var(--duration-normal) }
 
     #terminal {
       overflow-y: auto;
@@ -2027,8 +2037,28 @@
     }
 
     @media (min-width: 768px) {
+        /* サイドバーも MAGI と同じく、幅を 0 にしながらアイコン列の下へ滑らせて閉じる（長さ・緩急も同じ） */
+        #activitybar { position: relative; z-index: 6 }
         #sidebar { max-width: 60vw }
-        #sidebar.collapsed { display: none }
+        :root #ide #sidebar.collapsed {
+          width: 0;
+          overflow: hidden;
+          border-width: 0;
+          transform: translateX(-100%);
+          visibility: hidden;
+        }
+        :root[data-side="right"] #ide #sidebar.collapsed { transform: translateX(100%) }
+        /* 動かすのは開閉の間（JS の startSlide が付ける .sliding）だけ。画面幅や左右の配置の切り替えでは動かさない。
+           開く間は横だけ切る（縦のスクロールは止めない） */
+        #sidebar.sliding {
+          overflow-x: hidden;
+          transition: transform var(--duration-normal) ease, width var(--duration-normal) ease,
+            border-width var(--duration-normal) ease, visibility 0s;
+        }
+        :root #ide #sidebar.collapsed.sliding {
+          transition: transform var(--duration-normal) ease, width var(--duration-normal) ease,
+            border-width var(--duration-normal) ease, visibility 0s var(--duration-normal);
+        }
         #sidebar.collapsed+#sidebar-resizer { display: none }
 
         #editor-content .w-\[90\%\] {
@@ -3213,7 +3243,7 @@
     @media (min-width: 1156px) {
         /* 保存した左右の幅が大きくても、本文に最低 320px 残す。 */
         #agentdock { max-width: min(60vw, 100vw - var(--activity-width) - 462px) }
-        #ide:has(#agentdock.open) #sidebar:not(.collapsed) {
+        #ide:has(#agentdock.open) #sidebar {
           max-width: clamp(140px, 100vw - var(--activity-width) - 322px - var(--dock-width, calc(var(--explorer-width) * var(--phi))), 60vw);
         }
         #agentdock { transition: transform var(--duration-normal) ease, width var(--duration-normal) ease }
@@ -3707,7 +3737,7 @@
       font-size: 0.8125rem;
     }
 
-    #panel.collapsed, #panel-resizer.collapsed { display: none }
+    #panel-resizer.collapsed { display: none }
     /* Welcome の各列はドックをドラッグした後の本文幅で決める。 */
     .gs-wrap { container-type: inline-size; max-width: 653px }
     .gs-body { margin: 13px 0 0 13px; --file-column: var(--phi-minor) }
@@ -3842,6 +3872,9 @@
       color: var(--text-color);
       background: var(--surface-alt);
     }
+
+    /* 保存した開閉を読み込むときは滑らせない（読み込みのたびに閉じる動きが出ないように） */
+    :root.layout-restoring :is(#ide, #sidebar, #panel) { transition: none !important }
 
     @media (prefers-reduced-motion: reduce) {
         *, ::before, ::after {
@@ -9508,12 +9541,26 @@ function cleanAgentAlternativesItem(item) {
     // 常設時の表示設定とスマホの一時的な開閉は分ける。見た目・操作・読み上げは同じ状態から反映する。
     const sidebarToggleBtn = document.getElementById('btn-toggle-sidebar');
     const panelToggleBtn = document.getElementById('btn-toggle-panel');
+    // サイドバーとターミナルは、開閉の間だけ .sliding を付けて滑らせる（CSS の transition はこの間だけ効く）。
+    // 開く間は中身を枠で切る（幅・高さが小さいうちに、はみ出したりスクロールバーが出たりしないように）。
+    // 動きが終われば外し、終わりの知らせが来なくても1秒で外す。途中で打ち切られた動き（transitioncancel）では外さない
+    const slideTimers = new Map();
+    const endSlide = (el) => { clearTimeout(slideTimers.get(el)); el.classList.remove('sliding'); };
+    function startSlide(el) {
+      el.classList.add('sliding');
+      clearTimeout(slideTimers.get(el));
+      slideTimers.set(el, setTimeout(() => endSlide(el), 1000));
+    }
+    const onSlideEnd = (watched, property, el) =>
+      watched.addEventListener('transitionend', e => { if (e.target === watched && e.propertyName === property) endSlide(el); });
+    onSlideEnd(sidebarEl, 'width', sidebarEl);
     let sidebarDrawerOpen = false;
     const sidebarHidden = () => !(isMobile() ? sidebarDrawerOpen : layout.sidebar);
     function syncSidebar() {
       const hidden = sidebarHidden();
       if (hidden && sidebarEl.contains(document.activeElement)) sidebarToggleBtn.focus({ preventScroll: true });
       sidebarEl.inert = hidden;
+      if (sidebarEl.classList.contains('collapsed') === layout.sidebar) startSlide(sidebarEl);
       sidebarEl.classList.toggle('open', sidebarDrawerOpen);
       sidebarEl.classList.toggle('collapsed', !layout.sidebar);
       sidebarToggleBtn.setAttribute('aria-expanded', String(!hidden));
@@ -9748,6 +9795,7 @@ function cleanAgentAlternativesItem(item) {
 
     // 配置は会話と別に、この端末だけに保存する。容量不足でも履歴の整理は行わない。
     const ide = document.getElementById('ide');
+    onSlideEnd(ide, 'grid-template-rows', DOM.panel);
     const agentDockEl = document.getElementById('agentdock');
     const layoutKey = 'tk.layout.v1';
     const layoutDefaults = {
@@ -9813,7 +9861,9 @@ function cleanAgentAlternativesItem(item) {
       syncPanel();
       for (const key of Object.keys(layoutMinimum)) setLayoutSize(key, layout[key]);
     }
+    document.documentElement.classList.add('layout-restoring');
     restoreLayout();
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('layout-restoring')));
 
     // --- Drag-to-resize: sidebar width (X) & bottom panel height (Y) ---
     (function setupResizers() {
@@ -17145,8 +17195,12 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       syncSidebar();
     }
     function syncPanel() {
-      DOM.panel.classList.toggle('collapsed', !layout.panel);
-      DOM.panelResizer.classList.toggle('collapsed', !layout.panel);
+      const hidden = !layout.panel;
+      if (DOM.panel.classList.contains('collapsed') !== hidden) startSlide(DOM.panel);
+      if (hidden && DOM.panel.contains(document.activeElement)) panelToggleBtn.focus({ preventScroll: true });
+      DOM.panel.inert = hidden;
+      DOM.panel.classList.toggle('collapsed', hidden);
+      DOM.panelResizer.classList.toggle('collapsed', hidden);
       panelToggleBtn.setAttribute('aria-expanded', String(layout.panel));
     }
     function togglePanel() {
