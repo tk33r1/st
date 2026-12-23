@@ -335,7 +335,13 @@ test('サインインから戻ると同期を始め、別のアカウントで�
   await page.waitForFunction(() => account?.user?.ref === 'alice');
   assert.equal(await page.evaluate(() => accountSyncing()), false);
   assert.equal(await page.locator('[data-act=account].attention').count(), 1);
-  // 取得に失敗しても、つながったところで始める
+  // URL だけでは始めない
+  await page.goto(home + '?0#account=signed-in');
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  // サインインの画面から進んだタブは、取得に失敗しても、つながったところで始める
+  const leave = () => page.evaluate(() => sessionStorage.setItem('tk.account.sync-start', '1'));
+  await leave();
   api.offline = true;
   await page.goto(home + '?a#account=signed-in');
   await page.waitForFunction(() => sessionStorage.getItem('tk.account.sync-start') === '1');
@@ -345,6 +351,7 @@ test('サインインから戻ると同期を始め、別のアカウントで�
   assert.equal(await page.evaluate(() => accountDialog.open), false);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.account.sync-start')), null);
   api.ref = 'bob';
+  await leave();
   await page.goto(home + '?b#account=signed-in');
   await page.waitForFunction(() => account?.user?.ref === 'bob' && accountDialog.open);
   assert.equal(await page.evaluate(() => accountSyncing()), false);

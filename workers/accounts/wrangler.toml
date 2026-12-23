@@ -21,8 +21,9 @@ AUTH0_TENANT_DOMAIN = "st-prod.jp.auth0.com"
 # Auth0 の接続の名前。ここに無い接続から来た人は断る
 AUTH0_PASSKEY_CONNECTION = "Username-Password-Authentication"
 AUTH0_GOOGLE_CONNECTION  = "google-oauth2"
-# この行を消すと、画面から GitHub が消え、GitHub で来た人も断る（README「初回の準備」）
+# 次の2行は、消すとその方法が画面から消え、その方法で来た人も断る（アカウントの削除だけはできる）
 AUTH0_GITHUB_CONNECTION  = "github"
+AUTH0_LINE_CONNECTION    = "line"
 
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret

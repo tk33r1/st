@@ -3426,7 +3426,7 @@
     #settings-options [aria-pressed="true"] { color: var(--primary-color); background: var(--primary-bg) }
     #settings-options .setting-icon { width: 17px; text-align: center; font-size: 15px }
     #settings-back { margin-right: 3px }
-    #settings-back[hidden] { display: none }
+    :is(#settings-back, #account-back)[hidden] { display: none }
     :is(#settings-options, #account-options) .setting-divider { border-top: 1px solid var(--border-color); margin: 4px 5px }
     #settings-options .font-control { display: block; padding: 9px 10px 0 }
     .font-control output { float: right; color: var(--primary-color); font-variant-numeric: tabular-nums }
@@ -4784,9 +4784,10 @@
     <symbol id="ic-account" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="10" /><circle cx="12" cy="10" r="3.5" /><path d="M5.5 19.5a7 7 0 0 1 13 0" />
     </symbol>
-    <!-- サインインのボタンの Google と GitHub のマーク（Iconify logos、CC0） -->
+    <!-- サインインのボタンの Google・GitHub・LINE のマーク（Iconify の logos と simple-icons、CC0） -->
     <symbol id="ic-google" viewBox="0 0 256 262"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></symbol>
     <symbol id="ic-github" viewBox="0 0 256 250"><path fill="currentColor" d="M128.001 0C57.317 0 0 57.307 0 128.001c0 56.554 36.676 104.535 87.535 121.46c6.397 1.185 8.746-2.777 8.746-6.158c0-3.052-.12-13.135-.174-23.83c-35.61 7.742-43.124-15.103-43.124-15.103c-5.823-14.795-14.213-18.73-14.213-18.73c-11.613-7.944.876-7.78.876-7.78c12.853.902 19.621 13.19 19.621 13.19c11.417 19.568 29.945 13.911 37.249 10.64c1.149-8.272 4.466-13.92 8.127-17.116c-28.431-3.236-58.318-14.212-58.318-63.258c0-13.975 5-25.394 13.188-34.358c-1.329-3.224-5.71-16.242 1.24-33.874c0 0 10.749-3.44 35.21 13.121c10.21-2.836 21.16-4.258 32.038-4.307c10.878.049 21.837 1.47 32.066 4.307c24.431-16.56 35.165-13.12 35.165-13.12c6.967 17.63 2.584 30.65 1.255 33.873c8.207 8.964 13.173 20.383 13.173 34.358c0 49.163-29.944 59.988-58.447 63.157c4.591 3.972 8.682 11.762 8.682 23.704c0 17.126-.148 30.91-.148 35.126c0 3.407 2.304 7.398 8.792 6.14C219.37 232.5 256 184.537 256 128.002C256 57.307 198.691 0 128.001 0m-80.06 182.34c-.282.636-1.283.827-2.194.39c-.929-.417-1.45-1.284-1.15-1.922c.276-.655 1.279-.838 2.205-.399c.93.418 1.46 1.293 1.139 1.931m6.296 5.618c-.61.566-1.804.303-2.614-.591c-.837-.892-.994-2.086-.375-2.66c.63-.566 1.787-.301 2.626.591c.838.903 1 2.088.363 2.66m4.32 7.188c-.785.545-2.067.034-2.86-1.104c-.784-1.138-.784-2.503.017-3.05c.795-.547 2.058-.055 2.861 1.075c.782 1.157.782 2.522-.019 3.08m7.304 8.325c-.701.774-2.196.566-3.29-.49c-1.119-1.032-1.43-2.496-.726-3.27c.71-.776 2.213-.558 3.315.49c1.11 1.03 1.45 2.505.701 3.27m9.442 2.81c-.31 1.003-1.75 1.459-3.199 1.033c-1.448-.439-2.395-1.613-2.103-2.626c.301-1.01 1.747-1.484 3.207-1.028c1.446.436 2.396 1.602 2.095 2.622m10.744 1.193c.036 1.055-1.193 1.93-2.715 1.95c-1.53.034-2.769-.82-2.786-1.86c0-1.065 1.202-1.932 2.733-1.958c1.522-.03 2.768.818 2.768 1.868m10.555-.405c.182 1.03-.875 2.088-2.387 2.37c-1.485.271-2.861-.365-3.05-1.386c-.184-1.056.893-2.114 2.376-2.387c1.514-.263 2.868.356 3.061 1.403"/></symbol>
+    <symbol id="ic-line" viewBox="0 0 24 24"><path fill="#06c755" d="M19.365 9.863a.631.631 0 0 1 0 1.261H17.61v1.125h1.755a.63.63 0 1 1 0 1.259h-2.386a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63h2.386a.63.63 0 0 1-.003 1.26H17.61v1.125zm-3.855 3.016a.63.63 0 0 1-.631.627a.62.62 0 0 1-.51-.25l-2.443-3.317v2.94a.63.63 0 0 1-1.257 0V8.108a.627.627 0 0 1 .624-.628c.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63c.345 0 .63.285.63.63zm-5.741 0a.63.63 0 0 1-.631.629a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63c.346 0 .628.285.628.63zm-2.466.629H4.917a.634.634 0 0 1-.63-.629V8.108c0-.345.285-.63.63-.63c.348 0 .63.285.63.63v4.141h1.756a.63.63 0 0 1 0 1.259M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608c.391.082.923.258 1.058.59c.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645c1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></symbol>
     <symbol id="ic-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="8" cy="15" r="4.5" /><path d="m11.3 11.7 8.7-8.7M16 7l3 3" />
     </symbol>
@@ -18765,13 +18766,13 @@ function createAccountSync(io) {
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
     const ACCOUNT_SETTINGS = ['magi_personalization_v1', 'magi_memory_v1', 'magi_reply_mode', 'magi_debate_open', 'magi_mode_enabled', 'magi_emoji_recent'];
-    const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', passkey: ['Passkey or Password', 'パスキーかパスワード'] };
+    const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Passkey or Password', 'パスキーかパスワード'] };
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
     // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => Object.hasOwn(ACCOUNT_METHODS, method));
     const accountStartKey = 'tk.account.sync-start';
     // accountView: 未サインインなら '' か 'signup'、サインイン中なら '' か 'manage'・'clear'・'delete'
-    let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountSyncShown = false, accountAsked = false;
+    let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountSyncShown = false, accountAsked = false, accountSyncNote = '', accountTold = '';
 
     // 会話同期のオン・オフとは独立。タブ内の未送信分も本人ごとに分ける。
     const meditationSaving = new Set();
@@ -18850,7 +18851,7 @@ function createAccountSync(io) {
         // 別タブで利用者が替わった。前の人のメニューや削除確認を引き継がない。
         clearTimeout(accountTimer);
         accountDeleting = accountAsked = accountSyncShown = false;
-        accountNote = '';
+        accountNote = accountSyncNote = accountTold = '';
         accountDialog.close();
       }
       account = current;
@@ -18960,6 +18961,7 @@ function createAccountSync(io) {
       if (accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
     }
     // サインインから戻ったタブで、同期を始める。同期を始めることは、サインインの画面に書いてある。
+    // 印はその画面から進むときに付ける（URL の #account=signed-in だけでは始めない）。
     // この端末の会話が別のアカウントのものなら、混ぜてよいかを本人に聞く（戻り値 true）
     function accountAutoSync() {
       try {
@@ -18978,7 +18980,7 @@ function createAccountSync(io) {
     function paintAccountButton() {
       const user = account?.user;
       accountButton.classList.toggle('signed-in', !!user);
-      accountButton.classList.toggle('attention', !!user && (!accountSyncing() || accountChoice()));
+      accountButton.classList.toggle('attention', !!user && (!accountSyncing() || !!accountTold || accountChoice()));
       accountButton.querySelector('.account-avatar').textContent = user ? accountInitial() : '';
     }
     // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
@@ -18992,11 +18994,20 @@ function createAccountSync(io) {
     async function runAccountSync() {
       if (accountDeleting || !accountSyncing() || document.visibilityState !== 'visible') return;
       const owner = account.user.ref;
+      if (!accountSync.state().at) accountSyncShown = true;
+      if (accountSyncShown) renderAccount();
+      // 続けて使えない理由は、メニューを閉じていても1回だけ知らせ、直るまでアイコンに印を付ける
+      const tell = message => {
+        accountSyncNote = message;
+        if (accountTold !== message && !accountDialog.open) showToast(message, 'warn');
+        accountTold = message;
+      };
       try {
         const report = await accountSync.run(owner);
         if (account.user?.ref !== owner) return;
-        if (report) accountNote = report.full ? tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。')
-          : report.skipped ? tr(`${report.skipped} chats with images or too long to sync stay on this device.`, `画像つき・長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
+        if (report && !report.full) accountTold = '';
+        if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'));
+        else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images or too long to sync stay on this device.`, `画像つき・長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
         if (accountChoice() && !accountAsked) {
           accountAsked = true;
           if (!accountDialog.open) showToast(tr('Your custom instructions differ between this device and your account. Choose which to use from the account icon.', '呼び方・カスタム指示が、この端末とアカウントで違います。どちらを使うかを、アカウントのアイコンから選んでください。'), 'warn');
@@ -19004,20 +19015,20 @@ function createAccountSync(io) {
       } catch (error) {
         if (account.user?.ref !== owner) return;
         if (error.code === 'busy') { // 回答中・一時チャット中は待つ
-          if (accountSyncShown) accountNote = tr('Sync will start after the reply or the temporary chat ends.', '回答や一時チャットが終わったら同期します。');
-          accountSyncShown = false;
-          renderAccount(); accountTouch(15000); return;
+          accountSyncNote = tr('Sync will start after the reply or the temporary chat ends.', '回答や一時チャットが終わったら同期します。');
+          accountTouch(15000); return;
         }
         if (error.code === 'off') return;
         if (error.status === 401) accountSignedOut();
-        else if (error.code === 'account_changed') { await refreshAccount().catch(() => {}); accountNote = ''; }
-        else if (error.code === 'sync_cleared') { accountSync.turnOff(); accountNote = tr('Sync stopped because the synced data in your account was deleted. Chats on this device are kept.', 'アカウントの同期データが削除されたので、同期を止めました。この端末の会話は残っています。'); }
-        else if (error.code === 'storage') accountNote = tr('Saved chats could not be opened in this browser, so they cannot sync.', 'このブラウザでは保存した会話を開けないので、同期できません。');
-        else if (error.code === 'cleared') accountNote = tr('Sync stopped because you deleted all chats on this device. Chats in your account are kept.', 'この端末の履歴をすべて削除したので、同期を止めました。アカウントの会話は残っています。');
-        else accountNote = tr('Could not sync. It will be tried again.', '同期できませんでした。あとでもう一度試します。');
+        else if (error.code === 'account_changed') { await refreshAccount().catch(() => {}); }
+        else if (error.code === 'sync_cleared') { accountSync.turnOff(); tell(tr('Sync stopped because the synced data in your account was deleted. Chats on this device are kept.', 'アカウントの同期データが削除されたので、同期を止めました。この端末の会話は残っています。')); }
+        else if (error.code === 'storage') tell(tr('Saved chats could not be opened in this browser, so they cannot sync.', 'このブラウザでは保存した会話を開けないので、同期できません。'));
+        else if (error.code === 'cleared') tell(tr('Sync stopped because you deleted all chats on this device. Chats in your account are kept.', 'この端末の履歴をすべて削除したので、同期を止めました。アカウントの会話は残っています。'));
+        else accountSyncNote = tr('Could not sync. It will be tried again.', '同期できませんでした。あとでもう一度試します。');
+      } finally {
+        if (account.user?.ref === owner) accountSyncShown = false;
+        renderAccount();
       }
-      accountSyncShown = false;
-      renderAccount();
     }
     async function accountStart(intent, method) {
       if (accountBusy) return;
@@ -19025,6 +19036,7 @@ function createAccountSync(io) {
       try {
         if (!agentTemporary()) syncCurrentToSaved(); // ページを離れるので、今の会話を保存しておく
         const { url } = await accountRequest('POST', 'login', { intent, method });
+        if (intent === 'login' || intent === 'signup') try { sessionStorage.setItem(accountStartKey, '1'); } catch (_) {}
         location.assign(url);
       } catch (error) {
         accountBusy = false;
@@ -19049,7 +19061,7 @@ function createAccountSync(io) {
       const owner = account.user?.ref;
       await refreshAccount();
       if (!owner || account.user?.ref !== owner) return;
-      accountSync.turnOn(account.user.ref, account.user.epoch); accountNote = '';
+      accountSync.turnOn(account.user.ref, account.user.epoch); accountNote = accountSyncNote = accountTold = '';
       accountTouch(0);
     }
     async function accountDelete() {
@@ -19067,9 +19079,10 @@ function createAccountSync(io) {
         accountSync.turnOff();
         account = { ...account, user: null }; accountDeleting = false; accountView = '';
         restoreMeditation();
-        accountNote = pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
+        accountDialog.close();
+        showToast(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
             'アカウントのデータを削除しました。サインインに使う外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。この端末の会話は残っています。')
-          : tr('Your account was deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残っています。');
+          : tr('Your account was deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残っています。'), 'info');
       };
       const sent = accountDeleting === 'sent';
       try {
@@ -19079,8 +19092,8 @@ function createAccountSync(io) {
         // 返事だけが届かなかったときは、サーバーではもう消えている。サインインの状態を見て、消えていれば済んだものとして扱う
         if (!error.status && !(await refreshAccount()).user || sent && error.status === 401) return done(false);
         if (error.code !== 'confirm_required') throw error;
-        accountDeleting = false;
-        accountNote = tr('The confirmation has expired, so nothing was deleted. Choose Delete Account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。');
+        accountDeleting = false; accountView = 'manage';
+        accountNote = tr('The confirmation has expired, so nothing was deleted. Choose Delete account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。');
       }
     }
     function showAccountView(view) {
@@ -19164,6 +19177,7 @@ function createAccountSync(io) {
             await refreshAccount();
             if (account.user?.ref !== owner) return;
             accountView = '';
+            accountSyncNote = accountTold = '';
             accountNote = tr('Synced data was deleted. It is saved again if you resume sync or sign in again.', '同期したデータを削除しました。同期を再開するか、もう一度サインインすると、また保存します。');
           }));
       } else if (accountView === 'manage') {
@@ -19188,8 +19202,8 @@ function createAccountSync(io) {
         head.querySelector('.account-name + p').textContent = user.methods.map(methodName).join(' · ');
         line();
         if (accountSyncing()) {
-          row('now', tr('Sync MAGI now', 'MAGI を今すぐ同期'), () => { accountSyncShown = true; accountNote = ''; renderAccount(); accountTouch(0); },
-            accountSyncShown || !state.at ? tr('Syncing…', '同期中…') : tr('Last ', '最終 ') + new Date(state.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          row('now', tr('Sync MAGI now', 'MAGI を今すぐ同期'), () => { accountSyncShown = true; accountSyncNote = ''; renderAccount(); accountTouch(0); },
+            accountSyncShown ? tr('Syncing…', '同期中…') : !state.at ? tr('Not yet', 'まだ') : tr('Last ', '最終 ') + new Date(state.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
           if (accountChoice()) {
             text(tr('Your name and custom instructions differ between this device and your account. Which should be used?', '呼び方・カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'));
             for (const [value, label] of [['use-device', tr('Use this device’s', 'この端末の内容を使う')], ['use-account', tr('Use the account’s', 'アカウントの内容を使う')]])
@@ -19201,7 +19215,8 @@ function createAccountSync(io) {
             : tr('MAGI is not synced on this device yet. Syncing saves your chats without images, name, custom instructions, memory and settings to your account.', 'この端末の MAGI は、まだ同期していません。同期すると、画像のない会話、呼び方、カスタム指示、記憶、設定をアカウントに保存します。'));
           row('sync', other ? tr('Add and sync', '追加して同期する') : state.owner ? tr('Resume sync', '同期を再開') : tr('Start sync', '同期を始める'), () => accountAction(accountTurnOn));
         }
-        note();
+        if (accountSyncNote) text(accountSyncNote).setAttribute('role', 'status');
+        if (accountNote) { line(); note(); }
         line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => showAccountView('manage'), '›');
         row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
@@ -19245,7 +19260,7 @@ function createAccountSync(io) {
     async function initAccount() {
       const result = /^#account=([a-z-]+)$/.exec(location.hash)?.[1];
       const transfer = pendingMeditationTransfer(result);
-      if (result === 'signed-in' || result === 'created') try { sessionStorage.setItem(accountStartKey, '1'); } catch (_) {}
+      if (result && result !== 'signed-in' && result !== 'created') try { sessionStorage.removeItem(accountStartKey); } catch (_) {}
       if (result) history.replaceState(history.state, '', location.pathname + location.search);
       try { await refreshAccount(transfer); }
       catch (_) {
@@ -19266,8 +19281,8 @@ function createAccountSync(io) {
       const ask = accountAutoSync();
       paintAccountButton();
       const good = account.user && {
-        'signed-in': tr('Signed in. ', 'サインインしました。') + (accountSyncing() ? tr('Your MAGI chats are syncing.', 'MAGI の会話を同期しています。') : ''),
-        created: tr('Your account is ready. ', 'アカウントを作成しました。') + (accountSyncing() ? tr('Your MAGI chats are syncing.', 'MAGI の会話を同期しています。') : ''),
+        'signed-in': tr('Signed in. ', 'サインインしました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
+        created: tr('Your account is ready. ', 'アカウントを作成しました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         linked: tr('Added. You can now sign in either way.', '追加しました。どの方法でもサインインできます。')
       }[result];
       if (good) showToast(good, 'info');

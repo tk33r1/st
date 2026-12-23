@@ -153,20 +153,25 @@ test('サインイン: 署名・発行者・宛先・nonce・期限・知らな�
 
 test('サインイン: 画面で選んだ方法へ直接進み、GitHub は接続の名前を入れたときだけ使える', async () => {
   const connection = async (ctx, body) => { const url = await browser(ctx).start(body); return url.status ?? [url.searchParams.get('connection'), url.searchParams.get('screen_hint')]; };
-  const off = setup(), on = setup({ AUTH0_GITHUB_CONNECTION: 'gh' });
+  const off = setup(), line = setup({ AUTH0_LINE_CONNECTION: 'line' }), on = setup({ ...MANAGEMENT, AUTH0_GITHUB_CONNECTION: 'gh' });
   assert.deepEqual(await connection(off, { intent: 'login', method: 'google' }), ['google-oauth2', null]);
   assert.deepEqual(await connection(off, { intent: 'login', method: 'passkey' }), ['db', null]);
   assert.deepEqual(await connection(off, { intent: 'signup', method: 'passkey' }), ['db', 'signup']);
   assert.deepEqual(await connection(off, { intent: 'login' }), [null, null]);
-  for (const method of ['github', 'other', 'toString', null, '']) assert.equal(await connection(off, { intent: 'login', method }), 400, String(method));
+  for (const method of ['github', 'line', 'other', 'toString', null, '']) assert.equal(await connection(off, { intent: 'login', method }), 400, String(method));
   assert.equal(await connection(off, { intent: 'link' }), 400);
   assert.deepEqual(await connection(on, { intent: 'login', method: 'github' }), ['gh', null]);
+  assert.deepEqual(await connection(line, { intent: 'signup', method: 'line' }), ['line', 'signup']);
   const me = browser(on), github = { sub: 'github|7', nickname: 'octo' };
   assert.equal(await me.signIn(github, { intent: 'login', method: 'github' }), 'created');
   const { user, methods } = await me.session();
   assert.deepEqual([user.name, user.methods, methods], ['octo', ['github'], ['google', 'github', 'passkey']]);
   assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked');
   assert.equal(await browser(on).signIn(google), 'signed-in'); assert.equal(count(on, 'users'), 1);
+  // 出すのをやめると、その方法では入れないが、アカウントの削除はできる
+  on.env.AUTH0_GITHUB_CONNECTION = '';
+  assert.equal(await browser(on).signIn(github), 'failed');
+  assert.equal(await confirmDelete(me, github), 'confirm-delete');
 });
 
 test('方法の追加: パスキーと Google を1人に束ね、別の人の方法は奪わない', async () => {
