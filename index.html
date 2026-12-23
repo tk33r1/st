@@ -18379,7 +18379,7 @@ function createAccountSync(io) {
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
     const ACCOUNT_SETTINGS = ['magi_personalization_v1', 'magi_memory_v1', 'magi_reply_mode', 'magi_debate_open', 'magi_mode_enabled', 'magi_emoji_recent'];
-    const ACCOUNT_METHODS = { google: 'Google', passkey: ['Passkey', 'パスキー'] };
+    const ACCOUNT_METHODS = { google: 'Google', passkey: ['Passkey or Password', 'パスキーかパスワード'] };
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false;
 
@@ -18578,7 +18578,7 @@ function createAccountSync(io) {
         text(tr('Sign in to use your MAGI chats and settings on your other devices.', 'サインインすると、MAGI の会話と設定をほかの端末でも使えます。'));
         row('login', tr('Sign In', 'サインイン'), () => accountStart('login'));
         row('signup', tr('Create Account', 'アカウントを作成'), () => accountStart('signup'));
-        text(tr('Use a passkey or Google.', 'パスキーか Google を使えます。'));
+        text(tr('Use Google, a passkey or a password.', 'Google、パスキー、パスワードのどれかを使えます。'));
       } else if (accountDeleting) {
         // 本人確認から戻ったところ。サーバーは、この確認を5分だけ受け付ける
         text(tr('Delete your account?', 'アカウントを削除しますか？'), 'account-name');
@@ -18663,7 +18663,7 @@ function createAccountSync(io) {
         accountNote = {
           'signed-in': '', created: tr('Your account is ready.', 'アカウントを作成しました。'), linked: tr('Added. You can now sign in either way.', '追加しました。どちらの方法でもサインインできます。'),
           'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
-          denied: tr('Sign-in was canceled or refused. Passwords cannot be used here; use a passkey or Google.', 'サインインが取り消されたか、断られました。パスワードは使えないので、パスキーか Google を使ってください。'),
+          denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
           expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
           limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
           blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
