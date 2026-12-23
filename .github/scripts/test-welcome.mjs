@@ -129,8 +129,11 @@ const layoutState = page => page.evaluate(() => ({
   buttons: ['sidebar', 'panel', 'agent'].map(k => document.getElementById('btn-toggle-' + k).getAttribute('aria-expanded') === 'true'),
   // 実際に画面の中に見えているか（スライドで外に出たものは閉じている）
   shown: ['sidebar', 'panel', 'agentdock'].map(id => {
-    const r = document.getElementById(id).getBoundingClientRect(), min = innerWidth < 768 ? document.getElementById('activitybar').getBoundingClientRect().right : 0;
-    return r.width > 0 && r.height > 0 && r.left < innerWidth - 1 && r.right > min + 1;
+    const r = document.getElementById(id).getBoundingClientRect();
+    const bar = document.getElementById('activitybar').getBoundingClientRect();
+    const min = bar.left === 0 ? bar.right : 0;
+    const max = bar.right === innerWidth ? bar.left : innerWidth;
+    return r.width > 0 && r.height > 0 && r.left < max - 1 && r.right > min + 1;
   }),
 }));
 const expectLayout = async (page, expected, label) => {
@@ -169,7 +172,8 @@ test('スマホの3つのボタンは、重なる引き出しを1つだけ開く
 
 test('タイトルバーの部品はどの幅でも重ならず、はみ出さない', async t => {
   const page = await start(t, 1440, 900);
-  for (const width of [320, 360, 389, 390, 767, 768, 820, 906, 1024, 1440]) {
+  assert.equal(await page.locator('#layout-toggles button:first-child').getAttribute('id'), 'btn-customize-layout');
+  for (const width of [320, 359, 360, 389, 390, 767, 768, 820, 906, 959, 960, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await afterLayout(page);
     const boxes = await page.evaluate(() => ['#window-btns', '#title-palette', '#layout-toggles', '#btn-reload']
@@ -177,6 +181,251 @@ test('タイトルバーの部品はどの幅でも重ならず、はみ出さ�
     boxes.forEach(([left, right], i) => assert.ok(left >= (i ? boxes[i - 1][1] : 0) && right <= width, width + ' ' + JSON.stringify(boxes)));
     assert.equal((await page.locator('#titlebar').boundingBox()).height, width < 768 ? 38 : 42, String(width));
   }
+});
+
+const option = (group, value) => `#layout-options [data-group="${group}"][data-value="${value}"]`;
+
+test('メニューの左右を入れ替えても、下部パネルの左右は画面基準。アイコン列は残る', async t => {
+  const page = await start(t, 1440, 900);
+  await page.click('#btn-customize-layout');
+  const box = id => page.locator('#' + id).boundingBox();
+  for (const side of ['left', 'right']) {
+    await page.click(option('side', side));
+    for (const align of ['left', 'right', 'center', 'justify']) {
+      await page.click(option('align', align));
+      const [bar, sidebar, editor, magi, panel] = await Promise.all(['activitybar', 'sidebar', 'editor-group', 'agentdock', 'panel'].map(box));
+      const [left, right] = side === 'left' ? [sidebar, magi] : [magi, sidebar];
+      const coversLeft = align === 'left' || align === 'justify', coversRight = align === 'right' || align === 'justify';
+      assert.equal(bar.x, side === 'left' ? 0 : 1440 - bar.width);
+      assert.equal(panel.x, coversLeft ? left.x : editor.x);
+      assert.equal(panel.x + panel.width, coversRight ? right.x + right.width : editor.x + editor.width);
+      assert.equal(left.height, coversLeft ? editor.height : bar.height);
+      assert.equal(right.height, coversRight ? editor.height : bar.height);
+    }
+  }
+});
+
+test('パレットから配置を開く。表示と位置を復元し、MAGI モードを閉じると元の配置と入力に戻る', async t => {
+  const page = await start(t, 1280, 850);
+  await page.click('#title-palette');
+  await page.fill('#cmd-palette-input', '>Customize Layout');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#customize-layout[open]');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator(':focus').getAttribute('data-value'), 'sidebar');
+  await page.keyboard.press('Enter');
+  for (const value of ['activity', 'agent', 'status', 'panel']) await page.click(option('visible', value));
+  await page.click(option('side', 'right'));
+  await page.click(option('quick', 'center'));
+  await page.keyboard.press('Escape');
+  await expectLayout(page, [false, false, false], '全閉');
+  await page.reload();
+  await page.waitForSelector('.gs-file');
+  await expectLayout(page, [false, false, false], '再訪');
+  for (const id of ['activitybar', 'terminal-footer']) assert.ok(await page.locator('#' + id).isHidden());
+  assert.equal(await page.locator('html').getAttribute('data-side'), 'right');
+  await page.click('#title-palette');
+  const palette = await page.locator('#cmd-palette-box').boundingBox();
+  assert.ok(Math.abs(palette.y + palette.height / 2 - 425) < 1);
+  await page.keyboard.press('Escape');
+  await page.click('#btn-customize-layout');
+  await page.keyboard.press('End');
+  assert.equal(await page.locator(':focus').innerText(), 'Centered Layout');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.locator(':focus').innerText(), 'MAGI Mode');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#app.magi-expanded');
+  assert.equal((await page.locator('#agentdock').boundingBox()).width, 1280);
+  await page.fill('#agent-input', '書きかけ');
+  await page.click('#btn-expand-agent');
+  await expectLayout(page, [false, false, false], 'モード終了');
+  await page.click('#btn-customize-layout');
+  await page.click('#layout-reset');
+  await page.click('#layout-close');
+  await expectLayout(page, [true, true, true], '初期値');
+  assert.equal(await page.inputValue('#agent-input'), '書きかけ');
+  assert.equal(await page.locator('html').getAttribute('data-side'), 'left');
+  assert.equal(await page.evaluate(() => localStorage.getItem('tk.layout.v1')), null);
+});
+
+test('Zen の位置だけが MAGI。全画面はブラウザと連動し、中央揃えは本文だけに効く', async t => {
+  const page = await start(t, 1440, 900);
+  const full = page.locator(option('mode', 'fullscreen'));
+  const centered = page.locator(option('mode', 'centered'));
+  const box = id => page.locator('#' + id).boundingBox();
+  await page.click('#btn-customize-layout');
+  assert.deepEqual(await page.locator('[data-group="mode"]').allTextContents(), ['Full Screen', 'MAGI Mode', 'Centered Layout']);
+  await full.click();
+  await page.waitForSelector('[data-value="fullscreen"][aria-pressed="true"]');
+  assert.ok(await page.evaluate(() => document.fullscreenElement === document.documentElement));
+  await full.click();
+  await page.waitForSelector('[data-value="fullscreen"][aria-pressed="false"]');
+  assert.ok(await page.evaluate(() => !document.fullscreenElement));
+  const editor = await box('editor'), panel = await box('panel');
+  await centered.click();
+  const content = await box('editor-scroll');
+  assert.ok(content.width < editor.width);
+  assert.ok(Math.abs(content.x + content.width / 2 - editor.x - editor.width / 2) < 1);
+  assert.deepEqual(await box('panel'), panel);
+  await page.reload();
+  await page.waitForSelector('.gs-file', { state: 'attached' });
+  assert.equal((await box('editor-scroll')).width, content.width);
+  await page.click('#btn-customize-layout');
+  assert.equal(await centered.getAttribute('aria-pressed'), 'true');
+  await page.click('#layout-reset');
+  assert.equal((await box('editor-scroll')).width, editor.width);
+  await page.click('#layout-close');
+  await page.evaluate(() => setLanguage('ja'));
+  await page.click('#btn-customize-layout');
+  assert.deepEqual(await page.locator('[data-group="mode"]').allTextContents(), ['全画面表示', 'MAGI モード', '中央揃えのレイアウト']);
+});
+
+test('スマホの右配置で引き出しを切り替え、アイコン列を隠せる。保存禁止でも操作できる', async t => {
+  const page = await start(t, 320, 640, '?cmd=japanese');
+  await page.waitForSelector('html[lang="ja"] .gs-file');
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
+  await page.tap('#btn-toggle-sidebar');
+  await page.tap('#btn-customize-layout');
+  assert.equal(await page.innerText('#layout-title'), 'レイアウトのカスタマイズ');
+  await page.tap(option('side', 'right'));
+  await expectLayout(page, [true, true, false], '設定を開いても閉じない');
+  await page.tap(option('visible', 'activity'));
+  const sidebar = await page.locator('#sidebar').boundingBox();
+  assert.equal(sidebar.x + sidebar.width, 320);
+  await page.tap(option('visible', 'agent'));
+  await expectLayout(page, [false, true, true], '左の MAGI');
+  assert.equal((await page.locator('#agentdock').boundingBox()).x, 0);
+  await page.tap(option('visible', 'sidebar'));
+  await page.tap(option('mode', 'magi'));
+  await page.waitForSelector('#app.magi-expanded');
+  await page.tap('#agent-input');
+  await page.keyboard.type('draft');
+  await page.tap('#btn-expand-agent');
+  await expectLayout(page, [true, true, false], '右のメニュー');
+  await page.tap('#btn-toggle-agent');
+  await expectLayout(page, [false, true, true], 'ボタンでも切替');
+  assert.equal(await page.inputValue('#agent-input'), 'draft');
+});
+
+test('閉じた右の引き出しに Tab が入らず、開閉と画面幅の変更にフォーカスが追従する', async t => {
+  const page = await start(t, 1200, 800);
+  await page.setViewportSize({ width: 600, height: 760 });
+  await page.click('#btn-customize-layout');
+  await page.click(option('side', 'right'));
+  await page.click(option('visible', 'activity'));
+  await page.click('#layout-close');
+  await page.focus('#btn-reload');
+  await page.keyboard.press('Tab');
+  await afterLayout(page);
+  assert.equal(await page.locator('#app').evaluate(el => el.scrollLeft), 0);
+  assert.ok(!await page.locator('#sidebar').evaluate(el => el.contains(document.activeElement)));
+  await page.click('#btn-toggle-sidebar');
+  await page.focus('#tree-folder');
+  assert.ok(await page.locator('#tree-folder:focus').count());
+  await page.keyboard.press('Control+b');
+  assert.ok(await page.locator('#btn-toggle-sidebar:focus').count());
+  await page.setViewportSize({ width: 1024, height: 760 });
+  await afterLayout(page);
+  assert.ok(!await page.locator('#sidebar').evaluate(el => el.inert));
+  await page.focus('#tree-folder');
+  await page.setViewportSize({ width: 600, height: 760 });
+  await afterLayout(page);
+  assert.ok(await page.locator('#sidebar').evaluate(el => el.inert));
+  assert.ok(await page.locator('#btn-toggle-sidebar:focus').count());
+});
+
+async function dragBoundary(page, id, x, y) {
+  const r = await page.locator('#' + id + '-resizer').boundingBox();
+  const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(x ?? cx, y ?? cy);
+  await page.mouse.up();
+  await afterLayout(page);
+}
+
+test('MAGI の下までパネルを広げても、入力中の拡大・閉じるボタンが押せる', async t => {
+  const page = await start(t, 1440, 900);
+  const box = id => page.locator('#' + id).boundingBox();
+  const reachable = async () => {
+    await afterLayout(page);
+    const head = await box('agentdock-header'), composer = await box('agent-compose-area');
+    assert.ok(head.y + head.height <= composer.y, JSON.stringify({ head, composer }));
+    for (const id of ['btn-expand-agent', 'btn-close-agent']) {
+      assert.ok(await page.locator('#' + id).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), id);
+    }
+  };
+  await page.click('#btn-customize-layout');
+  await page.click(option('align', 'justify'));
+  await page.click('#layout-close');
+  await dragBoundary(page, 'panel', null, 353);
+  const savedHeight = (await box('panel')).height;
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await page.click('#agent-input');
+  await page.keyboard.type('draft');
+  await reachable();
+  await page.fill('#agent-input', 'line\n'.repeat(7));
+  await reachable();
+  await page.setViewportSize({ width: 1280, height: 390 });
+  await reachable();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.fill('#agent-input', '');
+  await afterLayout(page);
+  assert.equal((await box('panel')).height, savedHeight);
+  for (const [side, align] of [['left', 'right'], ['right', 'left']]) {
+    await page.click('#btn-customize-layout');
+    await page.click(option('side', side));
+    await page.click(option('align', align));
+    await page.click('#layout-close');
+    await dragBoundary(page, 'panel', null, 110);
+    await page.fill('#agent-input', 'draft');
+    await reachable();
+  }
+});
+
+test('サイドバーを隠して MAGI を最大幅までドラッグしたとき、見えている幅を保存する', async t => {
+  const page = await start(t, 1156, 840);
+  await page.click('#btn-toggle-sidebar');
+  await dragBoundary(page, 'agentdock', 470, null);
+  const width = async () => (await page.locator('#agentdock').boundingBox()).width;
+  const actual = await width();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tk.layout.v1')).dockWidth);
+  assert.ok(Math.abs(actual - saved) < 1, JSON.stringify({ actual, saved }));
+  await page.setViewportSize({ width: 1400, height: 840 });
+  await afterLayout(page);
+  assert.equal(await width(), actual);
+});
+
+test('右配置で3本の境界をドラッグした寸法を復元し、狭い画面に移っても本文を残す', async t => {
+  const page = await start(t, 1600, 960);
+  await page.click('#btn-customize-layout');
+  await page.click(option('side', 'right'));
+  await page.click(option('align', 'justify'));
+  await page.click('#layout-close');
+  const box = id => page.locator('#' + id).boundingBox();
+  const sizes = async () => [(await box('sidebar')).width, (await box('agentdock')).width, (await box('panel')).height];
+  const before = await sizes();
+  for (const [id, dx, dy] of [['sidebar', -160, 0], ['agentdock', 150, 0], ['panel', 0, -80]]) {
+    const handle = await box(id + '-resizer');
+    const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+    await afterLayout(page);
+  }
+  const moved = await sizes();
+  [160, 150, 80].forEach((delta, i) => assert.ok(Math.abs(moved[i] - before[i] - delta) < 2));
+  await page.reload();
+  await page.waitForSelector('.gs-file', { state: 'attached' });
+  assert.deepEqual(await sizes(), moved);
+  await page.setViewportSize({ width: 1156, height: 560 });
+  await afterLayout(page);
+  const editor = await box('editor-group');
+  assert.ok(editor.width >= 320 && editor.height >= 99);
 });
 
 test('MAGI のヘッダーの下端は隣のパンくずの中央にそろい、設定などの画面の見出しも同じ高さになる', async t => {

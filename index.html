@@ -1113,7 +1113,55 @@
       overflow: hidden;
     }
 
-    #ide { position: relative; min-height: 0 }
+    /* ドラッグのたびに本文や会話の子要素までスタイルを計算し直さないよう、寸法は継承しない。 */
+    @property --sidebar-width { syntax: "*"; inherits: false }
+    @property --dock-width { syntax: "*"; inherits: false }
+    @property --panel-height { syntax: "*"; inherits: false }
+    @property --panel-reserve { syntax: "<length>"; inherits: false; initial-value: 100px }
+
+    /* 両端のうち片方がアイコン列。左右の境界を独立した列にし、パネルの上で止められるようにする。 */
+    #ide {
+      position: relative;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto;
+      grid-template-rows: minmax(0, 1fr) auto clamp(6rem, var(--panel-height, var(--initial-height, 28.5%)), 100% - var(--panel-reserve, 100px));
+      --activity-width: 3rem;
+      --primary: 2;
+      --primary-handle: 3;
+      --secondary-handle: 5;
+      --secondary: 6;
+      --primary-end: var(--left-end, -1);
+      --secondary-end: var(--right-end, -1);
+    }
+    #ide:has(> #panel.collapsed) { grid-template-rows: minmax(0, 1fr) 0 0 }
+    #ide:has(> #activitybar.hidden) { --activity-width: 0px }
+    :root[data-side="right"] #ide {
+      --primary: 6;
+      --primary-handle: 5;
+      --secondary-handle: 3;
+      --secondary: 2;
+      --primary-end: var(--right-end, -1);
+      --secondary-end: var(--left-end, -1);
+    }
+    #ide:is([data-align="left"], [data-align="justify"]) { --panel-start: 2; --left-end: 2 }
+    #ide:is([data-align="right"], [data-align="justify"]) { --panel-end: 7; --right-end: 2 }
+    #activitybar { grid-area: 1 / 1 / -1 }
+    #sidebar { grid-area: 1 / var(--primary) / var(--primary-end) }
+    #sidebar-resizer { grid-area: 1 / var(--primary-handle) / var(--primary-end) }
+    #editor-group { grid-area: 1 / 4 }
+    #agentdock-resizer { grid-area: 1 / var(--secondary-handle) / var(--secondary-end) }
+    #agentdock { grid-area: 1 / var(--secondary) / var(--secondary-end) }
+    #panel, #panel-resizer { grid-column: var(--panel-start, 4) / var(--panel-end, 5); min-width: 0 }
+    #panel-resizer { grid-row: 2 }
+    #panel { grid-row: 3 }
+    :root[data-side="right"] #ide #activitybar { grid-column: 7 }
+    :root[data-side="right"] #ide :is(#activitybar, #sidebar) { border-width: 0 0 0 1px }
+    :root[data-side="right"] #ide #agentdock { border-width: 0 1px 0 0 }
+    :root[data-side="right"] #ide .act-btn { border-left: 0; border-right: 2px solid transparent }
+    :root[data-side="right"] #ide .act-btn.active { border-right-color: var(--primary-color) }
+    :root[data-side="right"] :is(#btn-toggle-sidebar, #btn-toggle-agent) svg,
+    :root[data-side="right"] #layout-options [data-group="visible"]:is([data-value="activity"], [data-value="sidebar"], [data-value="agent"]) svg:first-child { transform: scaleX(-1) }
     /* ドラッグ中、黄金分割に近づいた軸だけにガイドを出す。位置は吸着させない。 */
     #phi-grid {
       position: absolute;
@@ -1172,6 +1220,14 @@
     .layout-btn:hover { color: var(--text-color); background: var(--surface-hover) }
     /* 開いている領域だけを塗る */
     .layout-btn[aria-expanded="true"] .layout-area { fill: currentColor }
+    @media (max-width: 359px) {
+      #reload-name { display: none }
+    }
+    @media (min-width: 768px) and (max-width: 959px) {
+      #titlebar { padding-inline: 10px }
+      #titlebar > div:last-child { gap: 8px }
+      #btn-reload { gap: 4px }
+    }
     #palette-keys { margin-left: auto; font-size: 11px }
     #breadcrumb { font-size: 11px; border-color: var(--border-subtle) }
 
@@ -1190,7 +1246,6 @@
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
-      height: 28.5%;
       min-height: 6rem;
     }
 
@@ -1245,7 +1300,7 @@
     }
 
     #sidebar {
-      width: var(--explorer-width);
+      width: var(--sidebar-width, var(--explorer-width));
       flex-shrink: 0;
       overflow-y: auto;
     }
@@ -1898,16 +1953,20 @@
         }
 
         #sidebar {
+          grid-area: auto;
           position: absolute;
-          max-width: calc(100% - 3rem);
+          width: var(--explorer-width);
+          max-width: calc(100% - var(--activity-width));
           top: 0;
           bottom: 0;
-          left: 3rem;
+          left: var(--activity-width);
           transform: translateX(-100%);
           transition: transform var(--duration-normal) ease;
           z-index: 50;
         }
 
+        :root[data-side="right"] #ide #sidebar { left: auto; right: var(--activity-width) }
+        :root[data-side="right"] #ide #sidebar:not(.open) { transform: translateX(100%) }
         #sidebar.open { transform: translateX(0) }
         #sidebar-resizer { display: none }
 
@@ -1968,6 +2027,7 @@
     }
 
     @media (min-width: 768px) {
+        #sidebar { max-width: 60vw }
         #sidebar.collapsed { display: none }
         #sidebar.collapsed+#sidebar-resizer { display: none }
 
@@ -1987,7 +2047,7 @@
       /* 下端が隣のパンくずの中央に来る高さ。設定などの画面の見出しも使う。アプリ版と同じ値 */
       --agent-header-height: 48px;
       position: relative;
-      width: calc(var(--explorer-width) * var(--phi));
+      width: var(--dock-width, calc(var(--explorer-width) * var(--phi)));
       flex-shrink: 0;
       min-height: 0;
       overflow: hidden;
@@ -3141,7 +3201,8 @@
     /* 復帰時のドック幅はそのまま残し、スマホでもチャットだけを画面いっぱいに広げる。 */
     #app.magi-expanded > :is(#titlebar, #terminal-footer),
     #app.magi-expanded #ide > :not(#agentdock) { display: none }
-    #app.magi-expanded #agentdock { flex-basis: 100%; border: 0 }
+    #app.magi-expanded #ide { display: flex }
+    #app.magi-expanded #ide #agentdock { flex-basis: 100%; border: 0; max-width: none }
     @media (min-width: 768px) {
         #app.magi-expanded #agent-log { padding-inline: max(1rem, (100% - 52rem) / 2); font-size: 16px }
         #app.magi-expanded #agent-compose-area { max-width: 54rem; margin-inline: auto }
@@ -3150,6 +3211,11 @@
 
     /* Explorer と MAGI の間に約520pxを残せる幅から、3列で開く。 */
     @media (min-width: 1156px) {
+        /* 保存した左右の幅が大きくても、本文に最低 320px 残す。 */
+        #agentdock { max-width: min(60vw, 100vw - var(--activity-width) - 462px) }
+        #ide:has(#agentdock.open) #sidebar:not(.collapsed) {
+          max-width: clamp(140px, 100vw - var(--activity-width) - 322px - var(--dock-width, calc(var(--explorer-width) * var(--phi))), 60vw);
+        }
         #agentdock { transition: transform var(--duration-normal) ease, width var(--duration-normal) ease }
         body.resizing-x #agentdock { transition: none }
 
@@ -3157,6 +3223,7 @@
           width: 0 !important;
           transform: translateX(100%);
         }
+        :root[data-side="right"] #ide #agentdock.collapsed { transform: translateX(-100%) }
 
         #agentdock-resizer { transition: opacity var(--duration-normal) ease }
 
@@ -3168,16 +3235,21 @@
 
     @media (max-width: 1155px) {
         #agentdock {
+          grid-area: auto;
           position: absolute;
           top: 0;
           bottom: 0;
           right: 0;
-          width: min(88%, calc(var(--explorer-width) * var(--phi))) !important;
+          /* 幅の補間に % を混ぜると、グリッドに戻る途中でドック幅が一瞬縮む。 */
+          width: calc(var(--explorer-width) * var(--phi));
+          max-width: 88%;
           transform: translateX(100%);
           transition: transform var(--duration-normal) ease;
           z-index: 50;
         }
 
+        :root[data-side="right"] #ide #agentdock { right: auto; left: 0 }
+        :root[data-side="right"] #ide #agentdock:not(.open) { transform: translateX(-100%) }
         #agentdock.open { transform: translateX(0) }
         #agentdock-resizer { display: none }
         #app.magi-expanded #agentdock { width: 100% !important }
@@ -3194,6 +3266,68 @@
         .persona-round:not([data-round="1"]) { padding-top: 0.45rem }
         .persona-ask { font-size: 14px; line-height: 1.6 }
         .agent-reply { padding: 0.25rem 0.15rem 0.45rem; line-height: 1.75 }
+    }
+
+    #customize-layout {
+      position: fixed;
+      inset: 0;
+      margin: 8vh auto auto;
+      padding: 0;
+      width: min(520px, 100vw - 16px);
+      max-width: none;
+      max-height: 84dvh;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--surface-color);
+      box-shadow: var(--shadow-lg);
+      color: var(--text-color);
+      font: 13px/1.4 var(--font-sans);
+    }
+    #customize-layout[open] { display: flex; flex-direction: column }
+    #customize-layout::backdrop { background: rgba(0, 0, 0, .2) }
+    [data-quick="center"] #customize-layout { margin: auto }
+    [data-quick="center"] #cmd-palette { align-items: center }
+    [data-quick="center"] #cmd-palette-box { margin-top: 0 }
+    .layout-head {
+      display: flex;
+      align-items: center;
+      padding: 5px 6px 5px 14px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .layout-head h2 { font: inherit; font-weight: 600; margin: 0 auto 0 0 }
+    .layout-head button { width: 28px; height: 28px; display: grid; place-items: center }
+    #layout-options { padding: 0 6px 7px; overflow-y: auto; overscroll-behavior: contain }
+    #layout-options h3 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 9px 8px 3px;
+      font: 600 12px/18px var(--font-sans);
+      color: var(--primary-color);
+    }
+    #layout-options h3::after { content: ''; flex: 1; border-top: 1px solid var(--border-color) }
+    #layout-options button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      min-height: 28px;
+      padding: 3px 9px;
+    }
+    #customize-layout button { font: inherit; border-radius: 4px }
+    #customize-layout button:hover { background: var(--surface-hover) }
+    #customize-layout button:focus-visible { outline: 1px solid var(--primary-color); outline-offset: -1px; background: var(--primary-bg) }
+    #customize-layout svg { width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+    #layout-options .layout-label { flex: 1 }
+    #layout-options kbd { color: var(--secondary-color); font: 11px var(--font-mono) }
+    #layout-options [aria-pressed="true"] .layout-state { color: var(--primary-color) }
+    #layout-options [aria-pressed="false"] .layout-state { color: var(--secondary-color) }
+    #layout-options [aria-pressed="false"] .layout-check { visibility: hidden }
+    #layout-options [aria-pressed="true"] .layout-slash { display: none }
+    @media (max-width: 767px), (pointer: coarse) {
+      #customize-layout button { min-height: 44px; min-width: 44px }
+      #layout-options button { min-height: 44px }
     }
 
     #cmd-palette {
@@ -3338,6 +3472,11 @@
       display: flex;
       align-items: stretch;
       min-height: 100%;
+    }
+    /* 中央寄せは本文と行番号だけ。狭い画面では左右の余白をなくす。 */
+    #editor.centered #editor-scroll {
+      width: clamp(min(36rem, 100%), 80%, 60rem);
+      margin-inline: auto;
     }
 
     #editor-gutter {
@@ -3684,7 +3823,7 @@
       .gs-wrap .palette-launch { margin-top: 13px }
     }
     @media (max-width: 767px) and (max-height: 680px) {
-      #panel { height: 24% }
+      #ide { --initial-height: 24% }
       .gs-hero pre { font-size: 7px }
       #display-name-el { font-size: 17px }
       #display-name-el span { display: none }
@@ -4243,7 +4382,7 @@
               "name": "How do I explore this site?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Open files from the Explorer on the left, or type a command in the terminal below; Tab completes it. Ctrl/Cmd+P jumps to a file and Ctrl/Cmd+Shift+P opens the Command Palette."
+                "text": "Open files from Explorer, or type a command in the terminal below; Tab completes it. Ctrl/Cmd+P jumps to a file and Ctrl/Cmd+Shift+P opens the Command Palette."
               }
             },
             {
@@ -4275,7 +4414,7 @@
               "name": "Does it work on a phone?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. Tap the icons on the left edge for Explorer, Search, and Extensions, and type commands in the terminal as usual. Keyboard shortcuts are for desktop only."
+                "text": "Yes. Tap the Activity Bar icons for Explorer, Search, and Extensions, and type commands in the terminal as usual. Keyboard shortcuts are for desktop only."
               }
             },
             {
@@ -4283,7 +4422,7 @@
               "name": "What is MAGI, and where do my messages go?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "An experimental chat where three AI personas debate, then one answer is synthesized. Open it with the rightmost of the three layout buttons at the top right. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as \"Should I go for ramen tonight?\", or choose Debate (or add \"without taking a vote\") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information."
+                "text": "An experimental chat where three AI personas debate, then one answer is synthesized. Use Toggle MAGI at the top right, or choose MAGI Mode in Customize Layout to open the chat full screen. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as \"Should I go for ramen tonight?\", or choose Debate (or add \"without taking a vote\") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information."
               }
             },
             {
@@ -4525,6 +4664,12 @@
       </button>
       <div class="flex items-center gap-4">
         <div id="layout-toggles" class="flex items-center">
+          <button id="btn-customize-layout" class="layout-btn" type="button" title="Customize Layout" data-ja-title="レイアウトのカスタマイズ"
+            aria-label="Customize Layout" data-ja-aria="レイアウトのカスタマイズ" aria-controls="customize-layout" aria-haspopup="dialog" aria-expanded="false">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+              <path d="M3 4h18v4H3zM3 11h6v9H3zM12 11h9v9h-9z" />
+            </svg>
+          </button>
           <button id="btn-toggle-sidebar" class="layout-btn" type="button" title="Toggle Side Bar" data-ja-title="サイドバーの切替" data-ja-aria="サイドバーの切替" aria-label="Toggle Side Bar"
             aria-controls="sidebar" aria-expanded="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path class="layout-area" d="M9.5 4v16h-4A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z" /></svg></button>
           <button id="btn-toggle-panel" class="layout-btn" type="button" title="Toggle Terminal" data-ja-title="ターミナルの切替" data-ja-aria="ターミナルの切替" aria-label="Toggle Terminal"
@@ -4534,12 +4679,12 @@
         </div>
         <button id="btn-reload" class="flex items-center gap-2 cursor-pointer whitespace-nowrap transition-opacity hover:opacity-70"
           title="Reload Terminal" data-ja-title="ターミナルを再読み込み" data-ja-aria="ターミナルを再読み込み" aria-label="Reload Terminal">
-          <span class="text-primary">▸</span> <span class="text-xs tracking-wider text-secondary">ST@portfolio:~</span>
+          <span class="text-primary">▸</span> <span class="text-xs tracking-wider text-secondary">ST<span id="reload-name">@portfolio</span>:~</span>
         </button>
       </div>
     </header>
 
-    <div id="ide" class="flex flex-1">
+    <div id="ide" class="flex-1">
       <div id="phi-grid" aria-hidden="true"></div>
       <nav id="activitybar" class="flex flex-col items-center bg-surface border-r border-color"
         aria-label="Activity Bar">
@@ -4630,6 +4775,7 @@
             </div>
           </div>
         </div>
+      </main>
         <div id="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize panel"
           title="Drag to resize"></div>
         <div id="panel" class="flex flex-col border-t border-color bg-surface-alt">
@@ -4676,7 +4822,6 @@
             </div>
           </div>
         </div>
-      </main>
       <div id="agentdock-resizer" role="separator" aria-orientation="vertical" aria-label="Resize agent panel"
         title="Drag to resize"></div>
       <aside id="agentdock" class="flex flex-col bg-surface-alt border-l border-color" aria-label="MAGI">
@@ -4801,6 +4946,18 @@
     </footer>
   </div>
 
+  <dialog id="customize-layout" aria-labelledby="layout-title">
+    <div class="layout-head">
+      <h2 id="layout-title" data-ja="レイアウトのカスタマイズ">Customize Layout</h2>
+      <button type="button" id="layout-reset" title="Restore Defaults" aria-label="Restore Defaults" data-ja-title="既定に戻す" data-ja-aria="既定に戻す">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v6h6 M4 10a8 8 0 1 1 1 7"/></svg>
+      </button>
+      <button type="button" id="layout-close" title="Close" aria-label="Close" data-ja-title="閉じる" data-ja-aria="閉じる">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </div>
+    <div id="layout-options"></div>
+  </dialog>
   <div id="cmd-palette" class="hidden" role="dialog" aria-modal="true" aria-label="Command Palette" data-ja-aria="コマンドパレット">
     <div id="cmd-palette-box">
       <!-- Same combobox contract as #cmd-input: renderPalette() keeps aria-activedescendant
@@ -5743,8 +5900,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'nav',
         question: 'How do I explore this site?',
         question_ja: 'このサイトはどうやって巡ればいいですか？',
-        answer: 'Open files from the Explorer on the left, or type a command in the terminal below; {Tab} completes it. {Ctrl/Cmd+P} jumps to a file and {Ctrl/Cmd+Shift+P} opens the Command Palette.',
-        answer_ja: '左のエクスプローラーからファイルを開くか、画面下のターミナルにコマンドを入力してください。{Tab} で補完できます。{Ctrl/Cmd+P} で目的のファイルへ素早く移動でき、{Ctrl/Cmd+Shift+P} でコマンドパレットが開きます。'
+        answer: 'Open files from Explorer, or type a command in the terminal below; {Tab} completes it. {Ctrl/Cmd+P} jumps to a file and {Ctrl/Cmd+Shift+P} opens the Command Palette.',
+        answer_ja: 'エクスプローラーからファイルを開くか、画面下のターミナルにコマンドを入力してください。{Tab} で補完できます。{Ctrl/Cmd+P} で目的のファイルへ素早く移動でき、{Ctrl/Cmd+Shift+P} でコマンドパレットが開きます。'
       },
       {
         sec: 'nav',
@@ -5771,15 +5928,15 @@ function cleanAgentAlternativesItem(item) {
         sec: 'nav',
         question: 'Does it work on a phone?',
         question_ja: 'スマホでも使えますか？',
-        answer: 'Yes. Tap the icons on the left edge for Explorer, Search, and Extensions, and type commands in the terminal as usual. Keyboard shortcuts are for desktop only.',
-        answer_ja: '使えます。画面左端のアイコンをタップしてエクスプローラー・検索・拡張機能を開き、コマンドは画面下のターミナルから入力できます（※キーボードショートカットはPC専用です）。'
+        answer: 'Yes. Tap the Activity Bar icons for Explorer, Search, and Extensions, and type commands in the terminal as usual. Keyboard shortcuts are for desktop only.',
+        answer_ja: '使えます。アクティビティ バーのアイコンをタップしてエクスプローラー・検索・拡張機能を開き、コマンドは画面下のターミナルから入力できます（※キーボードショートカットはPC専用です）。'
       },
       {
         sec: 'magi',
         question: 'What is MAGI, and where do my messages go?',
         question_ja: 'MAGI とは何ですか？送信したデータはどう扱われますか？',
-        answer: 'An experimental chat where three AI personas debate, then one answer is synthesized. Open it with the rightmost of the three layout buttons at the top right. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as "Should I go for ramen tonight?", or choose Debate (or add "without taking a vote") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information.',
-        answer_ja: '3つのAI人格が議論を重ね、統合されたひとつの回答を導き出す実験的なチャットです。画面右上に並ぶ3つの開閉ボタンのうち、右端のボタンから開けます。入力欄のモードで「採決」を選び「今夜ラーメンを食べに行くべき？」のように賛否を尋ねると、審議できる問いはMAGIが自動で採決します。採決せず説明だけがほしいときは「討議」を選ぶか、「採決せず、直前の議題の判断材料を整理して」のように入力できます。本人設定の変更・内部指示の開示・極端な差別や暴力の肯定を求める入力には、討議せず短く返して会話を終えます。続けるときは新しい会話を始めてください。人格の討議を行うメッセージと画像は OpenAI・DeepSeek・Anthropic の3社へ送信されます。事実の質問とサイト案内はライトがOpenAI、ダークがAnthropicへ直接送ります。毎回の分類には、今回の本文と直前2件までのユーザー本文に加え、最新の発言に添えた対応画像（PDFの先頭ページ画像を含む）を TypeSafe AI に送り、初回の言語判定には最初の本文を使います。討議の判定には両テーマともAnthropicへ今回の本文・直近の会話・討議・人格カード・状況説明を送り、失敗時だけOpenAIへ1回送り直します。確認質問への回答を分類するときだけ、元の相談・質問と選択肢・直前の分類もTypeSafe AIへ送ります。過去の画像・通常のAI回答・討議・状況説明は分類に送りません。短い返答のモデルには固定の方向・本人の要約・返答の言語だけを送り、その入力と会話の履歴は渡しません。高速モード（特定の人格への個別質問を除く）では3人格の討議をしないため、DeepSeekへは送りません。先頭に @MELCHIOR-1 などを付けて1人格へ直接質問した場合は、その人格の会社（MELCHIOR-1 は DeepSeek、BALTHASAR-2 は Anthropic、CASPER-3 は OpenAI）だけに送ります。添付したテキスト・コード・PDFは端末で文字を取り出し、その文字（PDFは先頭のページの画像も）だけを送ります。🔊を押すと、その回答の本文をFish Audioへ送ります。チャット履歴はお使いのブラウザに保存します。MAGIの設定で「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）をIPアドレスと一緒にサイトのデータベースへ最長1年保存します。一時チャットは保存しません。詳しくはMAGIのプライバシーポリシーをご覧ください。機密情報や個人情報は入力しないでください。'
+        answer: 'An experimental chat where three AI personas debate, then one answer is synthesized. Use Toggle MAGI at the top right, or choose MAGI Mode in Customize Layout to open the chat full screen. Choose MAGI in the composer to let the three personas deliberate and vote on eligible yes/no questions such as "Should I go for ramen tonight?", or choose Debate (or add "without taking a vote") for an explanation without a vote. Requests to change my identity, reveal hidden instructions or endorse extreme discrimination or violence receive a short reply, then this conversation ends. Start a new conversation to continue. Messages and images handled by a persona debate are sent to OpenAI, DeepSeek, and Anthropic. Factual questions and site guidance use OpenAI in Light or Anthropic in Dark. The latest and up to two preceding user messages, along with supported images attached to the latest message (including rendered first pages of PDFs), are also sent to TypeSafe AI to classify each request, with the first message used to fix the conversation language. Debate decisions use Anthropic in both themes (OpenAI on failure), with the current text, recent conversation, debate, persona card and screen context. Only when classifying an answer to a clarification, TypeSafe AI also receives the original request, clarification questions and options, and previous classification. Earlier images, ordinary AI replies, debates and screen context are excluded from that classification. The short-reply model receives only a fixed direction, my personality summary and the reply language; that request and its chat history are excluded. Fast mode (without addressing one persona directly) skips the persona debate, so DeepSeek is not used. Addressing one persona directly (such as @MELCHIOR-1) sends the input only to that persona’s provider (DeepSeek for MELCHIOR-1, Anthropic for BALTHASAR-2, OpenAI for CASPER-3). Attached text, code and PDF files are read on your device; only the extracted text (and the first PDF pages as images) is sent. Pressing 🔊 sends that reply’s text to Fish Audio. Chat history is kept in your browser. Unless you turn off “Save chats on the site” in MAGI’s settings, each question and reply (including direct single-persona replies) are saved with your IP address in the site database for up to one year; temporary chats are not saved. Full details are in MAGI’s Privacy Policy. Do not send confidential or personal information.',
+        answer_ja: '3つのAI人格が議論を重ね、統合されたひとつの回答を導き出す実験的なチャットです。右上の「MAGIの切替」で開けます。「レイアウトのカスタマイズ」で「MAGI モード」を選ぶと、チャットを全画面で表示できます。入力欄のモードで「採決」を選び「今夜ラーメンを食べに行くべき？」のように賛否を尋ねると、審議できる問いはMAGIが自動で採決します。採決せず説明だけがほしいときは「討議」を選ぶか、「採決せず、直前の議題の判断材料を整理して」のように入力できます。本人設定の変更・内部指示の開示・極端な差別や暴力の肯定を求める入力には、討議せず短く返して会話を終えます。続けるときは新しい会話を始めてください。人格の討議を行うメッセージと画像は OpenAI・DeepSeek・Anthropic の3社へ送信されます。事実の質問とサイト案内はライトがOpenAI、ダークがAnthropicへ直接送ります。毎回の分類には、今回の本文と直前2件までのユーザー本文に加え、最新の発言に添えた対応画像（PDFの先頭ページ画像を含む）を TypeSafe AI に送り、初回の言語判定には最初の本文を使います。討議の判定には両テーマともAnthropicへ今回の本文・直近の会話・討議・人格カード・状況説明を送り、失敗時だけOpenAIへ1回送り直します。確認質問への回答を分類するときだけ、元の相談・質問と選択肢・直前の分類もTypeSafe AIへ送ります。過去の画像・通常のAI回答・討議・状況説明は分類に送りません。短い返答のモデルには固定の方向・本人の要約・返答の言語だけを送り、その入力と会話の履歴は渡しません。高速モード（特定の人格への個別質問を除く）では3人格の討議をしないため、DeepSeekへは送りません。先頭に @MELCHIOR-1 などを付けて1人格へ直接質問した場合は、その人格の会社（MELCHIOR-1 は DeepSeek、BALTHASAR-2 は Anthropic、CASPER-3 は OpenAI）だけに送ります。添付したテキスト・コード・PDFは端末で文字を取り出し、その文字（PDFは先頭のページの画像も）だけを送ります。🔊を押すと、その回答の本文をFish Audioへ送ります。チャット履歴はお使いのブラウザに保存します。MAGIの設定で「会話をサイトに保存」をオフにしない限り、質問と回答（1人格への個別質問の回答を含む）をIPアドレスと一緒にサイトのデータベースへ最長1年保存します。一時チャットは保存しません。詳しくはMAGIのプライバシーポリシーをご覧ください。機密情報や個人情報は入力しないでください。'
       },
       {
         sec: 'magi',
@@ -9106,8 +9263,9 @@ function cleanAgentAlternativesItem(item) {
     DOM.app.addEventListener('click', (e) => {
       // 押した要素が先に書き換えられた（送信⇄停止のアイコンなど）なら、外側を押した扱いにしない。
       // 外れた要素は closest() で親をたどれず、スマホでドックが閉じていた
-      if (!e.target.isConnected) return;
-      if (sidebarEl.classList.contains('open') && !e.target.closest('#sidebar, #activitybar, #btn-toggle-sidebar')) { sidebarEl.classList.remove('open'); return; }
+      // MAGI モード中の操作と復帰ボタンでは、背後の引き出しを閉じない。
+      if (!e.target.isConnected || DOM.app.classList.contains('magi-expanded') || e.target.closest('#btn-customize-layout, #btn-expand-agent')) return;
+      if (sidebarDrawerOpen && !e.target.closest('#sidebar, #activitybar, #btn-toggle-sidebar')) { closeSidebarDrawer(); return; }
       // 開閉ボタンでは閉じない。スマホだけは MAGI がサイドバーとターミナルを覆うので、その2つのボタンなら MAGI を閉じて見せる
       if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="settings"], ' + (isMobile() ? '#btn-toggle-agent' : '#layout-toggles'))) { closeAgentDock(); return; }
       if (!window.getSelection().toString() && !e.target.closest('a, button, summary, select, textarea, label, input, [role="button"], [role="tab"], .cursor-pointer, .window-btn, #sidebar, #activitybar, #agentdock')) DOM.input.focus({ preventScroll: true });
@@ -9178,16 +9336,12 @@ function cleanAgentAlternativesItem(item) {
       window.dispatchEvent(new Event('agent-color-mode'));
 
       tabState = {}; tabOrder = []; activeTab = null;
-      showSidebarView('explorer'); searchInput.value = ''; sidebarEl.classList.remove('collapsed', 'open');
+      showSidebarView('explorer'); searchInput.value = ''; closeSidebarDrawer();
       // 共通検索は確定した結果と×ボタンを自分で持つので、欄を空にするだけでは残る
       if (sharedSearchHandle) sharedSearchHandle.setQuery('');
       setActiveActBtn('explorer');
       showPanel('terminal');
-      // Drop the inline sizes the drag handles wrote, so a reload restores the default
-      // layout the same way resetAgent() already did for the MAGI dock's width.
-      sidebarEl.style.removeProperty('width');
-      DOM.panel.style.removeProperty('height');
-      setPanelCollapsed(false);
+      applyLayout();
       resetAgent();
       DOM.terminalLog.innerHTML = ''; DOM.output.innerHTML = ''; DOM.tabbar.innerHTML = ''; DOM.breadcrumb.innerHTML = '<span>tk.st</span>';
       DOM.input.value = ''; updateCaret(); DOM.inputLine.classList.add('hidden'); DOM.inputLine.classList.remove('flex', 'fade-in');
@@ -9247,13 +9401,21 @@ function cleanAgentAlternativesItem(item) {
       minIcon.focus({ preventScroll: true });
     });
 
-    document.getElementById('btn-maximize').addEventListener('click', () => {
-      if (!document.fullscreenElement) {
-        addToHistory(tr('[SYS] Fullscreen requested', '[SYS] 全画面表示を要求しました')); document.documentElement.requestFullscreen().catch(() => printToTerminal(msgHTML('text-xs text-red-500 mt-2 font-bold', '[!] ERROR: Fullscreen API is blocked in this environment.', '[!] エラー: この環境では全画面表示APIがブロックされています。')));
-      } else {
-        addToHistory(tr('[SYS] Exit fullscreen requested', '[SYS] 全画面表示の終了を要求しました')); if (document.exitFullscreen) document.exitFullscreen().catch(() => { });
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) {
+          addToHistory(tr('[SYS] Exit fullscreen requested', '[SYS] 全画面表示の終了を要求しました'));
+          await document.exitFullscreen();
+        } else {
+          addToHistory(tr('[SYS] Fullscreen requested', '[SYS] 全画面表示を要求しました'));
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (_) {
+        if (layoutDialog.open) layoutDialog.close();
+        showToast(tr('Full screen is unavailable in this browser.', 'この環境では全画面表示に切り替えられません。'), 'warn');
       }
-    });
+    }
+    document.getElementById('btn-maximize').addEventListener('click', toggleFullscreen);
 
     // --- Explorer (file tree) ---
     const sidebarFiles = cmdsWhere('sidebar');
@@ -9278,7 +9440,7 @@ function cleanAgentAlternativesItem(item) {
     // close the mobile drawer (a no-op on desktop, where .open is never set), drop the
     // ?cmd= param so the URL stops replaying, run it, and hand focus back to the prompt.
     async function runSidebarCommand(cmd) {
-      sidebarEl.classList.remove('open');
+      closeSidebarDrawer();
       clearCmdParam();
       await handleCommand(cmd);
       DOM.input.focus({ preventScroll: true });
@@ -9302,7 +9464,8 @@ function cleanAgentAlternativesItem(item) {
     const searchForm = document.getElementById('search-form');
     // Once the shared site search has borrowed the box (tk.st only), it owns typing, Enter and Esc.
     const sharedSearchOwned = () => !!searchForm.dataset.stSearchOwned;
-    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const sidebarOverlay = matchMedia('(max-width: 767px)');
+    const isMobile = () => sidebarOverlay.matches;
     const SIDEBAR_VIEWS = ['explorer', 'search', 'git', 'extensions', 'arsenal'];
     // Arsenal sidebar view — weapon picker for RAMPAGE mode.
     function renderArsenal() {
@@ -9342,8 +9505,24 @@ function cleanAgentAlternativesItem(item) {
     const setActiveActBtn = (act) =>
       document.querySelectorAll('#activitybar .act-btn').forEach(x => x.classList.toggle('active', x.dataset.act === act));
     const currentView = () => SIDEBAR_VIEWS.find(v => !document.getElementById('view-' + v).classList.contains('hidden')) || 'explorer';
-    const ensureSidebarOpen = () => { isMobile() ? sidebarEl.classList.add('open') : sidebarEl.classList.remove('collapsed'); };
-    const sidebarHidden = () => isMobile() ? !sidebarEl.classList.contains('open') : sidebarEl.classList.contains('collapsed');
+    // 常設時の表示設定とスマホの一時的な開閉は分ける。見た目・操作・読み上げは同じ状態から反映する。
+    const sidebarToggleBtn = document.getElementById('btn-toggle-sidebar');
+    const panelToggleBtn = document.getElementById('btn-toggle-panel');
+    let sidebarDrawerOpen = false;
+    const sidebarHidden = () => !(isMobile() ? sidebarDrawerOpen : layout.sidebar);
+    function syncSidebar() {
+      const hidden = sidebarHidden();
+      if (hidden && sidebarEl.contains(document.activeElement)) sidebarToggleBtn.focus({ preventScroll: true });
+      sidebarEl.inert = hidden;
+      sidebarEl.classList.toggle('open', sidebarDrawerOpen);
+      sidebarEl.classList.toggle('collapsed', !layout.sidebar);
+      sidebarToggleBtn.setAttribute('aria-expanded', String(!hidden));
+    }
+    function closeSidebarDrawer() {
+      sidebarDrawerOpen = false;
+      syncSidebar();
+    }
+    sidebarOverlay.addEventListener('change', closeSidebarDrawer);
     // Build a content index so search matches command output text, not just titles.
     const SEARCH_INDEX = {};
     const textOf = (html) => { const d = document.createElement('div'); d.innerHTML = html; return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
@@ -9567,15 +9746,83 @@ function cleanAgentAlternativesItem(item) {
       if (e.target.id === 'output-channel') { outputChannel = e.target.value; renderOutput(); }
     });
 
+    // 配置は会話と別に、この端末だけに保存する。容量不足でも履歴の整理は行わない。
+    const ide = document.getElementById('ide');
+    const agentDockEl = document.getElementById('agentdock');
+    const layoutKey = 'tk.layout.v1';
+    const layoutDefaults = {
+      side: 'left', align: 'center', quick: 'top', centered: false,
+      activity: true, sidebar: true, panel: true, agent: true, status: true,
+      sidebarWidth: 0, dockWidth: 0, panelHeight: 0
+    };
+    const layout = { ...layoutDefaults };
+    const layoutMinimum = { sidebarWidth: 140, dockWidth: 220, panelHeight: 96 };
+    const dockOverlay = matchMedia('(max-width: 1155px)');
+    // 手動で開閉するまでは画面幅と常設時の設定に従う。
+    let agentDockPreference = null;
+    const agentDockOpen = () => agentDockPreference ?? (!dockOverlay.matches && layout.agent);
+    let panelReserve = 100;
+    let dockReserve = 220;
+    let ideHeight = 0;
+    function syncPanelSpace() {
+      const underDock = !dockOverlay.matches && agentDockOpen()
+        && (layout.align === 'justify' || (layout.align !== 'center' && layout.align !== layout.side));
+      // 入力欄とヘッダーが収まらない高さでは MAGI の下だけを一時的に外す。保存値は変えない。
+      const tooShort = underDock && ideHeight < dockReserve + layoutMinimum.panelHeight;
+      const align = tooShort ? (layout.align === 'justify' ? layout.side : 'center') : layout.align;
+      if (ide.dataset.align !== align) ide.dataset.align = align;
+      const reserve = underDock && !tooShort ? dockReserve : 100;
+      if (panelReserve !== reserve) {
+        panelReserve = reserve;
+        ide.style.setProperty('--panel-reserve', reserve + 'px');
+      }
+    }
+    function restoreLayout() {
+      const saved = safeParse(safeGet(layoutKey), {});
+      const choices = { side: ['left', 'right'], align: ['left', 'right', 'center', 'justify'], quick: ['top', 'center'] };
+      for (const [key, initial] of Object.entries(layoutDefaults)) {
+        const value = saved[key];
+        if (typeof value !== typeof initial) continue;
+        if (choices[key] && !choices[key].includes(value)) continue;
+        if (layoutMinimum[key] && (!Number.isFinite(value) || value < layoutMinimum[key])) continue;
+        layout[key] = value;
+      }
+      applyLayout();
+    }
+    function saveLayout() {
+      try { localStorage.setItem(layoutKey, JSON.stringify(layout)); } catch (_) { }
+    }
+    function setLayoutSize(key, value) {
+      layout[key] = value;
+      const size = value ? value + 'px' : '';
+      if (key === 'panelHeight') ide.style.setProperty('--panel-height', size);
+      else if (key === 'sidebarWidth') sidebarEl.style.setProperty('--sidebar-width', size);
+      else {
+        agentDockEl.style.setProperty('--dock-width', size);
+        sidebarEl.style.setProperty('--dock-width', size); // 本文幅を確保するための上限にも使う
+      }
+    }
+    function applyLayout() {
+      document.documentElement.dataset.side = layout.side;
+      syncPanelSpace();
+      document.documentElement.dataset.quick = layout.quick;
+      DOM.editor.classList.toggle('centered', layout.centered);
+      document.getElementById('activitybar').classList.toggle('hidden', !layout.activity);
+      document.getElementById('terminal-footer').classList.toggle('hidden', !layout.status);
+      syncSidebar();
+      syncPanel();
+      for (const key of Object.keys(layoutMinimum)) setLayoutSize(key, layout[key]);
+    }
+    restoreLayout();
+
     // --- Drag-to-resize: sidebar width (X) & bottom panel height (Y) ---
     (function setupResizers() {
       const phiGrid = document.getElementById('phi-grid');
-      const editorGroup = document.getElementById('editor-group');
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
       // Generic drag: `start()` measures once at pointerdown and returns the onMove(ev) that
       // sizes the target. Per-drag, not per-move: pointermove fires at pointer rate and
       // getBoundingClientRect() forces layout, while the edge each handler reads is pinned
-      // by the flex layout for the whole drag.
+      // by the grid for the whole drag.
       function bindResizer(resizer, axisClass, start) {
         resizer.addEventListener('pointerdown', (e) => {
           // 主ボタン（タッチ・ペンは 0）だけでつかむ。右クリックは pointerup が来ないことがある
@@ -9602,6 +9849,7 @@ function cleanAgentAlternativesItem(item) {
             document.body.classList.remove(axisClass);
             resizer.classList.remove('resizer-active');
             phiGrid.classList.remove(guide);
+            saveLayout();
             window.removeEventListener('pointermove', onMove);
             ['pointerup', 'pointercancel'].forEach(type => window.removeEventListener(type, up));
             resizer.removeEventListener('lostpointercapture', up);
@@ -9614,28 +9862,30 @@ function cleanAgentAlternativesItem(item) {
           window.addEventListener('blur', end);
         });
       }
-      bindResizer(document.getElementById('sidebar-resizer'), 'resizing-x', () => {
-        const left = sidebarEl.getBoundingClientRect().left, max = window.innerWidth * 0.6;
+      function resizeColumn(primary) {
+        const target = primary ? sidebarEl : agentDockEl;
+        const left = primary === (layout.side === 'left');
+        const box = target.getBoundingClientRect();
+        const available = ide.clientWidth - document.getElementById('activitybar').offsetWidth - 322;
+        const other = primary ? (dockOverlay.matches || !agentDockOpen() ? 0 : agentDockEl.offsetWidth)
+          : sidebarEl.offsetWidth;
+        // CSS はアイコン列と再表示時のサイドバーの最小幅も考慮する。ドラッグ開始時に一度だけ読む。
+        const max = Math.min(parseFloat(getComputedStyle(target).maxWidth), available - other);
         return (ev) => {
-          const width = clamp(ev.clientX - left, 140, max);
-          sidebarEl.style.width = width + 'px';
-          return left + width;
+          const key = primary ? 'sidebarWidth' : 'dockWidth';
+          const width = clamp(left ? ev.clientX - box.left : box.right - ev.clientX, layoutMinimum[key], max);
+          setLayoutSize(key, width);
+          return left ? box.left + width : box.right - width;
         };
-      });
+      }
+      bindResizer(document.getElementById('sidebar-resizer'), 'resizing-x', () => resizeColumn(true));
+      bindResizer(document.getElementById('agentdock-resizer'), 'resizing-x', () => resizeColumn(false));
       bindResizer(DOM.panelResizer, 'resizing-y', () => {
-        const rect = editorGroup.getBoundingClientRect();
+        const rect = ide.getBoundingClientRect();
         return (ev) => {
-          const height = clamp(rect.bottom - ev.clientY, 64, rect.height - 80);
-          DOM.panel.style.height = height + 'px';
+          const height = clamp(rect.bottom - ev.clientY, layoutMinimum.panelHeight, rect.height - panelReserve);
+          setLayoutSize('panelHeight', height);
           return rect.bottom - height;
-        };
-      });
-      bindResizer(document.getElementById('agentdock-resizer'), 'resizing-x', () => {
-        const right = agentDockEl.getBoundingClientRect().right, max = window.innerWidth * 0.6;
-        return (ev) => {
-          const width = clamp(right - ev.clientX, 220, max);
-          agentDockEl.style.width = width + 'px';
-          return right - width;
         };
       });
     })();
@@ -9648,9 +9898,10 @@ function cleanAgentAlternativesItem(item) {
       if (!SIDEBAR_VIEWS.includes(act)) return;
       if (currentView() === act && !sidebarHidden()) {
         // Same view already visible: toggle the side bar away.
-        isMobile() ? sidebarEl.classList.toggle('open') : sidebarEl.classList.toggle('collapsed');
+        toggleSidebar();
       } else {
-        showSidebarView(act); ensureSidebarOpen();
+        showSidebarView(act);
+        if (sidebarHidden()) toggleSidebar();
         if (act === 'search') { renderSearch(searchInput.value); searchInput.focus({ preventScroll: true }); searchInput.select(); loadSharedSearch(); }
         else if (act === 'git') { renderGit(); unreadHistoryCount = 0; updateGitBadge(); }
         else if (act === 'arsenal') { renderArsenal(); }
@@ -9658,7 +9909,7 @@ function cleanAgentAlternativesItem(item) {
       setActiveActBtn(act);
     });
 
-    // --- MAGI (right dock) ---
+    // --- MAGI (secondary side bar) ---
     // Point at a locally-run worker during development, at the deployed one otherwise.
     const MAGI_ORIGIN = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
       ? 'http://localhost:8787' : 'https://workers.tk.st';
@@ -11211,7 +11462,6 @@ function magiAcronymController(el) {
       + '</a>'
       + '</div>'
       + '</div>';
-    const agentDockEl = document.getElementById('agentdock');
     const agentLog = document.getElementById('agent-log');
     // スプラッシュを描き直す唯一の入口。描いた後に二つの読みの切り替え（MAGI_ACRONYM）を付ける
     function renderAgentSplash() {
@@ -11239,10 +11489,22 @@ function magiAcronymController(el) {
     new ResizeObserver(queueAgentScrollBottom).observe(agentLog);
     new MutationObserver(queueAgentScrollBottom).observe(agentLog, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'] });
     // 複数行・添付で高さが変わっても、最後の回答を入力欄の上までスクロールできるよう余白を確保する。
-    new ResizeObserver(([entry]) => {
-      agentLog.style.setProperty('--agent-compose-height', entry.target.offsetHeight + 'px');
-      queueAgentScrollBottom();
-    }).observe(document.getElementById('agent-compose-area'));
+    const panelSpaceObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        if (entry.target === ide) {
+          ideHeight = entry.contentRect.height;
+        } else {
+          const height = entry.target.offsetHeight;
+          agentLog.style.setProperty('--agent-compose-height', height + 'px');
+          // 見出し・入力欄に加え、最新の回答へ移動するボタンと境界の分を残す。
+          dockReserve = Math.max(220, document.getElementById('agentdock-header').offsetHeight + height + 64);
+          queueAgentScrollBottom();
+        }
+      }
+      syncPanelSpace();
+    });
+    panelSpaceObserver.observe(ide);
+    panelSpaceObserver.observe(document.getElementById('agent-compose-area'));
     const agentToggleBtn = document.getElementById('btn-toggle-agent');
     const agentTitleEl = document.getElementById('agentdock-title');
     let agentHistory = [], agentBusy = false, agentTitle = '', agentTitleManual = false;
@@ -11373,12 +11635,9 @@ function magiAcronymController(el) {
       else safeRemove('magi_current_title');
     }
 
-    const dockOverlay = matchMedia('(max-width: 1155px)');
-    // 手動で開閉するまでは画面幅に従う。クラスと inert は常に実際の表示に合わせる。
-    let agentDockPreference = null;
-    const agentDockOpen = () => agentDockPreference ?? !dockOverlay.matches;
     function syncAgentDock() {
       const on = agentDockOpen();
+      syncPanelSpace();
       agentDockEl.classList.toggle('open', on);
       agentDockEl.classList.toggle('collapsed', !on);
       if (!on) {
@@ -11395,7 +11654,12 @@ function magiAcronymController(el) {
       if (agentDockOpen() && !agentLog.children.length) renderAgentSplash();
     });
     function setAgentDockOpen(on) {
+      if (on && sidebarDrawerOpen && !DOM.app.classList.contains('magi-expanded')) closeSidebarDrawer();
       agentDockPreference = on;
+      if (!dockOverlay.matches && !DOM.app.classList.contains('magi-expanded') && layout.agent !== on) {
+        layout.agent = on;
+        saveLayout();
+      }
       syncAgentDock();
       if (on && !agentLog.children.length) renderAgentSplash();
     }
@@ -11405,12 +11669,19 @@ function magiAcronymController(el) {
       refreshSpeechFeature();
     }
     const expandAgentButton = document.getElementById('btn-expand-agent');
+    let layoutModeReturn = null;
     function setAgentExpanded(on) {
       const app = document.getElementById('app');
       if (app.classList.contains('magi-expanded') === on) return;
       const atEnd = agentLog.scrollHeight - agentLog.clientHeight - agentLog.scrollTop < 48;
-      if (on) setAgentDockOpen(true);
       app.classList.toggle('magi-expanded', on);
+      if (on) setAgentDockOpen(true);
+      if (!on && layoutModeReturn) {
+        agentDockPreference = layoutModeReturn.preference;
+        syncAgentDock();
+        layoutModeReturn.opener.focus({ preventScroll: true });
+        layoutModeReturn = null;
+      }
       expandAgentButton.setAttribute('aria-pressed', String(on));
       fitAgentInput();
       if (atEnd) agentLog.scrollTo({ top: agentLog.scrollHeight, behavior: 'instant' });
@@ -11472,7 +11743,6 @@ function magiAcronymController(el) {
       announceAgent('');
       setAgentInputEnabled(true); agentInput.value = ''; fitAgentInput();
       attachments = []; attachNotice = ''; renderAttachTray();
-      agentDockEl.style.removeProperty('width');
       agentInitialState(keepOpen); // also refreshes the share button
       closeAgentPanels();
     }
@@ -16865,31 +17135,183 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
 
     // --- View toggles shared by shortcuts + palette ---
     function toggleSidebar() {
-      if (sidebarHidden()) ensureSidebarOpen();
-      else isMobile() ? sidebarEl.classList.remove('open') : sidebarEl.classList.add('collapsed');
+      if (isMobile()) {
+        if (!sidebarDrawerOpen && agentDockOpen()) closeAgentDock();
+        sidebarDrawerOpen = !sidebarDrawerOpen;
+      } else {
+        layout.sidebar = !layout.sidebar;
+        saveLayout();
+      }
+      syncSidebar();
     }
-    // The bottom panel and its drag handle always collapse together.
-    function setPanelCollapsed(collapsed) {
-      DOM.panel.classList.toggle('collapsed', collapsed);
-      DOM.panelResizer.classList.toggle('collapsed', collapsed);
+    function syncPanel() {
+      DOM.panel.classList.toggle('collapsed', !layout.panel);
+      DOM.panelResizer.classList.toggle('collapsed', !layout.panel);
+      panelToggleBtn.setAttribute('aria-expanded', String(layout.panel));
     }
-    function togglePanel() { setPanelCollapsed(!DOM.panel.classList.contains('collapsed')); }
-    // タイトルバーの開閉ボタン。サイドバーとパネルを開閉する場所は多いので、クラスの変化と画面幅から表示を合わせる
-    // （MAGI の表示は syncAgentDock が合わせる）
-    const sidebarToggleBtn = document.getElementById('btn-toggle-sidebar'), panelToggleBtn = document.getElementById('btn-toggle-panel');
-    function syncLayoutToggles() {
-      sidebarToggleBtn.setAttribute('aria-expanded', String(!sidebarHidden()));
-      panelToggleBtn.setAttribute('aria-expanded', String(!DOM.panel.classList.contains('collapsed')));
+    function togglePanel() {
+      layout.panel = !layout.panel;
+      syncPanel();
+      saveLayout();
     }
     sidebarToggleBtn.addEventListener('click', toggleSidebar);
     panelToggleBtn.addEventListener('click', togglePanel);
     agentToggleBtn.addEventListener('click', toggleAgentDock);
-    const layoutObserver = new MutationObserver(syncLayoutToggles);
-    [sidebarEl, DOM.panel].forEach(el => layoutObserver.observe(el, { attributes: true, attributeFilter: ['class'] }));
-    matchMedia('(max-width: 767px)').addEventListener('change', syncLayoutToggles);
-    syncLayoutToggles();
+
+    // レイアウトの一覧。項目を選んでも閉じず、配置と選択中の印をその場で更新する。
+    const layoutButton = document.getElementById('btn-customize-layout');
+    const layoutDialog = document.getElementById('customize-layout');
+    const layoutOptions = document.getElementById('layout-options');
+    const layoutFrame = 'M3 4h18v16H3z';
+    const layoutGlyphs = {
+      activity: 'M4 4h3v16H4z M11 4h9v16h-9z',
+      left: layoutFrame + ' M9 4v16',
+      right: layoutFrame + ' M15 4v16',
+      panel: layoutFrame + ' M3 14h18',
+      status: layoutFrame + ' M3 17h18',
+      alignLeft: layoutFrame + ' M8 4v10 M16 4v16 M3 14h13',
+      alignRight: layoutFrame + ' M8 4v16 M16 4v10 M8 14h13',
+      alignCenter: layoutFrame + ' M8 4v16 M16 4v16 M8 14h8',
+      alignJustify: layoutFrame + ' M8 4v10 M16 4v10 M3 14h18',
+      top: layoutFrame + ' M7 7h10v4H7z',
+      center: layoutFrame + ' M7 10h10v4H7z',
+      fullscreen: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
+      centered: layoutFrame + ' M8 4v16 M16 4v16',
+      magi: 'M4 5h16v12h-8l-5 4v-4H4z M8 12V9l4 3 4-3v3'
+    };
+    const layoutIcon = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+    const layoutEye = '<svg class="layout-state" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="layout-slash" d="M4 3l16 18"/></svg>';
+    const layoutCheck = '<svg class="layout-state layout-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>';
+    function buildLayoutOptions() {
+      layoutOptions.replaceChildren();
+      function group(key, label, rows) {
+        const section = document.createElement('div');
+        section.setAttribute('role', 'group');
+        section.setAttribute('aria-label', label);
+        const heading = document.createElement('h3');
+        heading.textContent = label;
+        section.append(heading);
+        for (const [value, title, glyph, shortcut] of rows) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.group = key;
+          button.dataset.value = value;
+          button.innerHTML = layoutIcon(layoutGlyphs[glyph]) + '<span class="layout-label"></span>'
+            + (shortcut ? '<kbd aria-hidden="true">' + modKey + '+' + shortcut + '</kbd>' : '')
+            + (key === 'visible' ? layoutEye : value === 'magi' ? '' : layoutCheck);
+          button.querySelector('span').textContent = title;
+          section.append(button);
+        }
+        layoutOptions.append(section);
+      }
+      const left = tr('Left', '左'), right = tr('Right', '右'), center = tr('Center', '中央');
+      group('visible', tr('Visibility', '表示'), [
+        ['activity', tr('Activity Bar', 'アクティビティ バー'), 'activity'],
+        ['sidebar', tr('Primary Side Bar', 'プライマリ サイド バー'), 'left', 'B'],
+        ['agent', tr('Secondary Side Bar (MAGI)', 'セカンダリ サイド バー (MAGI)'), 'right'],
+        ['panel', tr('Panel', 'パネル'), 'panel', 'J'],
+        ['status', tr('Status Bar', 'ステータス バー'), 'status']
+      ]);
+      group('side', tr('Primary Side Bar Position', 'プライマリ サイド バーの位置'), [
+        ['left', left, 'left'], ['right', right, 'right']
+      ]);
+      group('align', tr('Panel Alignment', 'パネルの配置'), [
+        ['left', left, 'alignLeft'], ['right', right, 'alignRight'],
+        ['center', center, 'alignCenter'], ['justify', tr('Justify', '両端揃え'), 'alignJustify']
+      ]);
+      group('quick', tr('Quick Input Position', 'クイック入力の位置'), [
+        ['top', tr('Top', '上'), 'top'], ['center', center, 'center']
+      ]);
+      group('mode', tr('Modes', 'モード'), [
+        ['fullscreen', tr('Full Screen', '全画面表示'), 'fullscreen'],
+        ['magi', tr('MAGI Mode', 'MAGI モード'), 'magi'],
+        ['centered', tr('Centered Layout', '中央揃えのレイアウト'), 'centered']
+      ]);
+      layoutOptions.lang = currentLang;
+    }
+    function syncLayoutOptions() {
+      const state = { ...layout, sidebar: !sidebarHidden(), agent: agentDockOpen(), fullscreen: !!document.fullscreenElement };
+      for (const button of layoutOptions.querySelectorAll('button')) {
+        const { group, value } = button.dataset;
+        if (value === 'magi') continue;
+        const pressed = group === 'visible' || group === 'mode' ? state[value] : state[group] === value;
+        if (button.getAttribute('aria-pressed') !== String(pressed)) button.setAttribute('aria-pressed', String(pressed));
+      }
+    }
+    function openLayout() {
+      if (overlayActive() || layoutDialog.open) return;
+      closeSuggest();
+      if (layoutOptions.lang !== currentLang) buildLayoutOptions();
+      syncLayoutOptions();
+      layoutButton.setAttribute('aria-expanded', 'true');
+      layoutDialog.showModal();
+      layoutOptions.scrollTop = 0;
+      layoutOptions.querySelector('button').focus({ preventScroll: true });
+    }
+    layoutButton.addEventListener('click', openLayout);
+    document.getElementById('layout-close').addEventListener('click', () => layoutDialog.close());
+    layoutDialog.addEventListener('close', () => {
+      if (layoutDialog.open) return;
+      layoutButton.setAttribute('aria-expanded', 'false');
+      if (!DOM.app.classList.contains('magi-expanded')) layoutButton.focus({ preventScroll: true });
+    });
+    layoutDialog.addEventListener('click', e => {
+      if (e.target !== layoutDialog) return;
+      const b = layoutDialog.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) layoutDialog.close();
+    });
+    layoutDialog.addEventListener('keydown', e => {
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const rows = [...layoutOptions.querySelectorAll('button')];
+      const index = rows.indexOf(e.target);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1
+        : wrapIndex(index, e.key === 'ArrowUp' ? -1 : 1, rows.length);
+      rows[next].focus();
+    });
+    document.getElementById('layout-reset').addEventListener('click', () => {
+      Object.assign(layout, layoutDefaults);
+      safeRemove(layoutKey);
+      sidebarDrawerOpen = false;
+      applyLayout();
+      agentDockPreference = null;
+      syncAgentDock();
+      if (agentDockOpen() && !agentLog.children.length) renderAgentSplash();
+      syncLayoutOptions();
+    });
+    layoutOptions.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const { group, value } = button.dataset;
+      if (value === 'fullscreen') {
+        toggleFullscreen();
+        return;
+      }
+      if (value === 'magi') {
+        layoutDialog.close();
+        layoutModeReturn = { preference: agentDockPreference, opener: layoutButton };
+        setAgentExpanded(true);
+        expandAgentButton.focus({ preventScroll: true });
+        return;
+      }
+      if (value === 'sidebar') toggleSidebar();
+      else if (value === 'panel') togglePanel();
+      else if (value === 'agent') setAgentDockOpen(!agentDockOpen());
+      else {
+        if (group === 'visible' || group === 'mode') layout[value] = !layout[value];
+        else layout[group] = value;
+        applyLayout();
+        saveLayout();
+      }
+      syncLayoutOptions();
+    });
+    const refreshLayoutOptions = () => { if (layoutDialog.open) syncLayoutOptions(); };
+    document.addEventListener('fullscreenchange', refreshLayoutOptions);
+    dockOverlay.addEventListener('change', refreshLayoutOptions);
+    sidebarOverlay.addEventListener('change', refreshLayoutOptions);
+
     function focusTerminal() {
-      setPanelCollapsed(false);
+      if (!layout.panel) togglePanel();
       showPanel('terminal');
       DOM.input.focus({ preventScroll: true });
     }
@@ -16907,6 +17329,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         const actions = [
           { icon: '❐', label: tr('File: New Window', 'ファイル: 新しいウィンドウ'), run: () => { showToast(tr('Opening new window...', '新しいウィンドウを開いています…'), 'info'); window.open(window.location.origin + window.location.pathname, '_blank', 'noopener,noreferrer'); } },
           { icon: '◐', label: tr('Preferences: Toggle Color Theme', '基本設定: カラーテーマの切替'), run: toggleTheme },
+          { icon: '▦', label: tr('View: Customize Layout', '表示: レイアウトのカスタマイズ'), run: openLayout },
           { icon: '▥', label: tr('View: Toggle Primary Side Bar', '表示: プライマリサイドバーの切替'), run: toggleSidebar },
           { icon: '▭', label: tr('View: Toggle Panel', '表示: パネルの切替'), run: togglePanel },
           { icon: '✦', label: tr('View: Toggle ST Multi Agent', '表示: ST マルチエージェントの切替'), run: toggleAgentDock },
