@@ -22,7 +22,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 1. Auth0: アプリ（一般的な Web アプリ）の Allowed Callback URLs に `https://tk.st/user/api/callback` を入れる
 2. Auth0: 独自ドメイン `auth.tk.st` を付ける（2026-12-23 に確認済み）。Cloudflare の DNS の CNAME はプロキシを切ったまま（DNS のみ）、消さずに残す（証明書の更新に要る）
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）
-4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。ほかの接続はこのアプリで切る
+4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。Attributes の Email で「Verify email on sign up」をオン、方法を OTP にする（コードを入れるまで利用者ができない。切ると、他人のアドレスで先に作れてしまうので切らない）。ほかの接続はこのアプリで切る
 5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
    npx wrangler d1 create tk-st-accounts-db
@@ -59,11 +59,11 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 
 ## 公開の前に残っていること
 
-- [ ] メールアドレスの持ち主の確認をどうするか（今は確認しないので、他人のアドレスで先に作れる。持ち主が後で入っても、先に作った人のサインインや足した方法は残る）
-- [ ] Google Cloud の「ブランディング」に `/privacy/` と `/terms/` を入れ、「アプリを公開」を押す（それまでは、登録したテストユーザーしか Google で入れない）
+- [ ] 登録のときのコード（「初回の準備」4）が、パスワードとパスキーの両方で出ること
 - [ ] パスワードの再設定のメールが届くこと（Resend からのテストメールは 2026-12-24 に届いた）
 - [ ] 上の「本物の Auth0 で」の確認（アカウントの削除は 2026-12-24 に確認済み）
-- [ ] `ACCOUNT_PUBLIC = true` と、MAGI の説明の「同期しない」の直し（`account-public` のブランチ。`index.html` と `workers/magi2/personas.js`）を同時に公開し、magi2 の Worker を公開する
+
+- [ ] magi2 の Worker を公開する（MAGI のプライバシーの説明に、同期のことを出す）
 
 ## メール
 

@@ -469,13 +469,13 @@ test('同期: 別のタブで人が替わったら混ぜず、回答中は通信
   b.busy = true; b.requests.length = 0; b.sync.turnOn('me', 1); await assert.rejects(b.run(), { code: 'busy' }); assert.equal(b.requests.length, 0);
 });
 
-test('トップページ: 公開の印が立つまでボタンを出さず、tk.st 以外では動かさない', () => {
-  assert.match(home, /const ACCOUNT_PUBLIC = false;/);
+test('トップページ: ボタンは全員に見せ、止めたときは試すブラウザにだけ出し、tk.st 以外では動かさない', () => {
+  assert.match(home, /const ACCOUNT_PUBLIC = true;/);
   assert.match(home, /data-act="account"[^>]*\n[^>]* hidden>/);
   assert.match(home, /if \(accountAllowed\) initAccount\(\);/);
-  // #account=preview を開いたブラウザにだけ、試しに出す
+  // 公開の印を false にして止めたときは、#account=preview を開いたブラウザにだけ出す
   const block = home.slice(home.indexOf('const ACCOUNT_PUBLIC'), home.indexOf('// ACCOUNT_SYNC_BEGIN'));
-  const open = (hash, store, hostname = 'tk.st') => new Function('location', 'history', 'localStorage', 'safeGet', block + '; return accountAllowed;')(
+  const open = (hash, store, hostname = 'tk.st', live = false) => new Function('location', 'history', 'localStorage', 'safeGet', block.replace('ACCOUNT_PUBLIC = true', 'ACCOUNT_PUBLIC = ' + live) + '; return accountAllowed;')(
     { protocol: 'https:', hostname, hash, pathname: '/', search: '' }, { replaceState() {} },
     { setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, k => store.get(k) ?? null);
   const store = new Map();
@@ -485,6 +485,22 @@ test('トップページ: 公開の印が立つまでボタンを出さず、tk.
   assert.equal(open('', store, 'example.com'), false);
   assert.equal(open('#account=preview-off', store), false);
   assert.equal(open('#account=signed-in', store), false);
+  assert.equal(open('', store, 'tk.st', true), true);
+  assert.equal(open('', store, 'example.com', true), false);
   assert.ok(home.indexOf('data-act="account"') < home.indexOf('data-act="settings" title'));
   assert.ok(!/https?:\/\/[^'"`]*auth0/i.test(home));
+});
+
+test('PWA で消した会話も、同期がオンのときだけ削除の印を残す', () => {
+  const app = readFileSync(new URL('../../magi-app/www/app.js', import.meta.url), 'utf8');
+  const source = app.slice(app.indexOf('function accountMarkDeleted('), app.indexOf('function deleteSavedSession('));
+  assert.match(app, /function deleteSavedSession\(id\) \{\n  if \(!nativeAndroid\) accountMarkDeleted\(id\);/);
+  const run = state => {
+    const store = new Map(state ? [['magi_sync_v1', JSON.stringify(state)], ['magi_sync_deleted_v1', '{"chat:a":1}']] : []);
+    new Function('localStorage', source + "; accountMarkDeleted('b');")({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
+    return JSON.parse(store.get('magi_sync_deleted_v1') || '{}');
+  };
+  assert.deepEqual(run({ v: 1, on: true }), { 'chat:a': 1, 'chat:b': 1 });
+  assert.deepEqual(run({ v: 1, on: false }), { 'chat:a': 1 });
+  assert.deepEqual(run(null), {});
 });
