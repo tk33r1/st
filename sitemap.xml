@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url>
 <loc>https://tk.st/</loc>
-<lastmod>2026-12-23T15:14:06Z</lastmod>
+<lastmod>2026-12-23T16:07:25Z</lastmod>
 </url>
 <url>
 <loc>https://tk.st/dj/</loc>
@@ -30,11 +30,19 @@
 </url>
 <url>
 <loc>https://tk.st/magi/</loc>
-<lastmod>2026-12-23T06:52:37Z</lastmod>
+<lastmod>2026-12-23T16:07:25Z</lastmod>
 </url>
 <url>
 <loc>https://tk.st/motovlog/</loc>
 <lastmod>2026-10-30T03:49:07Z</lastmod>
+</url>
+<url>
+<loc>https://tk.st/privacy/</loc>
+<lastmod>2026-12-23T16:07:25Z</lastmod>
+</url>
+<url>
+<loc>https://tk.st/terms/</loc>
+<lastmod>2026-12-23T16:07:25Z</lastmod>
 </url>
 <url>
 <loc>https://tk.st/thought/</loc>
@@ -110,7 +118,7 @@
 </url>
 <url>
 <loc>https://tk.st/magi-app/www/</loc>
-<lastmod>2026-12-23T22:28:39+09:00</lastmod>
+<lastmod>2026-12-23T16:07:25Z</lastmod>
 </url>
 <url>
 <loc>https://tk.st/tools/csv-charset-converter/</loc>
