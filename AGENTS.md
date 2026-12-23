@@ -46,6 +46,7 @@
 | `job/` | 職務ページと日刊ブリーフ（`nitoridaily/`・`retailtechdaily/`。号ページは GitHub Actions が生成する。横断検索の索引は年ごとに分け、`search-index.json` に最新の年の記事と年の一覧、それより前の年は `search-index-<年>.json`）。日刊の共通部品は `job/assets/` |
 | `status/` | 公開の進み具合（push → 検査 → 公開 → 本番）を見る手元用のページ。noindex で、どこからもリンクしない。GitHub の公開 API を鍵なしで読む（1時間60回まで）。本番に出ている版は、`build.sh` が `_site` にだけ作る `data/deploy.json` で見分ける。検査の job 名（`browser`・`android`）や workflow のファイル名を変えたらここも直す |
 | `magi/`, `contact/`, `thought/` | 個別ページ（`magi/` は旧 MAGI で、`workers/magi` を呼ぶ） |
+| `terms/`, `privacy/` | アカウントの利用規約とプライバシーポリシー。見た目は `assets/legal.css`。アクセス解析は入れない。アカウントや MAGI の同期で保存する項目・期間・送り先を変えたら、両方も直す |
 | `motovlog/` | ハーレーのモトブログ（LIBERTY MOTOVLOG）。OGP は `.github/scripts/ogp/generate-motovlog.js` |
 | `anniversary/` | 記念日ページ |
 | `workers/` | Cloudflare Workers（下表）。`workers/package.json` は全 Worker 共通の wrangler |

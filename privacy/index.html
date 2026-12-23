@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 個人情報の扱いを説明するページなので、アクセス解析は入れない -->
+  <title>プライバシーポリシー | tk.st</title>
+  <meta name="description" content="tk.st のアカウント、MAGI、アクセス解析で扱う個人情報の説明です。">
+  <link rel="canonical" href="https://tk.st/privacy/">
+  <link rel="icon" href="/images/favicons/st-favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="プライバシーポリシー | tk.st">
+  <meta property="og:description" content="tk.st のアカウント、MAGI、アクセス解析で扱う個人情報の説明です。">
+  <meta property="og:url" content="https://tk.st/privacy/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://tk.st/images/ogp/root-ogp.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/legal.css?v=20261224_1">
+</head>
+
+<body>
+  <header>
+    <nav aria-label="ページの移動"><a href="/">tk.st</a><a href="/terms/">利用規約</a></nav>
+  </header>
+  <main>
+      <h1>プライバシーポリシー</h1>
+      <p class="meta">制定日 <time datetime="2026-12-24">2026年12月24日</time> <span lang="en">(Japanese only)</span></p>
+      <p>武田 伸也（以下「運営者」）は、tk.st のアカウント、MAGI、アクセス解析での個人情報を次のとおり扱います。ほかの機能で入力する情報は、それぞれのページの説明に従って扱います。</p>
+      <h2 id="s1">1. アカウントで扱う情報</h2>
+      <table>
+        <thead><tr><th scope="col">情報</th><th scope="col">使う目的</th><th scope="col">保存する場所</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Google の名前、メールアドレス、プロフィール画像、Google の利用者 ID</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
+          <tr><th scope="row">登録したメールアドレス、パスキーの公開鍵、元に戻せない形に変えたパスワード</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
+          <tr><th scope="row">表示する名前（Google の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）と、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+          <tr><th scope="row">サインインの状態を示す Cookie</th><td data-label="使う目的">サインインを保つこと</td><td data-label="保存する場所">ブラウザ。照合用の値だけを tk.st（Cloudflare）に保存</td></tr>
+          <tr><th scope="row">接続元の IP アドレスを、元に戻しにくい形に変えた値</th><td data-label="使う目的">回数の制限、不正利用の防止</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>tk.st のデータベースには、メールアドレスの全体とプロフィール画像を保存しません。</li>
+        <li>Auth0 も、サインインの記録として IP アドレスやブラウザの種類などを扱います。</li>
+        <li>Google から受け取った情報は、サインインのためだけに使います。広告に使ったり、販売したりしません。Google API サービスのユーザーデータに関するポリシー（限定的な使用の要件を含む）に従います。</li>
+      </ul>
+      <h2 id="s2">2. 同期をオンにしたときに保存する情報</h2>
+      <p>サインインしただけでは、会話をアカウントに保存しません。MAGI の同期をオンにすると、次の内容を tk.st（Cloudflare）に保存し、ほかの端末で使えるようにします。</p>
+      <ul>
+        <li>画像を含まない会話</li>
+        <li>呼び方とカスタム指示</li>
+        <li>記憶</li>
+        <li>返答のモードなどの設定</li>
+      </ul>
+      <p>一時チャットは保存しません。運営者が同期した内容を見るのは、障害の対応、不正利用の調査、法令で必要な場合だけです。広告や AI の学習には使いません。</p>
+      <h2 id="s3">3. MAGI に入力した内容</h2>
+      <p>MAGI に送った内容は、アカウントの有無にかかわらず、回答を作るために外部の AI 事業者へ送ります。送り先、保存の期間、学習に使われるかどうかは、MAGI の「MAGIについて」にある「プライバシーポリシー」に書いています。</p>
+      <p>MAGI の設定の「会話をサイトに保存」は、最初からオンです。オンのときは、サインインしていなくても、質問と回答を IP アドレスと一緒に最長1年保存します。オフのときも、回答に Good / Bad や絵文字のリアクションを付けると、そのやり取りを IP アドレスと一緒に最長1年保存します。これらの記録に、アカウントの名前や ID は入れていません。ただし、会話を見分ける番号は同期した会話と同じなので、突き合わせると同じ会話だと分かります。</p>
+      <p>利用の上限を管理するため、IP アドレスと日ごとの利用量も記録します。</p>
+      <h2 id="s4">4. 外部の事業者</h2>
+      <p>運営者は、次の事業者のサービスを使って、アカウントの情報を保存、処理しています。</p>
+      <table>
+        <thead><tr><th scope="col">事業者</th><th scope="col">役割</th><th scope="col">会社の所在国</th><th scope="col">データの保存先</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Okta, Inc.（Auth0）</th><td data-label="役割">サインイン</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">日本の地域を選んでいます</td></tr>
+          <tr><th scope="row">Cloudflare, Inc.</th><td data-label="役割">サイトの配信、データの保存</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
+          <tr><th scope="row">Plus Five Five, Inc.（Resend）</th><td data-label="役割">パスワードの再設定などのメールの送信</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
+          <tr><th scope="row">Google LLC</th><td data-label="役割">Google でのサインイン、アクセス解析</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
+        </tbody>
+      </table>
+      <p>アメリカには、国全体に共通する包括的な個人情報保護法はなく、分野や州ごとに法律があります。運営者は、保存する情報を減らし、通信を暗号化し、管理画面に入れる人を限っています。</p>
+      <p>このページに書いた場合と、法令に基づく場合を除き、本人の同意なく個人情報を第三者に渡しません。</p>
+      <h2 id="s5">5. 保存する期間</h2>
+      <table>
+        <thead><tr><th scope="col">情報</th><th scope="col">期間</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">アカウントと同期した内容</th><td data-label="期間">アカウントを削除するまで。同期した内容だけを先に消すこともできます</td></tr>
+          <tr><th scope="row">サインインの状態</th><td data-label="期間">使わないまま30日、または最長90日</td></tr>
+          <tr><th scope="row">IP アドレスを変えた値</th><td data-label="期間">約8日</td></tr>
+          <tr><th scope="row">MAGI の利用の上限を管理する記録（IP アドレスを含みます）</th><td data-label="期間">約8日</td></tr>
+          <tr><th scope="row">消した会話の「消した」という印（中身は含みません）</th><td data-label="期間">約180日</td></tr>
+        </tbody>
+      </table>
+      <h2 id="s6">6. アカウントを削除したとき</h2>
+      <ul>
+        <li>名前と同期した内容を、tk.st からすぐに削除します。</li>
+        <li>続けて、Auth0 の登録と、サインインの方法を見分ける ID を削除します。通信の失敗などで残った場合は、自動でもう一度削除します。</li>
+        <li>障害に備えた控えには、最長30日残ります。</li>
+        <li>各端末に保存した会話は残ります。端末ごとに MAGI の履歴から削除してください。</li>
+        <li>「会話をサイトに保存」の記録は、アカウントとは別に保存しているため、一緒には消えません。</li>
+        <li>Google に残る tk.st との連携と、端末に残るパスキーは、Google と端末の設定から外してください。</li>
+      </ul>
+      <h2 id="s7">7. アクセス解析</h2>
+      <p>tk.st では、利用の状況を知るために、次のアクセス解析を使っています。見たページ、ブラウザの種類、おおよその地域などが、各社に送られます。</p>
+      <ul>
+        <li>Google アナリティクス: Google シグナルも使っています。Google で広告のカスタマイズをオンにしている方の訪問は、Google アカウントの情報と結び付くことがあります。</li>
+        <li>Microsoft Clarity: 画面の動き、クリック、スクロールを記録します。トップページと MAGI の画面は、文字を隠して記録します。</li>
+        <li>Ahrefs、Cloudflare: ページごとの訪問の数などを集計します。</li>
+      </ul>
+      <p>Google アナリティクスと Microsoft Clarity は Cookie を使います。Cookie は、ブラウザの設定で止められます。このページと利用規約のページには、Google アナリティクス、Microsoft Clarity、Ahrefs を入れていません。</p>
+      <h2 id="s8">8. 開示、訂正、削除などの請求</h2>
+      <p>本人は、自分の情報の開示、訂正、利用の停止、削除などを請求できます。アカウントのメニューでできないことは、tk.st の<a href="/contact/">お問い合わせページ</a>からご連絡ください。本人であることを確かめてから対応します。</p>
+      <p>運営者の住所と、安全のために取っている対策の詳しい内容も、同じ窓口でお答えします。</p>
+      <h2 id="s9">9. 変更</h2>
+      <p>この内容を変えるときは、tk.st でお知らせします。大きく変えるときは、始める日を前もってお知らせします。</p>
+  </main>
+  <footer>
+    <p>運営者: 武田 伸也 / <a href="/contact/">お問い合わせページ</a></p>
+  </footer>
+</body>
+
+</html>

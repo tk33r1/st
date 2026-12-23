@@ -3363,6 +3363,7 @@
     :is(#settings-options, #account-options) .setting-name { flex: 1 }
     :is(#settings-options, #account-options) .setting-value { color: var(--secondary-color) }
     #account-options p { margin: 0; padding: 6px 9px; color: var(--secondary-color); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere }
+    #account-options a { color: var(--primary-color); text-decoration: underline }
     #account-options .account-name { color: var(--text-color); font-size: 13px; font-weight: 600 }
     #account-options button:disabled { opacity: .5; cursor: default }
     #settings-options .setting-swatch { width: 13px; height: 13px; margin: 0 2px; border-radius: 50%; background: var(--swatch) }
@@ -4664,7 +4665,8 @@
   </script>
 </head>
 
-<body>
+<!-- data-clarity-mask: 会話と名前を Microsoft Clarity の記録に写さない -->
+<body data-clarity-mask="true">
   <!-- Google Tag Manager (noscript) -->
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59NWV9XK" height="0" width="0"
       style="display:none;visibility:hidden"></iframe></noscript>
@@ -4761,6 +4763,8 @@
     <h3><a href="?cmd=contact">contact</a></h3>
     <p>Contact me</p>
     <a href="https://tk.st/contact/">Contact Page</a>
+    <a href="https://tk.st/terms/">Terms of Use</a>
+    <a href="https://tk.st/privacy/">Privacy Policy</a>
     <h3><a href="?cmd=clear">clear</a></h3>
     <p>Clear terminal</p>
     <h3><a href="?cmd=help">help</a></h3>
@@ -5086,7 +5090,7 @@
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"
         style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span>©</span> <span
-          id="copyright-year"></span> <span>Shinya Takeda</span></span>
+          id="copyright-year"></span> <span>Shinya Takeda</span> <span>·</span> <a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="プライバシー" style="color:inherit">Privacy</a></span>
     </footer>
   </div>
 
@@ -18579,6 +18583,9 @@ function createAccountSync(io) {
         row('login', tr('Sign In', 'サインイン'), () => accountStart('login'));
         row('signup', tr('Create Account', 'アカウントを作成'), () => accountStart('signup'));
         text(tr('Use Google, a passkey or a password.', 'Google、パスキー、パスワードのどれかを使えます。'));
+        // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
+        text(''); accountOptions.lastChild.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>プライバシーポリシー</a>に同意したことになります。');
+        accountOptions.lastChild.querySelectorAll('a').forEach((link, i) => { link.href = ['/terms/', '/privacy/'][i]; link.target = '_blank'; link.rel = 'noopener'; });
       } else if (accountDeleting) {
         // 本人確認から戻ったところ。サーバーは、この確認を5分だけ受け付ける
         text(tr('Delete your account?', 'アカウントを削除しますか？'), 'account-name');
