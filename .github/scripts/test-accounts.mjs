@@ -162,7 +162,7 @@ test('サインイン: 画面で選んだ方法へ直接進み、GitHub は接�
   assert.equal(await connection(off, { intent: 'link' }), 400);
   assert.deepEqual(await connection(on, { intent: 'login', method: 'github' }), ['gh', null]);
   assert.deepEqual(await connection(line, { intent: 'signup', method: 'line' }), ['line', 'signup']);
-  const me = browser(on), github = { sub: 'github|7', nickname: 'octo' };
+  const me = browser(on), github = { sub: 'github|7', name: 'octo@example.com', nickname: 'octo' };
   assert.equal(await me.signIn(github, { intent: 'login', method: 'github' }), 'created');
   const { user, methods } = await me.session();
   assert.deepEqual([user.name, user.methods, methods], ['octo', ['github'], ['google', 'github', 'passkey']]);

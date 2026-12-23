@@ -18961,15 +18961,17 @@ function createAccountSync(io) {
       if (accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
     }
     // サインインから戻ったタブで、同期を始める。同期を始めることは、サインインの画面に書いてある。
-    // 印はその画面から進むときに付ける（URL の #account=signed-in だけでは始めない）。
+    // 印はその画面から進むときに付け、戻ったときに確かめる（URL の #account=signed-in だけでは始めない）。
+    // 別のタブに戻ることがあるので、進むときの印は localStorage に置く。
     // この端末の会話が別のアカウントのものなら、混ぜてよいかを本人に聞く（戻り値 true）
     function accountAutoSync() {
       try {
-        if (!account.user || sessionStorage.getItem(accountStartKey) !== '1') return false;
+        const asked = sessionStorage.getItem(accountStartKey) === '1';
         sessionStorage.removeItem(accountStartKey);
+        if (!account.user || !asked) return false;
         const state = accountSync.state();
         if (state.owner && state.owner !== account.user.ref) return true;
-        // 同期したままサインアウトしていたなら、その間に消した会話の印を残して続ける
+        // 期限切れで入り直したときは、その間に消した会話の印を残して続ける
         if (!state.on || state.epoch !== account.user.epoch || state.cleared !== localStorage.getItem('magi_history_cleared')) accountSync.turnOn(account.user.ref, account.user.epoch);
       } catch (_) {} // 保存できないブラウザでは同期しない（メニューに「同期を始める」が出る）
       return false;
@@ -18982,6 +18984,8 @@ function createAccountSync(io) {
       accountButton.classList.toggle('signed-in', !!user);
       accountButton.classList.toggle('attention', !!user && (!accountSyncing() || !!accountTold || accountChoice()));
       accountButton.querySelector('.account-avatar').textContent = user ? accountInitial() : '';
+      accountButton.setAttribute('aria-description', !user ? '' : tr(`Signed in: ${user.name}`, `サインイン中: ${user.name}`)
+        + (accountButton.classList.contains('attention') ? tr('. Needs your attention', '。確認することがあります') : ''));
     }
     // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
     function accountSignedOut() {
@@ -19036,7 +19040,7 @@ function createAccountSync(io) {
       try {
         if (!agentTemporary()) syncCurrentToSaved(); // ページを離れるので、今の会話を保存しておく
         const { url } = await accountRequest('POST', 'login', { intent, method });
-        if (intent === 'login' || intent === 'signup') try { sessionStorage.setItem(accountStartKey, '1'); } catch (_) {}
+        if (intent === 'login' || intent === 'signup') try { localStorage.setItem(accountStartKey, String(Date.now())); } catch (_) {}
         location.assign(url);
       } catch (error) {
         accountBusy = false;
@@ -19220,10 +19224,15 @@ function createAccountSync(io) {
         line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => showAccountView('manage'), '›');
         row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
+          // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで
+          if (accountSyncing()) await Promise.race([accountSync.run(owner), new Promise(done => setTimeout(done, 5000))]).catch(() => {});
+          if (account.user?.ref !== owner) return;
           // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
           await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
           if (account.user?.ref !== owner) return;
           clearTimeout(accountTimer);
+          // サインアウト中にこの端末で消した会話を、次のサインインでほかの端末からも消さない
+          accountSync.turnOff();
           account = { ...account, user: null };
           restoreMeditation();
           accountDialog.close();
@@ -19260,7 +19269,10 @@ function createAccountSync(io) {
     async function initAccount() {
       const result = /^#account=([a-z-]+)$/.exec(location.hash)?.[1];
       const transfer = pendingMeditationTransfer(result);
-      if (result && result !== 'signed-in' && result !== 'created') try { sessionStorage.removeItem(accountStartKey); } catch (_) {}
+      if (result) try {
+        if (['signed-in', 'created'].includes(result) && Date.now() - localStorage.getItem(accountStartKey) < 3600000) sessionStorage.setItem(accountStartKey, '1');
+        localStorage.removeItem(accountStartKey);
+      } catch (_) {}
       if (result) history.replaceState(history.state, '', location.pathname + location.search);
       try { await refreshAccount(transfer); }
       catch (_) {
@@ -19280,14 +19292,15 @@ function createAccountSync(io) {
       accountButton.hidden = false;
       const ask = accountAutoSync();
       paintAccountButton();
-      const good = account.user && {
+      const pick = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
+      const good = account.user && pick({
         'signed-in': tr('Signed in. ', 'サインインしました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         created: tr('Your account is ready. ', 'アカウントを作成しました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         linked: tr('Added. You can now sign in either way.', '追加しました。どの方法でもサインインできます。')
-      }[result];
+      }, result);
       if (good) showToast(good, 'info');
       if (ask || result && !good) {
-        accountNote = ask ? '' : {
+        accountNote = ask ? '' : pick({
           'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
           expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
@@ -19297,7 +19310,7 @@ function createAccountSync(io) {
           mismatch: tr('You signed in with a different account, so nothing was deleted.', '別のアカウントでサインインしたので、何も削除していません。'),
           deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
           'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
-        }[result] ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
+        }, result) ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
         accountDeleting = result === 'confirm-delete' && !!account.user;
         if (result === 'delete-finished') accountView = 'signup';
         openAccount();

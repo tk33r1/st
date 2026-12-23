@@ -61,7 +61,8 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
   // 出すのをやめた方法の人も、アカウントの削除（fresh）はできるようにする
   if (!method || !fresh && !connectionOf(env, method)) throw new Error('unknown_connection');
   // データベース接続の name はメールアドレスなので使わない（nickname は @ の前だけ）
-  const label = method === 'passkey' ? payload.nickname : payload.name || payload.nickname;
+  // GitHub などで名前を決めていない人の name も、メールアドレスになることがある
+  const label = method === 'passkey' || !payload.name || payload.name.includes('@') ? payload.nickname : payload.name;
   return { issuer, sub: payload.sub, method, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
 }
 

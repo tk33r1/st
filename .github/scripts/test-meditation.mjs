@@ -340,7 +340,7 @@ test('サインインから戻ると同期を始め、別のアカウントで�
   await page.waitForFunction(() => account?.user?.ref === 'alice');
   assert.equal(await page.evaluate(() => accountSyncing()), false);
   // サインインの画面から進んだタブは、取得に失敗しても、つながったところで始める
-  const leave = () => page.evaluate(() => sessionStorage.setItem('tk.account.sync-start', '1'));
+  const leave = () => page.evaluate(() => localStorage.setItem('tk.account.sync-start', String(Date.now())));
   await leave();
   api.offline = true;
   await page.goto(home + '?a#account=signed-in');
