@@ -165,6 +165,26 @@ try {
     assert.equal(await page.evaluate(() => attachments.length), 4);
     results.push(surface + '/concurrent-image-inputs-keep-four-image-limit');
 
+    // いま開いている会話を一覧で選び直しても、下書き・添付・受信中の回答を捨てない
+    await reset(); await send('REOPEN-CURRENT'); await page.locator('#agent-input').fill('DRAFT');
+    assert.deepEqual(await page.evaluate(() => {
+      const generation = agentGen, file = { url: '', type: 'image/png' }; attachments = [file];
+      loadSavedSession(currentSessionId);
+      agentBusy = true; loadSavedSession(currentSessionId); const busy = agentBusy; agentBusy = false;
+      const kept = { draft: agentInput.value, attached: attachments[0] === file, busy, same: generation === agentGen };
+      attachments = []; return kept;
+    }), { draft: 'DRAFT', attached: true, busy: true, same: true });
+    // 未読の印は、回答中に開き直したときも、その回答を保存するときに外れる
+    assert.deepEqual(await page.evaluate(() => {
+      const row = () => agentStoredSessions().find(s => s.id === currentSessionId);
+      agentChatUpdate(row(), { unread: true }, true); const before = row().unread;
+      agentBusy = true; loadSavedSession(currentSessionId); agentBusy = false;
+      agentHistory.push({ role: 'user', content: 'NEXT' }); syncCurrentToSaved(); const after = row().unread;
+      agentChatUpdate(row(), { unread: true }, true); agentHistory.push({ role: 'assistant', content: 'A' }); syncCurrentToSaved();
+      return { before, after: !!after, markedAgain: row().unread };
+    }), { before: true, after: false, markedAgain: true });
+    results.push(surface + '/reopening-current-chat-keeps-draft-and-reply');
+
     await reset(); await send('RATE-THEN-NAVIGATE'); const owner = await page.evaluate(() => currentSessionId);
     await beginRating(); await reset(); await send('OTHER-CHAT'); const other = await page.evaluate(() => currentSessionId);
     const firstReceipt = await finishRating();

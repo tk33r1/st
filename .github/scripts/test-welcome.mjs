@@ -193,6 +193,8 @@ test('MAGIの情報画面と戻り先は言語に追従し、FAQの開閉と報�
   assert.equal(await page.getAttribute('#agent-bug-images img', 'alt'), 'Attached image: test.png');
   await page.click('#agent-bug-images button');
   assert.equal(await page.locator('#agent-bug-images img').count(), 0);
+  // 書きかけが残っているので、閉じる前に確かめる
+  page.once('dialog', dialog => { assert.match(dialog.message(), /Discard/); dialog.accept(); });
   await page.click('#agent-bug-report-panel .agent-page-back');
   for (const [key, id, title] of [['terms', 'terms', '利用規約'], ['privacy', 'info', 'プライバシーポリシー'], ['version', 'version-info', 'バージョン情報']]) {
     await page.click(`[data-about="${key}"]`);
@@ -306,6 +308,43 @@ test('歯車からレイアウトとショートカットを開け、閉じる�
   assert.equal(await page.innerText('#settings-title'), 'キーボードショートカット');
   assert.match(await page.innerText('#settings-options'), /コマンドパレット/);
   await page.keyboard.press('Escape');
+});
+
+test('Ctrl+K の2打目は Ctrl を離して押せる。普段の T や S の入力は妨げない', async t => {
+  const page = await start(t, 1440, 900);
+  await page.locator('#agent-input').fill('');
+  await page.keyboard.type('test');
+  assert.equal(await page.inputValue('#agent-input'), 'test');
+  for (const [key, group] of [['t', 'accent'], ['s', 'shortcuts']]) {
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press(key);
+    await page.waitForSelector(`#site-settings[open] [data-group="${group}"]`);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#site-settings[open]').count(), 0);
+  }
+  assert.equal(await page.inputValue('#agent-input'), 'test');
+  // ほかの文字を挟んだら、待ち状態を解いて文字をそのまま入力する
+  await page.locator('#agent-input').focus();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('at');
+  assert.equal(await page.inputValue('#agent-input'), 'testat');
+});
+
+test('アカウント: 描き直しは一覧の外のフォーカスを奪わず、済んでいるサインアウトを完了させる', async t => {
+  const page = await start(t, 1440, 900);
+  await page.route('**/user/api/**', route => route.request().url().endsWith('/session')
+    ? route.fulfill({ json: { enabled: true, csrf: 'c', user: { ref: 'me', epoch: 1, name: 'T', methods: ['google'] } } })
+    : route.fulfill({ status: 401, json: { error: 'signed_out' } }));
+  await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
+  await page.reload();
+  await page.click('[data-act="account"]');
+  assert.ok(await page.locator('#account-options').evaluate(el => el.contains(document.activeElement)));
+  await page.focus('#account-close');
+  await page.evaluate(() => renderAccount());
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
+  await page.click('#account-options [data-value="logout"]');
+  await page.waitForSelector('#account-options [data-value="login"]');
+  assert.match(await page.textContent('#account-options [role="status"]'), /Signed out/);
 });
 
 test('文字サイズは領域別に反映・保存でき、狭い画面でも入力欄とカーソルが追従する', async t => {

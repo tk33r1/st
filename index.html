@@ -11437,14 +11437,17 @@ function showAgentSettings() {
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
-  bindAgentAppearance(panel, function (lang) {
+  panel.agentUnsaved = function () {
     var nameInput = panel.querySelector('#personal-name');
     var personalDirty = nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden;
     // 新規の下書きと既存の記憶の編集は、呼び方・カスタム指示とは別に保存する。
     var memoryDirty = Array.from(panel.querySelectorAll('#memory-editor textarea')).some(function (area) {
       return area.value !== area.defaultValue;
     });
-    if ((personalDirty || memoryDirty)
+    return personalDirty || memoryDirty;
+  };
+  bindAgentAppearance(panel, function (lang) {
+    if (panel.agentUnsaved()
       && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
     // 設定を新しい言語で開き直し、言語の行に戻る（戻るボタンは︙のメニューへ戻す）
     closeAgentPanels();
@@ -15274,6 +15277,7 @@ function agentChatUpdate(session, change, quiet) {
   var record = Object.assign({}, rows[n], change, { timestamp: (Number(session.timestamp) || 0) + 1 });
   Object.keys(change).forEach(function (key) { if (change[key] === false && key !== 'custom_title') delete record[key]; });
   rows[n] = record;
+  if ('unread' in change && agentReadLater === record.id) agentReadLater = null;
   // 一時チャットからでも、明示的に変更した通常履歴の行だけを書き戻す。
   try {
     agentNormalStorage(function () {
@@ -15292,8 +15296,11 @@ function agentChatUpdate(session, change, quiet) {
   return true;
 }
 // 開いた会話の未読の印を外す（loadSavedSession が開く前に呼ぶ）
+// 回答中は保存した行を書き換えられない。いま開いている会話なら、回答を保存するとき（syncCurrentToSaved）に未読の印を外す
+var agentReadLater = null;
 function agentChatMarkRead(id) {
   var row;
+  if (agentBusy && id === currentSessionId) { agentReadLater = id; return; }
   try { row = agentStoredSessions().find(function (s) { return s && s.id === id; }); } catch (_) { return; }
   if (row && row.unread === true) agentChatUpdate(row, { unread: false }, true);
 }
@@ -16775,13 +16782,14 @@ async function unregisterReaction(bar, target) {
       const stamp = Date.now(), customTitle = !!(typeof agentTitleManual !== 'undefined' && agentTitleManual) || !!(stored && stored.custom_title === true);
       sessions.unshift({
         ...(pinned ? { pinned: true } : {}),
-        ...(stored && stored.unread === true ? { unread: true } : {}),
+        ...(stored && stored.unread === true && agentReadLater !== currentSessionId ? { unread: true } : {}),
         ...(customTitle ? { custom_title: true } : {}),
         id: currentSessionId,
         timestamp: stamp,
         title: title,
         history: [...agentHistory], reply_language: cleanReplyLanguage(agentReplyLanguage)
       });
+      if (agentReadLater === currentSessionId) agentReadLater = null;
       trimAgentChats(sessions, MAX_SAVED_SESSIONS);
       safeStore('magi_saved_sessions', sessions);
       agentSavedBase = { id: currentSessionId, stamp, text: JSON.stringify(agentHistory) };
@@ -16814,9 +16822,12 @@ function prepareAgentPage(id) {
   if (parent) { parent.hidden = true; parent.inert = true; agentPageStack.push(parent); }
   closeAgentPanels(true);
 }
-function backAgentPage() {
+// confirmUnsaved は、本人が閉じる操作（戻る矢印・Esc・Androidの戻る）のとき。書きかけがあれば確かめ、やめたら閉じない。
+function backAgentPage(confirmUnsaved) {
   var panel = document.querySelector('.agent-info-page:not([hidden])');
   if (!panel) return false;
+  if (confirmUnsaved && panel.agentUnsaved && panel.agentUnsaved()
+    && !confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'))) return true;
   var returnFocus = panel.agentReturnFocus;
   closeAgentPanels(true);
   var parent = agentPageStack.pop();
@@ -16833,9 +16844,10 @@ function agentPageHeader(title) {
 }
 function bindAgentPage(panel, opener) {
   panel.agentReturnFocus = opener;
-  panel.querySelector('.agent-page-back').addEventListener('click', backAgentPage);
+  panel.querySelector('.agent-page-back').addEventListener('click', function () { backAgentPage(true); });
   panel.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); backAgentPage(); return; }
+    if (event.isComposing || event.keyCode === 229) return; // 変換の取り消しの Esc で画面を閉じない
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); backAgentPage(true); return; }
     if (event.key !== 'Tab') return;
     // 無効・非表示の項目と、隠して保持している親画面はTabの対象にしない。
     var items = Array.from(panel.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]')).filter(function (el) {
@@ -16882,7 +16894,7 @@ function makeAgentPanel(id, title, bodyHTML) {
         const close = panel.querySelector('.agent-panel-close');
         panel.onAgentClose = hadFocus => { if (hadFocus && opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true }); };
         close.addEventListener('click', () => removeAgentPanel(panel));
-        panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); removeAgentPanel(panel); } });
+        panel.addEventListener('keydown', e => { if (e.key === 'Escape' && !isImeKey(e)) { e.preventDefault(); e.stopPropagation(); removeAgentPanel(panel); } });
         close.focus({ preventScroll: true });
       }
       return panel;
@@ -17061,9 +17073,11 @@ function showHistoryPanel() {
     }
 
     function loadSavedSession(id) {
+      // いま開いている会話を選び直しただけなら、入力中の文・添付・受信中の回答をそのままにする。別のタブで変わっていたときだけ読み直す
+      const reopened = !agentTemporary() && id === currentSessionId && agentHistory.length > 0;
+      if (reopened && (agentBusy || !agentStoredConflict(loadSavedSessions().find(s => s.id === id)))) { agentChatMarkRead(id); return; }
       agentEndTemporary();
       syncCurrentToSaved(); // 現在の会話を保存
-      if (agentBusy && id === currentSessionId) { dropAgentRequest(); agentBusy = false; }
       agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
 
       const session = loadSavedSessions().find(s => s.id === id);
@@ -17084,6 +17098,7 @@ function showHistoryPanel() {
       renderHistoryToLog(agentHistory);
       updateAgentActionButtons();
       // 入力中の文と添付は、離れた会話へ向けたもの。開いた会話の次の質問に付けない（新しい会話・一時チャットの終了と同じく空にする）
+      if (reopened) return;
       agentInput.value = ''; attachments = []; attachNotice = '';
       renderAttachTray(); fitAgentInput();
     }
@@ -17379,6 +17394,7 @@ function showBugReportPanel() {
     update();
   };
   panel.refreshLanguage();
+  panel.agentUnsaved = function () { return !!input.value.trim() || images.length > 0; };
   var oldClose = panel.onAgentClose;
   panel.onAgentClose = function (hadFocus) {
     closed = true;
@@ -18044,7 +18060,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       settingsOptions.querySelector('input').focus();
     }
     function renderShortcuts() {
-      const chord = key => [modKey, 'K', '→', modKey, key];
+      const chord = key => [modKey, 'K', '→', key];
       const sections = [
         [tr('General', '全般'), [
           WELCOME_TIPS[0], [[modKey, 'P'], 'Quick Open', 'ファイルを開く'],
@@ -18170,6 +18186,8 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
  * - 会話ごとに「最後に合わせた版」（rev と中身の hash）を覚え、片方だけが変わっていればそちらを採る。両方で変わっていれば、
  *   続きになっている方（長い方）を採り、枝分かれしていれば両方を別の会話として残す。
  * - ほかの端末から消すのは、本人が消した会話だけ。上限で一覧から外れた会話や、ブラウザが消した保存は、削除とみなさない。
+ * - 設定は、最後に合わせた中身（body）も覚える。記憶を両方の端末で変えたとき、消した項目と増えた項目を見分けるため。
+ * - 保存量の上限で断られた分（full）は、中身が変わるか、何かが消えて空きができるか、1日たつまで送り直さない。
  * - 呼び方・カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
  * - 画像の付いた会話は送らない（画像を落とした写しが、元の会話を上書きしないように）。一時チャットは扱わない。 */
 function createAccountSync(io) {
@@ -18181,8 +18199,8 @@ function createAccountSync(io) {
   function table(value) { return Object.assign(Object.create(null), value); }
   function state() {
     var s = read(STATE, null);
-    if (!s || s.v !== 1) return { v: 1, owner: null, on: false, cursor: 0, items: table() };
-    s.items = table(s.items);
+    if (!s || s.v !== 1) return { v: 1, owner: null, on: false, cursor: 0, items: table(), full: table() };
+    s.items = table(s.items); s.full = table(s.full);
     return s;
   }
   // 動いている間に本人がオフにした・アカウントを替えたなら、その状態を書き戻さずに止まる
@@ -18206,14 +18224,15 @@ function createAccountSync(io) {
     var list = chats.slice(), touched = [], copies = 0, settings = io.readSettings(), changed = {}, asked = choices(), dropped = deletions();
     items.forEach(function (item) {
       var known = s.items[item.id];
+      if (item.body === null) s.full = table(); // 空きができた。断られた分も送り直す
       if (item.id.indexOf('set:') === 0) {
         var name = item.id.slice(4), own = settings[name], theirs = item.body === null ? null : io.cleanSetting(name, item.body);
         if (theirs === null) { s.items[item.id] = { rev: item.rev, hash: own === undefined ? '' : io.hash(own) }; return; }
-        s.items[item.id] = { rev: item.rev, hash: io.hash(theirs) };
+        s.items[item.id] = { rev: item.rev, hash: io.hash(theirs), body: theirs };
         if (own === theirs) return;
         // 両方で変わっていれば、混ぜ方は mergeSetting が決める。null は、本人に選んでもらうもの
         var both = own !== undefined && !(known && known.hash === io.hash(own));
-        var value = both ? io.mergeSetting(name, own, theirs) : theirs;
+        var value = both ? io.mergeSetting(name, own, theirs, known && known.body) : theirs;
         if (value === null) { asked[name] = theirs; write(CHOICES, asked); }
         else if (value !== own) settings[name] = changed[name] = value;
         return;
@@ -18277,6 +18296,7 @@ function createAccountSync(io) {
     function add(key, body, hash) {
       var known = s.items[key];
       if (known && known.hash === hash) return;
+      if (s.full[key] === hash) { report.full = true; return; }
       var bytes = new TextEncoder().encode(JSON.stringify(body)).length;
       if (bytes > MAX_BYTES) { report.skipped++; return; }
       queue.push({ id: key, base: known ? known.rev : 0, body: body, hash: hash, bytes: bytes });
@@ -18295,12 +18315,13 @@ function createAccountSync(io) {
       answer.results.forEach(function (result) {
         var sent = batch.find(function (row) { return row.id === result.id; });
         if (result.status === 'ok') {
-          if (sent.body === null) { forget(sent.id); delete s.items[sent.id]; }
-          else s.items[sent.id] = { rev: result.rev, hash: sent.hash };
+          delete s.full[sent.id];
+          if (sent.body === null) { forget(sent.id); delete s.items[sent.id]; s.full = table(); }
+          else { s.items[sent.id] = { rev: result.rev, hash: sent.hash }; if (sent.id.indexOf('set:') === 0) s.items[sent.id].body = sent.body; }
           if (result.rev === s.cursor + 1) s.cursor = result.rev; // 自分の書き込みだけなら、受け取り直さない
         }
         else if (result.status === 'conflict') { conflicts.push(result); retry = true; }
-        else if (result.status === 'full') report.full = true;
+        else if (result.status === 'full') { report.full = true; s.full[sent.id] = sent.hash; }
         else retry = true;
       });
       if (conflicts.length) await apply(s, conflicts);
@@ -18317,7 +18338,11 @@ function createAccountSync(io) {
     var chats = io.readChats();
     // 会話の保存だけがブラウザに消された。最初から受け取り直す
     if (chats && !chats.length && Object.keys(s.items).some(function (key) { return key.indexOf('chat:') === 0 && !s.items[key].skip; })
-      && !Object.keys(deletions()).length) { s.items = table(); s.cursor = 0; }
+      && !Object.keys(deletions()).length) {
+      Object.keys(s.items).forEach(function (key) { if (key.indexOf('chat:') === 0) delete s.items[key]; });
+      s.cursor = 0;
+    }
+    if (!(io.now() - s.fullAt < 86400000)) { s.full = table(); s.fullAt = io.now(); }
     // 送ってから受け取る。先に受け取ると、この端末にしか無い会話が、送る前に一覧の上限で外れる
     var more = await push(s, report);
     await pull(s);
@@ -18386,15 +18411,21 @@ function createAccountSync(io) {
       try { return agentParseImport(JSON.stringify({ schema: AGENT_EXPORT_SCHEMA, version: 2, sessions: [], settings: { [name]: value } })).settings[name] ?? null; }
       catch (_) { return null; }
     }
-    function accountMergeSetting(name, own, theirs) {
+    // base は、この端末が最後にアカウントと合わせた中身（初めて合わせるときは無い）
+    function accountMergeSetting(name, own, theirs, base) {
       if (name === 'magi_personalization_v1') {
         const empty = value => { const p = JSON.parse(value); return !p.preferred_name.trim() && !p.custom_instructions.trim(); };
         return empty(own) ? theirs : empty(theirs) ? own : null;
       }
       if (name !== 'magi_memory_v1') return theirs;
-      const merged = JSON.parse(theirs), keys = new Set(merged.items.map(item => agentMemoryKey(item.text)));
-      for (const item of JSON.parse(own).items) {
-        if (keys.has(agentMemoryKey(item.text)) || merged.items.length >= AGENT_MEMORY_MAX
+      // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
+      const mine = JSON.parse(own), merged = JSON.parse(theirs), before = base ? JSON.parse(base) : null;
+      const keysOf = value => new Set(value.items.map(item => agentMemoryKey(item.text)));
+      const synced = before ? keysOf(before) : new Set(), kept = keysOf(mine), keys = keysOf(merged);
+      if (before && mine.enabled !== before.enabled) merged.enabled = mine.enabled;
+      merged.items = merged.items.filter(item => kept.has(agentMemoryKey(item.text)) || !synced.has(agentMemoryKey(item.text)));
+      for (const item of mine.items) {
+        if (keys.has(agentMemoryKey(item.text)) || synced.has(agentMemoryKey(item.text)) || merged.items.length >= AGENT_MEMORY_MAX
           || agentMemoryLength(merged.items) + Array.from(item.text).length > AGENT_MEMORY_TOTAL_MAX) continue;
         keys.add(agentMemoryKey(item.text)); merged.items.push(item);
       }
@@ -18447,6 +18478,12 @@ function createAccountSync(io) {
       clearTimeout(accountTimer);
       if (accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
     }
+    // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
+    function accountSignedOut() {
+      clearTimeout(accountTimer);
+      account = { enabled: account.enabled, user: null };
+      accountNote = tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。');
+    }
     async function runAccountSync() {
       if (!accountSyncing() || document.visibilityState !== 'visible') return;
       try {
@@ -18456,7 +18493,7 @@ function createAccountSync(io) {
       } catch (error) {
         if (error.code === 'busy') { accountTouch(15000); return; } // 回答中・一時チャット中は待つ
         if (error.code === 'off') return;
-        if (error.status === 401) { account = { enabled: account.enabled, user: null }; accountNote = tr('You were signed out. Sign in again to keep syncing.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'); }
+        if (error.status === 401) accountSignedOut();
         else if (error.code === 'account_changed') { await refreshAccount().catch(() => {}); accountNote = ''; }
         else if (error.code === 'sync_cleared') { accountSync.turnOff(); accountNote = tr('Sync was turned off because the synced data in your account was deleted. Chats on this device are kept.', 'アカウントの同期データが削除されたので、同期を止めました。この端末の会話は残っています。'); }
         else if (error.code === 'storage') accountNote = tr('Saved chats could not be opened in this browser, so they cannot sync.', 'このブラウザでは保存した会話を開けないので、同期できません。');
@@ -18474,7 +18511,8 @@ function createAccountSync(io) {
         location.assign(url);
       } catch (error) {
         accountBusy = false;
-        accountNote = error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
+        if (error.status === 401) accountSignedOut();
+        else accountNote = error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
           : tr('Could not open the sign-in page. Try again later.', 'サインインの画面を開けませんでした。時間をおいてお試しください。');
         renderAccount();
       }
@@ -18483,7 +18521,10 @@ function createAccountSync(io) {
       if (accountBusy) return;
       accountBusy = true; renderAccount();
       try { await work(); }
-      catch (_) { accountNote = tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'); }
+      catch (error) {
+        if (error.status === 401) accountSignedOut();
+        else accountNote = tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
+      }
       accountBusy = false; renderAccount();
     }
     async function accountTurnOn() {
@@ -18495,9 +18536,10 @@ function createAccountSync(io) {
       accountSync.turnOn(account.user.ref, account.user.epoch); accountNote = '';
       accountTouch(0);
     }
-    function renderAccount() {
+    // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
+    function renderAccount(opened = false) {
       if (!accountDialog.open) return;
-      const focus = accountOptions.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+      const refocus = opened || accountOptions.contains(document.activeElement), focus = refocus ? document.activeElement.dataset.value : null;
       accountOptions.replaceChildren();
       const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); };
       const line = () => accountOptions.insertAdjacentHTML('beforeend', '<div class="setting-divider"></div>');
@@ -18547,14 +18589,15 @@ function createAccountSync(io) {
           });
         });
         row('logout', tr('Sign Out', 'サインアウト'), () => accountAction(async () => {
-          await accountRequest('POST', 'logout', {});
+          // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
+          await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
           clearTimeout(accountTimer);
           account = { enabled: account.enabled, user: null };
           accountNote = tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。');
         }));
       }
       if (accountNote) { line(); text(accountNote); accountOptions.lastChild.setAttribute('role', 'status'); }
-      (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
+      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
     }
     function positionAccount() {
       const rect = accountButton.getBoundingClientRect();
@@ -18567,7 +18610,7 @@ function createAccountSync(io) {
       positionAccount();
       accountButton.setAttribute('aria-expanded', 'true');
       accountDialog.showModal();
-      renderAccount();
+      renderAccount(true);
     }
     bindOptionList(accountDialog, accountOptions);
     window.addEventListener('resize', () => { if (accountDialog.open) positionAccount(); });
@@ -18602,7 +18645,7 @@ function createAccountSync(io) {
     window.addEventListener('pageshow', event => {
       if (!event.persisted || !account) return;
       accountBusy = false;
-      refreshAccount().catch(() => {}).then(renderAccount);
+      refreshAccount().catch(() => {}).then(() => renderAccount());
     });
     if (accountAllowed) initAccount();
 
@@ -18829,16 +18872,18 @@ function createAccountSync(io) {
       const key = e.key.toLowerCase(); // Shift (and Caps Lock) turn 'p' into 'P'
       // Ctrl+K の後で Ctrl を押し直しても、次の文字まで待つ。
       if (key === 'control' || key === 'meta') return;
+      if (!mod && !chordK) return;
       // an open dialog owns the keyboard: the APK dialog, the palette, a modal <dialog> (emoji picker,
       // temporary-chat settings), MAGI's camera and prompt sheet, and the "connection closed" overlay.
       // Alt（欧州配列の AltGr は Ctrl+Alt として届く）と、Shift の組み合わせ（Ctrl+Shift+P だけを使う）はブラウザ・入力に任せる
-      if (!mod || e.altKey || modalOpen() || document.querySelector('dialog[open], #close-overlay, #agent-camera-panel, .prompt-sheet')) { chordK = false; return; }
+      if (e.altKey || isImeKey(e) || modalOpen() || document.querySelector('dialog[open], #close-overlay, #agent-camera-panel, .prompt-sheet')) { chordK = false; return; }
+      // 2打目は Ctrl/⌘ なしで受ける。Ctrl/⌘+T はブラウザが新しいタブを開き、ページには届かない
       if (chordK) {
         chordK = false; if (chordTimer) clearTimeout(chordTimer);
         if (key === 't' && !e.shiftKey) { e.preventDefault(); openSettings('accent'); return; }
         if (key === 's' && !e.shiftKey) { e.preventDefault(); openSettings('shortcuts'); return; }
       }
-      if (e.shiftKey && key !== 'p') return;
+      if (!mod || (e.shiftKey && key !== 'p')) return;
       const SHORTCUTS = {
         p: () => openPalette(e.shiftKey ? '>' : ''),
         b: toggleSidebar,

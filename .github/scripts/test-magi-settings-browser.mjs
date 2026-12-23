@@ -128,9 +128,18 @@ try {
     await assertFocused(page.locator('#agent-bug-attach'));
     await picker.setInputFiles(image('閉じる前.png'));
     await page.waitForFunction(()=>document.querySelectorAll('#agent-bug-images li').length===1);
+    // 変換を取り消す Esc では閉じない。書きかけがあれば確かめ、取り消したら本文も画像も残す。
+    await input.fill('書きかけ');
+    const asked=[]; let discard=false; const onDialog=dialog=>{asked.push(dialog.type());return discard?dialog.accept():dialog.dismiss();}; page.on('dialog',onDialog);
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',keyCode:229,isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(asked.length,0); assert.equal(await input.inputValue(),'書きかけ');
+    await input.press('Escape'); await page.locator('#agent-bug-report-panel .agent-page-back').click();
+    assert.deepEqual(asked,['confirm','confirm']); assert.equal(await input.inputValue(),'書きかけ'); assert.equal(await page.locator('#agent-bug-images li').count(),1);
+    discard=true;
     await input.fill('閉じる間の送信'); deferReply=true; await send.click();
     await page.waitForFunction(()=>!!window.bugSignal);
     await page.locator('#agent-bug-report-panel .agent-page-back').click();
+    assert.equal(asked.length,3); page.off('dialog',onDialog);
     assert.equal(await page.evaluate(()=>bugSignal.aborted),true,'閉じると送信を中止する');
     assert.equal(await page.evaluate(()=>bugUrls.size),0);
     assert.equal(await page.locator('#agent-bug-report-panel').count(), 0);

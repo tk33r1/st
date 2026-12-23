@@ -9795,14 +9795,15 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
       assert.ok(!sheetBox.textContent.includes('**'));
     }
 
-    // 5f) 構造確認: code_blocks送信・unread保持・同会話再読込のagentBusy解除・設定言語切替のdisabled保護・マルチタッチ識別子・reduced-motion
+    // 5f) 構造確認: code_blocks送信・unread保持・同会話を開き直しても回答を止めない・設定言語切替のdisabled保護・マルチタッチ識別子・reduced-motion
     assert.match(src, /rich_reply: true, code_blocks: true,/);
     assert.match(src, /stored && stored\.unread === true/);
-    assert.match(src, /if \(agentBusy && id === currentSessionId\) \{ dropAgentRequest\(\); agentBusy = false; \}\s*\n\s*agentChatMarkRead\(id\);/);
+    assert.match(src, /if \(reopened && \(agentBusy \|\| !agentStoredConflict\(.*\) \{\s*agentChatMarkRead\(id\);/);
     assert.match(src, /if \(keptMid === false\)/);
     assert.match(src, /var personalDirty = nameInput && !nameInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden;/);
     assert.match(src, /area\.value !== area\.defaultValue/);
-    assert.match(src, /if \(\(personalDirty \|\| memoryDirty\)\s*\n\s*&& !confirm\(/);
+    assert.match(src, /return personalDirty \|\| memoryDirty;/);
+    assert.match(src, /if \(panel\.agentUnsaved\(\)\s*\n\s*&& !confirm\(/);
     assert.match(src, /function agentReducedMotion\(\)/);
     assert.match(src, /if \(agentReducedMotion\(\)\) \{ dialog\.style\.transition = ''; dialog\.style\.transform = ''; return; \}/);
     assert.match(src, /function emojiTouchEnded\(e, id\)/);

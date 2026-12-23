@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
-const { SignJWT, exportJWK, generateKeyPair } = await import(createRequire(new URL('workers/package.json', root)).resolve('jose'));
+const { SignJWT, exportJWK, generateKeyPair } = await import(pathToFileURL(createRequire(new URL('workers/package.json', root)).resolve('jose')));
 const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
 const { ipGroup } = await import(new URL('workers/accounts/src/util.js', root));
 console.log = () => {};
@@ -199,7 +200,7 @@ const home = read('index.html');
 const block = home.slice(home.indexOf('// ACCOUNT_SYNC_BEGIN'), home.indexOf('// ACCOUNT_SYNC_END'));
 const cyrb = text => { let h = 5381; for (const c of text) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(16) + text.length; };
 const chat = (id, texts, timestamp = 1, extra = {}) => ({ id, title: texts[0], timestamp, history: texts.map(content => ({ role: 'user', content })), ...extra });
-function device(net, { max = 50 } = {}) {
+function device(net, { max = 50, merge } = {}) {
   const store = new Map(), context = vm.createContext({ TextEncoder, Error, Promise });
   vm.runInContext(block + '\nthis.create = createAccountSync;', context);
   const self = { chats: [], settings: {}, busy: false, copies: 0, requests: [], store };
@@ -209,7 +210,7 @@ function device(net, { max = 50 } = {}) {
     hash: cyrb, now: () => 123, newId: () => 'copy_' + Math.random().toString(36).slice(2) + n++, busy: () => self.busy,
     cleanChat: row => row && row.history && !JSON.stringify(row.history).includes('image_url') ? structuredClone(row) : null,
     cleanSetting: (_name, value) => typeof value === 'string' ? value : null,
-    mergeSetting: (name, own, theirs) => name === 'memory' ? [...new Set([...theirs.split(','), ...own.split(',')])].join(',') : name === 'me' ? null : theirs,
+    mergeSetting: merge || ((name, own, theirs) => name === 'memory' ? [...new Set([...theirs.split(','), ...own.split(',')])].join(',') : name === 'me' ? null : theirs),
     readChats: () => self.chats, readSettings: () => ({ ...self.settings }),
     writeChats: async (list, _touched, synced) => {
       list = list.slice().sort((a, b) => b.timestamp - a.timestamp);
@@ -343,6 +344,37 @@ test('同期: 呼び方などが両方で違えば、選ぶまでどちらも変
     b.sync.choose('me', useAccount); await b.run(); await a.run();
     assert.equal(a.settings.me, useAccount ? 'A' : 'B'); assert.equal(b.settings.me, useAccount ? 'A' : 'B'); assert.equal(b.sync.choices().length, 0);
   }
+});
+
+test('同期: 片方で消した記憶は、もう片方で増えた記憶と混ざっても戻らない', async () => {
+  const merge = new Function('agentMemoryKey', 'agentMemoryLength', 'AGENT_MEMORY_MAX', 'AGENT_MEMORY_TOTAL_MAX', 'accountCleanSetting',
+    home.slice(home.indexOf('function accountMergeSetting('), home.indexOf('var accountSync =')) + '; return accountMergeSetting;')(
+    text => text, items => items.reduce((sum, item) => sum + item.text.length, 0), 30, 4000, (_name, value) => value);
+  const key = 'magi_memory_v1', memory = (enabled, ...texts) => JSON.stringify({ version: 1, enabled, items: texts.map(text => ({ text, at: 1 })) });
+  const seen = d => { const value = JSON.parse(d.settings[key]); return [value.enabled, ...value.items.map(item => item.text).sort()]; };
+  const { ctx, one } = await pair(), two = browser(ctx); await two.signIn(google);
+  const a = device(one, { merge }), b = device(two, { merge });
+  // 初めて合わせるときは、両方の項目を残す
+  a.settings = { [key]: memory(true, 'x', 'y') }; b.settings = { [key]: memory(true, 'y', 'w') };
+  await a.on(); await b.on(); await a.run(); assert.deepEqual(seen(a), [true, 'w', 'x', 'y']); assert.deepEqual(seen(b), seen(a));
+  // a で x を消してオフに、b で w を消して z を追加
+  a.settings[key] = memory(false, 'w', 'y'); b.settings[key] = memory(true, 'x', 'y', 'z');
+  await b.run(); await a.run(); await b.run();
+  assert.deepEqual(seen(a), [false, 'y', 'z']); assert.deepEqual(seen(b), [false, 'y', 'z']);
+});
+
+test('同期: 保存量の上限で断られた会話は、空きができるまで送り直さない', async () => {
+  const { ctx, a, b } = await pair(), db = ctx.env.DB.db, posts = () => a.requests.filter(row => row.startsWith('POST')).length;
+  a.chats = [chat('one', ['1'])]; await a.on(); await b.on();
+  db.exec('UPDATE sync_items SET size = 50000000');
+  a.chats.push(chat('two', ['2'], 2)); a.requests.length = 0;
+  assert.equal((await a.run()).full, true); assert.equal(posts(), 1);
+  assert.equal((await a.run()).full, true); assert.equal(posts(), 1);
+  // 中身が変わった会話は、一度だけ試す
+  a.chats = a.chats.map(row => row.id === 'two' ? chat('two', ['2', '3'], 3) : row); await a.run(); await a.run(); assert.equal(posts(), 2);
+  // ほかの端末で消して空きができたら、送り直す
+  b.drop('one'); await b.run(); assert.equal((await a.run()).full, true); assert.equal((await a.run()).full, false);
+  await b.run(); assert.deepEqual(ids(b), ['two']);
 });
 
 test('同期: 別のタブで人が替わったら混ぜず、回答中は通信もしない', async () => {

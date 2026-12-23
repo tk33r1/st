@@ -3125,14 +3125,17 @@ function showAgentSettings() {
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
-  bindAgentAppearance(panel, function (lang) {
+  panel.agentUnsaved = function () {
     var nameInput = panel.querySelector('#personal-name');
     var personalDirty = nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden;
     // 新規の下書きと既存の記憶の編集は、呼び方・カスタム指示とは別に保存する。
     var memoryDirty = Array.from(panel.querySelectorAll('#memory-editor textarea')).some(function (area) {
       return area.value !== area.defaultValue;
     });
-    if ((personalDirty || memoryDirty)
+    return personalDirty || memoryDirty;
+  };
+  bindAgentAppearance(panel, function (lang) {
+    if (panel.agentUnsaved()
       && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
     // 設定を新しい言語で開き直し、言語の行に戻る（戻るボタンは︙のメニューへ戻す）
     closeAgentPanels();
@@ -3847,7 +3850,8 @@ function syncCurrentToSaved() {
     safeStore('magi_current_history', agentHistory); // 本文を、この ID と組にし直す
   }
   var stamp = Date.now(), customTitle = !!(typeof agentTitleManual !== 'undefined' && agentTitleManual) || !!(stored && stored.custom_title === true);
-  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), ...(stored && stored.unread === true ? { unread: true } : {}), ...(customTitle ? { custom_title: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
+  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), ...(stored && stored.unread === true && agentReadLater !== currentSessionId ? { unread: true } : {}), ...(customTitle ? { custom_title: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
+  if (agentReadLater === currentSessionId) agentReadLater = null;
   if (!nativeAndroid) trimAgentChats(sessions, 50);
   writeSavedSessions(sessions);
   agentSavedBase = { id: currentSessionId, stamp: stamp, text: JSON.stringify(agentHistory) };
@@ -5028,6 +5032,7 @@ function agentChatUpdate(session, change, quiet) {
   var record = Object.assign({}, rows[n], change, { timestamp: (Number(session.timestamp) || 0) + 1 });
   Object.keys(change).forEach(function (key) { if (change[key] === false && key !== 'custom_title') delete record[key]; });
   rows[n] = record;
+  if ('unread' in change && agentReadLater === record.id) agentReadLater = null;
   // 一時チャットからでも、明示的に変更した通常履歴の行だけを書き戻す。
   try {
     agentNormalStorage(function () {
@@ -5046,8 +5051,11 @@ function agentChatUpdate(session, change, quiet) {
   return true;
 }
 // 開いた会話の未読の印を外す（loadSavedSession が開く前に呼ぶ）
+// 回答中は保存した行を書き換えられない。いま開いている会話なら、回答を保存するとき（syncCurrentToSaved）に未読の印を外す
+var agentReadLater = null;
 function agentChatMarkRead(id) {
   var row;
+  if (agentBusy && id === currentSessionId) { agentReadLater = id; return; }
   try { row = agentStoredSessions().find(function (s) { return s && s.id === id; }); } catch (_) { return; }
   if (row && row.unread === true) agentChatUpdate(row, { unread: false }, true);
 }
@@ -6444,9 +6452,12 @@ function prepareAgentPage(id) {
   if (parent) { parent.hidden = true; parent.inert = true; agentPageStack.push(parent); }
   closeAgentPanels(true);
 }
-function backAgentPage() {
+// confirmUnsaved は、本人が閉じる操作（戻る矢印・Esc・Androidの戻る）のとき。書きかけがあれば確かめ、やめたら閉じない。
+function backAgentPage(confirmUnsaved) {
   var panel = document.querySelector('.agent-info-page:not([hidden])');
   if (!panel) return false;
+  if (confirmUnsaved && panel.agentUnsaved && panel.agentUnsaved()
+    && !confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'))) return true;
   var returnFocus = panel.agentReturnFocus;
   closeAgentPanels(true);
   var parent = agentPageStack.pop();
@@ -6463,9 +6474,10 @@ function agentPageHeader(title) {
 }
 function bindAgentPage(panel, opener) {
   panel.agentReturnFocus = opener;
-  panel.querySelector('.agent-page-back').addEventListener('click', backAgentPage);
+  panel.querySelector('.agent-page-back').addEventListener('click', function () { backAgentPage(true); });
   panel.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); backAgentPage(); return; }
+    if (event.isComposing || event.keyCode === 229) return; // 変換の取り消しの Esc で画面を閉じない
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); backAgentPage(true); return; }
     if (event.key !== 'Tab') return;
     // 無効・非表示の項目と、隠して保持している親画面はTabの対象にしない。
     var items = Array.from(panel.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]')).filter(function (el) {
@@ -6678,7 +6690,7 @@ function makeAgentPanel(id, title, bodyHTML) {
       if (hadFocus && opener && opener.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
     };
     closeBtn.addEventListener('click', function () { removeAgentPanel(panel); });
-    panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); removeAgentPanel(panel); } });
+    panel.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); removeAgentPanel(panel); } });
     closeBtn.focus({ preventScroll: true });
   }
   return panel;
@@ -6763,9 +6775,15 @@ function renderSavedSessionsList() {
   });
 }
 function loadSavedSession(id) {
+  // いま開いている会話を選び直しただけなら、入力中の文・添付・受信中の回答をそのままにする。別のタブで変わっていたときだけ読み直す
+  var reopened = !agentTemporary() && id === currentSessionId && agentHistory.length > 0;
+  if (reopened && (agentBusy || !agentStoredConflict(readSavedSessions().find(function (s) { return s.id === id; })))) {
+    agentChatMarkRead(id);
+    recoverOpenedSession(id);
+    return;
+  }
   agentEndTemporary();
   syncCurrentToSaved(); // keep the current conversation before switching
-  if (agentBusy && id === currentSessionId) { dropAgentRequest(); agentBusy = false; }
   agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
   var sessions = readSavedSessions();
   var session = sessions.find(function (s) { return s.id === id; });
@@ -6786,11 +6804,16 @@ function loadSavedSession(id) {
   saveAgentLanguage(session.reply_language, true); // 開いただけでは保存し直さない（更新時刻と一覧の並びを変えない）
   setAgentSuggestion('');
   // 入力中の文と添付は、離れた会話へ向けたもの。開いた会話の次の質問に付けない（新しい会話と同じく空にする）
-  agentInput.value = ''; fitAgentInput();
-  if (nativeHistory && nativeHistory.active) attachments.forEach(function (a) { if (a.file) nativeHistory.releaseImage(a.file); });
-  attachments = []; attachNotice = ''; renderAttachTray();
+  if (!reopened) {
+    agentInput.value = ''; fitAgentInput();
+    if (nativeHistory && nativeHistory.active) attachments.forEach(function (a) { if (a.file) nativeHistory.releaseImage(a.file); });
+    attachments = []; attachNotice = ''; renderAttachTray();
+  }
   renderHistoryToLog(agentHistory);
   updateAgentActionButtons();
+  recoverOpenedSession(id);
+}
+function recoverOpenedSession(id) {
   if (nativeConversation) recoverNativeConversation(id).catch(function () { announceAgent('Could not recover the pending reply. / 未保存の回答を復元できませんでした。'); });
 }
 function deleteSavedSession(id) {
@@ -7383,6 +7406,7 @@ function showBugReportPanel() {
     update();
   };
   panel.refreshLanguage();
+  panel.agentUnsaved = function () { return !!input.value.trim() || images.length > 0; };
   var oldClose = panel.onAgentClose;
   panel.onAgentClose = function (hadFocus) {
     closed = true;
@@ -7895,7 +7919,7 @@ if (WEB_INSTALL && location.hash === '#install') showInstallPanel();
     if (closeAttachMenu()) return;
     if (setAgentModeMenu(false)) return;
     if (closePromptMenu()) return;
-    if (backAgentPage()) return;
+    if (backAgentPage(true)) return;
     if (document.querySelector('.agent-panel')) { closeAgentPanels(); return; }
     if (closeUsagePop()) return;
     var menu = document.getElementById('agent-more-dropdown');
