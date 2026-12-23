@@ -1,10 +1,10 @@
 {
   "prefecture": "東京都",
   "grade": "ハイオク",
-  "price": 183.2,
+  "price": 184.6,
   "unit": "円/L",
-  "surveyedOn": "2026-12-14",
+  "surveyedOn": "2026-12-21",
   "source": "資源エネルギー庁 石油製品価格調査",
   "sourceUrl": "https://www.enecho.meti.go.jp/statistics/petroleum_and_lpgas/pl007/results.html",
-  "sourceFile": "https://www.enecho.meti.go.jp/statistics/petroleum_and_lpgas/pl007/xlsx/261216.xlsx"
+  "sourceFile": "https://www.enecho.meti.go.jp/files/000008123.xlsx"
 }
