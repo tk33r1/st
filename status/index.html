@@ -129,7 +129,11 @@
       let deploy;              // undefined = 未取得、null = 本番に版のファイルが無い・読めない
       const checks = new Map(); // SHA → { android, browser, pages }
       const settled = new Set(); // もう変わらないので読み直さない SHA
-      let picked = null;       // 利用者が選んだ SHA。null なら自動
+      // 見ている版。途中で新しい push が来ても、公開が終わるまで替えない（pinned は利用者が一覧から選んだもの）
+      const FOLLOW = 'st-status-follow', LINGER = 60; // 終わった結果を見せておく秒数
+      let follow = null, pinned = false, doneAt = 0;
+      try { follow = sessionStorage.getItem(FOLLOW); } catch (_) { } // 裏で読み直されたタブの続き
+      let restored = !!follow;
       let readAt = 0, nextAt = 0, deployAt = 0, blockedUntil = 0, busy = false, error = '';
 
       // 検査の対象のコミット。wait-magi-chat-check.mjs の checkedSha と同じ読み方
@@ -191,9 +195,22 @@
         return out;
       }
 
+      function watch(run) {
+        follow = run.sha; doneAt = active(phase(run)) ? 0 : 1;
+        try { sessionStorage.setItem(FOLLOW, follow); } catch (_) { }
+        return run;
+      }
       function selected() {
-        return runs.find(r => r.sha === picked)
-          || runs.find(r => !r.bot && active(phase(r))) || runs.find(r => active(phase(r))) || runs[0];
+        if (!runs.length) return undefined;
+        const current = runs.find(r => r.sha === follow), old = restored;
+        restored = false;
+        if (current && (pinned || active(phase(current)))) { doneAt = 0; return current; }
+        const next = runs.find(r => !r.bot && active(phase(r))) || runs.find(r => active(phase(r)));
+        if (current && !old) { // 終わった版。結果を少し見せてから、進行中の版があれば移る
+          doneAt ||= now();
+          if (!next || now() - doneAt < LINGER) return current;
+        }
+        return watch(next || runs[0]);
       }
 
       function step(label, job, estimate, passed) {
@@ -363,9 +380,11 @@
       $('list').addEventListener('click', async e => {
         const b = e.target.closest('button[data-sha]');
         if (!b) return;
-        picked = b.dataset.sha; draw();
-        if (!checks.has(picked) && blockedUntil <= now()) {
-          try { await readChecks(selected()); } catch (_) { error = '検査の詳しい時間を読めませんでした。'; }
+        const run = runs.find(r => r.sha === b.dataset.sha);
+        if (!run) return;
+        watch(run); pinned = true; draw();
+        if (!checks.has(run.sha) && blockedUntil <= now()) {
+          try { await readChecks(run); } catch (_) { error = '検査の詳しい時間を読めませんでした。'; }
           draw();
         }
       });
