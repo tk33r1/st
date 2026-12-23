@@ -115,6 +115,20 @@
       --warn-color: #fbbf24;
     }
 
+    html[data-zen][data-theme="dark"] {
+      --bg-color: #0b1121; --surface-color: #121b30; --surface-alt: #10182a;
+      --surface-hover: #212c43; --border-color: #2c3750; --text-color: #f2eee4;
+      --glass-bg: #0b1121cc; --glass-surface: #121b30e6;
+    }
+    html[data-zen][data-theme="light"] {
+      --bg-color: #fcfaf4; --surface-color: #f3efe5; --surface-alt: #f8f5ec;
+      --surface-hover: #e9e3d6; --border-color: #ded8c9; --text-color: #18243c;
+    }
+    @keyframes zen-breath { 50% { opacity: .35 } }
+    @media (prefers-reduced-motion: no-preference) {
+      html[data-zen] #custom-caret { animation: zen-breath 6s ease-in-out infinite }
+    }
+    html[data-zen] #status-bpm > span:first-child { color: var(--primary-color); animation: none }
     *, ::before, ::after {
       box-sizing: border-box;
       border-width: 0;
@@ -764,6 +778,20 @@
       background: radial-gradient(ellipse at 50% 44%, #0b1a27, #050c16 48%, #02050b);
       pointer-events: none;
       opacity: 0;
+    }
+    [data-scene="rain"] .meditation-field { background: radial-gradient(ellipse at 50% 25%, #172838, #040914 80%) }
+    [data-scene="forest"] .meditation-field { background: radial-gradient(ellipse at 50% 18%, #163328, #071811 51%, #020906) }
+    [data-scene="ocean"] .meditation-field { background: linear-gradient(#050d20, #163349 55%, #0b2636 56%, #020712) }
+    [data-scene="void"] .meditation-field { background: #000 }
+    .meditation-result { line-height: 1.65; overflow-wrap: anywhere }
+    .meditation-result code { color: var(--primary-color); font-family: inherit; white-space: nowrap }
+    .meditation-result button { cursor: pointer; font: inherit; color: var(--primary-color); background: transparent; padding: 3px 0; text-decoration: underline; text-underline-offset: 3px }
+    .satori-field { opacity: 1; display: grid; place-content: center; justify-items: center; gap: 2rem; background: #070b14; text-align: center }
+    .satori-field svg { width: 42vmin; color: #e4d6b3 }
+    @keyframes draw-enso { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+    @media (prefers-reduced-motion: no-preference) {
+      .satori-field path { stroke-dasharray: 1; animation: draw-enso 2.8s ease-in-out both }
+      .satori-field span { animation: fadeSlide 1.4s 2.6s both }
     }
     .meditation-bar {
       position: absolute;
@@ -3607,9 +3635,30 @@
       min-height: 100%;
     }
     /* 中央寄せは本文と行番号だけ。狭い画面では左右の余白をなくす。 */
-    #editor.centered #editor-scroll {
+    #editor.centered #editor-scroll, #app.zen-mode #editor-scroll {
       width: clamp(min(36rem, 100%), 80%, 60rem);
       margin-inline: auto;
+    }
+    /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
+    #app.zen-mode > :is(#titlebar, #terminal-footer),
+    #app.zen-mode #ide > :not(#editor-group),
+    #app.zen-mode :is(#tabbar, #breadcrumb, #editor-gutter) { display: none }
+    #app.zen-mode #ide { display: flex }
+    #app.zen-mode #editor-scroll { padding-block: clamp(1rem, 5vh, 4rem) }
+    #app.zen-mode .gs-wrap { margin-inline: auto }
+    #app.zen-mode .gs-body { margin-inline: 0 }
+    #zen-exit { display: none }
+    #app.zen-mode #zen-exit {
+      display: flex; align-items: center; justify-content: center; position: fixed; z-index: 5;
+      top: max(.5rem, env(safe-area-inset-top)); right: max(.75rem, env(safe-area-inset-right));
+      width: 44px; height: 44px; border-radius: 50%; color: var(--secondary-color);
+      background: var(--bg-color);
+    }
+    #app.zen-mode #zen-exit:is(:hover, :focus-visible) { background: var(--surface-hover); color: var(--text-color) }
+    #zen-exit:focus-visible { outline: 1px solid var(--primary-color) }
+    @media (max-width: 720px) {
+      #app.zen-mode #editor-group { padding-top: calc(44px + max(.5rem, env(safe-area-inset-top))) }
+      #app.zen-mode #editor-scroll { padding-top: 0 }
     }
 
     #editor-gutter {
@@ -4830,6 +4879,12 @@
       </div>
     </header>
 
+    <button type="button" id="zen-exit" title="Exit ZEN Mode (Esc twice)" data-ja-title="ZENモードを終了（Escを2回）"
+      aria-label="Exit ZEN Mode" data-ja-aria="ZENモードを終了">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/>
+      </svg>
+    </button>
     <div id="ide" class="flex-1">
       <div id="phi-grid" aria-hidden="true"></div>
       <nav id="activitybar" class="flex flex-col items-center bg-surface border-r border-color"
@@ -6245,7 +6300,7 @@ function cleanAgentAlternativesItem(item) {
     // Commands that stay runnable but are never advertised (Tab completion, IntelliSense,
     // Command Palette, side-bar search). 'sudo' is a hidden mechanic — listing it would
     // give away the akutagawa easter egg before the letter hints at it.
-    const UNLISTED_CMDS = new Set(['sudo']);
+    const UNLISTED_CMDS = new Set(['sudo', 'satori']);
     // The extension a hidden command is delivered by. Almost always itself, but `rebuild`
     // rides on `meltdown` and has no marketplace entry of its own — which is why installing
     // `rebuild` directly (e.g. from `?cmd=rebuild`) put an extension in the set that nothing
@@ -6289,7 +6344,7 @@ function cleanAgentAlternativesItem(item) {
     function extCardHtml({ cmd, isInstalled }) {
       const tm = treeMeta(cmd);
       const color = iconColor(cmd);
-      const desc = cdesc(cmd);
+      const desc = cmd === 'meditation' && meditationStage ? 'meditation status' : cdesc(cmd);
       const pending = extPending.has(cmd);
       // The install and uninstall buttons differ only in class, label and title.
       const act = isInstalled
@@ -6319,7 +6374,7 @@ function cleanAgentAlternativesItem(item) {
       const installed = [], available = [];
       hiddenCommands.forEach(cmd => {
         if (CMD_META[cmd].ext !== true) return; // e.g. 'rebuild' — it ships with the meltdown extension
-        if (cmd === 'akutagawa' && !isDark) return;
+        if (cmd === 'akutagawa' && !isDark && !installedExtensions.has(cmd)) return;
         const isInstalled = installedExtensions.has(cmd);
         if (!isInstalled) uninstalledCount++;
         if (query && !(cmd.includes(query) || cdesc(cmd).toLowerCase().includes(query))) return;
@@ -6352,12 +6407,17 @@ function cleanAgentAlternativesItem(item) {
 
     // 各色はダーク用とライト用の組。既定の緑には背景色も含めて CSS の初期値を使う。
     const THEME_COLORS = { green: ['#63e6ae', '#08734f'], blue: ['#60a5fa', '#1d4ed8'], pink: ['#f472b6', '#be185d'], orange: ['#fb923c', '#c2410c'],
-      purple: ['#c084fc', '#7e22ce'], white: ['#ffffff', '#374151'], red: ['#f87171', '#b91c1c'], yellow: ['#fbbf24', '#a16207'], cyan: ['#22d3ee', '#0e7490'] };
+      purple: ['#c084fc', '#7e22ce'], white: ['#ffffff', '#374151'], red: ['#f87171', '#b91c1c'], yellow: ['#fbbf24', '#a16207'], cyan: ['#22d3ee', '#0e7490'],
+      zen: ['#e7d5a9', '#72521d'] };
     const savedAccent = safeGet(accentKey);
-    let themeAccent = hasOwn(THEME_COLORS, savedAccent) ? savedAccent : 'green';
+    const regularAccent = value => value !== 'zen' && hasOwn(THEME_COLORS, value) ? value : 'green';
+    let themeAccent = regularAccent(savedAccent);
+    const bpmMark = () => themeAccent === 'zen' ? '○' : '♥';
     applyAccent();
     function applyAccent() {
       const style = document.documentElement.style;
+      document.documentElement.toggleAttribute('data-zen', themeAccent === 'zen');
+      DOM.statusBpm.firstElementChild.textContent = bpmMark();
       if (themeAccent === 'green') { ['--primary-color', '--primary-bg', '--primary-bg-hover'].forEach(p => style.removeProperty(p)); return; }
       const dark = isDarkNow(), color = THEME_COLORS[themeAccent][dark ? 0 : 1];
       style.setProperty('--primary-color', color);
@@ -6861,7 +6921,7 @@ function cleanAgentAlternativesItem(item) {
     // Repaint of everything showing the tempo. Split out of setBpm() so `rebuild`,
     // which clears the inline property rather than writing one, can reuse it.
     function syncBpmUI(bpm) {
-      DOM.statusBpm.innerHTML = `<span>♥</span> <span>${bpm}</span>`;
+      DOM.statusBpm.innerHTML = `<span>${bpmMark()}</span> <span>${bpm}</span>`;
       document.querySelectorAll('.bpm-value').forEach(el => { el.textContent = bpm; });
     }
     function setBpm(value) {
@@ -7366,8 +7426,111 @@ function cleanAgentAlternativesItem(item) {
       wake();
     }
 
+    // 完遂数が、次に入れる場所の添字になる。パスワードは既存の手紙の演出専用。
+    const meditationScenes = ['', 'rain', 'forest', 'ocean', 'void'];
+    const letterPassword = 'oshitanka';
+    const awakened = () => meditationStage === meditationScenes.length;
+    const meditationCommand = i => ('meditation ' + meditationScenes[i]).trim();
+    const meditationKey = () => 'tk.meditation.v1.' + (meditationOwner || 'guest');
+    const meditationInstalls = new Set();
+    let meditationStage = 0, meditationOwner = '';
+    let zenMode = null;
+    function sessionStage(key) {
+      try {
+        const n = Number(sessionStorage.getItem(key));
+        if (Number.isInteger(n) && n >= 0 && n <= meditationScenes.length) return n;
+      } catch (_) {}
+      return 0;
+    }
+    function installMeditationRewards() {
+      if (!meditationStage) return;
+      for (const cmd of hiddenCommands) {
+        if (CMD_META[cmd].ext !== true || installedExtensions.has(cmd)) continue;
+        meditationInstalls.add(cmd);
+        installedExtensions.add(cmd);
+      }
+    }
+    function applyMeditationStage(stage) {
+      const first = !meditationStage && stage > 0;
+      meditationStage = stage;
+      try { sessionStorage.setItem(meditationKey(), String(stage)); } catch (_) {}
+      if (first) installMeditationRewards();
+      if (layoutDialog.open) { buildLayoutOptions(); syncLayoutOptions(); }
+      renderExtensions();
+      renderExplorerTree();
+      refreshSidebarSearch();
+      if (settingsDialog.open) renderSettings(settingsOptions.dataset.group);
+    }
+    function meditationResult(completed = false, first = false) {
+      const stage = meditationStage;
+      const lines = [];
+      if (completed) lines.push(tr('Welcome back.', 'おかえりなさい。'));
+      if (first) lines.push(tr('All extensions installed.', '全拡張機能をインストールしました。'));
+      if (stage && (first || !completed)) lines.push(tr('ZEN Mode unlocked in Customize Layout.', '「レイアウトのカスタマイズ」でZENモードを使えるようになりました。')
+        + ` <button data-med-mode>${tr('Enter ZEN Mode', 'ZENモードに入る')}</button>`);
+      if (awakened()) {
+        if (themeAccent !== 'zen') lines.push(`<button data-med-zen>${tr('Use ZEN theme', 'ZEN テーマに切り替える')}</button>`);
+        lines.push(`<button data-med-run="satori">satori</button>`);
+        lines.push(`<code>sudo akutagawa</code> · ${tr('Password', 'パスワード')} <code>${letterPassword}</code>`);
+      } else {
+        const next = meditationCommand(stage);
+        lines.push(`${tr('Next', '次の瞑想')}　<button data-med-run="${next}">${next}</button>`);
+      }
+      if (!completed && stage) lines.push(meditationScenes.slice(0, stage).map((_, i) =>
+        `<button data-med-run="${meditationCommand(i)}">${meditationCommand(i)}</button>`).join(' · '));
+      if (completed) lines.push(tr('Progress', '進捗') + '　<button data-med-run="meditation status">meditation status</button>');
+      return `<div class="meditation-result my-3 text-xs text-secondary">${lines.map(line => `<div>${line}</div>`).join('')}</div>`;
+    }
+    DOM.terminalLog.addEventListener('click', e => {
+      const btn = e.target.closest('.meditation-result button');
+      if (!btn || overlayActive()) return;
+      if (btn.hasAttribute('data-med-mode')) {
+        setZenMode(true);
+      } else if (btn.hasAttribute('data-med-zen') && awakened()) {
+        chooseAccent('zen');
+        btn.replaceWith(tr('ZEN theme applied.', 'ZEN テーマに切り替えました。'));
+      } else if (btn.dataset.medRun) {
+        clearCmdParam();
+        handleCommand(btn.dataset.medRun);
+      }
+    });
+    function completeMeditation(scene) {
+      const stage = meditationScenes.indexOf(scene) + 1;
+      const first = !meditationStage;
+      if (stage === meditationStage + 1) {
+        applyMeditationStage(stage);
+        saveMeditation();
+      }
+      return meditationResult(true, first);
+    }
+
+    function runSatori(resolve) {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'meditation-overlay';
+      dialog.setAttribute('aria-label', tr('Satori', '悟り'));
+      dialog.innerHTML = `<div class="meditation-field satori-field">
+        <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+          <path pathLength="1" stroke-width="13" d="M138 27C75 -3 11 44 18 111S104 209 161 155Q206 104 158 48"/>
+          <path pathLength="1" stroke-width="2" d="M150 25C86 -12 4 35 10 105S101 223 168 154Q207 96 145 36"/>
+          <path pathLength="1" stroke-width="1" d="M119 34C66 9 18 68 28 114S110 195 153 148Q193 101 154 54"/>
+        </svg><span>Error 404: Self not found.</span></div>
+        <div class="meditation-bar"><span>satori</span><button type="button" aria-label="${tr('Close', '閉じる')}">×</button></div>`;
+      let timer;
+      function close(done) {
+        clearTimeout(timer);
+        dialog.close(); dialog.remove(); meditationTeardown = null;
+        resolve(done && awakened() ? meditationResult() : null);
+      }
+      meditationTeardown = () => close(false);
+      dialog.oncancel = e => { e.preventDefault(); close(true); };
+      dialog.querySelector('button').onclick = () => close(true);
+      document.body.append(dialog);
+      dialog.showModal();
+      timer = setTimeout(() => close(true), 7500);
+    }
+
     // 呼吸の深さ (0〜1) を光と音で共有する。縦長の画面では幅に合わせて輪を少し大きくする。
-    function meditationSky(canvas, accent) {
+    function meditationSky(canvas, accent, scene) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return () => {};
       const tau = Math.PI * 2, phi = (1 + Math.sqrt(5)) / 2, golden = tau / (phi * phi);
@@ -7384,6 +7547,78 @@ function cleanAgentAlternativesItem(item) {
           s3: Math.sin(3 * a), c3: Math.cos(3 * a), s5: Math.sin(5 * a), c5: Math.cos(5 * a)
         };
       });
+      // 画面の比率が変わっても、雨や木立の配置はその回の間は固定する。
+      const seeds = Array.from({ length: 105 }, () => ({
+        x: Math.random(), y: Math.random(), z: Math.random(), phase: Math.random() * tau
+      }));
+      const woods = [];
+      if (scene === 'forest') {
+        for (let layer = 0; layer < 3; layer++) {
+          const trees = new Path2D();
+          for (let i = 0; i < 35; i++) {
+            const p = seeds[layer * 35 + i], x = (i + p.x) / 35;
+            const base = .81 + layer * .11, size = .1 + p.y * .25 + Math.abs(x - .5) ** 2 * 2;
+            for (let n = 1; n <= 10; n++) {
+              const edge = size * n * .012, y = base - size * (1 - n / 10);
+              trees.moveTo(x, y - size * Math.min(n / 10, .32));
+              trees.lineTo(x + edge, y);
+              trees.lineTo(x, y - .026 * size);
+              trees.lineTo(x - edge, y);
+              trees.closePath();
+            }
+          }
+          woods.push(trees);
+        }
+      }
+      function landscape(w, h, t, light) {
+        ctx.save();
+        const u = Math.min(w, h) / 700;
+        ctx.strokeStyle = accent;
+        if (scene === 'rain') {
+          for (const p of seeds) {
+            const age = (p.y + t * (.28 + p.z * .18)) % 1;
+            const x = p.x * w, y = h * (.64 + .36 * p.z);
+            ctx.beginPath();
+            if (age < .72) {
+              const top = y * age / .72;
+              ctx.globalAlpha = light * (.05 + p.z * .14);
+              ctx.moveTo(x + (y - top) * .08, top);
+              ctx.lineTo(x + (y - top) * .08 - u, top + u * 14);
+            } else {
+              const f = (age - .72) / .28;
+              ctx.globalAlpha = light * (1 - f) * .25;
+              ctx.ellipse(x, y, 30 * f * u, 6 * f * u, 0, 0, tau);
+            }
+            ctx.stroke();
+          }
+        } else if (scene === 'forest') {
+          ctx.save(); ctx.scale(w, h);
+          woods.forEach((trees, i) => {
+            ctx.globalAlpha = light; ctx.fillStyle = ['#0c221d', '#061611', '#020b09'][i]; ctx.fill(trees);
+          });
+          ctx.restore();
+          ctx.fillStyle = '#e2f99b';
+          for (let i = 0; i < 48; i++) {
+            const p = seeds[i];
+            ctx.globalAlpha = light * (.25 + .23 * Math.sin(t * .64 + p.phase));
+            ctx.beginPath();
+            ctx.arc(p.x * w + 14 * u * Math.sin(t * .32 + p.phase), p.y * h + 9 * u * Math.cos(t * .45 + p.phase),
+              (.8 + p.z * 1.9) * u, 0, tau);
+            ctx.fill();
+          }
+        } else if (scene === 'ocean') {
+          for (const p of seeds) {
+            const depth = p.y ** 2;
+            const x = w * (.5 + (p.x - .5) * (.25 + depth) + .04 * Math.sin(t * .32 + p.phase));
+            const y = h * (.56 + .44 * depth) + u * (2 + depth * 6) * Math.cos(t * .58 + p.phase);
+            const width = (7 + p.z * 58) * u * (.6 + depth);
+            ctx.globalAlpha = light * (.11 + .09 * Math.sin(t * .68 + p.phase));
+            ctx.beginPath(); ctx.moveTo(x - width, y);
+            ctx.quadraticCurveTo(x, y + depth * 6 * u, x + width, y); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
       const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
       halo.addColorStop(0, '#f1ffff');
       halo.addColorStop(.12, accent + 'b0');
@@ -7412,14 +7647,15 @@ function cleanAgentAlternativesItem(item) {
         const radius = (131 + 74 * b) * (.55 + .45 * clarity);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
+        if (scene && scene !== 'void') landscape(w, h, t, clarity);
         ctx.translate(w / 2, h * .44);
         ctx.save();
         ctx.scale(unit, unit);
         ctx.globalCompositeOperation = 'lighter';
-        glow(430, clarity * (.07 + .06 * breath));
+        if (scene !== 'void') glow(430, clarity * (.07 + .06 * breath));
         ctx.fillStyle = '#b8dde8'; ctx.globalAlpha = clarity * .18;
-        for (const p of dust) ctx.fillRect(p.x, p.y, p.size, p.size);
-        if (spiralAlpha > 0) {
+        if (!scene) for (const p of dust) ctx.fillRect(p.x, p.y, p.size, p.size);
+        if (!scene && spiralAlpha > 0) {
           ctx.strokeStyle = accent;
           ctx.globalAlpha = spiralAlpha;
           ctx.stroke(spiral);
@@ -7429,16 +7665,17 @@ function cleanAgentAlternativesItem(item) {
         ctx.save();
         if (!still) ctx.translate(ring.x * clarity, ring.y * clarity);
         const amplitude = still ? 12 : 12 + ring.drift * 7;
-        for (let i = 0; i < 32; i++) {
+        const ringLight = scene === 'void' ? Math.max(0, 1 - time / 40) : 1;
+        for (let i = 0; ringLight && i < 32; i++) {
           const f = i / 31;
           const a2 = f * 3.8 - t * .56, a3 = t * .44 - f * 3.1, a5 = f * 2 - t * .62;
           const s2 = amplitude * Math.sin(a2), c2 = amplitude * Math.cos(a2);
           const s3 = 8 * Math.sin(a3), c3 = 8 * Math.cos(a3);
           const s5 = 3.2 * Math.sin(a5), c5 = 3.2 * Math.cos(a5);
           const base = radius + 16 * (f - .5);
-          ctx.strokeStyle = i < 18 ? accent : '#76c9ff';
+          ctx.strokeStyle = i < 18 ? accent : scene === 'forest' ? '#63e6ae' : scene === 'void' ? '#aaa' : '#76c9ff';
           ctx.lineWidth = i % 4 === 0 ? 1.65 : 1.1;
-          ctx.globalAlpha = clarity * (.075 + .052 * breath) * (i % 4 === 0 ? 1.35 : 1);
+          ctx.globalAlpha = ringLight * clarity * (.075 + .052 * breath) * (i % 4 === 0 ? 1.35 : 1);
           ctx.beginPath();
           for (const p of points) {
             const r = base + p.s2 * c2 + p.c2 * s2 + p.c3 * c3 - p.s3 * s3 + p.s5 * c5 + p.c5 * s5;
@@ -7461,7 +7698,7 @@ function cleanAgentAlternativesItem(item) {
     }
 
     // 端末内で波音と開放的な和音を合成する。音量・音色の変化には短い余韻をつける。
-    function meditationSound(audio) {
+    function meditationSound(audio, scene) {
       const out = audio.createGain();
       out.gain.value = 0;
       out.connect(audio.destination);
@@ -7480,14 +7717,23 @@ function cleanAgentAlternativesItem(item) {
         if (bell) osc.stop(now + 11);
         return osc;
       }
-      tone(146.83, .03);
-      tone(220, .016);
-      const shimmer = tone(293.66, .009);
+      if (!scene) { tone(146.83, .03); tone(220, .016); }
+      const shimmer = !scene && tone(293.66, .009);
+      const rain = scene === 'rain', forest = scene === 'forest', ocean = scene === 'ocean';
       const wave = audio.createBufferSource(), filter = audio.createBiquadFilter(), tide = audio.createGain();
       wave.buffer = audio.createBuffer(2, audio.sampleRate * 5, audio.sampleRate);
       for (let i = 0; i < 2; i++) {
         const channel = wave.buffer.getChannelData(i);
         for (let j = 0; j < channel.length; j++) channel[j] = Math.random() * 2 - 1;
+        // それぞれの耳に、ごく短い水滴の余韻を散らす。
+        if (rain) for (let drop = 0; drop < 85; drop++) {
+          const start = Math.floor(Math.random() * (channel.length - audio.sampleRate * .09));
+          const hz = 600 + Math.random() * 1400;
+          for (let j = 0; j < audio.sampleRate * .08; j++) {
+            const s = j / audio.sampleRate;
+            channel[start + j] += .65 * Math.sin(2 * Math.PI * hz * s * (1 + 4 * s)) * Math.exp(-65 * s);
+          }
+        }
       }
       filter.type = 'lowpass'; filter.Q.value = -4;
       tide.gain.value = 0;
@@ -7499,17 +7745,23 @@ function cleanAgentAlternativesItem(item) {
           const now = audio.currentTime;
           out.gain.setTargetAtTime(volume, now, .1);
           // 吸うと波音が近づき、吐くと高音が先に引いて柔らかい余韻が残る。
-          filter.frequency.setTargetAtTime(240 + 1200 * breath, now, .12);
-          tide.gain.setTargetAtTime(.045 + .16 * breath, now, .32);
-          shimmer.detune.setTargetAtTime(3 + drift * 12, now, .35);
+          const wind = .5 + .5 * Math.sin(now * .8) * Math.cos(now * .31);
+          const cutoff = rain ? 3100 + 1200 * breath : forest ? 370 + 700 * wind + 360 * breath
+            : ocean ? 190 + 1700 * breath : 240 + 1200 * breath;
+          const gain = rain ? .073 + .025 * breath : forest ? .05 + .07 * wind + .05 * breath
+            : ocean ? .09 + .16 * breath : .045 + .16 * breath;
+          filter.frequency.setTargetAtTime(cutoff, now, .12);
+          tide.gain.setTargetAtTime(gain, now, .32);
+          if (shimmer) shimmer.detune.setTargetAtTime(3 + drift * 12, now, .35);
         },
         bell() { tone(587.33, .065, true); tone(880, .022, true); tone(1182, .008, true); }
       };
     }
 
-    function runMeditation(duration, silent, resolve) {
+    function runMeditation(duration, silent, scene, resolve) {
       const overlay = document.createElement('dialog');
-      const accent = THEME_COLORS[themeAccent][0];
+      const accent = { rain: '#99cffd', forest: '#bce793', ocean: '#75e6e1', void: '#f1efe9' }[scene] || THEME_COLORS[themeAccent][0];
+      overlay.dataset.scene = scene;
       overlay.className = 'meditation-overlay';
       overlay.style.setProperty('--med-color', accent);
       overlay.setAttribute('aria-label', tr('Meditation', '瞑想'));
@@ -7521,7 +7773,7 @@ function cleanAgentAlternativesItem(item) {
           </div>
         </div>
         <div class="meditation-bar">
-          <span>meditation.bin</span>
+          <span>${scene || 'meditation'}.bin</span>
           <button type="button" data-sound aria-pressed="false" aria-label="${tr('Sound', '音')}">
             <small>${tr('Enable sound', '音をオンにする')}</small>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -7535,7 +7787,7 @@ function cleanAgentAlternativesItem(item) {
       const field = overlay.querySelector('.meditation-field'), bar = overlay.querySelector('.meditation-bar');
       const cue = overlay.querySelector('.meditation-cue'), help = overlay.querySelector('.meditation-help');
       const soundButton = overlay.querySelector('[data-sound]'), exit = overlay.querySelector('[data-exit]');
-      const draw = meditationSky(field.querySelector('canvas'), accent);
+      const draw = meditationSky(field.querySelector('canvas'), accent, scene);
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
       const touch = matchMedia('(pointer: coarse)').matches;
       const events = new AbortController(), listener = { signal: events.signal };
@@ -7615,7 +7867,7 @@ function cleanAgentAlternativesItem(item) {
         if (!soundOn || closed) return;
         try {
           if (!audio) audio = new AudioContext();
-          if (!sound) sound = meditationSound(audio);
+          if (!sound) sound = meditationSound(audio, scene);
           if (audio.state !== 'running') audio.resume().catch(audioOff);
           soundButton.querySelector('small')?.remove();
           soundButton.setAttribute('aria-pressed', 'true');
@@ -7683,8 +7935,10 @@ function cleanAgentAlternativesItem(item) {
         } else caption('');
         if (soundOn && sound) sound.update(level, ring.drift, smooth(intro / 5) * smooth(remaining / 10));
       }
+      let reward = '';
       function tick() {
         const t = elapsed();
+        if (!reward && t >= Math.min(duration, 600)) reward = completeMeditation(scene);
         if (t >= duration) return finish(true);
         if (t - lastPaint >= 1 / (reduced.matches ? 10 : 30)) { paint(t); lastPaint = t; }
         frame = requestAnimationFrame(tick);
@@ -7701,7 +7955,7 @@ function cleanAgentAlternativesItem(item) {
         }
         overlay.close(); overlay.remove(); meditationTeardown = null;
         if (returned && !touch) DOM.input.focus({ preventScroll: true });
-        resolve(returned ? msgHTML('my-3 text-xs text-secondary', 'Welcome back.', 'おかえりなさい。') : null);
+        resolve(returned ? reward || msgHTML('my-3 text-xs text-secondary', 'Welcome back.', 'おかえりなさい。') : null);
       }
       exit.onclick = () => finish(true);
       overlay.oncancel = e => { e.preventDefault(); finish(true); };
@@ -9497,20 +9751,33 @@ function cleanAgentAlternativesItem(item) {
             'CHOREOMANIA モードを解除。現実に戻りました。');
         }
       },
+      satori() {
+        if (!awakened()) return cmdNotFoundHTML('satori');
+        if (overlayActive()) return null;
+        if (rampageTeardown) rampageTeardown();
+        agentSpeechPlayer?.stop();
+        return new Promise(runSatori);
+      },
       meditation(args = []) {
         if (meditationTeardown) return msgHTML('my-3 text-xs text-red-500', 'Meditation is already active.',
           'すでに瞑想中です。');
         const options = args.map(arg => arg.toLowerCase());
-        const lengths = options.filter(arg => arg !== 'silent');
+        if (options.length === 1 && options[0] === 'status') return meditationResult();
+        const scene = options.find(arg => arg && meditationScenes.includes(arg)) || '';
+        const lengths = options.filter(arg => arg !== 'silent' && arg !== scene);
         const length = lengths[0] ?? '3';
-        if (lengths.length > 1 || options.length > lengths.length + 1 || !['3', '5', '10', 'infinity'].includes(length)) {
-          return msgHTML('my-3 text-xs text-secondary', 'Usage: meditation [3|5|10|infinity] [silent]',
-            '使い方　meditation [3|5|10|infinity] [silent]');
+        if (lengths.length > 1 || new Set(options).size !== options.length || !['3', '5', '10', 'infinity'].includes(length)) {
+          return msgHTML('my-3 text-xs text-secondary', 'Usage: meditation [scene] [3|5|10|infinity] [silent] · meditation status',
+            '使い方　meditation [場所] [3|5|10|infinity] [silent] · meditation status');
+        }
+        if (meditationScenes.indexOf(scene) > meditationStage) {
+          const next = meditationCommand(meditationStage);
+          return msgHTML('my-3 text-xs text-secondary', `Complete <b>${next}</b> first.`, `まず <b>${next}</b> を最後まで続けてください。`);
         }
         const duration = length === 'infinity' ? Infinity : Number(length) * 60;
         agentSpeechPlayer?.stop();
         if (rampageTeardown) rampageTeardown();
-        return new Promise(resolve => runMeditation(duration, options.includes('silent'), resolve));
+        return new Promise(resolve => runMeditation(duration, options.includes('silent') || scene === 'void', scene, resolve));
       },
       matrix() {
         if (matrixTeardown) return msgHTML('my-3 text-xs text-red-500', 'Matrix is already active.',
@@ -9546,7 +9813,7 @@ function cleanAgentAlternativesItem(item) {
     });
 
     // Own-property check for command lookups fed by user/URL input (see hasOwn).
-    const hasCmd = c => hasOwn(commands, c);
+    const hasCmd = c => hasOwn(commands, c) && (c !== 'satori' || awakened());
 
     let choreoTicking = false;
     const handleChoreomaniaMove = (clientX, clientY) => {
@@ -9601,7 +9868,7 @@ function cleanAgentAlternativesItem(item) {
         restorePrompt();
         echoPrompt('');
 
-        if (pwd === 'oshitanka') {
+        if (pwd === letterPassword) {
           await handleCommand(ctx.cmd + ' ' + ctx.args.join(' '), true, false, true);
         } else {
           addProblem('error', tr('sudo: incorrect password', 'sudo: パスワードが違います'), { file: 'terminal' });
@@ -9619,6 +9886,8 @@ function cleanAgentAlternativesItem(item) {
       }
       historyIndex = -1;
       const parts = trimmed.split(/\s+/), cmd = parts[0].toLowerCase(), args = parts.slice(1);
+      // 本文やパレットからターミナル用のコマンドを実行したら、その出力を見せる。
+      if (zenMode && !cmdMeta(cmd).doc) focusTerminal();
       setActiveTree(cmd);
 
       if (isMeltdown && cmd !== 'rebuild') {
@@ -9638,7 +9907,8 @@ function cleanAgentAlternativesItem(item) {
       if (!result) return;
       // Doc-type commands open as editor tabs; everything else prints to the TERMINAL.
       if (cmdMeta(cmd).doc) openDoc(cmd, result);
-      else await printToTerminal(result, 100);
+      // 解放結果を別アカウントへの切り替え後に遅れて表示しない。
+      else await printToTerminal(result, cmd === 'meditation' || cmd === 'satori' ? 0 : 100);
     }
 
     const WELCOME_FILES = [
@@ -9816,7 +10086,7 @@ function cleanAgentAlternativesItem(item) {
       // 押した要素が先に書き換えられた（送信⇄停止のアイコンなど）なら、外側を押した扱いにしない。
       // 外れた要素は closest() で親をたどれず、スマホでドックが閉じていた
       // MAGI モード中の操作と復帰ボタンでは、背後の引き出しを閉じない。
-      if (!e.target.isConnected || DOM.app.classList.contains('magi-expanded') || e.target.closest('#btn-customize-layout, #btn-expand-agent')) return;
+      if (!e.target.isConnected || zenMode || DOM.app.classList.contains('magi-expanded') || e.target.closest('#btn-customize-layout, #btn-expand-agent, #zen-exit')) return;
       if (sidebarDrawerOpen && !e.target.closest('#sidebar, #activitybar, #btn-toggle-sidebar')) { closeSidebarDrawer(); return; }
       // 開閉ボタンでは閉じない。スマホだけは MAGI がサイドバーとターミナルを覆うので、その2つのボタンなら MAGI を閉じて見せる
       if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="settings"], [data-act="account"], ' + (isMobile() ? '#btn-toggle-agent' : '#layout-toggles'))) { closeAgentDock(); return; }
@@ -9868,6 +10138,8 @@ function cleanAgentAlternativesItem(item) {
       document.body.classList.remove('system-meltdown');
       problems.length = 0; recountProblems();
       installedExtensions.clear();
+      meditationInstalls.clear();
+      installMeditationRewards();
       renderExplorerTree();
       // No renderExtensions() here: applyTheme() below calls it, and nothing paints in
       // between (this whole block is synchronous after the opening await), so rebuilding
@@ -10230,6 +10502,7 @@ function cleanAgentAlternativesItem(item) {
         spinner: () => tr('Uninstalling', 'アンインストール中'),
         apply: cmd => {
           installedExtensions.delete(cmd);
+          meditationInstalls.delete(cmd);
           stopExtensionEffect(cmd);
           if (tabOrder.includes(cmd)) closeTab(cmd);
         },
@@ -12237,6 +12510,7 @@ function magiAcronymController(el) {
       if (on && !agentLog.children.length) renderAgentSplash();
     }
     function openAgentDock() {
+      if (zenMode) setZenMode(false);
       setAgentDockOpen(true);
       agentInput.focus({ preventScroll: true });
       refreshSpeechFeature();
@@ -12264,7 +12538,7 @@ function magiAcronymController(el) {
       setAgentExpanded(false);
       setAgentDockOpen(false);
     }
-    function toggleAgentDock() { agentDockOpen() ? closeAgentDock() : openAgentDock(); }
+    function toggleAgentDock() { agentDockOpen() && !zenMode ? closeAgentDock() : openAgentDock(); }
     // 初期表示でフォーカスを奪わず、会話の切り替えでは開閉状態を保つ。
     function agentInitialState(keepOpen = false) {
       if (agentTemporary()) return;
@@ -17641,6 +17915,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       pushCapped(notifications, { msg, type: type === 'warn' ? 'warn' : 'info', t: new Date() }, MAX_NOTIFICATIONS);
       if (!notifCenter.classList.contains('hidden')) { renderNotifCenter(); }
       else { unreadNotifications++; updateNotifBell(); }
+      if (zenMode) return;
 
       const t = document.createElement('div');
       t.className = 'toast' + (type === 'warn' ? ' warn' : '');
@@ -17771,6 +18046,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
 
     // --- View toggles shared by shortcuts + palette ---
     function toggleSidebar() {
+      if (zenMode) {
+        setZenMode(false);
+        if (!sidebarHidden()) return;
+      }
       if (isMobile()) {
         if (!sidebarDrawerOpen && agentDockOpen()) closeAgentDock();
         sidebarDrawerOpen = !sidebarDrawerOpen;
@@ -17790,6 +18069,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       panelToggleBtn.setAttribute('aria-expanded', String(layout.panel));
     }
     function togglePanel() {
+      if (zenMode) {
+        setZenMode(false);
+        if (layout.panel) return;
+      }
       layout.panel = !layout.panel;
       syncPanel();
       saveLayout();
@@ -17802,6 +18085,52 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     const layoutButton = document.getElementById('btn-customize-layout');
     const layoutDialog = document.getElementById('customize-layout');
     const layoutOptions = document.getElementById('layout-options');
+    // 全画面はブラウザが許可した場合だけ。入る前から全画面なら、終了時も維持する。
+    function setZenMode(on, restore = false) {
+      if (on === !!zenMode || (on && (!meditationStage || overlayActive() || DOM.app.classList.contains('magi-expanded')))) return;
+      const key = meditationKey() + '.mode';
+      if (on) {
+        const mode = zenMode = { focus: document.activeElement, fullscreen: false, escape: -Infinity };
+        closeSuggest();
+        closeNotifCenter(false);
+        document.getElementById('toast-container').replaceChildren();
+        DOM.app.classList.add('zen-mode');
+        DOM.output.focus({ preventScroll: true });
+        try { sessionStorage.setItem(key, '1'); } catch (_) {}
+        if (!restore && !document.fullscreenElement && document.fullscreenEnabled) {
+          document.documentElement.requestFullscreen().then(() => {
+            if (zenMode === mode) mode.fullscreen = true;
+            else if (!zenMode && document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {});
+          }).catch(() => {}); // 全画面が使えなくても本文の中央表示は続ける
+        }
+      } else {
+        const mode = zenMode;
+        zenMode = null;
+        DOM.app.classList.remove('zen-mode');
+        try { sessionStorage.removeItem(key); } catch (_) {}
+        if (mode.fullscreen && document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {});
+        if (!document.querySelector('dialog[open]')) (mode.focus?.offsetWidth ? mode.focus : layoutButton).focus({ preventScroll: true });
+        requestAnimationFrame(updateGutter);
+      }
+    }
+    function toggleZenMode() { setZenMode(!zenMode); }
+    document.getElementById('zen-exit').addEventListener('click', () => setZenMode(false));
+    document.addEventListener('fullscreenchange', () => {
+      // ブラウザが最初の Esc を全画面の解除に使い、ページには渡さない場合がある。
+      if (zenMode && !document.fullscreenElement) {
+        zenMode.fullscreen = false;
+        zenMode.escape = performance.now();
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (!zenMode || e.repeat) return;
+      const last = zenMode.escape;
+      zenMode.escape = -Infinity;
+      if (e.key !== 'Escape' || isImeKey(e) || overlayActive() || modalOpen() || document.querySelector('dialog[open], #close-overlay')) return;
+      const now = performance.now();
+      if (now - last <= 1000) { e.preventDefault(); setZenMode(false); }
+      else zenMode.escape = now;
+    }, true);
     const layoutFrame = 'M3 4h18v16H3z';
     const layoutGlyphs = {
       activity: 'M4 4h3v16H4z M11 4h9v16h-9z',
@@ -17816,6 +18145,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       top: layoutFrame + ' M7 7h10v4H7z',
       center: layoutFrame + ' M7 10h10v4H7z',
       fullscreen: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
+      zen: 'M16 4a9 9 0 1 0 4 5 M17 8a6 6 0 1 0 0 8',
       centered: layoutFrame + ' M8 4v16 M16 4v16',
       magi: 'M4 5h16v12h-8l-5 4v-4H4z M8 12V9l4 3 4-3v3'
     };
@@ -17864,13 +18194,14 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       ]);
       group('mode', tr('Modes', 'モード'), [
         ['fullscreen', tr('Full Screen', '全画面表示'), 'fullscreen'],
+        ...(meditationStage ? [['zen', tr('ZEN Mode', 'ZENモード'), 'zen', 'K Z']] : []),
         ['magi', tr('MAGI Mode', 'MAGI モード'), 'magi'],
         ['centered', tr('Centered Layout', '中央揃えのレイアウト'), 'centered']
       ]);
       layoutOptions.lang = currentLang;
     }
     function syncLayoutOptions() {
-      const state = { ...layout, sidebar: !sidebarHidden(), agent: agentDockOpen(), fullscreen: !!document.fullscreenElement };
+      const state = { ...layout, sidebar: !sidebarHidden(), agent: agentDockOpen(), fullscreen: !!document.fullscreenElement, zen: !!zenMode };
       for (const button of layoutOptions.querySelectorAll('button')) {
         const { group, value } = button.dataset;
         if (value === 'magi') continue;
@@ -17883,7 +18214,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (overlayActive() || layoutDialog.open) return;
       layoutOpener = opener === settingsButton ? settingsButton : layoutButton;
       closeSuggest();
-      if (layoutOptions.lang !== currentLang) buildLayoutOptions();
+      buildLayoutOptions();
       syncLayoutOptions();
       layoutButton.setAttribute('aria-expanded', 'true');
       layoutDialog.showModal();
@@ -17895,7 +18226,8 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     layoutDialog.addEventListener('close', () => {
       if (layoutDialog.open) return;
       layoutButton.setAttribute('aria-expanded', 'false');
-      if (!DOM.app.classList.contains('magi-expanded')) (layoutOpener.offsetWidth ? layoutOpener : layoutButton).focus({ preventScroll: true });
+      if (zenMode) DOM.output.focus({ preventScroll: true });
+      else if (!DOM.app.classList.contains('magi-expanded')) (layoutOpener.offsetWidth ? layoutOpener : layoutButton).focus({ preventScroll: true });
     });
     // レイアウトと歯車のメニューは、外側のクリックと上下キーの操作をそろえる。
     function bindOptionList(dialog, options) {
@@ -17917,6 +18249,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     bindOptionList(layoutDialog, layoutOptions);
     document.getElementById('layout-reset').addEventListener('click', () => {
+      if (zenMode) setZenMode(false);
       Object.assign(layout, layoutDefaults);
       safeRemove(layoutKey);
       sidebarDrawerOpen = false;
@@ -17930,10 +18263,16 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const button = e.target.closest('button');
       if (!button) return;
       const { group, value } = button.dataset;
+      if (value === 'zen') {
+        layoutDialog.close();
+        toggleZenMode();
+        return;
+      }
       if (value === 'fullscreen') {
         toggleFullscreen();
         return;
       }
+      if (zenMode) setZenMode(false);
       if (value === 'magi') {
         layoutDialog.close();
         layoutModeReturn = { preference: agentDockPreference, opener: layoutOpener.offsetWidth ? layoutOpener : layoutButton };
@@ -17968,7 +18307,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     const accentNames = {
       green: defaultLabel('Green', 'グリーン'), blue: ['Blue', 'ブルー'], pink: ['Pink', 'ピンク'],
       orange: ['Orange', 'オレンジ'], purple: ['Purple', 'パープル'], white: ['Monochrome', 'モノクロ'],
-      red: ['Red', 'レッド'], yellow: ['Yellow', 'イエロー'], cyan: ['Cyan', 'シアン']
+      red: ['Red', 'レッド'], yellow: ['Yellow', 'イエロー'], cyan: ['Cyan', 'シアン'], zen: ['ZEN', 'ZEN']
     };
     function chooseDisplayLanguage(lang) {
       // MAGI の設定を開いたままなら、未保存の編集の確認と再描画もそちらに任せる。
@@ -17977,8 +18316,12 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       else setLanguage(lang);
     }
     function chooseAccent(value) {
+      if (value === 'zen' && !awakened()) return;
       themeAccent = value;
-      try { localStorage.setItem(accentKey, value); } catch (_) {}
+      try {
+        if (value !== 'zen') localStorage.setItem(accentKey, value);
+        if (awakened()) sessionStorage.setItem(meditationKey() + '.zen', value === 'zen' ? '1' : '0');
+      } catch (_) {}
       applyAccent();
     }
     // 見出しと本文の比率を保ち、エディターとターミナルを別々に調整する。
@@ -18070,6 +18413,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
           WELCOME_TIPS[0], [[modKey, 'P'], 'Quick Open', 'ファイルを開く'],
           [[modKey, ','], 'Settings', '設定'], [chord('T'), 'Theme Color', 'テーマカラー'],
           [chord('S'), 'Keyboard Shortcuts', 'ショートカット一覧'],
+          ...(meditationStage ? [[chord('Z'), 'Toggle ZEN Mode', 'ZENモードの切替'], [['Esc', '→', 'Esc'], 'Exit ZEN Mode', 'ZENモードを終了']] : []),
           WELCOME_TIPS[1], WELCOME_TIPS[2], WELCOME_TIPS[3]
         ]],
         [tr('Terminal', 'ターミナル'), [
@@ -18090,7 +18434,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         { key: 'language', title: tr('Display Language', '表示言語'), icon: 'あ', value: currentLang, choices: AGENT_LANGUAGES, choose: chooseDisplayLanguage },
         { key: 'mode', title: tr('Color Mode', 'カラーモード'), icon: '◐', value: agentColorMode(), choices: colorModeChoices, choose: setAgentColorMode },
         { key: 'accent', title: tr('Theme Color', 'テーマカラー'), icon: '●', value: themeAccent,
-          choices: Object.keys(THEME_COLORS).map(key => [key, ...accentNames[key]]), choose: chooseAccent },
+          choices: Object.keys(THEME_COLORS).filter(key => key !== 'zen' || awakened()).map(key => [key, ...accentNames[key]]), choose: chooseAccent },
         { key: 'fonts', title: tr('Font Size', '文字サイズ'), icon: 'Aa' },
         { key: 'layout', title: tr('Customize Layout', 'レイアウトのカスタマイズ'), icon: '▦' },
         { key: 'shortcuts', title: tr('Keyboard Shortcuts', 'キーボードショートカット'), icon: '⌨' }
@@ -18387,7 +18731,97 @@ function createAccountSync(io) {
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false;
 
-    async function refreshAccount() { account = await accountRequest('GET', 'session'); return account; }
+    // 会話同期のオン・オフとは独立。タブ内の未送信分も本人ごとに分ける。
+    const meditationSaving = new Set();
+    const guestKey = 'tk.meditation.v1.guest';
+    const transferKey = 'tk.meditation.v1.pending-login';
+    function pendingMeditationTransfer(result) {
+      // 進捗はタブ内だけに置く。別タブで新たなサインインがあれば、前の引き継ぎを無効にする。
+      try {
+        if (result === 'created' || result === 'signed-in') {
+          localStorage.removeItem(transferKey);
+          sessionStorage.removeItem(transferKey);
+          if (sessionStage(guestKey)) {
+            const id = crypto.randomUUID();
+            localStorage.setItem(transferKey, id);
+            sessionStorage.setItem(transferKey, id);
+          }
+        }
+        return sessionStorage.getItem(transferKey);
+      } catch (_) { return null; }
+    }
+    function restoreMeditation(importGuest = false) {
+      const owner = account?.user?.ref || '';
+      const changed = owner !== meditationOwner;
+      if (changed) {
+        if (zenMode) setZenMode(false);
+        if (meditationTeardown && (meditationOwner || meditationStage)) meditationTeardown();
+        for (const cmd of meditationInstalls) EXT_ACTIONS.uninstall.apply(cmd);
+        DOM.terminalLog.querySelectorAll('.meditation-result').forEach(el => el.remove());
+        meditationOwner = owner;
+        meditationStage = 0;
+        if (themeAccent === 'zen') { themeAccent = regularAccent(safeGet(accentKey)); applyAccent(); }
+      }
+      const guest = owner && importGuest ? sessionStage(guestKey) : 0;
+      const saved = account?.user?.meditation || 0;
+      const stage = Math.max(meditationStage, sessionStage(meditationKey()), saved, guest);
+      if (stage > meditationScenes.length || !Number.isInteger(stage)) return;
+      if (changed || stage !== meditationStage) applyMeditationStage(stage);
+      try {
+        if (guest) {
+          if (guest === meditationScenes.length && sessionStorage.getItem(guestKey + '.zen') === '1') sessionStorage.setItem(meditationKey() + '.zen', '1');
+          sessionStorage.removeItem(guestKey);
+          sessionStorage.removeItem(guestKey + '.zen');
+        }
+        if (!awakened()) sessionStorage.removeItem(meditationKey() + '.zen');
+        else if (sessionStorage.getItem(meditationKey() + '.zen') === '1') chooseAccent('zen');
+        if (stage && !zenMode && !location.search && !document.querySelector('dialog[open]') && sessionStorage.getItem(meditationKey() + '.mode') === '1') setZenMode(true, true);
+      } catch (_) {}
+      if (owner && stage > saved) saveMeditation();
+    }
+    async function saveMeditation() {
+      const owner = meditationOwner;
+      if (!owner || meditationSaving.has(owner)) return;
+      meditationSaving.add(owner);
+      try {
+        while (account?.user?.ref === owner && (account.user.meditation || 0) < meditationStage) {
+          const next = (account.user.meditation || 0) + 1;
+          const { stage } = await accountRequest('POST', 'meditation', { stage: next });
+          if (account?.user?.ref !== owner) return;
+          if (!Number.isInteger(stage) || stage < next || stage > meditationScenes.length) throw new Error('invalid_stage');
+          account.user.meditation = stage;
+          if (stage > meditationStage) applyMeditationStage(stage);
+        }
+      } catch (error) {
+        if (account?.user?.ref !== owner) return;
+        if (error.status === 401) accountSignedOut();
+        else if (error.code === 'account_changed') await refreshAccount().catch(() => {});
+        else showToast(tr('Progress is saved in this tab. Reconnect or reload to retry.', '進捗はこのタブに保存しました。再接続時か再読み込み時にアカウントへの保存を再試行します。'), 'warn');
+      } finally { meditationSaving.delete(owner); }
+    }
+    async function refreshAccount(transfer = null) {
+      // タブに戻った時の読み込みが、直後に行ったサインアウトを巻き戻さないようにする。
+      const before = account;
+      const current = await accountRequest('GET', 'session');
+      if (account !== before) return account;
+      if (before && before.user?.ref !== current.user?.ref) {
+        // 別タブで利用者が替わった。前の人のメニューや削除確認を引き継がない。
+        clearTimeout(accountTimer);
+        accountDeleting = false;
+        accountNote = '';
+        accountDialog.close();
+      }
+      account = current;
+      restoreMeditation(transfer && transfer === safeGet(transferKey));
+      if (transfer) {
+        // 本人別のタブ内保存に移した後は、送信に失敗してもその本人だけに再送する。
+        try {
+          sessionStorage.removeItem(transferKey);
+          if (transfer === safeGet(transferKey)) localStorage.removeItem(transferKey);
+        } catch (_) {}
+      }
+      return account;
+    }
     async function accountRequest(method, path, body, retried = false) {
       const ref = account?.user?.ref;
       const response = await fetch('/user/api/' + path, {
@@ -18486,15 +18920,20 @@ function createAccountSync(io) {
     function accountSignedOut() {
       clearTimeout(accountTimer);
       account = { enabled: account.enabled, user: null }; accountDeleting = false;
+      restoreMeditation();
       accountNote = tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。');
+      renderAccount();
     }
     async function runAccountSync() {
       if (accountDeleting || !accountSyncing() || document.visibilityState !== 'visible') return;
+      const owner = account.user.ref;
       try {
-        const report = await accountSync.run(account.user.ref);
+        const report = await accountSync.run(owner);
+        if (account.user?.ref !== owner) return;
         if (report) accountNote = report.full ? tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。')
           : report.skipped ? tr(`${report.skipped} chats with images or too long to sync stay on this device.`, `画像つき・長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
       } catch (error) {
+        if (account.user?.ref !== owner) return;
         if (error.code === 'busy') { accountTouch(15000); return; } // 回答中・一時チャット中は待つ
         if (error.code === 'off') return;
         if (error.status === 401) accountSignedOut();
@@ -18523,17 +18962,19 @@ function createAccountSync(io) {
     }
     async function accountAction(work) {
       if (accountBusy) return;
+      const owner = account.user?.ref;
       accountBusy = true; renderAccount();
       try { await work(); }
       catch (error) {
+        if (account.user?.ref !== owner) return;
         if (error.status === 401) accountSignedOut();
         else accountNote = tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
-      }
-      accountBusy = false; renderAccount();
+      } finally { accountBusy = false; renderAccount(); }
     }
     async function accountTurnOn() {
+      const owner = account.user?.ref;
       await refreshAccount();
-      if (!account.user) return;
+      if (!owner || account.user?.ref !== owner) return;
       const before = accountSync.state().owner;
       if (before && before !== account.user.ref && !confirm(tr('This device was synced with another account. Add the chats on this device to the current account?',
         'この端末は別のアカウントと同期していました。この端末の会話を、今のアカウントに追加しますか？'))) return;
@@ -18541,10 +18982,20 @@ function createAccountSync(io) {
       accountTouch(0);
     }
     async function accountDelete() {
+      // 応答が届かずセッションを確認し直すと、完了処理の時点ではゲストに戻っている。
+      const owner = account.user?.ref, key = meditationKey();
+      if (!owner || owner !== meditationOwner) return;
       const done = pending => {
+        try {
+          sessionStorage.removeItem(key);
+          sessionStorage.removeItem(key + '.zen');
+          sessionStorage.removeItem(key + '.mode');
+        } catch (_) {}
+        if (account.user && account.user.ref !== owner) return;
         clearTimeout(accountTimer);
         accountSync.turnOff();
         account = { enabled: account.enabled, user: null }; accountDeleting = false;
+        restoreMeditation();
         accountNote = pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
             'アカウントのデータを削除しました。サインインに使う外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。この端末の会話は残っています。')
           : tr('Your account was deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残っています。');
@@ -18564,6 +19015,7 @@ function createAccountSync(io) {
     // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
     function renderAccount(opened = false) {
       if (!accountDialog.open) return;
+      const owner = account?.user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = refocus ? document.activeElement.dataset.value : null;
       accountOptions.replaceChildren();
       const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); };
@@ -18574,12 +19026,15 @@ function createAccountSync(io) {
         button.innerHTML = '<span class="setting-name"></span>' + (state === undefined ? '' : '<span class="setting-value"></span>');
         button.firstChild.textContent = title;
         if (state !== undefined) button.lastChild.textContent = state;
-        button.addEventListener('click', run);
+        button.addEventListener('click', () => {
+          if (accountDialog.open && accountOptions.contains(button) && account?.user?.ref === owner) run();
+        });
         accountOptions.append(button);
         return button;
       }
       if (!account?.user) {
         text(tr('Sign in to use your MAGI chats and settings on your other devices.', 'サインインすると、MAGI の会話と設定をほかの端末でも使えます。'));
+        if (meditationStage) text(tr('Signing in saves this tab’s meditation progress to your account.', 'サインインすると、このタブの瞑想の進捗がアカウントに保存されます。'));
         row('login', tr('Sign In', 'サインイン'), () => accountStart('login'));
         row('signup', tr('Create Account', 'アカウントを作成'), () => accountStart('signup'));
         text(tr('Use Google, a passkey or a password.', 'Google、パスキー、パスワードのどれかを使えます。'));
@@ -18597,6 +19052,7 @@ function createAccountSync(io) {
         const { user } = account, on = accountSyncing(), at = accountSync.state().at;
         text(user.name || tr('Signed in', 'サインイン中'), 'account-name');
         text(user.methods.map(methodName).join(' · '));
+        text(tr('Meditation progress is saved to your account independently of MAGI sync.', '瞑想の進捗は、MAGI の同期設定にかかわらずアカウントに保存されます。'));
         line();
         row('sync', tr('Sync MAGI', 'MAGI の同期'), () => { if (on) { accountSync.turnOff(); accountNote = ''; renderAccount(); } else accountAction(accountTurnOn); }, on ? tr('On', 'オン') : tr('Off', 'オフ')).setAttribute('aria-pressed', String(on));
         if (on && accountSync.choices().includes('magi_personalization_v1')) {
@@ -18620,14 +19076,16 @@ function createAccountSync(io) {
             accountSync.turnOff();
             await accountRequest('POST', 'magi/clear', {});
             await refreshAccount();
-            accountNote = tr('Synced data was deleted.', '同期したデータを削除しました。');
+            if (account.user?.ref === owner) accountNote = tr('Synced data was deleted.', '同期したデータを削除しました。');
           });
         });
         row('logout', tr('Sign Out', 'サインアウト'), () => accountAction(async () => {
           // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
           await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
+          if (account.user?.ref !== owner) return;
           clearTimeout(accountTimer);
           account = { enabled: account.enabled, user: null };
+          restoreMeditation();
           accountNote = tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。');
         }));
         if (account.deletable) row('delete', tr('Delete Account…', 'アカウントを削除…'), () => {
@@ -18662,8 +19120,22 @@ function createAccountSync(io) {
     });
     async function initAccount() {
       const result = /^#account=([a-z-]+)$/.exec(location.hash)?.[1];
+      const transfer = pendingMeditationTransfer(result);
       if (result) history.replaceState(history.state, '', location.pathname + location.search);
-      try { await refreshAccount(); } catch (_) { return; } // 読めなければボタンを出さない
+      try { await refreshAccount(transfer); }
+      catch (_) {
+        restoreMeditation();
+        // 読めなければボタンを出さず、再接続時かタブに戻ったときに初期化からやり直す。
+        const retry = () => {
+          if (document.visibilityState !== 'visible') return;
+          window.removeEventListener('online', retry);
+          document.removeEventListener('visibilitychange', retry);
+          initAccount();
+        };
+        window.addEventListener('online', retry);
+        document.addEventListener('visibilitychange', retry);
+        return;
+      }
       if (!account.enabled && !account.user) return;
       accountButton.hidden = false;
       if (result) {
@@ -18684,7 +19156,12 @@ function createAccountSync(io) {
       }
       accountTouch(1500);
       setInterval(() => accountTouch(0), 60000);
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') accountTouch(500); });
+      window.addEventListener('online', saveMeditation);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        accountTouch(500);
+        if (account?.user && !accountBusy) refreshAccount().catch(() => {});
+      });
     }
     // 認証の画面から「戻る」で復元されたページは、押せないままの状態で止まっている
     window.addEventListener('pageshow', event => {
@@ -18693,8 +19170,10 @@ function createAccountSync(io) {
       refreshAccount().catch(() => {}).then(() => renderAccount());
     });
     if (accountAllowed) initAccount();
+    else restoreMeditation();
 
     function focusTerminal() {
+      if (zenMode) setZenMode(false);
       if (!layout.panel) togglePanel();
       showPanel('terminal');
       DOM.input.focus({ preventScroll: true });
@@ -18707,7 +19186,11 @@ function createAccountSync(io) {
     const paletteCount = document.getElementById('cmd-palette-count');
     let paletteFiltered = [], paletteSel = 0;
 
-    function runFromPalette(cmd) { clearCmdParam(); handleCommand(cmd); DOM.input.focus({ preventScroll: true }); }
+    function runFromPalette(cmd) {
+      clearCmdParam();
+      handleCommand(cmd);
+      (zenMode ? DOM.output : DOM.input).focus({ preventScroll: true });
+    }
     function paletteSource(mode) {
       if (mode === 'command') {
         const actions = [
@@ -18717,6 +19200,7 @@ function createAccountSync(io) {
           ...(accountButton.hidden ? [] : [{ icon: '◉', label: tr('Accounts: Open', 'アカウント: 開く'), run: openAccount }]),
           { icon: '◐', label: tr('Preferences: Toggle Light/Dark Mode', '基本設定: ライト・ダークの切替'), run: toggleTheme },
           { icon: '▦', label: tr('View: Customize Layout', '表示: レイアウトのカスタマイズ'), run: openLayout },
+          ...(meditationStage ? [{ icon: '◯', label: tr('View: Toggle ZEN Mode', '表示: ZENモードの切替'), run: toggleZenMode }] : []),
           { icon: '▥', label: tr('View: Toggle Primary Side Bar', '表示: プライマリサイドバーの切替'), run: toggleSidebar },
           { icon: '▭', label: tr('View: Toggle Panel', '表示: パネルの切替'), run: togglePanel },
           { icon: '✦', label: tr('View: Toggle MAGI', '表示: MAGIの切替'), run: toggleAgentDock },
@@ -18808,7 +19292,7 @@ function createAccountSync(io) {
       paletteEl.classList.add('hidden');
       paletteInput.value = '';
       // タップで閉じたときは、ターミナルに移ってキーボードが再び出ないよう起点へ戻す。
-      if (cancelled) (paletteLauncher?.offsetWidth ? paletteLauncher : DOM.input).focus({ preventScroll: true });
+      if (cancelled) (paletteLauncher?.offsetWidth ? paletteLauncher : zenMode ? DOM.output : DOM.input).focus({ preventScroll: true });
       paletteLauncher = null;
     }
     function movePalette(dir) { if (!paletteFiltered.length) return; paletteSel = wrapIndex(paletteSel, dir, paletteFiltered.length); renderPalette(); }
@@ -18927,6 +19411,7 @@ function createAccountSync(io) {
         chordK = false; if (chordTimer) clearTimeout(chordTimer);
         if (key === 't' && !e.shiftKey) { e.preventDefault(); openSettings('accent'); return; }
         if (key === 's' && !e.shiftKey) { e.preventDefault(); openSettings('shortcuts'); return; }
+        if (key === 'z' && !mod && !e.shiftKey && meditationStage) { e.preventDefault(); toggleZenMode(); return; }
       }
       if (!mod || (e.shiftKey && key !== 'p')) return;
       const SHORTCUTS = {

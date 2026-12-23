@@ -11,7 +11,8 @@ const url = 'http://localhost/?cmd=meditation';
 async function start(t, options = {}) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1100, height: 720 }, ...options });
+  const context = await browser.newContext({ viewport: { width: 1100, height: 720 }, ...options });
+  const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -51,6 +52,340 @@ async function start(t, options = {}) {
   const cue = text => page.locator('.meditation-cue').getByText(text, { exact: true }).waitFor();
   return { page, modal, input, run, advance, cue };
 }
+
+test('途中終了・段飛ばしは不可。通常、雨、森、海、虚空で順に解放し、同じタブで復元する', async t => {
+  const { page, input, run, modal, advance } = await start(t);
+  const status = () => page.evaluate(() => ({
+    stage: meditationStage, satori: hasCmd('satori'), zen: settingGroups().find(g => g.key === 'accent').choices.some(([k]) => k === 'zen'),
+    icon: DOM.statusBpm.firstElementChild.textContent, count: installedExtensions.size
+  }));
+  const initial = { stage: 0, satori: false, zen: false, icon: '♥', count: 1 };
+  await advance(179000);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await status(), initial);
+  const type = async text => { await input.fill(text); await input.press('Enter'); await advance(300); };
+  for (const text of ['satori', 'meditation void silent', 'meditation rain', 'meditation silent silent']) {
+    await type(text);
+    assert.equal(await modal.count(), 0);
+  }
+  await run('meditation 3 silent');
+  const result = page.locator('.meditation-result').last();
+  for (const [i, next] of ['rain', 'forest', 'ocean', 'void', 'satori'].entries()) {
+    await advance(181000);
+    await modal.waitFor({ state: 'detached' });
+    await advance(250);
+    assert.deepEqual(await status(), { stage: i + 1, satori: i === 4, zen: i === 4, icon: '♥', count: 8 });
+    assert.equal(await page.evaluate(() => installedExtensions.has('rebuild') || availableCmdKeys().includes('satori')), false);
+    assert.equal((await result.innerText()).includes('oshitanka'), i === 4);
+    assert.equal(await result.locator('[data-med-zen]').count(), i === 4 ? 1 : 0);
+    if (!i) {
+      await result.locator('[data-med-mode]').click();
+      await page.locator('#zen-exit').click();
+      await page.evaluate(() => chooseAccent('zen'));
+      assert.notEqual(await page.evaluate(() => themeAccent), 'zen');
+      await type('meditation ocean');
+      assert.equal(await modal.count(), 0);
+    }
+    if (i === 4) {
+      await result.locator('[data-med-zen]').click();
+      assert.equal((await status()).icon, '○');
+    }
+    await result.locator('[data-med-run]').first().click();
+    await modal.waitFor();
+    if (i < 4) assert.equal(await modal.getAttribute('data-scene'), next);
+    if (next === 'void') assert.equal(await modal.locator('[data-sound]').count(), 0);
+    if (i < 3) {
+      await page.keyboard.press('Space');
+      await advance(1000);
+      assert.equal(await modal.locator('[data-sound]').getAttribute('aria-pressed'), 'true');
+    }
+  }
+  assert.equal(await modal.locator('.satori-field').count(), 1);
+  await advance(8000);
+  await modal.waitFor({ state: 'detached' });
+  await type('bpm 88');
+  assert.equal((await status()).icon, '○');
+  await page.goto(url);
+  await modal.waitFor();
+  assert.equal((await status()).stage, 5);
+  assert.equal(await page.evaluate(() => themeAccent), 'zen');
+  await page.keyboard.press('Escape');
+  for (const [color, icon] of [['blue', '♥'], ['zen', '○'], ['green', '♥']]) {
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press('t');
+    await page.locator('#settings-options [data-value="' + color + '"]').click();
+    assert.equal((await status()).icon, icon);
+    assert.equal((await status()).satori, true);
+  }
+  await type('meditation status');
+  assert.match(await result.innerText(), /sudo akutagawa/);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(url);
+  await modal.waitFor();
+  assert.deepEqual(await status(), initial);
+  assert.notEqual(await page.evaluate(() => themeAccent), 'zen');
+});
+
+test('ZENモードは初回完遂でレイアウトに追加。本文だけを中央に置き、Esc 2回で元に戻す', async t => {
+  const { page, run, advance } = await start(t);
+  await page.keyboard.press('Escape');
+  const menu = page.locator('#btn-customize-layout');
+  const zen = page.locator('#layout-options [data-group=mode][data-value=zen]');
+  const exit = page.locator('#zen-exit');
+  const chord = async () => { await page.keyboard.press('Control+k'); await page.keyboard.press('z'); };
+  await menu.click();
+  assert.equal(await zen.count(), 0);
+  await page.locator('#layout-close').click();
+  await chord();
+  assert.equal(await exit.isVisible(), false);
+  await run('meditation silent');
+  await advance(181000);
+  await menu.click();
+  await page.locator('#layout-options [data-group=side][data-value=right]').click();
+  const before = await page.evaluate(() => JSON.stringify(layout));
+  await zen.click();
+  await exit.waitFor();
+  await page.waitForFunction(() => !document.fullscreenEnabled || document.fullscreenElement === document.documentElement);
+  for (const id of ['titlebar', 'activitybar', 'sidebar', 'panel', 'agentdock', 'terminal-footer', 'tabbar', 'breadcrumb', 'editor-gutter']) {
+    assert.equal(await page.locator('#' + id).isVisible(), false, id);
+  }
+  const rect = await page.locator('#editor-scroll').boundingBox();
+  assert.ok(rect.x > 0 && Math.abs(2 * rect.x + rect.width - page.viewportSize().width) < 2);
+  assert.equal(await page.evaluate(() => DOM.statusBpm.firstElementChild.textContent), '♥');
+  await page.evaluate(() => showToast('test'));
+  assert.equal(await page.locator('#toast-container .toast').count(), 0);
+  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal(await exit.isVisible(), true);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.fullscreenElement && !zenMode);
+  assert.equal(await page.evaluate(() => JSON.stringify(layout)), before);
+  assert.equal(await menu.isVisible(), true);
+  assert.equal(await page.locator('#panel').isVisible(), true);
+  // ブラウザで全画面が無効でもショートカットとパレットで切り替えられる。
+  await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await chord();
+  await exit.waitFor();
+  await page.keyboard.press('Control+Shift+p');
+  await page.locator('#cmd-palette-input').fill('>ZEN');
+  await page.keyboard.press('Enter');
+  assert.equal(await exit.isVisible(), false);
+});
+
+test('スマホのZENモードはタップで終了でき、開始前からの全画面は維持する', async t => {
+  const { page, advance } = await start(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ja-JP' });
+  await advance(181000);
+  await page.evaluate(async () => { if (document.fullscreenEnabled) await document.documentElement.requestFullscreen(); });
+  await page.tap('#btn-customize-layout');
+  await page.tap('#layout-options [data-value=zen]');
+  assert.equal(await page.locator('#editor').isVisible(), true);
+  await page.tap('#zen-exit');
+  assert.equal(await page.locator('#terminal-footer').isVisible(), true);
+  assert.equal(await page.evaluate(() => !document.fullscreenEnabled || !!document.fullscreenElement), true);
+});
+
+test('無期限の瞑想は10分で1回だけ完遂扱い。繰り返しても先の場所は開かない', async t => {
+  const { page, run, advance } = await start(t);
+  await page.keyboard.press('Escape');
+  await run('meditation infinity silent');
+  await advance(599000);
+  assert.equal(await page.evaluate(() => meditationStage), 0);
+  await advance(1500);
+  assert.equal(await page.evaluate(() => meditationStage), 1);
+  await advance(600000);
+  await page.keyboard.press('Escape');
+  await run('meditation 5 silent');
+  await advance(301000);
+  assert.equal(await page.evaluate(() => meditationStage), 1);
+});
+
+test('サインイン中は MAGI 同期なしで進捗を読み書きし、別人やゲストへ引き継がない', async t => {
+  const { page, run, modal, advance } = await start(t);
+  let user = { ref: 'alice', name: 'Alice', methods: [], meditation: 4 };
+  const writes = [];
+  await page.route('**/user/api/**', route => {
+    const req = route.request();
+    if (req.url().endsWith('/session')) return route.fulfill({ json: { enabled: true, user, csrf: 'test' } });
+    if (req.url().endsWith('/meditation')) {
+      writes.push([req.headers()['x-st-account'], req.headers()['x-st-csrf'], req.postDataJSON()]);
+      return route.fulfill({ json: { stage: 5 } });
+    }
+    return route.abort();
+  });
+  await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
+  await page.reload();
+  await modal.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => meditationStage), 4);
+  await run('meditation void');
+  await advance(181000);
+  await page.waitForFunction(() => account.user.meditation === 5);
+  assert.deepEqual(writes, [['alice', 'test', { stage: 5 }]]);
+  await page.evaluate(() => chooseAccent('zen'));
+  user = { ref: 'bob', name: 'Bob', methods: [], meditation: 0 };
+  await page.evaluate(() => refreshAccount());
+  await advance(500);
+  assert.deepEqual(await page.evaluate(() => [meditationStage, hasCmd('satori'), themeAccent, DOM.statusBpm.firstElementChild.textContent]), [0, false, 'green', '♥']);
+  assert.doesNotMatch(await page.locator('#terminal-log').innerText(), /oshitanka/);
+  await page.evaluate(() => accountSignedOut());
+  assert.equal(await page.evaluate(() => meditationStage), 0);
+  assert.equal(writes.length, 1);
+});
+
+test('ゲストの完遂を同じタブでサインインした本人へ移し、通信失敗後も順に再送する', async t => {
+  const { page, advance, run } = await start(t);
+  await advance(181000);
+  await run('meditation rain silent');
+  await advance(181000);
+  // 旧版で通常の瞑想だけで選べた ZEN を保存していても、void 完遂までは使えない。
+  await page.evaluate(() => { sessionStorage.setItem(meditationKey() + '.zen', '1'); localStorage.setItem('tk.account.preview', '1'); });
+  const writes = [];
+  await page.route('**/user/api/**', route => {
+    const req = route.request();
+    if (req.url().endsWith('/session')) return route.fulfill({ json: { enabled: true, csrf: 'token',
+      user: { ref: 'member', methods: ['google'], meditation: 0 } } });
+    if (!req.url().endsWith('/meditation')) return route.abort();
+    const { stage } = req.postDataJSON();
+    writes.push(stage);
+    if (writes.length === 1) return route.abort();
+    return route.fulfill({ json: { stage } });
+  });
+  await page.goto(url + '#account=signed-in');
+  await page.waitForFunction(() => meditationOwner === 'member' && !meditationSaving.size);
+  assert.deepEqual(writes, [1]);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => account.user.meditation === 2);
+  assert.deepEqual(writes, [1, 1, 2]);
+  assert.notEqual(await page.evaluate(() => themeAccent), 'zen');
+  await page.evaluate(() => accountSignedOut());
+  assert.equal(await page.evaluate(() => meditationStage), 0);
+});
+
+async function accountPage(t) {
+  const { page } = await start(t);
+  const api = { ref: 'alice', stage: 0, offline: false, writes: [] };
+  await page.context().route('**/*', route => route.request().url() === 'http://localhost/'
+    ? route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : route.abort());
+  await page.unroute('**/*');
+  await page.context().route('http://localhost/user/api/**', route => {
+    const req = route.request(), path = req.url().split('/user/api/')[1];
+    if (path === 'session') {
+      if (api.offline) return route.abort();
+      const user = api.ref && { ref: api.ref, name: api.ref, methods: ['google'], meditation: api.stage, epoch: 1 };
+      return route.fulfill({ json: { enabled: true, deletable: true, csrf: 'test', user } });
+    }
+    api.writes.push([path, req.headers()['x-st-account'], req.postDataJSON().stage]);
+    if (path === 'delete') { api.ref = null; return route.abort(); } // 削除後に応答だけ失われる
+    if (path === 'meditation') api.stage = req.postDataJSON().stage;
+    return route.fulfill({ json: { stage: api.stage } });
+  });
+  await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
+  return { page, api, home: 'http://localhost/' };
+}
+
+test('ZENモードは同じタブで復元し、別の利用者への切り替えで解除する', async t => {
+  const { page, api, home } = await accountPage(t);
+  api.stage = 1;
+  await page.goto(home);
+  await page.waitForFunction(() => meditationStage === 1 && booted);
+  await page.evaluate(() => setZenMode(true));
+  await page.reload();
+  await page.waitForFunction(() => zenMode && booted);
+  assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
+  const welcome = await page.locator('.gs-wrap').boundingBox();
+  assert.ok(Math.abs(2 * welcome.x + welcome.width - page.viewportSize().width) < 2);
+  await page.evaluate(() => runFromPalette('bpm 80'));
+  assert.equal(await page.locator('#panel').isVisible(), true);
+  await page.evaluate(() => setZenMode(true));
+  api.ref = 'bob';
+  api.stage = 0;
+  await page.evaluate(() => refreshAccount());
+  assert.equal(await page.locator('#zen-exit').isVisible(), false);
+  await page.click('#btn-customize-layout');
+  assert.equal(await page.locator('#layout-options [data-value=zen]').count(), 0);
+});
+
+test('別タブでアカウントが替わったら旧メニューと削除確認を無効にする', async t => {
+  const { page, api, home } = await accountPage(t);
+  await page.goto(home);
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  await page.evaluate(() => {
+    openAccount();
+    window.oldClear = accountOptions.querySelector('[data-value=clear]');
+    window.confirm = () => true;
+  });
+  api.ref = 'bob';
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => account?.user?.ref === 'bob');
+  assert.equal(await page.evaluate(() => accountDialog.open), false);
+  await page.evaluate(() => { oldClear.click(); openAccount(); });
+  assert.equal(await page.locator('#account-options .account-name').textContent(), 'bob');
+  await page.evaluate(() => { accountDeleting = true; renderAccount(); });
+  api.ref = 'carol';
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await page.evaluate(() => [accountDialog.open, accountDeleting]), [false, false]);
+  assert.deepEqual(api.writes, []);
+});
+
+test('同期を有効にする直前の再確認で別のアカウントになったら中止する', async t => {
+  const { page, api, home } = await accountPage(t);
+  await page.goto(home);
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  api.ref = 'bob';
+  await page.evaluate(() => accountAction(accountTurnOn));
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+});
+
+for (const result of ['signed-in', 'created']) {
+  test('サインイン直後のセッション取得失敗から進捗を移せる ' + result, async t => {
+    const { page, api, home } = await accountPage(t);
+    await page.evaluate(() => { applyMeditationStage(5); chooseAccent('zen'); });
+    api.offline = true;
+    await page.goto(home + '#account=' + result);
+    await page.waitForFunction(() => meditationStage === 5);
+    api.offline = false;
+    if (result === 'created') await page.reload();
+    else await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => account?.user?.meditation === 5);
+    assert.deepEqual(api.writes, [1, 2, 3, 4, 5].map(n => ['meditation', 'alice', n]));
+    assert.deepEqual(await page.evaluate(() => [themeAccent, sessionStorage.getItem('tk.meditation.v1.guest')]), ['zen', null]);
+  });
+}
+
+test('セッション取得失敗の後、別タブでサインインした人には引き継がない', async t => {
+  const { page, api, home } = await accountPage(t);
+  await page.evaluate(() => applyMeditationStage(2));
+  api.offline = true;
+  await page.goto(home + '#account=signed-in');
+  await page.waitForFunction(() => meditationStage === 2);
+  api.offline = false;
+  api.ref = 'bob';
+  const other = await page.context().newPage();
+  await other.goto(home + '#account=signed-in');
+  await other.waitForFunction(() => account?.user?.ref === 'bob');
+  await page.reload();
+  await page.waitForFunction(() => account?.user?.ref === 'bob');
+  assert.deepEqual(await page.evaluate(() => [meditationStage, sessionStorage.getItem('tk.meditation.v1.guest')]), [0, '2']);
+  assert.deepEqual(api.writes, []);
+});
+
+test('アカウント削除の応答が失われても本人の進捗とZENだけを消す', async t => {
+  const { page, api, home } = await accountPage(t);
+  api.stage = 5;
+  await page.goto(home + '#account=confirm-delete');
+  await page.waitForFunction(() => accountDeleting);
+  await page.evaluate(() => {
+    chooseAccent('zen');
+    sessionStorage.setItem('tk.meditation.v1.guest', '5');
+    sessionStorage.setItem('tk.meditation.v1.guest.zen', '1');
+  });
+  await page.locator('#account-options [data-value=delete-confirm]').click();
+  await page.waitForFunction(() => !accountBusy && !account.user);
+  assert.deepEqual(await page.evaluate(() => ['alice', 'alice.zen', 'guest', 'guest.zen']
+    .map(key => sessionStorage.getItem('tk.meditation.v1.' + key))), [null, null, '5', '1']);
+  assert.deepEqual(api.writes, [['delete', 'alice', undefined]]);
+});
 
 test('黄金螺旋は導入だけ。最初の操作、10秒経過、動きを減らす設定で消える', async t => {
   const { page, modal, advance, run } = await start(t);

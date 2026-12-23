@@ -609,7 +609,7 @@ test('パレットから配置を開く。表示と位置を復元し、MAGI モ
   assert.equal(await page.evaluate(() => localStorage.getItem('tk.layout.v1')), null);
 });
 
-test('Zen の位置だけが MAGI。全画面はブラウザと連動し、中央揃えは本文だけに効く', async t => {
+test('瞑想完遂前はZENモードを表示しない。全画面はブラウザと連動し、中央揃えは本文だけに効く', async t => {
   const page = await start(t, 1440, 900);
   const full = page.locator(option('mode', 'fullscreen'));
   const centered = page.locator(option('mode', 'centered'));
