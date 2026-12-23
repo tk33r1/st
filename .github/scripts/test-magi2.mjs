@@ -10374,3 +10374,18 @@ test('CRISIS: 記録の失敗で断るときも窓口の1文を添え、窓口�
     messages: [{ role: 'user', content: '前の相談' }, { role: 'assistant', content: '話してくれてありがとう。' + block }, { role: 'user', content: '転職の相談をしたい' }] })).text());
   assert.ok(normal.some(e => e.name === 'persona')); assert.ok(normal.some(e => e.name === 'title'));
 });
+
+test('トップページ: 起動の終わりの applyLang は、言語が同じなら MAGI の会話を描き直さず、替わったときだけ描き直す', () => {
+  const start = home.indexOf('let chatLang = currentLang;'), code = home.slice(start, home.indexOf('function setLanguage(lang)', start));
+  assert.ok(start > 0 && code.includes('function applyLang()'));
+  const calls = [], none = () => {}, node = { setAttribute: none, textContent: '', querySelector: () => null, querySelectorAll: () => [], children: [] };
+  const given = { currentLang: 'ja', agentBusy: false, agentHistory: [{}], agentTemporary: () => false, isDarkNow: none, cmdsWhere: none, lastAgentTurn: none,
+    tr: (en, ja) => ja, searchInput: { value: '' }, agentLog: node, agentDockEl: node, document: { documentElement: node, getElementById: () => null },
+    renderHistoryToLog: () => calls.push('chat') };
+  // 会話に関係しない描画は、呼ばれても何もしない関数に置き換える
+  const scope = new Proxy(given, { has: (_, key) => typeof key === 'string' && !['undefined', 'String'].includes(key), get: (o, key) => key === Symbol.unscopables ? undefined : key in o ? o[key] : none });
+  const applyLang = new Function('scope', 'with (scope) { ' + code + '; return applyLang; }')(scope);
+  applyLang(); assert.deepEqual(calls, []);
+  given.currentLang = 'en'; applyLang(); assert.deepEqual(calls, ['chat']);
+  applyLang(); assert.deepEqual(calls, ['chat']);
+});

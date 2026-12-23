@@ -1,0 +1,375 @@
+// tk.st のアカウント（workers/accounts）と、トップページの同期の区画（ACCOUNT_SYNC）の試験。
+// node --test .github/scripts/test-accounts.mjs （先に cd workers && npm ci）
+// Auth0 は手元の偽物、D1 は node:sqlite。通信はしない。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
+
+const root = new URL('../../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+const { SignJWT, exportJWK, generateKeyPair } = await import(createRequire(new URL('workers/package.json', root)).resolve('jose'));
+const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
+const { ipGroup } = await import(new URL('workers/accounts/src/util.js', root));
+console.log = () => {};
+
+const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1';
+const { publicKey, privateKey } = await generateKeyPair('RS256');
+const jwks = { keys: [{ ...await exportJWK(publicKey), kid: 'k1', alg: 'RS256', use: 'sig' }] };
+
+function d1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(read('workers/accounts/schema.sql'));
+  const prepare = sql => {
+    const make = args => ({
+      bind: (...next) => make(next),
+      async all() { return { results: db.prepare(sql).all(...args).map(row => ({ ...row })) }; },
+      async first() { return (await this.all()).results[0] ?? null; },
+      async run() { return this.all(); },
+    });
+    return make([]);
+  };
+  return { db, prepare, async batch(list) {
+    db.exec('BEGIN');
+    try { const out = []; for (const one of list) out.push(await one.all()); db.exec('COMMIT'); return out; }
+    catch (error) { db.exec('ROLLBACK'); throw error; }
+  } };
+}
+// 認可コードごとに、返す ID トークンの中身を決めておく
+function setup(overrides = {}) {
+  const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
+    AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
+  const codes = new Map(), exchanges = [];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
+    if (url === `https://${DOMAIN}/oauth/token`) {
+      const body = JSON.parse(init.body); exchanges.push(body);
+      const claims = codes.get(body.code); codes.delete(body.code);
+      if (!claims) return Response.json({ error: 'invalid_grant' }, { status: 403 });
+      const { key = privateKey, iss = `https://${DOMAIN}/`, aud = CLIENT, exp = '5m', ...rest } = claims;
+      return Response.json({ id_token: await new SignJWT(rest).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key) });
+    }
+    throw new Error('unexpected fetch ' + url);
+  };
+  return { env, codes, exchanges };
+}
+// Cookie を持つブラウザ
+function browser(ctx, ip = '192.0.2.1') {
+  const jar = new Map();
+  const self = {
+    jar, csrf: '', ref: '', epoch: 1,
+    async send(method, path, { body, headers = {}, origin = ORIGIN, site = 'same-origin' } = {}) {
+      const response = await worker.fetch(new Request(ORIGIN + path, {
+        method, body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { 'CF-Connecting-IP': ip, 'Sec-Fetch-Site': site, ...(method === 'POST' ? { Origin: origin, 'Content-Type': 'application/json', 'X-ST-CSRF': self.csrf } : {}), ...(self.ref ? { 'X-ST-Account': self.ref } : {}),
+          ...(jar.size ? { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...headers },
+      }), ctx.env);
+      for (const line of response.headers.getSetCookie()) {
+        assert.match(line, /^__Host-[a-z_]+=[A-Za-z0-9_-]*; Path=\/; Max-Age=\d+; Secure; HttpOnly; SameSite=Lax$/);
+        const [, name, value] = /^([^=]+)=([^;]*)/.exec(line);
+        if (/Max-Age=0;/.test(line)) jar.delete(name); else jar.set(name, value);
+      }
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+      return response;
+    },
+    async session() { const data = await (await self.send('GET', '/user/api/session')).json(); self.csrf = data.csrf || ''; self.ref = data.user?.ref || ''; self.epoch = data.user?.epoch; return data; },
+    async start(body = { intent: 'login' }) {
+      const response = await self.send('POST', '/user/api/login', { body });
+      return response.ok ? new URL((await response.json()).url) : response;
+    },
+    async finish(url, claims, code = 'code-' + Math.random()) {
+      ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...claims });
+      const response = await self.send('GET', `/user/api/callback?code=${code}&state=${url.searchParams.get('state')}`, { site: 'cross-site' });
+      assert.equal(response.status, 303);
+      return response.headers.get('Location').replace(ORIGIN + '/#account=', '');
+    },
+    async signIn(claims, body) { const result = await self.finish(await self.start(body), claims); await self.session(); return result; },
+  };
+  return self;
+}
+const google = { sub: 'google-oauth2|1', name: 'Shinya T', nickname: 'shinya' };
+const passkey = { sub: 'auth0|1', name: 'someone@example.com', nickname: 'someone' };
+const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+
+test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
+  const ctx = setup(), me = browser(ctx);
+  assert.deepEqual(await me.session(), { enabled: true, user: null });
+  const url = await me.start({ intent: 'signup' });
+  assert.equal(url.origin, `https://${DOMAIN}`);
+  const q = Object.fromEntries(url.searchParams);
+  assert.equal(q.redirect_uri, ORIGIN + '/user/api/callback'); assert.equal(q.code_challenge_method, 'S256');
+  assert.equal(q.prompt, 'login'); assert.equal(q.screen_hint, 'signup'); assert.equal(q.scope, 'openid profile');
+  assert.equal(await me.finish(url, google), 'created');
+  const challenge = Buffer.from(await crypto.subtle.digest('SHA-256', Buffer.from(ctx.exchanges[0].code_verifier))).toString('base64url');
+  assert.equal(challenge, q.code_challenge);
+  const { user, csrf } = await me.session();
+  assert.deepEqual(user.methods, ['google']); assert.equal(user.name, 'Shinya T'); assert.ok(csrf);
+  // DB には合い鍵そのものを置かない
+  const stored = JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM web_sessions').all());
+  assert.ok(!stored.includes(me.jar.get('__Host-st_session')) && !JSON.stringify(user).includes(ctx.env.DB.db.prepare('SELECT id FROM users').get().id));
+  assert.equal(await browser(ctx).signIn(google), 'signed-in'); assert.equal(count(ctx, 'users'), 1);
+});
+
+test('サインイン: state の使い回し・別のブラウザ・期限切れ・途中の取り消しを断る', async () => {
+  const ctx = setup(), me = browser(ctx), other = browser(ctx);
+  const url = await me.start(), kept = me.jar.get('__Host-st_signin');
+  assert.equal(await other.finish(url, google), 'expired');
+  await other.start(); assert.equal(await other.finish(url, google), 'expired');
+  assert.equal(await me.finish(url, google), 'created');
+  me.jar.set('__Host-st_signin', kept); assert.equal(await me.finish(url, google), 'expired');
+  const late = await other.start(); ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1');
+  assert.equal(await other.finish(late, google), 'expired');
+  const denied = await other.start();
+  const response = await other.send('GET', `/user/api/callback?error=access_denied&error_description=x&state=${denied.searchParams.get('state')}`, { site: 'cross-site' });
+  assert.equal(response.headers.get('Location'), ORIGIN + '/#account=denied');
+  assert.equal(count(ctx, 'users'), 1);
+});
+
+test('サインイン: 署名・発行者・宛先・nonce・期限・知らない接続が合わないトークンを断る', async () => {
+  const ctx = setup(), bad = (await generateKeyPair('RS256')).privateKey;
+  for (const claims of [{ key: bad }, { iss: 'https://evil.test/' }, { aud: 'other' }, { nonce: 'x' }, { exp: '-10m' }, { sub: 'github|1' }, { sub: undefined }]) {
+    const me = browser(ctx);
+    assert.equal(await me.signIn({ ...google, ...claims }), 'failed', JSON.stringify(Object.keys(claims)));
+    assert.equal(me.jar.has('__Host-st_session'), false);
+  }
+  assert.equal(count(ctx, 'users'), 0);
+});
+
+test('方法の追加: パスキーと Google を1人に束ね、別の人の方法は奪わない', async () => {
+  const ctx = setup(), me = browser(ctx);
+  await me.signIn(google);
+  const url = await me.start({ intent: 'link', method: 'passkey' });
+  assert.equal(url.searchParams.get('connection'), 'db');
+  assert.equal(await me.finish(url, passkey), 'linked');
+  assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
+  const phone = browser(ctx); assert.equal(await phone.signIn(passkey), 'signed-in');
+  assert.equal((await phone.session()).user.ref, (await me.session()).user.ref);
+  // 名前にメールアドレスを使わない
+  const third = browser(ctx); await third.signIn({ sub: 'auth0|2', name: 'x@example.com', nickname: 'x' });
+  assert.equal((await third.session()).user.name, 'x');
+  assert.equal(await third.finish(await third.start({ intent: 'link', method: 'google' }), google), 'in-use');
+  assert.deepEqual((await third.session()).user.methods, ['passkey']);
+  // 始めた後に別の人へ替わっていたら、足さない
+  const pending = await third.start({ intent: 'link', method: 'google' });
+  third.jar.set('__Host-st_session', me.jar.get('__Host-st_session'));
+  assert.equal(await third.finish(pending, { sub: 'google-oauth2|9' }), 'expired');
+  assert.equal((await browser(ctx).start({ intent: 'link', method: 'google' })).status, 401);
+});
+
+test('更新: 別のオリジン・CSRF の無い要求・サインアウト後・無効な利用者を断る', async () => {
+  const ctx = setup(), me = browser(ctx); await me.signIn(google);
+  const body = { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] }, path = '/user/api/magi/sync?epoch=1';
+  assert.equal((await me.send('POST', path, { body, origin: 'https://evil.test' })).status, 403);
+  assert.equal((await me.send('POST', path, { body, site: 'same-site' })).status, 403);
+  assert.equal((await me.send('POST', path, { body, headers: { 'X-ST-CSRF': 'x' } })).status, 403);
+  assert.equal((await me.send('GET', path, { site: 'cross-site' })).status, 403);
+  assert.equal((await me.send('POST', '/user/api/login', { body: { intent: 'login' }, origin: 'null' })).status, 403);
+  assert.equal((await me.send('POST', path, { body })).status, 200);
+  const copy = browser(ctx); await copy.signIn(google);
+  assert.equal((await me.send('POST', '/user/api/logout', { body: { all: true } })).status, 200);
+  assert.equal((await copy.send('GET', path)).status, 401);
+  await copy.signIn(google); ctx.env.DB.db.exec("UPDATE users SET status = 'blocked'");
+  assert.equal((await copy.send('GET', path)).status, 401);
+  assert.equal(await copy.signIn(google), 'blocked');
+  assert.equal((await me.send('GET', '/user/api/toString')).status, 404);
+});
+
+test('止めているとき・回数の上限・セッションの期限と片付け', async () => {
+  const off = setup({ LOGIN_ENABLED: 'false' });
+  assert.deepEqual(await browser(off).session(), { enabled: false, user: null });
+  assert.equal((await browser(off).start()).status, 503);
+  assert.equal((await setup({ AUTH0_CLIENT_SECRET: '' }) && await browser(setup({ AUTH0_CLIENT_SECRET: '' })).session()).enabled, false);
+
+  const ctx = setup();
+  for (let i = 0; i < 10; i++) assert.equal(await browser(ctx, `2001:db8:1:2::${i + 1}`).signIn({ sub: `auth0|n${i}` }), 'created');
+  assert.equal(await browser(ctx, '2001:db8:1:2:ffff::1').signIn({ sub: 'auth0|n10' }), 'limited');
+  const me = browser(ctx, '192.0.2.9'); await me.signIn(google);
+  ctx.env.DB.db.prepare('UPDATE web_sessions SET used_at = ?').run(Date.now() - 31 * 864e5);
+  assert.equal((await me.session()).user, null); assert.equal(me.jar.has('__Host-st_session'), false);
+  await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
+  assert.equal(ipGroup('::ffff:192.0.2.1'), '192.0.2.1'); assert.equal(ipGroup('2001:db8::1'), '2001:db8:0:0::/64');
+});
+
+// ── 同期 ── トップページの区画をそのまま取り出し、本物の Worker につないで2台の端末を動かす
+const home = read('index.html');
+const block = home.slice(home.indexOf('// ACCOUNT_SYNC_BEGIN'), home.indexOf('// ACCOUNT_SYNC_END'));
+const cyrb = text => { let h = 5381; for (const c of text) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(16) + text.length; };
+const chat = (id, texts, timestamp = 1, extra = {}) => ({ id, title: texts[0], timestamp, history: texts.map(content => ({ role: 'user', content })), ...extra });
+function device(net, { max = 50 } = {}) {
+  const store = new Map(), context = vm.createContext({ TextEncoder, Error, Promise });
+  vm.runInContext(block + '\nthis.create = createAccountSync;', context);
+  const self = { chats: [], settings: {}, busy: false, copies: 0, requests: [], store };
+  let n = 0;
+  const sync = context.create({
+    storage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) },
+    hash: cyrb, now: () => 123, newId: () => 'copy_' + Math.random().toString(36).slice(2) + n++, busy: () => self.busy,
+    cleanChat: row => row && row.history && !JSON.stringify(row.history).includes('image_url') ? structuredClone(row) : null,
+    cleanSetting: (_name, value) => typeof value === 'string' ? value : null,
+    mergeSetting: (name, own, theirs) => name === 'memory' ? [...new Set([...theirs.split(','), ...own.split(',')])].join(',') : name === 'me' ? null : theirs,
+    readChats: () => self.chats, readSettings: () => ({ ...self.settings }),
+    writeChats: async (list, _touched, synced) => {
+      list = list.slice().sort((a, b) => b.timestamp - a.timestamp);
+      for (let i = list.length - 1; i > 0 && list.length > max; i--) if (synced(list[i])) list.splice(i, 1);
+      self.chats = list;
+    },
+    writeSettings: values => Object.assign(self.settings, values), onCopies: many => { self.copies += many; },
+    lock: work => work(), schedule: () => {},
+    request: async (method, path, body) => {
+      self.requests.push(method + ' ' + path); if (self.before) await self.before(method);
+      const response = await net.send(method, '/user/api/' + path, { body }), data = await response.json();
+      if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status, code: data.error });
+      return data;
+    },
+  });
+  self.sync = sync; self.on = async (owner = 'me') => { sync.turnOn(owner, (await net.session()).user.epoch); return sync.run(owner); }; self.run = (owner = 'me') => sync.run(owner);
+  self.texts = id => self.chats.find(row => row.id === id)?.history.map(row => row.content);
+  self.drop = id => { sync.deleted(id); self.chats = self.chats.filter(row => row.id !== id); };
+  return self;
+}
+async function pair() {
+  const ctx = setup(), one = browser(ctx), two = browser(ctx);
+  await one.signIn(google); await two.signIn(google);
+  return { ctx, one, a: device(one), b: device(two) };
+}
+const ids = d => d.chats.map(row => row.id).sort();
+
+test('同期: 2台の会話と設定が合わさり、続き・名前の変更・削除が伝わる', async () => {
+  const { a, b } = await pair();
+  a.chats = [chat('a1', ['A'])]; b.chats = [chat('b1', ['B'])]; a.settings = { mode: 'fast', memory: 'x,y' }; b.settings = { memory: 'y,z' };
+  await a.on(); await b.on(); await a.run();
+  assert.deepEqual(ids(a), ['a1', 'b1']); assert.deepEqual(ids(b), ['a1', 'b1']);
+  assert.equal(b.settings.mode, 'fast'); assert.equal(a.settings.memory, 'x,y,z'); assert.equal(b.settings.memory, 'x,y,z');
+  a.chats = [chat('a1', ['A', 'A2'], 5), a.chats.find(row => row.id === 'b1')]; await a.run(); await b.run();
+  assert.deepEqual(b.texts('a1'), ['A', 'A2']);
+  b.chats = b.chats.map(row => row.id === 'a1' ? { ...row, title: '新しい名前', timestamp: 6 } : row); await b.run(); await a.run();
+  assert.equal(a.chats.find(row => row.id === 'a1').title, '新しい名前');
+  a.drop('b1'); await a.run(); await b.run();
+  assert.deepEqual(ids(b), ['a1']); assert.equal(a.copies + b.copies, 0);
+  // 何も変わっていなければ、確かめる1回だけ
+  a.requests.length = 0; await a.run(); assert.equal(a.requests.length, 1);
+});
+
+test('同期: 両方で続きを書いた会話は両方残し、片方が先に進んだだけなら1つにまとめる', async () => {
+  const { a, b } = await pair();
+  a.chats = [chat('c', ['Q']), chat('d', ['D'])]; await a.on(); await b.on();
+  a.chats = [chat('c', ['Q', 'from a'], 2), chat('d', ['D', '1'], 2)]; b.chats = [chat('c', ['Q', 'from b'], 3), chat('d', ['D', '1', '2'], 3)];
+  await a.run(); await b.run(); await a.run();
+  assert.deepEqual(b.texts('c'), ['Q', 'from a']); assert.equal(b.copies, 1);
+  assert.deepEqual(a.chats.map(row => row.history.map(m => m.content).join()).sort(), ['D,1,2', 'Q,from a', 'Q,from b']);
+  assert.deepEqual(ids(a), ids(b));
+  // 消した会話に、別の端末で続きが書かれていたら残す
+  a.drop('d'); b.chats = b.chats.map(row => row.id === 'd' ? chat('d', ['D', '1', '2', '3'], 9) : row);
+  await b.run(); await a.run(); await b.run();
+  assert.deepEqual(a.texts('d'), ['D', '1', '2', '3']); assert.deepEqual(b.texts('d'), ['D', '1', '2', '3']);
+});
+
+test('同期: 上限で外れた会話・ブラウザが消した保存・履歴の全削除を、ほかの端末へ広げない', async () => {
+  const { a, b } = await pair();
+  a.chats = [chat('x', ['X'], 1), chat('y', ['Y'], 2)]; await a.on(); await b.on();
+  a.chats = [a.chats[1]]; await a.run(); await b.run();
+  assert.deepEqual(ids(b), ['x', 'y']); assert.deepEqual(ids(a), ['y']);
+  a.chats = []; await a.run(); assert.deepEqual(ids(a), ['x', 'y']);
+  a.store.set('magi_history_cleared', '1'); a.chats = [];
+  await assert.rejects(a.run(), { code: 'cleared' }); assert.equal(a.sync.state().on, false);
+  await b.run(); assert.deepEqual(ids(b), ['x', 'y']);
+  await a.on(); assert.deepEqual(ids(a), ['x', 'y']);
+});
+
+test('同期: 画像つきの会話は送らず、回答中は待ち、途中でオフにした状態を書き戻さない', async () => {
+  const { ctx, a, b } = await pair(), image = chat('p', ['P'], 1); image.history[0].content = [{ type: 'image_url' }];
+  a.chats = [image, chat('q', ['Q'])]; const report = await a.on(); assert.equal(report.skipped, 1);
+  await b.on(); assert.deepEqual(ids(b), ['q']);
+  a.busy = true; await assert.rejects(a.run(), { code: 'busy' }); a.busy = false;
+  // 同期した会話に画像を足しても、文字だけの古い写しで上書きされない
+  a.chats = a.chats.map(row => row.id === 'q' ? { ...image, id: 'q', timestamp: 4 } : row);
+  b.chats = [chat('q', ['Q', 'more'], 5)]; await b.run(); await a.run();
+  assert.equal(a.texts('q')[0][0].type, 'image_url');
+  b.chats.push(chat('r', ['R'])); b.before = async method => { if (method === 'POST') b.sync.turnOff(); };
+  await assert.rejects(b.run(), { code: 'off' }); assert.equal(b.sync.state().on, false);
+  assert.equal(await b.run(), null);
+  assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE id = 'chat:p'").get().n, 0);
+});
+
+test('同期: 多くの会話を分けて受け取り、アカウント側を消しても端末の会話は残る', async () => {
+  const { ctx, one, a, b } = await pair();
+  a.chats = Array.from({ length: 30 }, (_, i) => chat('m' + i, ['M' + i], i + 1)); await a.on(); await b.on();
+  assert.equal(b.chats.length, 30); assert.ok(b.requests.length >= 4);
+  const small = device(one, { max: 5 }); await small.on(); assert.equal(small.chats.length, 5);
+  await small.run(); await b.run(); assert.equal(b.chats.length, 30);
+  // 送っている途中で消しても、残りが後から入らない。同期していた端末はそこで止まり、会話は残る
+  a.chats.push(chat('late', ['L'], 99)); const send = one.send;
+  a.before = async method => { if (method === 'POST') { a.before = null; assert.equal((await send('POST', '/user/api/magi/clear', { body: {} })).status, 200); } };
+  await assert.rejects(a.run(), { code: 'sync_cleared' }); await assert.rejects(b.run(), { code: 'sync_cleared' });
+  assert.equal(count(ctx, 'sync_items'), 0); assert.equal(b.chats.length, 30);
+  await b.on(); assert.equal(b.chats.length, 30); assert.equal(count(ctx, 'sync_items'), 30);
+});
+
+test('同期の API: 他人のデータを混ぜず、版の合わない書き込み・大きすぎるもの・形の違うものを断る', async () => {
+  const ctx = setup(), me = browser(ctx), you = browser(ctx), path = '/user/api/magi/sync?epoch=1';
+  await me.signIn(google); await you.signIn(passkey);
+  const post = async (who, items) => who.send('POST', path, { body: { epoch: 1, items } });
+  const first = await (await post(me, [{ id: 'chat:a', base: 0, body: { v: 1 } }])).json();
+  assert.equal(first.results[0].status, 'ok');
+  assert.deepEqual((await (await you.send('GET', path)).json()).items, []);
+  const stale = await (await post(me, [{ id: 'chat:a', base: 0, body: { v: 2 } }])).json();
+  assert.equal(stale.results[0].status, 'conflict'); assert.deepEqual(stale.results[0].body, { v: 1 });
+  for (const items of [[], [{ id: 'other:a', base: 0, body: {} }], [{ id: 'chat:a/b', base: 0, body: {} }], [{ id: 'chat:a', base: -1, body: {} }], [{ id: 'chat:a', base: 0 }], [{ id: 'chat:a', base: 0, body: 1 }, { id: 'chat:a', base: 0, body: 1 }]])
+    assert.equal((await post(me, items)).status, 400);
+  assert.equal((await post(me, [{ id: 'chat:big', base: 0, body: 'あ'.repeat(340000) }])).status, 413);
+  assert.equal((await post(me, [{ id: 'chat:big', base: 0, body: 'a'.repeat(1600000) }])).status, 413);
+  ctx.env.DB.db.exec("UPDATE sync_items SET size = 50000000");
+  assert.equal((await (await post(me, [{ id: 'chat:b', base: 0, body: 1 }])).json()).results[0].status, 'full');
+  assert.equal((await me.send('GET', path + '&since=x')).status, 400);
+});
+
+test('同期: 上限いっぱいの端末でも、この端末にしか無い会話を送る前に外さない', async () => {
+  const { ctx, a, b } = await pair();
+  a.chats = Array.from({ length: 50 }, (_, i) => chat('new' + i, ['N' + i], 1000 + i)); await a.on();
+  const image = chat('image', ['I'], 1); image.history[0].content = [{ type: 'image_url' }];
+  b.chats = [...Array.from({ length: 49 }, (_, i) => chat('old' + i, ['O' + i], 10 + i)), image]; await b.on();
+  assert.equal(ctx.env.DB.db.prepare('SELECT COUNT(body) AS n FROM sync_items').get().n, 99);
+  assert.equal(b.chats.length, 50); assert.ok(ids(b).includes('image')); assert.equal(ids(b).filter(id => id.startsWith('new')).length, 49);
+});
+
+test('同期: 呼び方などが両方で違えば、選ぶまでどちらも変えない', async () => {
+  for (const useAccount of [true, false]) {
+    const { a, b } = await pair();
+    a.settings = { me: 'A' }; b.settings = { me: 'B' }; await a.on(); await b.on(); await b.run(); await a.run();
+    assert.equal(a.settings.me, 'A'); assert.equal(b.settings.me, 'B'); assert.deepEqual([...b.sync.choices()], ['me']);
+    b.sync.choose('me', useAccount); await b.run(); await a.run();
+    assert.equal(a.settings.me, useAccount ? 'A' : 'B'); assert.equal(b.settings.me, useAccount ? 'A' : 'B'); assert.equal(b.sync.choices().length, 0);
+  }
+});
+
+test('同期: 別のタブで人が替わったら混ぜず、回答中は通信もしない', async () => {
+  const { ctx, a, b } = await pair(); a.chats = [chat('a', ['A'])]; await a.on();
+  const other = browser(ctx); await other.signIn(passkey); const theirs = device(other); theirs.chats = [chat('z', ['Z'])]; await theirs.on();
+  const me = browser(ctx); await me.signIn(google); const tab = device(me); await tab.on(); assert.deepEqual(ids(tab), ['a']);
+  me.jar.set('__Host-st_session', other.jar.get('__Host-st_session'));
+  await assert.rejects(tab.run(), { code: 'account_changed' }); assert.deepEqual(ids(tab), ['a']);
+  b.busy = true; b.requests.length = 0; b.sync.turnOn('me', 1); await assert.rejects(b.run(), { code: 'busy' }); assert.equal(b.requests.length, 0);
+});
+
+test('トップページ: 公開の印が立つまでボタンを出さず、tk.st 以外では動かさない', () => {
+  assert.match(home, /const ACCOUNT_PUBLIC = false;/);
+  assert.match(home, /data-act="account"[^>]*\n[^>]* hidden>/);
+  assert.match(home, /if \(accountAllowed\) initAccount\(\);/);
+  // #account=preview を開いたブラウザにだけ、試しに出す
+  const block = home.slice(home.indexOf('const ACCOUNT_PUBLIC'), home.indexOf('// ACCOUNT_SYNC_BEGIN'));
+  const open = (hash, store, hostname = 'tk.st') => new Function('location', 'history', 'localStorage', 'safeGet', block + '; return accountAllowed;')(
+    { protocol: 'https:', hostname, hash, pathname: '/', search: '' }, { replaceState() {} },
+    { setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, k => store.get(k) ?? null);
+  const store = new Map();
+  assert.equal(open('', store), false);
+  assert.equal(open('#account=preview', store), true);
+  assert.equal(open('', store), true);
+  assert.equal(open('', store, 'example.com'), false);
+  assert.equal(open('#account=preview-off', store), false);
+  assert.equal(open('#account=signed-in', store), false);
+  assert.ok(home.indexOf('data-act="account"') < home.indexOf('data-act="settings" title'));
+  assert.ok(!/https?:\/\/[^'"`]*auth0/i.test(home));
+});

@@ -1,0 +1,66 @@
+-- tk.st のアカウント（workers/accounts）
+-- npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --file accounts/schema.sql
+--
+-- 秘密の値（セッション・サインインの途中の合い鍵）は SHA-256 だけを置く。Auth0 のトークンとメールアドレスは保存しない。
+
+CREATE TABLE IF NOT EXISTS users (
+  id         TEXT PRIMARY KEY,                 -- 乱数の UUID。Auth0 の ID とは分ける
+  status     TEXT NOT NULL DEFAULT 'active',   -- active / blocked
+  name       TEXT NOT NULL DEFAULT '',         -- メニューに出す名前
+  sync_seq   INTEGER NOT NULL DEFAULT 0,       -- 同期の通し番号。sync_items.rev に配る
+  sync_epoch INTEGER NOT NULL DEFAULT 1,       -- 同期データを消すたびに進む。古い世代の書き込みを断る
+  created_at INTEGER NOT NULL
+);
+
+-- サインインの方法。1人が Google とパスキーの両方を持てる（Auth0 の無料プランは統合できないので、ここで束ねる）
+CREATE TABLE IF NOT EXISTS identities (
+  issuer     TEXT NOT NULL,
+  sub        TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  method     TEXT NOT NULL,                    -- google / passkey
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (issuer, sub),
+  UNIQUE (user_id, method)
+);
+
+CREATE TABLE IF NOT EXISTS web_sessions (
+  secret_hash TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  created_at  INTEGER NOT NULL,
+  used_at     INTEGER NOT NULL,
+  expires_at  INTEGER NOT NULL                 -- 絶対期限
+);
+CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS login_transactions (
+  state_hash   TEXT PRIMARY KEY,
+  browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
+  intent       TEXT NOT NULL,                  -- login / link
+  user_id      TEXT,                           -- link のときの本人
+  method       TEXT,                           -- link で足す方法
+  nonce        TEXT NOT NULL,
+  verifier     TEXT NOT NULL,
+  expires_at   INTEGER NOT NULL,
+  used         INTEGER NOT NULL DEFAULT 0
+);
+
+-- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）
+CREATE TABLE IF NOT EXISTS counters (
+  key   TEXT NOT NULL,
+  day   TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (key, day)
+);
+
+-- 同期するデータ。app は、ほかの機能でも使うときのための区別（今は magi だけ）
+CREATE TABLE IF NOT EXISTS sync_items (
+  user_id    TEXT NOT NULL,
+  app        TEXT NOT NULL,
+  id         TEXT NOT NULL,                    -- chat:<会話ID> / set:<設定名>
+  rev        INTEGER NOT NULL,
+  body       TEXT,                             -- JSON。消したものは NULL
+  size       INTEGER NOT NULL DEFAULT 0,       -- UTF-8 のバイト数
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, app, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sync_items_rev ON sync_items (user_id, app, rev);

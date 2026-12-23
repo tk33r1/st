@@ -105,6 +105,11 @@ jobs:
       working-directory: workers
       run: npm ci --no-audit --no-fund
 
+    # サインインと同期の試験。通らなければ出さない
+    - name: Test accounts
+      if: ${{ inputs.worker == 'accounts' }}
+      run: node --test .github/scripts/test-accounts.mjs
+
     - name: Validate Cloudflare credentials
       if: ${{ !inputs.dry-run }}
       env:
