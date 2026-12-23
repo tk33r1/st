@@ -60,8 +60,10 @@ test('PC のパレットはタイトルバーの入力欄に重ねて開き、�
     const box = await page.locator('#cmd-palette-box').boundingBox();
     const input = await page.locator('#cmd-palette-input').boundingBox();
     const list = await page.locator('#cmd-palette-list').boundingBox();
-    assert.ok(Math.abs(box.x - launcher.x) < 1 && Math.abs(box.width - launcher.width) < 1, JSON.stringify([box, launcher])); // 1440 では入力欄も 480px
-    assert.ok(Math.abs(input.y + input.height / 2 - (launcher.y + launcher.height / 2)) < 1);
+    // 箱の上端・左右と入力欄の下端が起点のボタンと同じ（押しても入力欄がずれて見えない）
+    assert.ok(Math.abs(box.x - launcher.x) < 1 && Math.abs(box.width - launcher.width) < 1, JSON.stringify([box, launcher]));
+    assert.ok(Math.abs(box.y - launcher.y) < 1 && Math.abs(input.y + input.height - (launcher.y + launcher.height)) < 1, JSON.stringify([input, launcher]));
+    assert.equal(await page.locator('#cmd-palette-input').evaluate(el => getComputedStyle(el).fontSize), '12px');
     assert.ok(Math.abs(list.y - (input.y + input.height)) < 2);
     assert.equal(await page.locator('#cmd-palette').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
     await page.keyboard.press('Escape');
@@ -72,13 +74,13 @@ test('PC のパレットはタイトルバーの入力欄に重ねて開き、�
   await page.mouse.click(720, 600);
   assert.ok(await page.locator('#cmd-palette').isHidden());
   assert.ok(await page.locator('#title-palette').evaluate(el => document.activeElement === el));
-  // 入力欄が狭い幅でも、候補は入力欄の真下を中心に 480px まで広がり、画面からはみ出さない
+  // 入力欄が狭い幅でも、候補は入力欄の真下を中心に 360px まで広がり、画面からはみ出さない
   await page.setViewportSize({ width: 820, height: 700 });
   await afterLayout(page);
   const launcher = await page.locator('#title-palette').boundingBox();
   await page.click('#title-palette');
   const box = await page.locator('#cmd-palette-box').boundingBox();
-  assert.ok(Math.abs(box.width - Math.max(launcher.width, 480)) < 1);
+  assert.ok(Math.abs(box.width - Math.max(launcher.width, 360)) < 1);
   assert.ok(Math.abs(box.x + box.width / 2 - (launcher.x + launcher.width / 2)) < 1 && box.x >= 8 && box.x + box.width <= 812);
 });
 
