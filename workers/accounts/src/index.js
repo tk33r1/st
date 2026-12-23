@@ -12,7 +12,7 @@
 //
 // ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない。CORS はどこにも許可しない。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
-import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, redeemCode } from './oidc.js';
+import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, offered, deletable, deleteAuth0Users, redeemCode } from './oidc.js';
 import { clear, pull, push } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
@@ -84,14 +84,15 @@ async function requireSyncUser(request, env, options) {
 async function session(request, env) {
   const user = await currentUser(request, env);
   const enabled = configured(env);
-  if (!user) return json({ enabled, user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
-  const [methods, progress] = await env.DB.batch([
+  const methods = offered(env);
+  if (!user) return json({ enabled, methods, user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
+  const [own, progress] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
   ]);
   return json({
-    enabled, deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: methods.results.map(row => row.method),
+    enabled, methods, deletable: deletable(env), csrf: await csrfOf(user.secret),
+    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: own.results.map(row => row.method),
       meditation: progress.results[0]?.rev ?? 0 },
   });
 }
@@ -120,13 +121,15 @@ async function login(request, env) {
   const body = await readJson(request, 1000);
   const link = body.intent === 'link', remove = body.intent === 'delete';
   if (!(remove ? deletable(env) : configured(env))) throw new HttpError(503, 'login_disabled');
-  if (!['login', 'signup', 'link', 'delete'].includes(body.intent) || link && !['google', 'passkey'].includes(body.method)) throw new HttpError(400, 'invalid_intent');
+  // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
+  const connection = !remove && body.method !== undefined ? connectionOf(env, String(body.method)) : null;
+  if (!['login', 'signup', 'link', 'delete'].includes(body.intent) || !remove && !connection && (link || body.method !== undefined)) throw new HttpError(400, 'invalid_intent');
   const user = link || remove ? await requireUser(request, env, { write: true }) : null;
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
-  const start = await authorizeRequest(env, { signup, connection: link ? connectionOf(env, body.method) : null, fresh: remove });
+  const start = await authorizeRequest(env, { signup, connection, fresh: remove });
   const browser = randomToken();
   await env.DB.prepare(
     `INSERT INTO login_transactions (state_hash, browser_hash, intent, user_id, method, nonce, verifier, expires_at)

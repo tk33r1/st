@@ -108,7 +108,7 @@ const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM $
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
   const ctx = setup(), me = browser(ctx);
-  assert.deepEqual(await me.session(), { enabled: true, user: null });
+  assert.deepEqual(await me.session(), { enabled: true, methods: ['google', 'passkey'], user: null });
   const url = await me.start({ intent: 'signup' });
   assert.equal(url.origin, `https://${DOMAIN}`);
   const q = Object.fromEntries(url.searchParams);
@@ -149,6 +149,24 @@ test('サインイン: 署名・発行者・宛先・nonce・期限・知らな�
     assert.equal(me.jar.has('__Host-st_session'), false);
   }
   assert.equal(count(ctx, 'users'), 0);
+});
+
+test('サインイン: 画面で選んだ方法へ直接進み、GitHub は接続の名前を入れたときだけ使える', async () => {
+  const connection = async (ctx, body) => { const url = await browser(ctx).start(body); return url.status ?? [url.searchParams.get('connection'), url.searchParams.get('screen_hint')]; };
+  const off = setup(), on = setup({ AUTH0_GITHUB_CONNECTION: 'gh' });
+  assert.deepEqual(await connection(off, { intent: 'login', method: 'google' }), ['google-oauth2', null]);
+  assert.deepEqual(await connection(off, { intent: 'login', method: 'passkey' }), ['db', null]);
+  assert.deepEqual(await connection(off, { intent: 'signup', method: 'passkey' }), ['db', 'signup']);
+  assert.deepEqual(await connection(off, { intent: 'login' }), [null, null]);
+  for (const method of ['github', 'other', 'toString', null, '']) assert.equal(await connection(off, { intent: 'login', method }), 400, String(method));
+  assert.equal(await connection(off, { intent: 'link' }), 400);
+  assert.deepEqual(await connection(on, { intent: 'login', method: 'github' }), ['gh', null]);
+  const me = browser(on), github = { sub: 'github|7', nickname: 'octo' };
+  assert.equal(await me.signIn(github, { intent: 'login', method: 'github' }), 'created');
+  const { user, methods } = await me.session();
+  assert.deepEqual([user.name, user.methods, methods], ['octo', ['github'], ['google', 'github', 'passkey']]);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked');
+  assert.equal(await browser(on).signIn(google), 'signed-in'); assert.equal(count(on, 'users'), 1);
 });
 
 test('方法の追加: パスキーと Google を1人に束ね、別の人の方法は奪わない', async () => {
@@ -193,7 +211,7 @@ test('更新: 別のオリジン・CSRF の無い要求・サインアウト後�
 
 test('止めているとき・回数の上限・セッションの期限と片付け', async () => {
   const off = setup({ LOGIN_ENABLED: 'false' });
-  assert.deepEqual(await browser(off).session(), { enabled: false, user: null });
+  assert.deepEqual(await browser(off).session(), { enabled: false, methods: ['google', 'passkey'], user: null });
   assert.equal((await browser(off).start()).status, 503);
   assert.equal((await setup({ AUTH0_CLIENT_SECRET: '' }) && await browser(setup({ AUTH0_CLIENT_SECRET: '' })).session()).enabled, false);
 

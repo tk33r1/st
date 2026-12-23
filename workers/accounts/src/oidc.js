@@ -58,17 +58,20 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
   if (payload.nonce !== nonce) throw new Error('nonce_mismatch');
   if (fresh && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
   const method = methodOf(payload.sub);
-  if (!method) throw new Error('unknown_connection');
+  if (!method || !connectionOf(env, method)) throw new Error('unknown_connection');
   // データベース接続の name はメールアドレスなので使わない（nickname は @ の前だけ）
-  const label = method === 'google' ? payload.name || payload.nickname : payload.nickname;
+  const label = method === 'passkey' ? payload.nickname : payload.name || payload.nickname;
   return { issuer, sub: payload.sub, method, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
 }
 
 // sub の先頭は接続の種類。passkey は Auth0 のデータベース接続で、パスワードの人も含む。ほかの接続を Auth0 で消し忘れても、ここで断る
 function methodOf(sub) {
-  return sub.startsWith('google-oauth2|') ? 'google' : sub.startsWith('auth0|') ? 'passkey' : null;
+  return sub.startsWith('google-oauth2|') ? 'google' : sub.startsWith('github|') ? 'github' : sub.startsWith('auth0|') ? 'passkey' : null;
 }
-export const connectionOf = (env, method) => method === 'google' ? env.AUTH0_GOOGLE_CONNECTION : env.AUTH0_PASSKEY_CONNECTION;
+// 使える方法（画面に出す順）と、Auth0 の接続の名前を入れる変数。名前を入れるまで、その方法は出さず、受け付けない
+const CONNECTIONS = { google: 'AUTH0_GOOGLE_CONNECTION', github: 'AUTH0_GITHUB_CONNECTION', passkey: 'AUTH0_PASSKEY_CONNECTION' };
+export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) && env[CONNECTIONS[method]] || null;
+export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
 // Auth0 側の利用者を消す（Management API）。独自ドメインではなく、テナントのドメインで呼ぶ。
 // トークンは使うたびに取り、保存しない。もう居ない人（404）は、消えたものとして扱う

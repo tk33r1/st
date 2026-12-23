@@ -343,9 +343,35 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   await page.evaluate(() => renderAccount());
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
   await page.click('#account-options [data-value="logout"]');
-  await page.waitForSelector('#account-options [data-value="login"]');
-  assert.match(await page.textContent('#account-options [role="status"]'), /Signed out/);
+  await page.waitForFunction(() => !accountDialog.open && !account.user);
+  assert.match(await page.textContent('#toast-container'), /Signed out/);
+  assert.equal(await page.locator('[data-act="account"].signed-in').count(), 0);
 });
+
+for (const [width, height] of [[1440, 900], [320, 640]]) {
+  test(`アカウント: サインインの画面は中央に出て、選んだ方法を送る（${width}px）`, async t => {
+    const page = await start(t, width, height), sent = [];
+    await page.route('**/user/api/**', route => {
+      if (route.request().url().endsWith('/session')) return route.fulfill({ json: { enabled: true, methods: ['google', 'github', 'passkey'], user: null } });
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ status: 503, json: { error: 'login_disabled' } });
+    });
+    await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
+    await page.reload();
+    await page.waitForFunction(() => account);
+    await page.evaluate(() => openAccount());
+    const box = await page.locator('#site-account').boundingBox();
+    assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
+    assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    for (const [view, value, method] of [['', 'google', 'google'], ['', 'github', 'github'], ['', 'email', 'passkey'], ['signup', 'email', 'passkey']]) {
+      if (view) await page.click('#account-options [data-value="signup"]');
+      await page.click(`#account-options [data-value="${value}"]`);
+      await page.waitForFunction(() => !accountBusy);
+      assert.deepEqual(sent.at(-1), { intent: view || 'login', method });
+    }
+    assert.match(await page.textContent('#account-options [role="status"]'), /Could not open/);
+  });
+}
 
 test('文字サイズは領域別に反映・保存でき、狭い画面でも入力欄とカーソルが追従する', async t => {
   const page = await start(t, 320, 640);
