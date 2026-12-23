@@ -1,5 +1,159 @@
 [
   {
+    "date": "20261224",
+    "title": "2026年12月24日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "あさひが需要予測・計画AIを導入するなど、AIによる需要予測の実装が専門店や小売で広がっている リテールメディアは異業種連携と購買データ基盤の拡大が進み、広告の規模と質の両面で動き出している",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "あさひが需要予測・計画AIを導入するなど、AIによる需要予測の実装が専門店や小売で広がっている",
+      "リテールメディアは異業種連携と購買データ基盤の拡大が進み、広告の規模と質の両面で動き出している",
+      "日本スーパーマーケット協会の「1／2ルール」導入や共同配送の推進など、業界横断での物流効率化の動きが加速している"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "あさひ、需要予測・計画AI「UMWELT」を導入 販売・在庫・発注判断の高度化へ",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-10",
+        "summary": "大型自転車専門店「サイクルベースあさひ」を展開するあさひが、予測・計画AI「UMWELT」を導入した。AIによる需要予測を活用し、販売・在庫・発注判断の高度化を図る方針で、より効率的で安定した商品供給を目指す。同社の自転車事業では、トライエッティングの需要予測・計画AIも導入される。",
+        "why_it_matters": "需要予測AIは在庫・発注の属人化を減らす基盤として、専門店チェーンでも導入が広がりつつあります。自転車のように季節性や商品ごとの変動が大きいカテゴリでは、予測精度が欠品と過剰在庫の両方に効きます。導入効果は予測結果を発注業務にどう組み込むかで決まるため、運用設計まで含めた検証が今後の焦点になります。",
+        "tags": [
+          "AI需要予測",
+          "在庫最適化",
+          "発注業務"
+        ],
+        "search_terms": [
+          "需要予測AI",
+          "demand forecasting AI",
+          "在庫最適化 inventory optimization",
+          "自動発注 auto replenishment"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFA3SVFHM2lBZU1YWV9SUTJvN3N5WlFXSWFTYW5ndFl0NEVxX0dJeDEtbXlvdG9xWm5qUjVUUXQ3WGFlMXhWZFE4d0tycFhKNUpoLU9aNURnMFBmZzlmQ2JmdG4yREd5ZzRjWjN3?oc=5",
+        "source_pub_ts": 1797987603
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "AIで「人の反応」を事前シミュレート、韓国Dalphaが35億円調達 価格改定・新製品の需要予測に照準",
+        "original_title": "",
+        "source": "ai.freelance-job.com",
+        "source_id": "JP-12",
+        "summary": "韓国のスタートアップDalphaが35億円を調達したと報じられた。同社はAIで人がどう反応するかを事前にシミュレートする技術を手がけ、価格改定や新製品の需要予測を主なターゲットとしている。実販売の前に消費者の反応を見立てられる点が特徴で、事前検証の需要が高まる中での資金調達となる。",
+        "why_it_matters": "価格改定や新製品は、実店舗で試すと失敗時のコストが大きい領域です。事前シミュレーションで反応の当たりを付けられれば、棚割りや値決めの意思決定を早められます。ただし、シミュレーションの精度は実販売データとの照合で検証される必要があるため、導入判断では実証実験での精度確認が欠かせません。",
+        "tags": [
+          "AI需要予測",
+          "価格改定",
+          "スタートアップ"
+        ],
+        "search_terms": [
+          "需要予測 シミュレーションAI",
+          "demand simulation AI",
+          "価格改定 price change",
+          "Dalpha 資金調達 funding"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5EQ2dYc2xBbDNQNUhoWUhTeHdnVDdzQVdoVlVTeEJHSXVydEVPZlBXZ2daMlgxN2FGemVkQkRndzJ1MGVKSEwxbVk5S01aZ3czQjVVVjhuRFhOalZic2lZY19PcUdVcUFCVERUSTln?oc=5",
+        "source_pub_ts": 1797982610
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "トライアル×スギ薬局「東京リテールメディア研究会」が狙う、重複2.1％の横断網",
+        "original_title": "",
+        "source": "MarkeZine",
+        "source_id": "JP-13",
+        "summary": "トライアルホールディングスとスギ薬局が関わる「東京リテールメディア研究会」の狙いを、MarkeZineが取材した記事。両社の顧客の重複は2.1％にとどまり、異業種をまたいだ横断的なネットワークが新たな可能性を開くと位置づけられている。リテールメディアの連携の方向性を読み解く内容となっている。",
+        "why_it_matters": "顧客基盤の重複が小さいことは、異業種連携の広告価値を高める材料になります。スーパーとドラッグストアの来店動機の違いを組み合わせることで、単独のリテールメディアでは届きにくい層へのリーチが期待されます。今後は、データ連携の仕組みと広告主に提供する価値をどう設計するかが焦点です。",
+        "tags": [
+          "リテールメディア",
+          "異業種連携",
+          "研究会"
+        ],
+        "search_terms": [
+          "リテールメディア連携",
+          "retail media alliance",
+          "異業種連携 cross-industry",
+          "顧客重複 customer overlap"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTFBrS2cwUWdTXzE3ZjkxZVV4VTVzeHhDV3JkZ2lvQU9sWDZmTTZwNXVqMl9UUDJpem9HenJLOTNyRUVFZ096NzZjUkR5NUwzY3pRdXZR?oc=5",
+        "source_pub_ts": 1797982200
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "データ・ワン、購買データ付広告ID数が6500万を突破",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-07",
+        "summary": "データ・ワンが提供する購買データ付き広告IDの数が6500万を突破したと発表された。購買データと結びついた広告IDは、オンライン広告で購入実績に基づく効果測定やターゲティングに用いられる。規模が拡大したことで、リテールメディアを含む広告事業の基盤が一段と広がったことになる。",
+        "why_it_matters": "購買データ付き広告IDの規模は、広告主が購買につながった効果を測る際の信頼性に直結します。ID数の増加は、オフラインやEC横断での配信精度を高める余地を示しています。一方、個人情報保護やデータ提供の同意設計が前提となるため、規模拡大と並行して透明性の確保が問われます。",
+        "tags": [
+          "購買データ",
+          "広告ID",
+          "データ活用"
+        ],
+        "search_terms": [
+          "購買データ連携広告",
+          "purchase data advertising",
+          "広告ID 6500万",
+          "ターゲティング広告 targeting"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5zUVZmNmwwX3dvMHZob2pqeXZoRzlYclZKUXBHdGUweW1vLXBSTmhwSVJKZzJ3RmtOVTZTVHhKUHZNemtfTXN2Tzd0UFR2ejlK?oc=5",
+        "source_pub_ts": 1797991920
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "24時間無人店舗で喪服をレンタル 喪服レスキューとWAKUが挑む社会課題解決",
+        "original_title": "",
+        "source": "Forbes JAPAN",
+        "source_id": "JP-04",
+        "summary": "喪服のレンタルサービス「喪服レスキュー」が、WAKUと組み24時間の無人店舗で喪服を貸し出す取り組みを紹介した記事。急に喪服が必要になった際に、店舗の営業時間に縛られず利用できる点が社会課題の解決につながるとしている。無人店舗ならではの運営の工夫にも注目が集まる。",
+        "why_it_matters": "無人店舗は人件費を抑えつつ24時間の提供を可能にするため、需要の時間帯が読みにくいサービスと相性が良い形式です。喪服のように突発的に必要となる商品は、営業時間の制約を取り払うことで価値が高まります。無人運営では、在庫管理や利用者対応をどう仕組み化するかが事業の持続性を左右します。",
+        "tags": [
+          "無人店舗",
+          "社会課題",
+          "レンタル"
+        ],
+        "search_terms": [
+          "無人店舗 unmanned store",
+          "24時間営業 24-hour store",
+          "喪服レンタル formal wear rental",
+          "社会課題解決 social impact"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1Ydk9VNHdGVEZhbzI0YjEwWmx1VmFPSzFvUm5jUGZjNmNmQUZSd21hT2laSnROaDJzbVIwMGVHcnlmYkljdnMzNjRxSEpfYXZSMHdoSUo3dzhSQQ?oc=5",
+        "source_pub_ts": 1798004700
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "日本スーパーマーケット協会、加盟24社が「1／2ルール」導入 共同配送も推進",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-02",
+        "summary": "日本スーパーマーケット協会の加盟24社が「1／2ルール」を導入し、共同配送の推進にも取り組むことが明らかになった。1／2ルールは、賞味期限の半分までに納品する取引慣行の見直しを指す。業界全体で配送を効率化する動きとして注目される。",
+        "why_it_matters": "加盟企業が足並みをそろえて納品ルールを見直すことは、個社では難しい物流効率化を実現する契機になります。共同配送は車両や拠点の稼働率を高め、ドライバー不足への対応にもつながります。ただし、競合間での情報連携やシステム統一が必要になるため、標準化の進め方が成否を分けます。",
+        "tags": [
+          "共同配送",
+          "物流効率化",
+          "食品ロス"
+        ],
+        "search_terms": [
+          "共同配送 joint delivery",
+          "1／2ルール 納品期限",
+          "日本スーパーマーケット協会",
+          "食品ロス削減 food loss reduction"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE9ucGtOeWtlQTJaaVNNVG41WDFiU1FhZ1ZuNzBfTGZhazJvQWlmdjJvU2JtUzhfaTJPN2xHb3BZZXFZOW9QZkNhX3paeFJ4eGtwUWRESzQ5azY?oc=5",
+        "source_pub_ts": 1798016160
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261223",
     "title": "2026年12月23日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "国内では、需要予測や物流など業務単位で導入できるシステムの提供が広がり、中堅企業にもDXの選択肢が見えてきた。 海外では、AIショッピングボットとEC大手の関係が、小売の販売チャネルと顧客接点の主導権を左右する論点になりつつある。",
