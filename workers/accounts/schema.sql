@@ -5,7 +5,7 @@
 
 CREATE TABLE IF NOT EXISTS users (
   id         TEXT PRIMARY KEY,                 -- 乱数の UUID。Auth0 の ID とは分ける
-  status     TEXT NOT NULL DEFAULT 'active',   -- active / blocked
+  status     TEXT NOT NULL DEFAULT 'active',   -- active / blocked / deleting（Auth0 側の削除待ち。ほかのデータは消えている）
   name       TEXT NOT NULL DEFAULT '',         -- メニューに出す名前
   sync_seq   INTEGER NOT NULL DEFAULT 0,       -- 同期の通し番号。sync_items.rev に配る
   sync_epoch INTEGER NOT NULL DEFAULT 1,       -- 同期データを消すたびに進む。古い世代の書き込みを断る
@@ -35,13 +35,13 @@ CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
 CREATE TABLE IF NOT EXISTS login_transactions (
   state_hash   TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
-  intent       TEXT NOT NULL,                  -- login / link
-  user_id      TEXT,                           -- link のときの本人
+  intent       TEXT NOT NULL,                  -- login / link / delete
+  user_id      TEXT,                           -- link・delete のときの本人
   method       TEXT,                           -- link で足す方法
   nonce        TEXT NOT NULL,
   verifier     TEXT NOT NULL,
   expires_at   INTEGER NOT NULL,
-  used         INTEGER NOT NULL DEFAULT 0
+  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete の本人確認が済み、最後の確認を待っている
 );
 
 -- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）
