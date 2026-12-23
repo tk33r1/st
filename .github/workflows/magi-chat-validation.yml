@@ -4,6 +4,8 @@ run-name: MAGI Chat Gate ${{ inputs.sha || github.sha }}
 # skip-ciコミットはPagesも公開されない。公開されるpushでは同じSHAを必ず検査する。
 on:
   push:
+    # タグの push では走らせない。同じコミットは main で検査済みで、2回目が始まると、それを待つ Pages の公開が時間切れになる
+    branches: ['**']
   pull_request:
   workflow_dispatch:
     inputs:

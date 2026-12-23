@@ -77,4 +77,6 @@ test('公開経路: Webと実Javaの両方が成功しなければCIを合格に
   assert.match(text, /needs: \[browser, android\]/);
   assert.match(text, /test "\$BROWSER_RESULT" = success && test "\$ANDROID_RESULT" = success/);
   assert.doesNotMatch(text, /continue-on-error/);
+  // タグの push で同じコミットを検査し直すと、Pages がその終了を待って時間切れになる（7.7.5 で発生）
+  assert.match(text, /  push:\n(?: +#.*\n)* +branches: \['\*\*'\]\n/);
 });
