@@ -20,21 +20,22 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 鍵はすべて本人が入れる。コマンドは `workers/` で実行する。
 
 1. Auth0: アプリ（一般的な Web アプリ）の Allowed Callback URLs に `https://tk.st/user/api/callback` を入れる
-2. Auth0: 独自ドメイン `auth.tk.st` を設定する。Cloudflare の DNS の CNAME はプロキシを切る（DNS のみ）。パスキーはドメインに結び付くので、パスキーより先に行う
-3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）
-4. Auth0: データベース接続のパスキーを有効にし、`auth0/deny-password.js` を Post-Login の Action に置く。ほかの接続はこのアプリで切る
-5. `wrangler.toml` の `AUTH0_DOMAIN` を `auth.tk.st` に替える（今はテナントの既定のドメイン。`AUTH0_CLIENT_ID` は設定済み）
-6. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る
+2. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://st-prod.jp.auth0.com/login/callback`（Auth0 の共用キーは試験用なので使わない）
+3. Auth0: データベース接続のパスキーを有効にし、`auth0/deny-password.js` を Post-Login の Action に置く。ほかの接続はこのアプリで切る
+4. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る
    ```bash
    npx wrangler d1 create tk-st-accounts-db
    npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --file accounts/schema.sql
    ```
-7. 鍵を入れる（値は画面に出さず、貼り付ける）
+5. 鍵を入れる（値は画面に出さず、貼り付ける）
    ```bash
    npx wrangler secret put AUTH0_CLIENT_SECRET --config accounts/wrangler.toml
    npx wrangler secret put IP_SALT --config accounts/wrangler.toml
    ```
-8. `LOGIN_ENABLED` を `"true"` にして `deploy-worker.yml` で `accounts` を出し、上の `tk.account.preview` で確かめる
+6. `LOGIN_ENABLED` を `"true"` にして `deploy-worker.yml` で `accounts` を出し、上の `tk.account.preview` で確かめる
+
+ドメインは Auth0 の既定（`st-prod.jp.auth0.com`）のまま使う。独自ドメインは当面付けない（本人指定 2026-12-23。無料プランでは確認用のカード登録が要る）。
+あとから独自ドメインに替えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。替えるなら `AUTH0_DOMAIN` のほかに、`identities` の移行と Google のリダイレクト URI の追加が要る。
 
 ## 確かめること（本物の Auth0 で）
 

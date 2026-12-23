@@ -12,8 +12,8 @@ zone_name = "tk.st"
 # "true" のときだけサインインを受け付ける。止めても、サインアウトと同期データの削除は動く
 LOGIN_ENABLED = "false"
 PUBLIC_ORIGIN = "https://tk.st"
-# どちらも秘密ではない（認証先の URL に出る値）。独自ドメイン（auth.tk.st）を設定したら AUTH0_DOMAIN をそれに替える。
-# 替えると issuer も変わるので、利用者ができる前に決める
+# どちらも秘密ではない（認証先の URL に出る値）。ドメインは Auth0 の既定のまま使う。
+# 替えると issuer もパスキーの結び付く先も変わり、利用者が入れなくなる（README「初回の準備」）
 AUTH0_DOMAIN    = "st-prod.jp.auth0.com"
 AUTH0_CLIENT_ID = "l5shncJsDTQQZmAksZ9Tb0THu9fhYii3"
 # Auth0 の接続の名前。ここに無い接続から来た人は断る
