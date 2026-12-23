@@ -479,7 +479,7 @@
     @media (prefers-reduced-motion: reduce) { .msg-reaction.pop, .prompt-reaction.pop, .msg-reaction.pop::after, .prompt-reaction.pop::after { animation: none; } .msg-reaction.pop::after, .prompt-reaction.pop::after { display: none; } }
     .react-btn .rate-icon { width: 19px; height: 19px; }
     /* 統合人格の回答の操作列（読み上げ設計§4.1）。押せる高さは 44px（ボタン 34px と上下 5px）。
-       横は隣のボタンに重ねない。［ソース］まで1行に収まるよう、間は詰める */
+       横は隣のボタンに重ねない。［出典］まで1行に収まるよう、間は詰める */
     .reply-bar { gap: 2px; flex-wrap: wrap; margin-top: 0.5rem; }
     .reply-bar .react-btn { min-width: 34px; height: 34px; position: relative; }
     .reply-bar .react-btn::after { content: ''; position: absolute; inset: -5px -1px; }
@@ -519,7 +519,7 @@
     .src-icon { width: 16px; height: 16px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-color); box-shadow: 0 0 0 1.5px var(--bg-color); }
     .src-letter { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 9px; font-weight: 700; line-height: 1; }
     .reply-note { margin-top: 0.35rem; font-size: 13px; color: var(--secondary-color); }
-    /* ［ソース］の一覧。下から出るシートと、外側の暗幕（押すと閉じる・下スワイプで閉じる） */
+    /* ［出典］の一覧。下から出るシートと、外側の暗幕（押すと閉じる・下スワイプで閉じる） */
     .agent-panel.agent-sheet { padding: 0; justify-content: flex-end; background: rgba(0,0,0,0.45); }
     .agent-sheet-body {
       position: relative; display: flex; flex-direction: column; max-height: 70%;
@@ -1200,6 +1200,6 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261222_1"></script>
-  <script src="app.js?v=20261223_5"></script>
+  <script src="app.js?v=20261223_6"></script>
 </body>
 </html>

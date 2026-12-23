@@ -545,7 +545,7 @@ function agentReactionBadge(host, cls, em, animate, label, own) {
       text += tr(' (click to remove)', '（クリック／タップで取り消し）');
     } else if (!badge.disabled) {
       badge.setAttribute('aria-pressed', 'false');
-      text += tr(' (click to react the same)', '（クリック／タップで同じリアクション）');
+      text += tr(' (click to add the same reaction)', '（クリック／タップで同じリアクション）');
     }
     badge.title = text; badge.setAttribute('aria-label', text);
     if (animate && emoji === em) badge.classList.add('pop');
@@ -1201,17 +1201,17 @@ function agentSourceRowEl(item) {
   a.appendChild(agentSourceIconEl(item)); a.appendChild(text);
   return a;
 }
-// 操作列の［ソース］の中身（アイコンを最大3つ重ね、「ソース」と書く）。出典が無ければ隠す
+// 操作列の［出典］の中身（アイコンを最大3つ重ね、「出典」と書く）。出典が無ければ隠す
 function renderAgentSourceButton(btn, text, raw, ja) {
   var data = cleanAgentSources(raw, text);
   btn.hidden = !data; btn.replaceChildren();
   if (!data) return null;
   var icons = document.createElement('span'); icons.className = 'src-icons';
   data.items.slice(0, 3).forEach(function (item) { icons.appendChild(agentSourceIconEl(item)); });
-  var label = document.createElement('span'); label.textContent = ja ? 'ソース' : 'Sources';
+  var label = document.createElement('span'); label.textContent = ja ? '出典' : 'Sources';
   btn.appendChild(icons); btn.appendChild(label);
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-label', (ja ? 'ソース（' : 'Sources (') + data.items.length + (ja ? '件）' : ')'));
+  btn.setAttribute('aria-label', (ja ? '出典（' : 'Sources (') + data.items.length + (ja ? '件）' : ')'));
   return data;
 }
 // 共有する文。本文（出典の [n] 入り。コピーと同じ）と出典の一覧で、会話の URL は付けない
@@ -1719,9 +1719,9 @@ function reactionBarHTML(target) {
     + '</div>';
 }
 
-// 統合人格の回答の操作列（読み上げ設計§4.1）。［コピー］［共有］［🔊］［もう一度］［評価］と日時、右寄せの［ソース］。
+// 統合人格の回答の操作列（読み上げ設計§4.1）。［コピー］［共有］［🔊］［もう一度］［評価］と日時、右寄せの［出典］。
 // 共有はアプリと、共有シートを開ける端末だけ（PC ではコピーと同じになるので出さない）。
-// 🔊・［もう一度］・日時・［ソース］は回答がそろってから setupReplyBar で出す
+// 🔊・［もう一度］・日時・［出典］は回答がそろってから setupReplyBar で出す
 var SPEECH_API = API_BASE + '/magi2/speech';
 var ICON_SPEAK = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 var ICON_SPEAK_STOP = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
@@ -2117,7 +2117,7 @@ function agentMenuItems(el, compact, replyMore) {
   if (speak) items.push({ act: 'speak', icon: ICON_MENU_SPEAK, label: speak.dataset.state && speak.dataset.state !== 'idle' ? label('Stop reading', '読み上げを止める') : label('Read aloud', '読み上げ'), run: press('speak') });
   if (agentBarButton(bar, 'retry')) items.push({ act: 'retry', icon: ICON_MENU_RETRY, label: label('Try again', 'もう一度'), run: press('retry') });
   var src = agentBarButton(bar, 'sources');
-  if (src) items.push({ act: 'sources', icon: ICON_MENU_SOURCES, label: src.getAttribute('aria-label') || label('Sources', 'ソース'), run: press('sources') });
+  if (src) items.push({ act: 'sources', icon: ICON_MENU_SOURCES, label: src.getAttribute('aria-label') || label('Sources', '出典'), run: press('sources') });
   if (agentBarButton(bar, 'rate') && !agentTemporary()) items.push({ rate: bar });
   return items;
 }
@@ -2334,7 +2334,7 @@ function openPromptMenu(el, anchor, how, point, retryModes, custom) {
     try { Promise.resolve(plugin.addListener('screenshot', showShotCard)).catch(function () {}); } catch (_) {}
   }
 })();
-// ［ソース］の一覧は下からのシート。アイコンは Worker が付けたものだけで、画面から出典のサイトへ取りに行かない
+// ［出典］の一覧は下からのシート。アイコンは Worker が付けたものだけで、画面から出典のサイトへ取りに行かない
 function showAgentSourcesSheet(btn, item) {
   var open = document.getElementById('agent-sources-panel');
   if (open) { removeAgentPanel(open); return; }
@@ -2343,8 +2343,8 @@ function showAgentSourcesSheet(btn, item) {
   closeAgentPanels();
   var panel = document.createElement('div');
   panel.id = 'agent-sources-panel'; panel.className = 'agent-panel agent-sheet fade-in';
-  panel.innerHTML = '<div class="agent-sheet-body" role="dialog" aria-modal="true" aria-label="' + tr('Sources', 'ソース') + '">'
-    + '<div class="agent-panel-head"><span class="t">' + tr('Sources', 'ソース') + '</span><button type="button" class="agent-panel-close" aria-label="' + tr('Close', '閉じる') + '">✕</button></div>'
+  panel.innerHTML = '<div class="agent-sheet-body" role="dialog" aria-modal="true" aria-label="' + tr('Sources', '出典') + '">'
+    + '<div class="agent-panel-head"><span class="t">' + tr('Sources', '出典') + '</span><button type="button" class="agent-panel-close" aria-label="' + tr('Close', '閉じる') + '">✕</button></div>'
     + '<div class="src-list"></div></div>';
   var list = panel.querySelector('.src-list');
   data.items.forEach(function (it) { list.appendChild(agentSourceRowEl(it)); });
@@ -2466,7 +2466,7 @@ function agentHistorySettingHTML(native) {
   return '<div class="agent-settings-card"><p id="history-storage-status" class="agent-settings-meta" role="status"></p>' + (native ? '' : '<p id="history-persist-status" class="agent-settings-meta" role="status"></p>')
     + '<div class="native-settings-actions" id="history-actions"><button type="button" id="history-export">' + tr('Export all chats', '全会話を書き出す') + '<small>' + tr('JSON · without images', 'JSON形式・画像を除く') + '</small></button>'
     + '<button type="button" id="history-import">' + tr('Import chats', '会話を読み込む') + '<small>' + tr('From an exported JSON file', '書き出したJSONファイルから') + '</small></button>'
-    + (native ? '' : '<button type="button" id="history-persist" hidden>' + tr('Protect saved chats', '消されにくくする') + '<small>' + tr('Ask the browser to keep them', 'ブラウザに保持を求める') + '</small></button>')
+    + (native ? '' : '<button type="button" id="history-persist" hidden>' + tr('Protect saved chats', '会話を保護する') + '<small>' + tr('Ask the browser to keep them', 'ブラウザに保持を求める') + '</small></button>')
     + '<button type="button" id="history-clear" class="agent-setting-danger">' + tr('Delete all chats', '全会話を削除') + '<small>' + tr('Clear history on this device', 'この端末の履歴を削除') + '</small></button></div>'
     + '<input type="file" id="history-import-file" hidden' + (native ? '' : ' accept=".json,application/json"') + '>'
     + agentSettingDetails(native ? tr('History stays on this device and does not transfer automatically to a new device. Export your chats and import the file on the new device to move them. Exports include text and settings only, without images.', '履歴はこの端末内に保存します。機種変更では自動で引き継がれません。書き出したファイルを新しい端末で読み込むと移せます。書き出しには文字と設定だけを含め、画像は含めません。') : tr('Export chats and settings saved in this browser as JSON, without images, and import the file in another browser or the app. Temporary chats are excluded. Importing keeps the newer version of the same chat and asks before replacing. Deleting chats keeps your personalization and other settings.', 'このブラウザに保存された会話と設定を、画像を除くJSONで書き出し、別のブラウザやアプリで読み込めます。一時チャットは対象外です。読み込みは同じ会話の新しい方を残し、置き換える前に確認します。会話を削除してもパーソナライズなどの設定は残します。')) + '</div>';
@@ -2793,9 +2793,9 @@ async function refreshAgentPersistence(panel, mode) {
   if (!line) return;
   var state = await agentStoragePersistence(mode);
   if (!panel.isConnected) return;
-  var text = state === 'granted' ? tr('Protected storage: on. The browser will not clear saved chats to free up space.', '消されにくい保存：有効。ブラウザが空き容量の確保のために会話を消さない設定です。')
-    : state === 'unsupported' ? tr('This browser cannot protect saved chats from being cleared. Export them from time to time.', 'このブラウザは消されにくい保存に対応していません。ときどき書き出して控えを取ってください。')
-    : tr('Protected storage: off. The browser may clear saved chats to free up space. Export them from time to time.', '消されにくい保存：未許可。ブラウザが空き容量の確保のために会話を消すことがあります。ときどき書き出して控えを取ってください。');
+  var text = state === 'granted' ? tr('Protected storage: on. The browser will not clear saved chats to free up space.', '会話の保護：オン。ブラウザが空き容量の確保のために会話を消さない設定です。')
+    : state === 'unsupported' ? tr('This browser cannot protect saved chats from being cleared. Export them from time to time.', 'このブラウザは会話の保護に対応していません。ときどき書き出して控えを取ってください。')
+    : tr('Protected storage: off. The browser may clear saved chats to free up space. Export them from time to time.', '会話の保護：オフ。ブラウザが空き容量の確保のために会話を消すことがあります。ときどき書き出して控えを取ってください。');
   if (agentIosBrowserTab()) text += ' ' + tr('In Safari on iPhone and iPad, saved chats may be cleared after 7 days without a visit. MAGI added to your Home Screen keeps them longer.', 'iPhone・iPadのSafariでは、7日間開かないと保存が消されることがあります。ホーム画面に追加したMAGIは消されにくくなります。');
   line.textContent = text;
   if (button) button.hidden = state === 'granted' || state === 'unsupported';
@@ -2824,7 +2824,7 @@ async function agentWebHistoryReady() {
 async function initAgentManagement(panel) {
   if (agentManagementNative()) { await initNativeSettings(panel); return; }
   panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device settings', '端末の設定'),
-    agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Find places near your IP address.', 'IPアドレスから近くの場所を検索'),
+    agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Find places near you, based on your IP address.', 'IPアドレスから近くの場所を検索'),
       tr('Use the city and region estimated from your IP address for location-based searches. This does not request GPS permission. Changes apply to your next message.', '場所に応じた検索に、IPアドレスから推定した市・地域を使います。GPSの許可は求めません。変更は次の送信から反映します。'))
     + agentSettingCard('native-notification', tr('Notifications', '通知'), tr('Notify when a reply is ready.', '回答の完了をお知らせ'),
       tr('Notify when a reply finishes while this page is open in the background. Browser permission is required. This does not keep receiving replies after the page is closed. Temporary chats are not notified.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を通知します。ブラウザの許可が必要です。画面を閉じた後の受信には対応しません。一時チャットは通知しません。'), { disabled: true }));
@@ -3189,7 +3189,7 @@ function showAgentSettings() {
   panel.querySelector('[data-personal="cancel"]').addEventListener('click', leave);
 }
 function agentTemporaryPersonalizationLabel() {
-  return agentPrivacyState.temporaryPersonalization ? tr('Personalized', 'パーソナライズ') : tr('Without personalization', 'パーソナライズなし');
+  return agentPrivacyState.temporaryPersonalization ? tr('Personalized', 'パーソナライズあり') : tr('Without personalization', 'パーソナライズなし');
 }
 function agentTemporaryHintHTML() {
   return '<div class="agent-splash agent-temporary-splash"><h2>' + tr('Temporary chat', '一時チャット') + '</h2>'
@@ -3251,7 +3251,7 @@ function showAgentTemporarySettings() {
   if (!agentTemporary() || agentBusy || agentPrivacyState.preparing || agentPrivacyState.switching) return;
   var dialog = makeAgentPrivacyDialog(tr('Temporary chat settings', '一時チャットの設定'),
     '<form id="agent-temporary-settings-form"><fieldset><legend>' + tr('Personalization for this chat', 'このチャットのパーソナライズ') + '</legend>'
-    + '<label><input type="radio" name="temporary-personalization" value="on"><span><strong>' + tr('Personalized', 'パーソナライズ') + '</strong><small>'
+    + '<label><input type="radio" name="temporary-personalization" value="on"><span><strong>' + tr('Personalized', 'パーソナライズあり') + '</strong><small>'
     + tr('Use the preferred name and custom instructions saved in Settings.', '設定に保存した呼び方・カスタム指示を参照します。') + '</small></span></label>'
     + '<label><input type="radio" name="temporary-personalization" value="off"><span><strong>' + tr('Without personalization', 'パーソナライズなし') + '</strong><small>'
     + tr('Do not use the saved name or custom instructions in the next request.', '次の送信では保存した呼び方・カスタム指示を使用しません。') + '</small></span></label></fieldset>'
@@ -6070,7 +6070,7 @@ async function agentSend(recovered, retry) {
           if (magiView && completed && !errored && !dropped()) await magiView.wait();
       if (!dropped() && !errored && (!completed || !reply.trim())) {
         errored = true; if (!keepMagi()) turn.remove();
-        if (!magiRetained) renderAgentError({ message: tr('The complete reply was not received. Please try again.', '返事を最後まで受け取れませんでした。もう一度お試しください。'), code: 'incomplete_reply' });
+        if (!magiRetained) renderAgentError({ message: tr('The complete reply was not received. Please try again.', '回答を最後まで受け取れませんでした。もう一度お試しください。'), code: 'incomplete_reply' });
       }
     }
   } catch (err) {
@@ -6082,7 +6082,7 @@ async function agentSend(recovered, retry) {
     if (!magiRetained && !ctrl.userStopped) {
       if (timedOut || err.name === 'AbortError') { renderAgentError({ message: tr('Request timed out. Please try again.', 'リクエストがタイムアウトしました。もう一度お試しください。'), code: 'timeout' }); }
       else if (err.code === 'interrupted') { renderAgentError({ message: document.documentElement.lang === 'ja' ? '前の接続が終了し、回答を受け取れませんでした。質問を確認して再送してください。' : 'The previous connection ended before the reply was received. Review your question and send it again.', code: 'interrupted' }); }
-      else { console.error('[agent] fetch failed', AGENT_API, requestPrivacy ? 'privacy_request' : err); renderAgentError({ message: tr('Could not receive the reply. Check your connection and try again.', '返事を受け取れませんでした。接続を確認して、もう一度お試しください。'), code: 'network_error' }); }
+      else { console.error('[agent] fetch failed', AGENT_API, requestPrivacy ? 'privacy_request' : err); renderAgentError({ message: tr('Could not receive the reply. Check your connection and try again.', '回答を受け取れませんでした。接続を確認して、もう一度お試しください。'), code: 'network_error' }); }
     }
   } finally {
     if (nativeConversation && nativeRunId && (!completed || errored || dropped())) await nativeConversation.cancel(nativeRunId).catch(function () {});
@@ -6709,7 +6709,7 @@ function showHistoryPanel() {
     + '<button type="button" id="btn-reset" class="drawer-new">'
     // 新しい会話は四角とペン（画像の追加の「＋」と見分ける。トップページと同じ形）
     + '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>'
-    + '<span>' + tr('New chat', '新しいチャット') + '</span></button><div class="drawer-label">' + tr('Chats', 'チャット') + '</div><div id="agent-history-list"></div>'
+    + '<span>' + tr('New chat', '新しい会話') + '</span></button><div class="drawer-label">' + tr('Chats', 'チャット') + '</div><div id="agent-history-list"></div>'
     + '</div>';
   // 行が非同期で消えて body にフォーカスが戻った直後も、Esc と Tab はシートが受け取る。
   function onBodyKey(e) {

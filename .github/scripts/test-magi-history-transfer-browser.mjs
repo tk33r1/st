@@ -86,11 +86,11 @@ try {
     await openSettings(a.page);
     await a.page.waitForFunction(() => document.querySelector('#history-persist-status').textContent.length > 0);
     eq(await a.page.evaluate(() => persistCalls), 1, name + ': 設定画面を開いた後に1回求める');
-    ok(/未許可|off/.test(await a.page.locator('#history-persist-status').innerText()), name + ': 未許可を表示し書き出しを勧める');
+    ok(/会話の保護：オフ|off/.test(await a.page.locator('#history-persist-status').innerText()), name + ': 未許可を表示し書き出しを勧める');
     ok(await a.page.locator('#history-persist').isVisible(), name + ': 未許可なら求め直すボタンを出す');
     await a.page.evaluate(() => { window.persistResult = true; });
     await a.page.locator('#history-persist').click();
-    await a.page.waitForFunction(() => /有効|on\./.test(document.querySelector('#history-persist-status').textContent));
+    await a.page.waitForFunction(() => /会話の保護：オン|on\./.test(document.querySelector('#history-persist-status').textContent));
     ok(await a.page.locator('#history-persist').isHidden(), name + ': 許可されたらボタンを隠す');
     eq(await a.page.evaluate(() => persistCalls), 2, name + ': ボタンで求め直す');
 

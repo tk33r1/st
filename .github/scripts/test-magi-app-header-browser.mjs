@@ -297,7 +297,7 @@ try {
   await page.waitForFunction(() => /説明 JA/.test(document.querySelector('.magi-desc').textContent));
   assert.match(await page.locator('.magi-desc').innerText(), /素材[\s\S]*素材 JA/);
   await page.locator('#btn-history-agent').click();
-  assert.match(await page.locator('#agent-history-panel').innerText(), /新しいチャット[\s\S]*チャット[\s\S]*保存した会話/);
+  assert.match(await page.locator('#agent-history-panel').innerText(), /新しい会話[\s\S]*チャット[\s\S]*保存した会話/);
   await page.locator('.session-load').click();
   assert.equal(await page.locator('.debate-toggle').innerText(), '3人格の意見');
   assert.equal(await page.locator('.debate-toggle').getAttribute('aria-expanded'), 'true');
