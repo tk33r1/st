@@ -22,7 +22,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 1. Auth0: アプリ（一般的な Web アプリ）の Allowed Callback URLs に `https://tk.st/user/api/callback` を入れる
 2. Auth0: 独自ドメイン `auth.tk.st` を付ける（2026-12-23 に確認済み）。Cloudflare の DNS の CNAME はプロキシを切ったまま（DNS のみ）、消さずに残す（証明書の更新に要る）
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）
-4. Auth0: データベース接続のパスキーを有効にし、`auth0/deny-password.js` を Post-Login の Action に置く。ほかの接続はこのアプリで切る
+4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。ほかの接続はこのアプリで切る
 5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
    npx wrangler d1 create tk-st-accounts-db
@@ -52,13 +52,15 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 
 手元の試験は偽の Auth0 を使っている。次は本物でしか分からない。
 
-- Google とパスキーのそれぞれで、サインアップ・サインイン・もう1つの方法の追加
-- パスワードを使うと断られること（Action の `event.authentication.methods` に `passkey` が入ること）
+- Google・パスキー・パスワードのそれぞれで、サインアップ・サインイン・もう1つの方法の追加
+- 「パスワードを忘れた」のメールが届き、決め直して入れること
 - iPhone の Safari と Android の Chrome での往復
 - アカウントの削除: 本人確認の戻りに `auth_time` が入ること、Auth0 の利用者の一覧から消えること、Google を選んだときに Google が確かめ直すか（Google にサインインしたままのブラウザでは、選ぶだけで通るかもしれない）
 
 ## 公開の前に残っていること
 
+- [ ] Auth0 のメールの送信元の設定（最初から付いている送信は試験用で、パスワードの再設定のメールに要る）
+- [ ] メールアドレスの持ち主の確認をどうするか（今は確認しないので、他人のアドレスで先に作れる。持ち主が後で入っても、先に作った人のサインインや足した方法は残る）
 - [ ] 利用規約とプライバシーポリシーの公開と、作成時の同意
 - [ ] アカウントの削除の鍵（「初回の準備」7）と、本物での確認
 - [ ] MAGI の説明（`workers/magi2/personas.js` の `PRIVACY`）の「同期しない」を直す

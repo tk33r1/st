@@ -64,7 +64,7 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
   return { issuer, sub: payload.sub, method, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
 }
 
-// sub の先頭は接続の種類。ほかの接続を Auth0 で消し忘れても、ここで断る
+// sub の先頭は接続の種類。passkey は Auth0 のデータベース接続で、パスワードの人も含む。ほかの接続を Auth0 で消し忘れても、ここで断る
 function methodOf(sub) {
   return sub.startsWith('google-oauth2|') ? 'google' : sub.startsWith('auth0|') ? 'passkey' : null;
 }

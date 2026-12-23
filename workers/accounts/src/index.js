@@ -100,7 +100,7 @@ async function login(request, env) {
   const user = link || remove ? await requireUser(request, env, { write: true }) : null;
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
-  // 「パスキーを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
+  // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
   const start = await authorizeRequest(env, { signup, connection: link ? connectionOf(env, body.method) : null, fresh: remove });
   const browser = randomToken();
@@ -125,7 +125,7 @@ async function callback(request, env, log) {
   if (!transaction) return backToPage(env, 'expired', done);
   if (params.get('error') || !params.get('code')) {
     log('denied', params.get('error') === 'access_denied' ? 'access_denied' : 'other');
-    // access_denied は、本人が取り消したか、Auth0 の Action がパスワードでのサインインを断ったとき
+    // access_denied は、本人が取り消したか、Auth0 が断ったとき
     return backToPage(env, params.get('error') === 'access_denied' ? 'denied' : 'failed', done);
   }
   const remove = transaction.intent === 'delete';
