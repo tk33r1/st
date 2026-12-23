@@ -3446,6 +3446,8 @@
     }
 
     #cmd-palette-input {
+      /* 箱は縦の flex で高さに上限があるので、候補が多いと入力欄まで縮められる。入力欄は縮めない */
+      flex: none;
       width: 100%;
       padding: 0.6rem 0.75rem;
       font-size: 0.875rem;
