@@ -358,6 +358,18 @@ test('トップページ: 公開の印が立つまでボタンを出さず、tk.
   assert.match(home, /const ACCOUNT_PUBLIC = false;/);
   assert.match(home, /data-act="account"[^>]*\n[^>]* hidden>/);
   assert.match(home, /if \(accountAllowed\) initAccount\(\);/);
+  // #account=preview を開いたブラウザにだけ、試しに出す
+  const block = home.slice(home.indexOf('const ACCOUNT_PUBLIC'), home.indexOf('// ACCOUNT_SYNC_BEGIN'));
+  const open = (hash, store, hostname = 'tk.st') => new Function('location', 'history', 'localStorage', 'safeGet', block + '; return accountAllowed;')(
+    { protocol: 'https:', hostname, hash, pathname: '/', search: '' }, { replaceState() {} },
+    { setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, k => store.get(k) ?? null);
+  const store = new Map();
+  assert.equal(open('', store), false);
+  assert.equal(open('#account=preview', store), true);
+  assert.equal(open('', store), true);
+  assert.equal(open('', store, 'example.com'), false);
+  assert.equal(open('#account=preview-off', store), false);
+  assert.equal(open('#account=signed-in', store), false);
   assert.ok(home.indexOf('data-act="account"') < home.indexOf('data-act="settings" title'));
   assert.ok(!/https?:\/\/[^'"`]*auth0/i.test(home));
 });

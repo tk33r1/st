@@ -17720,9 +17720,14 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     });
 
     // --- Accounts（歯車の上のボタン。設計は workers/accounts/ログイン設計書.md） ---
-    // 公開の準備が済むまで出さない。手元で試すときは localStorage の tk.account.preview を 1 にする。
+    // 公開の準備が済むまで出さない。試すブラウザでは https://tk.st/#account=preview を開く（やめるときは #account=preview-off）。
     // tk.st 以外（インスクリプション版など）では、ボタンを出さず通信もしない。
     const ACCOUNT_PUBLIC = false;
+    const accountPreview = /^#account=preview(-off)?$/.exec(location.hash);
+    if (accountPreview) {
+      try { accountPreview[1] ? localStorage.removeItem('tk.account.preview') : localStorage.setItem('tk.account.preview', '1'); } catch (_) {}
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
     const accountAllowed = (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost')
       && (ACCOUNT_PUBLIC || safeGet('tk.account.preview') === '1');
 // ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）

@@ -13,7 +13,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 | ボタン | `index.html` の `ACCOUNT_PUBLIC` を `false` にする |
 | 新しいサインイン | `wrangler.toml` の `LOGIN_ENABLED` を `"false"` にして出し直す。サインイン済みの人の同期・サインアウト・データの削除は続く |
 
-`ACCOUNT_PUBLIC` が `false` の間も、tk.st を開いたブラウザのコンソールで `localStorage.setItem('tk.account.preview', '1')` を実行して読み込み直すと、そのブラウザにだけボタンが出る。
+`ACCOUNT_PUBLIC` が `false` の間も、`https://tk.st/#account=preview` を開いたブラウザにだけボタンが出る（サーバーの準備が済んでいるとき。やめるときは `#account=preview-off`）。
 
 ## 初回の準備
 
@@ -23,17 +23,17 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 2. Auth0: 独自ドメイン `auth.tk.st` を付ける（2026-12-23 に確認済み）。Cloudflare の DNS の CNAME はプロキシを切ったまま（DNS のみ）、消さずに残す（証明書の更新に要る）
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）
 4. Auth0: データベース接続のパスキーを有効にし、`auth0/deny-password.js` を Post-Login の Action に置く。ほかの接続はこのアプリで切る
-5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る
+5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
    npx wrangler d1 create tk-st-accounts-db
    npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --file accounts/schema.sql
    ```
-6. 鍵を入れる（値は画面に出さず、貼り付ける）
+6. `deploy-worker.yml` で `accounts` を出し、鍵を入れる（値は画面に出さず、貼り付ける。Cloudflare の画面の Variables and Secrets でもよい）。2つがそろうまでサインインは動かない
    ```bash
    npx wrangler secret put AUTH0_CLIENT_SECRET --config accounts/wrangler.toml
    npx wrangler secret put IP_SALT --config accounts/wrangler.toml
    ```
-7. `LOGIN_ENABLED` を `"true"` にして `deploy-worker.yml` で `accounts` を出し、上の `tk.account.preview` で確かめる
+7. `https://tk.st/#account=preview` で確かめる
 
 利用者ができたあとに `auth.tk.st` を変えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。
 
