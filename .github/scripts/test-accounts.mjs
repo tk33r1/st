@@ -108,7 +108,7 @@ const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM $
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
   const ctx = setup(), me = browser(ctx);
-  assert.deepEqual(await me.session(), { enabled: true, user: null });
+  assert.deepEqual(await me.session(), { enabled: true, methods: ['google', 'passkey'], user: null });
   const url = await me.start({ intent: 'signup' });
   assert.equal(url.origin, `https://${DOMAIN}`);
   const q = Object.fromEntries(url.searchParams);
@@ -149,6 +149,29 @@ test('サインイン: 署名・発行者・宛先・nonce・期限・知らな�
     assert.equal(me.jar.has('__Host-st_session'), false);
   }
   assert.equal(count(ctx, 'users'), 0);
+});
+
+test('サインイン: 画面で選んだ方法へ直接進み、GitHub は接続の名前を入れたときだけ使える', async () => {
+  const connection = async (ctx, body) => { const url = await browser(ctx).start(body); return url.status ?? [url.searchParams.get('connection'), url.searchParams.get('screen_hint')]; };
+  const off = setup(), line = setup({ AUTH0_LINE_CONNECTION: 'line' }), on = setup({ ...MANAGEMENT, AUTH0_GITHUB_CONNECTION: 'gh' });
+  assert.deepEqual(await connection(off, { intent: 'login', method: 'google' }), ['google-oauth2', null]);
+  assert.deepEqual(await connection(off, { intent: 'login', method: 'passkey' }), ['db', null]);
+  assert.deepEqual(await connection(off, { intent: 'signup', method: 'passkey' }), ['db', 'signup']);
+  assert.deepEqual(await connection(off, { intent: 'login' }), [null, null]);
+  for (const method of ['github', 'line', 'other', 'toString', null, '']) assert.equal(await connection(off, { intent: 'login', method }), 400, String(method));
+  assert.equal(await connection(off, { intent: 'link' }), 400);
+  assert.deepEqual(await connection(on, { intent: 'login', method: 'github' }), ['gh', null]);
+  assert.deepEqual(await connection(line, { intent: 'signup', method: 'line' }), ['line', 'signup']);
+  const me = browser(on), github = { sub: 'github|7', name: 'octo@example.com', nickname: 'octo' };
+  assert.equal(await me.signIn(github, { intent: 'login', method: 'github' }), 'created');
+  const { user, methods } = await me.session();
+  assert.deepEqual([user.name, user.methods, methods], ['octo', ['github'], ['google', 'github', 'passkey']]);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked');
+  assert.equal(await browser(on).signIn(google), 'signed-in'); assert.equal(count(on, 'users'), 1);
+  // 出すのをやめると、その方法では入れないが、アカウントの削除はできる
+  on.env.AUTH0_GITHUB_CONNECTION = '';
+  assert.equal(await browser(on).signIn(github), 'failed');
+  assert.equal(await confirmDelete(me, github), 'confirm-delete');
 });
 
 test('方法の追加: パスキーと Google を1人に束ね、別の人の方法は奪わない', async () => {
@@ -193,7 +216,7 @@ test('更新: 別のオリジン・CSRF の無い要求・サインアウト後�
 
 test('止めているとき・回数の上限・セッションの期限と片付け', async () => {
   const off = setup({ LOGIN_ENABLED: 'false' });
-  assert.deepEqual(await browser(off).session(), { enabled: false, user: null });
+  assert.deepEqual(await browser(off).session(), { enabled: false, methods: ['google', 'passkey'], user: null });
   assert.equal((await browser(off).start()).status, 503);
   assert.equal((await setup({ AUTH0_CLIENT_SECRET: '' }) && await browser(setup({ AUTH0_CLIENT_SECRET: '' })).session()).enabled, false);
 
@@ -383,6 +406,10 @@ test('同期: 上限で外れた会話・ブラウザが消した保存・履歴
   await assert.rejects(a.run(), { code: 'cleared' }); assert.equal(a.sync.state().on, false);
   await b.run(); assert.deepEqual(ids(b), ['x', 'y']);
   await a.on(); assert.deepEqual(ids(a), ['x', 'y']);
+  // 受け取っている間に消しても、消した会話を戻さない
+  b.chats.push(chat('w', ['W'], 9)); await b.run();
+  a.before = async method => { if (method === 'GET') { a.before = null; a.store.set('magi_history_cleared', '2'); a.chats = []; } };
+  await assert.rejects(a.run(), { code: 'cleared' }); assert.deepEqual(ids(a), []); assert.equal(a.sync.state().on, false);
 });
 
 test('同期: サインアウトから同じ人が戻ると、続きから合わせる', async () => {
@@ -468,7 +495,7 @@ test('同期: 呼び方などが両方で違えば、選ぶまでどちらも変
 
 test('同期: 片方で消した記憶は、もう片方で増えた記憶と混ざっても戻らない', async () => {
   const merge = new Function('agentMemoryKey', 'agentMemoryLength', 'AGENT_MEMORY_MAX', 'AGENT_MEMORY_TOTAL_MAX', 'accountCleanSetting',
-    home.slice(home.indexOf('function accountMergeSetting('), home.indexOf('var accountSync =')) + '; return accountMergeSetting;')(
+    home.slice(home.indexOf('function accountMergeSetting('), home.indexOf('function accountReadSettings(')) + '; return accountMergeSetting;')(
     text => text, items => items.reduce((sum, item) => sum + item.text.length, 0), 30, 4000, (_name, value) => value);
   const key = 'magi_memory_v1', memory = (enabled, ...texts) => JSON.stringify({ version: 1, enabled, items: texts.map(text => ({ text, at: 1 })) });
   const seen = d => { const value = JSON.parse(d.settings[key]); return [value.enabled, ...value.items.map(item => item.text).sort()]; };
@@ -528,16 +555,116 @@ test('トップページ: ボタンは全員に見せ、止めたときは試す
   assert.ok(!/https?:\/\/[^'"`]*auth0/i.test(home));
 });
 
-test('PWA で消した会話も、同期がオンのときだけ削除の印を残す', () => {
-  const app = readFileSync(new URL('../../magi-app/www/app.js', import.meta.url), 'utf8');
-  const source = app.slice(app.indexOf('function accountMarkDeleted('), app.indexOf('function deleteSavedSession('));
-  assert.match(app, /function deleteSavedSession\(id\) \{\n  if \(!nativeAndroid\) accountMarkDeleted\(id\);/);
-  const run = state => {
-    const store = new Map(state ? [['magi_sync_v1', JSON.stringify(state)], ['magi_sync_deleted_v1', '{"chat:a":1}']] : []);
-    new Function('localStorage', source + "; accountMarkDeleted('b');")({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
-    return JSON.parse(store.get('magi_sync_deleted_v1') || '{}');
+test('MAGI のアプリの同期は、トップページと同じ中身を使う', () => {
+  const app = read('magi-app/www/account.js');
+  for (const name of ['ACCOUNT_SYNC', 'ACCOUNT_DATA']) {
+    const cut = text => text.slice(text.indexOf(`// ${name}_BEGIN`), text.indexOf(`// ${name}_END`));
+    assert.ok(cut(home).length > 500); assert.equal(cut(app), cut(home));
+  }
+});
+
+// --- MAGI のアプリ ---
+const APP = { APP_SIGN_IN: 'true' }, VERIFIER = 'v'.repeat(43);
+const digest = async text => Buffer.from(await crypto.subtle.digest('SHA-256', Buffer.from(text))).toString('base64url');
+const appCall = (ctx, method, path, { token, body, ref, cookie } = {}) => worker.fetch(new Request(ORIGIN + path, { method,
+  headers: { 'CF-Connecting-IP': '192.0.2.9', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(ref ? { 'X-ST-Account': ref } : {}),
+    ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }), ctx.env);
+// 端末のブラウザで始めて、アプリへ戻る URL を受け取る
+async function appSignIn(ctx, claims, query = {}) {
+  const web = browser(ctx), challenge = await digest(VERIFIER);
+  const response = await web.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'google', challenge, ...query }), { site: 'none' });
+  assert.equal(response.status, 303);
+  const url = new URL(response.headers.get('Location'));
+  if (url.origin === ORIGIN) return { back: url, web };
+  const code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...claims });
+  const done = await web.send('GET', `/user/api/callback?code=${code}&state=${encodeURIComponent(url.searchParams.get('state'))}`, { site: 'cross-site' });
+  return { url, web, back: new URL(done.headers.get('Location')) };
+}
+
+test('アプリ: ブラウザで入り、1回限りの合図を合い鍵に替えて同期する', async () => {
+  const ctx = setup(APP), { url, web, back } = await appSignIn(ctx, google);
+  assert.equal(url.searchParams.get('connection'), 'google-oauth2'); assert.equal(back.pathname, '/user/app');
+  const [, result, code] = /^#account=([a-z-]+)&code=([A-Za-z0-9_-]{43})$/.exec(back.hash);
+  assert.equal(result, 'created');
+  // ブラウザの方はサインインさせず、DB にも合図と合い鍵そのものを置かない
+  assert.equal((await web.session()).user, null); assert.ok(!web.jar.get('__Host-st_session'));
+  assert.ok(!JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM login_transactions').all()).includes(code));
+  const exchange = body => appCall(ctx, 'POST', '/user/api/app/token', { body });
+  for (const bad of [{ code, verifier: 'w'.repeat(43) }, { code: 'x'.repeat(43), verifier: VERIFIER }]) assert.equal((await exchange(bad)).status, 403);
+  for (const bad of [{ code }, { code: 1, verifier: VERIFIER }, {}]) assert.equal((await exchange(bad)).status, 400);
+  const response = await exchange({ code, verifier: VERIFIER }), data = await response.json();
+  assert.equal(data.user.name, 'Shinya T'); assert.equal((await exchange({ code, verifier: VERIFIER })).status, 403);
+  const { token, user } = data, path = '/user/api/magi/sync?epoch=1';
+  assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user.ref, user.ref);
+  const sent = await appCall(ctx, 'POST', path, { token, ref: user.ref, body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { v: 1 } }] } });
+  assert.equal((await sent.json()).results[0].status, 'ok');
+  assert.equal((await appCall(ctx, 'GET', path, { token, ref: 'other' })).status, 409);
+  assert.equal((await appCall(ctx, 'GET', path, { ref: user.ref })).status, 401);
+  // 同じ人のブラウザから、すべての端末でサインアウトするとアプリも止まる
+  await web.signIn(google); assert.equal((await web.send('POST', '/user/api/logout', { body: { all: true } })).status, 200);
+  assert.equal((await appCall(ctx, 'GET', path, { token, ref: user.ref })).status, 401);
+});
+
+test('アプリ: サインアウト・期限切れの合図・取り消し・受け付けない始め方', async () => {
+  const ctx = setup(APP), first = await appSignIn(ctx, google), code = new URLSearchParams(first.back.hash.slice(1)).get('code');
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1');
+  assert.equal((await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).status, 403);
+  const again = new URLSearchParams((await appSignIn(ctx, google)).back.hash.slice(1)); assert.equal(again.get('account'), 'signed-in');
+  const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: again.get('code'), verifier: VERIFIER } })).json();
+  assert.equal((await appCall(ctx, 'POST', '/user/api/logout', { token, body: {} })).status, 200);
+  assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user, null);
+  for (const query of [{ intent: 'link' }, { method: 'other' }, { challenge: 'short' }]) assert.equal((await appSignIn(ctx, google, query)).back.hash, '#account=failed');
+  const web = browser(ctx), start = await web.send('GET', `/user/api/app/start?intent=login&method=google&challenge=${await digest(VERIFIER)}`, { site: 'none' });
+  const state = new URL(start.headers.get('Location')).searchParams.get('state');
+  const denied = await web.send('GET', `/user/api/callback?error=access_denied&state=${state}`, { site: 'cross-site' });
+  assert.equal(denied.headers.get('Location'), ORIGIN + '/user/app#account=denied');
+});
+
+test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず、CORS は開けない', async () => {
+  const ctx = setup(APP), web = browser(ctx); await web.signIn(google); const { user } = await web.session();
+  const cookie = '__Host-st_session=' + web.jar.get('__Host-st_session');
+  const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
+  const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json();
+  for (const path of ['/user/api/delete', '/user/api/magi/clear', '/user/api/login', '/user/api/meditation']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
+  // 形の違う合い鍵を付けても、Cookie には戻らない
+  assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { cookie, ref: user.ref, token: 'x' })).status, 401);
+  const preflight = await worker.fetch(new Request(ORIGIN + '/user/api/magi/sync', { method: 'OPTIONS', headers: { Origin: 'https://localhost', 'Access-Control-Request-Method': 'POST' } }), ctx.env);
+  assert.equal(preflight.status, 404); assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), null);
+  // 止めている間も、サインアウトさせない
+  ctx.env.APP_SIGN_IN = 'false';
+  assert.equal((await appCall(ctx, 'GET', '/user/api/session', { token })).status, 503); assert.equal((await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).status, 503);
+  assert.equal((await appSignIn(ctx, google)).back.hash, '#account=failed');
+  ctx.env.APP_SIGN_IN = 'true'; assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user.ref, user.ref);
+});
+
+test('アプリ: 始める入口は、ページの移動だけで開き、回数はブラウザのサインインと分ける', async () => {
+  const ctx = setup(APP), path = `/user/api/app/start?intent=login&method=google&challenge=${await digest(VERIFIER)}`;
+  const open = headers => worker.fetch(new Request(ORIGIN + path, { headers: { 'CF-Connecting-IP': '192.0.2.9', ...headers } }), ctx.env);
+  for (const [mode, dest] of [['no-cors', 'image'], ['cors', 'empty'], ['navigate', 'iframe']]) assert.equal((await open({ 'Sec-Fetch-Mode': mode, 'Sec-Fetch-Dest': dest })).status, 403);
+  assert.equal(count(ctx, 'login_transactions'), 0);
+  assert.equal((await open({ 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' })).status, 303);
+  assert.deepEqual(ctx.env.DB.db.prepare('SELECT key FROM counters').all().map(row => row.key.split(':')[0]), ['app-login']);
+});
+
+test('MAGI の Web アプリから始めたサインインは、MAGI の画面へ戻す', async () => {
+  const ctx = setup(), me = browser(ctx);
+  const finish = async (body, change = state => state) => {
+    const url = await me.start(body), code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...google });
+    return (await me.send('GET', `/user/api/callback?code=${code}&state=${change(url.searchParams.get('state'))}`, { site: 'cross-site' })).headers.get('Location');
   };
-  assert.deepEqual(run({ v: 1, on: true }), { 'chat:a': 1, 'chat:b': 1 });
-  assert.deepEqual(run({ v: 1, on: false }), { 'chat:a': 1 });
-  assert.deepEqual(run(null), {});
+  assert.equal(await finish({ intent: 'login', method: 'google', page: 'magi' }), ORIGIN + '/magi-app/www/#account=created');
+  assert.equal(await finish({ intent: 'login', method: 'google' }), ORIGIN + '/#account=signed-in');
+  // 印を書き換えた state は通らない
+  assert.equal(await finish({ intent: 'login', method: 'google' }, state => state + '.app.' + 'x'.repeat(43)), ORIGIN + '/user/app#account=expired');
+  assert.equal(await finish({ intent: 'login', method: 'google' }, state => state + '.toString'), ORIGIN + '/#account=expired');
+  assert.equal((await me.start({ intent: 'login', page: 'toString' })).status, 400);
+});
+
+test('アプリへ戻るページは、外の資産を読まず、アプリを名指しで開く', async () => {
+  const ctx = setup(), response = await browser(ctx).send('GET', '/user/app', { site: 'none' }), html = await response.text();
+  assert.match(response.headers.get('Content-Security-Policy'), /default-src 'none'/); assert.doesNotMatch(html, /src=|https?:/);
+  const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1], link = { href: '' }, code = 'c'.repeat(43);
+  const run = hash => { link.href = 'old'; vm.runInNewContext(script, { navigator: { language: 'ja' }, history: { replaceState() {} }, location: { hash, host: 'tk.st', pathname: '/user/app' }, document: { querySelector: () => link } }); return link.href; };
+  assert.equal(run('#account=signed-in&code=' + code), 'intent://tk.st/user/app?account=signed-in&code=' + code + '#Intent;scheme=https;package=st.tk.magi;end');
+  assert.equal(run('#account=signed-in;package=evil'), 'old');
 });

@@ -854,6 +854,36 @@
     .agent-about-page .agent-versions-list ul { margin: 8px 0 0; padding-left: 1.2rem; }
     .agent-about-page .agent-versions-list li, .agent-about-page .agent-versions-list p { color: var(--text-color); font-size: 12px; line-height: 1.7; }
 
+    /* アカウント（account.js）。左から出る一覧の下と設定の入口、サインインの画面 */
+    .account-entry { flex-shrink: 0; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 52px; margin-top: 0.75rem; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 16px; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
+    .account-entry[hidden] { display: none; }
+    .agent-settings-content > .account-entry { margin: 0 0 20px; padding: 12px 16px; }
+    .account-entry:hover { background: var(--surface-hover); }
+    .account-entry:focus-visible, .account-sign-in button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .account-entry > span:last-child { display: grid; min-width: 0; }
+    .account-entry b { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+    .account-entry small { color: var(--secondary-color); font-size: 12px; line-height: 1.5; }
+    .account-entry.attention small { color: var(--primary-color); font-weight: 600; }
+    .account-avatar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--primary-color); color: var(--surface-color); font-size: 15px; font-weight: 600; line-height: 1; }
+    .account-avatar:empty { background: var(--surface-hover); }
+    .account-avatar:empty::before { content: ''; width: 18px; height: 18px; background: var(--secondary-color); -webkit-mask: var(--account-mark) center / contain no-repeat; mask: var(--account-mark) center / contain no-repeat;
+      --account-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E"); }
+    .account-user { display: flex; align-items: center; gap: 12px; }
+    .account-user > div { min-width: 0; }
+    .account-alert { margin: 14px 0; padding: 10px 14px; border-radius: 12px; background: var(--primary-bg); color: var(--text-color); font-size: 13px; }
+    .account-sign-in { max-width: 400px; margin: 0 auto; padding: 12px 6px; text-align: center; }
+    .account-sign-in h3 { margin: 0; color: var(--text-color); font-size: 20px; line-height: 1.4; }
+    .account-sign-in > p { margin: 8px 0 20px; font-size: 13px; }
+    .account-sign-in .account-alert { text-align: left; }
+    .account-method { position: relative; display: block; width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 48px; border: 1px solid var(--border-color); border-radius: 12px; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .account-method:hover { background: var(--surface-hover); }
+    .account-method:disabled { opacity: .5; cursor: default; }
+    .account-method svg { position: absolute; left: 16px; top: calc(50% - 9px); width: 18px; height: 18px; stroke-width: 1.8; }
+    .account-sign-in .account-switch { margin: 16px 0; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+    .account-switch button { min-height: 44px; padding: 4px; border: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; cursor: pointer; }
+    .account-sign-in .account-small { margin: 10px 0 0; color: var(--secondary-color); font-size: 12px; text-align: left; }
+    .account-small a { color: var(--primary-color); }
+
     .agent-info-page[hidden] { display: none !important; }
     .agent-info-page { padding-top: var(--magi-safe-top); }
     .agent-info-page .agent-page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; flex-shrink: 0; height: var(--agent-header-height); margin: 0 -0.75rem 16px; padding: 0 6px; border-bottom: 1px solid var(--border-color); }
@@ -1201,6 +1231,7 @@
 
   <script src="share-image.js?v=20261102_2"></script>
   <script src="web-history.js?v=20261222_1"></script>
-  <script src="app.js?v=20261224_3"></script>
+  <script src="app.js?v=20261224_4"></script>
+  <script src="account.js?v=20261224_1"></script>
 </body>
 </html>
