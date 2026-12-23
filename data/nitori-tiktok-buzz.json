@@ -1,31 +1,34 @@
 {
-  "captured_at": "2026-12-22T21:24:35.411021+09:00",
-  "captured_date": "20261222",
+  "captured_at": "2026-12-23T20:59:10.147577+09:00",
+  "captured_date": "20261223",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで7.5万回再生】それぞれの嫁がニトリで1万円分爆買い！どれをどの嫁が買ったでしょう【カジサック】2 #カジサック",
-      "description": "TikTokで再生数75,300回を集めた動画（いいね494 / コメント1）：\n「それぞれの嫁がニトリで1万円分爆買い！どれをどの嫁が買ったでしょう【カジサック】2 #カジサック」",
-      "source": "TikTok (@Poppy Quin)",
-      "link": "https://www.tiktok.com/@7tlv7fhge/video/7721594251217358102",
-      "pub_date": "2026-12-21 12:45",
-      "pub_ts": 1797824700.0,
+      "title": "【TikTokで2.4万回再生】【ニトリ爆発人気のNインボックス】日本製/くすみ青味のピンク ばり可愛い💕家の中の収納BOX総入替えしました。#ニトリ購入品 #Nインボック...",
+      "description": "TikTokで再生数23,700回を集めた動画（いいね373 / コメント4）：\n「【ニトリ爆発人気のNインボックス】日本製/くすみ青味のピンク ばり可愛い💕家の中の収納BOX総入替えしました。#ニトリ購入品 #Nインボックス #サンリオコラボ #収納動画」",
+      "source": "TikTok (@これ欲しい!!が見つかる՞ ܸ.ˬ.ܸ՞)",
+      "link": "https://www.tiktok.com/@maa.channel8/video/7722039416172104978",
+      "pub_date": "2026-12-22 17:17",
+      "pub_ts": 1797927426.0,
       "is_sns_raw": true,
       "platform": "tiktok",
-      "author": "@Poppy Quin",
-      "author_handle": "@7tlv7fhge",
+      "author": "@これ欲しい!!が見つかる՞ ܸ.ˬ.ܸ՞",
+      "author_handle": "@maa.channel8",
       "hashtags": [
-        "カジサック"
+        "ニトリ購入品",
+        "nインボックス",
+        "サンリオコラボ",
+        "収納動画"
       ],
-      "likes": 494,
+      "likes": 373,
       "retweets": 11,
-      "views": 75300,
-      "comments": 1,
-      "raw_text": "それぞれの嫁がニトリで1万円分爆買い！どれをどの嫁が買ったでしょう【カジサック】2 #カジサック",
+      "views": 23700,
+      "comments": 4,
+      "raw_text": "【ニトリ爆発人気のNインボックス】日本製/くすみ青味のピンク ばり可愛い💕家の中の収納BOX総入替えしました。#ニトリ購入品 #Nインボックス #サンリオコラボ #収納動画",
       "consumer_filter": {
-        "signature": "10e9cefb006e96396f8ac5b52a201295791cd270220749193ab3d23e381fb8d6",
-        "probability": 0.53
+        "signature": "19d8bba1531b1b9703b4b59b8e2003d509c1696c2da80cb727f24f6625d8d57a",
+        "probability": 0.92
       }
     }
   ]
