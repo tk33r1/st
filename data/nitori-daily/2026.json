@@ -1,5 +1,203 @@
 [
   {
+    "date": "20261224",
+    "title": "2026年12月24日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリホールディングスが中国大陸に3店舗を新規オープンし、グループ店舗数は1112店舗に到達。国内外で店舗網の拡大が続いている。 那覇初出店となる天久（来年3月）や「ニトリ デコホーム」入間市店（2027年1月22日オープン）など、新店計画の具体的な日程が相次いで明らかになった。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリホールディングスが中国大陸に3店舗を新規オープンし、グループ店舗数は1112店舗に到達。国内外で店舗網の拡大が続いている。",
+      "那覇初出店となる天久（来年3月）や「ニトリ デコホーム」入間市店（2027年1月22日オープン）など、新店計画の具体的な日程が相次いで明らかになった。",
+      "時短需要に応える「スピード解凍ボックス」や食べ物モチーフクッションの新展開といった商品開発と、N+の2点以上10%OFFキャンペーンによる価格施策が並行して進んでいる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "N+、1月11日まで2点以上・合計5,000円以上で10%OFF　元旦から店内全品対象",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-17",
+        "summary": "N+は全国の店舗で1月11日まで、2点以上かつ合計5,000円以上の購入で10%OFFとなるキャンペーンを実施する。ニコニコニュースの発表では、元旦から店内の全アイテムが対象とされている。新春の買い物をお得にする施策として、複数購入を促す狙いがうかがえる。",
+        "why_it_matters": "2点以上・合計額という条件付きの10%OFFは、客単価の引き上げと在庫の回転を両立させる価格戦略と読める。値引き条件を明確に示すことで、年始の来店動機を作る設計になっている。PBを中心とするSPA型小売にとって有効な販促手法であり、キャンペーン終了後の客単価の変化も注目点となる。",
+        "tags": [
+          "N+",
+          "価格戦略",
+          "キャンペーン",
+          "新春セール"
+        ],
+        "search_terms": [
+          "N+ 10%OFF キャンペーン",
+          "N+ 2BUY campaign",
+          "ニトリ 新春セール 2点購入割引"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTFB0Qkp0TFVrUGhoX3VKMlczWjBVb1JNNnZNdlJ2MkhYNVBhLUFGbVBRendPbHZzbVI0RVI0amNsS3dNWi1RdVpJ?oc=5",
+        "source_pub_ts": 1798002002
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "ニトリHD、中国大陸に3店舗オープン　グループ店舗数は1112店舗に",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-09",
+        "summary": "ニトリホールディングスが中国大陸に新たに3店舗をオープンし、グループの店舗数が1112店舗になったと流通ニュースが報じた。海外での出店が着実に積み上がっていることを示す発表である。店舗数という明確な指標で海外事業の進捗を確認できる内容となっている。",
+        "why_it_matters": "海外店舗を積み上げながら、グループ全体で1100店超の規模を維持している点が重要だ。SPAとして自社開発した商品を複数の国・地域の店舗で展開できる体制が、海外進出の基盤になっている。中国大陸での店舗数の伸びは、現地の需要や今後の出店ペースを測る指標として注目できる。",
+        "tags": [
+          "ニトリ",
+          "中国",
+          "海外出店",
+          "店舗展開"
+        ],
+        "search_terms": [
+          "ニトリ 中国 出店",
+          "Nitori China store opening",
+          "ニトリ 店舗数 1112店舗"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTFBRcHg5MzBKREZJTEc0SE9OSmZaSlBVZy1SZnRYRHlSQTFHLUFNQzMxQ2w2d2ZqYnA4cUpPS0x6bVF1X0p4cEgzQVhpRTh4UzlvOTFzNHBR?oc=5",
+        "source_pub_ts": 1798001940
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "ニトリ、那覇に初出店へ　天久「りうぼう楽市」跡に来年3月オープン",
+        "original_title": "",
+        "source": "沖縄タイムス社",
+        "source_id": "JP-05",
+        "summary": "ニトリが那覇市天久の「天久りうぼう楽市」に出店することが分かった。ベスト電器やユニクロが撤退した施設に入り、来年3月にオープンする予定である。那覇への出店は初めてとなり、沖縄県内での店舗網拡大を示す動きとして報じられた。",
+        "why_it_matters": "競合の撤退後の大型商業施設に入る形は、既存施設との相乗効果を狙った出店戦略と読める。家電や生活雑貨を含む集客力のある施設での展開は、地域の生活者の来店動機を取り込む機会になる。那覇での初出店が、沖縄県内の店舗網や地域での認知形成にどう影響するかが注目点だ。",
+        "tags": [
+          "ニトリ",
+          "沖縄",
+          "那覇",
+          "出店"
+        ],
+        "search_terms": [
+          "ニトリ 那覇 出店",
+          "ニトリ 沖縄 新店",
+          "Nitori Okinawa store opening"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9SWnFueEZZdTRmcGJmYUNfekNCaXlnaEdxRkg5alRSeGgxRzEzbEpjQ0hGZzhnU0JIZFYxSEREYXZvTVZxdEdFaS1sYURlWGpKRUVkV3RUc3JfbE1Bdnc?oc=5",
+        "source_pub_ts": 1798014000
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "「ニトリ デコホーム」入間市に2027年1月22日オープン",
+        "original_title": "",
+        "source": "埼玉マガジン",
+        "source_id": "JP-07",
+        "summary": "埼玉県入間市に「ニトリ デコホーム」が2027年1月22日にオープンすることが判明した。埼玉マガジンがオープン日が明らかになったと伝えている。ニトリの店舗ブランドの一つとして、新たな出店地の情報が地域に向けて示された。",
+        "why_it_matters": "業態名を冠した店舗の新規開業は、ニトリ本体とは異なる売場提案の展開を示している可能性がある。オープン日が事前に告知されたことから、年明けの新生活需要や春の買い替え需要を見込んだ店舗網の拡充と読める。地域メディアが早期に情報を拾っている点も、開店前の地域認知の形成につながる。",
+        "tags": [
+          "ニトリ",
+          "デコホーム",
+          "店舗展開",
+          "埼玉"
+        ],
+        "search_terms": [
+          "ニトリ デコホーム 入間",
+          "ニトリ 新店舗 埼玉",
+          "Nitori Deco Home store opening"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE41U29zaDJncl9mVS0tdGV4dEFxTGVVbEV0QjdWOWI3eDh1UGpzNGJxaHotMmJCQmhWQ1lWVWNqMmFXUmJvanVSWGtsNHU0Zms2c1ZaNHItUndrMWlQa0hWaHc0d2p1cUE?oc=5",
+        "source_pub_ts": 1798007175
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ「1台3役スピード解凍ボックス」登場　5,990円でとんかつ用肉を約15分解凍",
+        "original_title": "",
+        "source": "えんウチ",
+        "source_id": "JP-04",
+        "summary": "ニトリの「1台3役スピード解凍ボックス」が5,990円で紹介された。とんかつ用の肉を約15分で解凍できるとしており、冷凍食材をムラなく解凍する機能を備えている。財経新聞は弁当の粗熱取りにも使えると伝えており、複数の用途を1台でこなす点が特徴となっている。",
+        "why_it_matters": "解凍や粗熱取りなど複数の用途を1台に集約した設計は、生活者の時短ニーズに直結する。自社で企画する機能性の高い日用品・家電に用途を積み上げていく姿勢は、SPAならではの商品開発の方向性を示している。低価格帯で機能を増やす点はニトリの価格戦略とも整合性が高く、売れ行きや後続商品への波及が注目される。",
+        "tags": [
+          "ニトリ",
+          "時短",
+          "キッチン",
+          "商品開発"
+        ],
+        "search_terms": [
+          "ニトリ 解凍ボックス",
+          "Nitori thawing box",
+          "時短キッチン家電 解凍 粗熱取り"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1KR0NNeUVGUU15UVE1cTZaU2JHbF82WG1XU1pfQUI3TVluazdiN1RnSDdHQk1PSUFKWFE4QlFBaGVyc0swb1VlSEZFQ2hOa0ZqaTYtcE1RN19na3BTN2VObEFuT0vSAWpBVV95cUxPY1hWWDZYSk02RVJaYzRxUDFvYlVuZk9wZHFiRzZabVJvNWlTNmRFY2p4WXFnbHVIdHZPQUU0QmZ0SWVyTGEtWWcxaW1HV0JjNUsyNWRKYjNVTjhZRi1ldUEwY05qWkloVVFn?oc=5",
+        "source_pub_ts": 1798023600
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "食べ物モチーフクッションにシートクッション新登場　重ねても一枚ずつでも楽しめる",
+        "original_title": "",
+        "source": "Infoseek",
+        "source_id": "JP-15",
+        "summary": "ニトリの人気の「食べ物モチーフ」クッションに、新たにシートクッションが登場した。重ねて楽しむことも、一枚ずつ使うこともできるのが特徴だとInfoseekが伝えた。ハンバーガーモチーフの反響を受けた展開で、遊び心のあるインテリア雑貨として提案されている。",
+        "why_it_matters": "食べ物モチーフという話題性のあるデザインを、重ねる・分けるといった使い方の幅で広げる商品展開は、追加購入を促す効果がある。SPAとして企画から販売までを一貫して手がけるため、話題の企画を素早くシリーズ化できる強みが表れている。SNSで拡散された商品の派生展開として、ヒットの持続性を見るうえで好例である。",
+        "tags": [
+          "ニトリ",
+          "クッション",
+          "商品開発",
+          "食べ物モチーフ"
+        ],
+        "search_terms": [
+          "ニトリ シートクッション",
+          "Nitori seat cushion food motif",
+          "食べ物モチーフ クッション 新商品"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE9tTnZuYUQ2dW1LMEFvOGVmd1dpZTRfdWN5MHJ1UEhNdEFLbk9zQkYySy1xS0FNOVNhdGpidGhYd0hfektNUVE3VjY3a3pnWERvSkQ4Q1NVWXZSZ0loU3c0Zko0ZmdqMXUtakRIa20zNTVTQQ?oc=5",
+        "source_pub_ts": 1797952200
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「Nインボックス」が2.4万回再生　くすみ青み寄りのピンクと日本製で収納を総入れ替え",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-01",
+        "summary": "TikTokで「ニトリ爆発人気のNインボックス」を紹介する投稿が2.4万回再生を集めた。投稿者は日本製で「くすみ青味のピンク」の色味を取り上げ、家の中の収納ボックスを総入れ替えしたと紹介している。ハッシュタグにはサンリオコラボも含まれ、収納動画の形式で共感を広げている。",
+        "why_it_matters": "収納ボックスの入れ替えを動画で見せる形式は、「自分の部屋でも同じことができそう」という再現性の高さが共感を生んでいる。くすみ感のあるピンクという色味、日本製という品質訴求、サンリオコラボという話題性が重なり、購入の後押しになっている。生活空間の一部を一度に整える提案が、ニトリの収納商品の価値を伝える有効な導線になる。",
+        "tags": [
+          "ニトリ",
+          "Nインボックス",
+          "収納",
+          "SNS",
+          "サンリオ"
+        ],
+        "search_terms": [
+          "Nインボックス 収納 TikTok",
+          "ニトリ 収納ボックス 反響",
+          "Nitori storage box TikTok viral"
+        ],
+        "url": "https://www.tiktok.com/@maa.channel8/video/7722039416172104978",
+        "source_pub_ts": 1797927426.0
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "【ニトリ爆発人気のNインボックス】日本製/くすみ青味のピンク ばり可愛い💕家の中の収納BOX総入替えしました。#ニトリ購入品 #Nインボック...",
+        "platform": "tiktok",
+        "author": "@これ欲しい!!が見つかる՞ ܸ.ˬ.ܸ՞",
+        "url": "https://www.tiktok.com/@maa.channel8/video/7722039416172104978",
+        "likes": 373,
+        "retweets": 11,
+        "views": 23700,
+        "comments": 4,
+        "posted_on": "2026-12-22 17:17",
+        "captured_at": "2026-12-23T20:59:10.147577+09:00",
+        "text": "【ニトリ爆発人気のNインボックス】日本製/くすみ青味のピンク ばり可愛い💕家の中の収納BOX総入替えしました。#ニトリ購入品 #Nインボックス #サンリオコラボ #収納動画",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261223",
     "title": "2026年12月23日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリの暮らし提案が「調理」「収納」「空間」へ広がっており、レンジ調理用のたこやきメーカーや熱いまま収納できるヘアアイロンポーチなど、低価格で用途を絞った新商品が相次いで打ち出された。 シアターソファの取扱店舗を全国219店舗へ拡大するなど、店舗網を活かした販売強化の動きが見られる。新生活向けの8スタイルのWEB先行公開と合わせ、単品販売から空間提案への移行が進んでいる。",
