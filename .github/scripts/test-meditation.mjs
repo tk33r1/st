@@ -87,14 +87,76 @@ test('黄金螺旋は導入だけ。最初の操作、10秒経過、動きを減
   assert.equal(await modal.locator('canvas').count(), 1);
 });
 
-test('直リンクは無音で開始し、押す・離す・雑念の解放・静寂・帰還が続く', async t => {
+async function trackRing({ page, modal, advance }) {
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 300)));
+  // 輪の描画と中央の光点の描画、それぞれの原点を記録する。
+  await modal.locator('canvas').evaluate(canvas => {
+    const ctx = canvas.getContext('2d'), stroke = ctx.stroke, arc = ctx.arc;
+    const origin = () => {
+      const { e, f } = ctx.getTransform();
+      return [e, f];
+    };
+    ctx.stroke = function (...args) {
+      window.ring = origin();
+      return stroke.apply(this, args);
+    };
+    ctx.arc = function (...args) {
+      window.core = origin();
+      return arc.apply(this, args);
+    };
+  });
+  return async seconds => {
+    const elapsed = await page.evaluate(() => performance.now() - window.startedAt);
+    await advance(seconds * 1000 - Math.round(elapsed));
+    const { core, ring } = await page.evaluate(() => ({ core: window.core, ring: window.ring }));
+    assert.ok(Math.abs(core[0] - 550) < 1 && Math.abs(core[1] - 720 * .44) < 1);
+    return Math.hypot(ring[0] - core[0], ring[1] - core[1]);
+  };
+}
+
+test('光点を固定したまま輪が漂い、自動の呼気で戻る。動きを減らす設定では漂わない', async t => {
+  const session = await start(t);
+  const { page, modal } = session;
+  const offsetAt = await trackRing(session);
+  // 2回の吸気の頂点を比べ、拡大縮小以外の移動もあることを確かめる。
+  assert.ok(Math.abs(await offsetAt(14) - await offsetAt(54)) > 3);
+  await offsetAt(72);
+  const cue = modal.locator('.meditation-cue');
+  assert.equal(await cue.textContent(), 'It’s okay if your mind wanders.');
+  assert.ok(await offsetAt(74.1) > 25);
+  assert.equal(await cue.textContent(), 'Notice your exhale.');
+  assert.ok(await offsetAt(80.1) < .01);
+  assert.equal(await cue.textContent(), '');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await offsetAt(84), 0);
+  assert.equal(await offsetAt(90), 0);
+});
+
+test('操作バーは7秒で隠れ、マウス移動やキーボードのフォーカスで再表示できる', async t => {
+  const { page, modal, advance } = await start(t);
+  const bar = modal.locator('.meditation-bar');
+  const pointer = () => bar.evaluate(el => getComputedStyle(el).pointerEvents);
+  await advance(8000);
+  assert.equal(await pointer(), 'none');
+  await page.mouse.move(540, 360);
+  assert.equal(await pointer(), 'auto');
+  await advance(5000);
+  assert.equal(await pointer(), 'none');
+  await page.keyboard.press('Tab');
+  assert.equal(await pointer(), 'auto');
+  assert.equal(await bar.locator('button:focus').count(), 1);
+});
+
+test('直リンクは無音で開始し、押す・離す・静寂・呼吸への誘導・帰還が続く', async t => {
   const { page, modal, input, advance, cue } = await start(t);
   await advance(9000);
-  await cue('Just be here.');
+  await cue('Notice your breath.');
+  assert.match(await modal.innerText(), /Hold Space/);
   assert.equal(await page.evaluate(() => window.contexts.length), 0);
   await page.keyboard.down('Space');
   await advance(2200);
   await cue('Breathe in');
+  assert.equal(await modal.locator('.meditation-help').textContent(), '');
   await page.waitForFunction(() => {
     const probe = window.contexts[0]?.probe;
     if (!probe) return false;
@@ -105,22 +167,24 @@ test('直リンクは無音で開始し、押す・離す・雑念の解放・�
   await page.keyboard.up('Space');
   await cue('Breathe out');
   assert.equal(await input.inputValue(), '');
-  await advance(56000);
-  await cue('Notice it.');
+  await advance(34000);
+  assert.equal(await modal.locator('.meditation-caption').innerText(), '');
+  await advance(26000);
+  assert.match(await modal.locator('.meditation-cue').textContent(), /mind wanders|your exhale/);
   await page.keyboard.down('Space');
-  await advance(4000);
-  await cue('Let it go.');
+  await advance(3000);
   await page.keyboard.up('Space');
   await advance(4300);
   assert.equal(await modal.locator('.meditation-cue').textContent(), '');
   await advance(57000);
   await page.locator('.meditation-overlay[data-quiet]').waitFor();
-  await advance(36000);
-  await cue('Come back when you’re ready.');
-  await advance(12000);
+  assert.equal(await modal.locator('.meditation-caption').innerText(), '');
+  await advance(33000);
+  await cue('Notice the sounds around you.');
+  await advance(13000);
   await modal.waitFor({ state: 'detached' });
   await page.waitForFunction(() => window.contexts[0].state === 'closed');
-  assert.equal(await page.locator('#terminal-log').getByText('Returned to reality.').count(), 1);
+  assert.equal(await page.locator('#terminal-log').getByText('Welcome back.').count(), 1);
   assert.equal(await input.evaluate(el => el === document.activeElement), true);
 });
 
@@ -128,7 +192,7 @@ test('自動吸気の頂点でも長押しで光と音が変化し、離した�
   const { page, modal, advance } = await start(t);
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 300)));
   const elapsed = await page.evaluate(() => performance.now() - window.startedAt);
-  await advance(19000 - Math.round(elapsed));
+  await advance(14000 - Math.round(elapsed));
   const label = () => modal.locator('.meditation-cue').textContent();
   const frequency = () => page.evaluate(() => window.contexts[0].filter.frequency.value);
   // 呼吸に同期しているか、中央の光点の半径で確認する。
@@ -159,13 +223,23 @@ test('自動吸気の頂点でも長押しで光と音が変化し、離した�
   await page.waitForFunction(() => window.contexts[0].filter.frequency.value < 900, null, { polling: 30 });
 });
 
-test('雑念の表示直後に解放したら次の呼気を要求しない', async t => {
-  const { page, modal, advance } = await start(t);
-  await advance(67000);
+test('71秒で手を離すと、呼気の間は輪が中央に近づき続ける', async t => {
+  const session = await start(t);
+  const { page, modal } = session;
+  const offsetAt = await trackRing(session);
+  const cue = modal.locator('.meditation-cue');
+  await offsetAt(66.9);
   await page.keyboard.down('Space');
-  await advance(1400);
+  let distance = await offsetAt(71);
+  assert.equal(await cue.textContent(), 'It’s okay if your mind wanders.');
   await page.keyboard.up('Space');
-  await advance(1900);
+  for (let second = 72; second <= 77; second++) {
+    const next = await offsetAt(second);
+    assert.ok(next < distance, `${second}秒で ${distance} → ${next}`);
+    if (second === 72) assert.equal(await cue.textContent(), 'Notice your exhale.');
+    distance = next;
+  }
+  assert.ok(distance < .01);
   assert.equal(await modal.locator('.meditation-caption').innerText(), '');
 });
 
@@ -246,7 +320,26 @@ test('5分・10分・無期限、消音、Esc、再読み込みと引数エラ�
   await page.evaluate(() => softReload());
   assert.equal(await modal.count(), 0);
   assert.equal(await page.evaluate(() => window.contexts.at(-1).state), 'closed');
-  assert.doesNotMatch(await page.locator('#terminal-log').innerText(), /Returned to reality/);
+  assert.doesNotMatch(await page.locator('#terminal-log').innerText(), /Welcome back/);
+});
+
+test('隠れた音・終了ボタンの位置をタップしてもバーの再表示だけに留める', async t => {
+  const { page, modal, advance } = await start(t, {
+    viewport: { width: 375, height: 780 }, hasTouch: true, isMobile: true
+  });
+  const sound = modal.locator('[data-sound]'), exit = modal.locator('[data-exit]');
+  for (const button of [sound, exit]) {
+    await advance(9000);
+    assert.equal(await button.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    const { x, y, width, height } = await button.boundingBox();
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    assert.equal(await modal.count(), 1);
+    assert.equal(await modal.getAttribute('data-quiet'), null);
+    assert.equal(await sound.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.evaluate(() => window.contexts.length), 0);
+  }
+  await exit.tap();
+  await modal.waitFor({ state: 'detached' });
 });
 
 test('スマホでの長押し、キャンセル、タブ非表示での一時停止、音の切り替えと終了', async t => {
@@ -257,9 +350,12 @@ test('スマホでの長押し、キャンセル、タブ非表示での一時�
   await page.evaluate(() => setLanguage('ja'));
   await run('meditation');
   await advance(8000);
-  await cue('ただ、ここに。');
-  assert.match(await modal.innerText(), /長押し/);
+  await cue('呼吸に意識を向けてみましょう。');
+  assert.match(await modal.innerText(), /画面に指を置いて/);
   const sound = modal.locator('[data-sound]');
+  assert.equal(await sound.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+  await page.touchscreen.tap(180, 32);
+  assert.equal(await modal.getAttribute('data-quiet'), null);
   await sound.tap();
   assert.equal(await sound.getAttribute('aria-pressed'), 'false');
   await sound.tap();
@@ -269,9 +365,9 @@ test('スマホでの長押し、キャンセル、タブ非表示での一時�
     touchPoints: type === 'touchStart' ? [{ x: 190, y: 340 }] : [] });
   await touch('touchStart');
   await advance(2000);
-  await cue('吸って');
+  await cue('息を吸って');
   await touch('touchCancel');
-  await cue('吐いて');
+  await cue('ゆっくり吐いて');
   const hide = value => page.evaluate(hidden => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -281,8 +377,9 @@ test('スマホでの長押し、キャンセル、タブ非表示での一時�
   await advance(240000);
   await hide(false);
   await page.waitForFunction(() => window.contexts.at(-1).state === 'running');
-  await cue('吐いて');
+  await cue('ゆっくり吐いて');
+  await page.touchscreen.tap(180, 32);
   await modal.locator('[data-exit]').tap();
   await modal.waitFor({ state: 'detached' });
-  await page.locator('#terminal-log').getByText('現実に戻りました。').waitFor();
+  await page.locator('#terminal-log').getByText('おかえりなさい。').waitFor();
 });

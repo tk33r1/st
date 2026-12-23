@@ -775,7 +775,7 @@
       gap: 4px;
       color: #a2b6c5;
       font-size: 12px;
-      transition: opacity 1.8s;
+      transition: opacity .2s;
     }
     .meditation-bar span { margin-right: auto; letter-spacing: .055em; white-space: nowrap }
     .meditation-bar small { font-size: 11px; line-height: 1.3 }
@@ -792,11 +792,17 @@
     .meditation-bar button:focus-visible { outline: 1px solid var(--med-color) }
     .meditation-bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
     .meditation-bar [aria-pressed=true] .off, .meditation-bar [aria-pressed=false] .on { display: none }
-    .meditation-overlay[data-quiet] .meditation-bar:not(:hover):not(:focus-within) { opacity: .34 }
-    .meditation-overlay[data-quiet] .meditation-bar:hover, .meditation-bar:focus-within { transition: none }
+    .meditation-overlay[data-quiet] { cursor: none }
+    .meditation-overlay[data-quiet] .meditation-bar:not(:focus-within) {
+      opacity: 0; pointer-events: none; transition: opacity 1.2s;
+    }
+    .meditation-bar:focus-within { transition: none }
+    @media (prefers-reduced-motion: reduce) {
+      .meditation-overlay .meditation-bar, .meditation-overlay[data-quiet] .meditation-bar:not(:focus-within) { transition: none }
+    }
     .meditation-caption {
       position: absolute;
-      top: min(78%, calc(44% + 62vw));
+      top: min(75%, calc(44% + 53vw));
       width: 100%;
       text-align: center;
       line-height: 1.6;
@@ -7361,12 +7367,19 @@ function cleanAgentAlternativesItem(item) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return () => {};
       const tau = Math.PI * 2, phi = (1 + Math.sqrt(5)) / 2, golden = tau / (phi * phi);
-      const font = cssVar('--font-mono', 'monospace');
       // 背景はごく淡い静止した光点にして、呼吸中に視線を誘う動きを減らす。
-      const dust = Array.from({ length: 140 }, (_, i) => ({
-        angle: i * golden, radius: 65 + 580 * Math.sqrt(i / 140),
-        size: .45 + Math.random() * 1.15, phase: Math.random() * tau
-      }));
+      const dust = Array.from({ length: 140 }, (_, i) => {
+        const a = i * golden, r = 65 + 580 * Math.sqrt(i / 140);
+        return { x: Math.cos(a) * r, y: Math.sin(a) * r, size: .45 + Math.random() * 1.15 };
+      });
+      // 加法定理で頂点ごとの固定角と、波ごとに変わる位相を分ける。
+      const points = Array.from({ length: 180 }, (_, j) => {
+        const a = j * tau / 180;
+        return {
+          x: Math.cos(a), y: Math.sin(a), s2: Math.sin(2 * a), c2: Math.cos(2 * a),
+          s3: Math.sin(3 * a), c3: Math.cos(3 * a), s5: Math.sin(5 * a), c5: Math.cos(5 * a)
+        };
+      });
       const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
       halo.addColorStop(0, '#f1ffff');
       halo.addColorStop(.12, accent + 'b0');
@@ -7384,7 +7397,7 @@ function cleanAgentAlternativesItem(item) {
         const a = j * .04, r = 9 * phi ** (a * 4 / tau);
         spiral.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
-      return (time, breath, clarity, distraction, thought, release, cursor, pulse, still, spiralAlpha) => {
+      return (time, breath, clarity, ring, cursor, pulse, still, spiralAlpha) => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return;
         const dpr = Math.min(devicePixelRatio, 2, 2200 / Math.max(w, h));
@@ -7392,7 +7405,7 @@ function cleanAgentAlternativesItem(item) {
         if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
         const unit = Math.min(w * 1.48, h) / 1000;
         const t = still ? 0 : time, b = still ? .48 : breath;
-        const radius = (131 + 68 * b) * (.55 + .45 * clarity);
+        const radius = (131 + 74 * b) * (.55 + .45 * clarity);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
         ctx.translate(w / 2, h * .44);
@@ -7401,33 +7414,35 @@ function cleanAgentAlternativesItem(item) {
         ctx.globalCompositeOperation = 'lighter';
         glow(430, clarity * (.07 + .06 * breath));
         ctx.fillStyle = '#b8dde8'; ctx.globalAlpha = clarity * .18;
-        for (const p of dust) {
-          ctx.fillRect(Math.cos(p.angle) * p.radius, Math.sin(p.angle) * p.radius, p.size, p.size);
-        }
+        for (const p of dust) ctx.fillRect(p.x, p.y, p.size, p.size);
         if (spiralAlpha > 0) {
           ctx.strokeStyle = accent;
           ctx.globalAlpha = spiralAlpha;
           ctx.stroke(spiral);
         }
 
-        // 呼吸の目印はひとつの柔らかい輪。雑念が消えると光点の中心に戻る。
-        const offset = still ? 0 : distraction;
-        ctx.translate(offset * 12, -offset * 6);
-        ctx.lineWidth = 1.5;
-        for (let i = 0; i < 20; i++) {
-          const f = i / 19;
-          ctx.strokeStyle = i < 12 ? accent : '#a1dcff';
-          ctx.globalAlpha = (.046 + .042 * breath) * clarity;
+        // 中心の光は固定し、輪だけを漂わせる。吐くと光に近づき、長押し中も波は流れ続ける。
+        ctx.save();
+        if (!still) ctx.translate(ring.x * clarity, ring.y * clarity);
+        const amplitude = still ? 12 : 12 + ring.drift * 7;
+        for (let i = 0; i < 32; i++) {
+          const f = i / 31;
+          const a2 = f * 3.8 - t * .56, a3 = t * .44 - f * 3.1, a5 = f * 2 - t * .62;
+          const s2 = amplitude * Math.sin(a2), c2 = amplitude * Math.cos(a2);
+          const s3 = 8 * Math.sin(a3), c3 = 8 * Math.cos(a3);
+          const s5 = 3.2 * Math.sin(a5), c5 = 3.2 * Math.cos(a5);
+          const base = radius + 16 * (f - .5);
+          ctx.strokeStyle = i < 18 ? accent : '#76c9ff';
+          ctx.lineWidth = i % 4 === 0 ? 1.65 : 1.1;
+          ctx.globalAlpha = clarity * (.075 + .052 * breath) * (i % 4 === 0 ? 1.35 : 1);
           ctx.beginPath();
-          for (let j = 0; j <= 180; j++) {
-            const a = j * tau / 180;
-            const r = radius + (6 + offset * 5) * Math.sin(a * 2 + t * .08 + f * 3)
-              + 3 * Math.cos(a * 3 - t * .1 - f * 2) - 8 * f;
-            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          for (const p of points) {
+            const r = base + p.s2 * c2 + p.c2 * s2 + p.c3 * c3 - p.s3 * s3 + p.s5 * c5 + p.c5 * s5;
+            ctx.lineTo(p.x * r, p.y * r);
           }
           ctx.closePath(); ctx.stroke();
         }
-        ctx.translate(-offset * 12, offset * 6);
+        ctx.restore();
         glow(92 + 66 * b, (.26 + .22 * breath) * clarity);
         glow(25 + 14 * b, .9 * clarity);
         ctx.beginPath(); ctx.arc(0, 0, 3 + 3 * b, 0, tau);
@@ -7437,20 +7452,6 @@ function cleanAgentAlternativesItem(item) {
         if (clarity < 1) {
           ctx.fillStyle = accent; ctx.globalAlpha = (1 - clarity) * pulse;
           ctx.fillRect(cursor.x - .8, cursor.y - 10, 1.6, 20);
-        }
-        if (!thought) return;
-        const x = thought.side * Math.min(w * .24, unit * 280), y = -Math.min(h * .25, unit * 335);
-        ctx.font = Math.max(14, unit * 20) + 'px ' + font;
-        ctx.fillStyle = '#d1dce7'; ctx.textAlign = 'center';
-        ctx.globalAlpha = .7 * distraction * (1 - release);
-        ctx.fillText(thought.text, x, y);
-        if (release > 0 && !still) {
-          ctx.globalAlpha = Math.sin(release * Math.PI) * .6;
-          for (let i = 0; i < 70; i++) {
-            const p = dust[i];
-            ctx.fillRect(x + 43 * Math.sin(p.angle) + Math.cos(p.phase) * 65 * release,
-              y + 56 * Math.sin(p.phase) * release - release * 24, p.size, p.size);
-          }
         }
       };
     }
@@ -7475,9 +7476,9 @@ function cleanAgentAlternativesItem(item) {
         if (bell) osc.stop(now + 11);
         return osc;
       }
-      tone(146.83, .042);
-      tone(220, .022);
-      const shimmer = tone(293.66, .012);
+      tone(146.83, .03);
+      tone(220, .016);
+      const shimmer = tone(293.66, .009);
       const wave = audio.createBufferSource(), filter = audio.createBiquadFilter(), tide = audio.createGain();
       wave.buffer = audio.createBuffer(2, audio.sampleRate * 5, audio.sampleRate);
       for (let i = 0; i < 2; i++) {
@@ -7485,6 +7486,7 @@ function cleanAgentAlternativesItem(item) {
         for (let j = 0; j < channel.length; j++) channel[j] = Math.random() * 2 - 1;
       }
       filter.type = 'lowpass'; filter.Q.value = -4;
+      tide.gain.value = 0;
       wave.loop = true;
       wave.connect(filter).connect(tide).connect(out);
       wave.start();
@@ -7492,9 +7494,10 @@ function cleanAgentAlternativesItem(item) {
         update(breath, drift, volume) {
           const now = audio.currentTime;
           out.gain.setTargetAtTime(volume, now, .1);
-          filter.frequency.setTargetAtTime(280 + 990 * breath, now, .18);
-          tide.gain.setTargetAtTime(.07 + .13 * breath, now, .2);
-          shimmer.detune.setTargetAtTime(3 + drift * 21, now, .35);
+          // 吸うと波音が近づき、吐くと高音が先に引いて柔らかい余韻が残る。
+          filter.frequency.setTargetAtTime(240 + 1200 * breath, now, .12);
+          tide.gain.setTargetAtTime(.045 + .16 * breath, now, .32);
+          shimmer.detune.setTargetAtTime(3 + drift * 12, now, .35);
         },
         bell() { tone(587.33, .065, true); tone(880, .022, true); tone(1182, .008, true); }
       };
@@ -7516,7 +7519,7 @@ function cleanAgentAlternativesItem(item) {
         <div class="meditation-bar">
           <span>meditation.bin</span>
           <button type="button" data-sound aria-pressed="false" aria-label="${tr('Sound', '音')}">
-            <small>${tr('Hold for sound', '長押しで音が出ます')}</small>
+            <small>${tr('Enable sound', '音をオンにする')}</small>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
               <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/>
             </svg>
@@ -7535,12 +7538,8 @@ function cleanAgentAlternativesItem(item) {
       const bpm = Math.min(120, getBpm());
       const clamp = v => Math.min(1, Math.max(0, v));
       const smooth = v => .5 - .5 * Math.cos(Math.PI * clamp(v));
-      const thoughts = [
-        { at: 66, text: tr('Tomorrow…', '明日のこと。'), side: -1 },
-        { at: 94, text: tr('What if…', 'もしも。'), side: 1 }
-      ];
-      const guide = touch ? tr('Hold to inhale. Lift to exhale.', '長押しで吸って、離して吐く。')
-        : tr('Hold Space to inhale. Release to exhale.', 'Space を押しながら吸って、離して吐く。');
+      const guide = touch ? tr('Hold to inhale. Lift to exhale.', '画面に指を置いて吸い、離して吐きます。')
+        : tr('Hold Space to inhale. Release to exhale.', 'スペースキーを押しながら吸い、離して吐きます。');
       const now = () => performance.now() / 1000;
       let origin = now(), pausedAt = document.hidden ? origin : null;
       const elapsed = () => (pausedAt ?? now()) - origin;
@@ -7548,7 +7547,28 @@ function cleanAgentAlternativesItem(item) {
       let spaceDown = false;
       let audio, sound, soundOn = !silent;
       let inhale = 4, exhale = 6, pressedAt = null, releasedAt = null;
-      let nextCycle = 15, anchor = 0;
+      let nextCycle = 10, anchor = 0;
+      let barUntil = 7, returning = null;
+
+      function ringAt(t, level) {
+        const sway = .45 + .55 * level;
+        const x = 19 * sway * Math.sin(t * Math.PI * 2 / 18);
+        const y = 11 * sway * Math.sin(t * Math.PI * 2 / 13);
+        if (!returning) {
+          const drift = smooth((t - 70) / 4);
+          return { x: x + 37 * drift, y: y - 19 * drift, drift };
+        }
+        // 呼気の間は開始位置から中央へ直進し、戻りきってから普段の漂いを再開する。
+        const { at, length, from } = returning;
+        const left = 1 - smooth((t - at) / length);
+        const resume = smooth((t - at - length) / 4);
+        return { x: from.x * left + x * resume, y: from.y * left + y * resume, drift: from.drift * left };
+      }
+      function recenter(t, level) {
+        if (returning || t < 70) return;
+        const at = Math.min(t, 84);
+        returning = { at, length: Math.min(exhale, 6), from: ringAt(at, level) };
+      }
 
       // 呼吸の長さは端末内で、この回の間だけ学習する。割り込み時は今の大きさを出発点にする。
       function breathAt(t) {
@@ -7575,8 +7595,7 @@ function cleanAgentAlternativesItem(item) {
         anchor = breathAt(t);
         if (!cancelled) {
           inhale = learn(inhale, t - pressedAt);
-          const thought = thoughts.find(item => t >= item.at && t < item.at + 14);
-          if (thought) thought.releaseAt ??= t;
+          recenter(t, anchor);
         }
         held = null; releasedAt = cancelled ? null : t;
         nextCycle = t + exhale;
@@ -7624,10 +7643,8 @@ function cleanAgentAlternativesItem(item) {
         const intro = pressedAt === null ? t : Math.max(t, 7);
         const opacity = still ? 1 : smooth(intro / 3) * smooth(remaining / 3);
         const clarity = still ? 1 : smooth((intro - 3) / 4) * smooth((remaining - 3) / 5);
-        const quiet = t >= 129 && remaining > 15;
         field.style.opacity = String(opacity);
-        bar.style.opacity = opacity < 1 ? String(.4 + .6 * opacity) : '';
-        overlay.toggleAttribute('data-quiet', quiet);
+        overlay.toggleAttribute('data-quiet', t >= barUntil);
         const cursor = { x: 0, y: 0 };
         if (clarity < 1) {
           // ダイアログにフォーカスが移るとキャレット自体は非表示になる。
@@ -7640,32 +7657,27 @@ function cleanAgentAlternativesItem(item) {
         const pulse = .65 + .35 * Math.cos(t * bpm / 60 * Math.PI * 2);
         const level = breathAt(t);
         const rising = held !== null || (t >= nextCycle && (t - nextCycle) % (inhale + exhale) < inhale);
-        const thought = thoughts.find(item => t >= item.at && t < item.at + 18);
-        let drift = 0, scatter = 0;
-        if (thought) {
-          const age = t - thought.at;
-          const letGo = thought.releaseAt ?? thought.at + 14;
-          scatter = smooth((t - letGo) / 3.5);
-          drift = smooth(age / 3) * (1 - scatter);
-        }
+        // 長押しを続けても84秒から戻し、90秒までに収める。
+        if (!rising || t >= 84) recenter(t, level);
+        const ring = ringAt(t, level);
         const spiralAlpha = still || pressedAt !== null ? 0 : .12 * clarity * smooth((10 - t) / 4);
-        draw(t, level, clarity, drift, thought, scatter, cursor, pulse, still, spiralAlpha);
+        draw(t, level, clarity, ring, cursor, pulse, still, spiralAlpha);
 
         if (remaining <= 15) {
-          caption(remaining > 5 ? tr('Come back when you’re ready.', 'ゆっくり、ここに戻って。') : '');
+          caption(remaining > 5 ? tr('Notice the sounds around you.', '少しずつ、周りの音に耳を傾けましょう。') : '');
           if (!rang) { rang = true; if (soundOn) sound?.bell(); }
-        } else if (intro < 6) caption(t < 2 ? '' : tr('Settling in…', '静かに、ここへ。'));
-        else if (t < 15 && pressedAt === null) caption(tr('Just be here.', 'ただ、ここに。'), guide);
-        else if (t < 60) {
-          if (held !== null && t - pressedAt >= inhale) caption(tr('Release gently', 'ゆっくり離して'));
-          else caption(rising ? tr('Breathe in', '吸って') : tr('Breathe out', '吐いて'),
-            t < 35 ? guide : tr('At your own pace.', '自分のペースで。'));
-        } else if (thought && thought.releaseAt == null && scatter < .95) {
-          if (t < thought.at + 4) caption(tr('Notice it.', '気づいて。'));
-          else caption(tr('Let it go.', '手放して。'), thought === thoughts[0] ? tr('With your next exhale.', '次に吐く息と一緒に。') : '');
-        } else if (t >= 120 && t < 129) caption(tr('You can let go now.', 'もう、手を離して大丈夫。'));
-        else caption('');
-        if (soundOn && sound) sound.update(level, drift, smooth(intro / 5) * smooth(remaining / 10));
+        } else if (intro < 6) caption(t < 2 ? '' : tr('Relax your shoulders.', '肩の力を抜きましょう。'));
+        else if (t < 10 && pressedAt === null) caption(tr('Notice your breath.', '呼吸に意識を向けてみましょう。'), guide);
+        else if (t < 40) {
+          if (held !== null && t - pressedAt >= inhale) caption(tr('Release gently', held === 'space' ? 'そっとキーを離して' : 'そっと指を離して'));
+          else caption(rising ? tr('Breathe in', '息を吸って') : tr('Breathe out', 'ゆっくり吐いて'),
+            t < 20 && pressedAt === null ? guide : '');
+        } else if (t >= 70 && t < 78 && !returning) {
+          caption(tr('It’s okay if your mind wanders.', '考えごとが浮かんでも大丈夫です。'));
+        } else if (!rising && returning && t < returning.at + 2) {
+          caption(tr('Notice your exhale.', '吐く息に意識を戻しましょう。'));
+        } else caption('');
+        if (soundOn && sound) sound.update(level, ring.drift, smooth(intro / 5) * smooth(remaining / 10));
       }
       function tick() {
         const t = elapsed();
@@ -7685,15 +7697,28 @@ function cleanAgentAlternativesItem(item) {
         }
         overlay.close(); overlay.remove(); meditationTeardown = null;
         if (returned && !touch) DOM.input.focus({ preventScroll: true });
-        resolve(returned ? msgHTML('my-3 text-xs text-secondary', 'Returned to reality.', '現実に戻りました。') : null);
+        resolve(returned ? msgHTML('my-3 text-xs text-secondary', 'Welcome back.', 'おかえりなさい。') : null);
       }
       exit.onclick = () => finish(true);
       overlay.oncancel = e => { e.preventDefault(); finish(true); };
       overlay.oncontextmenu = e => e.preventDefault();
+      function showBar() {
+        barUntil = Math.max(barUntil, elapsed() + 4);
+        overlay.removeAttribute('data-quiet');
+      }
+      overlay.onpointermove = e => {
+        if (e.pointerType === 'mouse' && !e.buttons) showBar();
+      };
+      // タッチ開始時にボタンを復活させると、同じタップの click が終了や音の切り替えに届く。
+      const nearBar = e => e.clientY <= bar.getBoundingClientRect().bottom + 20;
+      overlay.onclick = e => {
+        if (nearBar(e)) showBar();
+      };
       overlay.onpointerdown = e => {
         if (e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
         e.preventDefault();
         overlay.focus({ preventScroll: true });
+        if (nearBar(e)) return;
         overlay.setPointerCapture(e.pointerId);
         press(e.pointerId);
       };
@@ -9470,7 +9495,7 @@ function cleanAgentAlternativesItem(item) {
       },
       meditation(args = []) {
         if (meditationTeardown) return msgHTML('my-3 text-xs text-red-500', 'Meditation is already active.',
-          'メディテーションは既に起動しています。');
+          'すでに瞑想中です。');
         const options = args.map(arg => arg.toLowerCase());
         const lengths = options.filter(arg => arg !== 'silent');
         const length = lengths[0] ?? '3';
