@@ -2,14 +2,15 @@
 """東京都のハイオク小売価格を資源エネルギー庁の週次調査から取得して data/oil-price.json に書き出す。
 
 資源エネルギー庁「石油製品価格調査（給油所小売価格調査）」の週次 xlsx を読む。
-- 一覧ページの xlsx リンクのうち、`YYMMDD.xlsx`（詳細版）が都道府県別シートを持つ。
-  `YYMMDDs5.xlsx` は集計ファイルなので拾わない。
+- 一覧ページの xlsx リンクのうち「結果詳細版」が都道府県別シートを持つ。
+  2026-12-23 からファイル名が通し番号になったので、名前ではなくリンクの文字で選ぶ。
 - 既定 UA だと 403 が返るのでブラウザ UA を送る。
 - 依存を増やしたくないので xlsx は zip + XML として素で読む（openpyxl 等は使わない）。
 
 値が前回と同じなら JSON は書き換わらないので、ワークフロー側の commit は空振りして終わる。
 """
 
+import html
 import json
 import os
 import re
@@ -18,10 +19,11 @@ import urllib.request
 import zipfile
 from datetime import date, timedelta
 from io import BytesIO
+from urllib.parse import urljoin
 from xml.sax.saxutils import unescape
 
 INDEX_URL = 'https://www.enecho.meti.go.jp/statistics/petroleum_and_lpgas/pl007/results.html'
-BASE = 'https://www.enecho.meti.go.jp'
+LINK_TEXT = '結果詳細版'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36')
 
@@ -41,13 +43,20 @@ def get(url):
 
 def latest_workbook_url():
     """一覧ページから最新週の詳細版 xlsx の URL を返す。"""
-    html = get(INDEX_URL).decode('utf-8', 'replace')
-    hrefs = re.findall(r'href="([^"]*/pl007/xlsx/(\d{6})\.xlsx)"', html)
-    if not hrefs:
-        raise SystemExit('詳細版 xlsx のリンクが一覧ページに見つからない')
-    # ページの並びに依存しないよう YYMMDD で最大のものを採る
-    href, _ = max(hrefs, key=lambda h: h[1])
-    return BASE + href if href.startswith('/') else href
+    page = re.sub(r'<!--.*?-->', '', get(INDEX_URL).decode('utf-8', 'replace'), flags=re.S)
+    # ファイル名は /files/000008123.xlsx のような通し番号で、週も種類も表さない。
+    # 同じページに民生用灯油などの xlsx も並ぶので、リンクの文字で選ぶ。
+    urls = set()
+    for attrs, body in re.findall(r'<a\s([^>]*)>(.*?)</a>', page, re.S | re.I):
+        href = re.search(r'href="([^"]+\.xlsx)"', attrs, re.I)
+        if href and LINK_TEXT in norm(html.unescape(re.sub(r'<[^>]+>', '', body))):
+            urls.add(urljoin(INDEX_URL, html.unescape(href.group(1))))
+    if not urls:
+        raise SystemExit(f'「{LINK_TEXT}」の xlsx リンクが一覧ページに見つからない')
+    # どれが最新週か決められないまま古い価格を載せないよう、複数あれば止める
+    if len(urls) > 1:
+        raise SystemExit(f'「{LINK_TEXT}」の xlsx リンクが複数ある: {sorted(urls)}')
+    return urls.pop()
 
 
 def col_index(ref):
