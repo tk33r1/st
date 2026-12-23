@@ -7865,6 +7865,15 @@ test('報告の画像: JPEG・WebPと容量境界を読み、利用者のファ�
 });
 
 
+test('Web管理: PWAのキャッシュは、アカウントとMAGIのAPIに触らない', () => {
+  const handlers = {}, seen = [];
+  vm.runInNewContext(read('magi-app/www/sw.js'), { self: { addEventListener: (name, fn) => { handlers[name] = fn; } }, URL, location: { origin: 'https://tk.st' },
+    caches: { match: () => new Promise(() => {}) } });
+  const get = url => { seen.length = 0; handlers.fetch({ request: { method: 'GET', url }, respondWith: () => seen.push(url) }); return seen.length; };
+  for (const url of ['https://tk.st/user/api/session', 'https://tk.st/user/api/magi/sync?epoch=1&since=0', 'https://tk.st/magi2/usage']) assert.equal(get(url), 0, url);
+  assert.equal(get('https://tk.st/magi-app/www/index.html'), 1);
+});
+
 test('Web管理: PWA通知のクリックは既存の同一アプリへ戻り、なければ固定したアプリURLを開く', async () => {
   const handlers = {}, calls = []; let clients = [];
   const self = { location: { href: 'https://tk.st/magi-app/www/sw.js' }, addEventListener: (name, fn) => { handlers[name] = fn; },

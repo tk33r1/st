@@ -1698,6 +1698,7 @@ function writeSavedSessions(sessions) {
   if (nativeHistory && nativeHistory.active) nativeHistory.setSessions(sessions);
   else if (webHistory && webHistory.active) { agentAfterSaveSessions(); webHistory.setSessions(sessions); }
   else safeStore('magi_saved_sessions', sessions);
+  if (typeof accountTouch === 'function') accountTouch();
 }
 var genMid = function () { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
 var agentScroll = function () { agentLog.scrollTop = agentLog.scrollHeight; };
@@ -2459,7 +2460,7 @@ function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
     + '<label for="personal-name" id="personal-name-label">' + tr('Name', '呼び方') + '<small id="personal-name-count"></small></label><input id="personal-name" type="text" autocomplete="off" placeholder="' + tr('What should MAGI call you?', '例：たけださん') + '">'
     + '<label for="personal-instructions">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account (sign in on the top page), they are also saved in the account. The Android app does not sync. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice.', 'この端末に保存します。トップページで tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。Androidアプリの内容は同期しません。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。'))
+    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -2469,7 +2470,7 @@ function agentHistorySettingHTML(native) {
     + (native ? '' : '<button type="button" id="history-persist" hidden>' + tr('Protect saved chats', '会話を保護する') + '<small>' + tr('Ask the browser to keep them', 'ブラウザに保持を求める') + '</small></button>')
     + '<button type="button" id="history-clear" class="agent-setting-danger">' + tr('Delete all chats', '全会話を削除') + '<small>' + tr('Clear history on this device', 'この端末の履歴を削除') + '</small></button></div>'
     + '<input type="file" id="history-import-file" hidden' + (native ? '' : ' accept=".json,application/json"') + '>'
-    + agentSettingDetails(native ? tr('History stays on this device and does not transfer automatically to a new device. Export your chats and import the file on the new device to move them. Exports include text and settings only, without images.', '履歴はこの端末内に保存します。機種変更では自動で引き継がれません。書き出したファイルを新しい端末で読み込むと移せます。書き出しには文字と設定だけを含め、画像は含めません。') : tr('Export chats and settings saved in this browser as JSON, without images, and import the file in another browser or the app. Temporary chats are excluded. Importing keeps the newer version of the same chat and asks before replacing. Deleting chats keeps your personalization and other settings.', 'このブラウザに保存された会話と設定を、画像を除くJSONで書き出し、別のブラウザやアプリで読み込めます。一時チャットは対象外です。読み込みは同じ会話の新しい方を残し、置き換える前に確認します。会話を削除してもパーソナライズなどの設定は残します。')) + '</div>';
+    + agentSettingDetails(native ? tr('History is saved on this device. Unless it is synced with your tk.st account, it does not transfer automatically to a new device. Export your chats and import the file on the new device to move them. Exports include text and settings only, without images.', '履歴はこの端末内に保存します。tk.st のアカウントと同期していなければ、機種変更では自動で引き継がれません。書き出したファイルを新しい端末で読み込むと移せます。書き出しには文字と設定だけを含め、画像は含めません。') : tr('Export chats and settings saved in this browser as JSON, without images, and import the file in another browser or the app. Temporary chats are excluded. Importing keeps the newer version of the same chat and asks before replacing. Deleting chats keeps your personalization and other settings.', 'このブラウザに保存された会話と設定を、画像を除くJSONで書き出し、別のブラウザやアプリで読み込めます。一時チャットは対象外です。読み込みは同じ会話の新しい方を残し、置き換える前に確認します。会話を削除してもパーソナライズなどの設定は残します。')) + '</div>';
 }
 // 端末に保存するオン・オフの設定。onByDefault なら明示的にオフ（'0'）にしない限りオン、違えば '1' のときだけオン。
 // 設定を読めなければオフに倒す
@@ -2954,7 +2955,7 @@ function agentLearnMemory(data) {
 }
 function agentMemoryFormHTML() {
   return '<div class="agent-memory-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="memory-enabled-label">' + tr('Memory', '記憶') + '</span><p id="memory-note">' + tr('Remember things from your chats for later ones.', '会話から覚えたことを次の会話に生かす') + '</p></div><button id="memory-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="memory-enabled-label" aria-describedby="memory-note"><span></span></button></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account (sign in on the top page), they are also saved in the account. The Android app does not sync. While on, MAGI picks a few lines from your normal-chat messages after each reply and sends your notes with each normal message. Temporary chats neither use nor add notes. Up to 30 notes; the oldest go first.', 'この端末に保存します。トップページで tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。Androidアプリの内容は同期しません。オンの間は、通常チャットの回答のあとにあなたの発言から覚えることを数行だけ選び、覚えたことを送信のたびに一緒に送ります。一時チャットでは使わず、覚えません。最大30件で、超えると古いものから消えます。'))
+    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. While on, MAGI picks a few lines from your normal-chat messages after each reply and sends your notes with each normal message. Temporary chats neither use nor add notes. Up to 30 notes; the oldest go first.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。オンの間は、通常チャットの回答のあとにあなたの発言から覚えることを数行だけ選び、覚えたことを送信のたびに一緒に送ります。一時チャットでは使わず、覚えません。最大30件で、超えると古いものから消えます。'))
     + '<details id="memory-editor" class="agent-settings-editor"><summary>' + tr('What MAGI remembers', '覚えていること') + '<span id="memory-count"></span></summary><div class="agent-settings-fields">'
     + '<p id="memory-empty" class="agent-settings-meta"></p><ul id="memory-list" class="agent-memory-list"></ul>'
     + '<label for="memory-new">' + tr('Add a note', '自分で追加') + '<small id="memory-new-count"></small></label><textarea id="memory-new" rows="2" autocomplete="off" placeholder="' + tr('e.g. I have two cats', '例：猫を2匹飼っている') + '"></textarea>'
@@ -3119,12 +3120,14 @@ function saveAgentPersonalization(value) {
 }
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
-    '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
+    '<div class="agent-settings-content"><button type="button" id="settings-account" class="account-entry" hidden></button>' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
     + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
     + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
   if (!panel) return;
+  panel.querySelector('#settings-account').addEventListener('click', function () { showAccountPanel(); });
+  if (typeof paintAccount === 'function') paintAccount();
   panel.agentUnsaved = function () {
     var nameInput = panel.querySelector('#personal-name');
     var personalDirty = nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden;
@@ -6431,7 +6434,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 // ---- Overlay panels (saved chats / info) -----------------------------------
 // 情報画面（一段ずつ戻れるページ）と、それ以外のパネル。閉じるときはすべてを見る
-var AGENT_PAGE_IDS = ['agent-bug-report-panel', 'agent-about-panel', 'agent-faq-panel', 'agent-terms-panel', 'agent-info-panel', 'agent-version-info-panel', 'agent-update-panel', 'agent-settings-panel', 'agent-versions-panel', 'agent-install-panel', 'agent-history-panel'];
+var AGENT_PAGE_IDS = ['agent-bug-report-panel', 'agent-about-panel', 'agent-faq-panel', 'agent-terms-panel', 'agent-info-panel', 'agent-version-info-panel', 'agent-update-panel', 'agent-settings-panel', 'agent-account-panel', 'agent-versions-panel', 'agent-install-panel', 'agent-history-panel'];
 var AGENT_PANEL_IDS = ['agent-camera-panel'].concat(AGENT_PAGE_IDS, ['agent-image-panel', 'agent-shared-panel', 'agent-sources-panel', 'agent-prompt-text-panel']);
 // パネルはどの閉じ方（✕・暗幕・Esc・戻る・別のパネル）でもここを通す。後始末は panel.onAgentClose が受け持つ。
 function removeAgentPanel(panel) {
@@ -6710,7 +6713,7 @@ function showHistoryPanel() {
     // 新しい会話は四角とペン（画像の追加の「＋」と見分ける。トップページと同じ形）
     + '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>'
     + '<span>' + tr('New chat', '新しい会話') + '</span></button><div class="drawer-label">' + tr('Chats', 'チャット') + '</div><div id="agent-history-list"></div>'
-    + '</div>';
+    + '<button type="button" id="btn-account" class="account-entry" hidden></button></div>';
   // 行が非同期で消えて body にフォーカスが戻った直後も、Esc と Tab はシートが受け取る。
   function onBodyKey(e) {
     if (e.target === document.body && !promptMenu) onDrawerKey(e);
@@ -6729,7 +6732,7 @@ function showHistoryPanel() {
       removeAgentPanel(panel); return;
     }
     if (e.key !== 'Tab') return;
-    var items = panel.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
+    var items = panel.querySelectorAll('button:not(:disabled):not([hidden]), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
     var first = items[0], last = items[items.length - 1];
     if (!Array.from(items).includes(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
     else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -6739,8 +6742,10 @@ function showHistoryPanel() {
   bindDrawerSwipe(panel, panel.querySelector('.agent-drawer-sheet'));
   panel.querySelector('.agent-panel-close').addEventListener('click', function () { removeAgentPanel(panel); });
   panel.querySelector('#btn-reset').addEventListener('click', function () { resetAgent(); closeAgentPanels(); });
+  panel.querySelector('#btn-account').addEventListener('click', function () { closeAgentPanels(); showAccountPanel(); });
   document.getElementById('app').appendChild(panel);
   menuBtn.setAttribute('aria-expanded', 'true');
+  if (typeof paintAccount === 'function') paintAccount();
   renderSavedSessionsList();
   panel.querySelector('#btn-reset').focus({ preventScroll: true });
 }
@@ -6816,18 +6821,8 @@ function loadSavedSession(id) {
 function recoverOpenedSession(id) {
   if (nativeConversation) recoverNativeConversation(id).catch(function () { announceAgent('Could not recover the pending reply. / 未保存の回答を復元できませんでした。'); });
 }
-// PWA はトップページと同じ保存を使い、同期はトップページがする。本人が消した会話を、アカウントとほかの端末からも消すための印を残す
-function accountMarkDeleted(id) {
-  try {
-    var sync = JSON.parse(localStorage.getItem('magi_sync_v1'));
-    if (!sync || sync.v !== 1 || !sync.on) return;
-    var marks = JSON.parse(localStorage.getItem('magi_sync_deleted_v1')) || {};
-    marks['chat:' + id] = 1;
-    localStorage.setItem('magi_sync_deleted_v1', JSON.stringify(marks));
-  } catch (_) {}
-}
 function deleteSavedSession(id) {
-  if (!nativeAndroid) accountMarkDeleted(id);
+  if (typeof accountDeleted === 'function') accountDeleted(id); // 本人が消した会話だけを、ほかの端末からも消す（account.js）
   if (agentTemporary()) return agentDeleteSavedDuringTemporary(id);
   agentInvalidateSuspended(id);
   if (currentSessionId === id) resetAgent();
@@ -6982,7 +6977,7 @@ function showFAQPanel() {
     [tr('Can I trust the answers?', '回答は正しい？'), tr('AI can make mistakes, even when the answer sounds confident. Check sources and dates for important information. If your question is about a particular place or time, include those details.', 'AIは断定的に答えていても間違えることがあります。重要な情報は出典と日時を確認してください。特定の場所や時期について聞くときは、その条件も書くと伝わりやすくなります。')],
     [tr('What if a reply stops or never arrives?', '回答が止まった・届かないときは？'), tr('Check your connection and wait briefly. Use the stop button if needed, then try again. On Android, replies can continue arriving in the background; on the Web or PWA, return to the screen to check progress. Keep a copy of a long question before reopening the app.', '接続を確認し、少し待ってください。必要なら停止ボタンで止めてから、もう一度試してください。Androidは別のアプリを使っている間も受信を続けます。Web・PWAは画面に戻って進み具合を確認してください。開き直す場合は、長い質問を控えておくと安心です。')],
     [tr('Can I use MAGI offline?', 'オフラインでも使える？'), tr('You need an internet connection to send a question and receive an answer. Previously saved conversations may still be available on the same device.', '質問の送信と回答の受信にはインターネット接続が必要です。同じ端末に保存済みの会話は、オフラインでも確認できる場合があります。')],
-    [tr('Does history transfer to another device?', '別の端末でも履歴を使える？'), tr('History is saved on the device. The Android app does not sync. In a browser, chats without images sync while you are signed in to your tk.st account on the top page. Uninstalling the app or clearing browser data can erase it. Export important conversations before changing devices. Web, PWA and Android can export all saved chats from Settings; exports do not include images or temporary chats.', '履歴は端末ごとに保存されます。Androidアプリの履歴は同期しません。ブラウザでは、トップページで tk.st のアカウントにサインインすると、画像のない会話をほかの端末のブラウザでも使えます。アプリの削除やブラウザのデータ消去で失われることがあります。機種変更の前に大切な会話を書き出してください。Web・PWA・Androidの「設定」から保存された全会話を書き出せます。画像と一時チャットは含みません。')],
+    [tr('Does history transfer to another device?', '別の端末でも履歴を使える？'), tr('History is saved on the device. Sign in to your tk.st account, and chats without images sync with the browsers and apps on your other devices. Uninstalling the app or clearing browser data can erase it. Export important conversations before changing devices. Web, PWA and Android can export all saved chats from Settings; exports do not include images or temporary chats.', '履歴は端末ごとに保存されます。tk.st のアカウントにサインインすると、画像のない会話をほかの端末のブラウザやアプリでも使えます。アプリの削除やブラウザのデータ消去で失われることがあります。機種変更の前に大切な会話を書き出してください。Web・PWA・Androidの「設定」から保存された全会話を書き出せます。画像と一時チャットは含みません。')],
     [tr('What does Location services do?', '位置情報サービスは何に使う？'), tr('Android can use your device location when you send a message, with permission. Web and PWA use a city or region estimated from your connection. The location may be inaccurate, so specify a place when needed. Use Settings to turn location use off. Web/PWA can also disable IP-based estimates there; changes apply to your next message.', 'Androidは許可を得て、送信時にGPSを優先して端末の現在地を使います。Web・PWAは通信元から推定した市・地域を使います。場所がずれることもあるので、必要なら地名を指定してください。Androidは「設定」で両方をオフにできます。Web・PWAも同じ画面でIP推定の利用を切り替えられ、次の送信から反映します。')],
     [tr('How do I turn notifications on or off?', '通知をオン・オフにするには？'), tr('On Android, open Settings in the more menu and use the Notifications toggle. Android may also ask for permission. Turning alerts off does not stop receiving replies. The ongoing background task indicator is managed by Android. Web/PWA also offer a notification toggle for replies received while the page stays open in the background, subject to browser support and permission.', 'Androidは︙の「設定」にある「通知」で切り替えます。Android側の許可が必要な場合もあります。通知をオフにしても回答の受信は続きます。バックグラウンド受信中の表示はAndroidが管理します。Web・PWAも対応ブラウザでは通知を切り替えられますが、画面を開いて受信している間に限ります。')],
     [tr('How do I report a problem?', '不具合を見つけたら？'), tr('Choose Report a bug in About MAGI and describe what you did, what happened and what you expected, in up to 2,000 characters. You can attach up to three PNG, JPEG or WebP images (5 MB each, 10 MB total). Do not include passwords or other sensitive information.', '「MAGIについて」の「バグを報告」から、行った操作・起きたこと・期待していた動作を2000文字以内で教えてください。PNG・JPEG・WebPの画像を3枚まで（1枚5MB・合計10MB）添付できます。パスワードなどの機密情報は入力しないでください。')],
@@ -7012,7 +7007,7 @@ function showInfoPanel() {
   if (!panel) return;
   var list = panel.querySelector('.agent-privacy-list'), lang = isJa() ? 'ja' : 'en';
   var nativeRows = nativeAndroid ? [
-    { title: tr("Android storage", "Androidの保存"), text: tr("Conversations and original images stay in this app. Automatic backup is disabled; history does not transfer to a new device. Export a copy without images from Settings.", "会話と元の画像はアプリ内に保存します。自動バックアップは無効で、機種変更では引き継がれません。「設定」から画像を除く控えを書き出せます。") },
+    { title: tr("Android storage", "Androidの保存"), text: tr("Conversations and original images are saved in this app. While sync is running with your tk.st account, conversations without images or shared articles are also saved in the account. Automatic backup is disabled; without sync, history does not transfer to a new device. Export a copy without images from Settings.", "会話と元の画像はアプリ内に保存します。tk.st のアカウントにサインインし、同期している間は、画像や共有した記事のない会話をアカウントにも保存します。自動バックアップは無効で、同期していなければ機種変更では引き継がれません。「設定」から画像を除く控えを書き出せます。") },
     { title: tr("URLs and voice input", "URLと音声入力"), text: tr("Your device fetches shared URLs without cookies. Voice input uses the device’s recognition service (often Google), which may receive audio if on-device recognition is unavailable. Audio is not sent to MAGI servers.", "共有URLは端末がCookieなしで読み込みます。音声入力は端末の認識サービス（多くはGoogle）を使い、端末内で認識できない場合は音声をそのサービスへ送ることがあります。音声はMAGIのサーバーに送りません。") },
     { title: tr("Replies and notifications", "受信と通知"), text: tr("Replies continue arriving while you use another app or turn off the display, and stay on your device until saved to the chat. If allowed, notifications show the chat title. Stop a request from its ongoing notification.", "別のアプリの使用中や画面消灯中も回答を受信し、会話へ保存するまで端末に残します。許可した通知には会話のタイトルが出ます。進行中の通知から送信を止められます。") },
     { title: tr("Widgets", "ウィジェット"), text: tr("Home widgets open MAGI. They show no chat contents and make no network requests themselves.", "ホーム画面からMAGIを開く入口です。会話の内容は表示せず、ウィジェット自体は通信しません。") }
@@ -7154,6 +7149,8 @@ async function initNativeSettings(panel) {
       catch (error) { if (error.code !== 'OS-PLUG-FILE-0008' && error.code !== 'ENOENT') throw error; }
       if (nativeConversation) await nativeConversation.clear();
       agentInvalidateSuspended(null);
+      // 「すべて削除」はこの端末だけの操作。同期はこの印を見て止まり、アカウントの会話を残す。消している間に受け取り直さないように、先に付ける
+      localStorage.setItem('magi_history_cleared', String(Date.now()) + '_' + Math.random().toString(36).slice(2));
       await nativeHistory.clear();
       if (!agentTemporary()) resetAgent();
       await nativeHistory.flush();
@@ -7812,6 +7809,7 @@ async function recoverNativeConversation(id) {
   }
 }
 function openNativeConversationLink(value) {
+  if (typeof accountReceive === 'function' && accountReceive(value)) return; // サインインから戻った（account.js）
   var target = window.MagiNativeWidget.link(value), id = target && target.id;
   // カメラ・アルバムはネイティブが開く。選ばれた画像は共有と同じく新しい会話に入るので、取り消したときは今の会話のまま。
   if (target && (target.action === 'camera' || target.action === 'album')) return;
@@ -7838,13 +7836,15 @@ function openNativeConversationLink(value) {
   else if (!agentBusy) recoverNativeConversation(id).catch(function () { announceAgent(tr('Could not recover the pending reply.', '未保存の回答を復元できませんでした。')); });
 }
 async function initNativeConversationLinks() {
-  var app = window.Capacitor.Plugins.App;
-  if (app) {
-    await app.addListener('appUrlOpen', function (event) { if (event && typeof event.url === 'string') openNativeConversationLink(event.url); });
-    var launch = app.getLaunchUrl ? await app.getLaunchUrl() : null;
-    if (launch && launch.url) openNativeConversationLink(launch.url);
-  }
+  await initNativeLinks(openNativeConversationLink);
   await recoverNativeConversation(currentSessionId);
+}
+async function initNativeLinks(open) {
+  var app = window.Capacitor.Plugins.App;
+  if (!app) return;
+  await app.addListener('appUrlOpen', function (event) { if (event && typeof event.url === 'string') open(event.url); });
+  var launch = app.getLaunchUrl ? await app.getLaunchUrl() : null;
+  if (launch && launch.url) open(launch.url);
 }
 // Web/PWA：保存した会話を IndexedDB へ移す。切り替え済みの端末では作った時点から使い、読み込みは裏で進める（web-history.js）。
 function initWebHistory() {
@@ -7899,6 +7899,8 @@ async function initHistoryStorage() {
       nativeWidget = await window.MagiNativeWidget.create({ cap: window.Capacitor });
     }
     if (nativeConversation) initNativeConversationLinks().catch(function () { announceAgent('Could not recover the pending reply. / 未保存の回答を復元できませんでした。'); });
+    // 会話の受信を準備できなかったときも、サインインからは戻れるようにする
+    else if (typeof accountReceive === 'function') initNativeLinks(accountReceive).catch(function () {});
   } catch (_) {
     // 移行済みファイルが読めないときは、新規データで上書きしない。
     announceAgent(tr('Could not open your saved history. Reopen the app.', '保存した履歴を開けませんでした。アプリを開き直してください。'));

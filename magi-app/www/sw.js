@@ -1,9 +1,9 @@
 /* MAGI PWA service worker — cache the app shell only.
  * API calls (/magi2/*) are always network: never cache streamed responses. */
-var CACHE = 'magi-shell-v234';
+var CACHE = 'magi-shell-v235';
 // Shell files, icons included (they are committed in www/).
 var CORE = [
-  './', './index.html', './app.js?v=20261224_3', './web-history.js?v=20261222_1', './share-image.js?v=20261102_2', './app-theme.js?v=20261220_1', './manifest.webmanifest',
+  './', './index.html', './app.js?v=20261224_4', './account.js?v=20261224_1', './web-history.js?v=20261222_1', './share-image.js?v=20261102_2', './app-theme.js?v=20261220_1', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'
 ];
 
@@ -26,6 +26,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (/\/data\/magi-emoji-[^/]+\.json$/.test(url.pathname)) return; // 絵文字の検査済みキャッシュは画面が管理する
   if (url.origin !== location.origin) return;            // only handle our own origin (never the API)
+  if (url.pathname.indexOf('/user/') === 0) return;       // アカウントの API（サインインの状態・同期）は必ず通信する
   if (url.pathname.indexOf('/magi2/') !== -1) return;    // belt-and-suspenders: never cache the API
   // Cache-first for the shell, network fallback otherwise.
   e.respondWith(caches.match(req).then(function (hit) {
