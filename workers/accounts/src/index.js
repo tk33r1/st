@@ -99,7 +99,9 @@ async function login(request, env) {
   const user = link ? await requireUser(request, env, { write: true }) : null;
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
-  const start = await authorizeRequest(env, { signup: body.intent === 'signup', connection: link ? connectionOf(env, body.method) : null });
+  // 「パスキーを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
+  const signup = body.intent === 'signup' || link && body.method === 'passkey';
+  const start = await authorizeRequest(env, { signup, connection: link ? connectionOf(env, body.method) : null });
   const browser = randomToken();
   await env.DB.prepare(
     `INSERT INTO login_transactions (state_hash, browser_hash, intent, user_id, method, nonce, verifier, expires_at)

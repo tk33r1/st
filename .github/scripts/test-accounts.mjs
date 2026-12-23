@@ -118,6 +118,7 @@ test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpO
 test('サインイン: state の使い回し・別のブラウザ・期限切れ・途中の取り消しを断る', async () => {
   const ctx = setup(), me = browser(ctx), other = browser(ctx);
   const url = await me.start(), kept = me.jar.get('__Host-st_signin');
+  assert.equal(url.searchParams.has('screen_hint'), false);
   assert.equal(await other.finish(url, google), 'expired');
   await other.start(); assert.equal(await other.finish(url, google), 'expired');
   assert.equal(await me.finish(url, google), 'created');
@@ -144,7 +145,7 @@ test('方法の追加: パスキーと Google を1人に束ね、別の人の方
   const ctx = setup(), me = browser(ctx);
   await me.signIn(google);
   const url = await me.start({ intent: 'link', method: 'passkey' });
-  assert.equal(url.searchParams.get('connection'), 'db');
+  assert.equal(url.searchParams.get('connection'), 'db'); assert.equal(url.searchParams.get('screen_hint'), 'signup');
   assert.equal(await me.finish(url, passkey), 'linked');
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
   const phone = browser(ctx); assert.equal(await phone.signIn(passkey), 'signed-in');
@@ -156,6 +157,7 @@ test('方法の追加: パスキーと Google を1人に束ね、別の人の方
   assert.deepEqual((await third.session()).user.methods, ['passkey']);
   // 始めた後に別の人へ替わっていたら、足さない
   const pending = await third.start({ intent: 'link', method: 'google' });
+  assert.equal(pending.searchParams.has('screen_hint'), false);
   third.jar.set('__Host-st_session', me.jar.get('__Host-st_session'));
   assert.equal(await third.finish(pending, { sub: 'google-oauth2|9' }), 'expired');
   assert.equal((await browser(ctx).start({ intent: 'link', method: 'google' })).status, 401);
