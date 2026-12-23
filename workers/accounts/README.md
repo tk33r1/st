@@ -57,13 +57,20 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - Auth0 側が失敗すると `users.status` が `deleting` のまま残り、毎日の片付けか、本人の次のサインインでもう一度試す。残っているかは `SELECT COUNT(*) FROM users WHERE status = 'deleting'` で分かる。
 - D1 を Time Travel で戻すと、その後に削除した人も戻る。戻す前に `SELECT id, status FROM users WHERE status != 'deleting'` を控える。戻した後、そこに無い人を消し、`blocked` を付け直す（その間に作られた人は、もともと戻らない）。
 
+## MAGI のアプリ
+
+- 出す順: この Worker → 画面（`main` へのマージ）→ 新しい APK。画面が先に出ると、方法を指定したサインインと、アプリへ戻る道が無い。
+- Android アプリの署名の鍵を替えたら、`/.well-known/assetlinks.json` の SHA-256 も替える（`keytool -printcert -jarfile <apk>`）。
+- アプリからのサインインと同期だけを止めるときは、`wrangler.toml` の `APP_SIGN_IN` を `"false"` にしてデプロイする。アプリは合い鍵を持ったまま待ち、戻せば続きから同期する。
+
 ## 確かめること（本物の Auth0 で）
 
 手元の試験は偽の Auth0 を使っている。次は本物でしか分からない。
 
 - Google・パスキー・パスワードのそれぞれで、サインアップ・サインイン・もう1つの方法の追加
 - 「パスワードを忘れた」のメールが届き、決め直して入れること
-- iPhone の Safari と Android の Chrome での往復
+- iPhone の Safari、iPhone のホーム画面に追加した MAGI、Android の Chrome での往復
+- Android アプリ: 署名した APK で、サインインのあとアプリへ自動で戻ること（`adb shell pm get-app-links st.tk.magi` が `tk.st: verified`）、戻らないときにボタンで戻れること、パスキーで入れること
 - アカウントの削除: 本人確認の戻りに `auth_time` が入ること、Auth0 の利用者の一覧から消えること、Google を選んだときに Google が確かめ直すか（Google にサインインしたままのブラウザでは、選ぶだけで通るかもしれない）
 
 ## まだ確かめていないこと

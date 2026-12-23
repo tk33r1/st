@@ -31,6 +31,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- サインインを終えたブラウザから戻る（MagiAccountPlugin・account.js）。確かめに tk.st/.well-known/assetlinks.json を使う。
+                 だれでも作れる URL なので、画面は、自分が始めたサインインの途中でなければ何もしない。 -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="tk.st" />
+                <data android:path="/user/app" />
+            </intent-filter>
             <!-- magi:// は通知・ウィジェットの宛先指定のPendingIntentだけで使う。Webページから操作させないため、intent-filterは置かない。 -->
         </activity>
 

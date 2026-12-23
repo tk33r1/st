@@ -3,6 +3,9 @@
 //   GET  /user/api/session        いまの状態（未サインインなら user は null）
 //   POST /user/api/login          サインイン・サインアップ・方法の追加・削除の前の本人確認を始める。認証先の URL を返す
 //   GET  /user/api/callback       Auth0 から戻る先
+//   GET  /user/api/app/start      Android アプリのサインインを始める（アプリが端末のブラウザで開く）
+//   GET  /user/app                アプリへ戻るページ。ふだんはアプリがこの URL を受け取り、開かなかったときだけボタンを出す
+//   POST /user/api/app/token      アプリが、戻ってきた1回限りの合図を、アプリ用の合い鍵に替える
 //   POST /user/api/logout         サインアウト（all: true で全端末）
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
@@ -10,14 +13,17 @@
 //   POST /user/api/magi/sync      この端末の変更を送る
 //   POST /user/api/magi/clear     アカウントに置いた同期データを消す
 //
-// ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない。CORS はどこにも許可しない。
+// ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない。
+// Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
-import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, redeemCode } from './oidc.js';
+import { appPage } from './app-page.js';
+import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, offered, deletable, deleteAuth0Users, redeemCode } from './oidc.js';
 import { clear, pull, push } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
 const DAY = 86_400_000;
-const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000;
+const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 
@@ -27,8 +33,12 @@ const json = (data, status = 200, cookies = []) => {
   return new Response(JSON.stringify(data), { status, headers });
 };
 // 結果は # の後ろの短い語だけで伝える（クエリに載せるとアクセス解析に残る。code・state は渡さない）
-const backToPage = (env, result, cookies = []) => {
-  const headers = new Headers({ ...HEADERS, Location: `${env.PUBLIC_ORIGIN}/#account=${result}` });
+// 戻るページは state の後ろに付けた印で決める（state は始めたときの hash と照合するので、書き換えると通らない）。印のない・知らないものはトップページ
+const APP_PATH = '/user/app', PAGES = { magi: '/magi-app/www/' };
+const markOf = state => String(state || '').split('.');
+const pageOf = state => { const [, page] = markOf(state); return page === 'app' ? APP_PATH : Object.hasOwn(PAGES, page) ? PAGES[page] : '/'; };
+const backToPage = (env, state, result, cookies = [], code = '') => {
+  const headers = new Headers({ ...HEADERS, Location: `${env.PUBLIC_ORIGIN}${pageOf(state)}#account=${result}${code && '&code=' + code}` });
   cookies.forEach(value => headers.append('Set-Cookie', value));
   return new Response(null, { status: 303, headers });
 };
@@ -52,8 +62,13 @@ const csrfOf = secret => sha256('csrf:' + secret);
 // 端末と画面が「前と同じアカウントか」を見分けるための値。内部の ID は出さない
 const refOf = async id => (await sha256('ref:' + id)).slice(0, 16);
 
-async function currentUser(request, env) {
-  const secret = readCookie(request, SESSION);
+// Android アプリの合い鍵。Authorization が付いていれば、形が違っても Cookie には戻らない
+const fromApp = request => request.headers.has('Authorization');
+const appToken = request => { const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization'))?.[1]; return token && TOKEN.test(token) ? token : null; };
+
+const appOpen = env => env.APP_SIGN_IN === 'true';
+
+async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
   if (!secret) return null;
   const hash = await sha256(secret), now = Date.now();
   const row = await env.DB.prepare(
@@ -67,11 +82,13 @@ async function currentUser(request, env) {
 }
 async function requireUser(request, env, { write = false } = {}) {
   const site = request.headers.get('Sec-Fetch-Site');
-  if (write) requireSameOrigin(request, env);
+  // ブラウザが勝手に付ける Cookie と違い、アプリの合い鍵は知っている人しか付けられない。送信元と CSRF の確認は Cookie のときだけ要る
+  if (fromApp(request)) {}
+  else if (write) requireSameOrigin(request, env);
   else if (site && site !== 'same-origin') throw new HttpError(403, 'forbidden_origin');
   const user = await currentUser(request, env);
   if (!user) throw new HttpError(401, 'signed_out');
-  if (write && request.headers.get('X-ST-CSRF') !== await csrfOf(user.secret)) throw new HttpError(403, 'invalid_csrf');
+  if (write && !fromApp(request) && request.headers.get('X-ST-CSRF') !== await csrfOf(user.secret)) throw new HttpError(403, 'invalid_csrf');
   return user;
 }
 // 同期は、画面が思っているアカウントと Cookie のアカウントが同じときだけ通す（別のタブで人が替わっても、データを混ぜない）
@@ -83,17 +100,19 @@ async function requireSyncUser(request, env, options) {
 
 async function session(request, env) {
   const user = await currentUser(request, env);
-  const enabled = configured(env);
-  if (!user) return json({ enabled, user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
-  const [methods, progress] = await env.DB.batch([
+  if (!user) return json({ enabled: configured(env), methods: offered(env), user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
+  return json(await sessionOf(env, user));
+}
+async function sessionOf(env, user) {
+  const [own, progress] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
   ]);
-  return json({
-    enabled, deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: methods.results.map(row => row.method),
+  return {
+    enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
+    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: own.results.map(row => row.method),
       meditation: progress.results[0]?.rev ?? 0 },
-  });
+  };
 }
 
 // 通常、雨、森、海、虚空の順。1人1行の rev を完遂段階として使い、MAGI の同期とは分ける。
@@ -120,81 +139,137 @@ async function login(request, env) {
   const body = await readJson(request, 1000);
   const link = body.intent === 'link', remove = body.intent === 'delete';
   if (!(remove ? deletable(env) : configured(env))) throw new HttpError(503, 'login_disabled');
-  if (!['login', 'signup', 'link', 'delete'].includes(body.intent) || link && !['google', 'passkey'].includes(body.method)) throw new HttpError(400, 'invalid_intent');
+  // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
+  const connection = !remove && body.method !== undefined ? connectionOf(env, String(body.method)) : null;
+  if (!['login', 'signup', 'link', 'delete'].includes(body.intent) || !remove && !connection && (link || body.method !== undefined)) throw new HttpError(400, 'invalid_intent');
   const user = link || remove ? await requireUser(request, env, { write: true }) : null;
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
+  const page = body.page === undefined ? '' : String(body.page);
+  if (page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
-  const start = await authorizeRequest(env, { signup, connection: link ? connectionOf(env, body.method) : null, fresh: remove });
-  const browser = randomToken();
+  const { url, browser } = await begin(env, { signup, connection, fresh: remove, mark: page && '.' + page },
+    { intent: link || remove ? body.intent : 'login', userId: user?.id ?? null, method: link ? body.method : null });
+  return json({ url }, 200, [browser]);
+}
+// 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
+async function begin(env, options, { intent, userId = null, method = null }) {
+  const start = await authorizeRequest(env, options), browser = randomToken();
   await env.DB.prepare(
     `INSERT INTO login_transactions (state_hash, browser_hash, intent, user_id, method, nonce, verifier, expires_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
-  ).bind(await sha256(start.state), await sha256(browser), link || remove ? body.intent : 'login', user?.id ?? null, link ? body.method : null,
-    start.nonce, start.verifier, Date.now() + TRANSACTION).run();
-  return json({ url: start.url }, 200, [cookie(BROWSER, browser, TRANSACTION / 1000)]);
+  ).bind(await sha256(start.state), await sha256(browser), intent, userId, method, start.nonce, start.verifier, Date.now() + TRANSACTION).run();
+  return { url: start.url, browser: cookie(BROWSER, browser, TRANSACTION / 1000) };
+}
+
+// Android アプリのサインイン。アプリの中の画面（WebView）では Google に入れないので、端末のブラウザで開く。
+// アプリは手元で作った verifier を出さず、その hash（challenge）だけを渡す。戻りの合図は、verifier を知っているアプリしか合い鍵に替えられないので、
+// 合図をほかのアプリに見られても、だれかの用意したサインインを利用者のアプリに渡されても、使えない（RFC 8252・PKCE と同じ考え方）
+async function appStart(request, env) {
+  const query = new URL(request.url).searchParams, intent = query.get('intent'), challenge = query.get('challenge');
+  const connection = connectionOf(env, String(query.get('method')));
+  const fail = result => backToPage(env, '.app', result);
+  // よそのページが画像や iframe、fetch で叩いて、回数や途中の Cookie を使えないようにする
+  const [mode, dest] = ['Sec-Fetch-Mode', 'Sec-Fetch-Dest'].map(name => request.headers.get(name));
+  if (mode && mode !== 'navigate' || dest && dest !== 'document') throw new HttpError(403, 'forbidden_origin');
+  if (!appOpen(env) || !configured(env) || !['login', 'signup'].includes(intent) || !connection || !TOKEN.test(challenge || '')) return fail('failed');
+  if (!await counter(env)(await ipKey(env, request, 'app-login'), DAILY.login)) return fail('busy');
+  const { url, browser } = await begin(env, { signup: intent === 'signup', connection, mark: '.app.' + challenge }, { intent: 'login' });
+  return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': browser } });
+}
+async function appExchange(request, env) {
+  if (!appOpen(env)) throw new HttpError(503, 'login_disabled');
+  const { code, verifier } = await readJson(request, 1000);
+  if (!TOKEN.test(code) || !TOKEN.test(verifier)) throw new HttpError(400, 'invalid_code');
+  // 合い鍵は合図と verifier から決まる。返事だけが届かなかったアプリが送り直すと、期限内は同じ合い鍵を返す（作るのは1回だけなので、サインアウトした後には戻らない）
+  const token = await hmac(env.IP_SALT, `app:${code}:${verifier}`), now = Date.now();
+  const mine = "state_hash = ?1 AND verifier = ?2 AND intent = 'login' AND expires_at > ?3", keys = [await sha256(code), await sha256(verifier), now];
+  const [, , found] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at)
+       SELECT ?4, u.id, ?3, ?3, ?5 FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE ${mine} AND t.used = 3 AND u.status = 'active'`
+    ).bind(...keys, await sha256(token), now + SESSION_MAX),
+    env.DB.prepare(`UPDATE login_transactions SET used = 4 WHERE ${mine} AND used = 3`).bind(...keys),
+    env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${mine} AND used = 4`).bind(...keys),
+  ]);
+  const user = found.results.length ? await currentUser(request, env, token) : null;
+  if (!user) throw new HttpError(403, 'invalid_code');
+  return json({ token, ...await sessionOf(env, user) });
+}
+// 使っている人のセッションを1つ足し、合い鍵を返す。old は、同じブラウザの前の合い鍵（残さない）
+async function openSession(env, userId, old = null) {
+  const secret = randomToken(), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(old ? await sha256(old) : ''),
+    env.DB.prepare("INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at) SELECT ?1, id, ?3, ?3, ?4 FROM users WHERE id = ?2 AND status = 'active'")
+      .bind(await sha256(secret), userId, now, now + SESSION_MAX),
+  ]);
+  return secret;
 }
 
 async function callback(request, env, log) {
   const params = new URL(request.url).searchParams;
   const done = [cookie(BROWSER, '', 0)];
   const state = params.get('state'), browser = readCookie(request, BROWSER);
-  if (!state || !browser) return backToPage(env, 'expired', done);
+  const back = (...args) => backToPage(env, state, ...args);
+  if (!state || !browser) return back('expired', done);
   // 始めたブラウザの、まだ使っていない1回分だけを受け取る
   const transaction = await env.DB.prepare(
     `UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND browser_hash = ?2 AND used = 0 AND expires_at > ?3
      RETURNING intent, user_id, method, nonce, verifier`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
-  if (!transaction) return backToPage(env, 'expired', done);
+  if (!transaction) return back('expired', done);
   if (params.get('error') || !params.get('code')) {
     log('denied', params.get('error') === 'access_denied' ? 'access_denied' : 'other');
     // access_denied は、本人が取り消したか、Auth0 が断ったとき
-    return backToPage(env, params.get('error') === 'access_denied' ? 'denied' : 'failed', done);
+    return back(params.get('error') === 'access_denied' ? 'denied' : 'failed', done);
   }
   const remove = transaction.intent === 'delete';
-  if (!(remove ? deletable(env) : configured(env))) return backToPage(env, 'failed', done);
+  if (!(remove ? deletable(env) : configured(env))) return back('failed', done);
 
   let identity;
   try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, fresh: remove }); }
-  catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return backToPage(env, 'failed', done); }
+  catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known);
     if (result !== 'linked' && !known) await dropStranger(env, identity, log);
-    return backToPage(env, result, done);
+    return back(result, done);
   }
 
   if (remove) {
     const user = await currentUser(request, env);
-    if (!user || user.id !== transaction.user_id) return backToPage(env, 'expired', done);
+    if (!user || user.id !== transaction.user_id) return back('expired', done);
     if (known?.user_id !== user.id) {
       if (!known) await dropStranger(env, identity, log);
-      return backToPage(env, 'mismatch', done);
+      return back('mismatch', done);
     }
     // 確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき
     await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1 WHERE state_hash = ?2')
       .bind(Date.now() + CONFIRM, await sha256(state)).run();
-    return backToPage(env, 'confirm-delete', [cookie(BROWSER, browser, CONFIRM / 1000)]);
+    return back('confirm-delete', [cookie(BROWSER, browser, CONFIRM / 1000)]);
   }
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
-  if (!userId) return backToPage(env, 'limited', done);
+  if (!userId) return back('limited', done);
   const user = await env.DB.prepare('SELECT status FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
-    return backToPage(env, await finishDeletion(env, userId, log) ? 'delete-finished' : 'deleting', done);
+    return back(await finishDeletion(env, userId, log) ? 'delete-finished' : 'deleting', done);
   }
-  if (user?.status !== 'active') return backToPage(env, 'blocked', done);
-  const secret = randomToken(), now = Date.now(), old = readCookie(request, SESSION);
-  await env.DB.batch([
-    // 同じブラウザの前のセッションは残さない
-    env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(old ? await sha256(old) : ''),
-    env.DB.prepare("INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at) SELECT ?1, id, ?3, ?3, ?4 FROM users WHERE id = ?2 AND status = 'active'")
-      .bind(await sha256(secret), userId, now, now + SESSION_MAX),
-  ]);
-  return backToPage(env, known ? 'signed-in' : 'created', [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
+  if (user?.status !== 'active') return back('blocked', done);
+  const [, page, challenge] = markOf(state), result = known ? 'signed-in' : 'created';
+  if (page === 'app') {
+    // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
+    const code = randomToken();
+    await env.DB.prepare('UPDATE login_transactions SET used = 3, state_hash = ?1, user_id = ?2, verifier = ?3, expires_at = ?4 WHERE state_hash = ?5')
+      .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, await sha256(state)).run();
+    return back(result, done, code);
+  }
+  const secret = await openSession(env, userId, readCookie(request, SESSION));
+  return back(result, [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
 }
 
 async function createUser(request, env, identity) {
@@ -274,6 +349,9 @@ const ROUTES = {
   'GET /user/api/session': session,
   'POST /user/api/login': login,
   [`GET ${CALLBACK_PATH}`]: callback,
+  'GET /user/api/app/start': appStart,
+  [`GET ${APP_PATH}`]: () => appPage(HEADERS),
+  'POST /user/api/app/token': appExchange,
   'POST /user/api/logout': logout,
   'POST /user/api/delete': removeAccount,
   'POST /user/api/meditation': meditation,
@@ -282,21 +360,30 @@ const ROUTES = {
   'POST /user/api/magi/clear': async (request, env) => json(await clear(env, await requireSyncUser(request, env, { write: true }))),
 };
 
+// アプリの合い鍵で呼べるもの。アカウントの削除などは、ブラウザで本人確認をしてから行う
+const APP_ROUTES = ['GET /user/api/session', 'POST /user/api/logout', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
+
+async function handle(request, env, pathname) {
+  const requestId = base64url(crypto.getRandomValues(new Uint8Array(9)));
+  // 記録するのは段階の名前だけ。Cookie・URL・本文・名前は書かない
+  const log = (...words) => console.log(requestId, ...words);
+  const route = Object.hasOwn(ROUTES, `${request.method} ${pathname}`) ? ROUTES[`${request.method} ${pathname}`] : null;
+  if (!route) return json({ error: 'not_found' }, 404);
+  try {
+    // 止めている間は、サインアウト（401）ではなく 503 を返す。アプリは合い鍵を捨てずに待つ
+    if (fromApp(request) && !appOpen(env)) throw new HttpError(503, 'login_disabled');
+    if (fromApp(request) && !APP_ROUTES.includes(`${request.method} ${pathname}`)) throw new HttpError(403, 'forbidden_origin');
+    return await route(request, env, log);
+  }
+  catch (error) {
+    if (error instanceof HttpError) return json({ error: error.code }, error.status);
+    console.error(requestId, pathname, String(error?.message).slice(0, 200));
+    return route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)]) : json({ error: 'internal' }, 500);
+  }
+}
+
 export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    const requestId = base64url(crypto.getRandomValues(new Uint8Array(9)));
-    // 記録するのは段階の名前だけ。Cookie・URL・本文・名前は書かない
-    const log = (...words) => console.log(requestId, ...words);
-    const route = Object.hasOwn(ROUTES, `${request.method} ${pathname}`) ? ROUTES[`${request.method} ${pathname}`] : null;
-    if (!route) return json({ error: 'not_found' }, 404);
-    try { return await route(request, env, log); }
-    catch (error) {
-      if (error instanceof HttpError) return json({ error: error.code }, error.status);
-      console.error(requestId, pathname, String(error?.message).slice(0, 200));
-      return route === callback ? backToPage(env, 'failed', [cookie(BROWSER, '', 0)]) : json({ error: 'internal' }, 500);
-    }
-  },
+  fetch: (request, env) => handle(request, env, new URL(request.url).pathname),
   async scheduled(_event, env) {
     const now = Date.now();
     await env.DB.batch([

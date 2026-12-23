@@ -517,3 +517,9 @@ Android 6.82以降の位置情報はGPSを優先する。設定を端末内に�
 ## Temporary chat and personalization (6.9)
 
 The dotted speech bubble starts an empty temporary conversation and restores the previous normal chat when turned off. Temporary chat bypasses history, original-image storage, ratings, sharing and native durable receipt; it keeps copy, retry and supported read-aloud playback. Personalization is off by default and stores the preferred name and custom instructions per device/origin. Temporary chats start without personalization, but their own settings sheet can explicitly apply the saved name and instructions without changing normal-chat settings. The temporary choice stays in memory and resets when the chat ends. The empty-chat view contains a centered notice and a details modal; the dotted speech bubble gains a plus to return to normal chat. See [release verification](archive/6.9公開評価20261025.md).
+
+## tk.st のアカウントと同期
+
+`www/account.js` が、サインイン・同期・サインアウトを受け持つ。仕組みは [`ログイン設計書.md`](../workers/accounts/ログイン設計書.md) の「MAGI のアプリ」。
+同期の区画（`ACCOUNT_SYNC`・`ACCOUNT_DATA`）はトップページと同じ中身で、`test-accounts.mjs` が照合する。
+Android は `MagiAccountPlugin` が端末のブラウザを開き、`https://tk.st/user/app` の App Link で戻る。サインインには、この変更を含む APK が要る。
