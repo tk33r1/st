@@ -3399,9 +3399,15 @@
       border-radius: 6px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
+    /* 箱の上端と入力欄を起点のボタンとぴったり同じ高さ・位置にし、文字もボタンの文字と同じ大きさ・左端にする。
+       押した瞬間に入力欄が上下や左右へずれて見えないように。タッチの画面だけは、iOS が入力欄を拡大しないよう 16px */
     #cmd-palette.anchored #cmd-palette-input {
       height: var(--cp-input-height);
-      padding-block: 0;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    @media (pointer: coarse) {
+      #cmd-palette.anchored #cmd-palette-input { font-size: 16px }
     }
 
     #cmd-palette-input {
@@ -17460,24 +17466,24 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (active) active.scrollIntoView({ block: 'nearest' });
     }
     let paletteLauncher = null;
-    // タイトルバーの入力欄が見えている PC では、クリックでもショートカットでも、その入力欄に重ねて開く。
-    // 入力欄の上下中央と左右中央に合わせる。幅は候補の説明が読める 480px（入力欄の方が広ければその幅）。
+    // タイトルバーの入力欄が見えている PC では、クリックでもショートカットでも、その入力欄にぴったり重ねて開く。
+    // 箱の上端・左右・入力欄の高さを入力欄と同じにする（1 は箱の上の枠線）。入力欄が 360px より狭い
+    // 画面だけは、候補の説明が読めるよう 360px まで左右へ広げる。
     const titlePalette = document.getElementById('title-palette');
-    const paletteInputHeight = 34;
     function placePalette() {
       const r = titlePalette.getBoundingClientRect();
       const anchored = document.documentElement.dataset.quick !== 'center' && r.width > 0 && r.bottom > 0;
       paletteEl.classList.toggle('anchored', anchored);
       if (!anchored) return;
       const vw = document.documentElement.clientWidth;
-      const width = Math.min(Math.max(r.width, 480), vw - 16);
-      const left = Math.min(Math.max(r.left + (r.width - width) / 2, 8), vw - 8 - width);
-      // 1 は箱の上の枠線。入力欄そのものの上下中央を入力欄（起点）に合わせる
-      const top = Math.max(r.top + (r.height - paletteInputHeight) / 2 - 1, 0);
+      const width = Math.min(Math.max(r.width, 360), vw - 16);
+      const left = width === r.width ? r.left : Math.min(Math.max(r.left + (r.width - width) / 2, 8), vw - 8 - width);
+      // 起点が画面の上に少し隠れているときは、入力欄の下端だけを起点にそろえる
+      const top = Math.max(r.top, 0);
       paletteEl.style.setProperty('--cp-top', top + 'px');
       paletteEl.style.setProperty('--cp-left', left + 'px');
       paletteEl.style.setProperty('--cp-width', width + 'px');
-      paletteEl.style.setProperty('--cp-input-height', paletteInputHeight + 'px');
+      paletteEl.style.setProperty('--cp-input-height', Math.max(r.bottom - top - 1, 20) + 'px');
     }
     addEventListener('resize', () => { if (!paletteEl.classList.contains('hidden')) placePalette(); });
     function openPalette(initial, launcher = null) {
@@ -17489,7 +17495,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       paletteSel = 0;
       paletteInput.value = initial || '';
       renderPalette();
-      paletteInput.focus();
+      paletteInput.focus({ preventScroll: true }); // 開いたときに画面がスクロールして入力欄が動かないように
       paletteInput.setSelectionRange(paletteInput.value.length, paletteInput.value.length);
     }
     function closePalette(cancelled = false) {
