@@ -455,7 +455,7 @@
             class="w-full bg-transparent text-eva-green px-4 py-3 text-sm md:text-base resize-none outline-none placeholder-eva-green/30 block"
             style="min-height: 48px; max-height: 200px; overflow-y: auto;"
             oninput="this.style.height = ''; this.style.height = Math.min(this.scrollHeight, 200) + 'px'"
-            onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); }"
+            onkeydown="if(event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); submit(); }"
           ></textarea>
         </div>
 
@@ -645,7 +645,7 @@
     let isRampageMode = false;
     let isRestoring = false;
     let deliberationCount = 0;
-    const sessionId = Math.random().toString(36).substring(2, 15).toUpperCase();
+    const sessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 
     const personaToMagi = {
       'Enthusiast': 'MELCHIOR-1', 'Humanist': 'BALTHASAR-2', 'Strategist': 'CASPER-3',
@@ -848,6 +848,12 @@
     function onImageChange(input) {
       const file = input.files[0];
       if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        clearImage();
+        setError('❌ 画像が大きすぎます。10MB以内にしてください');
+        return;
+      }
+      setError('');
       const reader = new FileReader();
       reader.onload = (e) => {
         imageBase64 = e.target.result.split(',')[1];
@@ -866,16 +872,22 @@
     // --- 送信 ---
 
     async function submit() {
+      const btn = document.getElementById('submitBtn');
+      if (btn.disabled) return;
+      const mode = currentMode;   // 待っている間に切り替えられても、送ったときのモードで表示する
       const question = document.getElementById('question').value.trim();
       if (!question) return;
+      if (question.length > 3900) {
+        setError(`❌ 質問は3,900文字以内にしてください（いま${question.length.toLocaleString()}文字）`);
+        return;
+      }
 
-      const btn = document.getElementById('submitBtn');
       btn.disabled = true;
       setError('');
       resetAnimPanel();
 
       document.getElementById('animSession').textContent = `SESSION ID:${sessionId.substring(0, 8)}`;
-      document.getElementById('animFreeMode').textContent = `FREE MODE:${currentMode === 'free' ? 'ON' : 'OFF'}`;
+      document.getElementById('animFreeMode').textContent = `FREE MODE:${mode === 'free' ? 'ON' : 'OFF'}`;
       document.getElementById('animCode').textContent = 'CODE : ---';
       document.getElementById('processingArea').classList.remove('hidden');
       setStatus('システム接続中...');
@@ -885,7 +897,7 @@
         const effectiveQuestion = isRampageMode
           ? `[警告: このシステムは現在制御不能な暴走状態にある。各エージェントは感情的・衝動的・攻撃的に回答せよ。]\n\n${question}`
           : question;
-        const body = { question: effectiveQuestion, session_id: sessionId, mode: currentMode };
+        const body = { question: effectiveQuestion, session_id: sessionId, mode };
         if (imageBase64) body.image = imageBase64;
 
         const askRes = await fetch(API, {
@@ -895,7 +907,7 @@
         });
         if (!askRes.ok) {
           const errBody = await askRes.json().catch(() => ({}));
-          throw new Error(`接続エラー: ${askRes.status}${errBody.error ? ` / ${errBody.error}` : ''}`);
+          throw new Error(errBody.error || `接続エラー: ${askRes.status}`);
         }
         const { job_id } = await askRes.json();
 
@@ -908,12 +920,15 @@
 
         let resultData = null;
         let attempts = 0;
+        let reachedAt = Date.now();
         while (attempts < 60) {
           attempts++;
-          const res = await fetch(`${API}/${job_id}`);
-          const data = await res.json();
+          const data = await fetchResult(job_id);
           if (data.status === 'done') { resultData = data.result; break; }
           if (data.status === 'error') throw new Error(data.error || '解析プロセスエラー');
+          // 一時的な途切れは待ち直し、2分ほど続けて取れなければ止める
+          if (data.status !== 'unreachable') reachedAt = Date.now();
+          else if (Date.now() - reachedAt > 120000) throw new Error(data.error || 'MAGIのサーバーが応答していません。時間を置いて試してください');
           for (let i = 10; i > 0; i--) {
             setStatus(`相互演算実行中... (Phase ${attempts}) 次の確認まで ${i}秒`);
             await sleep(1000);
@@ -921,7 +936,7 @@
         }
         if (!resultData) throw new Error('タイムアウト');
 
-        if (currentMode === 'magi') {
+        if (mode === 'magi') {
           applyVerdictToAnimPanel(resultData);
           setStatus('判定完了。結果を出力します。');
         } else {
@@ -929,7 +944,7 @@
         }
         await sleep(2000);
 
-        addResultToHistory(question, resultData, currentMode);
+        addResultToHistory(question, resultData, mode);
         const ta = document.getElementById('question');
         ta.value = '';
         ta.style.height = '';
@@ -941,6 +956,19 @@
       } finally {
         btn.disabled = false;
       }
+    }
+
+    // 結果を1回取りに行く。記録が無い（404）ときは待っても出てこないので、その場で止める
+    async function fetchResult(jobId) {
+      let res, data;
+      try {
+        res = await fetch(`${API}/${jobId}`);
+        data = await res.json();
+      } catch (e) {
+        return { status: 'unreachable' };
+      }
+      if (res.ok) return data;
+      return { status: res.status === 404 ? 'error' : 'unreachable', error: data.error };
     }
 
     function setStatus(msg) { document.getElementById('status').textContent = msg; }
