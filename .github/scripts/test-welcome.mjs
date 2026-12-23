@@ -11,13 +11,14 @@ const afterLayout = page => page.evaluate(() => new Promise(resolve => requestAn
 async function start(t, width, height, query = '') {
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width, height }, reducedMotion: 'reduce', colorScheme: 'light',
     isMobile: width < 768, hasTouch: width < 768,
   });
-  page.setDefaultTimeout(5000);
+  context.setDefaultTimeout(5000);
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  context.on('weberror', e => errors.push(e.error().message));
+  const page = await context.newPage();
   t.after(() => assert.deepEqual(errors, []));
   const url = 'http://localhost/' + query;
   await page.context().route('**/*', r => r.request().url() === url
@@ -92,10 +93,225 @@ test('スマホのパレットは入力欄に寄せず、従来どおり上か�
   assert.ok(Math.abs((await page.locator('#cmd-palette-box').boundingBox()).y - 844 * 0.08) < 1);
 });
 
-test('スマホは日本語でも4ファイルとパレットをタップできる', async t => {
-  const page = await start(t, 390, 844, '?cmd=japanese');
+const gear = '[data-act="settings"]';
+const setting = value => `#settings-options [data-value="${value}"]`;
+
+async function switchLanguage(page, lang) {
+  await page.click(gear);
+  await page.click(setting('language'));
+  await page.click(setting(lang));
+}
+
+test('歯車から言語を変更する前に、記憶の下書きと既存メモの変更を確認する', async t => {
+  const page = await start(t, 1440, 900);
+  await page.click('#btn-more-agent');
+  await page.click('#btn-settings-agent');
+  await page.click('#memory-editor summary');
+  const confirmations = [];
+  page.on('dialog', d => {
+    confirmations.push(d.message());
+    return confirmations.length === 3 ? d.accept() : d.dismiss();
+  });
+  await page.fill('#memory-new', 'Test note');
+  await switchLanguage(page, 'ja');
+  assert.equal(confirmations.length, 1);
+  assert.equal(await page.inputValue('#memory-new'), 'Test note');
+  await page.click('[data-memory="add"]');
+  await page.click('[data-memory="edit"]');
+  assert.equal(await page.inputValue('#memory-list textarea'), 'Test note');
+  await page.fill('#memory-list textarea', '');
+  await switchLanguage(page, 'ja');
+  assert.equal(confirmations.length, 2);
+  assert.equal(await page.getAttribute('html', 'lang'), 'en');
+  assert.equal(await page.inputValue('#memory-list textarea'), '');
+  await switchLanguage(page, 'ja');
+  assert.equal(confirmations.length, 3);
+  assert.equal(await page.getAttribute('html', 'lang'), 'ja');
+  assert.equal(await page.textContent('#memory-list li > span'), 'Test note');
+});
+
+test('MAGIの情報画面と戻り先は言語に追従し、FAQの開閉と報告の本文・画像を保つ', async t => {
+  const page = await start(t, 1440, 900);
+  await page.click('#btn-more-agent');
+  await page.click('#btn-about-agent');
+  await page.click('[data-about="faq"]');
+  await page.locator('#agent-faq-panel summary').first().click();
+  await switchLanguage(page, 'ja');
+  assert.equal(await page.textContent('#agent-faq-panel details[open] summary'), 'MAGIとは？');
+  assert.equal(await page.getAttribute('#agent-faq-panel .agent-page-back', 'aria-label'), '戻る');
+  assert.equal(await page.textContent('#agent-about-panel .agent-page-title'), 'MAGIについて');
+  await page.click('#agent-faq-panel .agent-page-back');
+  await page.waitForSelector('[data-about="faq"]:focus');
+  await page.click('[data-about="bug"]');
+  await page.fill('#agent-bug-message', 'Test report');
+  const buffer = await page.locator('#agent-bug-attach').screenshot();
+  await page.setInputFiles('#agent-bug-files', { name: 'test.png', mimeType: 'image/png', buffer });
+  await page.waitForSelector('#agent-bug-images img');
+  await switchLanguage(page, 'en');
+  assert.equal(await page.inputValue('#agent-bug-message'), 'Test report');
+  assert.equal(await page.textContent('#agent-bug-attach'), 'Attach images');
+  assert.equal(await page.getAttribute('#agent-bug-images img', 'alt'), 'Attached image: test.png');
+  await page.click('#agent-bug-images button');
+  assert.equal(await page.locator('#agent-bug-images img').count(), 0);
+  await page.click('#agent-bug-report-panel .agent-page-back');
+  for (const [key, id, title] of [['terms', 'terms', '利用規約'], ['privacy', 'info', 'プライバシーポリシー'], ['version', 'version-info', 'バージョン情報']]) {
+    await page.click(`[data-about="${key}"]`);
+    await switchLanguage(page, 'ja');
+    assert.equal(await page.textContent(`#agent-${id}-panel .agent-page-title`), title);
+    await page.click(`#agent-${id}-panel .agent-page-back`);
+    await switchLanguage(page, 'en');
+  }
+});
+
+test('狭い画面で入力後にターミナルの文字を拡大してもカーソルを表示する', async t => {
+  const page = await start(t, 320, 640);
+  await page.fill('#cmd-input', 'identify 2.0');
+  await page.tap(gear);
+  await page.tap(setting('fonts'));
+  await page.locator('#font-terminal').press('End');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+`');
+  await afterLayout(page);
+  assert.equal(await page.inputValue('#cmd-input'), 'identify 2.0');
+  const caret = () => page.locator('#custom-caret').boundingBox();
+  const input = await page.locator('#cmd-input').boundingBox();
+  const end = await caret();
+  assert.ok(await page.locator('#cmd-input').evaluate(el => el.scrollLeft > 0));
+  assert.ok(end.x >= input.x && end.x + end.width <= input.x + input.width + 1);
+  await page.keyboard.press('Home');
+  await afterLayout(page);
+  assert.ok(Math.abs((await caret()).x - input.x) <= 1);
+});
+
+test('別タブの文字サイズ変更を反映し、領域ごとの保存とリセットが干渉しない', async t => {
+  const first = await start(t, 1280, 800);
+  const second = await first.context().newPage();
+  await second.goto(first.url());
+  for (const page of [first, second]) {
+    await page.click(gear);
+    await page.click(setting('fonts'));
+  }
+  await first.locator('#font-editor').press('End');
+  await second.waitForSelector('#font-editor[aria-valuetext="140%"]');
+  await second.locator('#font-terminal').press('Home');
+  await first.waitForSelector('#font-terminal[aria-valuetext="90%"]');
+  assert.deepEqual(await first.evaluate(() => JSON.parse(localStorage.getItem('tk.fontSizes.v1'))), { editor: 140, terminal: 90 });
+  await first.click(setting('reset-fonts'));
+  await second.waitForSelector('#font-terminal[aria-valuetext="100%"]');
+  assert.equal(await second.inputValue('#font-editor'), '100');
+});
+
+test('歯車は設定を開くだけ。言語・明暗・アクセントは独立し、再読み込み後も残る', async t => {
+  const page = await start(t, 1280, 800);
+  const theme = () => page.getAttribute('html', 'data-theme');
+  const color = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim());
+  await page.click(gear);
+  assert.equal(await theme(), 'light');
+  assert.equal(await page.getAttribute(gear, 'aria-expanded'), 'true');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
   await page.waitForSelector('html[lang="ja"] .gs-file');
+  const mod = await page.evaluate(() => navigator.platform.includes('Mac') ? 'Meta' : 'Control');
+  await page.keyboard.press(mod + '+,');
+  assert.equal(await page.innerText('#settings-title'), '設定');
+  await page.click(setting('accent'));
+  assert.equal(await page.locator('#settings-options button').count(), 9);
+  await page.click(setting('blue'));
+  assert.equal(await color(), '#1d4ed8');
+  await page.click(gear);
+  await page.click(setting('mode'));
+  await page.click(setting('dark'));
+  assert.equal(await theme(), 'dark');
+  assert.equal(await color(), '#60a5fa');
+  await page.reload();
+  await page.waitForSelector('html[lang="ja"] .gs-file');
+  assert.equal(await theme(), 'dark');
+  assert.equal(await color(), '#60a5fa');
+  assert.equal(await page.locator('[data-ext="japanese"], [data-ext="theme"]').count(), 0);
+  await page.keyboard.press(mod + '+k');
+  await page.keyboard.press(mod + '+t');
+  assert.equal(await page.getAttribute(setting('blue'), 'aria-pressed'), 'true');
+  await page.keyboard.press('ArrowLeft');
+  await page.click(setting('mode'));
+  await page.click(setting('system'));
+  assert.equal(await theme(), 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForSelector('html[data-theme="dark"]');
+  await page.click(gear);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator(gear).evaluate(el => document.activeElement === el));
+});
+
+test('歯車からレイアウトとショートカットを開け、閉じると操作元に戻る', async t => {
+  const page = await start(t, 1280, 800);
+  await page.click(gear);
+  await page.click(setting('layout'));
+  assert.ok(await page.isHidden('#site-settings'));
+  await page.click(option('side', 'right'));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(gear + ':focus');
+  await page.click(gear);
+  await page.click(setting('shortcuts'));
+  assert.equal(await page.innerText('#settings-title'), 'Keyboard Shortcuts');
+  assert.equal(await page.locator('#settings-options h3').count(), 3);
+  assert.match(await page.innerText('#settings-options'), /Accept suggestion/);
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await page.locator(setting('shortcuts') + ':focus').count());
+  await page.click(setting('language'));
+  await page.click(setting('ja'));
+  const mod = await page.evaluate(() => navigator.platform.includes('Mac') ? 'Meta' : 'Control');
+  await page.keyboard.press(mod + '+k');
+  await page.keyboard.press(mod + '+s');
+  assert.equal(await page.innerText('#settings-title'), 'キーボードショートカット');
+  assert.match(await page.innerText('#settings-options'), /コマンドパレット/);
+  await page.keyboard.press('Escape');
+});
+
+test('文字サイズは領域別に反映・保存でき、狭い画面でも入力欄とカーソルが追従する', async t => {
+  const page = await start(t, 320, 640);
+  const size = selector => page.locator(selector).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const editor = '#output-area .gs-file', terminal = '#terminal-log .text-xs';
+  const initial = await Promise.all([size(editor), size(terminal), size('#cmd-input')]);
+  await page.tap(gear);
+  await page.tap(setting('fonts'));
+  await page.keyboard.press('End');
+  await afterLayout(page);
+  assert.equal(await page.inputValue('#font-editor'), '140');
+  assert.ok(await size(editor) > initial[0]);
+  assert.equal(await size(terminal), initial[1]);
+  await page.locator('#font-terminal').press('End');
+  await page.locator('#font-terminal').press('ArrowLeft');
+  await afterLayout(page);
+  assert.equal(await page.getAttribute('#font-terminal', 'aria-valuetext'), '130%');
+  assert.ok(await size(terminal) > initial[1]);
+  assert.equal(await size('#cmd-input'), await size('#cmd-mirror'));
+  await page.keyboard.press('Escape');
+  const visible = () => page.locator('#cmd-input').evaluate(el =>
+    el.getBoundingClientRect().bottom <= el.closest('#terminal').getBoundingClientRect().bottom + 1);
+  assert.ok(await visible());
+  await page.reload();
+  await page.waitForSelector('.gs-file');
+  await afterLayout(page);
+  assert.ok(await visible());
+  assert.ok(await size(editor) > initial[0] && await size(terminal) > initial[1]);
+  await page.tap('.gs-wrap .palette-launch');
+  await page.fill('#cmd-palette-input', '>Font Size');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#font-editor'), '140');
+  assert.equal(await page.inputValue('#font-terminal'), '130');
+  await page.tap(setting('reset-fonts'));
+  await afterLayout(page);
+  assert.deepEqual(await Promise.all([size(editor), size(terminal), size('#cmd-input')]), initial);
+  assert.equal(await page.evaluate(() => localStorage.getItem('tk.fontSizes.v1')), null);
+});
+
+test('スマホは日本語でも4ファイルとパレットをタップできる', async t => {
+  const page = await start(t, 390, 844);
   await page.tap('[data-act="settings"]');
+  await page.tap(setting('language'));
+  await page.tap(setting('ja'));
+  await page.waitForSelector('html[lang="ja"] .gs-file');
   for (const [width, height] of [[390, 844], [360, 740], [320, 640]]) {
     await page.setViewportSize({ width, height });
     await afterLayout(page);
@@ -113,6 +329,30 @@ test('スマホは日本語でも4ファイルとパレットをタップでき�
   assert.ok(await page.locator('.gs-wrap .palette-launch').evaluate(el => document.activeElement === el));
   await page.tap('.gs-file[data-cmd="about"]');
   await page.waitForSelector('#edtab-about.active');
+});
+
+test('旧テーマリンクは色の一覧を開く。保存禁止でも既定色に戻せて、パレットから言語を選べる', async t => {
+  const page = await start(t, 320, 640, '?cmd=theme');
+  await page.waitForSelector(setting('green'));
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+  const box = await page.locator('#site-settings').boundingBox();
+  assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 640);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
+  await page.tap(setting('pink'));
+  const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--primary-color'));
+  assert.equal(await accent(), '#be185d');
+  await page.tap(gear);
+  await page.tap(setting('accent'));
+  await page.tap(setting('green'));
+  assert.equal(await accent(), '');
+  await page.tap('.gs-wrap .palette-launch');
+  await page.fill('#cmd-palette-input', '>Display Language');
+  await page.keyboard.press('Enter');
+  await page.tap(setting('ja'));
+  await page.waitForSelector('html[lang="ja"] .gs-file');
+  await page.tap(gear);
+  await page.touchscreen.tap(5, 5);
+  await page.waitForSelector('#site-settings', { state: 'hidden' });
 });
 
 test('タブレットは MAGI を本文に重ねて開け、全画面からも戻れる', async t => {

@@ -9800,7 +9800,9 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
     assert.match(src, /stored && stored\.unread === true/);
     assert.match(src, /if \(agentBusy && id === currentSessionId\) \{ dropAgentRequest\(\); agentBusy = false; \}\s*\n\s*agentChatMarkRead\(id\);/);
     assert.match(src, /if \(keptMid === false\)/);
-    assert.match(src, /if \(nameInput && !nameInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden\s*\n\s*&& !confirm\(/);
+    assert.match(src, /var personalDirty = nameInput && !nameInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden;/);
+    assert.match(src, /area\.value !== area\.defaultValue/);
+    assert.match(src, /if \(\(personalDirty \|\| memoryDirty\)\s*\n\s*&& !confirm\(/);
     assert.match(src, /function agentReducedMotion\(\)/);
     assert.match(src, /if \(agentReducedMotion\(\)\) \{ dialog\.style\.transition = ''; dialog\.style\.transform = ''; return; \}/);
     assert.match(src, /function emojiTouchEnded\(e, id\)/);

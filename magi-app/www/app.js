@@ -2989,7 +2989,7 @@ function bindAgentMemorySettings(panel) {
   function same(a, b) { return a.text === b.text && a.at === b.at; }
   function edit(li, item) {
     var area = document.createElement('textarea'), tools = document.createElement('div');
-    area.rows = 2; area.value = item.text; area.setAttribute('aria-label', tr('Edit note', '覚えていることを直す'));
+    area.rows = 2; area.defaultValue = item.text; area.setAttribute('aria-label', tr('Edit note', '覚えていることを直す'));
     tools.className = 'agent-memory-tools';
     var save = button('save', tr('Save', '保存')), cancel = button('cancel', tr('Cancel', 'キャンセル'));
     save.addEventListener('click', function () {
@@ -3127,7 +3127,12 @@ function showAgentSettings() {
   if (!panel) return;
   bindAgentAppearance(panel, function (lang) {
     var nameInput = panel.querySelector('#personal-name');
-    if (nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden
+    var personalDirty = nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden;
+    // 新規の下書きと既存の記憶の編集は、呼び方・カスタム指示とは別に保存する。
+    var memoryDirty = Array.from(panel.querySelectorAll('#memory-editor textarea')).some(function (area) {
+      return area.value !== area.defaultValue;
+    });
+    if ((personalDirty || memoryDirty)
       && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
     // 設定を新しい言語で開き直し、言語の行に戻る（戻るボタンは︙のメニューへ戻す）
     closeAgentPanels();
@@ -7314,15 +7319,15 @@ function showBugReportPanel() {
   // 見た目はアプリ管理に合わせる（本文のカードと画像のカード、丸いボタン）。
   var panel = makeAboutPanel('agent-bug-report-panel', tr('Report a bug', 'バグを報告'),
     '<form id="agent-bug-form" class="agent-about-content"><div class="agent-about-card">'
-    + '<div class="agent-bug-label"><label for="agent-bug-message">' + tr('What problem did you experience?', 'どのような問題が発生しましたか？') + '</label><p id="agent-bug-count">0 / 2000</p></div>'
+    + '<div class="agent-bug-label"><label for="agent-bug-message"></label><p id="agent-bug-count">0 / 2000</p></div>'
     + '<textarea id="agent-bug-message" rows="7" maxlength="4000" required aria-describedby="agent-bug-count agent-bug-note"></textarea>'
-    + '<p id="agent-bug-note">' + tr('Do not include passwords or other sensitive information.', 'パスワードなどの機密情報は入力しないでください。') + '</p></div>'
-    + '<div class="agent-about-card"><div class="agent-bug-attach-row"><div><span class="agent-about-title">' + tr('Images (optional)', '画像（任意）') + '</span>'
-    + '<p id="agent-bug-limits">' + tr('PNG, JPEG or WebP. Up to 3 images, 5 MB each, 10 MB total.', 'PNG・JPEG・WebP、3枚まで。1枚5MB・合計10MB以内。') + '</p></div>'
-    + '<button type="button" id="agent-bug-attach">' + tr('Attach images', '画像を添付') + '</button></div>'
+    + '<p id="agent-bug-note"></p></div>'
+    + '<div class="agent-about-card"><div class="agent-bug-attach-row"><div><span class="agent-about-title"></span>'
+    + '<p id="agent-bug-limits"></p></div>'
+    + '<button type="button" id="agent-bug-attach"></button></div>'
     + '<input id="agent-bug-files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>'
-    + '<ul id="agent-bug-images" aria-label="' + tr('Attached images', '添付画像') + '"></ul></div>'
-    + '<button type="submit" disabled>' + tr('Send', '送信') + '</button><p id="agent-bug-status" role="status"></p></form>');
+    + '<ul id="agent-bug-images"></ul></div>'
+    + '<button type="submit" disabled></button><p id="agent-bug-status" role="status"></p></form>');
   if (!panel) return;
   var form = panel.querySelector('form'), input = panel.querySelector('textarea');
   var count = panel.querySelector('#agent-bug-count'), status = panel.querySelector('#agent-bug-status');
@@ -7358,6 +7363,26 @@ function showBugReportPanel() {
       row.append(preview, remove); list.appendChild(row);
     });
   }
+  var statusText = ['', ''];
+  function setStatus(en, ja) {
+    statusText = [en, ja];
+    status.textContent = tr(en, ja);
+  }
+  // 言語を変えても、入力欄・添付ファイル・送信中の処理はそのまま残す。
+  panel.refreshLanguage = function () {
+    panel.querySelector('.agent-page-title').textContent = tr('Report a bug', 'バグを報告');
+    form.querySelector('label').textContent = tr('What problem did you experience?', 'どのような問題が発生しましたか？');
+    form.querySelector('#agent-bug-note').textContent = tr('Do not include passwords or other sensitive information.', 'パスワードなどの機密情報は入力しないでください。');
+    form.querySelector('.agent-about-title').textContent = tr('Images (optional)', '画像（任意）');
+    form.querySelector('#agent-bug-limits').textContent = tr('PNG, JPEG or WebP. Up to 3 images, 5 MB each, 10 MB total.', 'PNG・JPEG・WebP、3枚まで。1枚5MB・合計10MB以内。');
+    attach.textContent = tr('Attach images', '画像を添付');
+    list.setAttribute('aria-label', tr('Attached images', '添付画像'));
+    button.textContent = tr('Send', '送信');
+    status.textContent = tr(statusText[0], statusText[1]);
+    renderImages();
+    update();
+  };
+  panel.refreshLanguage();
   var oldClose = panel.onAgentClose;
   panel.onAgentClose = function (hadFocus) {
     closed = true;
@@ -7372,7 +7397,7 @@ function showBugReportPanel() {
     var files = Array.from(picker.files || []); picker.value = '';
     if (!files.length) return;
     var candidates = candidateImages = [], size = images.reduce(function (sum, item) { return sum + item.file.size; }, 0);
-    reading = true; update(); status.textContent = tr('Loading images…', '画像を読み込み中…');
+    reading = true; update(); setStatus('Loading images…', '画像を読み込み中…');
     try {
       if (images.length + files.length > 3) throw new Error('limits');
       for (var file of files) {
@@ -7388,9 +7413,9 @@ function showBugReportPanel() {
         if (closed) return;
       }
       images = images.concat(candidates); candidates = []; candidateImages = []; retryId = null;
-      renderImages(); status.textContent = '';
+      renderImages(); setStatus('', '');
     } catch (_) {
-      if (!closed) status.textContent = tr('Could not attach images. Choose readable PNG, JPEG or WebP files within the limits.', '画像を添付できませんでした。上限内の読み込めるPNG・JPEG・WebPを選んでください。');
+      if (!closed) setStatus('Could not attach images. Choose readable PNG, JPEG or WebP files within the limits.', '画像を添付できませんでした。上限内の読み込めるPNG・JPEG・WebPを選んでください。');
     } finally {
       candidates.forEach(function (item) { URL.revokeObjectURL(item.url); });
       candidateImages = []; reading = false; if (!closed) update();
@@ -7410,7 +7435,7 @@ function showBugReportPanel() {
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (pending || reading || closed || !input.value.trim() || Array.from(input.value).length > 2000) return;
-    pending = true; update(); status.textContent = tr('Sending…', '送信中…');
+    pending = true; update(); setStatus('Sending…', '送信中…');
     var timer;
     try {
       if (!retryId) retryId = crypto.randomUUID();
@@ -7427,14 +7452,14 @@ function showBugReportPanel() {
       var result = await response.json().catch(function () { return null; });
       if (closed) return;
       if (!response.ok || !result || result.ok !== true || (images.length && result.images !== images.length)) {
-        status.textContent = response.status === 429 ? tr('Too many reports. Please try again later.', '送信の上限に達しました。時間を置いてお試しください。')
-          : tr('Could not send. Your text and images are kept; please try again later.', '送信できませんでした。本文と画像は残っています。時間を置いて再試行してください。');
+        if (response.status === 429) setStatus('Too many reports. Please try again later.', '送信の上限に達しました。時間を置いてお試しください。');
+        else setStatus('Could not send. Your text and images are kept; please try again later.', '送信できませんでした。本文と画像は残っています。時間を置いて再試行してください。');
         return;
       }
       input.value = ''; retryId = null;
       images.forEach(function (item) { URL.revokeObjectURL(item.url); }); images = []; renderImages();
-      status.textContent = tr('Thank you. Your report has been sent.', '報告を送信しました。ありがとうございます。');
-    } catch (_) { if (!closed) status.textContent = tr('Could not send. Your text and images are kept; check your connection and try again.', '送信できませんでした。本文と画像は残っています。接続を確認して再試行してください。'); }
+      setStatus('Thank you. Your report has been sent.', '報告を送信しました。ありがとうございます。');
+    } catch (_) { if (!closed) setStatus('Could not send. Your text and images are kept; check your connection and try again.', '送信できませんでした。本文と画像は残っています。接続を確認して再試行してください。'); }
     finally { clearTimeout(timer); request = null; pending = false; if (!closed) update(); }
   });
   input.focus();

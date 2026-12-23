@@ -44,7 +44,7 @@ const save=()=>writeFileSync(output,JSON.stringify({date:new Date().toISOString(
 try{
   const surfaces=[['home-light','/',1280,false],['home-dark','/',1280,false],['app','/magi-app/www/',390,false],['dj','/dj/request/',390,false],['old-home','/',1280,true],['old-app','/magi-app/www/',390,true]];
   for(const [name,path,width,old] of (legacyWorker?surfaces.slice(0,4):surfaces)){
-    const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'}),errors=[];
+    const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',colorScheme:name==='home-dark'?'dark':'light'}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     let captured,doneResolve,responseTimer;const received=new Promise(r=>{doneResolve=r;});
     await page.addInitScript(()=>localStorage.setItem('st-analytics','off'));
@@ -72,7 +72,6 @@ try{
     try{
       await page.clock.install({time:new Date('2026-10-13T00:00:00Z')});await page.clock.pauseAt(new Date('2026-10-13T00:10:00Z'));
       await page.goto(origin+path,{waitUntil:'domcontentloaded'});
-      if(name==='home-dark')await page.locator('[data-act="settings"]').click();
       if(name==='dj')await page.locator('[data-tab="consult"]').click();
       await page.clock.runFor(5000);
       const inputSelector=name==='dj'?'#chatInput':'#agent-input',send=name==='dj'?'#chatSend':'#agent-send';

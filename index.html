@@ -49,6 +49,7 @@
     :root {
       color-scheme: light; /* スクロールバー・入力欄などブラウザが描く部品もテーマに合わせる */
       --phi: 1.618;
+      --type-scale: 1;
       --phi-minor: calc(100% / var(--phi) / var(--phi));
       --explorer-width: 14rem;
       --bg-color: #ffffff;
@@ -235,21 +236,21 @@
     .rounded { border-radius: 0.25rem }
 
     .text-xs {
-      font-size: 0.8125rem;
-      line-height: 1.25rem;
+      font-size: calc(0.8125rem * var(--type-scale));
+      line-height: calc(1.25rem * var(--type-scale));
     }
 
     .text-sm {
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: calc(0.875rem * var(--type-scale));
+      line-height: calc(1.25rem * var(--type-scale));
     }
 
     .text-lg {
-      font-size: 1.3125rem;
-      line-height: 1.75rem;
+      font-size: calc(1.3125rem * var(--type-scale));
+      line-height: calc(1.75rem * var(--type-scale));
     }
 
-    .text-\[10px\] { font-size: 10px }
+    .text-\[10px\] { font-size: calc(10px * var(--type-scale)) }
     .font-bold { font-weight: 700 }
     .tracking-wider { letter-spacing: 0.05em }
     .whitespace-nowrap { white-space: nowrap }
@@ -298,7 +299,7 @@
     .border-l { border-left-width: 1px }
     .border-none { border-width: 0 }
     .bg-transparent { background-color: transparent }
-    .text-\[11px\] { font-size: 11px }
+    .text-\[11px\] { font-size: calc(11px * var(--type-scale)) }
     .uppercase { text-transform: uppercase }
     .tracking-widest { letter-spacing: 0.1em }
     .opacity-80 { opacity: 0.8 }
@@ -379,8 +380,9 @@
 
     .bpm-caret {
       background-color: var(--primary-color);
+      transition: none;
       width: 1px;
-      height: 1.25rem;
+      height: calc(1.25rem * var(--type-scale));
       position: absolute;
       left: 0;
       pointer-events: none;
@@ -1288,7 +1290,7 @@
       transform: scale(calc(1 + (var(--phi) - 1) / 10));
     }
 
-    .act-btn.active {
+    .act-btn.active, .act-btn[aria-expanded="true"] {
       background: var(--primary-bg);
       color: var(--primary-color);
       border-left-color: var(--primary-color);
@@ -1385,7 +1387,7 @@
     }
 
     .tl-chip {
-      font-size: 0.6875rem;
+      font-size: calc(0.6875rem * var(--type-scale));
       padding: 0.2rem 0.7rem;
       border-radius: 9999px;
       border: 1px solid var(--border-color);
@@ -1417,7 +1419,7 @@
       flex: 0 0 2.2rem;
       text-align: right;
       padding-top: 0.4rem;
-      font-size: 0.6875rem;
+      font-size: calc(0.6875rem * var(--type-scale));
       color: var(--secondary-color);
       font-variant-numeric: tabular-nums;
       line-height: 1.1;
@@ -1450,7 +1452,7 @@
     .tl-node.flânerie { background: var(--secondary-color) }
 
     .tl-badge {
-      font-size: 0.625rem;
+      font-size: calc(0.625rem * var(--type-scale));
       line-height: 1.4;
       padding: 0.05rem 0.4rem;
       border-radius: 9999px;
@@ -1525,7 +1527,7 @@
     }
 
     .tl-desc {
-      font-size: 0.8125rem;
+      font-size: calc(0.8125rem * var(--type-scale));
       line-height: var(--phi);
       color: var(--secondary-color);
       margin-top: 0.5rem;
@@ -1544,7 +1546,7 @@
       min-width: 0;
       max-width: 100%;
       color: var(--text-color);
-      font-size: 0.75rem;
+      font-size: calc(0.75rem * var(--type-scale));
       line-height: var(--phi);
     }
 
@@ -1559,7 +1561,7 @@
     .help-title {
       margin: 0;
       color: var(--primary-color);
-      font-size: 1rem;
+      font-size: calc(1rem * var(--type-scale));
       line-height: 1.35;
       letter-spacing: 0.04em;
     }
@@ -1574,7 +1576,7 @@
     .help-sec h3 {
       margin: 0 0 0.3rem;
       color: var(--text-color);
-      font-size: 0.6875rem;
+      font-size: calc(0.6875rem * var(--type-scale));
       letter-spacing: 0.08em;
     }
 
@@ -3298,7 +3300,7 @@
         .agent-reply { padding: 0.25rem 0.15rem 0.45rem; line-height: 1.75 }
     }
 
-    #customize-layout {
+    :is(#customize-layout, #site-settings) {
       position: fixed;
       inset: 0;
       margin: 8vh auto auto;
@@ -3313,7 +3315,38 @@
       color: var(--text-color);
       font: 13px/1.4 var(--font-sans);
     }
-    #customize-layout[open] { display: flex; flex-direction: column }
+    #site-settings {
+      inset: auto auto var(--settings-bottom, 8px) clamp(8px, 100vw - 292px, 52px);
+      margin: 0;
+      width: min(284px, 100vw - 16px);
+      max-height: calc(100dvh - var(--settings-bottom, 8px) - 8px);
+    }
+    [data-side="right"] #site-settings { left: auto; right: clamp(8px, 100vw - 292px, 52px) }
+    #site-settings.detached { inset: 0; margin: auto; max-height: calc(100dvh - 16px) }
+    #site-settings::backdrop { background: transparent }
+    #settings-options { padding: 5px; overflow-y: auto; overscroll-behavior: contain }
+    #settings-options .setting-name { flex: 1 }
+    #settings-options .setting-value { color: var(--secondary-color) }
+    #settings-options .setting-swatch { width: 13px; height: 13px; margin: 0 2px; border-radius: 50%; background: var(--swatch) }
+    #settings-options [aria-pressed="true"] { color: var(--primary-color); background: var(--primary-bg) }
+    #settings-options .setting-icon { width: 17px; text-align: center; font-size: 15px }
+    #settings-back { margin-right: 3px }
+    #settings-back[hidden] { display: none }
+    #settings-options .setting-divider { border-top: 1px solid var(--border-color); margin: 4px 5px }
+    #settings-options .font-control { display: block; padding: 9px 10px 0 }
+    .font-control output { float: right; color: var(--primary-color); font-variant-numeric: tabular-nums }
+    .font-control input { display: block; margin: 0; width: 100%; height: 36px; accent-color: var(--primary-color); cursor: pointer }
+    .font-control input:focus-visible { outline-offset: -2px }
+    #settings-options [data-value="reset-fonts"] { justify-content: center; color: var(--primary-color) }
+    #settings-options[data-group="shortcuts"] { padding: 6px 13px 12px }
+    #settings-options h3 { font: 600 12px/1.5 var(--font-sans); color: var(--primary-color); margin: 10px 0 4px }
+    #settings-options h3:first-child { margin-top: 2px }
+    #settings-options .gs-tip-row { grid-template-columns: 1fr auto; gap: 8px; padding-block: 4px; font-size: 12px; color: var(--text-color) }
+    #settings-options .gs-keys { grid-area: 1 / 2; font-family: var(--font-mono); font-size: 11px }
+    #settings-options .gs-kbd { padding: 1px 4px; min-width: 0 }
+    #settings-options[data-group="shortcuts"]:focus-visible { outline-offset: -2px }
+    @media (pointer: coarse) { .font-control input { height: 44px } }
+    :is(#customize-layout, #site-settings)[open] { display: flex; flex-direction: column }
     #customize-layout::backdrop { background: rgba(0, 0, 0, .2) }
     [data-quick="center"] #customize-layout { margin: auto }
     [data-quick="center"] #cmd-palette { align-items: center }
@@ -3336,7 +3369,7 @@
       color: var(--primary-color);
     }
     #layout-options h3::after { content: ''; flex: 1; border-top: 1px solid var(--border-color) }
-    #layout-options button {
+    :is(#layout-options, #settings-options) button {
       display: flex;
       width: 100%;
       align-items: center;
@@ -3345,10 +3378,11 @@
       min-height: 28px;
       padding: 3px 9px;
     }
-    #customize-layout button { font: inherit; border-radius: 4px }
-    #customize-layout button:hover { background: var(--surface-hover) }
-    #customize-layout button:focus-visible { outline: 1px solid var(--primary-color); outline-offset: -1px; background: var(--primary-bg) }
-    #customize-layout svg { width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+    #settings-options button { min-height: 34px }
+    :is(#customize-layout, #site-settings) button { font: inherit; border-radius: 4px }
+    :is(#customize-layout, #site-settings) button:hover { background: var(--surface-hover) }
+    :is(#customize-layout, #site-settings) button:focus-visible { outline: 1px solid var(--primary-color); outline-offset: -1px; background: var(--primary-bg) }
+    :is(#customize-layout, #site-settings) svg { width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
     #layout-options .layout-label { flex: 1 }
     #layout-options kbd { color: var(--secondary-color); font: 11px var(--font-mono) }
     #layout-options [aria-pressed="true"] .layout-state { color: var(--primary-color) }
@@ -3356,8 +3390,8 @@
     #layout-options [aria-pressed="false"] .layout-check { visibility: hidden }
     #layout-options [aria-pressed="true"] .layout-slash { display: none }
     @media (max-width: 767px), (pointer: coarse) {
-      #customize-layout button { min-height: 44px; min-width: 44px }
-      #layout-options button { min-height: 44px }
+      :is(#customize-layout, #site-settings) button { min-height: 44px; min-width: 44px }
+      :is(#layout-options, #settings-options) button { min-height: 44px }
     }
 
     #cmd-palette {
@@ -3402,6 +3436,7 @@
     /* 箱の上端と入力欄を起点のボタンとぴったり同じ高さ・位置にし、文字もボタンの文字と同じ大きさ・左端にする。
        押した瞬間に入力欄が上下や左右へずれて見えないように。タッチの画面だけは、iOS が入力欄を拡大しないよう 16px */
     #cmd-palette.anchored #cmd-palette-input {
+      flex-shrink: 0; /* 設定コマンドが増えても入力欄は縮めず、候補だけをスクロールする */
       height: var(--cp-input-height);
       padding: 0 10px;
       font-size: 12px;
@@ -3502,7 +3537,7 @@
       gap: 0.5rem;
       padding: 0.25rem 0.5rem;
       cursor: pointer;
-      font-size: 0.8125rem;
+      font-size: calc(0.8125rem * var(--type-scale));
     }
 
     .sg-item.active { background: var(--primary-bg) }
@@ -3545,7 +3580,7 @@
       user-select: none;
       color: var(--secondary-color);
       opacity: 0.5;
-      font-size: 0.8125rem;
+      font-size: calc(0.8125rem * var(--type-scale));
     }
 
     @media (min-width: 768px) {
@@ -3553,8 +3588,8 @@
     }
 
     .ed-ln {
-      height: 20px;
-      line-height: 20px;
+      height: var(--line-height, 20px);
+      line-height: var(--line-height, 20px);
       padding-right: 0.6rem;
     }
 
@@ -3564,6 +3599,9 @@
     }
 
     #editor-content { min-width: 0 }
+    /* 本文の倍率は各領域だけで継承する。長い英単語も狭い列で折り返す。 */
+    #editor, #terminal { font-size: calc(1rem * var(--type-scale)); overflow-wrap: anywhere }
+    #cmd-suggest { max-width: 100% }
     /* 中の先頭・末尾の余白を箱の内側に収める（親に padding があるので見た目は変わらない）。行番号の数はこの高さで決める */
     #output-area { display: flow-root }
 
@@ -3579,10 +3617,12 @@
       pointer-events: none;
     }
 
+    /* 言語を変えた直後も歯車を押せるよう、通知はアイコン列の内側に収める。 */
+    [data-side="right"] #toast-container { right: 3.5rem }
     .toast {
       pointer-events: auto;
-      min-width: 220px;
-      max-width: 320px;
+      min-width: min(220px, 100vw - 4.5rem);
+      max-width: min(320px, 100vw - 4.5rem);
       display: flex;
       align-items: flex-start;
       gap: 0.5rem;
@@ -3773,14 +3813,14 @@
     @media (hover: hover) {
       .gs-hero pre:hover { text-shadow: 0 0 8px currentColor }
     }
-    #display-name-el { font-size: 26px; font-weight: 700; letter-spacing: -.045em; line-height: 1.25 }
+    #display-name-el { font-size: calc(26px * var(--type-scale)); font-weight: 700; letter-spacing: -.045em; line-height: 1.25 }
     #about-version-el .version-badge { font-size: .8em }
-    #display-name-el span { font-size: 12px; font-weight: 400; letter-spacing: 0 }
-    #header-job-title { font-size: 14px }
-    .gs-caption { font-size: 11px; color: var(--dim-color) }
+    #display-name-el span { font-size: calc(12px * var(--type-scale)); font-weight: 400; letter-spacing: 0 }
+    #header-job-title { font-size: calc(14px * var(--type-scale)) }
+    .gs-caption { font-size: calc(11px * var(--type-scale)); color: var(--dim-color) }
     .gs-h {
       margin: 0 0 8px;
-      font-size: 11px;
+      font-size: calc(11px * var(--type-scale));
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: .13em;
@@ -3788,11 +3828,11 @@
     }
     .gs-file {
       display: grid;
-      grid-template-columns: var(--file-column) 1fr 21px;
+      grid-template-columns: max(var(--file-column), 17ch) 1fr 21px;
       align-items: center;
       width: 100%;
       min-height: 45px;
-      font-size: 14px;
+      font-size: calc(14px * var(--type-scale));
       text-align: left;
       border-bottom: 1px solid var(--border-subtle);
       transition: background-color var(--duration-fast);
@@ -3800,8 +3840,8 @@
     .gs-file:first-of-type { border-top: 1px solid var(--border-subtle) }
     .gs-file:is(:hover, :focus-visible) { background: var(--surface-alt); color: var(--primary-color) }
     .gs-file-name { display: flex; align-items: center; gap: 10px }
-    .gs-file-name span { width: 17px; text-align: center }
-    .gs-file small { color: var(--secondary-color); font-size: 13px }
+    .gs-file-name span { flex: 0 0 max(17px, 2ch); text-align: center; white-space: nowrap }
+    .gs-file small { color: var(--secondary-color); font-size: calc(13px * var(--type-scale)) }
     .gs-file svg { color: var(--secondary-color); transition: transform var(--duration-fast) }
     .gs-file:is(:hover, :focus-visible) svg { transform: translateX(3px); color: var(--primary-color) }
     .gs-file[data-cmd="contact"] path { transform: rotate(-45deg); transform-origin: center }
@@ -3813,14 +3853,14 @@
       .gs-tips span.gs-compact { display: inline }
       .gs-tips .gs-tip-row.gs-compact { display: grid }
     }
-    .gs-tips summary { width: fit-content; cursor: pointer; color: var(--secondary-color); font-size: 12px; padding: 5px 0 }
+    .gs-tips summary { width: fit-content; cursor: pointer; color: var(--secondary-color); font-size: calc(12px * var(--type-scale)); padding: 5px 0 }
     .gs-tips summary:hover { color: var(--primary-color) }
     .gs-tip-row {
       display: grid;
       grid-template-columns: var(--file-column) 1fr;
       align-items: center;
       min-height: 30px;
-      font-size: 13px;
+      font-size: calc(13px * var(--type-scale));
       color: var(--secondary-color);
     }
     .gs-keys { color: var(--text-color); white-space: nowrap }
@@ -3828,27 +3868,28 @@
       .gs-body { margin: 0 }
       .gs-hero { gap: 21px; margin-bottom: 21px }
       .gs-hero pre { font-size: 10px }
-      #display-name-el { font-size: 21px }
-      #header-job-title { font-size: 13px }
-      .gs-caption { font-size: 10px }
+      #display-name-el { font-size: calc(21px * var(--type-scale)) }
+      #header-job-title { font-size: calc(13px * var(--type-scale)) }
+      .gs-caption { font-size: calc(10px * var(--type-scale)) }
     }
     @container (max-width: 420px) {
       .gs-body { --file-column: 44% }
       .gs-hero { gap: 13px; margin-bottom: 26px }
       .gs-hero pre { font-size: 8px }
-      #display-name-el { font-size: 19px }
-      #display-name-el span { font-size: 10px }
-      #header-job-title, .gs-file small { font-size: 12px }
-      .gs-file { font-size: 13px; min-height: 54px; grid-template-columns: var(--file-column) 1fr 16px }
+      #display-name-el { font-size: calc(19px * var(--type-scale)) }
+      #display-name-el span { font-size: calc(10px * var(--type-scale)) }
+      #header-job-title, .gs-file small { font-size: calc(12px * var(--type-scale)) }
+      .gs-file { font-size: calc(13px * var(--type-scale)); min-height: 54px; grid-template-columns: max(var(--file-column), 16.5ch) 1fr 16px }
       .gs-file-name { gap: 6px }
     }
     @container (max-width: 300px) {
       .gs-body { --file-column: 48% }
       .gs-caption { display: none }
-      .gs-file { font-size: 12px }
-      .gs-file small { font-size: 11px }
+      .gs-file { font-size: calc(12px * var(--type-scale)) }
+      .gs-file small { font-size: calc(11px * var(--type-scale)) }
     }
-    @container (max-width: 240px) {
+    /* 文字の拡大で列が足りなくなったら、大きさを維持したまま名前と説明を上下に並べる。 */
+    @container (max-width: 15em) {
       .gs-hero { flex-wrap: wrap }
       .gs-file { grid-template-columns: 1fr 16px }
       .gs-file small { grid-area: 2 / 1; padding-left: 23px }
@@ -3869,7 +3910,7 @@
         margin-top: 21px;
         padding: 0 13px;
         background: var(--surface-alt);
-        font-size: 13px;
+        font-size: calc(13px * var(--type-scale));
       }
       .gs-wrap .palette-launch::after { content: '›'; margin-left: auto; font-size: 18px }
     }
@@ -3882,7 +3923,7 @@
     @media (max-width: 767px) and (max-height: 680px) {
       #ide { --initial-height: 24% }
       .gs-hero pre { font-size: 7px }
-      #display-name-el { font-size: 17px }
+      #display-name-el { font-size: calc(17px * var(--type-scale)) }
       #display-name-el span { display: none }
       .gs-wrap .palette-launch { margin-top: 8px }
     }
@@ -4466,7 +4507,7 @@
               "name": "How do I switch to Japanese or dark mode?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "For Japanese, install the language pack from Extensions (the four-square icon) and run japanese. The gear icon or Ctrl/Cmd+, toggles light and dark. Every visit starts in English. The theme follows your last choice, or your device setting if you have not chosen one."
+                "text": "Use the gear icon or Ctrl/Cmd+, to open Settings. Choose Display Language for English or Japanese, Color Mode for Light, Dark, or System, and Theme Color for the accent. Your browser remembers these choices."
               }
             },
             {
@@ -4550,8 +4591,8 @@
           if (m) m.setAttribute('content', t === 'dark' ? '#181d21' : '#f5f7f8');
         }
       };
-      // Color mode, chosen in MAGI's Settings (light / dark / system). Only that choice is saved
-      // (`magi_color_mode`, shared with the PWA on this origin); without one the page follows the
+      // 歯車と MAGI でカラーモードを共有する。未設定なら端末に合わせる。
+      // The mode (`magi_color_mode`, shared with the PWA on this origin) defaults to the
       // device's `prefers-color-scheme` (system). When the device answers neither, the PWA's rule
       // applies: light from 6:00 to 18:00, dark otherwise. The main script repaints when the device
       // theme changes while the mode is system, or when another tab saves a new mode.
@@ -4699,8 +4740,6 @@
     <p>Clear your mind</p>
     <h3><a href="?cmd=rampage">rampage</a></h3>
     <p>Wreck the screen</p>
-    <h3><a href="?cmd=theme">theme</a></h3>
-    <p>Change terminal color</p>
   </div>
 
   <div id="app" class="min-h-screen w-full flex flex-col transition-opacity duration-500">
@@ -4763,8 +4802,8 @@
         <button id="act-arsenal" class="act-btn hidden" data-act="arsenal" title="Arsenal — switch weapon"
           data-ja-title="アーセナル — 武器を切替" data-ja-aria="アーセナル" aria-label="Arsenal"><svg aria-hidden="true" width="22"
             height="22" stroke-width="1.7"><use href="#ic-arsenal" /></svg></button>
-        <button class="act-btn mt-auto" data-act="settings" title="Toggle theme" data-ja-title="テーマを切替" data-ja-aria="テーマを切替"
-          aria-label="Toggle theme"><svg aria-hidden="true" width="22" height="22" stroke-width="1.7"><use href="#ic-settings" /></svg></button>
+        <button class="act-btn mt-auto" data-act="settings" title="Settings" data-ja-title="設定" data-ja-aria="設定"
+          aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="site-settings"><svg aria-hidden="true" width="22" height="22" stroke-width="1.7"><use href="#ic-settings" /></svg></button>
       </nav>
       <aside id="sidebar" class="bg-surface border-r border-color" aria-label="Side Bar">
         <div id="view-explorer">
@@ -5006,6 +5045,19 @@
     </footer>
   </div>
 
+  <dialog id="site-settings" aria-labelledby="settings-title">
+    <div class="layout-head">
+      <button type="button" id="settings-back" aria-label="Back" data-ja-aria="戻る" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      </button>
+      <h2 id="settings-title"></h2>
+      <button type="button" id="settings-close" aria-label="Close" data-ja-aria="閉じる">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </div>
+    <div id="settings-options" tabindex="-1"></div>
+  </dialog>
+
   <dialog id="customize-layout" aria-labelledby="layout-title">
     <div class="layout-head">
       <h2 id="layout-title" data-ja="レイアウトのカスタマイズ">Customize Layout</h2>
@@ -5078,12 +5130,10 @@
 
   <script>
     // --- i18n (English ⇄ Japanese) -------------------------------------------
-    // English is the source language (the UI was built English-first for looks);
-    // the optional 'japanese' extension flips the whole interface + content to
-    // Japanese. Everything is kept inline (no external translation files / fetch)
-    // to preserve the self-contained Bitcoin-inscription constraint. English is the
-    // standard; the choice is session-only and is not persisted across loads.
-    let currentLang = 'en';
+    // 設定を保存できない埋め込み環境でも、この画面では言語と色を切り替えられる。
+    const safeGet = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+    const languageKey = 'tk.language', accentKey = 'tk.accent';
+    let currentLang = safeGet(languageKey) === 'ja' ? 'ja' : 'en';
     // Inline translator: tr('English', '日本語'). Falls back to English when the
     // Japanese argument is omitted, so partially-translated strings stay safe.
     const tr = (en, ja) => (currentLang === 'ja' && ja != null) ? ja : en;
@@ -5193,12 +5243,6 @@
     // Defensive JSON parse for anything read back from localStorage: a corrupted
     // value (other tab, extension, manual edit) must never throw and brick MAGI.
     const safeParse = (raw, fallback) => { try { const v = JSON.parse(raw); return v == null ? fallback : v; } catch (_) { return fallback; } };
-    // Defensive localStorage reads/removes. Touching localStorage *throws* (not
-    // returns null) wherever storage is blocked — a sandboxed iframe, Safari private
-    // mode, third-party-cookie blocking. This file is meant to run from a Bitcoin
-    // inscription inside exactly such an iframe, so an unguarded read at top level
-    // would abort the whole script and leave a blank terminal.
-    const safeGet = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
     const safeRemove = key => { if (agentPrivateStorage(key)) return; try { localStorage.removeItem(key); } catch (_) { } };
     // MAGI history read back from storage is checked for shape as well as for JSON: one
     // malformed entry used to throw while the dock replayed it at load, which aborted the
@@ -5734,8 +5778,7 @@ function cleanAgentAlternativesItem(item) {
     // (omit to walk to the root). Used to shield the terminal input line from the
     // meltdown / rampage fly-off so the prompt stays usable.
     const ancestorsOf = (el, stopId) => { const set = new Set(); for (let c = el; c && c.id !== stopId; c = c.parentElement) set.add(c); return set; };
-    // Live value of a root custom property. Read (not cached) on purpose: `theme`
-    // and `bpm` rewrite these at runtime, so callers must see the current value.
+    // テーマカラーと bpm は動作中に変わるので、その都度読む。
     const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
     const getPrimaryColor = () => cssVar('--primary-color', '#63e6ae');
     const getBpm = () => parseInt(cssVar('--bpm', '60'), 10) || 60;
@@ -5868,11 +5911,19 @@ function cleanAgentAlternativesItem(item) {
       else if (name === 'ports') renderPorts();
     }
 
-    function updateCaret() {
-      const pos = DOM.input.selectionStart || 0;
+    function updateCaret(reveal) {
+      const input = DOM.input;
+      const pos = (input.selectionDirection === 'forward' ? input.selectionEnd : input.selectionStart) || 0;
       // sudo のパスワード入力中は平文を DOM に写さない。幅も伏せ字で測る（欄に出ているのは伏せ字）
       DOM.mirror.textContent = DOM.input.type === 'password' ? '•'.repeat(pos) : DOM.input.value.substring(0, pos);
-      const offset = Math.max(0, DOM.mirror.offsetWidth - DOM.input.scrollLeft);
+      const x = DOM.mirror.offsetWidth;
+      // 歯車を操作している間は入力欄にフォーカスがなく、ブラウザは横スクロールを補正しない。
+      if (reveal === true && input.clientWidth) {
+        const right = input.clientWidth - 2;
+        if (x < input.scrollLeft) input.scrollLeft = x;
+        else if (x > input.scrollLeft + right) input.scrollLeft = x - right;
+      }
+      const offset = Math.max(0, x - input.scrollLeft);
       DOM.caret.style.transform = `translateX(${offset}px)`;
       DOM.statusPos.innerHTML = `<span>${tr('Ln', '行')} 1,</span> <span>${tr('Col', '列')} ${pos + 1}</span>`;
     }
@@ -5889,6 +5940,8 @@ function cleanAgentAlternativesItem(item) {
         if (document.activeElement === DOM.input) requestAnimationFrame(updateCaret);
       });
     });
+    DOM.input.addEventListener('focus', () => requestAnimationFrame(() => updateCaret(true)));
+    DOM.input.addEventListener('scroll', () => updateCaret());
 
     // --- COMMANDS: one row per command ------------------------------------------
     // Every per-command fact lives in this one table, so adding or renaming a command is
@@ -5925,9 +5978,7 @@ function cleanAgentAlternativesItem(item) {
       matrix: { desc: ['Enter the Matrix', 'マトリックスへ'], file: 'matrix.bin', icon: '░', color: '#4eb85a', ext: true },
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
-      theme: { desc: ['Change terminal color', 'ターミナルの色を変更'], file: 'theme.css', icon: '#', ext: true },
-      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true },
-      japanese: { desc: ['Switch to Japanese', '英語に切り替え'], file: 'japanese.lang', icon: 'あ', ext: true }
+      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true }
     };
     // Own-property lookups: these names arrive from typed / URL input, and a plain object
     // inherits constructor/__proto__/… from Object.prototype.
@@ -5981,8 +6032,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'nav',
         question: 'How do I switch to Japanese or dark mode?',
         question_ja: '日本語表示やダークモードに切り替えるには？',
-        answer: 'For Japanese, install the language pack from Extensions (the four-square icon) and run `japanese`. The gear icon or {Ctrl/Cmd+,} toggles light and dark. Every visit starts in English. The theme follows your last choice, or your device setting if you have not chosen one.',
-        answer_ja: '日本語表示にするには、拡張機能（4つの四角のアイコン）から言語パックをインストールし、`japanese` を実行します。テーマ（ライト/ダーク）の切り替えは歯車アイコンまたは {Ctrl/Cmd+,} で行えます。なお、表示言語は毎回英語で始まります。テーマは前回選んだもの、選んでいなければ端末の設定に従います。'
+        answer: 'Use the gear icon or {Ctrl/Cmd+,} to open Settings. Choose Display Language for English or Japanese, Color Mode for Light, Dark, or System, and Theme Color for the accent. Your browser remembers these choices.',
+        answer_ja: '歯車アイコンか {Ctrl/Cmd+,} で設定を開きます。「表示言語」で日本語か英語、「カラーモード」でライト・ダーク・システム、「テーマカラー」でアクセントの色を選べます。選んだ設定はこのブラウザに保存されます。'
       },
       {
         sec: 'nav',
@@ -6150,9 +6201,6 @@ function cleanAgentAlternativesItem(item) {
     // One row per extension: the icon colour and the language the status bar reports for it.
     // Both were keyed by extension already but lived in two tables edited together, and the
     // status-bar half had drifted into a ladder of per-command cases. A file type is one fact.
-    // Every file extension in CMD_META has an entry here, and nothing else does — a missing one
-    // silently reads as the grey of a plain .txt, which is what web3.html and japanese.lang
-    // used to do.
     const FILETYPE = {
       md: { c: '#4a9ed4', lang: 'Markdown' },     // blue
       json: { c: '#c9a227', lang: 'JSON' },         // gold
@@ -6164,7 +6212,6 @@ function cleanAgentAlternativesItem(item) {
       py: { c: '#c79ad6', lang: 'Python' },        // soft red-violet
       exe: { c: '#b56a63', lang: 'Executable' },   // brick
       html: { c: '#d4703a', lang: 'URL' },          // orange — web3.html opens a link, not a document
-      lang: { c: '#d96fc4' },                       // magenta — japanese.lang has no mode; falls back to Shell
     };
     const extOf = name => (name && name.includes('.')) ? name.split('.').pop() : '';
     const fileTypeColor = name => (FILETYPE[extOf(name)] || {}).c || '#8a8f98';
@@ -6240,15 +6287,15 @@ function cleanAgentAlternativesItem(item) {
       document.querySelectorAll('.dynamic-job-title').forEach(el => el.textContent = config.job_title);
     }
 
-    // `theme <color>` picks an accent per theme: the bright shade reads on the dark background, the deep one on
-    // the light background (a dark-mode white or yellow on #fff would make every primary text vanish).
-    // applyTheme() re-applies it, so the gear's Light/Dark switch keeps the accent readable; `theme reset` drops it.
+    // 各色はダーク用とライト用の組。既定の緑には背景色も含めて CSS の初期値を使う。
     const THEME_COLORS = { green: ['#63e6ae', '#08734f'], blue: ['#60a5fa', '#1d4ed8'], pink: ['#f472b6', '#be185d'], orange: ['#fb923c', '#c2410c'],
       purple: ['#c084fc', '#7e22ce'], white: ['#ffffff', '#374151'], red: ['#f87171', '#b91c1c'], yellow: ['#fbbf24', '#a16207'], cyan: ['#22d3ee', '#0e7490'] };
-    let themeAccent = null;
+    const savedAccent = safeGet(accentKey);
+    let themeAccent = hasOwn(THEME_COLORS, savedAccent) ? savedAccent : 'green';
+    applyAccent();
     function applyAccent() {
       const style = document.documentElement.style;
-      if (!themeAccent) { ['--primary-color', '--primary-bg', '--primary-bg-hover'].forEach(p => style.removeProperty(p)); return; }
+      if (themeAccent === 'green') { ['--primary-color', '--primary-bg', '--primary-bg-hover'].forEach(p => style.removeProperty(p)); return; }
       const dark = isDarkNow(), color = THEME_COLORS[themeAccent][dark ? 0 : 1];
       style.setProperty('--primary-color', color);
       style.setProperty('--primary-bg', color + (dark ? '26' : '1a'));
@@ -6263,18 +6310,14 @@ function cleanAgentAlternativesItem(item) {
       // in buildSearchIndex), so no reindex/re-render is needed on theme toggle.
       renderExtensions();
     }
-    // The gear, the shortcut and the command palette flip to the other theme and save it as the
-    // color mode, the same choice as picking Light or Dark in MAGI's Settings (the last choice wins).
-    // Only the URL easter eggs that force dark are for this page view; `softReload` drops them.
+    // パレットの明暗切り替えも、設定でライト・ダークを指定したときと同じ扱い。
     function toggleTheme() {
       const isDark = !isDarkNow();
-      TK.setColorMode(isDark ? 'dark' : 'light', true);
-      applyTheme(isDark);
+      setAgentColorMode(isDark ? 'dark' : 'light');
       addToHistory(tr(`[SYS] Theme changed to ${isDark ? 'dark' : 'light'}`, `[SYS] テーマを${isDark ? 'ダーク' : 'ライト'}に変更しました`));
-      showToast(tr(`Color theme switched to ${isDark ? 'Dark' : 'Light'}`, `カラーテーマを${isDark ? 'ダーク' : 'ライト'}に切り替えました`));
-      window.dispatchEvent(new Event('agent-color-mode'));
+      showToast(tr(`Color mode switched to ${isDark ? 'Dark' : 'Light'}`, `カラーモードを${isDark ? 'ダーク' : 'ライト'}に切り替えました`));
     }
-    // MAGI's Settings picks light, dark or system (saved); system follows the device from then on.
+    // 歯車と MAGI のどちらからでも選べる。システムなら以降も端末に追随する。
     // Every change tells an open Settings page to re-mark its picker (agent-color-mode event).
     function agentColorMode() { return TK.colorMode(); }
     function paintColorMode() {
@@ -6360,8 +6403,13 @@ function cleanAgentAlternativesItem(item) {
         setAgentTitle('');
         if (agentLog.children.length === 1 && agentLog.querySelector(':scope > .agent-temporary-splash')) agentLog.innerHTML = agentTemporaryHintHTML();
       }
-      const versionsPanel = document.getElementById('agent-versions-panel');
-      if (versionsPanel) fillAgentVersionsPanel(versionsPanel, currentLang);
+      // 戻る操作で再表示される親画面も更新する。画面自体や編集中のフォームは破棄しない。
+      agentDockEl.querySelectorAll('.agent-about-page').forEach(panel => {
+        if (panel.id === 'agent-versions-panel') fillAgentVersionsPanel(panel, currentLang);
+        else if (panel.refreshLanguage) panel.refreshLanguage();
+        panel.querySelector('.agent-page-back').setAttribute('aria-label', tr('Back', '戻る'));
+        panel.setAttribute('aria-label', panel.querySelector('.agent-page-title').textContent);
+      });
       // Rebuild the content search index against the active language.
       buildSearchIndex();
       if (searchInput.value) renderSearch(searchInput.value);
@@ -6369,7 +6417,8 @@ function cleanAgentAlternativesItem(item) {
     }
     function setLanguage(lang) {
       const next = lang === 'ja' ? 'ja' : 'en';
-      if (next === currentLang) { applyLang(); return; }
+      try { localStorage.setItem(languageKey, next); } catch (_) {}
+      if (next === currentLang) return;
       currentLang = next;
       applyLang();
       addToHistory(tr(`[SYS] Language changed to ${next === 'ja' ? 'Japanese' : 'English'}`, `[SYS] 表示言語を${next === 'ja' ? '日本語' : '英語'}に変更しました`));
@@ -6457,7 +6506,7 @@ function cleanAgentAlternativesItem(item) {
     // For the PROBLEMS panel: which command re-opens a given file (CMD_META's `reopen`).
     const FILE_CMD = Object.fromEntries(cmdsWhere('reopen').map(c => [CMD_META[c].file, c]));
     // The file's own extension decides the mode — no per-command cases. A name without a
-    // known extension (welcome, japanese.lang) reads as plain Shell.
+    // known extension (welcome) reads as plain Shell.
     const getLangMode = (cmd) => (FILETYPE[extOf(cmdMeta(cmd).file)] || {}).lang || 'Shell';
     let tabState = {}, tabOrder = [], activeTab = null;
     // File name + icon for anything surfaced as a "file" (Explorer, tabs, IntelliSense,
@@ -6956,7 +7005,7 @@ function cleanAgentAlternativesItem(item) {
 
     function runMeditation(duration, silent, resolve) {
       const overlay = document.createElement('dialog');
-      const accent = THEME_COLORS[themeAccent || 'green'][0];
+      const accent = THEME_COLORS[themeAccent][0];
       overlay.className = 'meditation-overlay';
       overlay.style.setProperty('--med-color', accent);
       overlay.setAttribute('aria-label', tr('Meditation', '瞑想'));
@@ -7318,30 +7367,6 @@ function cleanAgentAlternativesItem(item) {
             <div class="letter-sign">— ST</div>
           </div>
         </div>`;
-      },
-      theme(args) {
-        const name = args && args[0] ? args[0].toLowerCase() : '';
-        if (name === 'reset') {
-          themeAccent = null; applyAccent();
-          return msgHTML('my-3 text-xs text-primary', 'Theme color reset to the default.', 'テーマカラーを既定に戻しました。');
-        }
-        if (!Object.hasOwn(THEME_COLORS, name)) return msgHTML('my-3 text-xs text-secondary', `Usage: theme &lt;color&gt; | theme reset<br>Available colors: <span class="text-normal">${Object.keys(THEME_COLORS).join(', ')}</span>`,
-          `使い方: theme &lt;color&gt; | theme reset<br>選べる色: <span class="text-normal">${Object.keys(THEME_COLORS).join(', ')}</span>`);
-        themeAccent = name; applyAccent();
-        return msgHTML('my-3 text-xs text-primary', `Theme color successfully changed to ${esc(args[0])}.`,
-          `テーマカラーを ${esc(args[0])} に変更しました。`);
-      },
-      // The 'japanese' extension flips the entire UI + content between English and
-      // Japanese. With no argument it toggles; `japanese en|ja` forces a direction.
-      japanese(args) {
-        const arg = ((args && args[0]) || '').toLowerCase();
-        const goJa = (arg === 'ja' || arg === 'jp' || arg === 'on') ? true
-          : (arg === 'en' || arg === 'english' || arg === 'off') ? false
-            : currentLang !== 'ja';
-        setLanguage(goJa ? 'ja' : 'en');
-        return goJa
-          ? `<div class="my-3 text-xs text-primary">言語を日本語に切り替えました。<span class="text-secondary">（もう一度 <span class="text-normal font-bold">japanese</span> を実行すると英語に戻ります）</span></div>`
-          : `<div class="my-3 text-xs text-primary">Language switched to English. <span class="text-secondary">(run <span class="text-normal font-bold">japanese</span> again for Japanese)</span></div>`;
       },
       bpm(args) {
         const arg = args && args[0];
@@ -9174,7 +9199,7 @@ function cleanAgentAlternativesItem(item) {
       [['Tab'], 'Accept suggestion', '候補を確定'],
     ];
     const tipRow = ([keys, en, ja], cls = '') => `<div class="gs-tip-row ${cls}">
-      <span class="gs-keys">${keys.map(key => `<kbd class="gs-kbd">${key}</kbd>`).join(' ')}</span>
+      <span class="gs-keys">${keys.map(key => key === '→' && keys.length > 2 ? '→' : `<kbd class="gs-kbd">${key}</kbd>`).join(' ')}</span>
       <span>${tr(en, ja)}</span>
     </div>`;
     const welcomeHTML = () => `<div class="gs-wrap"><div class="gs-body">
@@ -9211,10 +9236,6 @@ function cleanAgentAlternativesItem(item) {
     </div></div>`;
 
     async function boot() {
-      // A soft reload keeps the session's language (only a full load starts in English), so
-      // put the language pack back in the marketplace/Explorer, then translate the chrome
-      // once the welcome tab is open (below).
-      if (currentLang === 'ja') installedExtensions.add('japanese');
       const bootMessages = [{ text: tr('Initializing terminal...', 'ターミナルを初期化中…'), delay: 250 }, { text: tr(`Loading profile: ${displayName()}`, `プロファイルを読み込み中: ${displayName()}`), delay: 400 }, { text: '', delay: 150 }];
       for (const line of bootMessages) {
         await delay(line.delay);
@@ -9243,14 +9264,14 @@ function cleanAgentAlternativesItem(item) {
       }
 
       openDoc('welcome', welcomeHTML());
-      // Still in Japanese after a soft reload: translate the static chrome and refresh
-      // the Explorer/Extensions/search now that all views exist.
+      // 保存した言語と旧リンクの指定を、起動した各ビューに反映する。
       if (currentLang === 'ja') applyLang();
       DOM.inputLine.classList.remove('hidden'); DOM.inputLine.classList.add('flex', 'fade-in');
+      scrollTerminal();
       // Don't take focus from a field the visitor started typing in during the ~1s boot (the MAGI
       // input, the search box…): moving it collapses the MAGI composer and drops their keystrokes.
       const typingIn = document.activeElement;
-      if (!(typingIn && typingIn !== DOM.input && typingIn.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) DOM.input.focus({ preventScroll: true });
+      if (!settingsDialog.open && !(typingIn && typingIn !== DOM.input && typingIn.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) DOM.input.focus({ preventScroll: true });
       updateCaret();
       booted = true;
 
@@ -9258,7 +9279,10 @@ function cleanAgentAlternativesItem(item) {
         const gen = sessionGen;
         await delay(500);
         if (gen !== sessionGen) return; // 待つ間にソフトリロードした。前のセッションの ?cmd= を新しいセッションで動かさない
-        if (targetCmd === 'identify') {
+        if (targetCmd === 'theme') {
+          clearCmdParam();
+          openSettings('accent');
+        } else if (targetCmd === 'identify') {
           await handleCommand('identify');
           const v = urlParams.get('v');
           if (v && ['1.0', '2.0'].includes(v)) {
@@ -9385,7 +9409,6 @@ function cleanAgentAlternativesItem(item) {
       if (meditationTeardown) meditationTeardown();
       if (rampageTeardown) rampageTeardown();
 
-      themeAccent = null; applyAccent();
       document.documentElement.style.removeProperty('--bpm');
       syncBpmUI(60);
       setActiveTree(null);
@@ -9722,7 +9745,6 @@ function cleanAgentAlternativesItem(item) {
       if (cmd === 'rampage' && rampageTeardown) rampageTeardown();
       if (cmd === 'matrix' && matrixTeardown) matrixTeardown();
       if (cmd === 'meditation' && meditationTeardown) meditationTeardown();
-      if (cmd === 'theme' && themeAccent) { themeAccent = null; applyAccent(); }
     }
     const EXT_ACTIONS = {
       install: {
@@ -9741,9 +9763,6 @@ function cleanAgentAlternativesItem(item) {
         apply: cmd => {
           installedExtensions.delete(cmd);
           stopExtensionEffect(cmd);
-          // Uninstalling the language pack returns the UI to English so the user is
-          // never stranded in Japanese without the command to switch back.
-          if (cmd === 'japanese' && currentLang === 'ja') setLanguage('en');
           if (tabOrder.includes(cmd)) closeTab(cmd);
         },
         history: cmd => tr(`[SYS] Extension '${cmd}' uninstalled`, `[SYS] 拡張機能 '${cmd}' をアンインストールしました`),
@@ -9971,7 +9990,7 @@ function cleanAgentAlternativesItem(item) {
     document.getElementById('activitybar').addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const act = b.dataset.act;
-      if (act === 'settings') { toggleTheme(); return; }
+      if (act === 'settings') { openSettings(); return; }
       if (!SIDEBAR_VIEWS.includes(act)) return;
       if (currentView() === act && !sidebarHidden()) {
         // Same view already visible: toggle the side bar away.
@@ -10818,7 +10837,7 @@ function bindAgentMemorySettings(panel) {
   function same(a, b) { return a.text === b.text && a.at === b.at; }
   function edit(li, item) {
     var area = document.createElement('textarea'), tools = document.createElement('div');
-    area.rows = 2; area.value = item.text; area.setAttribute('aria-label', tr('Edit note', '覚えていることを直す'));
+    area.rows = 2; area.defaultValue = item.text; area.setAttribute('aria-label', tr('Edit note', '覚えていることを直す'));
     tools.className = 'agent-memory-tools';
     var save = button('save', tr('Save', '保存')), cancel = button('cancel', tr('Cancel', 'キャンセル'));
     save.addEventListener('click', function () {
@@ -10955,7 +10974,12 @@ function showAgentSettings() {
   if (!panel) return;
   bindAgentAppearance(panel, function (lang) {
     var nameInput = panel.querySelector('#personal-name');
-    if (nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden
+    var personalDirty = nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden;
+    // 新規の下書きと既存の記憶の編集は、呼び方・カスタム指示とは別に保存する。
+    var memoryDirty = Array.from(panel.querySelectorAll('#memory-editor textarea')).some(function (area) {
+      return area.value !== area.defaultValue;
+    });
+    if ((personalDirty || memoryDirty)
       && !confirm(tr('Discard unsaved edits and switch languages?', '保存していない編集を破棄して言語を切り替えますか？'))) return;
     // 設定を新しい言語で開き直し、言語の行に戻る（戻るボタンは︙のメニューへ戻す）
     closeAgentPanels();
@@ -16727,27 +16751,47 @@ function makeAboutPanel(id, title, bodyHTML) {
 function aboutVersionCard(label, extra) {
   return '<div class="agent-about-card"><span class="agent-about-title">MAGI</span><small>' + label + '</small>' + (extra || '') + '</div>';
 }
-function aboutHistoryRow() {
-  return '<div class="agent-about-card agent-about-rows"><button type="button" class="agent-open-versions"><span>' + tr('Release History', '更新履歴') + '</span><small>' + tr('Changes in each version', '版ごとの変更点') + '</small></button></div>';
+// 説明と見出しだけを再描画し、戻り先のボタン、スクロール位置、FAQ の開閉状態は保つ。
+function localizedAboutPanel(id, en, ja, body, render) {
+  const panel = makeAboutPanel(id, tr(en, ja), aboutBody(body));
+  if (!panel) return null;
+  panel.refreshLanguage = () => {
+    panel.querySelector('.agent-page-title').textContent = tr(en, ja);
+    render(panel);
+  };
+  panel.refreshLanguage();
+  return panel;
 }
 function showAboutPanel() {
-  var panel = makeAboutPanel('agent-about-panel', tr('About MAGI', 'MAGIについて'), aboutBody(
-    aboutVersionCard('ver ' + AGENT_SCREEN_VERSION) + '<div class="agent-about-card agent-about-rows">'
-    + [['faq', 'FAQ', 'FAQ', tr('Usage, limits and troubleshooting', '使い方・上限・困ったとき')],
-      ['bug', 'Report a bug', 'バグを報告', tr('Describe a problem and attach screenshots', '不具合の内容やスクリーンショットを送る')],
-      ['terms', 'Terms of Use', '利用規約', tr('Conditions for using MAGI', '利用の条件')],
-      ['privacy', 'Privacy Policy', 'プライバシーポリシー', tr('Where inputs are sent and how data is handled', '入力の送信先とデータの扱い')],
-      ['version', 'Version information', 'バージョン情報', tr('Current version and release history', '現在の版と更新履歴')]].map(function (item) {
-      return '<button type="button" data-about="' + item[0] + '"><span>' + tr(item[1], item[2]) + '</span><small>' + item[3] + '</small></button>';
-    }).join('') + '</div>'));
+  const rows = [
+    ['faq', showFAQPanel, 'FAQ', 'FAQ', 'Usage, limits and troubleshooting', '使い方・上限・困ったとき'],
+    ['bug', showBugReportPanel, 'Report a bug', 'バグを報告', 'Describe a problem and attach screenshots', '不具合の内容やスクリーンショットを送る'],
+    ['terms', showTermsPanel, 'Terms of Use', '利用規約', 'Conditions for using MAGI', '利用の条件'],
+    ['privacy', showInfoPanel, 'Privacy Policy', 'プライバシーポリシー', 'Where inputs are sent and how data is handled', '入力の送信先とデータの扱い'],
+    ['version', showVersionInfoPanel, 'Version information', 'バージョン情報', 'Current version and release history', '現在の版と更新履歴']
+  ];
+  const panel = localizedAboutPanel('agent-about-panel', 'About MAGI', 'MAGIについて',
+    aboutVersionCard('ver ' + AGENT_SCREEN_VERSION) + '<div class="agent-about-card agent-about-rows"></div>', page => {
+      const list = page.querySelector('.agent-about-rows');
+      for (const [key, action, en, ja, hint, hintJa] of rows) {
+        let button = list.querySelector('[data-about="' + key + '"]');
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.about = key;
+          button.addEventListener('click', action);
+          list.append(button);
+        }
+        button.innerHTML = '<span>' + tr(en, ja) + '</span><small>' + tr(hint, hintJa) + '</small>';
+      }
+    });
   if (!panel) return;
-  var actions = { faq: showFAQPanel, bug: showBugReportPanel, terms: showTermsPanel, privacy: showInfoPanel, version: showVersionInfoPanel };
-  panel.querySelectorAll('[data-about]').forEach(function (button) {
-    button.addEventListener('click', actions[button.dataset.about]);
-  });
   panel.querySelector('[data-about]').focus();
 }
 function showFAQPanel() {
+  localizedAboutPanel('agent-faq-panel', 'FAQ', 'FAQ', '<div class="agent-about-card agent-about-faq"></div>', renderAgentFAQ);
+}
+function renderAgentFAQ(panel) {
   var rows = [
     [tr('What is MAGI?', 'MAGIとは？'), tr('An experimental parody inspired by Evangelion’s MAGI. Three personas draw on Shinya Takeda’s personality and tk.st to discuss questions and produce a final answer.', '「新世紀エヴァンゲリオン」のMAGIに着想を得た実験的なパロディです。武田伸也の人格とtk.stをもとにした3人格が討議し、回答をまとめます。') + '</p><p>' + magiAcronymAbout()],
     [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose MAGI in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
@@ -16762,32 +16806,42 @@ function showFAQPanel() {
     [tr('How do I report a problem?', '不具合を見つけたら？'), tr('Choose Report a bug in About MAGI and describe what you did, what happened and what you expected, in up to 2,000 characters. You can attach up to three PNG, JPEG or WebP images (5 MB each, 10 MB total). Do not include passwords or other sensitive information.', '「MAGIについて」の「バグを報告」から、行った操作・起きたこと・期待していた動作を2000文字以内で教えてください。PNG・JPEG・WebPの画像を3枚まで（1枚5MB・合計10MB）添付できます。パスワードなどの機密情報は入力しないでください。')],
     [tr('Where can I check for updates?', '更新はどこで確認する？'), tr('Open “Version information” under “About MAGI”. Android checks for app updates there; the Web and PWA versions show the current version and release history.', '「MAGIについて」の「バージョン情報」を開いてください。Androidではアプリの更新を確認でき、Web・PWAでは現在の版と更新履歴を確認できます。')]
   ];
-  makeAboutPanel('agent-faq-panel', 'FAQ', aboutBody('<div class="agent-about-card agent-about-faq">' + rows.map(function (row) {
-    return '<details><summary>' + row[0] + '</summary><p>' + row[1] + '</p></details>';
-  }).join('') + '</div>'));
+  const list = panel.querySelector('.agent-about-faq');
+  rows.forEach(([question, answer], index) => {
+    const detail = list.children[index] || list.appendChild(document.createElement('details'));
+    detail.innerHTML = '<summary>' + question + '</summary><p>' + answer + '</p>';
+  });
 }
 function showTermsPanel() {
-  makeAboutPanel('agent-terms-panel', tr('Terms of Use', '利用規約'), aboutBody(
+  localizedAboutPanel('agent-terms-panel', 'Terms of Use', '利用規約', '', panel => {
+    panel.querySelector('.agent-about-content').innerHTML =
     '<div class="agent-about-card"><p>' + tr('MAGI is an experimental parody operated by Shinya Takeda on tk.st. It is not intended for practical work.', 'MAGIは武田伸也がtk.stで運営する実験的なパロディです。実務での利用は想定していません。') + '</p>'
     + '<p>' + tr('AI answers may contain errors. Check important information yourself before using it.', 'AIの回答には誤りが含まれることがあります。重要な情報は、ご自身で確かめてから利用してください。') + '</p>'
     + '<p>' + tr('Do not enter confidential or personal information. Do not use the service for illegal activity, infringement of others’ rights, discrimination or violence.', '機密情報や個人情報を入力しないでください。違法行為、他者の権利の侵害、差別や暴力を助長する目的で利用しないでください。') + '</p>'
-    + '<p>' + tr('Usage limits and reply restrictions apply. See the FAQ for usage and the Privacy Policy for recipients and data handling.', '利用回数や回答内容に制限があります。使い方はFAQ、入力の送信先やデータの扱いはプライバシーポリシーをご確認ください。') + '</p></div>'));
+    + '<p>' + tr('Usage limits and reply restrictions apply. See the FAQ for usage and the Privacy Policy for recipients and data handling.', '利用回数や回答内容に制限があります。使い方はFAQ、入力の送信先やデータの扱いはプライバシーポリシーをご確認ください。') + '</p></div>';
+  });
 }
 function showVersionInfoPanel() {
-
-  var panel = makeAboutPanel('agent-version-info-panel', tr('Version information', 'バージョン情報'), aboutBody(
-    aboutVersionCard('ver ' + AGENT_SCREEN_VERSION, '<p>' + tr('The Web and PWA versions fetch updates automatically. If a new version does not appear, finish your conversation and reopen the page or app. Updates may take time to appear.', 'Web・PWA版は自動で更新を取得します。新しい版が表示されない場合は、会話を終えてからページやアプリを開き直してください。反映に時間がかかることがあります。') + '</p>') + aboutHistoryRow()));
+  const panel = localizedAboutPanel('agent-version-info-panel', 'Version information', 'バージョン情報',
+    aboutVersionCard('ver ' + AGENT_SCREEN_VERSION, '<p></p>') + '<div class="agent-about-card agent-about-rows"><button type="button" class="agent-open-versions"></button></div>', page => {
+      page.querySelector('p').textContent = tr('The Web and PWA versions fetch updates automatically. If a new version does not appear, finish your conversation and reopen the page or app. Updates may take time to appear.', 'Web・PWA版は自動で更新を取得します。新しい版が表示されない場合は、会話を終えてからページやアプリを開き直してください。反映に時間がかかることがあります。');
+      page.querySelector('.agent-open-versions').innerHTML = '<span>' + tr('Release History', '更新履歴') + '</span><small>' + tr('Changes in each version', '版ごとの変更点') + '</small>';
+    });
   if (!panel) return;
   panel.querySelector('.agent-open-versions').addEventListener('click', showVersionsPanel);
 }
 
 function showInfoPanel() {
-      const panel = makeAboutPanel('agent-info-panel', tr('Privacy Policy', 'プライバシーポリシー'), aboutBody('<ul class="agent-privacy-list agent-about-card"></ul>'));
-      if (!panel) return;
-      const list = panel.querySelector('.agent-privacy-list'), lang = currentLang === 'ja' ? 'ja' : 'en';
-      renderAgentPrivacy(list, lang, undefined);
-      loadAgentModels().then(data => renderAgentPrivacy(list, lang, data));
-    }
+  let models;
+  const panel = localizedAboutPanel('agent-info-panel', 'Privacy Policy', 'プライバシーポリシー',
+    '<ul class="agent-privacy-list agent-about-card"></ul>', page => {
+      renderAgentPrivacy(page.querySelector('.agent-privacy-list'), currentLang, models);
+    });
+  if (panel) loadAgentModels().then(data => {
+    models = data;
+    if (panel.isConnected) panel.refreshLanguage();
+  });
+}
 
     document.getElementById('btn-history-agent').addEventListener('click', showHistoryPanel);
     // BUG_REPORT_BEGIN
@@ -16795,15 +16849,15 @@ function showBugReportPanel() {
   // 見た目はアプリ管理に合わせる（本文のカードと画像のカード、丸いボタン）。
   var panel = makeAboutPanel('agent-bug-report-panel', tr('Report a bug', 'バグを報告'),
     '<form id="agent-bug-form" class="agent-about-content"><div class="agent-about-card">'
-    + '<div class="agent-bug-label"><label for="agent-bug-message">' + tr('What problem did you experience?', 'どのような問題が発生しましたか？') + '</label><p id="agent-bug-count">0 / 2000</p></div>'
+    + '<div class="agent-bug-label"><label for="agent-bug-message"></label><p id="agent-bug-count">0 / 2000</p></div>'
     + '<textarea id="agent-bug-message" rows="7" maxlength="4000" required aria-describedby="agent-bug-count agent-bug-note"></textarea>'
-    + '<p id="agent-bug-note">' + tr('Do not include passwords or other sensitive information.', 'パスワードなどの機密情報は入力しないでください。') + '</p></div>'
-    + '<div class="agent-about-card"><div class="agent-bug-attach-row"><div><span class="agent-about-title">' + tr('Images (optional)', '画像（任意）') + '</span>'
-    + '<p id="agent-bug-limits">' + tr('PNG, JPEG or WebP. Up to 3 images, 5 MB each, 10 MB total.', 'PNG・JPEG・WebP、3枚まで。1枚5MB・合計10MB以内。') + '</p></div>'
-    + '<button type="button" id="agent-bug-attach">' + tr('Attach images', '画像を添付') + '</button></div>'
+    + '<p id="agent-bug-note"></p></div>'
+    + '<div class="agent-about-card"><div class="agent-bug-attach-row"><div><span class="agent-about-title"></span>'
+    + '<p id="agent-bug-limits"></p></div>'
+    + '<button type="button" id="agent-bug-attach"></button></div>'
     + '<input id="agent-bug-files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>'
-    + '<ul id="agent-bug-images" aria-label="' + tr('Attached images', '添付画像') + '"></ul></div>'
-    + '<button type="submit" disabled>' + tr('Send', '送信') + '</button><p id="agent-bug-status" role="status"></p></form>');
+    + '<ul id="agent-bug-images"></ul></div>'
+    + '<button type="submit" disabled></button><p id="agent-bug-status" role="status"></p></form>');
   if (!panel) return;
   var form = panel.querySelector('form'), input = panel.querySelector('textarea');
   var count = panel.querySelector('#agent-bug-count'), status = panel.querySelector('#agent-bug-status');
@@ -16839,6 +16893,26 @@ function showBugReportPanel() {
       row.append(preview, remove); list.appendChild(row);
     });
   }
+  var statusText = ['', ''];
+  function setStatus(en, ja) {
+    statusText = [en, ja];
+    status.textContent = tr(en, ja);
+  }
+  // 言語を変えても、入力欄・添付ファイル・送信中の処理はそのまま残す。
+  panel.refreshLanguage = function () {
+    panel.querySelector('.agent-page-title').textContent = tr('Report a bug', 'バグを報告');
+    form.querySelector('label').textContent = tr('What problem did you experience?', 'どのような問題が発生しましたか？');
+    form.querySelector('#agent-bug-note').textContent = tr('Do not include passwords or other sensitive information.', 'パスワードなどの機密情報は入力しないでください。');
+    form.querySelector('.agent-about-title').textContent = tr('Images (optional)', '画像（任意）');
+    form.querySelector('#agent-bug-limits').textContent = tr('PNG, JPEG or WebP. Up to 3 images, 5 MB each, 10 MB total.', 'PNG・JPEG・WebP、3枚まで。1枚5MB・合計10MB以内。');
+    attach.textContent = tr('Attach images', '画像を添付');
+    list.setAttribute('aria-label', tr('Attached images', '添付画像'));
+    button.textContent = tr('Send', '送信');
+    status.textContent = tr(statusText[0], statusText[1]);
+    renderImages();
+    update();
+  };
+  panel.refreshLanguage();
   var oldClose = panel.onAgentClose;
   panel.onAgentClose = function (hadFocus) {
     closed = true;
@@ -16853,7 +16927,7 @@ function showBugReportPanel() {
     var files = Array.from(picker.files || []); picker.value = '';
     if (!files.length) return;
     var candidates = candidateImages = [], size = images.reduce(function (sum, item) { return sum + item.file.size; }, 0);
-    reading = true; update(); status.textContent = tr('Loading images…', '画像を読み込み中…');
+    reading = true; update(); setStatus('Loading images…', '画像を読み込み中…');
     try {
       if (images.length + files.length > 3) throw new Error('limits');
       for (var file of files) {
@@ -16869,9 +16943,9 @@ function showBugReportPanel() {
         if (closed) return;
       }
       images = images.concat(candidates); candidates = []; candidateImages = []; retryId = null;
-      renderImages(); status.textContent = '';
+      renderImages(); setStatus('', '');
     } catch (_) {
-      if (!closed) status.textContent = tr('Could not attach images. Choose readable PNG, JPEG or WebP files within the limits.', '画像を添付できませんでした。上限内の読み込めるPNG・JPEG・WebPを選んでください。');
+      if (!closed) setStatus('Could not attach images. Choose readable PNG, JPEG or WebP files within the limits.', '画像を添付できませんでした。上限内の読み込めるPNG・JPEG・WebPを選んでください。');
     } finally {
       candidates.forEach(function (item) { URL.revokeObjectURL(item.url); });
       candidateImages = []; reading = false; if (!closed) update();
@@ -16891,7 +16965,7 @@ function showBugReportPanel() {
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (pending || reading || closed || !input.value.trim() || Array.from(input.value).length > 2000) return;
-    pending = true; update(); status.textContent = tr('Sending…', '送信中…');
+    pending = true; update(); setStatus('Sending…', '送信中…');
     var timer;
     try {
       if (!retryId) retryId = crypto.randomUUID();
@@ -16908,14 +16982,14 @@ function showBugReportPanel() {
       var result = await response.json().catch(function () { return null; });
       if (closed) return;
       if (!response.ok || !result || result.ok !== true || (images.length && result.images !== images.length)) {
-        status.textContent = response.status === 429 ? tr('Too many reports. Please try again later.', '送信の上限に達しました。時間を置いてお試しください。')
-          : tr('Could not send. Your text and images are kept; please try again later.', '送信できませんでした。本文と画像は残っています。時間を置いて再試行してください。');
+        if (response.status === 429) setStatus('Too many reports. Please try again later.', '送信の上限に達しました。時間を置いてお試しください。');
+        else setStatus('Could not send. Your text and images are kept; please try again later.', '送信できませんでした。本文と画像は残っています。時間を置いて再試行してください。');
         return;
       }
       input.value = ''; retryId = null;
       images.forEach(function (item) { URL.revokeObjectURL(item.url); }); images = []; renderImages();
-      status.textContent = tr('Thank you. Your report has been sent.', '報告を送信しました。ありがとうございます。');
-    } catch (_) { if (!closed) status.textContent = tr('Could not send. Your text and images are kept; check your connection and try again.', '送信できませんでした。本文と画像は残っています。接続を確認して再試行してください。'); }
+      setStatus('Thank you. Your report has been sent.', '報告を送信しました。ありがとうございます。');
+    } catch (_) { if (!closed) setStatus('Could not send. Your text and images are kept; check your connection and try again.', '送信できませんでした。本文と画像は残っています。接続を確認して再試行してください。'); }
     finally { clearTimeout(timer); request = null; pending = false; if (!closed) update(); }
   });
   input.focus();
@@ -17118,15 +17192,14 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     });
 
     // --- Editor gutter (line numbers + hover active line) ---
-    // Must match the `.ed-ln { height }` rule: the row count and the hover hit-testing below
-    // both divide by it, and all three used to spell 20 separately.
-    const LINE_H = 20;
+    // ガターの行高は文字サイズの変更時に CSS とマウスの判定を一緒に更新する。
+    let editorLineHeight = 20;
     function updateGutter() {
       // #editor-content はガターと同じ行で引き伸ばされるので、その高さはガターより低くならない（ガターを伸ばすと
       // 本文も伸び、行数が増え続ける）。本文は切り上げ、空きは上の余白を除いて収まる行だけを描く。
       const cs = getComputedStyle(DOM.editorContent);
       const room = DOM.editor.clientHeight - parseFloat(cs.paddingTop);
-      const n = Math.max(1, Math.ceil(DOM.output.offsetHeight / LINE_H), Math.floor(room / LINE_H));
+      const n = Math.max(1, Math.ceil(DOM.output.offsetHeight / editorLineHeight), Math.floor(room / editorLineHeight));
       if (DOM.gutter.childElementCount === n) return; // 行数が同じなら作り直さない
       let html = '';
       for (let i = 1; i <= n; i++) html += `<div class="ed-ln">${i}</div>`;
@@ -17146,7 +17219,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       measure();
       let lastIdx = -1;
       ed.addEventListener('mousemove', (e) => {
-        const idx = Math.floor((e.clientY - edTop + edScroll - padTop) / LINE_H);
+        const idx = Math.floor((e.clientY - edTop + edScroll - padTop) / editorLineHeight);
         if (idx === lastIdx) return; // same row as the previous pixel — nothing to repaint
         lastIdx = idx;
         const lines = gutter.children;
@@ -17319,8 +17392,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         if (button.getAttribute('aria-pressed') !== String(pressed)) button.setAttribute('aria-pressed', String(pressed));
       }
     }
-    function openLayout() {
+    let layoutOpener = layoutButton;
+    function openLayout(opener) {
       if (overlayActive() || layoutDialog.open) return;
+      layoutOpener = opener === settingsButton ? settingsButton : layoutButton;
       closeSuggest();
       if (layoutOptions.lang !== currentLang) buildLayoutOptions();
       syncLayoutOptions();
@@ -17334,22 +17409,27 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     layoutDialog.addEventListener('close', () => {
       if (layoutDialog.open) return;
       layoutButton.setAttribute('aria-expanded', 'false');
-      if (!DOM.app.classList.contains('magi-expanded')) layoutButton.focus({ preventScroll: true });
+      if (!DOM.app.classList.contains('magi-expanded')) (layoutOpener.offsetWidth ? layoutOpener : layoutButton).focus({ preventScroll: true });
     });
-    layoutDialog.addEventListener('click', e => {
-      if (e.target !== layoutDialog) return;
-      const b = layoutDialog.getBoundingClientRect();
-      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) layoutDialog.close();
-    });
-    layoutDialog.addEventListener('keydown', e => {
-      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
-      e.preventDefault();
-      const rows = [...layoutOptions.querySelectorAll('button')];
-      const index = rows.indexOf(e.target);
-      const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1
-        : wrapIndex(index, e.key === 'ArrowUp' ? -1 : 1, rows.length);
-      rows[next].focus();
-    });
+    // レイアウトと歯車のメニューは、外側のクリックと上下キーの操作をそろえる。
+    function bindOptionList(dialog, options) {
+      dialog.addEventListener('click', e => {
+        if (e.target !== dialog) return;
+        const b = dialog.getBoundingClientRect();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close();
+      });
+      dialog.addEventListener('keydown', e => {
+        if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+        const rows = [...options.querySelectorAll('button')];
+        if (!rows.length || e.target.matches('input')) return;
+        e.preventDefault();
+        const index = rows.indexOf(e.target);
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1
+          : wrapIndex(index, e.key === 'ArrowUp' ? -1 : 1, rows.length);
+        rows[next].focus();
+      });
+    }
+    bindOptionList(layoutDialog, layoutOptions);
     document.getElementById('layout-reset').addEventListener('click', () => {
       Object.assign(layout, layoutDefaults);
       safeRemove(layoutKey);
@@ -17370,7 +17450,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       }
       if (value === 'magi') {
         layoutDialog.close();
-        layoutModeReturn = { preference: agentDockPreference, opener: layoutButton };
+        layoutModeReturn = { preference: agentDockPreference, opener: layoutOpener.offsetWidth ? layoutOpener : layoutButton };
         setAgentExpanded(true);
         expandAgentButton.focus({ preventScroll: true });
         return;
@@ -17391,6 +17471,220 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     dockOverlay.addEventListener('change', refreshLayoutOptions);
     sidebarOverlay.addEventListener('change', refreshLayoutOptions);
 
+    // 歯車の設定メニュー。項目と選択肢を同じ位置で切り替え、狭い画面でも操作できるようにする。
+    const settingsButton = document.querySelector('[data-act="settings"]');
+    const settingsDialog = document.getElementById('site-settings');
+    const settingsOptions = document.getElementById('settings-options');
+    const settingsBack = document.getElementById('settings-back');
+    const accentNames = {
+      green: ['Green (default)', 'グリーン（既定）'], blue: ['Blue', 'ブルー'], pink: ['Pink', 'ピンク'],
+      orange: ['Orange', 'オレンジ'], purple: ['Purple', 'パープル'], white: ['Monochrome', 'モノクロ'],
+      red: ['Red', 'レッド'], yellow: ['Yellow', 'イエロー'], cyan: ['Cyan', 'シアン']
+    };
+    function chooseDisplayLanguage(lang) {
+      // MAGI の設定を開いたままなら、未保存の編集の確認と再描画もそちらに任せる。
+      const option = document.querySelector(`#agent-settings-panel #agent-language-options [data-lang="${lang}"]`);
+      if (option && lang !== currentLang) option.click();
+      else setLanguage(lang);
+    }
+    function chooseAccent(value) {
+      themeAccent = value;
+      try { localStorage.setItem(accentKey, value); } catch (_) {}
+      applyAccent();
+    }
+    // 見出しと本文の比率を保ち、エディターとターミナルを別々に調整する。
+    const fontKey = 'tk.fontSizes.v1';
+    const fontSizes = { editor: 100, terminal: 100 };
+    function applyFontSize(area, percent) {
+      // 履歴を読んでいるときは位置を保ち、末尾にいたときだけ拡大後も入力欄を見せる。
+      const term = DOM.terminal;
+      const atEnd = area === 'terminal' && term.scrollHeight - term.scrollTop - term.clientHeight <= 1;
+      fontSizes[area] = percent;
+      const scale = percent / 100;
+      DOM[area].style.setProperty('--type-scale', scale);
+      if (area === 'editor') {
+        editorLineHeight = Math.round(20 * scale);
+        DOM.gutter.style.setProperty('--line-height', editorLineHeight + 'px');
+        updateGutter();
+      } else {
+        // 動きを減らす設定でも、文字の幅と折り返しが確定するのは次の描画時。
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (atEnd) term.scrollTo({ top: term.scrollHeight, behavior: 'instant' });
+          updateCaret(true);
+        }));
+      }
+    }
+    function readFontSizes() {
+      const saved = safeParse(safeGet(fontKey), {});
+      const sizes = {};
+      for (const area of Object.keys(fontSizes)) {
+        const n = saved[area];
+        sizes[area] = Number.isInteger(n) && n >= 90 && n <= 140 && n % 10 === 0 ? n : 100;
+      }
+      return sizes;
+    }
+    function syncFontSizes() {
+      const saved = readFontSizes();
+      for (const area of Object.keys(fontSizes)) {
+        if (saved[area] === fontSizes[area]) continue;
+        applyFontSize(area, saved[area]);
+        const slider = settingsOptions.querySelector('#font-' + area);
+        if (slider) updateFontSlider(slider, saved[area]);
+      }
+    }
+    syncFontSizes();
+    window.addEventListener('storage', e => {
+      if (e.key === fontKey || e.key === null) syncFontSizes();
+    });
+    function updateFontSlider(slider, value) {
+      slider.value = value;
+      slider.setAttribute('aria-valuetext', value + '%');
+      slider.parentElement.querySelector('output').value = value + '%';
+    }
+    function renderFontSizes() {
+      function addSlider(area, title) {
+        const control = document.createElement('div');
+        control.className = 'font-control';
+        control.innerHTML = `<output for="font-${area}"></output><label for="font-${area}">${title}</label>
+          <input id="font-${area}" type="range" min="90" max="140" step="10">`;
+        const slider = control.querySelector('input');
+        updateFontSlider(slider, fontSizes[area]);
+        slider.addEventListener('input', () => {
+          const value = slider.valueAsNumber;
+          updateFontSlider(slider, value);
+          applyFontSize(area, value);
+          // 別タブの変更通知がまだ届いていない場合も、操作した方の倍率だけを上書きする。
+          const latest = readFontSizes();
+          latest[area] = value;
+          try { localStorage.setItem(fontKey, JSON.stringify(latest)); } catch (_) {}
+        });
+        settingsOptions.append(control);
+      }
+      addSlider('editor', tr('Editor', 'エディター'));
+      addSlider('terminal', tr('Terminal', 'ターミナル'));
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.dataset.value = 'reset-fonts';
+      reset.textContent = tr('Reset font sizes', '文字サイズを既定に戻す');
+      reset.onclick = () => {
+        for (const area of Object.keys(fontSizes)) applyFontSize(area, 100);
+        safeRemove(fontKey);
+        renderSettings('fonts');
+      };
+      settingsOptions.append(reset);
+      settingsOptions.querySelector('input').focus();
+    }
+    function renderShortcuts() {
+      const chord = key => [modKey, 'K', '→', modKey, key];
+      const sections = [
+        [tr('General', '全般'), [
+          WELCOME_TIPS[0], [[modKey, 'P'], 'Quick Open', 'ファイルを開く'],
+          [[modKey, ','], 'Settings', '設定'], [chord('T'), 'Theme Color', 'テーマカラー'],
+          [chord('S'), 'Keyboard Shortcuts', 'ショートカット一覧'],
+          WELCOME_TIPS[1], WELCOME_TIPS[2], WELCOME_TIPS[3]
+        ]],
+        [tr('Terminal', 'ターミナル'), [
+          [['Enter'], 'Run command', 'コマンドを実行'], WELCOME_TIPS[4],
+          [['↑', '↓'], 'History or suggestions', '履歴・候補を移動'], [['Esc'], 'Dismiss suggestions', '候補を閉じる']
+        ]],
+        [tr('Editor tabs', 'エディターのタブ'), [
+          [['←', '→'], 'Move focus', 'タブ間を移動'], [['Home', 'End'], 'First or last tab', '先頭・末尾のタブ'],
+          [['Enter'], 'Open focused tab', 'タブを開く'], [['Delete'], 'Close focused tab', 'タブを閉じる']
+        ]]
+      ];
+      settingsOptions.innerHTML = sections.map(([title, tips]) => `<h3>${title}</h3>${tips.map(tip => tipRow(tip)).join('')}`).join('');
+      settingsOptions.scrollTop = 0;
+      settingsOptions.focus();
+    }
+    function settingGroups() {
+      return [
+        { key: 'language', title: tr('Display Language', '表示言語'), icon: 'あ', value: currentLang, choices: AGENT_LANGUAGES, choose: chooseDisplayLanguage },
+        { key: 'mode', title: tr('Color Mode', 'カラーモード'), icon: '◐', value: agentColorMode(), choices: AGENT_COLOR_MODES, choose: setAgentColorMode },
+        { key: 'accent', title: tr('Theme Color', 'テーマカラー'), icon: '●', value: themeAccent,
+          choices: Object.keys(THEME_COLORS).map(key => [key, ...accentNames[key]]), choose: chooseAccent },
+        { key: 'fonts', title: tr('Font Size', '文字サイズ'), icon: 'Aa' },
+        { key: 'layout', title: tr('Customize Layout', 'レイアウトのカスタマイズ'), icon: '▦' },
+        { key: 'shortcuts', title: tr('Keyboard Shortcuts', 'キーボードショートカット'), icon: '⌨' }
+      ];
+    }
+    function renderSettings(key, focusKey) {
+      const groups = settingGroups();
+      const group = groups.find(g => g.key === key);
+      settingsOptions.dataset.group = key || '';
+      settingsBack.hidden = !group;
+      document.getElementById('settings-title').textContent = group ? group.title : tr('Settings', '設定');
+      settingsOptions.replaceChildren();
+      function row(value, html, run) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.value = value;
+        button.innerHTML = html;
+        button.addEventListener('click', run);
+        settingsOptions.append(button);
+        return button;
+      }
+      const swatch = value => `<span aria-hidden="true" class="setting-swatch" style="--swatch:${THEME_COLORS[value][isDarkNow() ? 0 : 1]}"></span>`;
+      if (!group) {
+        for (const g of groups) {
+          if (g.key === 'layout') settingsOptions.insertAdjacentHTML('beforeend', '<div class="setting-divider"></div>');
+          const [, en, ja] = g.choices?.find(([value]) => value === g.value) || [];
+          const icon = g.key === 'accent' ? swatch(g.value) : `<span class="setting-icon" aria-hidden="true">${g.icon}</span>`;
+          const value = en ? `<span class="setting-value">${tr(en, ja)}</span>` : '';
+          row(g.key, icon + `<span class="setting-name">${g.title}</span>` + value + layoutIcon('m9 6 6 6-6 6'), () => {
+            if (g.key === 'layout') { settingsDialog.close(); openLayout(settingsButton); }
+            else renderSettings(g.key);
+          });
+        }
+      } else {
+        settingsBack.onclick = () => renderSettings(null, key);
+        if (key === 'fonts') return renderFontSizes();
+        if (key === 'shortcuts') return renderShortcuts();
+        for (const [value, en, ja] of group.choices) {
+          const selected = group.value === value;
+          const button = row(value, (key === 'accent' ? swatch(value) : '')
+            + `<span class="setting-name">${tr(en, ja)}</span>` + (selected ? layoutCheck : ''), () => {
+              settingsDialog.close();
+              group.choose(value);
+            });
+          button.setAttribute('aria-pressed', String(selected));
+          if (key === 'language') button.lang = value;
+        }
+      }
+      const focus = focusKey || group?.value || groups[0].key;
+      settingsOptions.querySelector(`[data-value="${focus}"]`).focus();
+    }
+    function positionSettings() {
+      const rect = settingsButton.getBoundingClientRect();
+      settingsDialog.classList.toggle('detached', !rect.width);
+      settingsDialog.style.setProperty('--settings-bottom', Math.max(8, innerHeight - rect.bottom) + 'px');
+    }
+    function openSettings(key) {
+      if (overlayActive() || settingsDialog.open || DOM.app.classList.contains('magi-expanded')) return;
+      closeSuggest();
+      positionSettings();
+      settingsButton.setAttribute('aria-expanded', 'true');
+      settingsDialog.showModal();
+      renderSettings(key);
+    }
+    bindOptionList(settingsDialog, settingsOptions);
+    window.addEventListener('resize', () => { if (settingsDialog.open) positionSettings(); });
+    window.addEventListener('agent-color-mode', () => {
+      if (!settingsDialog.open || ['fonts', 'shortcuts'].includes(settingsOptions.dataset.group)) return;
+      const focus = settingsOptions.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+      renderSettings(settingsOptions.dataset.group, focus);
+    });
+    document.getElementById('settings-close').addEventListener('click', () => settingsDialog.close());
+    settingsDialog.addEventListener('close', () => {
+      if (settingsDialog.open) return;
+      settingsButton.setAttribute('aria-expanded', 'false');
+      if (document.activeElement === document.body && settingsButton.offsetWidth) settingsButton.focus({ preventScroll: true });
+    });
+    settingsDialog.addEventListener('keydown', e => {
+      if (e.target.matches('input')) return;
+      if (e.key === 'ArrowLeft' && !settingsBack.hidden) { e.preventDefault(); settingsBack.click(); }
+      if (e.key === 'ArrowRight' && settingsBack.hidden && settingsOptions.contains(e.target)) { e.preventDefault(); e.target.click(); }
+    });
+
     function focusTerminal() {
       if (!layout.panel) togglePanel();
       showPanel('terminal');
@@ -17409,7 +17703,9 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (mode === 'command') {
         const actions = [
           { icon: '❐', label: tr('File: New Window', 'ファイル: 新しいウィンドウ'), run: () => { showToast(tr('Opening new window...', '新しいウィンドウを開いています…'), 'info'); window.open(window.location.origin + window.location.pathname, '_blank', 'noopener,noreferrer'); } },
-          { icon: '◐', label: tr('Preferences: Toggle Color Theme', '基本設定: カラーテーマの切替'), run: toggleTheme },
+          { icon: '⚙', label: tr('Preferences: Open Settings', '基本設定: 設定を開く'), run: () => openSettings() },
+          ...settingGroups().filter(group => group.key !== 'layout').map(group => ({ icon: group.icon, label: tr('Preferences: ', '基本設定: ') + group.title, run: () => openSettings(group.key) })),
+          { icon: '◐', label: tr('Preferences: Toggle Light/Dark Mode', '基本設定: ライト・ダークの切替'), run: toggleTheme },
           { icon: '▦', label: tr('View: Customize Layout', '表示: レイアウトのカスタマイズ'), run: openLayout },
           { icon: '▥', label: tr('View: Toggle Primary Side Bar', '表示: プライマリサイドバーの切替'), run: toggleSidebar },
           { icon: '▭', label: tr('View: Toggle Panel', '表示: パネルの切替'), run: togglePanel },
@@ -17609,13 +17905,16 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (overlayActive() || expandAgentButton.getAttribute('aria-pressed') === 'true') return;
       const mod = macKeys ? e.metaKey && !e.ctrlKey : e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase(); // Shift (and Caps Lock) turn 'p' into 'P'
+      // Ctrl+K の後で Ctrl を押し直しても、次の文字まで待つ。
+      if (key === 'control' || key === 'meta') return;
       // an open dialog owns the keyboard: the APK dialog, the palette, a modal <dialog> (emoji picker,
       // temporary-chat settings), MAGI's camera and prompt sheet, and the "connection closed" overlay.
       // Alt（欧州配列の AltGr は Ctrl+Alt として届く）と、Shift の組み合わせ（Ctrl+Shift+P だけを使う）はブラウザ・入力に任せる
       if (!mod || e.altKey || modalOpen() || document.querySelector('dialog[open], #close-overlay, #agent-camera-panel, .prompt-sheet')) { chordK = false; return; }
       if (chordK) {
         chordK = false; if (chordTimer) clearTimeout(chordTimer);
-        if (key === 't' && !e.shiftKey) { e.preventDefault(); toggleTheme(); return; }
+        if (key === 't' && !e.shiftKey) { e.preventDefault(); openSettings('accent'); return; }
+        if (key === 's' && !e.shiftKey) { e.preventDefault(); openSettings('shortcuts'); return; }
       }
       if (e.shiftKey && key !== 'p') return;
       const SHORTCUTS = {
@@ -17623,7 +17922,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         b: toggleSidebar,
         j: togglePanel,
         '`': focusTerminal,
-        ',': toggleTheme,
+        ',': () => openSettings(),
         k: () => { chordK = true; chordTimer = setTimeout(() => { chordK = false; }, 1500); }
       };
       if (!hasOwn(SHORTCUTS, key)) return;
@@ -17634,6 +17933,12 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     // 先頭の静的な索引（JS が無い環境と検索エンジン向けの .sr-only のリンク）は、画面に見えないまま
     // Tab の順番の先頭を占めるので、ターミナルが動くときは Tab の対象から外す（読み上げの閲覧では読める）
     document.querySelectorAll('body > .sr-only a[href]').forEach(a => { a.tabIndex = -1; });
+    // 旧リンクはこの表示だけ日本語で開き、保存済みの言語や明暗を上書きしない。
+    if ((new URLSearchParams(location.search).get('cmd') || '').trim().toLowerCase() === 'japanese') {
+      currentLang = 'ja';
+      clearCmdParam();
+    }
+    if (currentLang === 'ja') { document.documentElement.lang = currentLang; applyChrome(); }
     boot();
     renderExtensions();
     recountProblems();

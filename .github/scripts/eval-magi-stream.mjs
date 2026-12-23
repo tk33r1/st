@@ -37,7 +37,7 @@ const origin = 'http://localhost:'+server.address().port;
 const proxy = createBufferProxy({mode:cfg.mode,upstream:option('--upstream','http://localhost:8789')});
 await new Promise(r=>proxy.listen(port,'127.0.0.1',r));
 const browser = await chromium.launch({headless:true});
-const page = await browser.newPage({viewport:{width:cfg.page==='home'?1280:390,height:900},serviceWorkers:'block'}), errors=[];
+const page = await browser.newPage({viewport:{width:cfg.page==='home'?1280:390,height:900},serviceWorkers:'block',colorScheme:cfg.dark?'dark':'light'}), errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(() => {
   localStorage.setItem('st-analytics','off');
@@ -69,7 +69,6 @@ try {
   }
   const path=cfg.page==='home'?'/':cfg.page==='app'?`/magi-app/www/?api=http://localhost:${port}`:`/dj/request/?api=http://localhost:${port}&req_api=http://localhost:8788`;
   await page.goto(origin+path,{waitUntil:'domcontentloaded'});
-  if(cfg.dark) {await page.locator('[data-act="settings"]').click();await page.waitForTimeout(4800);}
   if(cfg.page==='dj') await page.locator('[data-tab="consult"]').click();
   const input=cfg.page==='dj'?'#chatInput':'#agent-input',send=cfg.page==='dj'?'#chatSend':'#agent-send';
   if(cfg.image) {

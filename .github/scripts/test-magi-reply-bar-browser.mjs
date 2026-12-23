@@ -99,7 +99,7 @@ try {
   for (const [name, path, width, lang] of [['home-light', '/', 1280, 'ja-JP'], ['home-dark', '/', 1280, 'en-US'], ['home-touch', '/', 390, 'en-US'], ['app', '/magi-app/www/', 390, 'ja-JP'], ['app-320', '/magi-app/www/', 320, 'en-US']]) {
     // アプリの画面はスマホ相当（指で操作する端末）。共有シートはこのときだけ使い、PC ではコピーする
     const touch = name === 'home-touch' || !name.startsWith('home');
-    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: lang, serviceWorkers: 'block', isMobile: touch, hasTouch: touch });
+    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: lang, serviceWorkers: 'block', isMobile: touch, hasTouch: touch, colorScheme: name === 'home-dark' ? 'dark' : 'light' });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
     const page = await context.newPage(), errors = [], external = [], speech = [], chats = [], reacts = [];
     let emojiRequests = 0;
@@ -140,7 +140,6 @@ try {
     await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
     const home = name.startsWith('home');
     if (home && !(await page.locator('#agentdock:not(.collapsed)').count())) await page.locator('#btn-toggle-agent').click();
-    if (name === 'home-dark') await page.locator('[data-act="settings"]').click();
     await page.locator('#agent-input').fill('開館時間を確認して');
     const sentAt = external.length;
     await page.locator('#agent-send').click();

@@ -31,7 +31,7 @@ try {
     for (const mode of modes) {
       if (process.argv.includes('--quick') && !mode.endsWith('pass')) continue;
       const malice = mode.startsWith('malice'), fact = mode.startsWith('fact'), buffered = !mode.endsWith('pass');
-      const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'en-US', serviceWorkers: 'block' }), errors = [];
+      const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'en-US', serviceWorkers: 'block', colorScheme: name === 'home-dark' ? 'dark' : 'light' }), errors = [];
       page.on('pageerror', e => errors.push(e.message));
       let release, posted = false; const requests = [];
       const gate = new Promise(r => { release = r; });
@@ -73,10 +73,9 @@ try {
         await page.clock.install({time:new Date('2026-10-12T00:00:00Z')});
         await page.clock.pauseAt(new Date('2026-10-12T00:10:00Z'));
         await page.goto(origin + path, {waitUntil:'domcontentloaded'});
-        if (name === 'home-dark') await page.locator('[data-act="settings"]').click();
         if (name === 'dj') await page.locator('[data-tab="consult"]').click();
         const input = name === 'dj' ? '#chatInput' : '#agent-input', send = name === 'dj' ? '#chatSend' : '#agent-send';
-        await page.clock.runFor(5000); // テーマ切り替えのtoastが消えてから時計を止める。
+        await page.clock.runFor(5000);
         await page.locator(input).fill('受信確認の相談');
         await page.locator(send).click(); await until(() => posted);
         if (buffered) {
