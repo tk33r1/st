@@ -5,6 +5,7 @@
 //   GET  /user/api/callback       Auth0 から戻る先
 //   POST /user/api/logout         サインアウト（all: true で全端末）
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
+//   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
 //   POST /user/api/magi/clear     アカウントに置いた同期データを消す
@@ -84,11 +85,34 @@ async function session(request, env) {
   const user = await currentUser(request, env);
   const enabled = configured(env);
   if (!user) return json({ enabled, user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
-  const { results } = await env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id).all();
+  const [methods, progress] = await env.DB.batch([
+    env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
+    env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
+  ]);
   return json({
     enabled, deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: results.map(row => row.method) },
+    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: methods.results.map(row => row.method),
+      meditation: progress.results[0]?.rev ?? 0 },
   });
+}
+
+// 通常、雨、森、海、虚空の順。1人1行の rev を完遂段階として使い、MAGI の同期とは分ける。
+// 段飛ばしと削除中の追加を SQL でも防ぎ、重複・別端末からの古い報告は現在値を返す。
+async function meditation(request, env) {
+  const user = await requireSyncUser(request, env, { write: true });
+  const { stage } = await readJson(request, 128);
+  if (!Number.isInteger(stage) || stage < 1 || stage > 5) throw new HttpError(400, 'invalid_stage');
+  const row = await env.DB.prepare(
+    `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
+     SELECT id, 'meditation', 'progress', ?2, ?4, 1, ?3 FROM users
+     WHERE id = ?1 AND status = 'active' AND (?2 = 1 OR EXISTS (
+       SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress' AND rev >= ?2 - 1))
+     ON CONFLICT (user_id, app, id) DO UPDATE SET rev = excluded.rev, body = excluded.body, updated_at = excluded.updated_at
+       WHERE sync_items.rev < excluded.rev RETURNING rev`
+  ).bind(user.id, stage, Date.now(), String(stage)).first();
+  const saved = row || await env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id).first();
+  if (!saved || saved.rev < stage) throw new HttpError(409, 'stage_locked');
+  return json({ stage: saved.rev });
 }
 
 async function login(request, env) {
@@ -252,6 +276,7 @@ const ROUTES = {
   [`GET ${CALLBACK_PATH}`]: callback,
   'POST /user/api/logout': logout,
   'POST /user/api/delete': removeAccount,
+  'POST /user/api/meditation': meditation,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),
   'POST /user/api/magi/clear': async (request, env) => json(await clear(env, await requireSyncUser(request, env, { write: true }))),

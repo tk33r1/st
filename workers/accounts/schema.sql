@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS counters (
   PRIMARY KEY (key, day)
 );
 
--- 同期するデータ。app は、ほかの機能でも使うときのための区別（今は magi だけ）
+-- 同期するデータ。app は magi または meditation（id は progress、rev と body は完遂段階）
 CREATE TABLE IF NOT EXISTS sync_items (
   user_id    TEXT NOT NULL,
   app        TEXT NOT NULL,

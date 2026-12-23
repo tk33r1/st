@@ -211,6 +211,28 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 const confirmDelete = async (me, claims) => me.finish(await me.start({ intent: 'delete' }), { auth_time: nowSeconds(), ...claims });
 const deleteAccount = me => me.send('POST', '/user/api/delete', { body: {} });
 
+test('瞑想はサインインした本人だけが順に進め、MAGI 同期とは別に保存する', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
+  const post = (who, stage, headers) => who.send('POST', '/user/api/meditation', { body: { stage }, headers });
+  assert.equal((await post(me, 1)).status, 401);
+  await me.signIn(google); await phone.signIn(google); await other.signIn(passkey);
+  assert.equal((await me.session()).user.meditation, 0);
+  assert.equal((await post(me, 1, { 'X-ST-CSRF': 'bad' })).status, 403);
+  assert.equal((await post(me, 1, { 'X-ST-Account': other.ref })).status, 409);
+  for (const bad of [0, '1', 1.5, 6]) assert.equal((await post(me, bad)).status, 400);
+  assert.equal((await post(me, 5)).status, 409);
+  assert.deepEqual(await (await post(me, 1)).json(), { stage: 1 });
+  assert.equal((await post(me, 3)).status, 409);
+  for (const stage of [2, 3, 4, 5]) assert.deepEqual(await (await post(phone, stage)).json(), { stage });
+  assert.deepEqual(await (await post(me, 2)).json(), { stage: 5 });
+  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200);
+  assert.equal((await me.session()).user.meditation, 5);
+  assert.equal((await other.session()).user.meditation, 0);
+  assert.equal(await confirmDelete(me, google), 'confirm-delete');
+  assert.equal((await deleteAccount(me)).status, 200);
+  assert.equal(count(ctx, 'sync_items'), 0);
+});
+
 test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両方から消し、ほかの人は残す', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
   await me.signIn(google); await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
