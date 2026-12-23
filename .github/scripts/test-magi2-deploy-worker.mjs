@@ -10,15 +10,17 @@ const target='a'.repeat(40),id='11111111-1111-1111-1111-111111111111',key='SYNTH
 
 test('公開用の疎なcheckoutにも、実行スクリプトのすべてのローカル依存を含める',()=>{
   const workflow=readFileSync('.github/workflows/deploy-worker-core.yml','utf8').replaceAll('\r\n','\n');
-  const paths=workflow.match(/sparse-checkout: \|\n([\s\S]*?)sparse-checkout-cone-mode:/)[1].trim().split('\n').map(s=>resolve(s.trim()));
-  const listed=new Set(paths),visited=new Set();
-  function visit(file) {
+  // 1つ目は検査の結果を読むjob、2つ目は公開するjob
+  const lists=[...workflow.matchAll(/sparse-checkout: \|\n([\s\S]*?)sparse-checkout-cone-mode:/g)].map(m=>new Set(m[1].trim().split('\n').map(s=>resolve(s.trim()))));
+  assert.equal(lists.length,2);
+  function visit(file,listed,visited=new Set()) {
     if(visited.has(file))return;visited.add(file);
     assert.ok(listed.has(file),'sparse checkout missing: '+file);
     const source=readFileSync(file,'utf8');
-    for(const match of source.matchAll(/from '(\.\/[^']+)'/g))visit(resolve(dirname(file),match[1]));
+    for(const match of source.matchAll(/from '(\.\/[^']+)'/g))visit(resolve(dirname(file),match[1]),listed,visited);
   }
-  visit(resolve('.github/scripts/magi2-deploy-worker.mjs'));
+  visit(resolve('.github/scripts/wait-magi-chat-check.mjs'),lists[0]);
+  visit(resolve('.github/scripts/magi2-deploy-worker.mjs'),lists[1]);
 });
 test('キーを先に公開せず、版照合の直後に同じdeployで反映し、一時ファイルを消す',async()=>{
   const events=[];let secretFile;

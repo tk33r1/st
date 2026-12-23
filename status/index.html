@@ -115,9 +115,8 @@
       const REPO = 'tk33r1/st';
       const API = `https://api.github.com/repos/${REPO}`;
       const GATE = 'magi-chat-validation.yml';
-      // 目安の秒数（2026-12 の実測: 画面 460〜505、Android 167〜247、検査の合格から公開まで 46〜103）
-      const EST = { gate: 510, android: 200, publish: 90 };
-      const GATE_OVERHEAD = 25; // 検査全体のうち、画面の検査の前後（準備と集計）
+      // 目安の秒数（2026-12 の実測: Android 167〜247、検査の合格から公開まで 46〜103。画面は3組に分けて同時に流す）
+      const EST = { gate: 240, android: 200, browser: 180, publish: 90 };
 
       const $ = id => document.getElementById(id);
       const sec = iso => Date.parse(iso) / 1000;
@@ -162,7 +161,7 @@
       }
 
       function gateEstimate() {
-        const took = runs.filter(r => r.conclusion === 'success').map(r => r.ended - r.started).filter(s => s > 60 && s < 1800).sort((a, b) => a - b);
+        const took = runs.filter(r => r.conclusion === 'success').slice(0, 5).map(r => r.ended - r.started).filter(s => s > 60 && s < 1800).sort((a, b) => a - b);
         return took.length ? took[Math.floor(took.length / 2)] : EST.gate;
       }
 
@@ -225,11 +224,11 @@
       }
 
       function view(run) {
-        const p = phase(run), c = checks.get(run.sha) || {}, gate = gateEstimate();
+        const p = phase(run), c = checks.get(run.sha) || {};
         const published = p === 'live' || p === 'included';
         const steps = [
           step('Android の検査', c.android, EST.android, run.conclusion === 'success'),
-          step('画面の検査', c.browser, gate - GATE_OVERHEAD, run.conclusion === 'success'),
+          step('画面の検査', c.browser, EST.browser, run.conclusion === 'success'),
         ];
         const behind = runs.some(r => r.created < run.created && active(phase(r)));
         const spent = now() - run.ended;
@@ -346,9 +345,19 @@
       async function readChecks(run) {
         if (!run || settled.has(run.sha)) return;
         const list = (await github(`/commits/${run.sha}/check-runs?per_page=100`)).check_runs;
+        // 画面の検査は「browser (組の名前)」に分かれているので、組ごとの最新を1つにまとめる。省いた検査（PR 側）は数えない
         const newest = (name, app) => {
-          const c = list.filter(x => x.name === name && x.app?.slug === app).sort((a, b) => b.id - a.id)[0];
-          return c && { status: c.status, conclusion: c.conclusion, started: c.started_at ? sec(c.started_at) : 0, ended: c.completed_at ? sec(c.completed_at) : 0 };
+          const parts = new Map();
+          for (const x of list.filter(x => (x.name === name || x.name.startsWith(name + ' (')) && x.app?.slug === app && x.conclusion !== 'skipped').sort((a, b) => a.id - b.id)) parts.set(x.name, x);
+          const all = [...parts.values()];
+          if (!all.length) return undefined;
+          const bad = all.find(x => x.status === 'completed' && x.conclusion !== 'success');
+          const done = bad || all.every(x => x.status === 'completed');
+          const starts = all.filter(x => x.started_at).map(x => sec(x.started_at));
+          return {
+            status: done ? 'completed' : 'in_progress', conclusion: bad ? bad.conclusion : done ? 'success' : null,
+            started: starts.length ? Math.min(...starts) : 0, ended: done ? Math.max(...all.map(x => x.completed_at ? sec(x.completed_at) : 0)) : 0
+          };
         };
         checks.set(run.sha, { android: newest('android', 'github-actions'), browser: newest('browser', 'github-actions'), pages: newest('Cloudflare Pages', 'cloudflare-workers-and-pages') });
         if (!active(phase(run))) settled.add(run.sha);

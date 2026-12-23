@@ -32,6 +32,9 @@ concurrency:
 
 jobs:
   target:
+    # リポジトリ内のブランチは push で同じコミットを検査済みなので、PR では繰り返さない（プレビューの公開も push の結果を待つ）。
+    # フォークの PR は push が来ない。Dependabot の PR は dependency-automerge.yml が PR の検査の合格を条件にしている
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Require a full commit SHA when pinning the target
@@ -42,10 +45,28 @@ jobs:
             [[ "$CHECK_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo '::error::A full commit SHA is required'; exit 1; }
           fi
 
+  # 画面の試験は互いに独立なので、別々のマシンで同時に流す。各組が Android（約3分20秒）より短くなるように分けてある（秒は2026-12の実測）。
+  # tests は test-magi-<名前>.mjs。試験を足したら、短い組に足す（漏れと重複は test-magi-chat-publication.mjs が見る）
   browser:
     needs: target
+    name: browser (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: units-replies # 契約と部品の試験 35、返答の操作列 105
+            units: true
+            tests: reply-bar-browser
+          - group: reactions-modes # 絵文字 93、返答のモード 56
+            tests: hover-reactions-browser reply-mode-browser
+          - group: chat-storage # 残りの画面 117、一時チャットと端末保存 27
+            report: true
+            tests: >-
+              camera-browser attach-browser chat-matrix app-header-browser chat-review-browser follow-browser
+              a4-browser ws-browser rethink-browser native-background-browser
+              privacy-native-browser privacy-browser web-history-browser history-transfer-browser
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,37 +83,25 @@ jobs:
           npm --prefix .github/scripts ci --no-audit --no-fund
           .github/scripts/node_modules/.bin/playwright install --with-deps chromium
       - name: Reject incompatible contracts and unverified releases
+        if: matrix.units
         run: |
           node --test .github/scripts/test-magi-chat-contract.mjs .github/scripts/test-magi-release-gate.mjs .github/scripts/test-magi-chat-publication.mjs .github/scripts/test-magi2-deploy-message.mjs
           python .github/scripts/test-magi-production-smoke.py
       - name: Existing regressions
+        if: matrix.units
         # 検索②とクリック記録も magi2 の Worker を読む。検索の検査（search-phase4-validation.yml）は PR だけで動くので、ここでも回す
         run: node --test --test-force-exit .github/scripts/test-magi2.mjs .github/scripts/test-phase4-rank-worker.mjs .github/scripts/test-search-click.mjs
       - name: Require new answers on Web and PWA
+        env:
+          TESTS: ${{ matrix.tests }}
         run: |
-          node .github/scripts/test-magi-camera-browser.mjs
-          node .github/scripts/test-magi-attach-browser.mjs
-          node .github/scripts/test-magi-chat-matrix.mjs
-          node .github/scripts/test-magi-app-header-browser.mjs
-          node .github/scripts/test-magi-chat-review-browser.mjs
-          node .github/scripts/test-magi-follow-browser.mjs
-          node .github/scripts/test-magi-reply-bar-browser.mjs
-          node .github/scripts/test-magi-hover-reactions-browser.mjs
-          node .github/scripts/test-magi-a4-browser.mjs
-          node .github/scripts/test-magi-ws-browser.mjs
-          node .github/scripts/test-magi-reply-mode-browser.mjs
-          node .github/scripts/test-magi-rethink-browser.mjs
-          node .github/scripts/test-magi-native-background-browser.mjs
-      - name: Privacy boundary regression
-        run: |
-          node .github/scripts/test-magi-privacy-native-browser.mjs
-          node .github/scripts/test-magi-privacy-browser.mjs
-      - name: Device storage regression
-        run: |
-          node .github/scripts/test-magi-web-history-browser.mjs
-          node .github/scripts/test-magi-history-transfer-browser.mjs
+          for name in $TESTS; do
+            echo "== $name"
+            node ".github/scripts/test-magi-$name.mjs"
+          done
+      # 配布の検査（magi-release-gate.mjs）が読む browser.json は chat-matrix が書く
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.report
         with:
           name: magi-chat-browser-${{ inputs.sha || github.sha }}
           path: workers/.wrangler/magi-chat-gate/
@@ -162,8 +171,8 @@ jobs:
             magi-app/android/app/build/reports/tests/testDebugUnitTest/
 
   release-readiness:
-    if: always()
-    needs: [browser, android]
+    if: always() && needs.target.result != 'skipped'
+    needs: [target, browser, android]
     runs-on: ubuntu-latest
     steps:
       - name: Missing or unsuccessful jobs block publication

@@ -179,6 +179,7 @@ jobs:
         worker: ${{ fromJSON(needs.plan.outputs.deploy) }}
     permissions:
       contents: read
+      actions: read # 同じコミットの MAGI Chat Gate の結果を読む
     uses: ./.github/workflows/deploy-worker-core.yml
     with:
       worker: ${{ matrix.worker }}

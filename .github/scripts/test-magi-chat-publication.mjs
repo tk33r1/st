@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkRun, waitForCheck} from './wait-magi-chat-check.mjs';
-import {readFileSync} from 'node:fs';
+import {checkRun, reuseCheck, waitForCheck} from './wait-magi-chat-check.mjs';
+import {existsSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {root} from './magi-chat-contract.mjs';
 const sha = 'a'.repeat(40);
@@ -68,15 +68,51 @@ test('公開経路: Pagesは出力開始より前にゲートを実行する', (
 });
 test('公開経路: magi2の検査がキー同期・デプロイに先行する', () => {
   const text = readFileSync(resolve(root, '.github/workflows/deploy-worker-core.yml'), 'utf8');
-  assert.match(text, /magi-chat-check:\n\s+if: inputs.worker == 'magi2'\n\s+uses: .*magi-chat-validation.yml/);
-  assert.match(text, /deploy:\n\s+needs: \[magi-chat-check\]/);
-  assert.match(text, /needs.magi-chat-check.result == 'success'/);
+  // 合格済みの結果が確かめられないときは、必ず検査を走らせる（読む処理が落ちたときも passed は空）
+  assert.match(text, /magi-chat-check:\n\s+needs: \[magi-chat-result\]\n\s+if: \$\{\{ !cancelled\(\) && inputs.worker == 'magi2' && needs.magi-chat-result.outputs.passed != 'true' \}\}\n\s+uses: .*magi-chat-validation.yml/);
+  assert.match(text, /deploy:\n\s+needs: \[magi-chat-result, magi-chat-check\]\n\s+if: always\(\) && \(inputs.worker != 'magi2' \|\| needs.magi-chat-result.outputs.passed == 'true' \|\| needs.magi-chat-check.result == 'success'\)\n/);
+  assert.match(text, /CHECK_SHA: \$\{\{ inputs.sha \}\}/);
+  assert.doesNotMatch(text, /continue-on-error/);
+  // 呼び出し側の権限が足りないと、GitHub は公開の workflow を始めない
+  assert.match(readFileSync(resolve(root, '.github/workflows/deploy-worker.yml'), 'utf8'), /\n  actions: read/);
+  assert.match(readFileSync(resolve(root, '.github/workflows/ai-model-watch.yml'), 'utf8'), /actions: read[^\n]*\n    uses: \.\/\.github\/workflows\/deploy-worker-core\.yml/);
+});
+test('magi2の公開: 同じSHAの合格だけを使い回し、それ以外は検査をやり直す', async () => {
+  const reply = (...runs) => ({status: 200, json: async () => ({workflow_runs: runs})});
+  const ask = (replies, options = {}) => { let n = 0; return reuseCheck(sha, {pause: async () => {}, fetcher: async () => {
+    const r = replies[Math.min(n++, replies.length - 1)]; if (!r) throw new TypeError('network'); return r;
+  }, ...options}); };
+  assert.equal(await ask([reply(run())]), true);
+  assert.equal(await ask([reply(run({status: 'in_progress', conclusion: null})), null, reply(run())]), true, '進行中の検査は終わりを待つ');
+  assert.equal(await ask([reply()]), false);
+  assert.equal(await ask([reply(run({head_sha: 'b'.repeat(40)}))]), false);
+  assert.equal(await ask([reply(run({event: 'pull_request'}))]), false);
+  assert.equal(await ask([reply(run(), run({id: 2, conclusion: 'failure'}))]), false, '古い合格より新しい失敗を見る');
+  assert.equal(await ask([reply(run({conclusion: 'cancelled'}))]), false);
+  assert.equal(await ask([{status: 403}]), false);
+  assert.equal(await ask([reply(run({status: 'in_progress', conclusion: null}))], {timeout: 0}), false);
+});
+test('検査の分担: 画面の試験は漏れも重複もなく、どれか1組に入る', () => {
+  const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8').replace(/\r\n/g, '\n');
+  const groups = [...text.matchAll(/^          - group: [^\n]*\n((?:            [^\n]*\n)+)/gm)].map(m => m[1]);
+  assert.equal(groups.length, 3);
+  const names = groups.flatMap(g => g.slice(g.indexOf('tests:') + 6).replace('>-', '').trim().split(/\s+/));
+  // 減らすときは、ここも意図して直す
+  assert.deepEqual([...names].sort(), ['a4-browser', 'app-header-browser', 'attach-browser', 'camera-browser', 'chat-matrix', 'chat-review-browser',
+    'follow-browser', 'history-transfer-browser', 'hover-reactions-browser', 'native-background-browser', 'privacy-browser', 'privacy-native-browser',
+    'reply-bar-browser', 'reply-mode-browser', 'rethink-browser', 'web-history-browser', 'ws-browser']);
+  for (const name of names) assert(existsSync(resolve(root, '.github/scripts/test-magi-' + name + '.mjs')), name);
+  assert.equal(groups.filter(g => /units: true/.test(g)).length, 1);
+  // 配布の検査が読む browser.json は chat-matrix の組が残す
+  assert.deepEqual(groups.filter(g => /report: true/.test(g)), groups.filter(g => /\bchat-matrix\b/.test(g)));
 });
 test('公開経路: Webと実Javaの両方が成功しなければCIを合格にしない', () => {
   const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8');
-  assert.match(text, /needs: \[browser, android\]/);
+  assert.match(text, /if: always\(\) && needs.target.result != 'skipped'\n    needs: \[target, browser, android\]/);
   assert.match(text, /test "\$BROWSER_RESULT" = success && test "\$ANDROID_RESULT" = success/);
   assert.doesNotMatch(text, /continue-on-error/);
   // タグの push で同じコミットを検査し直すと、Pages がその終了を待って時間切れになる（7.7.5 で発生）
+  // PR で省くのは、push で同じコミットを検査しているリポジトリ内のブランチだけ
+  assert.match(text, /if: github.event_name != 'pull_request' \|\| github.event.pull_request.head.repo.full_name != github.repository \|\| github.event.pull_request.user.login == 'dependabot\[bot\]'\n/);
   assert.match(text, /  push:\n(?: +#.*\n)* +branches: \['\*\*'\]\n/);
 });

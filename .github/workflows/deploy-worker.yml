@@ -35,6 +35,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # magi2 は同じコミットの MAGI Chat Gate の結果を読む（deploy-worker-core.yml）
 
 # 同じ Worker のデプロイを重ねない（後から押したほうを待たせる）
 concurrency:

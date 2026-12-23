@@ -37,15 +37,46 @@ permissions:
   contents: read
 
 jobs:
-  magi-chat-check:
+  # 同じコミットの検査が済んでいれば（進行中なら終わりを待って）その合格を使う。合格を確かめられないときは下で検査する。
+  # actions: read は呼び出し側の workflow にも要る
+  magi-chat-result:
     if: inputs.worker == 'magi2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.sha }}
+        sparse-checkout: |
+          .node-version
+          .github/scripts/wait-magi-chat-check.mjs
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+    - name: Look for a passed check of the same commit
+      id: result
+      env:
+        CHECK_SHA: ${{ inputs.sha }}
+        MAGI_CHECK_GITHUB_TOKEN: ${{ github.token }}
+      run: node .github/scripts/wait-magi-chat-check.mjs --reuse >> "$GITHUB_OUTPUT"
+
+  magi-chat-check:
+    needs: [magi-chat-result]
+    if: ${{ !cancelled() && inputs.worker == 'magi2' && needs.magi-chat-result.outputs.passed != 'true' }}
     uses: ./.github/workflows/magi-chat-validation.yml
     with:
       sha: ${{ inputs.sha }}
 
   deploy:
-    needs: [magi-chat-check]
-    if: always() && (needs.magi-chat-check.result == 'success' || needs.magi-chat-check.result == 'skipped')
+    needs: [magi-chat-result, magi-chat-check]
+    if: always() && (inputs.worker != 'magi2' || needs.magi-chat-result.outputs.passed == 'true' || needs.magi-chat-check.result == 'success')
     runs-on: ubuntu-latest
     outputs:
       version-id: ${{ steps.published.outputs.version-id }}

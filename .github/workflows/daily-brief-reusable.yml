@@ -132,7 +132,7 @@ jobs:
       run: python .github/scripts/websub-ping.py --media "$MEDIA"
 
     # 号ページの公開反映を待ってから公式 X へポストし、投稿 ID を号の JSON に記録する。
-    # 公開は同じ SHA の MAGI Chat Gate（5〜12分）と Pages のビルドを待つので、長めに待つ（反映を確かめられなくてもポストは続ける）。
+    # 公開は同じ SHA の MAGI Chat Gate（4〜12分）と Pages のビルドを待つので、長めに待つ（反映を確かめられなくてもポストは続ける）。
     # 投稿 ID は二重投稿の抑止を兼ねるので、push はほかの bot と同じく push-with-retry.sh で弾かれても取り込み直す。
     - name: Post to X
       if: steps.generate.outputs.published == 'true'
