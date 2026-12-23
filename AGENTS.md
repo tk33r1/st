@@ -44,6 +44,7 @@
 | `glitch/` | 技術ブログ。記事メタは `data/glitch.json` にだけ持ち、`glitch/assets/glitch.js` が描く（記事を足すときは HTML ではなく JSON を編集する）。コメントは `workers/comments` |
 | `dj/` | DJ 関連。`index.html`（ポートフォリオ。末尾に出演オファーフォーム）、`schedule/`（日程調整）、`request/`（曲リクエスト。`catalog.js` は iTunes 検索と AI 推薦曲の照合、`event-qr.js` は回の QR 画像（QR Palette の部品を借りる））、`booth/`（ブースコンソール。`audio-analysis.js` は30秒プレビューから BPM とキーをブラウザ内で推定する。音声はどこにも送らない）。共通部品は `dj/assets/`: `dj-modal.js`+`.css`（モーダル）、`dj-request-core.js`（`request/` と `booth/` の共通処理、`window.DJRequestCore`。API 呼び出し・localStorage・プレビューの再生・日時の整形・`escapeHTML`・`appleHref`） |
 | `job/` | 職務ページと日刊ブリーフ（`nitoridaily/`・`retailtechdaily/`。号ページは GitHub Actions が生成する。横断検索の索引は年ごとに分け、`search-index.json` に最新の年の記事と年の一覧、それより前の年は `search-index-<年>.json`）。日刊の共通部品は `job/assets/` |
+| `status/` | 公開の進み具合（push → 検査 → 公開 → 本番）を見る手元用のページ。noindex で、どこからもリンクしない。GitHub の公開 API を鍵なしで読む（1時間60回まで）。本番に出ている版は、`build.sh` が `_site` にだけ作る `data/deploy.json` で見分ける。検査の job 名（`browser`・`android`）や workflow のファイル名を変えたらここも直す |
 | `magi/`, `contact/`, `thought/` | 個別ページ（`magi/` は旧 MAGI で、`workers/magi` を呼ぶ） |
 | `motovlog/` | ハーレーのモトブログ（LIBERTY MOTOVLOG）。OGP は `.github/scripts/ogp/generate-motovlog.js` |
 | `anniversary/` | 記念日ページ |

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- push が本番に出るまでの進み具合を見る手元用のページ。検索には出さない -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <title>公開の進み具合 | tk.st</title>
+  <link rel="icon" href="/images/favicons/st-favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #0b0f0e; --card: #121816; --line: #2a3532; --text: #e6efec; --sub: #9fb0ab;
+      --accent: #63e6ae; --track: #22302b; --bad: #ff8f8f; --warn: #f0c060;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7f6; --card: #ffffff; --line: #d3dcd9; --text: #17211e; --sub: #51625d;
+        --accent: #08734f; --track: #dde7e3; --bad: #b3261e; --warn: #8a5a00;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+      font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+      padding: 24px max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+    main { max-width: 680px; margin: 0 auto; }
+    a { color: var(--accent); }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .num { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", monospace; font-variant-numeric: tabular-nums; }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    h1 { font-size: 1.125rem; margin: 0; }
+    #reload { min-height: 44px; padding: 0 16px; background: none; border: 1px solid var(--line); border-radius: 8px; }
+    #reload:disabled { opacity: .5; cursor: default; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+    #commit { margin: 0; color: var(--sub); font-size: .875rem; overflow-wrap: anywhere; }
+    #state { margin: 8px 0 0; font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
+    #left { margin: 2px 0 14px; color: var(--sub); }
+    .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+    .bar > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .6s linear; }
+    #total { height: 14px; border-radius: 7px; }
+    .is-bad #state { color: var(--bad); }
+    .is-bad .bar.bad > span { background: var(--bad); }
+
+    #steps { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; }
+    #steps li { display: grid; grid-template-columns: 1.5em 1fr auto; column-gap: 8px; align-items: center; }
+    #steps .bar { grid-column: 2 / 4; margin-top: 4px; }
+    #steps .time { color: var(--sub); font-size: .875rem; }
+    #steps .mark { text-align: center; }
+    #steps .done .mark { color: var(--accent); }
+    #steps .bad .mark, #steps .bad .time { color: var(--bad); }
+    #steps .bad .bar > span { background: var(--bad); }
+    #steps .wait { color: var(--sub); }
+    #links { margin: 20px 0 0; font-size: .875rem; }
+
+    h2 { font-size: 1rem; margin: 28px 0 8px; }
+    #list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+    #list button {
+      width: 100%; min-height: 48px; padding: 10px 8px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line);
+      display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline;
+    }
+    #list button[aria-pressed="true"] { background: var(--card); box-shadow: inset 3px 0 var(--accent); }
+    #list .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #list .meta { grid-column: 1 / 3; color: var(--sub); font-size: .8125rem; }
+    #list .tag { font-size: .8125rem; color: var(--sub); white-space: nowrap; }
+    #list .tag.now { color: var(--accent); font-weight: 700; }
+    #list .tag.run { color: var(--warn); }
+    #list .tag.bad { color: var(--bad); }
+
+    #note { margin: 14px 0 0; font-size: .875rem; color: var(--warn); }
+    footer { margin-top: 24px; color: var(--sub); font-size: .8125rem; }
+    footer p { margin: 0 0 6px; }
+    @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <h1>公開の進み具合</h1>
+      <button type="button" id="reload">更新</button>
+    </header>
+
+    <section class="card" id="card" aria-label="選んだ版の進み具合">
+      <p id="commit"></p>
+      <p id="state" role="status">読み込み中…</p>
+      <p id="left"></p>
+      <div class="bar" id="total" role="progressbar" aria-label="全体の進み具合" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+      <ol id="steps"></ol>
+      <p id="links" hidden></p>
+    </section>
+    <p id="note" role="status" hidden></p>
+
+    <h2>最近の版</h2>
+    <ul id="list"></ul>
+
+    <footer>
+      <p id="updated"></p>
+      <p>残り時間は、最近かかった時間から出した目安です。公開を省く印（[skip ci]）の付いた自動更新は出ません。</p>
+      <p>GitHub の公開情報を鍵なしで読めるのは1時間に60回までです。1回の更新で1〜2回分を使うため、進行中は1分ごと、それ以外は5分ごとに更新します。</p>
+    </footer>
+    <noscript>このページの表示には JavaScript が必要です。</noscript>
+  </main>
+
+  <script>
+    'use strict';
+    (() => {
+      const REPO = 'tk33r1/st';
+      const API = `https://api.github.com/repos/${REPO}`;
+      const GATE = 'magi-chat-validation.yml';
+      // 目安の秒数（2026-12 の実測: 画面 460〜505、Android 167〜247、検査の合格から公開まで 46〜103）
+      const EST = { gate: 510, android: 200, publish: 90 };
+      const GATE_OVERHEAD = 25; // 検査全体のうち、画面の検査の前後（準備と集計）
+
+      const $ = id => document.getElementById(id);
+      const sec = iso => Date.parse(iso) / 1000;
+      const now = () => Date.now() / 1000;
+      const clock = t => new Date(t * 1000).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+      const span = s => { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}秒` : `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`; };
+
+      let runs = [];           // 新しい順。1つのコミットに1件
+      let deploy;              // undefined = 未取得、null = 本番に版のファイルが無い・読めない
+      const checks = new Map(); // SHA → { android, browser, pages }
+      const settled = new Set(); // もう変わらないので読み直さない SHA
+      let picked = null;       // 利用者が選んだ SHA。null なら自動
+      let readAt = 0, nextAt = 0, deployAt = 0, blockedUntil = 0, busy = false, error = '';
+
+      // 検査の対象のコミット。wait-magi-chat-check.mjs の checkedSha と同じ読み方
+      function checkedSha(run) {
+        if (run.event !== 'workflow_dispatch') return run.head_sha;
+        const title = String(run.display_title || '');
+        if (!title.startsWith('MAGI Chat Gate ')) return run.head_sha;
+        const match = /^MAGI Chat Gate ([a-f0-9]{40})$/.exec(title);
+        return match ? match[1] : null;
+      }
+
+      function readRuns(data) {
+        const seen = new Map();
+        for (const r of [...data.workflow_runs].sort((a, b) => b.id - a.id)) {
+          const sha = checkedSha(r);
+          // SHA を指定した手動の検査は、起動時の main のコミット情報しか持たないので載せない
+          if (!sha || sha !== r.head_sha || !['push', 'workflow_dispatch'].includes(r.event)) continue;
+          if (seen.has(sha)) { seen.get(sha).created = Math.min(seen.get(sha).created, sec(r.created_at)); continue; }
+          seen.set(sha, {
+            sha, id: Number(r.id), created: sec(r.created_at), started: sec(r.run_started_at || r.created_at), ended: sec(r.updated_at),
+            status: r.status, conclusion: r.conclusion,
+            message: String(r.head_commit?.message || '').split('\n')[0], bot: /\[bot\]/.test(r.head_commit?.author?.name || '')
+          });
+        }
+        return [...seen.values()].sort((a, b) => b.created - a.created);
+      }
+
+      function gateEstimate() {
+        const took = runs.filter(r => r.conclusion === 'success').map(r => r.ended - r.started).filter(s => s > 60 && s < 1800).sort((a, b) => a - b);
+        return took.length ? took[Math.floor(took.length / 2)] : EST.gate;
+      }
+
+      // live = いま本番に出ている版、included = それより前（後の版に含まれて公開済み）
+      function phase(run) {
+        const pages = checks.get(run.sha)?.pages;
+        const live = deploy && runs.find(r => r.sha === deploy.commit);
+        if (live && run.sha === live.sha) return 'live';
+        if (live && run.created < live.created) return 'included';
+        if (!deploy && pages?.conclusion === 'success') return 'included';
+        if (run.status !== 'completed') return 'checking';
+        if (run.conclusion !== 'success') return 'failed';
+        if (pages?.status === 'completed' && pages.conclusion !== 'success') return 'stopped';
+        // 出ている版が一覧に無い（版のファイルができる前・一覧より古いか新しい）ときは、合格から時間がたっていれば公開済みとみなす
+        return !live && now() - run.ended > 1800 ? 'included' : 'publishing';
+      }
+      const active = p => p === 'checking' || p === 'publishing';
+
+      // 古い版から順に、公開が終わる見込みの時刻を積む（公開は1つずつ進む）
+      function finishTimes() {
+        const gate = gateEstimate(), out = new Map();
+        let previous = 0;
+        for (const run of [...runs].reverse()) {
+          const p = phase(run);
+          if (!active(p)) continue;
+          const checked = p === 'checking' ? Math.max(now(), run.started + gate) : run.ended;
+          previous = Math.max(checked, previous) + EST.publish;
+          out.set(run.sha, previous);
+        }
+        return out;
+      }
+
+      function selected() {
+        return runs.find(r => r.sha === picked)
+          || runs.find(r => !r.bot && active(phase(r))) || runs.find(r => active(phase(r))) || runs[0];
+      }
+
+      function step(label, job, estimate, passed) {
+        if (!job && passed) return { label, kind: 'done', fill: 1, time: '' }; // 時間をまだ読んでいない
+        if (!job || job.status !== 'completed' && !job.started) return { label, kind: 'wait', fill: 0, time: '待っています' };
+        if (job.status === 'completed') {
+          const good = job.conclusion === 'success', took = job.ended && job.started ? span(job.ended - job.started) : '';
+          return { label, kind: good ? 'done' : 'bad', fill: 1, time: good ? took : '不合格' };
+        }
+        const spent = now() - job.started;
+        return { label, kind: 'run', fill: Math.min(.97, spent / estimate), time: `${span(spent)} ／ 約${span(estimate)}` };
+      }
+
+      function view(run) {
+        const p = phase(run), c = checks.get(run.sha) || {}, gate = gateEstimate();
+        const published = p === 'live' || p === 'included';
+        const steps = [
+          step('Android の検査', c.android, EST.android, run.conclusion === 'success'),
+          step('画面の検査', c.browser, gate - GATE_OVERHEAD, run.conclusion === 'success'),
+        ];
+        const behind = runs.some(r => r.created < run.created && active(phase(r)));
+        const spent = now() - run.ended;
+        steps.push(published ? { label: '公開の処理', kind: 'done', fill: 1, time: '' }
+          : p === 'stopped' ? { label: '公開の処理', kind: 'bad', fill: 1, time: '止まりました' }
+            : p === 'publishing' ? { label: '公開の処理', kind: 'run', fill: behind ? .1 : Math.min(.97, spent / EST.publish), time: behind ? '前の版の後に進みます' : `${span(spent)} ／ 約${span(EST.publish)}` }
+              : { label: '公開の処理', kind: 'wait', fill: 0, time: p === 'failed' ? '進みません' : '検査の後' });
+        steps.push(published
+          ? { label: '本番に反映', kind: 'done', fill: 1, time: p === 'live' && deploy?.built ? `${clock(deploy.built)} 頃` : '' }
+          : { label: '本番に反映', kind: 'wait', fill: 0, time: '' });
+
+        const end = finishTimes().get(run.sha), left = end - now();
+        const state = {
+          live: '本番に出ています', included: '公開済みです（今は後の版が出ています）',
+          checking: run.status === 'in_progress' ? '検査しています' : '検査の順番を待っています',
+          publishing: '公開を待っています', failed: '検査で止まりました', stopped: '公開の処理で止まりました'
+        }[p];
+        const hint = p === 'failed' ? 'この版は公開されません。本番は前の版のままです。'
+          : p === 'stopped' ? 'この版は出ていません。次の版が公開されると、一緒に反映されます。'
+            : published ? '' : left < 5 ? 'いつもより時間がかかっています。'
+              : `あと約${left < 90 ? Math.ceil(left / 10) * 10 + '秒' : Math.round(left / 60) + '分'}（${clock(end)} 頃）`;
+        const whole = published ? 1 : !active(p) ? 1 : Math.min(.99, (now() - run.created) / Math.max(1, end - run.created));
+        return { p, steps, state, hint, whole, bad: p === 'failed' || p === 'stopped' };
+      }
+
+      const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+      function drawBar(el, fill) { el.firstElementChild.style.width = `${(fill * 100).toFixed(1)}%`; }
+      const MARK = { done: '✓', bad: '✕', run: '▶', wait: '・' };
+      const WORD = { done: '完了', bad: '停止', run: '進行中', wait: '待機中' };
+
+      function draw() {
+        const run = selected();
+        if (!run) {
+          setText($('state'), readAt ? 'まだ読み込めていません' : '読み込み中…');
+        } else {
+          const v = view(run);
+          setText($('commit'), `${run.sha.slice(0, 8)}  ${clock(run.created)}  ${run.message}`);
+          setText($('state'), v.state); setText($('left'), v.hint);
+          $('card').classList.toggle('is-bad', v.bad); $('total').classList.toggle('bad', v.bad);
+          drawBar($('total'), v.whole); $('total').setAttribute('aria-valuenow', String(Math.round(v.whole * 100)));
+          $('total').setAttribute('aria-valuetext', v.state);
+          v.steps.forEach((s, i) => {
+            let li = $('steps').children[i];
+            if (!li) {
+              li = document.createElement('li');
+              for (const cls of ['mark', 'name', 'time num', 'bar']) { const el = document.createElement(cls === 'bar' ? 'div' : 'span'); el.className = cls; li.append(el); }
+              li.lastChild.append(document.createElement('span')); li.lastChild.setAttribute('aria-hidden', 'true');
+              li.firstChild.setAttribute('role', 'img');
+              $('steps').append(li);
+            }
+            if (li.className !== s.kind) li.className = s.kind;
+            const [mark, name, time, bar] = li.children;
+            setText(mark, MARK[s.kind]); mark.setAttribute('aria-label', WORD[s.kind]);
+            setText(name, s.label); setText(time, s.time); drawBar(bar, s.fill);
+          });
+          const link = $('links');
+          if (link.dataset.id !== String(run.id)) {
+            const a = document.createElement('a');
+            a.href = `https://github.com/${REPO}/actions/runs/${run.id}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'GitHub で検査の詳細を見る';
+            link.replaceChildren(a); link.dataset.id = run.id; link.hidden = false;
+          }
+          const title = v.bad ? '✕ 停止' : active(v.p) ? `${Math.round(v.whole * 100)}% 公開中` : '✓ 公開済み';
+          if (!document.title.startsWith(title)) document.title = `${title} | tk.st`;
+        }
+        drawList(run);
+        const text = blockedUntil > now() ? `GitHub から読める回数の上限に達しました。${clock(blockedUntil)} 頃に再開します。本番に出たかどうかは、引き続き確かめています。` : error;
+        setText($('note'), text); $('note').hidden = !text;
+        if (readAt) setText($('updated'), `最終更新 ${clock(readAt)}（次は ${clock(nextAt)} 頃）`);
+        $('reload').disabled = busy || blockedUntil > now() || now() - readAt < 10;
+      }
+
+      const TAG = { live: ['本番', 'now'], included: ['公開済み', ''], checking: ['検査中', 'run'], publishing: ['公開待ち', 'run'], failed: ['検査で停止', 'bad'], stopped: ['公開で停止', 'bad'] };
+      let listKey = '';
+      function drawList(current) {
+        const rows = runs.slice(0, 8).map(r => [r, TAG[phase(r)]]);
+        const key = JSON.stringify([current?.sha, rows.map(([r, t]) => [r.sha, t[0]])]);
+        if (key === listKey) return;
+        listKey = key;
+        const focused = document.activeElement?.dataset?.sha;
+        $('list').replaceChildren(...rows.map(([r, [word, cls]]) => {
+          const li = document.createElement('li'), b = document.createElement('button');
+          b.type = 'button'; b.dataset.sha = r.sha; b.setAttribute('aria-pressed', String(r === current));
+          const part = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; b.append(s); };
+          part('msg', r.message || '（説明なし）'); part('tag ' + cls, word);
+          part('meta num', `${new Date(r.created * 1000).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${clock(r.created)}  ${r.sha.slice(0, 8)}${r.bot ? '  自動更新' : ''}`);
+          li.append(b); return li;
+        }));
+        if (focused) $('list').querySelector(`[data-sha="${focused}"]`)?.focus();
+      }
+
+      let quota = { left: 60, reset: 0 };
+      async function github(path) {
+        const res = await fetch(API + path, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+        const left = res.headers.get('x-ratelimit-remaining'), reset = Number(res.headers.get('x-ratelimit-reset'));
+        if (left !== null) quota = { left: Number(left), reset };
+        if (res.status === 403 || res.status === 429) {
+          blockedUntil = Math.max(now() + (Number(res.headers.get('retry-after')) || 60), left === '0' ? reset : 0);
+          throw new Error('limit');
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }
+
+      async function readDeploy() {
+        deployAt = now();
+        try {
+          const res = await fetch(`/data/deploy.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+          const data = res.ok ? await res.json() : null;
+          if (data && /^[a-f0-9]{40}$/.test(data.commit)) deploy = { commit: data.commit, built: sec(data.built_at) || 0 };
+          else if (deploy === undefined) deploy = null;
+        } catch (_) { if (deploy === undefined) deploy = null; }
+      }
+
+      async function readChecks(run) {
+        if (!run || settled.has(run.sha)) return;
+        const list = (await github(`/commits/${run.sha}/check-runs?per_page=100`)).check_runs;
+        const newest = (name, app) => {
+          const c = list.filter(x => x.name === name && x.app?.slug === app).sort((a, b) => b.id - a.id)[0];
+          return c && { status: c.status, conclusion: c.conclusion, started: c.started_at ? sec(c.started_at) : 0, ended: c.completed_at ? sec(c.completed_at) : 0 };
+        };
+        checks.set(run.sha, { android: newest('android', 'github-actions'), browser: newest('browser', 'github-actions'), pages: newest('Cloudflare Pages', 'cloudflare-workers-and-pages') });
+        if (!active(phase(run))) settled.add(run.sha);
+      }
+
+      // 残りの回数を、回復する時刻まで持たせる間隔にする（1回の更新で最大2回読む）
+      function schedule() {
+        const busyNow = runs.some(r => active(phase(r)));
+        const spread = quota.reset > now() ? (quota.reset - now()) / Math.max(1, Math.floor(quota.left / 2)) : 0;
+        nextAt = Math.max(now() + Math.max(busyNow ? 60 : 300, quota.left < 30 ? spread : 0), blockedUntil);
+      }
+
+      async function refresh() {
+        if (busy || blockedUntil > now()) return;
+        busy = true; draw();
+        try {
+          const [data] = await Promise.all([github(`/actions/workflows/${GATE}/runs?branch=main&per_page=15`), readDeploy()]);
+          runs = readRuns(data);
+          for (const sha of settled) { const r = runs.find(x => x.sha === sha); if (r && active(phase(r))) settled.delete(sha); } // 検査のやり直し
+          await readChecks(selected());
+          error = '';
+        } catch (e) {
+          error = e.message === 'limit' ? '' : '最新の状態を読めませんでした。少し待ってから自動で読み直します。';
+        }
+        readAt = now(); busy = false; schedule(); draw();
+      }
+
+      $('reload').addEventListener('click', refresh);
+      $('list').addEventListener('click', async e => {
+        const b = e.target.closest('button[data-sha]');
+        if (!b) return;
+        picked = b.dataset.sha; draw();
+        if (!checks.has(picked) && blockedUntil <= now()) {
+          try { await readChecks(selected()); } catch (_) { error = '検査の詳しい時間を読めませんでした。'; }
+          draw();
+        }
+      });
+      // 見ていない間は読まない。戻ったら、予定の時刻を過ぎていればすぐ読む
+      setInterval(async () => {
+        if (document.hidden) return;
+        if (now() >= nextAt) refresh();
+        else if (runs.some(r => active(phase(r))) && now() - deployAt >= 15) await readDeploy();
+        draw();
+      }, 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && now() >= nextAt) refresh(); });
+      refresh();
+    })();
+  </script>
+</body>
+
+</html>
