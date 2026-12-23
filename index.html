@@ -713,7 +713,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .meditation-overlay {
+    .matrix-overlay, .meditation-overlay {
       position: fixed;
       inset: 0;
       width: 100%;
@@ -734,7 +734,31 @@
       outline: none;
       color-scheme: dark;
     }
-    .meditation-overlay::backdrop { background: transparent }
+    .matrix-overlay::backdrop, .meditation-overlay::backdrop { background: transparent }
+    .matrix-overlay canvas { display: block; width: 100%; height: 100%; pointer-events: none }
+    .matrix-bar {
+      position: absolute; display: flex; align-items: center; justify-content: space-between;
+      height: 40px; padding-left: 12px; gap: 4px; font-size: 12px;
+      color: var(--secondary-color); background: var(--surface-alt);
+    }
+    .matrix-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+    .matrix-bar button {
+      height: 100%; flex-shrink: 0; font: inherit; background: transparent;
+      color: var(--primary-color); padding: 0 12px; border: none; cursor: pointer;
+    }
+    .matrix-bar button:focus-visible { outline: 1px solid currentColor; outline-offset: -3px }
+    .matrix-bar button:hover { background: var(--primary-bg) }
+    .matrix-bar::after {
+      content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 1px;
+      transform-origin: left; transform: scaleX(var(--reveal, 0)); background: var(--primary-color);
+    }
+    .matrix-running #input-line { visibility: hidden; min-height: 32px }
+    .matrix-running #status-lang { font-size: 0 }
+    .matrix-running #status-lang::after { content: 'matrix.bin'; font-size: 10px }
+    @media (max-width: 480px) {
+      .matrix-bar { font-size: 11px; padding-left: 8px }
+      .matrix-bar button { padding: 0 8px }
+    }
     .meditation-field, .meditation-field canvas { position: absolute; inset: 0; width: 100%; height: 100% }
     .meditation-field {
       background: radial-gradient(ellipse at 50% 44%, #0b1a27, #050c16 48%, #02050b);
@@ -1055,7 +1079,7 @@
         }
     }
 
-    body.choreomania-active {
+    body.choreomania-active:not(.matrix-running) {
       --mouse-x: 0.5;
       --mouse-y: 0.5;
       animation: choreoBeat calc(60s / var(--bpm)) infinite ease-in-out;
@@ -1070,20 +1094,20 @@
        keeps its own box steady (it still rides its parent) so text stays readable and
        aimable. If the UI ever gets too wild to click, the Command Palette sits outside
        #app and never moves: Ctrl+Shift+P → choreomania turns it back off. */
-    body.choreomania-active #app *:not(input) {
+    body.choreomania-active:not(.matrix-running) #app *:not(input) {
       transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), color 0.2s;
       animation: none !important;
       overflow: visible !important;
     }
 
-    body.choreomania-active #app .fade-in { opacity: 1 !important }
+    body.choreomania-active:not(.matrix-running) #app .fade-in { opacity: 1 !important }
 
     /* will-change は付けない。#app の全要素に付けると要素ごとに合成レイヤーができ、GPU のメモリを使い切る */
-    body.choreomania-active #app *:nth-child(odd):not(input) {
+    body.choreomania-active:not(.matrix-running) #app *:nth-child(odd):not(input) {
       transform: translate(calc((var(--mouse-x) - 0.5) * 30px), calc((var(--mouse-y) - 0.5) * 20px)) scale(calc(0.95 + var(--mouse-y) * 0.1)) !important;
     }
 
-    body.choreomania-active #app *:nth-child(even):not(input) {
+    body.choreomania-active:not(.matrix-running) #app *:nth-child(even):not(input) {
       transform: translate(calc((var(--mouse-x) - 0.5) * -30px), calc((var(--mouse-y) - 0.5) * -20px)) scale(calc(1.05 - var(--mouse-x) * 0.1)) !important;
     }
 
@@ -1091,19 +1115,19 @@
        (each its own stacking context, both auto z-index) the later sibling wins and its
        opaque background swallows the clicks — about half the buttons became no-ops. Lift
        the bar above its neighbour: paint order only, nothing dances any less. */
-    body.choreomania-active #activitybar {
+    body.choreomania-active:not(.matrix-running) #activitybar {
       position: relative;
       z-index: 60;
     }
 
-    body.choreomania-active #app span:not(.hidden) { display: inline-block }
+    body.choreomania-active:not(.matrix-running) #app span:not(.hidden) { display: inline-block }
 
-    body.choreomania-active #app :is(span, a, pre, [class*="text-"], .glow) {
+    body.choreomania-active:not(.matrix-running) #app :is(span, a, pre, [class*="text-"], .glow) {
       color: hsl(calc((var(--mouse-x) + var(--mouse-y)) * 180), 80%, 60%) !important;
       text-shadow: 0 0 8px currentColor;
     }
 
-    body.choreomania-active #app svg {
+    body.choreomania-active:not(.matrix-running) #app svg {
       color: hsl(calc(var(--mouse-y) * 360), 80%, 60%) !important;
       fill: currentColor;
       transform: rotate(calc((var(--mouse-x) - 0.5) * 90deg));
@@ -4748,7 +4772,7 @@
     <h3><a href="?cmd=meltdown">meltdown</a></h3>
     <p>And rebuild</p>
     <h3><a href="?cmd=matrix">matrix</a></h3>
-    <p>Enter the Matrix</p>
+    <p>What am I made of?</p>
     <h3><a href="?cmd=meditation">meditation</a></h3>
     <p>Clear your mind</p>
     <h3><a href="?cmd=rampage">rampage</a></h3>
@@ -6004,7 +6028,7 @@ function cleanAgentAlternativesItem(item) {
       choreomania: { desc: ['Merging souls in ecstasy', '心の壁を溶かすエクスタシー'], file: 'choreomania.py', icon: '∿', ext: true },
       meltdown: { desc: ['And rebuild', 'そしてrebuild'], file: 'meltdown.sh', icon: '⚠', color: '#e0a93e', ext: true },
       rebuild: { desc: ['Restore the system', 'システムを復旧する'], ext: 'meltdown' },
-      matrix: { desc: ['Enter the Matrix', 'マトリックスへ'], file: 'matrix.bin', icon: '░', color: '#4eb85a', ext: true },
+      matrix: { desc: ['What am I made of?', '私は何でできているのか。'], file: 'matrix.bin', icon: '░', color: '#4eb85a', ext: true },
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
       web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true }
@@ -6895,6 +6919,443 @@ function cleanAgentAlternativesItem(item) {
       setBpmStatus(root, 0);
     });
 
+    // matrix.bin が読むのは公開プロフィールと開いている文書だけ。端末の入力・検索・会話は拾わない。
+    function matrixSlides(tab) {
+      const version = 'ver.' + currentVersion + '.0';
+      const profile = [displayName(), config.job_title, version];
+      // スクロールした先の項目から巡回する。タイムラインの絞り込みもそのまま引き継ぐ。
+      const fromHere = (selector, items) => {
+        const edge = DOM.editor.getBoundingClientRect();
+        const nodes = DOM.output.querySelectorAll(selector);
+        const visible = [];
+        let start = -1;
+        nodes.forEach((node, i) => {
+          const r = node.getBoundingClientRect();
+          if (!r.height || !items[i]) return;
+          if (start < 0 && r.bottom > edge.top && r.top < edge.bottom) start = visible.length;
+          visible.push(items[i]);
+        });
+        if (!visible.length) return items;
+        return start > 0 ? visible.slice(start).concat(visible.slice(0, start)) : visible;
+      };
+      let slides;
+      switch (tab) {
+        case 'timeline':
+          slides = fromHere('.tl-item', TIMELINE_DATA).map(e => [e.year, pick(e, 'title')]);
+          break;
+        case 'pages':
+          slides = fromHere('[data-action="project-link"]', projects)
+            .map(p => [p.name, pick(p, 'desc').replace(/^Overview \| |^概要｜/, ''), p.tech.split(', ').slice(0, 2).join(', ')]);
+          break;
+        case 'identify':
+          slides = Object.entries(PROFILE_DATA).map(([v, p]) => [
+            'ver.' + v, pick(p.m, 't').replace(' 🔗', ''), p.themes.map(t => t.theme).slice(0, 3).join(' · ')
+          ]);
+          break;
+        case 'about':
+          slides = [profile, ...ABOUT_DATA.rows.map(r => [tr(...r.val), tr(...r.label)])];
+          break;
+        case 'help':
+          slides = [...WELCOME_TIPS.map(([keys, en, ja]) => [keys.join(' + '), tr(en, ja)]),
+            ...sidebarFiles.map(cmd => [cmd, cdesc(cmd)])];
+          break;
+        case 'akutagawa':
+          slides = [['letter.txt', cdesc(tab)]];
+          break;
+        default:
+          slides = [profile, ['tk.st', 'ST@portfolio:~$', version]];
+      }
+      if (currentVersion > 2 && tab && tab !== 'welcome') slides.splice(1, 0, [version, 'rebuild', displayName()]);
+      return slides;
+    }
+
+    // 文字の出発点を Range で測る。タブの DOM を分割せず、行の折り返し・展開状態・スクロールを保つ。
+    function matrixLetters(box) {
+      if (!box.width || !box.height) return [];
+      // 閉じた details の本文も Range が座標を返すことがある。測る前に summary 以外の枝を飛ばす。
+      const walker = document.createTreeWalker(DOM.output, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node => {
+        const parent = node.parentElement;
+        if (parent.matches('details:not([open])') && node !== parent.querySelector(':scope > summary')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (node.nodeType === Node.TEXT_NODE) return node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        if (node.matches('.sr-only, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.opacity === '0' || style.contentVisibility === 'hidden') return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_SKIP;
+      });
+      const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+      // Segmenter がない端末でも、肌の色・結合文字・ZWJ でつながった絵文字や国旗をまとめる。
+      const fallback = /\p{Regional_Indicator}{2}|\S[\p{Mark}\p{Emoji_Modifier}]*(?:\u200d\S[\p{Mark}\p{Emoji_Modifier}]*)*/gu;
+      const range = document.createRange(), points = [];
+      while (walker.nextNode() && points.length < 1800) {
+        const node = walker.currentNode, el = node.parentElement;
+        range.selectNodeContents(node);
+        const line = range.getBoundingClientRect();
+        if (!line.width || line.bottom <= box.top || line.top >= box.bottom || line.right <= box.left || line.left >= box.right) continue;
+        const style = getComputedStyle(el);
+        if (style.visibility !== 'visible') continue;
+        const font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+        for (const m of segmenter ? segmenter.segment(node.data) : node.data.matchAll(fallback)) {
+          const char = m.segment ?? m[0];
+          if (!char.trim()) continue;
+          range.setStart(node, m.index);
+          range.setEnd(node, m.index + char.length);
+          const r = range.getBoundingClientRect();
+          if (r.top >= box.bottom || points.length >= 1800) break;
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          if (!r.width || !r.height || y < box.top || y >= box.bottom || x < box.left || x >= box.right) continue;
+          points.push({ char, x, y, font,
+            color: style.color, lag: Math.random() * .35 + .15 * (r.left - box.left) / box.width });
+        }
+      }
+      return points;
+    }
+
+    // 発光は起動時に小さな文字表に焼く。各列は時刻から行を決め、流れている間は文字を固定する。
+    function matrixGlyphs(accent) {
+      const chars = Array.from('0123456789ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ<>/{}+=:.@tk.stSHINYATAKEDAportfolio');
+      const sheet = document.createElement('canvas');
+      sheet.width = chars.length * 48; sheet.height = 96;
+      const g = sheet.getContext('2d');
+      g.scale(2, 2); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 13px monospace';
+      chars.forEach((char, i) => {
+        g.fillStyle = accent; g.shadowBlur = 0;
+        g.fillText(char, 12 + i * 24, 12);
+        g.fillStyle = '#f3fffc'; g.shadowColor = accent; g.shadowBlur = 9;
+        g.fillText(char, 12 + i * 24, 36);
+      });
+      return (ctx, index, x, y, bright, size) => {
+        ctx.drawImage(sheet, (index % chars.length) * 48, bright ? 48 : 0, 48, 48,
+          x - size / 2, y - size / 2, size, size);
+      };
+    }
+
+    function matrixScene(canvas, tab, dancing) {
+      const ctx = canvas.getContext('2d');
+      const accent = THEME_COLORS[themeAccent][0], mono = cssVar('--font-mono', 'monospace');
+      const glyph = matrixGlyphs(accent), slides = matrixSlides(tab), dark = isDarkNow();
+      const clamp = n => Math.max(0, Math.min(1, n));
+      const smooth = n => .5 - .5 * Math.cos(Math.PI * clamp(n));
+      const rect = el => el.getBoundingClientRect();
+      const pointer = { x: -1000, y: -1000 };
+      let box, letters, zones, width, height, scale;
+      // ST の各画素も雨と同じ文字。列ごとに異なる高さから集まり、読み終えると再び落ちる。
+      const logo = [];
+      ['1111111 1111111', '1100000 0011100', '1100000 0011100', '1111111 0011100',
+        '0000011 0011100', '0000011 0011100', '1111111 0011100'].forEach((row, j) => {
+        for (let i = 0; i < 30; i++) if (row[i >> 1] === '1') {
+          for (let k = 0; k < 2; k++) logo.push({ x: i - 14.5, y: j * 2 + k - 6.5, seed: Math.random() });
+        }
+      });
+
+      function zone(area, type, spacing) {
+        const columns = [];
+        for (let x = area.left + spacing / 2; x < area.right; x += spacing) {
+          const speed = .5 + Math.random() * .8;
+          columns.push({ x, speed, start: Math.random() * 120, seed: Math.floor(Math.random() * 5000),
+            length: 9 + Math.floor(Math.random() * 19), depth: .36 + Math.random() * .64 });
+        }
+        return { area, type, columns, spacing };
+      }
+
+      function resize(bar) {
+        width = canvas.clientWidth; height = canvas.clientHeight;
+        scale = Math.min(devicePixelRatio, 2, Math.sqrt(2600000 / (width * height)));
+        canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
+        ctx.scale(scale, scale); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const ed = rect(DOM.editor), content = rect(DOM.editorContent);
+        const left = Math.max(ed.left, content.left);
+        const right = Math.min(content.right, ed.left + DOM.editor.clientWidth);
+        box = new DOMRect(left, ed.top, Math.max(0, right - left), DOM.editor.clientHeight);
+        const pane = rect(DOM.terminal);
+        const docked = pane.width >= 245 && pane.height >= 68;
+        const host = docked ? pane : ed.width >= 245 && ed.height >= 80 ? ed : rect(canvas);
+        bar.style.left = host.left + 'px';
+        bar.style.width = host.width + 'px';
+        bar.style.top = Math.max(0, host.bottom - 40) + 'px';
+        // 本文が狭くてもターミナルまで雨を広げない。案内と重なる部分は描画・文字取得の両方から外す。
+        if (!docked) box.height = Math.max(0, Math.min(box.bottom, host.bottom - 40) - box.top);
+        letters = matrixLetters(box);
+        zones = [];
+        for (const id of ['sidebar', 'agentdock']) {
+          const el = document.getElementById(id), r = rect(el);
+          if (!r.width || r.right <= 0 || r.left >= width || (id === 'sidebar' ? sidebarHidden() : !agentDockOpen())) continue;
+          if (id === 'agentdock') {
+            const top = rect(document.getElementById('agentdock-header')).bottom;
+            zones.push(zone(new DOMRect(r.left, top, r.width, r.bottom - top), id, 15));
+          } else zones.push(zone(r, id, 18));
+        }
+        zones.push(zone(box, 'editor', box.width < 500 ? 12 : 14));
+      }
+
+      function rain(zone, travel, beat, pulse, mix) {
+        const { area, type, spacing, columns } = zone;
+        const main = type === 'editor', tree = type === 'sidebar';
+        const rows = Math.ceil(area.height / spacing);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(area.left, area.top, area.width, area.height); ctx.clip();
+        ctx.fillStyle = main ? '#060e10' : '#081014';
+        ctx.globalAlpha = mix * (tree ? (dark ? .45 : .16) : 1);
+        ctx.fillRect(area.left, area.top, area.width, area.height);
+        for (const col of columns) {
+          const head = Math.floor(col.start + travel * col.speed);
+          const period = rows + col.length + 5;
+          const strength = mix * col.depth * (main ? .93 : tree ? .16 : .36);
+          for (let j = 0; j < col.length; j++) {
+            const row = (head - j) % period;
+            if (row < 0 || row > rows) continue;
+            const y = area.top + row * spacing;
+            let x = col.x;
+            if (dancing) x += Math.sin(y * .019 + beat + x * .01) * (8 + pulse * 13);
+            const dx = x - pointer.x, dy = y - pointer.y;
+            const push = 1 - (dx * dx + dy * dy) / 11000;
+            if (push > 0) x += (dx < 0 ? -1 : 1) * push * push * 58;
+            ctx.globalAlpha = clamp(strength * (1 - j / col.length) ** 1.65 * (1 + .15 * pulse));
+            glyph(ctx, (head - j + period) * 37 + col.seed, x, y, j === 0, spacing * 1.8);
+          }
+        }
+        ctx.restore();
+      }
+
+      function message(time, pulse, mix) {
+        const n = Math.floor(time / 6), age = time - n * 6;
+        const rise = smooth(age / 1.15), fall = smooth((age - 3.8) / 1.1);
+        const alpha = mix * (rise - fall);
+        if (alpha <= 0) return;
+        const magi = n % 9 === 6;
+        const slide = slides[(n - Math.floor((n + 2) / 9)) % slides.length];
+        const mark = !magi && (!tab || tab === 'welcome') && slide === slides[0];
+        const x = box.left + box.width / 2, y = box.top + box.height / 2;
+        const unit = Math.min(1, box.width / 290, box.height / (mark ? 265 : 160));
+        const span = Math.min(540, box.width - 26) / unit;
+        ctx.save();
+        ctx.translate(x, y); ctx.scale(unit, unit);
+        ctx.globalAlpha = alpha;
+        ctx.save();
+        ctx.scale(Math.min(span * .76 + 55, mark ? 280 : 470), mark ? 205 : 145);
+        const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        shade.addColorStop(0, '#060e10'); shade.addColorStop(.55, '#060e10ed'); shade.addColorStop(1, '#060e1000');
+        ctx.fillStyle = shade; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+        const line = (text, top, size, color, opacity = 1) => {
+          ctx.globalAlpha = alpha * clamp(opacity);
+          ctx.font = (size >= 18 ? 'bold ' : '') + size + 'px ' + mono;
+          ctx.fillStyle = color;
+          if (size >= 18) { ctx.shadowBlur = 8 + 4 * pulse; ctx.shadowColor = accent; }
+          ctx.fillText(text, 0, top, span);
+          ctx.shadowBlur = 0;
+        };
+        if (mark) {
+          for (const p of logo) {
+            const lag = p.seed * .45;
+            const progress = smooth((age - lag) / .85) - smooth((age - 3.65 - lag) / .8);
+            ctx.globalAlpha = alpha * (.58 + p.seed * .42);
+            const dy = (1 - progress) * (age < 2 ? -1 : 1) * (75 + p.seed * 100);
+            glyph(ctx, Math.floor(p.seed * 300 + time * 3), p.x * 7, p.y * 8 - 37 + dy, p.seed > .72, 17);
+          }
+        }
+        if (magi) {
+          const merge = smooth((age - 1.55) / 1.05);
+          ['MELCHIOR·1', 'BALTHASAR·2', 'CASPER·3'].forEach((name, i) =>
+            line(name, (i - 1) * 36 * (1 - merge), 17, accent, 1 - merge));
+          line('M A G I', 0, 28, '#effffc', merge);
+        } else {
+          const base = mark ? 50 : slide[2] ? -34 : -21;
+          const settle = smooth((age - .42) / .83);
+          line(slide[0], base - (1 - settle) * 22, mark ? 22 : 27, mark ? '#effffc' : accent, settle);
+          const detail = slide[1];
+          ctx.font = '16px ' + mono;
+          let split = 0;
+          if (!mark && ctx.measureText(detail).width > span) {
+            const mid = Math.floor(detail.length / 2);
+            split = mid;
+            for (let i = 0; i < mid / 2; i++) {
+              if (detail[mid + i] === ' ') { split = mid + i; break; }
+              if (detail[mid - i] === ' ') { split = mid - i; break; }
+            }
+          }
+          line(split ? detail.slice(0, split) : detail, base + 31, mark ? 14 : 16, mark ? accent : '#e2f9f1', settle);
+          if (split) line(detail.slice(split).trim(), base + 53, 16, '#e2f9f1', settle);
+          if (slide[2]) line(slide[2], base + (split ? 80 : 58), 12, accent, settle * .82);
+        }
+        ctx.restore();
+      }
+
+      // 進行度を戻すと同じ文字が元の座標へ戻る。長押しの途中でもそのまま反転できる。
+      function paint(time, travel, beat, progress, still) {
+        ctx.clearRect(0, 0, width, height);
+        if (progress <= 0) return;
+        const pulse = (.5 + .5 * Math.cos(beat)) ** 4;
+        const mix = still ? 1 : smooth(progress * 3.2);
+        for (const z of zones) rain(z, travel, beat, pulse, mix);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(box.left, box.top, box.width, box.height); ctx.clip();
+        if (progress < 1 && !still) {
+          for (const p of letters) {
+            const d = smooth((progress - p.lag) * 2);
+            if (d === 1) continue;
+            const y = p.y + d * d * (box.bottom - p.y + 45);
+            ctx.globalAlpha = mix * (1 - d);
+            ctx.font = p.font;
+            ctx.fillStyle = d > .08 || !dark ? accent : p.color;
+            ctx.fillText(p.char, p.x + (Math.round(p.x / 14) * 14 - p.x) * d, y);
+          }
+        }
+        if (time > .78 && box.width >= 135 && box.height >= 88) message(time - .78, pulse, smooth((progress - .55) / .45));
+        ctx.restore();
+      }
+      return { resize, paint, pointer };
+    }
+
+    // Space を押したまま演出を終了したら、入力欄に流れ込む同じキーのリピートだけ止める。
+    function guardSpaceRelease() {
+      const guard = new AbortController();
+      const end = () => guard.abort();
+      const onSpace = e => {
+        if (e.code !== 'Space') return;
+        if (e.type === 'keydown' && e.repeat) e.preventDefault();
+        else end();
+      };
+      const opts = { capture: true, signal: guard.signal };
+      window.addEventListener('keydown', onSpace, opts);
+      window.addEventListener('keyup', onSpace, opts);
+      window.addEventListener('blur', end, { signal: guard.signal });
+    }
+
+    function runMatrix(resolve) {
+      const file = activeTab ? fileLabel(activeTab) : 'tk.st';
+      const touch = matchMedia('(pointer: coarse)').matches;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const overlay = document.createElement('dialog');
+      overlay.className = 'matrix-overlay';
+      overlay.setAttribute('aria-label', 'matrix.bin · ' + file);
+      const hint = touch ? tr('Hold to reveal', '長押しで復元') : tr('Hold Space to reveal', 'Space 長押しで復元');
+      const leave = touch ? tr('Tap to exit', 'タップで終了') : tr('Esc / Click to exit', 'Esc / クリックで終了');
+      overlay.innerHTML = `<canvas aria-hidden="true"></canvas>
+        <div class="matrix-bar"><span>${hint}</span><button type="button">${leave}　×</button></div>`;
+      const canvas = overlay.querySelector('canvas'), bar = overlay.querySelector('.matrix-bar');
+      if (!canvas.getContext('2d')) return resolve(msgHTML('text-xs text-secondary', 'Canvas unavailable.', 'Canvas を利用できません。'));
+      const dancing = document.body.classList.contains('choreomania-active');
+      const scene = matrixScene(canvas, activeTab, dancing);
+      const events = new AbortController(), options = { signal: events.signal };
+      const bpm = getBpm();
+      // 落下速度だけに上限・下限を設ける。脈動は長押しやタブ復帰の後もステータスのハートに合わせる。
+      const rainSpeed = Math.min(3, Math.max(.25, bpm / 60)) * 17;
+      let heartbeat;
+      let frame, last, elapsed = 0, progress = 0, pressed = null, space = false, closing = false, closed = false;
+      let suppressClick = false, dirty = true;
+      const resize = () => { dirty = true; wake(); };
+      const observer = new ResizeObserver(resize);
+
+      function finish(returned) {
+        if (closed) return;
+        closed = true;
+        events.abort(); observer.disconnect(); cancelAnimationFrame(frame);
+        if (space) guardSpaceRelease();
+        document.body.classList.remove('matrix-running');
+        overlay.close(); overlay.remove();
+        matrixTeardown = null;
+        if (returned && !touch) DOM.input.focus({ preventScroll: true });
+        resolve(returned ? msgHTML('text-xs mt-2 text-primary', 'Matrix simulation ended.', 'マトリックスのシミュレーションを終了しました。') : null);
+      }
+      function exit() {
+        if (closing) return;
+        closing = true;
+        if (reduced.matches || document.hidden || !progress) finish(true);
+        else wake();
+      }
+      function wake() {
+        if (!closed && !frame && !document.hidden) frame = requestAnimationFrame(tick);
+      }
+      function tick(now) {
+        frame = null;
+        if (last != null && now - last < 32 && !dirty) { wake(); return; }
+        const dt = last == null ? 0 : Math.min(.08, (now - last) / 1000);
+        last = now;
+        if (dirty) {
+          scene.resize(bar);
+          heartbeat = DOM.statusBpm.firstElementChild?.getAnimations?.().find(a => a.animationName === 'heartbeat');
+          dirty = false;
+        }
+        const still = reduced.matches;
+        const held = space || (pressed !== null && now - pressed.start >= 260);
+        const reveal = closing || held;
+        if (still) progress = reveal ? 0 : 1;
+        else progress = Math.max(0, Math.min(1, progress + dt * (reveal ? -1.42 : 1.1)));
+        if (closing && !progress) { finish(true); return; }
+        if (!reveal) elapsed += dt;
+        // heartbeat の最初の山は 15%。ステータスを隠したレイアウトではブラウザの時計から求める。
+        const phase = heartbeat?.effect?.getComputedTiming().progress ?? (now * bpm / 60000) % 1;
+        const beat = (phase - .15) * Math.PI * 2;
+        scene.paint(still ? 3 : elapsed, still ? 0 : elapsed * rainSpeed, still ? 0 : beat, progress, still);
+        bar.style.setProperty('--reveal', String(held ? 1 - progress : 0));
+        const caption = held ? tr('Release to resume', '離して再開') : hint;
+        if (bar.firstElementChild.textContent !== caption) bar.firstElementChild.textContent = caption;
+        if ((!still && (!held || progress > 0)) || (pressed && !held) || closing) wake();
+        else last = null;
+      }
+
+      function resetHold() {
+        pressed = null; space = false; scene.pointer.x = -1000;
+        wake();
+      }
+      overlay.oncancel = e => { e.preventDefault(); exit(); };
+      overlay.oncontextmenu = e => e.preventDefault();
+      overlay.onpointerdown = e => {
+        if (!e.isPrimary || e.button !== 0 || closing) return;
+        suppressClick = false;
+        if (e.target.closest('button')) return;
+        overlay.setPointerCapture(e.pointerId);
+        pressed = { id: e.pointerId, start: performance.now() };
+        wake();
+      };
+      overlay.onpointermove = e => {
+        if (!e.isPrimary) return;
+        scene.pointer.x = e.clientX; scene.pointer.y = e.clientY;
+      };
+      overlay.onpointerleave = () => { scene.pointer.x = -1000; };
+      overlay.onpointerup = e => {
+        if (pressed?.id !== e.pointerId) return;
+        suppressClick = performance.now() - pressed.start >= 260;
+        pressed = null;
+        if (e.pointerType !== 'mouse') scene.pointer.x = -1000;
+        wake();
+      };
+      overlay.onpointercancel = overlay.onlostpointercapture = e => {
+        if (pressed?.id === e.pointerId) { suppressClick = true; resetHold(); }
+      };
+      overlay.onclick = e => {
+        e.preventDefault();
+        if (suppressClick && e.detail && !e.target.closest('button')) { suppressClick = false; return; }
+        exit();
+      };
+      overlay.onkeydown = e => {
+        if (e.key === 'Escape') { e.preventDefault(); exit(); }
+        if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); space = true; wake(); }
+      };
+      overlay.onkeyup = e => {
+        if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); space = false; wake(); }
+      };
+      window.addEventListener('blur', resetHold, options);
+      window.addEventListener('resize', resize, options);
+      reduced.addEventListener('change', resize, options);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (closing) { finish(true); return; }
+          cancelAnimationFrame(frame); frame = last = null; resetHold();
+        } else resize();
+      }, options);
+
+      matrixTeardown = () => finish(false);
+      document.body.classList.add('matrix-running');
+      printToTerminal(`<div class="text-xs text-secondary">matrix.bin · ${esc(file)} · ${bpm} BPM</div>`);
+      document.body.appendChild(overlay);
+      overlay.showModal();
+      observer.observe(DOM.editor); observer.observe(DOM.terminal);
+      wake();
+    }
+
     // 呼吸の深さ (0〜1) を光と音で共有する。縦長の画面では幅に合わせて輪を少し大きくする。
     function meditationSky(canvas, accent) {
       const ctx = canvas.getContext('2d');
@@ -7216,21 +7677,7 @@ function cleanAgentAlternativesItem(item) {
         if (closed) return;
         closed = true;
         events.abort(); cancelAnimationFrame(frame);
-        // 押したまま帰還したとき、入力欄に流れ込む同じ Space のリピートだけ止める。
-        if (spaceDown) {
-          const guard = new AbortController();
-          const end = () => guard.abort();
-          const onSpace = e => {
-            if (e.code !== 'Space') return;
-            if (e.type === 'keydown' && e.repeat) e.preventDefault();
-            else end();
-          };
-          const opts = { capture: true, signal: guard.signal };
-          window.addEventListener('keydown', onSpace, opts);
-          window.addEventListener('keyup', onSpace, opts);
-          // ダイアログを閉じる際の要素の blur では解除しない。
-          window.addEventListener('blur', end, { signal: guard.signal });
-        }
+        if (spaceDown) guardSpaceRelease();
         if (audio) {
           sound?.update(0, 0, 0);
           if (returned && audio.state === 'running') setTimeout(() => audio.close(), 450);
@@ -9039,52 +9486,8 @@ function cleanAgentAlternativesItem(item) {
       matrix() {
         if (matrixTeardown) return msgHTML('my-3 text-xs text-red-500', 'Matrix is already active.',
           'マトリックスは既に起動しています。');
-        return new Promise(resolve => {
-          const canvas = document.createElement('canvas');
-          canvas.style.cssText = `position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:#000;`;
-          document.body.appendChild(canvas);
-          const ctx = canvas.getContext('2d');
-          const fontSize = 14, primaryColor = getPrimaryColor();
-
-          let drops = [];
-          const resizeCanvas = () => {
-            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-            const columns = Math.floor(canvas.width / fontSize);
-            // Preserve existing column positions; initialize any new columns to the top.
-            drops = Array.from({ length: columns }, (_, i) => drops[i] ?? 1);
-          };
-          resizeCanvas(); window.addEventListener('resize', resizeCanvas);
-          const interval = setInterval(() => {
-            const speedFactor = getBpm() / 60; // per frame, so `bpm` retunes the rain live (60 = ×1)
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = primaryColor; ctx.font = fontSize + 'px monospace';
-            for (let i = 0; i < drops.length; i++) {
-              ctx.fillText(String.fromCharCode(0x30A0 + Math.random() * 96), i * fontSize, drops[i] * fontSize);
-              if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
-              drops[i] += speedFactor;
-            }
-          }, 33);
-          // Settles the promise handleCommand() is awaiting. A bare teardown (softReload)
-          // passes nothing, so it prints nothing; endMatrix() passes the farewell. The
-          // message has to go in here: a promise settles once, so resolving it again after
-          // a teardown that had already resolved null used to drop the farewell silently.
-          const teardown = (result = null) => {
-            clearInterval(interval); canvas.remove();
-            window.removeEventListener('resize', resizeCanvas); window.removeEventListener('keydown', endMatrix, true); window.removeEventListener('click', endMatrix, true);
-            matrixTeardown = null;
-            resolve(result);
-          };
-          matrixTeardown = () => teardown();
-          const endMatrix = (e) => {
-            if (e.type === 'keydown' && e.key !== 'Escape') return;
-            e.stopPropagation(); e.preventDefault();
-            teardown(msgHTML('text-xs mt-2 text-primary', 'Matrix simulation ended.',
-              'マトリックスのシミュレーションを終了しました。'));
-          };
-          window.addEventListener('keydown', endMatrix, true); window.addEventListener('click', endMatrix, true);
-          printToTerminal(msgHTML('text-xs mb-2 text-secondary', 'Entering Matrix... Press ESC or Click to exit.',
-            'マトリックスに入ります… 終了するには ESC かクリック。'));
-        });
+        if (rampageTeardown) rampageTeardown();
+        return new Promise(resolve => runMatrix(resolve));
       }
     };
 
@@ -9118,7 +9521,7 @@ function cleanAgentAlternativesItem(item) {
 
     let choreoTicking = false;
     const handleChoreomaniaMove = (clientX, clientY) => {
-      if (!document.body.classList.contains('choreomania-active')) return;
+      if (matrixTeardown || !document.body.classList.contains('choreomania-active')) return;
       if (!choreoTicking) {
         requestAnimationFrame(() => {
           document.body.style.setProperty('--mouse-x', String(clientX / window.innerWidth));
