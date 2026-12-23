@@ -255,11 +255,24 @@ const ACCOUNT_ICONS = {
   line: '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#06c755" d="M19.365 9.863a.631.631 0 0 1 0 1.261H17.61v1.125h1.755a.63.63 0 1 1 0 1.259h-2.386a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63h2.386a.63.63 0 0 1-.003 1.26H17.61v1.125zm-3.855 3.016a.63.63 0 0 1-.631.627a.62.62 0 0 1-.51-.25l-2.443-3.317v2.94a.63.63 0 0 1-1.257 0V8.108a.627.627 0 0 1 .624-.628c.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63c.345 0 .63.285.63.63zm-5.741 0a.63.63 0 0 1-.631.629a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63c.346 0 .628.285.628.63zm-2.466.629H4.917a.634.634 0 0 1-.63-.629V8.108c0-.345.285-.63.63-.63c.348 0 .63.285.63.63v4.141h1.756a.63.63 0 0 1 0 1.259M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608c.391.082.923.258 1.058.59c.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645c1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>',
   key: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5" /><path d="m11.3 11.7 8.7-8.7M16 7l3 3" /></svg>'
 };
+// 見本だけの偽のサーバー（app-sign-in-preview ブランチだけ。main に入れない）
+if (location.hostname.endsWith('.pages.dev')) {
+  const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
+  window.fetch = async (url, init) => {
+    if (!String(url).startsWith('/user/api/')) return real(url, init);
+    const path = String(url).slice(10).split('?')[0], body = init.body ? JSON.parse(init.body) : {}, reply = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
+    await new Promise(r => setTimeout(r, 350));
+    if (path === 'session') return reply({ enabled: true, csrf: 'c', methods: ['google', 'passkey'], user: box('user') });
+    if (path === 'login') { put('user', { ref: 'demo', epoch: 1, name: 'Shinya', methods: [body.method] }); return reply({ url: './?sample=' + Date.now() + '#account=' + (body.intent === 'signup' ? 'created' : 'signed-in') }); }
+    if (path === 'logout') { put('user', null); return reply({ user: null }); }
+    return reply(init.method === 'GET' ? { items: [], cursor: 0, more: false } : { results: body.items.map((item, i) => ({ id: item.id, status: 'ok', rev: i + 1 })) });
+  };
+}
 const ACCOUNT_SITE = 'https://tk.st', ACCOUNT_RETURN = '/user/app';
 const accountStartKey = 'tk.account.sync-start', accountPendingKey = 'magi_account_pending';
 const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Passkey or password', 'パスキーかパスワード'] };
 const accountMethodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
-const accountAllowed = nativeAndroid || location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost';
+const accountAllowed = nativeAndroid || location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname.endsWith('.st-dmt.pages.dev') || location.hostname === 'localhost';
 // accountTold は、画面を閉じていても1回だけ知らせた、同期が続けられない理由。直るまで印を付ける
 let account = null, accountBusy = false, accountSignup = false, accountNote = '', accountSyncNote = '', accountTold = '', accountSyncShown = false, accountTimer = 0;
 
