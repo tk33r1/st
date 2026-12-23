@@ -18381,7 +18381,7 @@ function createAccountSync(io) {
     const ACCOUNT_SETTINGS = ['magi_personalization_v1', 'magi_memory_v1', 'magi_reply_mode', 'magi_debate_open', 'magi_mode_enabled', 'magi_emoji_recent'];
     const ACCOUNT_METHODS = { google: 'Google', passkey: ['Passkey', 'パスキー'] };
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
-    let account = null, accountBusy = false, accountNote = '', accountTimer = 0;
+    let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false;
 
     async function refreshAccount() { account = await accountRequest('GET', 'session'); return account; }
     async function accountRequest(method, path, body, retried = false) {
@@ -18481,11 +18481,11 @@ function createAccountSync(io) {
     // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
     function accountSignedOut() {
       clearTimeout(accountTimer);
-      account = { enabled: account.enabled, user: null };
+      account = { enabled: account.enabled, user: null }; accountDeleting = false;
       accountNote = tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。');
     }
     async function runAccountSync() {
-      if (!accountSyncing() || document.visibilityState !== 'visible') return;
+      if (accountDeleting || !accountSyncing() || document.visibilityState !== 'visible') return;
       try {
         const report = await accountSync.run(account.user.ref);
         if (report) accountNote = report.full ? tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。')
@@ -18536,6 +18536,27 @@ function createAccountSync(io) {
       accountSync.turnOn(account.user.ref, account.user.epoch); accountNote = '';
       accountTouch(0);
     }
+    async function accountDelete() {
+      const done = pending => {
+        clearTimeout(accountTimer);
+        accountSync.turnOff();
+        account = { enabled: account.enabled, user: null }; accountDeleting = false;
+        accountNote = pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
+            'アカウントのデータを削除しました。サインインに使う外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。この端末の会話は残っています。')
+          : tr('Your account was deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残っています。');
+      };
+      const sent = accountDeleting === 'sent';
+      try {
+        accountDeleting = 'sent';
+        done((await accountRequest('POST', 'delete', {})).pending);
+      } catch (error) {
+        // 返事だけが届かなかったときは、サーバーではもう消えている。サインインの状態を見て、消えていれば済んだものとして扱う
+        if (!error.status && !(await refreshAccount()).user || sent && error.status === 401) return done(false);
+        if (error.code !== 'confirm_required') throw error;
+        accountDeleting = false;
+        accountNote = tr('The confirmation has expired, so nothing was deleted. Choose Delete Account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。');
+      }
+    }
     // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
     function renderAccount(opened = false) {
       if (!accountDialog.open) return;
@@ -18558,6 +18579,13 @@ function createAccountSync(io) {
         row('login', tr('Sign In', 'サインイン'), () => accountStart('login'));
         row('signup', tr('Create Account', 'アカウントを作成'), () => accountStart('signup'));
         text(tr('Use a passkey or Google.', 'パスキーか Google を使えます。'));
+      } else if (accountDeleting) {
+        // 本人確認から戻ったところ。サーバーは、この確認を5分だけ受け付ける
+        text(tr('Delete your account?', 'アカウントを削除しますか？'), 'account-name');
+        text(tr('Your sign-in methods and all data saved in your account will be deleted. This cannot be undone. Chats on your devices are kept.',
+          'サインインの方法と、アカウントに保存したデータをすべて削除します。元に戻せません。各端末の会話は残ります。'));
+        row('delete-cancel', tr('Keep Account', '削除しない'), () => { accountDeleting = false; renderAccount(); });
+        row('delete-confirm', tr('Delete Account', 'アカウントを削除する'), () => accountAction(accountDelete));
       } else {
         const { user } = account, on = accountSyncing(), at = accountSync.state().at;
         text(user.name || tr('Signed in', 'サインイン中'), 'account-name');
@@ -18595,6 +18623,10 @@ function createAccountSync(io) {
           account = { enabled: account.enabled, user: null };
           accountNote = tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。');
         }));
+        if (account.deletable) row('delete', tr('Delete Account…', 'アカウントを削除…'), () => {
+          if (confirm(tr('To delete your account, sign in once more to confirm it is you. Nothing is deleted until the next step.',
+            'アカウントを削除するには、本人確認のため、もう一度サインインします。次の画面で確認するまで、何も削除しません。'))) accountStart('delete');
+        });
       }
       if (accountNote) { line(); text(accountNote); accountOptions.lastChild.setAttribute('role', 'status'); }
       if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
@@ -18617,6 +18649,7 @@ function createAccountSync(io) {
     document.getElementById('account-close').addEventListener('click', () => accountDialog.close());
     accountDialog.addEventListener('close', () => {
       if (accountDialog.open) return;
+      if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
       accountButton.setAttribute('aria-expanded', 'false');
       if (document.activeElement === document.body && accountButton.offsetWidth) accountButton.focus({ preventScroll: true });
     });
@@ -18633,8 +18666,13 @@ function createAccountSync(io) {
           denied: tr('Sign-in was canceled or refused. Passwords cannot be used here; use a passkey or Google.', 'サインインが取り消されたか、断られました。パスワードは使えないので、パスキーか Google を使ってください。'),
           expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
           limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
-          blocked: tr('This account cannot be used.', 'このアカウントは使えません。')
+          blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
+          'confirm-delete': '',
+          mismatch: tr('You signed in with a different account, so nothing was deleted.', '別のアカウントでサインインしたので、何も削除していません。'),
+          deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
+          'delete-finished': tr('Your previous account has now been fully deleted. To start again, choose Create Account.', '前のアカウントの削除がいま終わりました。もう一度使うときは「アカウントを作成」を選んでください。')
         }[result] ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
+        accountDeleting = result === 'confirm-delete' && !!account.user;
         openAccount();
       }
       accountTouch(1500);

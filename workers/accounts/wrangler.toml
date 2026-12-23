@@ -16,6 +16,8 @@ PUBLIC_ORIGIN = "https://tk.st"
 # 替えると issuer もパスキーの結び付く先も変わり、利用者が入れなくなる（README「初回の準備」）
 AUTH0_DOMAIN    = "auth.tk.st"
 AUTH0_CLIENT_ID = "l5shncJsDTQQZmAksZ9Tb0THu9fhYii3"
+# アカウントの削除で Auth0 の Management API を呼ぶ先。独自ドメインではなく、テナントのドメイン
+AUTH0_TENANT_DOMAIN = "st-prod.jp.auth0.com"
 # Auth0 の接続の名前。ここに無い接続から来た人は断る
 AUTH0_PASSKEY_CONNECTION = "Username-Password-Authentication"
 AUTH0_GOOGLE_CONNECTION  = "google-oauth2"
@@ -23,7 +25,8 @@ AUTH0_GOOGLE_CONNECTION  = "google-oauth2"
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret
 #   IP_SALT             … IP を回数の鍵にするときの塩（openssl rand -hex 32）
-
+#   AUTH0_MGMT_CLIENT_ID / AUTH0_MGMT_CLIENT_SECRET … 利用者を消すためだけの Auth0 のアプリ（マシンツーマシン、権限は delete:users だけ）。
+#                         そろうまで、画面に「アカウントを削除」を出さない
 [[d1_databases]]
 binding       = "DB"
 database_name = "tk-st-accounts-db"

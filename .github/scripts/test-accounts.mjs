@@ -14,9 +14,10 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const { SignJWT, exportJWK, generateKeyPair } = await import(pathToFileURL(createRequire(new URL('workers/package.json', root)).resolve('jose')));
 const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
 const { ipGroup } = await import(new URL('workers/accounts/src/util.js', root));
-console.log = () => {};
+console.log = console.error = () => {};
 
-const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1';
+const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1', TENANT = 'tenant.example.test';
+const MANAGEMENT = { AUTH0_TENANT_DOMAIN: TENANT, AUTH0_MGMT_CLIENT_ID: 'm', AUTH0_MGMT_CLIENT_SECRET: 'ms' };
 const { publicKey, privateKey } = await generateKeyPair('RS256');
 const jwks = { keys: [{ ...await exportJWK(publicKey), kid: 'k1', alg: 'RS256', use: 'sig' }] };
 
@@ -42,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [];
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204 };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -53,9 +54,18 @@ function setup(overrides = {}) {
       const { key = privateKey, iss = `https://${DOMAIN}/`, aud = CLIENT, exp = '5m', ...rest } = claims;
       return Response.json({ id_token: await new SignJWT(rest).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key) });
     }
+    if (url === `https://${TENANT}/oauth/token`) {
+      assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
+      return Response.json({ access_token: 'mgmt' });
+    }
+    if (init?.method === 'DELETE' && url.startsWith(`https://${TENANT}/api/v2/users/`)) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt');
+      if (auth0.status < 300) removed.push(decodeURIComponent(url.split('/users/')[1]));
+      return new Response(null, { status: auth0.status });
+    }
     throw new Error('unexpected fetch ' + url);
   };
-  return { env, codes, exchanges };
+  return { env, codes, exchanges, removed, auth0 };
 }
 // Cookie を持つブラウザ
 function browser(ctx, ip = '192.0.2.1') {
@@ -195,6 +205,77 @@ test('止めているとき・回数の上限・セッションの期限と片�
   assert.equal((await me.session()).user, null); assert.equal(me.jar.has('__Host-st_session'), false);
   await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
   assert.equal(ipGroup('::ffff:192.0.2.1'), '192.0.2.1'); assert.equal(ipGroup('2001:db8::1'), '2001:db8:0:0::/64');
+});
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+const confirmDelete = async (me, claims) => me.finish(await me.start({ intent: 'delete' }), { auth_time: nowSeconds(), ...claims });
+const deleteAccount = me => me.send('POST', '/user/api/delete', { body: {} });
+
+test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両方から消し、ほかの人は残す', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
+  await me.signIn(google); await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  await phone.signIn(passkey); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
+  for (const one of [me, other]) assert.equal((await one.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } })).status, 200);
+  assert.equal((await me.session()).deletable, true);
+  const url = await me.start({ intent: 'delete' });
+  assert.equal(url.searchParams.get('max_age'), '0'); assert.equal(url.searchParams.get('prompt'), 'login');
+  assert.equal(await me.finish(url, { ...passkey, auth_time: nowSeconds() }), 'confirm-delete');
+  // 本人確認だけでは消さない
+  assert.equal(count(ctx, 'users'), 2); assert.equal((await me.session()).user.methods.length, 2);
+  const response = await deleteAccount(me);
+  assert.deepEqual(await response.json(), { deleted: true, pending: false }); assert.equal(me.jar.size, 0);
+  assert.deepEqual(ctx.removed.sort(), ['auth0|1', 'google-oauth2|1']);
+  for (const table of ['users', 'identities', 'web_sessions', 'sync_items']) assert.equal(count(ctx, table), 1, table);
+  assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM counters WHERE key LIKE 'sync:%'").get().n, 1);
+  assert.equal((await phone.send('GET', '/user/api/magi/sync?epoch=1')).status, 401);
+  assert.ok((await other.session()).user);
+  assert.equal(await me.signIn(google), 'created');
+});
+
+test('アカウントの削除: 本人確認が無い・古い・別の人・期限切れ・使い回し・ほかのブラウザなら消さない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), other = browser(ctx);
+  await me.signIn(google); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
+  const refused = async (one = me) => { const r = await deleteAccount(one); assert.deepEqual([r.status, (await r.json()).error], [403, 'confirm_required']); };
+  await refused();
+  assert.equal(await confirmDelete(me, { ...google, auth_time: nowSeconds() - 400 }), 'failed'); await refused();
+  assert.equal(await confirmDelete(me, { ...google, auth_time: undefined }), 'failed'); await refused();
+  assert.equal(await confirmDelete(me, { sub: 'auth0|2' }), 'mismatch'); await refused();
+  assert.equal(await confirmDelete(me, { sub: 'auth0|77' }), 'mismatch'); await refused();
+  // ふつうのサインインを、本人確認の代わりにはできない
+  await me.signIn(google); await refused();
+  assert.equal(await confirmDelete(me, google), 'confirm-delete');
+  const twin = browser(ctx); await twin.signIn(google); await refused(twin);
+  other.jar.set('__Host-st_signin', me.jar.get('__Host-st_signin')); await refused(other);
+  assert.equal((await me.send('POST', '/user/api/delete', { body: {}, headers: { 'X-ST-CSRF': 'x' } })).status, 403);
+  assert.equal((await me.send('POST', '/user/api/delete', { body: {}, origin: 'https://evil.test' })).status, 403);
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1'); await refused();
+  assert.equal(count(ctx, 'users'), 2);
+  // だれのものでもない方法で確かめたら、Auth0 に残ったその利用者だけを消す
+  assert.deepEqual(ctx.removed.splice(0), ['auth0|77']);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), { sub: 'google-oauth2|8' }), 'failed'); assert.deepEqual(ctx.removed.splice(0), ['google-oauth2|8']);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), { sub: 'auth0|2' }), 'in-use'); assert.deepEqual(ctx.removed, []);
+  assert.equal((await browser(ctx).start({ intent: 'delete' })).status, 401);
+  // サインインを止めている間も削除はでき、鍵がそろうまでは受け付けない
+  ctx.env.LOGIN_ENABLED = 'false';
+  assert.equal(await confirmDelete(me, google), 'confirm-delete'); assert.equal((await deleteAccount(me)).status, 200); assert.deepEqual(ctx.removed, ['google-oauth2|1']);
+  const none = setup(), her = browser(none); await her.signIn(google);
+  assert.equal((await her.session()).deletable, false); assert.equal((await her.start({ intent: 'delete' })).status, 503); assert.equal((await deleteAccount(her)).status, 503);
+});
+
+test('アカウントの削除: Auth0 が失敗しても tk.st のデータはすぐ消え、残りは後で片付く', async () => {
+  for (const later of ['cron', 'sign-in']) {
+    const ctx = setup(MANAGEMENT), me = browser(ctx); await me.signIn(google);
+    await me.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } });
+    ctx.auth0.status = 500; await confirmDelete(me, google);
+    assert.deepEqual(await (await deleteAccount(me)).json(), { deleted: true, pending: true });
+    assert.equal(count(ctx, 'sync_items'), 0); assert.equal(count(ctx, 'web_sessions'), 0);
+    assert.deepEqual({ ...ctx.env.DB.db.prepare('SELECT status, name FROM users').get() }, { status: 'deleting', name: '' });
+    assert.equal(await me.signIn(google), 'deleting'); assert.equal(me.jar.has('__Host-st_session'), false);
+    ctx.auth0.status = 404; // もう居ない人も、消えたものとして扱う
+    if (later === 'cron') await worker.scheduled({}, ctx.env); else assert.equal(await me.signIn(google), 'delete-finished');
+    assert.equal(count(ctx, 'users') + count(ctx, 'identities'), 0);
+    assert.equal(await me.signIn(google), 'created');
+  }
 });
 
 // ── 同期 ── トップページの区画をそのまま取り出し、本物の Worker につないで2台の端末を動かす

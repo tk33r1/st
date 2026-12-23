@@ -4,8 +4,10 @@ import { randomToken, sha256 } from './util.js';
 
 export const CALLBACK_PATH = '/user/api/callback';
 export const issuerOf = env => `https://${env.AUTH0_DOMAIN}/`;
-export const configured = env => env.LOGIN_ENABLED === 'true' && !!env.AUTH0_DOMAIN && !!env.AUTH0_CLIENT_ID
-  && !!env.AUTH0_CLIENT_SECRET && !!env.IP_SALT;
+const ready = env => !!env.AUTH0_DOMAIN && !!env.AUTH0_CLIENT_ID && !!env.AUTH0_CLIENT_SECRET && !!env.IP_SALT;
+export const configured = env => env.LOGIN_ENABLED === 'true' && ready(env);
+// アカウントの削除は、新しいサインインを止めている間も受け付ける
+export const deletable = env => ready(env) && !!env.AUTH0_TENANT_DOMAIN && !!env.AUTH0_MGMT_CLIENT_ID && !!env.AUTH0_MGMT_CLIENT_SECRET;
 
 // 公開鍵は isolate の中で使い回す（jose が期限と、知らない鍵が来たときの取り直しの間隔を見る）
 const keySets = new Map();
@@ -14,7 +16,7 @@ function keySet(issuer) {
   return keySets.get(issuer);
 }
 
-export async function authorizeRequest(env, { signup = false, connection = null } = {}) {
+export async function authorizeRequest(env, { signup = false, connection = null, fresh = false } = {}) {
   const state = randomToken(), nonce = randomToken(), verifier = randomToken();
   const url = new URL('authorize', issuerOf(env));
   url.search = new URLSearchParams({
@@ -27,6 +29,8 @@ export async function authorizeRequest(env, { signup = false, connection = null 
     code_challenge_method: 'S256',
     // Auth0 側に残ったセッションで、確認なしにサインインさせない（アプリ間の SSO はしない）
     prompt: 'login',
+    // いま確かめ直したこと（auth_time）を ID トークンに入れてもらう。prompt は、URL を書き換えれば外せてしまう
+    ...(fresh ? { max_age: '0' } : {}),
     ...(signup ? { screen_hint: 'signup' } : {}),
     ...(connection ? { connection } : {}),
   }).toString();
@@ -34,7 +38,7 @@ export async function authorizeRequest(env, { signup = false, connection = null 
 }
 
 // 認可コードを ID トークンに替えて検証する。トークンは確かめたら捨て、どこにも保存しない
-export async function redeemCode(env, { code, nonce, verifier }) {
+export async function redeemCode(env, { code, nonce, verifier, fresh = false }) {
   const issuer = issuerOf(env);
   const response = await fetch(new URL('oauth/token', issuer), {
     method: 'POST',
@@ -52,6 +56,7 @@ export async function redeemCode(env, { code, nonce, verifier }) {
     requiredClaims: ['sub', 'nonce', 'exp'],
   });
   if (payload.nonce !== nonce) throw new Error('nonce_mismatch');
+  if (fresh && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
   const method = methodOf(payload.sub);
   if (!method) throw new Error('unknown_connection');
   // データベース接続の name はメールアドレスなので使わない（nickname は @ の前だけ）
@@ -64,3 +69,24 @@ function methodOf(sub) {
   return sub.startsWith('google-oauth2|') ? 'google' : sub.startsWith('auth0|') ? 'passkey' : null;
 }
 export const connectionOf = (env, method) => method === 'google' ? env.AUTH0_GOOGLE_CONNECTION : env.AUTH0_PASSKEY_CONNECTION;
+
+// Auth0 側の利用者を消す（Management API）。独自ドメインではなく、テナントのドメインで呼ぶ。
+// トークンは使うたびに取り、保存しない。もう居ない人（404）は、消えたものとして扱う
+export async function deleteAuth0Users(env, subs) {
+  const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
+  const response = await fetch(`${origin}/oauth/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({
+      grant_type: 'client_credentials', client_id: env.AUTH0_MGMT_CLIENT_ID, client_secret: env.AUTH0_MGMT_CLIENT_SECRET,
+      audience: `${origin}/api/v2/`,
+    }),
+  });
+  if (!response.ok) throw new Error('mgmt_token_' + response.status);
+  const { access_token: token } = await response.json();
+  for (const sub of subs) {
+    const { ok, status } = await fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}`, {
+      method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
+    });
+    if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
+  }
+}
