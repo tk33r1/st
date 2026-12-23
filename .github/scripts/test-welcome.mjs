@@ -8,11 +8,11 @@ import { chromium } from 'playwright';
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
 // 動きを減らす設定でもトランジションの最終値が反映されるのは次の描画時。
 const afterLayout = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-async function start(t, width, height, query = '') {
+async function start(t, width, height, query = '', locale = 'en-US') {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({
-    viewport: { width, height }, reducedMotion: 'reduce', colorScheme: 'light',
+    viewport: { width, height }, locale, reducedMotion: 'reduce', colorScheme: 'light',
     isMobile: width < 768, hasTouch: width < 768,
   });
   context.setDefaultTimeout(5000);
@@ -101,6 +101,46 @@ async function switchLanguage(page, lang) {
   await page.click(setting('language'));
   await page.click(setting(lang));
 }
+
+test('未設定の明暗はシステムに追従し、日本語ブラウザでも手動で選んだ英語を保持する', async t => {
+  const page = await start(t, 1280, 800, '', 'ja-JP');
+  assert.equal(await page.getAttribute('html', 'lang'), 'ja');
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+  await page.click(gear);
+  assert.equal(await page.innerText('#settings-title'), '設定');
+  assert.equal(await page.innerText(setting('mode') + ' .setting-value'), 'システム（既定）');
+  await page.click(setting('mode'));
+  assert.equal(await page.innerText(setting('system') + ' .setting-name'), 'システム（既定）');
+  assert.equal(await page.getAttribute(setting('system'), 'aria-pressed'), 'true');
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForSelector('html[data-theme="dark"]');
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('tk.language'), localStorage.getItem('magi_color_mode')]), [null, null]);
+  await switchLanguage(page, 'en');
+  await page.reload();
+  await page.waitForSelector('html[lang="en"][data-theme="dark"] .gs-file');
+  await page.click(gear);
+  assert.equal(await page.innerText('#settings-title'), 'Settings');
+  assert.equal(await page.innerText(setting('mode') + ' .setting-value'), 'System (default)');
+  await page.click(setting('mode'));
+  await page.click(setting('light'));
+  await page.click(gear);
+  assert.equal(await page.innerText(setting('mode') + ' .setting-value'), 'Light');
+  await page.click(setting('mode'));
+  assert.equal(await page.innerText(setting('system') + ' .setting-name'), 'System (default)');
+  assert.equal(await page.getAttribute(setting('system'), 'aria-pressed'), 'false');
+  assert.equal(await page.getAttribute(setting('light'), 'aria-pressed'), 'true');
+});
+
+test('地域指定のない日本語は日本語、それ以外の言語は英語で開く', async t => {
+  for (const [locale, lang] of [['ja', 'ja'], ['fr-FR', 'en']]) {
+    const page = await start(t, 390, 844, '', locale);
+    assert.equal(await page.getAttribute('html', 'lang'), lang);
+    await page.tap(gear);
+    await page.tap(setting('language'));
+    assert.equal(await page.getAttribute(setting(lang), 'aria-pressed'), 'true');
+  }
+});
 
 test('歯車から言語を変更する前に、記憶の下書きと既存メモの変更を確認する', async t => {
   const page = await start(t, 1440, 900);

@@ -69,7 +69,7 @@ try {
     await page.locator('#btn-temporary-agent').waitFor();
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
     assert.equal(await page.locator('#btn-personalization-agent').count(), 0);
-    assert.equal(await page.locator('#agent-settings-panel h2').textContent(), mobile ? '設定' : 'Settings');
+    assert.equal(await page.locator('#agent-settings-panel h2').textContent(), '設定');
     // 呼び方・カスタム指示にオン・オフは無く、入力した欄がそのまま見えている（記憶だけに切り替えがある）
     assert.equal(await page.locator('#personal-enabled').count(), 0);
     assert.equal(await page.locator('#memory-enabled').getAttribute('aria-checked'), 'false');

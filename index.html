@@ -5135,7 +5135,10 @@
     // 設定を保存できない埋め込み環境でも、この画面では言語と色を切り替えられる。
     const safeGet = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
     const languageKey = 'tk.language', accentKey = 'tk.accent';
-    let currentLang = safeGet(languageKey) === 'ja' ? 'ja' : 'en';
+    // 手動で選んだ言語だけを保存し、未設定なら読み込みごとにブラウザの優先言語に合わせる。
+    const savedLanguage = safeGet(languageKey);
+    const browserLanguage = /^ja(?:-|$)/i.test(navigator.language) ? 'ja' : 'en';
+    let currentLang = savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
     // Inline translator: tr('English', '日本語'). Falls back to English when the
     // Japanese argument is omitted, so partially-translated strings stay safe.
     const tr = (en, ja) => (currentLang === 'ja' && ja != null) ? ja : en;
@@ -17478,8 +17481,11 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     const settingsDialog = document.getElementById('site-settings');
     const settingsOptions = document.getElementById('settings-options');
     const settingsBack = document.getElementById('settings-back');
+    const defaultLabel = (en, ja) => [en + ' (default)', ja + '（既定）'];
+    const colorModeChoices = AGENT_COLOR_MODES.map(([key, en, ja]) =>
+      key === 'system' ? [key, ...defaultLabel(en, ja)] : [key, en, ja]);
     const accentNames = {
-      green: ['Green (default)', 'グリーン（既定）'], blue: ['Blue', 'ブルー'], pink: ['Pink', 'ピンク'],
+      green: defaultLabel('Green', 'グリーン'), blue: ['Blue', 'ブルー'], pink: ['Pink', 'ピンク'],
       orange: ['Orange', 'オレンジ'], purple: ['Purple', 'パープル'], white: ['Monochrome', 'モノクロ'],
       red: ['Red', 'レッド'], yellow: ['Yellow', 'イエロー'], cyan: ['Cyan', 'シアン']
     };
@@ -17601,7 +17607,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     function settingGroups() {
       return [
         { key: 'language', title: tr('Display Language', '表示言語'), icon: 'あ', value: currentLang, choices: AGENT_LANGUAGES, choose: chooseDisplayLanguage },
-        { key: 'mode', title: tr('Color Mode', 'カラーモード'), icon: '◐', value: agentColorMode(), choices: AGENT_COLOR_MODES, choose: setAgentColorMode },
+        { key: 'mode', title: tr('Color Mode', 'カラーモード'), icon: '◐', value: agentColorMode(), choices: colorModeChoices, choose: setAgentColorMode },
         { key: 'accent', title: tr('Theme Color', 'テーマカラー'), icon: '●', value: themeAccent,
           choices: Object.keys(THEME_COLORS).map(key => [key, ...accentNames[key]]), choose: chooseAccent },
         { key: 'fonts', title: tr('Font Size', '文字サイズ'), icon: 'Aa' },
