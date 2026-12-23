@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "全 Worker 共通の wrangler。cd workers && npm ci のあと npx wrangler deploy --config <name>/wrangler.toml",
+  "description": "全 Worker 共通の wrangler と、accounts が使う jose。cd workers && npm ci のあと npx wrangler deploy --config <name>/wrangler.toml",
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
   "devDependencies": {
     "wrangler": "^4.169.1"
   },

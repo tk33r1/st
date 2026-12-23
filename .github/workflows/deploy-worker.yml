@@ -26,6 +26,7 @@ on:
           - magi
           - magi2
           - games
+          - accounts
       dry-run:
         description: 'バンドルできるかだけ確かめ、デプロイしない'
         required: false

@@ -101,6 +101,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 | `workers/magi` | tk-st-magi-api | `workers.tk.st/magi*` | MAGI 旧版（`magi/` が呼ぶ）。secret: `MAGI_API_KEY`、`CLIENT_API_KEY` |
 | `workers/magi2` | tk-st-magi2-api | `workers.tk.st/magi2*`、`tk.st/search/api/*` | MAGI 現行（3人格＋統合、SSE ストリーミング（トップページと PWA は同じイベントを WebSocket の `/magi2/ws` で受け、開けなければ SSE。止めるのは `WS_ENABLED`）、画像対応。後述「magi2 の人格設定」）。D1: `tk-st-magi2-db`。secret: `MAGI_OPENAI_API_KEY`・`MAGI_DEEPSEEK_API_KEY`・`MAGI_ANTHROPIC_API_KEY`、`CLIENT_API_KEY`。任意で `MAGI_TYPESAFE_API_KEY`（発言の分類と会話の初回の言語判定、404 のサイト内検索の②。無ければ手元の規則、②は使えない）、`SEARCH_CLICK_SALT`（共通検索の候補クリックの記録で IP をハッシュにする塩。無ければ記録しない）、`RESEND_API_KEY`・`ALERT_TO`・`ALERT_FROM`（各社の残高切れ・キーの失効をメールで知らせる。同 README.md）、`MAGI_FISH_AUDIO_API_KEY`・`SPEECH_SIGN_KEY`（統合人格の回答の読み上げ。`SPEECH_ENABLED` と3つそろったときだけ開く。同 README.md「読み上げ」） |
 | `workers/magi2`（env.eval） | tk-st-magi2-eval | `magi2-eval.tk.st/magi2*` | 評価専用（DB未作成）。専用DB `tk-st-magi2-eval-db` とAccessを先に設定し、手動で `--env eval` を付けて公開する。通常のdeploy-worker.ymlには入れず、評価後の片付けはmagi2/README.mdに従う |
+| `workers/accounts` | tk-st-accounts | `tk.st/user/*` | tk.st のアカウント（Auth0 でのサインイン）と、MAGI の会話・設定の端末間の同期。D1: `tk-st-accounts-db`。secret: `AUTH0_CLIENT_SECRET`、`IP_SALT`。画面はトップページの歯車の上のボタンで、`ACCOUNT_PUBLIC` が `true` になるまで出ない。**準備と残りは同ディレクトリの README.md** |
 | `workers/games` | st-games-api | ルートなし（`*.workers.dev` 直叩き） | ゲーム共通 API（ランキング、AI 呼び出し）。2026-10-17、代表7場面の確認後にHaikuを採用。D1: `st-games-ranking-db`。secret: `GAME_ANTHROPIC_API_KEY`（現行）、`GAME_OPENAI_API_KEY`（旧OpenAI設定用）。モデルはWorkerの`GAME_AI_PROVIDER`で選び、クライアントから変更させない |
 
 ## ビルドとテスト
@@ -112,6 +113,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 - **共通のテストスイートは無いが、MAGI には試験がある**。MAGI（`workers/magi2`・トップページの MAGI・`magi-app/`）を変えたら、
   手元で `node --test --test-force-exit .github/scripts/test-magi2.mjs` を流す。push すると MAGI Chat Gate（`magi-chat-validation.yml`）が
   ブラウザと Android で検査し、Pages と magi2 の公開はその成功を待つ（後述「MAGI の公開前必須検査」）。
+  アカウントと同期（`workers/accounts`・トップページの `ACCOUNT_SYNC` の区画）を変えたら `node --test .github/scripts/test-accounts.mjs` を流す（先に `cd workers && npm ci`）。
   それ以外の区画は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
   下の script 抽出＋`node --check` で構文を確かめるのがこのリポジトリの習慣:
   ```bash
@@ -133,7 +135,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   - `magi-app/`: `npm run serve`（PWA 確認）、`npm run sync`（Capacitor 同期）。
   - `game/reverse-recaptcha/`: `npm ci` → `npm run build`（本番は `build.sh` がビルドする）。
     依存を変えたら `npm install` で `package-lock.json` も更新してコミットする（ずれると `npm ci` が通らない）。
-  - `workers/`: 全 Worker 共通の wrangler だけ（`workers/package.json`）。`cd workers && npm ci` で入れる。
+  - `workers/`: 全 Worker 共通の wrangler と、accounts が使う `jose`（ID トークンの検証）（`workers/package.json`）。`cd workers && npm ci` で入れる。
   - `.github/scripts/`: 検証用の Playwright だけ（`.github/scripts/package.json`。版を固定）。`cd .github/scripts && npm ci` で入れ、ブラウザは手元なら `npx playwright install chromium`。
     週次の `ai-model-watch.yml` は `npm ci` をしないので、smoke の経路で npm の依存を読まない（`assets/archive/site-search-design.md` 10.5）。
 
