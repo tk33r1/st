@@ -312,6 +312,7 @@ test('別タブでアカウントが替わったら旧メニューと削除確�
   await page.waitForFunction(() => account?.user?.ref === 'alice');
   await page.evaluate(() => {
     openAccount();
+    showAccountView('manage');
     window.oldClear = accountOptions.querySelector('[data-value=clear]');
     window.confirm = () => true;
   });
@@ -326,6 +327,36 @@ test('別タブでアカウントが替わったら旧メニューと削除確�
   await page.evaluate(() => refreshAccount());
   assert.deepEqual(await page.evaluate(() => [accountDialog.open, accountDeleting]), [false, false]);
   assert.deepEqual(api.writes, []);
+});
+
+test('サインインから戻ると同期を始め、別のアカウントで使っていた端末では先に聞く', async t => {
+  const { page, api, home } = await accountPage(t);
+  await page.goto(home);
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  assert.equal(await page.locator('[data-act=account].attention').count(), 1);
+  // URL だけでは始めない
+  await page.goto(home + '?0#account=signed-in');
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  // サインインの画面から進んだタブは、取得に失敗しても、つながったところで始める
+  const leave = () => page.evaluate(() => localStorage.setItem('tk.account.sync-start', String(Date.now())));
+  await leave();
+  api.offline = true;
+  await page.goto(home + '?a#account=signed-in');
+  await page.waitForFunction(() => sessionStorage.getItem('tk.account.sync-start') === '1');
+  api.offline = false;
+  await page.reload();
+  await page.waitForFunction(() => account?.user && accountSyncing());
+  assert.equal(await page.evaluate(() => accountDialog.open), false);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.account.sync-start')), null);
+  api.ref = 'bob';
+  await leave();
+  await page.goto(home + '?b#account=signed-in');
+  await page.waitForFunction(() => account?.user?.ref === 'bob' && accountDialog.open);
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  await page.click('#account-options [data-value=sync]');
+  await page.waitForFunction(() => accountSyncing());
 });
 
 test('同期を有効にする直前の再確認で別のアカウントになったら中止する', async t => {

@@ -385,6 +385,21 @@ test('同期: 上限で外れた会話・ブラウザが消した保存・履歴
   await a.on(); assert.deepEqual(ids(a), ['x', 'y']);
 });
 
+test('同期: サインアウトから同じ人が戻ると、続きから合わせる', async () => {
+  const { a, b } = await pair();
+  a.chats = [chat('x', ['X'], 1), chat('y', ['Y'], 2), chat('z', ['Z'], 3)]; a.settings = { mode: 'old' }; await a.on(); await b.on();
+  a.drop('x'); a.sync.leave('other'); assert.equal(a.sync.state().on, true);
+  a.sync.leave('me'); assert.equal(a.sync.state().on, false); assert.equal(await a.run(), null);
+  // サインアウト中に設定を変え、会話を1つ消す
+  a.settings = { mode: 'new' }; a.drop('y');
+  await a.on(); await b.run();
+  assert.equal(a.settings.mode, 'new'); assert.equal(b.settings.mode, 'new');
+  assert.deepEqual(ids(a), ['z']); assert.deepEqual(ids(b), ['y', 'z']);
+  // 止めた後や、別の人の後は、最初から合わせる
+  a.sync.leave('me'); a.sync.turnOff(); await a.on(); assert.deepEqual(ids(a), ['y', 'z']);
+  a.sync.leave('me'); a.sync.turnOn('you', 1); assert.deepEqual({ ...a.sync.state().items }, {});
+});
+
 test('同期: 画像つきの会話は送らず、回答中は待ち、途中でオフにした状態を書き戻さない', async () => {
   const { ctx, a, b } = await pair(), image = chat('p', ['P'], 1); image.history[0].content = [{ type: 'image_url' }];
   a.chats = [image, chat('q', ['Q'])]; const report = await a.on(); assert.equal(report.skipped, 1);
