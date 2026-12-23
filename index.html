@@ -6394,6 +6394,9 @@ function cleanAgentAlternativesItem(item) {
       if (!tabState[c] || !render) return;
       try { tabState[c] = render(); } catch (e) { }
     });
+    // MAGI の会話を最後に描いた言語。起動の終わり（約1秒後）の applyLang() は、同じ言語なら会話を描き直さない
+    // （描き直すと、その間に開いた絵文字の画面やメニュー、焦点の戻り先が消える）。
+    let chatLang = currentLang;
     function applyLang() {
       document.documentElement.setAttribute('lang', currentLang);
       setJobTitle(isDarkNow());
@@ -6417,18 +6420,22 @@ function cleanAgentAlternativesItem(item) {
       renderNotifCenter();
       // Refresh the MAGI conversation or splash so dynamically generated labels (debate toggle,
       // comparison cards, persona actions, copy buttons, reply bar, etc.) match the new language.
-      if (!agentBusy) {
-        if (agentHistory.length) renderHistoryToLog(agentHistory);
-        else if (splashOnly()) renderAgentSplash();
-      } else {
-        agentLog.querySelectorAll('.md-code-copy').forEach(b => { clearTimeout(b._copyTimer); b.textContent = currentLang === 'ja' ? 'コピー' : 'Copy'; });
+      const redrawChat = chatLang !== currentLang;
+      chatLang = currentLang;
+      if (redrawChat) {
+        if (!agentBusy) {
+          if (agentHistory.length) renderHistoryToLog(agentHistory);
+          else if (splashOnly()) renderAgentSplash();
+        } else {
+          agentLog.querySelectorAll('.md-code-copy').forEach(b => { clearTimeout(b._copyTimer); b.textContent = currentLang === 'ja' ? 'コピー' : 'Copy'; });
+        }
       }
       renderAgentReplyMode();
       const mentionList = document.getElementById('agent-mention');
       if (mentionList) mentionList.setAttribute('aria-label', tr('Personas', '人格'));
       // 一時チャットのボタンのラベルと見出し・案内も tr() で書いてあるので、書き直す
       syncAgentPrivacyUI();
-      if (agentTemporary()) {
+      if (redrawChat && agentTemporary()) {
         setAgentTitle('');
         if (agentLog.children.length === 1 && agentLog.querySelector(':scope > .agent-temporary-splash')) agentLog.innerHTML = agentTemporaryHintHTML();
       }
