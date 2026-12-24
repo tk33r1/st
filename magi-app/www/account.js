@@ -54,12 +54,16 @@ function createAccountSync(io) {
         var name = item.id.slice(4), own = settings[name], theirs = item.body === null ? null : io.cleanSetting(name, item.body);
         if (theirs === null) { s.items[item.id] = { rev: item.rev, hash: own === undefined ? '' : io.hash(own) }; return; }
         s.items[item.id] = { rev: item.rev, hash: io.hash(theirs), body: theirs };
-        if (own === theirs) return;
-        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。null は、本人に選んでもらうもの
+        var pending = name in asked;
+        if (own === theirs) { if (pending) { delete asked[name]; write(CHOICES, asked); } return; }
+        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。文字列でなければ、本人に選んでもらうもの（{ own, theirs } は、選ぶ前に両方へ入れておく中身）。
+        // 選んでもらっている間に届いた変更は、前に合わせた版が無いものとして混ぜ直す
         var both = own !== undefined && !(known && known.hash === io.hash(own));
-        var value = both ? io.mergeSetting(name, own, theirs, known && known.body) : theirs;
-        if (value === null) { asked[name] = theirs; write(CHOICES, asked); }
-        else if (value !== own) settings[name] = changed[name] = value;
+        var value = both ? io.mergeSetting(name, own, theirs, pending ? undefined : known && known.body) : theirs, ask = typeof value !== 'string';
+        if (ask) { asked[name] = value ? value.theirs : theirs; value = value ? value.own : own; }
+        else if (pending) delete asked[name];
+        if (ask || pending) write(CHOICES, asked);
+        if (value !== own) settings[name] = changed[name] = value;
         return;
       }
       if (item.id.indexOf('chat:') !== 0) return;
@@ -223,16 +227,14 @@ function accountCleanSetting(name, value) {
 function accountMergeSetting(name, own, theirs, base) {
   if (name === 'magi_personalization_v1') {
     // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
-    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {}, out = { version: 1, enabled: true };
-    for (const key of ['preferred_name', 'custom_instructions']) {
+    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {};
+    const pick = key => {
       const a = mine[key], b = account[key];
-      if (b === before[key]) out[key] = a;
-      else if (a === before[key] || a === b || !a.trim()) out[key] = b;
-      else if (!b.trim()) out[key] = a;
-      else if (key === 'preferred_name') out[key] = b;
-      else return null; // 本人に選んでもらう
-    }
-    return accountCleanSetting(name, JSON.stringify(out)) ?? theirs;
+      return b === before[key] ? a : a === before[key] || a === b || !a.trim() ? b : !b.trim() ? a : null;
+    };
+    const called = pick('preferred_name') ?? account.preferred_name, instructions = pick('custom_instructions');
+    const make = text => accountCleanSetting(name, JSON.stringify({ version: 1, enabled: true, preferred_name: called, custom_instructions: text })) ?? theirs;
+    return instructions === null ? { own: make(mine.custom_instructions), theirs: make(account.custom_instructions) } : make(instructions); // 指示は本人に選んでもらい、呼び方はどちらを選んでも同じにする
   }
   if (name !== 'magi_memory_v1') return theirs;
   // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
@@ -404,6 +406,7 @@ const accountExpired = () => accountSignedOut(tr('You were signed out. Sign in a
 function accountRename() {
   const name = refreshAgentPersonalization()?.preferred_name;
   if (name && name !== account.user.name) account = { ...account, user: { ...account.user, name, called: true } };
+  else if (name === '' && account.user.called) { account = { ...account, user: { ...account.user, called: false } }; refreshAccount().catch(() => {}); } // 空にした。出す名前を取り直す
 }
 async function runAccountSync() {
   accountTimer = 0;

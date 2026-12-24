@@ -18723,12 +18723,16 @@ function createAccountSync(io) {
         var name = item.id.slice(4), own = settings[name], theirs = item.body === null ? null : io.cleanSetting(name, item.body);
         if (theirs === null) { s.items[item.id] = { rev: item.rev, hash: own === undefined ? '' : io.hash(own) }; return; }
         s.items[item.id] = { rev: item.rev, hash: io.hash(theirs), body: theirs };
-        if (own === theirs) return;
-        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。null は、本人に選んでもらうもの
+        var pending = name in asked;
+        if (own === theirs) { if (pending) { delete asked[name]; write(CHOICES, asked); } return; }
+        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。文字列でなければ、本人に選んでもらうもの（{ own, theirs } は、選ぶ前に両方へ入れておく中身）。
+        // 選んでもらっている間に届いた変更は、前に合わせた版が無いものとして混ぜ直す
         var both = own !== undefined && !(known && known.hash === io.hash(own));
-        var value = both ? io.mergeSetting(name, own, theirs, known && known.body) : theirs;
-        if (value === null) { asked[name] = theirs; write(CHOICES, asked); }
-        else if (value !== own) settings[name] = changed[name] = value;
+        var value = both ? io.mergeSetting(name, own, theirs, pending ? undefined : known && known.body) : theirs, ask = typeof value !== 'string';
+        if (ask) { asked[name] = value ? value.theirs : theirs; value = value ? value.own : own; }
+        else if (pending) delete asked[name];
+        if (ask || pending) write(CHOICES, asked);
+        if (value !== own) settings[name] = changed[name] = value;
         return;
       }
       if (item.id.indexOf('chat:') !== 0) return;
@@ -18892,16 +18896,14 @@ function accountCleanSetting(name, value) {
 function accountMergeSetting(name, own, theirs, base) {
   if (name === 'magi_personalization_v1') {
     // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
-    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {}, out = { version: 1, enabled: true };
-    for (const key of ['preferred_name', 'custom_instructions']) {
+    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {};
+    const pick = key => {
       const a = mine[key], b = account[key];
-      if (b === before[key]) out[key] = a;
-      else if (a === before[key] || a === b || !a.trim()) out[key] = b;
-      else if (!b.trim()) out[key] = a;
-      else if (key === 'preferred_name') out[key] = b;
-      else return null; // 本人に選んでもらう
-    }
-    return accountCleanSetting(name, JSON.stringify(out)) ?? theirs;
+      return b === before[key] ? a : a === before[key] || a === b || !a.trim() ? b : !b.trim() ? a : null;
+    };
+    const called = pick('preferred_name') ?? account.preferred_name, instructions = pick('custom_instructions');
+    const make = text => accountCleanSetting(name, JSON.stringify({ version: 1, enabled: true, preferred_name: called, custom_instructions: text })) ?? theirs;
+    return instructions === null ? { own: make(mine.custom_instructions), theirs: make(account.custom_instructions) } : make(instructions); // 指示は本人に選んでもらい、呼び方はどちらを選んでも同じにする
   }
   if (name !== 'magi_memory_v1') return theirs;
   // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
@@ -19177,6 +19179,7 @@ function accountReadSettings() {
     function accountRename() {
       const name = refreshAgentPersonalization()?.preferred_name;
       if (name && name !== account.user.name) account = { ...account, user: { ...account.user, name, called: true } };
+      else if (name === '' && account.user.called) { account = { ...account, user: { ...account.user, called: false } }; refreshAccount().catch(() => {}); } // 空にした。出す名前を取り直す
     }
     async function runAccountSync() {
       accountTimer = 0;
@@ -19465,13 +19468,14 @@ function accountReadSettings() {
         paintEmail();
         name.value = draft.name; name.disabled = accountBusy;
         name.addEventListener('input', () => { draft.name = name.value; });
-        text(tr('MAGI calls you by this name too. Your photo and email appear only on your own screens.', 'MAGI も、この名前で呼びます。写真とメールアドレスは、自分の画面にだけ表示されます。'));
+        text((user.called === false ? tr('Save a name and MAGI will call you by it too.', '名前を決めて保存すると、MAGI もその名前で呼びます。') : tr('MAGI calls you by this name too.', 'MAGI も、この名前で呼びます。'))
+          + tr(' Your photo and email appear only on your own screens.', '写真とメールアドレスは、自分の画面にだけ表示されます。'));
         const actions = document.createElement('div');
         actions.className = 'account-actions';
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => showAccountView('manage')));
         const save = big('save', tr('Save', '保存'), () => {
-          // サインインの方法から取っただけの名前は、変えなくても、保存したときに本人の名前（MAGI の呼び方）になる
-          const chosen = draft.name.trim(), changed = chosen !== draft.first, named = changed || !!chosen && user.called === false;
+          // MAGI がまだ呼ばない名前（サインインの方法から取っただけのもの）は、何も変えずに保存すると、本人が決めた名前になる
+          const chosen = draft.name.trim(), changed = chosen !== draft.first, named = changed || !!chosen && user.called === false && draft.icon === draft.firstIcon;
           if (changed && !chosen) { fail(tr('Enter a name.', '名前を入力してください。')); return; }
           if (named && Array.from(chosen).length > 50) { fail(tr('Use up to 50 characters for your name.', '名前は50文字までにしてください。')); return; }
           // 開いたときから変えたものだけを送る（ほかの端末で変えた方を戻さない）

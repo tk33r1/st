@@ -109,21 +109,24 @@ async function session(request, env) {
   if (!user) return json({ enabled: configured(env), methods: offered(env), user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
   return json(await sessionOf(env, user));
 }
+// 決めた名前は MAGI の呼び方にもなるので、上限（50文字）と使えない文字（書く向きを変える制御文字）を、画面の cleanAgentPersonalization に合わせる
+const cleanName = name => typeof name === 'string' ? name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
 async function sessionOf(env, user) {
   const [own, progress, profile, personal] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
-    env.DB.prepare("SELECT id, body, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'profile'").bind(user.id),
-    env.DB.prepare("SELECT body, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'magi' AND id = ?2").bind(user.id, PERSONAL),
+    env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'profile'").bind(user.id),
+    env.DB.prepare("SELECT rev, body FROM sync_items WHERE user_id = ?1 AND app = 'magi' AND id = ?2").bind(user.id, PERSONAL),
   ]);
-  // 本人が決めた名前と、MAGI の設定の呼び方は、1つの名前として扱う（2026-12-24 の本人の希望）。後から決めた方を採り、
-  // 決めた名前の方が新しければ、ここで呼び方に写す。サインインの方法から取った名前は、本人が保存するまで MAGI には渡さない
-  const { name: chosen, icon } = Object.fromEntries(profile.results.map(row => [row.id, row])), set = personal.results[0];
+  // 本人が決めた名前と、MAGI の設定の呼び方は、1つの名前として扱う（2026-12-24 の本人の希望）。端末が呼び方を変えると決めた名前も変わるので（sync.js）、
+  // 違っているのは、名前を決めた直後か、MAGI のデータを消した後。ここで呼び方に写す。
+  // サインインの方法から取った名前（user.name）は、本人が保存するまで MAGI には渡さない
+  const { name: row, icon } = Object.fromEntries(profile.results.map(row => [row.id, row])), set = personal.results[0], chosen = cleanName(row?.body);
   let called = calledName(set?.body);
-  if (chosen && chosen.body !== called && !(chosen.updated_at < set?.updated_at) && await setCalledName(env, user, chosen.body)) called = chosen.body;
+  if (chosen && chosen !== called && await setCalledName(env, user, chosen, set)) called = chosen;
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: called || chosen?.body || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
+    user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
       meditation: progress.results[0]?.rev ?? 0 },
   };
 }
@@ -137,8 +140,7 @@ async function saveProfile(request, env) {
   const user = await requireSyncUser(request, env, { write: true });
   const body = await readJson(request, ICON_MAX + 2000), rows = [];
   if (body.name !== undefined) {
-    // MAGI の呼び方にもなるので、上限と、使えない文字（書く向きを変える制御文字）を画面の cleanAgentPersonalization に合わせる
-    const name = typeof body.name === 'string' ? body.name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
+    const name = cleanName(body.name);
     if (!/[^\p{C}\p{Z}]/u.test(name) || Array.from(name).length > 50) throw new HttpError(400, 'invalid_name');
     rows.push(['name', name]);
   }
