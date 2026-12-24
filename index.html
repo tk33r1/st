@@ -18697,6 +18697,42 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (e.key === 'ArrowRight' && settingsBack.hidden && settingsOptions.contains(e.target)) { e.preventDefault(); e.target.click(); }
     });
 
+    // 見本だけの偽のサーバー（account-ui-preview ブランチだけ。main に入れない）
+    if (location.hostname.endsWith('.pages.dev')) {
+      if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', called: true, methods: ['passkey'], meditation: 0 })); }
+      const now = Date.now(), day = 86400000;
+      const keysNow = () => box('keys2') || [{ id: 'k4', store: '', device: 'Windows', created: now - day, used: now - day, synced: false, name: 'YubiKey' }];
+      const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
+      window.fetch = async (url, init) => {
+        if (!String(url).startsWith('/user/api/')) return real(url, init);
+        const path = String(url).slice(10).split('?')[0], body = init.body ? JSON.parse(init.body) : {}, reply = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
+        await new Promise(r => setTimeout(r, 350));
+        const user = box('user');
+        if (path === 'session') return reply({ enabled: true, deletable: true, csrf: 'c', methods: ['google', 'github', 'line', 'passkey'], user });
+        if (path === 'login') {
+          if (['unlink', 'passkey-remove'].includes(body.intent)) put('what', body.passkey ? 'key:' + body.passkey : body.method || body.intent);
+          else if (body.intent === 'passkey') put('pk', true);
+          else if (body.intent === 'link') put('user', { ...user, methods: [...user.methods, body.method] });
+          else if (!['delete', 'passkey', 'email', 'password-open'].includes(body.intent)) put('user', { ref: 'demo', epoch: 1, name: 'Shinya', methods: [body.method], meditation: 0 });
+          return reply({ url: '/?sample=' + Date.now() + '#account=' + ({ link: 'linked', unlink: 'confirm-unlink-' + body.method, passkey: 'passkey-done', 'passkey-remove': 'confirm-passkey-remove', delete: 'confirm-delete', email: 'confirm-email', 'password-open': 'confirm-password-open', signup: 'created' }[body.intent] || 'signed-in') });
+        }
+        if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
+        if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: on, passkeys: keys, email: box('email') || 'taro@example.com', emails: { google: 'taro@example.com', github: 'taro-dev@example.com' }, mail: on, gate: !keys.length ? 'none' : box('gate') || 'shut' }); }
+        if (path === 'passkey/name') { put('keys2', keysNow().map(k => k.id === body.id ? { ...k, name: body.name } : k)); return reply({}); }
+        if (path === 'password') { put('gate', body.open ? 'open' : 'shut'); return reply({ gate: box('gate') }); }
+        if (path === 'email') { if (body.email === (box('email') || 'taro@example.com')) return new Response('{"error":"same_email"}', { status: 400 }); put('to', body.email); return reply({}); }
+        if (path === 'email/verify') { if (body.code === '000000') return new Response('{"error":"wrong_code"}', { status: 400 }); put('email', box('to')); return reply({}); }
+        if (path === 'remove') { const what = box('what'); if (what.startsWith('key:')) put('keys2', keysNow().filter(k => k.id !== what.slice(4))); else if (what === 'passkey-remove') put('keys2', []); else put('user', { ...user, methods: user.methods.filter(m => m !== what) }); return reply({ result: what === 'passkey-remove' || what.startsWith('key:') ? 'passkey-removed' : 'unlinked' }); }
+        if (path === 'profile') { const saved = { called: true, name: body.name ?? user.name, icon: body.icon === undefined ? user.icon || '' : body.icon || '' }; put('user', { ...user, ...saved }); if (body.name) { const old = box('set'), text = old ? JSON.parse(old.body).custom_instructions : ''; put('set', { id: 'set:magi_personalization_v1', rev: Date.now(), body: JSON.stringify({ version: 1, enabled: true, preferred_name: body.name, custom_instructions: text }) }); } return reply(saved); }
+        if (path === 'magi/clear') { put('user', { ...user, epoch: user.epoch + 1 }); return reply({}); }
+        if (path === 'magi/sync') {
+          let set = box('set') || { id: 'set:magi_personalization_v1', rev: 1, body: JSON.stringify({ version: 1, enabled: true, preferred_name: user.name, custom_instructions: '' }) };
+          if (init.method === 'GET') { const since = Number(new URL(url, location.href).searchParams.get('since') || new URL(url, location.href).searchParams.get('cursor') || 0); return reply({ items: set.rev > since ? [set] : [], cursor: set.rev, more: false }); }
+          return reply({ results: body.items.map(item => { const rev = Date.now(); if (item.id === set.id) { put('set', set = { id: item.id, rev, body: item.body }); const name = JSON.parse(item.body).preferred_name; put('user', { ...user, name: name || 'Shinya', called: !!name }); } return { id: item.id, status: 'ok', rev }; }) });
+        }
+        return reply({ stage: body.stage });
+      };
+    }
     // --- Accounts（歯車の上のボタン。設計は workers/accounts/ログイン設計書.md） ---
     // 止めるときは ACCOUNT_PUBLIC を false にする。その間も、https://tk.st/#account=preview を開いたブラウザには出る（やめるときは #account=preview-off）。
     // tk.st 以外（インスクリプション版など）では、ボタンを出さず通信もしない。
@@ -18708,7 +18744,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     // 保存を止めているブラウザでは使えない（読むだけで例外になる）
     const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return true; } catch (_) { return false; } })();
-    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost')
+    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname.endsWith('.st-dmt.pages.dev') || location.hostname === 'localhost')
       && (ACCOUNT_PUBLIC || safeGet('tk.account.preview') === '1');
 // ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）
 /* - 端末の保存はそのまま使い、アカウントの内容と両方向に合わせる。どちらかを黙って捨てない。
