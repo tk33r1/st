@@ -70,11 +70,12 @@ try {
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
     assert.equal(await page.locator('#btn-personalization-agent').count(), 0);
     assert.equal(await page.locator('#agent-settings-panel h2').textContent(), '設定');
-    // 呼び方・カスタム指示にオン・オフは無く、入力した欄がそのまま見えている（記憶だけに切り替えがある）
+    // カスタム指示にオン・オフは無く、入力した欄がそのまま見えている（記憶だけに切り替えがある）。呼び方の欄は無い
+    assert.equal(await page.locator('#personal-name').count(), 0);
     assert.equal(await page.locator('#personal-enabled').count(), 0);
     assert.equal(await page.locator('#memory-enabled').getAttribute('aria-checked'), 'false');
     await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-settings-off.png`), animations: 'disabled' });
-    await page.locator('#personal-name').fill('合成さん'); await page.locator('#personal-instructions').fill('SYNTHETIC-CUSTOM');
+    await page.locator('#personal-instructions').fill('SYNTHETIC-CUSTOM');
     await page.screenshot({ path: resolve(out, `${mobile ? 'app' : 'home'}-settings-on.png`), animations: 'disabled' });
     await page.locator('.agent-personalization-form button[type="submit"]').click();
     assert.equal(await page.locator('#agent-settings-panel').count(), 0);
@@ -90,13 +91,15 @@ try {
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1')).custom_instructions), 'SYNTHETIC-CUSTOM');
     // 空にして保存すると使わない（オフの代わり）
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#personal-name').fill(''); await page.locator('#personal-instructions').fill('');
+    await page.locator('#personal-instructions').fill('');
     await page.locator('.agent-personalization-form button[type="submit"]').click();
     await send('PERSONALIZATION-OFF');
     assert.equal('personalization' in requests.at(-1), false);
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    assert.equal(await page.locator('#personal-name').inputValue(), '');
-    await page.locator('#personal-name').fill('合成さん'); await page.locator('#personal-instructions').fill('SYNTHETIC-CUSTOM');
+    assert.equal(await page.locator('#personal-instructions').inputValue(), '');
+    // 名前は、アカウントとの同期で届く。設定を開いている間に届いても、指示の保存で消さない
+    await page.evaluate(() => saveAgentPersonalization({ version: 1, enabled: true, preferred_name: '合成さん', custom_instructions: '' }));
+    await page.locator('#personal-instructions').fill('SYNTHETIC-CUSTOM');
     await page.locator('.agent-personalization-form button[type="submit"]').click();
     await send('NORMAL-QUESTION');
     assert.equal(requests.at(-1).personalization.preferred_name, '合成さん');
@@ -227,8 +230,8 @@ try {
     const beforeSettings = await page.evaluate(() => localStorage.getItem('magi_personalization_v1'));
     await page.evaluate(() => { window.failPersonalization = true; });
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#personal-name').fill('保存に失敗する呼称'); await page.locator('.agent-personalization-form button[type="submit"]').click();
-    assert.equal(await page.locator('#personal-name').inputValue(), '保存に失敗する呼称');
+    await page.locator('#personal-instructions').fill('保存に失敗する指示'); await page.locator('.agent-personalization-form button[type="submit"]').click();
+    assert.equal(await page.locator('#personal-instructions').inputValue(), '保存に失敗する指示');
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_personalization_v1')), beforeSettings);
     assert.deepEqual(await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => /^magi_current_|magi_saved_sessions$/.test(k)).map(k => [k, localStorage.getItem(k)]))), normalStorage);
     await page.locator('[data-personal="cancel"]').click(); await page.evaluate(() => { window.failPersonalization = false; });
@@ -241,17 +244,17 @@ try {
     assert.equal(await page.locator('#agent-input').inputValue(), 'KEEP-READ-FAILURE');
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
     assert.equal(await page.locator('#agent-settings-panel').count(), 1);
-    assert.equal(await page.locator('#personal-name').isDisabled(), true);
+    assert.equal(await page.locator('#personal-instructions').isDisabled(), true);
     assert.match(await page.locator('#personal-status').innerText(), /Could not read|読み込めません/);
     await page.locator('#agent-settings-panel .agent-page-back').click();
     await page.evaluate(() => { window.failPersonalizationRead = false; });
     assert.equal(await page.evaluate(() => localStorage.getItem('magi_personalization_v1')), beforeSettings);
     // 編集途中に読み込み不能になってもフォームの入力と旧設定を残す。
     await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-    await page.locator('#personal-name').fill('READ-FAILURE-DRAFT');
+    await page.locator('#personal-instructions').fill('READ-FAILURE-DRAFT');
     await page.evaluate(() => { window.failPersonalizationRead = true; });
     await page.locator('.agent-personalization-form button[type="submit"]').click();
-    assert.equal(await page.locator('#personal-name').inputValue(), 'READ-FAILURE-DRAFT');
+    assert.equal(await page.locator('#personal-instructions').inputValue(), 'READ-FAILURE-DRAFT');
     assert.match(await page.locator('#personal-status').innerText(), /Could not save settings|設定を保存できません/);
     await page.locator('[data-personal="cancel"]').click();
     await page.evaluate(() => { window.failPersonalizationRead = false; });

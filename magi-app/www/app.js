@@ -2458,10 +2458,8 @@ function bindAgentAppearance(panel, chooseLanguage) {
 }
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
-    + '<label for="personal-name" id="personal-name-label">' + tr('Name', '呼び方') + '<small id="personal-name-count"></small></label><input id="personal-name" type="text" autocomplete="off" placeholder="' + tr('What should MAGI call you?', '例：たけださん') + '">'
-    + (typeof accountSync !== 'undefined' && accountSync && accountSyncing() ? '<p class="agent-settings-meta">' + tr('This is the same name as in your tk.st profile. Changing it here changes your profile too.', 'tk.st のプロフィールの名前と同じものです。ここで変えると、プロフィールの名前も変わります。') + '</p>' : '')
-    + '<label for="personal-instructions">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。'))
+    + '<label for="personal-instructions" id="personal-instructions-label">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
+    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name in your tk.st account; change it in Manage account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st のアカウントの名前で呼びます。名前は「アカウントの管理」で変えられます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -2741,6 +2739,9 @@ function bindAgentHistoryImport(panel, status, refresh) {
       if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) { await webHistory.ready; if (!webHistory.loaded) throw agentImportError('storage'); }
       var max = typeof nativeAndroid !== 'undefined' && nativeAndroid ? Infinity : typeof MAX_SAVED_SESSIONS === 'number' ? MAX_SAVED_SESSIONS : 50;
       plan = agentPlanImport(parsed, agentStoredSessions(), max, typeof currentSessionId === 'string' ? currentSessionId : null);
+      // 名前はアカウントのプロフィールで決めるので、サインイン中はファイルの古い名前に戻さない
+      if (parsed.settings && parsed.settings.magi_personalization_v1 && typeof account !== 'undefined' && account && account.user)
+        parsed.settings.magi_personalization_v1 = accountTakeSetting('magi_personalization_v1', JSON.stringify(readAgentPersonalization()), parsed.settings.magi_personalization_v1);
       // 値が今と同じ設定は置き換えに数えない。
       keys = parsed.settings ? Object.keys(parsed.settings).filter(function (key) { try { return localStorage.getItem(key) !== parsed.settings[key]; } catch (_) { return true; } }) : [];
     } catch (error) { status.textContent = agentImportMessage(error); return; }
@@ -2749,7 +2750,7 @@ function bindAgentHistoryImport(panel, status, refresh) {
       tr('New chats: ', '追加する会話：') + plan.add, tr('Chats replaced with newer versions: ', '新しい内容で置き換える会話：') + plan.replace];
     if (plan.kept) lines.push(tr('Kept as they are (same, newer here, or open now): ', 'そのまま残す会話（同じ・手元が新しい・開いている）：') + plan.kept);
     if (plan.skipped) lines.push(tr('Older chats not imported because of the limit: ', '上限のため読み込まない古い会話：') + plan.skipped);
-    if (keys.length) lines.push(tr('Settings replaced (name, custom instructions, etc.): ', '置き換える設定（呼び方・カスタム指示など）：') + keys.length);
+    if (keys.length) lines.push(tr('Settings replaced (custom instructions, etc.): ', '置き換える設定（カスタム指示など）：') + keys.length);
     if (parsed.images) lines.push(tr('Images are not in the file.', '画像はファイルに含まれていません。'));
     if (!window.confirm(lines.join(String.fromCharCode(10)))) return;
     if (agentBusy || agentPrivacyState.preparing || agentTemporary()) { status.textContent = agentImportMessage(agentImportError('busy')); return; }
@@ -3117,6 +3118,12 @@ function refreshAgentPersonalization() {
   // 履歴のロック中は「アプリを開き直して」の案内を残す（ロックした画面では再試行できない）
   catch (_) { if (typeof historyLoading === 'undefined' || !historyLoading) announceAgent(tr('Could not read personalization settings. Check storage and try again.', 'パーソナライズ設定を読み込めませんでした。保存先を確認して再試行してください。')); return null; }
 }
+// 送るときの形。MAGI が呼ぶ名前は、アカウントのプロフィールの名前だけ（accountCalledName）
+function agentPersonalizationToSend() {
+  var settings = readAgentPersonalization(), name = typeof accountCalledName === 'function' ? accountCalledName(settings.preferred_name) : settings.preferred_name;
+  return name === settings.preferred_name ? settings
+    : cleanAgentPersonalization({ version: 1, enabled: true, preferred_name: name, custom_instructions: settings.custom_instructions });
+}
 function saveAgentPersonalization(value) {
   var next = cleanAgentPersonalization(value);
   // 容量不足時も履歴を削減しない。書き込み成功までは有効設定を変更しない。
@@ -3133,9 +3140,9 @@ function showAgentSettings() {
   panel.querySelector('#settings-account').addEventListener('click', function () { showAccountPanel(); });
   if (typeof paintAccount === 'function') paintAccount();
   panel.agentUnsaved = function () {
-    var nameInput = panel.querySelector('#personal-name');
-    var personalDirty = nameInput && !nameInput.disabled && !panel.querySelector('.personal-actions').hidden;
-    // 新規の下書きと既存の記憶の編集は、呼び方・カスタム指示とは別に保存する。
+    var instructionsInput = panel.querySelector('#personal-instructions');
+    var personalDirty = instructionsInput && !instructionsInput.disabled && !panel.querySelector('.personal-actions').hidden;
+    // 新規の下書きと既存の記憶の編集は、カスタム指示とは別に保存する。
     var memoryDirty = Array.from(panel.querySelectorAll('#memory-editor textarea')).some(function (area) {
       return area.value !== area.defaultValue;
     });
@@ -3158,7 +3165,7 @@ function showAgentSettings() {
   });
   initAgentManagement(panel).catch(function () { announceAgent(tr('Could not open app settings.', 'アプリの設定を開けませんでした。')); });
   bindAgentMemorySettings(panel);
-  var form = panel.querySelector('form'), name = panel.querySelector('#personal-name'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
+  var form = panel.querySelector('form'), instructions = panel.querySelector('#personal-instructions'), status = panel.querySelector('#personal-status');
   var current = refreshAgentPersonalization();
   function leave() { closeAgentPanels(); document.getElementById('btn-more-agent').focus(); }
   if (!current) {
@@ -3168,19 +3175,19 @@ function showAgentSettings() {
     panel.querySelector('[data-personal="cancel"]').addEventListener('click', leave);
     return;
   }
-  // 呼び方とカスタム指示にオン・オフは無い。入力したものだけを使い、空なら使わない（本人指定 2026-12-20）
-  name.value = current.preferred_name; instructions.value = current.custom_instructions;
-  var loaded = JSON.stringify(current);
+  // カスタム指示にオン・オフは無い。入力したものだけを使い、空なら使わない（本人指定 2026-12-20）
+  // 呼び方の欄は置かない。MAGI が呼ぶ名前は、アカウントのプロフィールだけで決める（本人指定 2026-12-24）
+  instructions.value = current.custom_instructions;
   function count() {
-    panel.querySelector('#personal-name-count').textContent = Array.from(name.value.trim()).length + ' / 50';
     panel.querySelector('#personal-instructions-count').textContent = Array.from(instructions.value).length + ' / 2000';
-    panel.querySelector('.personal-actions').hidden = name.value === current.preferred_name && instructions.value === current.custom_instructions;
+    panel.querySelector('.personal-actions').hidden = instructions.value === current.custom_instructions;
   }
   function save() {
     try {
       // 別タブの更新を未確認のまま上書きしない。読込失敗も入力を残して知らせる。
-      if (JSON.stringify(readAgentPersonalization()) !== loaded) { status.textContent = tr('Settings changed in another tab. Reopen this panel.', '別のタブで設定が変更されました。この画面を開き直してください。'); return; }
-      saveAgentPersonalization({ version: 1, enabled: !!(name.value.trim() || instructions.value.trim()), preferred_name: name.value, custom_instructions: instructions.value });
+      var stored = readAgentPersonalization();
+      if (stored.custom_instructions !== current.custom_instructions) { status.textContent = tr('Settings changed in another tab. Reopen this panel.', '別のタブで設定が変更されました。この画面を開き直してください。'); return; }
+      saveAgentPersonalization({ version: 1, enabled: !!(stored.preferred_name || instructions.value.trim()), preferred_name: stored.preferred_name, custom_instructions: instructions.value }); // 名前は、同期で受け取ったものを残す
       leave();
       announceAgent(tr('Personalization saved.', 'パーソナライズを保存しました。'));
     } catch (error) { status.textContent = error.message === 'invalid_personalization' ? tr('Check the length and characters of your settings.', '設定の文字数と使用できる文字を確認してください。') : tr('Could not save settings. Existing chats and settings were kept.', '設定を保存できませんでした。既存の会話と設定は保持しています。'); }
@@ -3188,8 +3195,8 @@ function showAgentSettings() {
   // 会話の読み込みでパーソナライズを置き換えたら、入力欄と保存前の照合に使う値を読み直す
   panel.addEventListener('agent-personalization-imported', function () {
     var next; try { next = readAgentPersonalization(); } catch (_) { return; }
-    current = next; loaded = JSON.stringify(current);
-    name.value = current.preferred_name; instructions.value = current.custom_instructions; status.textContent = ''; count();
+    current = next;
+    instructions.value = current.custom_instructions; status.textContent = ''; count();
   });
   form.addEventListener('input', count); count();
   form.addEventListener('submit', function (event) { event.preventDefault(); save(); });
@@ -3251,7 +3258,7 @@ function showAgentTemporaryDetails() {
     + tr('MAGI does not store these conversations for model training. Conversations still go to external AI providers under their own retention and training policies. MAGI cannot guarantee that all providers exclude training.', 'MAGIでは、この会話をモデル学習用に保存しません。ただし会話は外部AIへ送られ、各社の保存・学習方針が適用されます。すべての送信先で学習に使われないとは保証できません。') + '</p>'
     + '<p>' + tr('Read aloud sends the reply to Fish Audio, whose terms permit training use. Temporary audio is not cached by MAGI. Copying leaves text on the clipboard. Ratings and sharing are unavailable.', '読み上げでは回答本文をFish Audioに送ります。同社の規約は学習利用を認めています。一時チャットの音声はMAGIでキャッシュしません。コピー先には内容が残ります。評価・共有は利用できません。') + '</p>'
     + '<h3>' + tr('Your personalization choice', 'パーソナライズを選べます') + '</h3><p>'
-    + tr('Choose whether this chat uses the preferred name and custom instructions saved in Settings. This choice lasts only for this temporary chat and does not change normal-chat settings. Changes apply to the next message; messages already sent are not recalled.', '設定に保存した呼び方・カスタム指示を、このチャットで使うか選べます。この選択は一時チャットの間だけ有効で、通常チャットの設定は変えません。変更は次の送信から反映し、すでに送った内容は取り消しません。') + '</p></div>');
+    + tr('Choose whether this chat uses your account name and the custom instructions saved in Settings. This choice lasts only for this temporary chat and does not change normal-chat settings. Changes apply to the next message; messages already sent are not recalled.', 'アカウントの名前と、設定に保存したカスタム指示を、このチャットで使うか選べます。この選択は一時チャットの間だけ有効で、通常チャットの設定は変えません。変更は次の送信から反映し、すでに送った内容は取り消しません。') + '</p></div>');
   dialog.querySelector('[data-privacy-close]').focus();
 }
 function showAgentTemporarySettings() {
@@ -3259,9 +3266,9 @@ function showAgentTemporarySettings() {
   var dialog = makeAgentPrivacyDialog(tr('Temporary chat settings', '一時チャットの設定'),
     '<form id="agent-temporary-settings-form"><fieldset><legend>' + tr('Personalization for this chat', 'このチャットのパーソナライズ') + '</legend>'
     + '<label><input type="radio" name="temporary-personalization" value="on"><span><strong>' + tr('Personalized', 'パーソナライズあり') + '</strong><small>'
-    + tr('Use the preferred name and custom instructions saved in Settings.', '設定に保存した呼び方・カスタム指示を参照します。') + '</small></span></label>'
+    + tr('Use your account name and the custom instructions saved in Settings.', 'アカウントの名前と、設定に保存したカスタム指示を参照します。') + '</small></span></label>'
     + '<label><input type="radio" name="temporary-personalization" value="off"><span><strong>' + tr('Without personalization', 'パーソナライズなし') + '</strong><small>'
-    + tr('Do not use the saved name or custom instructions in the next request.', '次の送信では保存した呼び方・カスタム指示を使用しません。') + '</small></span></label></fieldset>'
+    + tr('Do not use your account name or custom instructions in the next request.', '次の送信ではアカウントの名前とカスタム指示を使用しません。') + '</small></span></label></fieldset>'
     + '<p>' + tr('Only for this chat, from your next message. Normal-chat settings stay unchanged.', 'このチャットの次の送信から適用します。通常チャットの設定は変わりません。') + '</p>'
     + '<button type="submit">' + tr('Done', '完了') + '</button></form>', true);
   var selected = dialog.querySelector('input[value="' + (agentPrivacyState.temporaryPersonalization ? 'on' : 'off') + '"]');
@@ -3275,7 +3282,7 @@ function showAgentTemporarySettings() {
 }
 async function agentPrivacyRequest() {
   var temporary = agentTemporary(), useSettings = !temporary || agentPrivacyState.temporaryPersonalization;
-  var settings = useSettings ? readAgentPersonalization() : null;
+  var settings = useSettings ? agentPersonalizationToSend() : null;
   // 会話をまたぐ記憶（AGENT_MEMORY）は通常チャットだけ。パーソナライズがオフでも、記憶がオンなら契約を付けて送る
   var memoryOn = !temporary && typeof agentMemoryOn === 'function' && agentMemoryOn();
   if (!temporary && !settings.enabled && !memoryOn) return null;

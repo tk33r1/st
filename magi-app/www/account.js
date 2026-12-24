@@ -406,6 +406,12 @@ function accountSignedOut(note) {
   renderAccount();
 }
 const accountExpired = () => accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'));
+// MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
+// アカウントの状態がまだ分からない間は、保存してあるものを使う
+function accountCalledName(stored) {
+  if (!account || account.user && (accountSyncing() || account.user.called === undefined)) return stored;
+  return account.user?.called ? account.user.name : '';
+}
 // 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
 function accountRename() {
   const name = refreshAgentPersonalization()?.preferred_name;
@@ -640,7 +646,7 @@ function renderAccount() {
     const other = add('p', 'account-switch', accountSignup ? tr('Already have an account? ', 'アカウントをお持ちの方は ') : tr('New to tk.st? ', 'はじめての方は '), view);
     button('switch', accountSignup ? tr('Sign in', 'サインイン') : tr('Create an account', 'アカウントを作成'), () => { accountSignup = !accountSignup; accountNote = ''; renderAccount(); }, other);
     add('p', 'account-small', tr('Your chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images or shared articles and temporary chats are not.',
-      'この端末の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
+      'この端末の会話、名前、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
     // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
     add('p', 'account-small', '', view).innerHTML = tr('By creating an account, you agree to the <a href="https://tk.st/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="https://tk.st/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
       'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">個人情報保護方針</a>に同意したことになります。');
@@ -668,7 +674,7 @@ function renderAccount() {
     } else {
       add('p', '', other ? tr('The chats on this device were synced with another account. Add them to this account and sync?', 'この端末の会話は、別のアカウントと同期していました。今のアカウントに追加して同期しますか？')
         : state.owner ? tr('Sync is stopped on this device. New chats are saved on this device only.', 'この端末では同期が止まっています。新しい会話は、この端末だけに保存します。')
-        : tr('This device is not synced yet. Syncing saves your chats, name, custom instructions, memory and settings to your account.', 'この端末は、まだ同期していません。同期すると、会話、呼び方、カスタム指示、記憶、設定をアカウントに保存します。'), sync);
+        : tr('This device is not synced yet. Syncing saves your chats, name, custom instructions, memory and settings to your account.', 'この端末は、まだ同期していません。同期すると、会話、名前、カスタム指示、記憶、設定をアカウントに保存します。'), sync);
       if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
       button('sync', other ? tr('Add and sync', '追加して同期する') : state.owner ? tr('Resume sync', '同期を再開') : tr('Start sync', '同期を始める'), accountResume, add('div', 'agent-about-actions', '', sync));
     }
