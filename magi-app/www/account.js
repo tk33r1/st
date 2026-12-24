@@ -563,10 +563,10 @@ function accountManage() {
 
 const accountInitial = () => (Array.from((account.user.name || '').trim())[0] || '•').toUpperCase();
 // トップページの「アカウントの管理」で選んだアイコン。無ければ名前の頭文字
-function paintAvatar(avatar) {
+function paintAvatar(avatar, old = null) {
   if (!account.user.icon) { avatar.textContent = accountInitial(); return; }
-  const image = new Image();
-  image.alt = ''; image.src = account.user.icon;
+  // 描き直すたびに読み直すとちらつくので、同じ画像はそのまま使う
+  const image = old?.src === account.user.icon ? old : Object.assign(new Image(), { alt: '', src: account.user.icon });
   avatar.replaceChildren(image);
 }
 // 左から出る一覧の下と、設定の入口。サインインを受け付けていないとき・読めないときは出さない
@@ -576,8 +576,9 @@ function paintAccount() {
     const user = account?.user;
     button.hidden = !(account?.enabled || user);
     button.classList.toggle('attention', accountAttention());
+    const old = button.querySelector('.account-avatar img');
     button.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><span><b></b><small></small></span>';
-    if (user) paintAvatar(button.querySelector('.account-avatar'));
+    if (user) paintAvatar(button.querySelector('.account-avatar'), old);
     button.querySelector('b').textContent = user ? user.name || tr('Signed in', 'サインイン中') : tr('Sign in', 'サインイン');
     button.querySelector('small').textContent = !user ? tr('Use your chats on your other devices', '会話の続きをほかの端末でも使えます')
       : accountAttention() ? tr('Needs your attention', '確認することがあります') : tr('Syncing', '同期しています');

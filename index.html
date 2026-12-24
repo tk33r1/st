@@ -3547,7 +3547,7 @@
       :is(#layout-options, #settings-options, #account-options) button { min-height: 44px }
       #site-account.centered #account-options .account-switch { margin: 8px 0 6px }
       #site-account.managing #account-close { top: 6px; right: 8px }
-      #site-account.centered #account-options .account-switch button, #account-options .account-item button { min-height: 44px }
+      #site-account.centered #account-options .account-switch button, #account-options :is(.account-item, .account-photo) button { min-height: 44px }
     }
 
     #cmd-palette {
@@ -18336,8 +18336,11 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     });
     // レイアウトと歯車のメニューは、外側のクリックと上下キーの操作をそろえる。
     function bindOptionList(dialog, options) {
+      // 中で押し始めて外で離したとき（入力欄の文字をなぞったときなど）は閉じない
+      let pressed = null;
+      dialog.addEventListener('pointerdown', e => { pressed = e.target; });
       dialog.addEventListener('click', e => {
-        if (e.target !== dialog) return;
+        if (e.target !== dialog || pressed !== dialog) return;
         const b = dialog.getBoundingClientRect();
         if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close();
       });
@@ -19089,6 +19092,7 @@ function accountReadSettings() {
       try {
         image.src = url; await image.decode();
         const { naturalWidth: width, naturalHeight: height } = image, side = Math.min(width, height), size = 144;
+        if (!side) throw new Error('icon_empty'); // 大きさの無い SVG
         const canvas = document.createElement('canvas'), draw = canvas.getContext('2d');
         canvas.width = canvas.height = size;
         draw.fillStyle = '#fff'; draw.fillRect(0, 0, size, size);
@@ -19391,42 +19395,68 @@ function accountReadSettings() {
             accountNote = tr('Synced data was deleted. It is saved again if you resume sync or sign in again.', '同期したデータを削除しました。同期を再開するか、もう一度サインインすると、また保存します。');
           }));
       } else if (editing) {
-        const first = Array.from(user.name || '').slice(0, 40).join(''), draft = accountDraft ||= { first, name: first, icon: user.icon || '' };
+        const first = Array.from(user.name || '').slice(0, 40).join('');
+        const draft = accountDraft ||= { first, name: first, firstIcon: user.icon || '', icon: user.icon || '', loading: null };
         title(tr('Edit profile', 'プロフィールを編集'));
         note('account-alert');
-        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"><span class="account-avatar" aria-hidden="true"></span><div></div></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="40" autocomplete="off" enterkeyhint="done" /></label>');
+        // 入力の上限は accounts Worker と同じ40文字。maxlength は絵文字などを2つ以上に数えるので、余裕を持たせて保存のときに数える
+        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"><span class="account-avatar" aria-hidden="true"></span><div></div></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label>');
         const photo = accountOptions.querySelector('.account-photo'), file = photo.nextElementSibling, name = accountOptions.querySelector('#account-name');
-        paintAvatar(photo.firstChild, draft.icon);
-        photo.lastChild.append(row('photo', draft.icon ? tr('Change photo', '写真を変える') : tr('Choose photo', '写真を選ぶ'), () => file.click()));
-        if (draft.icon) photo.lastChild.append(row('no-photo', tr('Remove photo', '写真を外す'), () => { draft.icon = ''; renderAccount(true, 'photo'); }));
-        file.addEventListener('change', async () => {
-          if (!file.files[0]) return;
-          accountNote = '';
-          try { draft.icon = await accountIcon(file.files[0]); }
-          catch (_) { accountNote = tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。'); }
-          if (accountDraft === draft && accountView === 'profile' && !accountBusy) renderAccount(true, 'photo');
-        });
+        const fail = message => { accountNote = message; renderAccount(true, 'name'); };
         name.previousElementSibling.textContent = tr('Name', '名前');
         name.value = draft.name; name.disabled = accountBusy;
         name.addEventListener('input', () => { draft.name = name.value; });
         text(tr('Only you see your name and photo. What MAGI calls you is set in the MAGI settings.', '名前と写真は、あなたの画面にだけ出ます。MAGI からの呼び方は、MAGI の設定で決めます。'));
         big('cancel', tr('Cancel', 'キャンセル'), () => showAccountView('manage'));
         const save = big('save', tr('Save', '保存'), () => {
-          const chosen = draft.name.trim();
-          if (!chosen) { accountNote = tr('Enter a name.', '名前を入力してください。'); renderAccount(true, 'name'); return; }
-          const change = { ...(chosen !== draft.first ? { name: chosen } : {}), ...(draft.icon !== (user.icon || '') ? { icon: draft.icon || null } : {}) };
+          const chosen = draft.name.trim(), named = chosen !== draft.first;
+          if (named && !chosen) { fail(tr('Enter a name.', '名前を入力してください。')); return; }
+          if (named && Array.from(chosen).length > 40) { fail(tr('Use up to 40 characters for your name.', '名前は40文字までにしてください。')); return; }
+          // 開いたときから変えたものだけを送る（ほかの端末で変えた方を戻さない）
+          const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon || null } : {}) };
           accountNote = '';
           if (!Object.keys(change).length) { showAccountView('manage'); return; }
           accountAction(async () => {
-            const saved = await accountRequest('POST', 'profile', change);
+            let saved;
+            try { saved = await accountRequest('POST', 'profile', change); }
+            catch (error) {
+              if (account.user?.ref !== owner || error.status !== 429 && error.code !== 'invalid_name') throw error;
+              accountNote = error.status === 429 ? tr('You have changed your profile too many times today. Try again tomorrow.', '今日の変更の上限に達しました。明日もう一度お試しください。') : tr('This name cannot be used.', 'この名前は使えません。');
+              return;
+            }
             if (account.user?.ref !== owner) return;
-            Object.assign(account.user, saved);
+            account = { ...account, user: { ...account.user, ...saved } }; // 入れ替えて、先に始まっていた読み込みが古い内容に戻さないようにする
             if (accountView === 'profile') accountView = 'manage';
             accountNote = tr('Your profile was updated.', 'プロフィールを更新しました。');
           });
         });
         save.classList.add('primary');
         name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); save.click(); } });
+        // 写真のところだけを描き直す（入力中の名前はそのまま）。写真を読み終わるまでは保存できない
+        const paintPhoto = () => {
+          const focused = photo.contains(document.activeElement), pick = row('photo', draft.icon ? tr('Change photo', '写真を変える') : tr('Choose photo', '写真を選ぶ'), () => file.click());
+          photo.lastChild.replaceChildren(pick);
+          if (draft.icon) photo.lastChild.append(row('no-photo', tr('Remove photo', '写真を外す'), () => { draft.icon = ''; draft.loading = null; accountNote = ''; accountOptions.querySelector('.account-alert')?.remove(); paintPhoto(); }));
+          paintAvatar(photo.firstChild, draft.icon);
+          save.disabled = accountBusy || !!draft.loading;
+          if (focused) pick.focus();
+        };
+        file.addEventListener('change', async () => {
+          const chosen = file.files[0], current = {};
+          if (!chosen) return;
+          file.value = ''; // 同じ写真を選び直せるように
+          draft.loading = current; paintPhoto();
+          let icon, failed = false;
+          try { icon = await accountIcon(chosen); } catch (_) { failed = true; }
+          if (accountDraft !== draft || draft.loading !== current) return; // 閉じたか、別の写真を選んだ
+          draft.loading = null;
+          if (!failed) draft.icon = icon;
+          if (accountView !== 'profile') return;
+          accountNote = failed ? tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。') : '';
+          if (failed) { renderAccount(true, 'photo'); return; }
+          accountOptions.querySelector('.account-alert')?.remove(); paintPhoto();
+        });
+        paintPhoto();
       } else if (accountView === 'manage') {
         if (accountPasskey === undefined && user.methods.includes('passkey')) askPasskey();
         title(tr('Manage account', 'アカウントの管理'));
