@@ -386,6 +386,26 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
   });
 }
 
+test('アカウント: 未サインインでは、左下で小さなメニュー、タイトルバーのボタンでサインインの画面が開く', async t => {
+  const page = await start(t, 390, 844);
+  let user = null;
+  await page.route('**/user/api/**', route => route.fulfill({ json: { enabled: true, csrf: 'c', methods: ['google', 'passkey'], user } }));
+  await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
+  await page.reload();
+  await page.click('[data-act="account"]');
+  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'magi', 'terms', 'privacy']);
+  assert.equal(await page.locator('#site-account.centered').count(), 0);
+  await page.click('#account-options [data-value="magi"]');
+  await page.waitForSelector('#agent-settings-panel');
+  await page.click('#btn-sign-in');
+  assert.equal(await page.locator('#site-account.centered.sign-in').count(), 1);
+  assert.equal(await page.locator('#agent-settings-panel').count(), 1);
+  user = { ref: 'me', epoch: 1, name: 'T', methods: ['google'] };
+  await page.reload();
+  await page.waitForFunction(() => account?.user);
+  assert.equal(await page.locator('#btn-sign-in').isVisible(), false);
+});
+
 test('文字サイズは領域別に反映・保存でき、狭い画面でも入力欄とカーソルが追従する', async t => {
   const page = await start(t, 320, 640);
   const size = selector => page.locator(selector).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
