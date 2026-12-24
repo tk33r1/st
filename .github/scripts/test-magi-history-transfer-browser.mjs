@@ -115,7 +115,7 @@ try {
     ok(/読み込みました|Imported/.test(await importFile(b.page, 'export.json', readFileSync(file))), name + ': 読み込みを知らせる');
     ok(/追加する会話：2|New chats: 2/.test(b.dialogs.at(-1)) && /画像はファイルに含まれていません|Images are not/.test(b.dialogs.at(-1)), name + ': 確認に件数と画像の注記を出す');
     eq(await stored(b.page), ['session_X:X-TITLE:1000', 'session_Y:Y-TITLE:2000'], name + ': 会話が戻る');
-    eq(await b.page.evaluate(() => localStorage.getItem('magi_personalization_v1')), personal, name + ': 設定が戻る');
+    eq(await b.page.evaluate(() => JSON.parse(localStorage.getItem('magi_personalization_v1'))), { version: 1, enabled: true, preferred_name: '', custom_instructions: '短く' }, name + ': 設定が戻る（名前はアカウントで決めるので読み込まない）');
     ok(await b.page.evaluate(() => agentStoredSessions().find(s => s.id === 'session_X').history[0].content.some(p => p.text === '[Image omitted]')), name + ': 画像の位置は文字で残る');
     eq((await b.page.evaluate(() => new Promise(r => { const q = indexedDB.open('magi-history'); q.onsuccess = () => { const t = q.result.transaction('sessions').objectStore('sessions').getAllKeys(); t.onsuccess = () => r(t.result.sort()); }; }))), ['session_X', 'session_Y'], name + ': IndexedDB に保存する');
 

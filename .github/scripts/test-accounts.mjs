@@ -589,7 +589,7 @@ function device(net, { max = 50, merge, take } = {}) {
       for (let i = list.length - 1; i > 0 && list.length > max; i--) if (synced(list[i])) list.splice(i, 1);
       self.chats = list;
     },
-    writeSettings: values => Object.assign(self.settings, values), onCopies: many => { self.copies += many; },
+    writeSettings: values => Object.assign(self.settings, values), onCopies: many => { self.copies += many; }, startSettings: () => { self.started = (self.started || 0) + 1; },
     lock: work => work(), schedule: () => {},
     request: async (method, path, body) => {
       self.requests.push(method + ' ' + path); if (self.before) await self.before(method);

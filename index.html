@@ -861,33 +861,10 @@
 
     #terminal-log .meltdown-element { transform: scale(0.5) rotate(var(--deg, 0deg)) !important }
 
-    /* 心拍と端末のクロックを切り離す。設定済みの BPM は触らない。 */
-    .system-meltdown #status-bpm > span:first-child { animation-play-state: paused }
-    .system-meltdown #terminal { scroll-behavior: auto !important }
-    .system-meltdown #input-line { animation: none; opacity: 1 }
-    .system-meltdown #custom-caret { display: block !important; width: .5em; animation-duration: 1s }
-    .system-meltdown #editor { overflow: hidden }
-    .system-meltdown .rescue-offline { visibility: hidden !important; opacity: 0 !important }
-    .rescue-strip { position: fixed; z-index: 6; opacity: 0; pointer-events: none }
-    .rescue-record { line-height: 1.65; white-space: pre-wrap }
-    .rescue-warn { color: var(--warn-color) }
-    .rescue-hint {
-      display: block; min-height: 40px; text-align: left; color: var(--primary-color);
-      text-decoration: underline; text-underline-offset: .25em; cursor: pointer;
-    }
-    /* 復旧ボタンがある間だけ補完候補を独立した行に置き、両方をタップできるようにする。 */
-    .rescue-hint + #input-line { flex-wrap: wrap }
-    .rescue-hint + #input-line #cmd-suggest { position: static; order: -1; flex-basis: 100%; margin-bottom: 0 }
-    /* 元のグリッドは保ち、救援中だけ端末を中央に出す。 */
-    .rescue-mode #panel { border-color: transparent; background: transparent }
-    .rescue-mode #terminal {
-      position: absolute; inset: 0; margin: auto; z-index: 7;
-      width: min(100%, 32rem); height: fit-content; max-height: 100%;
-    }
-    .rescue-mode #terminal-log > :has(~ .rescue-start) { display: none }
-    @media (prefers-reduced-motion: reduce) {
-      .system-meltdown #custom-caret { animation: none }
-      .rescue-strip { display: none }
+    body.system-meltdown #panel {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
     }
 
     body.rampage-active, body.rampage-active * {
@@ -4682,7 +4659,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-24T20:35:14+09:00",
+          "dateModified": "2026-12-24T21:02:28+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -5482,7 +5459,7 @@
     // Split on purpose: commandHistory is the Source Control log (it carries [SYS]
     // events too), inputHistory is only what was typed, so ↑/↓ never recall a [SYS] line.
     let commandHistory = [], inputHistory = [], historyIndex = -1, currentVersion = 2;
-    let meltdown = null;
+    let isMeltdown = false, meltdownElements = [], meltdownInterval = null, rebuildInterval = null;
     // Each full-screen effect is running exactly while its teardown is set; there is no
     // separate "active" flag to keep in step with it.
     let matrixTeardown = null, meditationTeardown = null, rampageTeardown = null, rampageSetWeapon = null;
@@ -6026,15 +6003,14 @@ function cleanAgentAlternativesItem(item) {
       } catch (__) { return; /* storage is irrecoverable — silently drop */ }
       return put(val);
     };
-    const versionLabel = () => `ver.${currentVersion}.0`;
-    const verBadge = () => ` <span class="text-secondary version-badge">${versionLabel()}</span>`;
+    const verBadge = () => ` <span class="text-secondary version-badge">ver.${currentVersion}.0</span>`;
     // replaceState, not pushState: the URL is a shareable label for the current view, not a
     // history stack — nothing here listens for popstate, so a pushed entry would let Back
     // restore a `?cmd=…` URL the page then fails to act on (URL and screen out of sync).
     const magiFullParam = () => { try { return new URLSearchParams(window.location.search).get('magi') === 'full'; } catch (err) { return false; } };
     // ?magi=full（MAGI だけを全画面で使う URL）は残し、再読み込みやブックマークでも全画面のまま開けるようにする。
     const clearCmdParam = () => { if (window.location.search) { try { window.history.replaceState({}, '', window.location.pathname + (magiFullParam() ? '?magi=full' : '')); } catch (err) { } } };
-    // Randomised fly-off transform for `rampage`
+    // Randomised fly-off transform for `meltdown`
     // (the CSS reads --dx/--dy/--deg); clearTransformVars is its inverse.
     const setTransformVars = el => {
       el.style.setProperty('--dx', `${(Math.random() - 0.5) * 300}px`);
@@ -6046,9 +6022,11 @@ function cleanAgentAlternativesItem(item) {
       el.classList.remove('meltdown-element', 'rebuilding-element');
       clearTransformVars(el);
     };
+    // Put every flown (or still flying back) element of the IDE straight into place.
+    const settleFlown = () => document.querySelectorAll('#app .meltdown-element, #app .rebuilding-element').forEach(settleElement);
     // An element plus its ancestors, stopping *before* the one whose id is `stopId`
     // (omit to walk to the root). Used to shield the terminal input line from the
-    // rampage fly-off so the prompt stays usable.
+    // meltdown / rampage fly-off so the prompt stays usable.
     const ancestorsOf = (el, stopId) => { const set = new Set(); for (let c = el; c && c.id !== stopId; c = c.parentElement) set.add(c); return set; };
     // テーマカラーと bpm は動作中に変わるので、その都度読む。
     const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -6111,8 +6089,7 @@ function cleanAgentAlternativesItem(item) {
       problems.push({ sev, msg, file: opts.file || 'terminal', line: opts.line || 0, cmd: opts.cmd || FILE_CMD[opts.file] || null });
       // Capped like commandHistory / notifications: a long `rampage` (or a stubborn typist)
       // otherwise grows this without limit, and renderProblems() re-renders every row.
-      // 復旧時に取り除く一時警告のために、以前の問題を押し出さない。
-      if (!opts.temporary && problems.length > MAX_HISTORY) problems.shift();
+      if (problems.length > MAX_HISTORY) problems.shift();
       recountProblems();
     }
     function renderProblems() {
@@ -6466,7 +6443,7 @@ function cleanAgentAlternativesItem(item) {
     // Single source for every cmd filter.
     const isCmdAvailable = c => !UNLISTED_CMDS.has(c) && (!hiddenCommands.includes(c) || installedExtensions.has(backingExt(c)));
     // `commands` is defined further down; this is only ever called from event handlers.
-    const availableCmdKeys = () => meltdown ? ['rebuild'] : Object.keys(commands).filter(isCmdAvailable);
+    const availableCmdKeys = () => Object.keys(commands).filter(isCmdAvailable);
 
     // Shared file-type color system: the Explorer tree, file tabs, and the
     // Extensions Marketplace cards all derive their icon colour from here so a
@@ -6771,7 +6748,6 @@ function cleanAgentAlternativesItem(item) {
       const div = document.createElement('div');
       div.className = 'fade-in';
       div.innerHTML = html;
-      meltdown?.lockOutput(div);
       DOM.terminalLog.appendChild(div);
       scrollTerminal();
     }
@@ -7075,7 +7051,8 @@ function cleanAgentAlternativesItem(item) {
     // beat-synced animation (caret blink, status heart, choreomania) follows.
     const BPM_TAP_WINDOW = 8;   // taps kept in the rolling average
     const BPM_TAP_RESET = 2500; // ms of silence that starts a fresh measurement
-    // Repaint of everything showing the tempo.
+    // Repaint of everything showing the tempo. Split out of setBpm() so `rebuild`,
+    // which clears the inline property rather than writing one, can reuse it.
     function syncBpmUI(bpm) {
       DOM.statusBpm.innerHTML = `<span>${bpmMark()}</span> <span>${bpm}</span>`;
       document.querySelectorAll('.bpm-value').forEach(el => { el.textContent = bpm; });
@@ -8171,259 +8148,6 @@ function cleanAgentAlternativesItem(item) {
       if (pausedAt === null) tick();
     }
 
-    // エディター下端の実際の文字を数行だけ写す。本文や展開中の details は動かさない。
-    function meltdownStrips() {
-      const box = DOM.editor.getBoundingClientRect();
-      const letters = matrixLetters(box).sort((a, b) => b.y - a.y);
-      if (!letters.length) return [];
-      // welcome など末尾に余白がある文書でも、画面内の最後の3行を使う。
-      const rows = [];
-      for (const letter of letters) {
-        if (!rows.length || rows.at(-1)[0].y - letter.y > editorLineHeight / 2) {
-          if (rows.length === 3) break;
-          rows.push([]);
-        }
-        rows.at(-1).push(letter);
-      }
-      const strips = [];
-      const scale = Math.min(devicePixelRatio, 2);
-      const height = editorLineHeight * 2;
-      for (const row of rows) {
-        const top = row[0].y - height / 2;
-        const strip = document.createElement('canvas');
-        strip.className = 'rescue-strip';
-        strip.setAttribute('aria-hidden', 'true');
-        strip.width = Math.ceil(box.width * scale);
-        strip.height = Math.ceil(height * scale);
-        Object.assign(strip.style, { left: box.left + 'px', top: top + 'px', width: box.width + 'px', height: height + 'px' });
-        const g = strip.getContext('2d');
-        if (!g) continue;
-        g.scale(scale, scale);
-        g.textBaseline = 'middle';
-        g.textAlign = 'center';
-        for (const p of row) {
-          g.font = p.font;
-          g.fillStyle = p.color;
-          g.fillText(p.char, p.x - box.left, p.y - top);
-        }
-        strips.push(strip);
-      }
-      return strips;
-    }
-
-    function setMeltdown(session) {
-      meltdown = session;
-      // URL からの自動実行や復旧完了は、パレットが開いたままでも起こる。
-      if (paletteOpen()) renderPalette();
-    }
-
-    function startMeltdown() {
-      rampageTeardown?.();
-      const dancing = document.body.classList.contains('choreomania-active');
-      if (dancing) document.body.classList.remove('choreomania-active');
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-      const prompt = DOM.inputLine.firstElementChild;
-      const normalPrompt = prompt.textContent;
-      const top = DOM.editor.scrollTop, left = DOM.editor.scrollLeft;
-      const frame = ['titlebar', 'terminal-footer', 'panel-resizer', 'panel-tabs'];
-      const sides = ['activitybar', 'sidebar', 'sidebar-resizer', 'agentdock', 'agentdock-resizer'];
-      const tabs = ['tabbar', 'breadcrumb'];
-      const timers = [], animations = [];
-      let strips = [], rebuilding = false, warning = null, hintTimer;
-      const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-      function cancelSteps() {
-        DOM.input.removeEventListener('input', deferHint);
-        clearTimeout(hintTimer);
-        timers.splice(0).forEach(clearTimeout);
-        animations.splice(0).forEach(a => a.cancel());
-        strips.forEach(s => s.remove());
-        strips = [];
-      }
-      function animate(el, frames, duration, delay = 0) {
-        if (!reduced.matches && el.animate) animations.push(el.animate(frames, { duration, delay, fill: 'backwards' }));
-      }
-      function hide(ids) {
-        for (const id of ids) document.getElementById(id).classList.add('rescue-offline');
-      }
-      function reveal(ids) {
-        for (const id of ids) {
-          const el = document.getElementById(id);
-          if (!el.classList.contains('rescue-offline')) continue;
-          el.classList.remove('rescue-offline');
-          animate(el, [{ opacity: 0 }, { opacity: 1 }], 160);
-        }
-      }
-      const log = msg => addToHistory('[SYS] ' + msg);
-      function record(tag, msg, color) {
-        const line = document.createElement('div');
-        line.className = 'rescue-record text-xs';
-        const label = document.createElement('span');
-        label.className = color;
-        label.textContent = '[' + tag + '] ';
-        line.append(label, msg);
-        DOM.terminalLog.appendChild(line);
-        scrollTerminal();
-        log(tag + ' · ' + msg);
-        return line;
-      }
-      const ok = msg => record('ok', msg, 'text-primary');
-      const instruction = tr('Run rebuild to restore the editor.', 'rebuild でエディターを復旧');
-      const hint = document.createElement('button');
-      hint.type = 'button';
-      hint.className = 'rescue-hint text-xs';
-      hint.textContent = instruction;
-      hint.onclick = () => {
-        clearCmdParam();
-        handleCommand('rebuild');
-        if (!isMobile()) DOM.input.focus({ preventScroll: true });
-      };
-      function showHint() {
-        if (rebuilding || hint.isConnected) return;
-        DOM.inputLine.before(hint);
-        scrollTerminal();
-      }
-      function deferHint() {
-        clearTimeout(hintTimer);
-        if (!hint.isConnected) hintTimer = setTimeout(showHint, 3000);
-        else scrollTerminal();
-      }
-
-      setAgentExpanded(false);
-      closeSidebarDrawer();
-      if (dockOverlay.matches && agentDockOpen()) closeAgentDock();
-      if (!layout.panel) togglePanel();
-      showPanel('terminal');
-      closeSuggest();
-      DOM.inputLine.classList.remove('fade-in');
-      DOM.input.placeholder = '';
-      DOM.input.setAttribute('aria-description', instruction);
-      document.body.classList.add('system-meltdown');
-      // 端末以外の操作で表示中のタブやレイアウトが変わらないようにする。
-      const locked = [...DOM.app.querySelectorAll('#titlebar, #ide > :not(#panel), #panel-tabs, #terminal-footer')].filter(el => !el.inert);
-      locked.forEach(el => { el.inert = true; });
-      // ログ本体の読み上げは残す。実行済みのコマンドから遅れて届く出力も同じ扱い。
-      function lockOutput(root) {
-        for (const el of focusablesIn(root)) {
-          if (el.inert) continue;
-          el.inert = true;
-          locked.push(el);
-        }
-      }
-      lockOutput(DOM.terminalLog);
-      if (!isMobile() && !modalOpen()) DOM.input.focus({ preventScroll: true });
-      scrollTerminal();
-
-      later(600, () => {
-        const msg = tr('editor heartbeat lost', 'エディターの応答が途絶えました');
-        record('watchdog', msg, 'rescue-warn').classList.add('rescue-start');
-        addProblem('warn', msg, { file: 'meltdown.sh', cmd: 'rebuild', temporary: true });
-        warning = problems.at(-1);
-        if (!reduced.matches) strips = meltdownStrips();
-        document.body.append(...strips);
-        strips.forEach((s, i) => animate(s, [
-          { transform: 'none', opacity: 0 }, { transform: `translateX(${i === 1 ? 12 : -6}px)`, opacity: .8, offset: .15 },
-          { transform: 'none', opacity: 0 }
-        ], 300));
-      });
-      later(950, () => {
-        strips.forEach(s => s.remove());
-        record('editor', tr('reconnecting (1/1)…', '再接続中 (1/1)…'), 'text-secondary');
-      });
-      later(1500, () => {
-        record('editor', tr('reconnect timeout', '再接続がタイムアウトしました'), 'text-red-500');
-        document.body.append(...strips);
-        strips.forEach((s, i) => animate(s, [
-          { transform: 'none', opacity: 1, easing: 'ease-in' },
-          { transform: `translate(${(i - 1) * 22}px, 94px) rotate(${i === 1 ? -6 : 4}deg)`, opacity: 0 }
-        ], 360, i * 50));
-        hide(['editor-content', 'editor-gutter']);
-      });
-      later(1860, () => hide(tabs));
-      later(1960, () => strips.forEach(s => s.remove()));
-      later(2130, () => hide(sides));
-      later(2500, () => {
-        hide(frame);
-        prompt.textContent = 'rescue$';
-        document.body.classList.add('rescue-mode');
-        const n = tabOrder.length;
-        record('session', tr(`${n} tab${n === 1 ? '' : 's'} retained`, `タブを${n}件保持`), 'text-secondary');
-        updateCaret(true);
-        DOM.input.addEventListener('input', deferHint);
-        deferHint();
-      });
-
-      function stop() {
-        cancelSteps();
-        hint.remove();
-        prompt.textContent = normalPrompt;
-        DOM.input.removeAttribute('aria-description');
-        restorePrompt();
-        closeSuggest();
-        document.body.classList.remove('system-meltdown', 'rescue-mode');
-        DOM.terminalLog.querySelector('.rescue-start')?.classList.remove('rescue-start');
-        DOM.app.querySelectorAll('.rescue-offline').forEach(el => el.classList.remove('rescue-offline'));
-        locked.forEach(el => { el.inert = false; });
-        if (dancing) document.body.classList.add('choreomania-active');
-        syncSidebar();
-        syncAgentDock();
-        const index = problems.indexOf(warning);
-        if (index >= 0) {
-          problems.splice(index, 1);
-          recountProblems();
-        }
-        DOM.editor.scrollTo({ top, left, behavior: 'instant' });
-        updateCaret(true);
-        scrollTerminal();
-        setMeltdown(null);
-      }
-      function rebuild() {
-        if (rebuilding) return;
-        rebuilding = true;
-        cancelSteps();
-        hint.remove();
-        closeSuggest();
-        const lost = id => document.getElementById(id).classList.contains('rescue-offline');
-        const layoutLost = lost('titlebar') || lost('activitybar');
-        const tabsLost = lost('tabbar');
-        const editorLost = lost('editor-content');
-        log(tr('rebuild started', '復旧を開始'));
-        let t = 0;
-        if (layoutLost) {
-          document.body.classList.remove('rescue-mode');
-          reveal(frame);
-          reveal(sides);
-          scrollTerminal();
-          later(t += 420, () => ok(tr('layout', 'レイアウト')));
-        }
-        if (tabsLost) {
-          later(t, () => {
-            reveal(tabs);
-            const count = DOM.tabbar.childElementCount;
-            [...DOM.tabbar.children].forEach((tab, i) =>
-              animate(tab, [{ opacity: 0 }, { opacity: 1 }], 140, i * Math.min(80, 240 / count)));
-          });
-          later(t += 450, () => ok(tr(`tabs ${DOM.tabbar.childElementCount}/${tabOrder.length}`, `タブ ${DOM.tabbar.childElementCount}/${tabOrder.length}`)));
-        }
-        if (editorLost) {
-          later(t, () => reveal(['editor-gutter']));
-          later(t += 160, () => {
-            reveal(['editor-content']);
-            DOM.editor.scrollTo({ top, left, behavior: 'instant' });
-          });
-          later(t += 290, () => { if (activeTab) ok(fileLabel(activeTab)); });
-        }
-        later(t + 420, () => {
-          currentVersion++;
-          regenTabs(['welcome', 'about']);
-          // 表示中の本文を作り直すと details の開閉や読んでいた行が失われる。版だけを更新。
-          DOM.output.querySelectorAll('.version-badge').forEach(el => { el.textContent = versionLabel(); });
-          stop();
-          ok(tr('heartbeat', '心拍') + ' · ' + getBpm() + ' BPM');
-        });
-      }
-      return { stop, rebuild, showHint, lockOutput };
-    }
-
     const commands = {
       help: renderFAQ,
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
@@ -8556,9 +8280,69 @@ function cleanAgentAlternativesItem(item) {
         return bpmTapHTML();
       },
       meltdown() {
-        if (!meltdown && !reloading) setMeltdown(startMeltdown());
+        if (isMeltdown) return msgHTML('my-3 text-xs text-red-500 font-bold', `System is already in meltdown. Waiting for 'rebuild'.`,
+          `システムは既にメルトダウン中です。'rebuild' を待っています。`);
+        isMeltdown = true; meltdownElements = [];
+        addProblem('warn', tr('CRITICAL ERROR: SYSTEM MELTDOWN INITIATED...', '重大なエラー: システムメルトダウンを開始しました…'), { file: 'meltdown.sh' });
+        document.body.classList.add('system-meltdown');
+        const safeElements = new Set([
+          ...ancestorsOf(DOM.inputLine, 'app'),
+          ...ancestorsOf(DOM.terminalLog, 'app'),
+          DOM.app
+        ]);
+        const elements = Array.from(document.querySelectorAll('#app *'))
+          .filter(el => !safeElements.has(el) && !el.closest('#input-line'));
+        meltdownInterval = setInterval(() => {
+          for (let i = 0; i < 5; i++) {
+            if (elements.length === 0) { clearInterval(meltdownInterval); return; }
+            const el = elements.splice(Math.floor(Math.random() * elements.length), 1)[0];
+            if (el && el.style) {
+              meltdownElements.push(el);
+              setTransformVars(el);
+              el.classList.add('meltdown-element');
+              el.classList.remove('rebuilding-element');
+            }
+          }
+        }, 30);
+        return msgHTML('my-3 text-xs text-red-500 font-bold', 'CRITICAL ERROR: SYSTEM MELTDOWN INITIATED...',
+          '重大なエラー: システムメルトダウンを開始しました…');
       },
-      rebuild() { meltdown?.rebuild(); },
+      rebuild() {
+        if (!isMeltdown) return null;
+        clearInterval(meltdownInterval); clearInterval(rebuildInterval); const elements = [...meltdownElements];
+        rebuildInterval = setInterval(() => {
+          for (let i = 0; i < 5; i++) {
+            if (elements.length === 0) {
+              clearInterval(rebuildInterval); rebuildInterval = null; isMeltdown = false; meltdownElements = []; currentVersion++;
+              regenTabs(cmdsWhere('theme')); // the version badge these show has just changed
+              document.body.classList.remove('system-meltdown');
+              const nameEl = document.getElementById('display-name-el');
+              if (nameEl) nameEl.innerHTML = `${esc(displayName())}${verBadge()}`;
+              const aboutVerEl = document.getElementById('about-version-el');
+              if (aboutVerEl) aboutVerEl.innerHTML = verBadge();
+              // After the fly-back animations finish, hard-reconcile the layout so nothing is left
+              // mid-transform and the input line is re-anchored to the bottom of the terminal.
+              setTimeout(() => {
+                settleFlown();
+                renderEditor();
+                scrollTerminal();
+              }, 1100);
+              return;
+            }
+            const el = elements.pop();
+            if (el) {
+              el.classList.remove('meltdown-element');
+              el.classList.add('rebuilding-element');
+              setTimeout(() => {
+                el.classList.remove('rebuilding-element');
+                clearTransformVars(el);
+              }, 1000);
+            }
+          }
+        }, 30);
+        return msgHTML('my-3 text-xs text-primary', 'System rebuild initiated... restoring core components.',
+          'システムの再構築を開始… コアコンポーネントを復旧しています。');
+      },
       rampage(args) {
         // Resolve an optional weapon argument (key / alias / 1-based number) to an index.
         const argKey = args && args[0] ? String(args[0]).toLowerCase() : null;
@@ -9065,7 +8849,8 @@ function cleanAgentAlternativesItem(item) {
         const hitFlash = (x, y, power) => ringFx(x, y, 3, 12 + power * 15, 0.13, 1.4 + power, 2,
           k => `rgba(255,214,150,${0.5 * (1 - k) * (1 - k)})`);
 
-        // --- Per-section HP. Shots damage the section under the pointer until it collapses. ---
+        // --- Per-section HP. Shots damage the section under the pointer; when its HP
+        //     hits 0 the section collapses using the SAME fly-off effect as `meltdown`. ---
         const SECTION_SEL = ['#titlebar', '#activitybar', '#sidebar', '#editor', '#panel', '#agentdock', '#terminal-footer'];
         // Elements that live outside a section's box but should collapse with it (e.g. the editor's tab bar + breadcrumb).
         const SECTION_EXTRA = { '#editor': ['#tabbar', '#breadcrumb'] };
@@ -9224,7 +9009,7 @@ function cleanAgentAlternativesItem(item) {
         };
 
         // Bring a collapsed section back: stop whatever is still flying off, un-strip the
-        // frame, and ease back to transform:none over 1s.
+        // frame, and run the same restore `rebuild` uses — a 1s ease back to transform:none.
         const reviveSection = (s) => {
           s.dead = false;
           if (s.iv) { clearInterval(s.iv); s.iv = null; }
@@ -10068,7 +9853,7 @@ function cleanAgentAlternativesItem(item) {
             clearCollapseProblem(s);
           });
           recountProblems();
-          // heal: fly collapsed sections back into place
+          // heal: fly collapsed sections back into place (same vars `meltdown`/`rebuild` use)
           flownEls.forEach(settleElement);
           strippedEls.forEach(el => el.classList.remove('rampage-stripped'));
           document.body.classList.remove('rampage-active', 'rampage-shake', 'rampage-shake-hard', 'rampage-shake-blast');
@@ -10199,7 +9984,7 @@ function cleanAgentAlternativesItem(item) {
     function echoPrompt(text) {
       const echo = document.createElement('div');
       echo.className = 'text-xs mt-2';
-      echo.innerHTML = `<span class="text-primary">${esc(DOM.inputLine.firstElementChild.textContent)}</span> <span class="text-normal">${esc(text)}</span>`;
+      echo.innerHTML = `<span class="text-primary">ST@portfolio:~$</span> <span class="text-normal">${esc(text)}</span>`;
       DOM.terminalLog.appendChild(echo); scrollTerminal();
     }
 
@@ -10236,11 +10021,13 @@ function cleanAgentAlternativesItem(item) {
       const parts = trimmed.split(/\s+/), cmd = parts[0].toLowerCase(), args = parts.slice(1);
       // 本文やパレットからターミナル用のコマンドを実行したら、その出力を見せる。
       if (zenMode && !cmdMeta(cmd).doc) focusTerminal();
-      if (meltdown && cmd !== 'rebuild') {
-        meltdown.showHint();
+      setActiveTree(cmd);
+
+      if (isMeltdown && cmd !== 'rebuild') {
+        addProblem('warn', tr('command rejected — system in meltdown', 'コマンドを拒否しました — システムはメルトダウン中です'), { file: 'terminal' });
+        await printToTerminal(`<div class="text-xs my-1 text-red-500 font-bold">[!] SYSTEM IN MELTDOWN. COMMAND REJECTED.</div>`, 50);
         return;
       }
-      if (cmd !== 'meltdown' && cmd !== 'rebuild') setActiveTree(cmd);
 
       // Unknown, or a hidden command whose extension isn't installed: both are "not found".
       // (Not isCmdAvailable(): that also hides `sudo`, which must still run.)
@@ -10452,7 +10239,6 @@ function cleanAgentAlternativesItem(item) {
       if (reloading || !booted) return;
       reloading = true;
       sessionGen++;
-      meltdown?.stop();
       const overlay = document.getElementById('close-overlay');
       if (overlay) overlay.remove();
       // 終了・最小化で背面を inert にしたまま、最小化の札を前の言語のまま残さない
@@ -10477,7 +10263,12 @@ function cleanAgentAlternativesItem(item) {
       updateNotifBell();
       renderNotifCenter();
       closeNotifCenter();
-      historyIndex = -1; currentVersion = 2;
+      historyIndex = -1; isMeltdown = false; meltdownElements = []; if (meltdownInterval) clearInterval(meltdownInterval); if (rebuildInterval) { clearInterval(rebuildInterval); rebuildInterval = null; } currentVersion = 2;
+      // A meltdown (or its rebuild) caught mid-flight: bring every piece home and drop the
+      // meltdown look. Clearing the flag alone left what had already flown off invisible,
+      // with `rebuild` refusing to run because the system was no longer "in meltdown".
+      settleFlown();
+      document.body.classList.remove('system-meltdown');
       problems.length = 0; recountProblems();
       installedExtensions.clear();
       meditationInstalls.clear();
@@ -10816,7 +10607,13 @@ function cleanAgentAlternativesItem(item) {
     // アンインストールした拡張の、動いている演出を止める。止めないと、メルトダウン中は rebuild も他のコマンドも
     // 使えなくなり、リロードまで戻れない（softReload と同じ後片付け）
     function stopExtensionEffect(cmd) {
-      if (cmd === 'meltdown') meltdown?.stop();
+      if (cmd === 'meltdown' && isMeltdown) {
+        isMeltdown = false; meltdownElements = [];
+        if (meltdownInterval) { clearInterval(meltdownInterval); meltdownInterval = null; }
+        if (rebuildInterval) { clearInterval(rebuildInterval); rebuildInterval = null; }
+        settleFlown();
+        document.body.classList.remove('system-meltdown');
+      }
       if (cmd === 'choreomania') { document.body.classList.remove('choreomania-active'); document.body.style.removeProperty('--mouse-x'); document.body.style.removeProperty('--mouse-y'); }
       if (cmd === 'rampage' && rampageTeardown) rampageTeardown();
       if (cmd === 'matrix' && matrixTeardown) matrixTeardown();
@@ -11384,7 +11181,7 @@ function bindAgentAppearance(panel, chooseLanguage) {
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
     + '<label for="personal-instructions" id="personal-instructions-label">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name in your tk.st account; change it in Manage account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st のアカウントの名前で呼びます。名前は「アカウントの管理」で変えられます。'))
+    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name you save under Manage account in your tk.st account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st の「アカウントの管理」で決めた名前で呼びます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -11664,9 +11461,11 @@ function bindAgentHistoryImport(panel, status, refresh) {
       if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) { await webHistory.ready; if (!webHistory.loaded) throw agentImportError('storage'); }
       var max = typeof nativeAndroid !== 'undefined' && nativeAndroid ? Infinity : typeof MAX_SAVED_SESSIONS === 'number' ? MAX_SAVED_SESSIONS : 50;
       plan = agentPlanImport(parsed, agentStoredSessions(), max, typeof currentSessionId === 'string' ? currentSessionId : null);
-      // 名前はアカウントのプロフィールで決めるので、サインイン中はファイルの古い名前に戻さない
-      if (parsed.settings && parsed.settings.magi_personalization_v1 && typeof account !== 'undefined' && account && account.user)
-        parsed.settings.magi_personalization_v1 = accountTakeSetting('magi_personalization_v1', JSON.stringify(readAgentPersonalization()), parsed.settings.magi_personalization_v1);
+      // 名前はアカウントのプロフィールで決めるので、ファイルの古い名前は読み込まない（この端末の今のものを残す）
+      if (parsed.settings && parsed.settings.magi_personalization_v1) {
+        var personal = JSON.parse(parsed.settings.magi_personalization_v1);
+        parsed.settings.magi_personalization_v1 = JSON.stringify(cleanAgentPersonalization({ version: 1, enabled: true, preferred_name: readAgentPersonalization().preferred_name, custom_instructions: personal.enabled ? personal.custom_instructions : '' }));
+      }
       // 値が今と同じ設定は置き換えに数えない。
       keys = parsed.settings ? Object.keys(parsed.settings).filter(function (key) { try { return localStorage.getItem(key) !== parsed.settings[key]; } catch (_) { return true; } }) : [];
     } catch (error) { status.textContent = agentImportMessage(error); return; }
@@ -19094,6 +18893,7 @@ function createAccountSync(io) {
       var s = state();
       // 同じ人が戻ったら、続きから始める。サインアウト中の設定の変更を、アカウントの古い内容で上書きしないため
       if (s.left && s.owner === owner && s.epoch === epoch && s.cleared === io.storage.getItem(CLEARED)) { s.on = true; delete s.left; write(STATE, s); return; }
+      io.startSettings();
       write(STATE, { v: 1, owner: owner, epoch: epoch, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
       write(DELETED, {}); write(CHOICES, {});
     },
@@ -19321,7 +19121,7 @@ function accountReadSettings() {
       // 設定を書いている途中も待つ（受け取った設定で入力欄を書き直すと、下書きが消える）
       busy: () => agentBusy || agentPrivacyState.preparing || agentTemporary() || !!document.querySelector('#agent-settings-panel .personal-actions:not([hidden])')
         || [...document.querySelectorAll('#memory-editor textarea')].some(area => area.value !== area.defaultValue),
-      cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting,
+      cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, startSettings: accountOwnName,
       readChats() {
         // IndexedDB を開けていない間の空の一覧を、本物の一覧とみなさない
         // localStorage に保存しているブラウザでは、開いている会話を受け取った内容に合わせられないので同期しない
@@ -19420,10 +19220,15 @@ function accountReadSettings() {
       renderAccount();
     }
     // MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
-    // アカウントの状態がまだ分からない間は、保存してあるものを使う
+    // アカウントの状態がまだ分からない間は、保存してあるもの（最後に同期で受け取った名前）を使う
     function accountCalledName(stored) {
-      if (!account || account.user && (accountSyncing() || account.user.called === undefined)) return stored;
+      if (!account || account.user && account.user.called === undefined) return stored;
       return account.user?.called ? account.user.name : '';
+    }
+    // 同期を新しく始める前に、この端末に残っている名前（前の設定の「呼び方」や、ほかの人の名前）を、アカウントの名前にそろえる。そろえないと、最初の同期でプロフィールの名前になってしまう
+    function accountOwnName() {
+      const now = refreshAgentPersonalization(), name = now && accountCalledName(now.preferred_name);
+      if (now && name !== now.preferred_name) saveAgentPersonalization({ version: 1, enabled: true, preferred_name: name, custom_instructions: now.custom_instructions });
     }
     // 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
     function accountRename() {
@@ -20026,7 +19831,6 @@ function accountReadSettings() {
       (zenMode ? DOM.output : DOM.input).focus({ preventScroll: true });
     }
     function paletteSource(mode) {
-      if (meltdown) return [{ icon: '⚠', label: 'rebuild', desc: cdesc('rebuild'), run: () => runFromPalette('rebuild') }];
       if (mode === 'command') {
         const actions = [
           { icon: '❐', label: tr('File: New Window', 'ファイル: 新しいウィンドウ'), run: () => { showToast(tr('Opening new window...', '新しいウィンドウを開いています…'), 'info'); window.open(window.location.origin + window.location.pathname, '_blank', 'noopener,noreferrer'); } },
@@ -20241,11 +20045,6 @@ function accountReadSettings() {
       // temporary-chat settings), MAGI's camera and prompt sheet, and the "connection closed" overlay.
       // Alt（欧州配列の AltGr は Ctrl+Alt として届く）と、Shift の組み合わせ（Ctrl+Shift+P だけを使う）はブラウザ・入力に任せる
       if (e.altKey || isImeKey(e) || modalOpen() || document.querySelector('dialog[open], #close-overlay, #agent-camera-panel, .prompt-sheet')) { chordK = false; return; }
-      if (meltdown && key !== 'p' && key !== '`') {
-        if (mod && !e.shiftKey && ['b', 'j', 'k', ','].includes(key)) e.preventDefault();
-        chordK = false;
-        return;
-      }
       // 2打目は Ctrl/⌘ なしで受ける。Ctrl/⌘+T はブラウザが新しいタブを開き、ページには届かない
       if (chordK) {
         chordK = false; if (chordTimer) clearTimeout(chordTimer);

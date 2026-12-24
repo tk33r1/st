@@ -2459,7 +2459,7 @@ function bindAgentAppearance(panel, chooseLanguage) {
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
     + '<label for="personal-instructions" id="personal-instructions-label">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name in your tk.st account; change it in Manage account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st のアカウントの名前で呼びます。名前は「アカウントの管理」で変えられます。'))
+    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name you save under Manage account in your tk.st account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st の「アカウントの管理」で決めた名前で呼びます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -2739,9 +2739,11 @@ function bindAgentHistoryImport(panel, status, refresh) {
       if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) { await webHistory.ready; if (!webHistory.loaded) throw agentImportError('storage'); }
       var max = typeof nativeAndroid !== 'undefined' && nativeAndroid ? Infinity : typeof MAX_SAVED_SESSIONS === 'number' ? MAX_SAVED_SESSIONS : 50;
       plan = agentPlanImport(parsed, agentStoredSessions(), max, typeof currentSessionId === 'string' ? currentSessionId : null);
-      // 名前はアカウントのプロフィールで決めるので、サインイン中はファイルの古い名前に戻さない
-      if (parsed.settings && parsed.settings.magi_personalization_v1 && typeof account !== 'undefined' && account && account.user)
-        parsed.settings.magi_personalization_v1 = accountTakeSetting('magi_personalization_v1', JSON.stringify(readAgentPersonalization()), parsed.settings.magi_personalization_v1);
+      // 名前はアカウントのプロフィールで決めるので、ファイルの古い名前は読み込まない（この端末の今のものを残す）
+      if (parsed.settings && parsed.settings.magi_personalization_v1) {
+        var personal = JSON.parse(parsed.settings.magi_personalization_v1);
+        parsed.settings.magi_personalization_v1 = JSON.stringify(cleanAgentPersonalization({ version: 1, enabled: true, preferred_name: readAgentPersonalization().preferred_name, custom_instructions: personal.enabled ? personal.custom_instructions : '' }));
+      }
       // 値が今と同じ設定は置き換えに数えない。
       keys = parsed.settings ? Object.keys(parsed.settings).filter(function (key) { try { return localStorage.getItem(key) !== parsed.settings[key]; } catch (_) { return true; } }) : [];
     } catch (error) { status.textContent = agentImportMessage(error); return; }
