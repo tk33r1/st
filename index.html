@@ -5935,7 +5935,7 @@ function cleanAgentAlternativesItem(item) {
       if (key === 'magi_saved_sessions' && Array.isArray(val)) val = val.filter(session => session && session.mode !== 'temporary');
       if (key === 'magi_saved_sessions') {
         agentAfterSaveSessions();
-        if (typeof accountSync !== 'undefined' && accountSync) accountTouch();
+        agentSyncSoon();
         if (webHistory && webHistory.active) { webHistory.setSessions(Array.isArray(val) ? val : safeParse(val, [])); return; }
       }
       const put = v => { try { localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (_) { return false; } };
@@ -11156,6 +11156,8 @@ function agentFlag(key, onByDefault) {
   try { var value = localStorage.getItem(key); return onByDefault ? value !== '0' : value === '1'; }
   catch (_) { return false; }
 }
+// 会話や、アカウントに保存する設定を変えたら、少し待ってまとめて同期する（サインインしていなければ何もしない）
+function agentSyncSoon() { if (typeof accountSync !== 'undefined' && accountSync) accountTouch(); }
 // agentSettingCard のスイッチ（#<id>-toggle・#<id>-status）を agentFlag の設定につなぐ。保存できなければ状態の行に出す
 function bindAgentFlagSetting(panel, id, key, onByDefault) {
   var toggle = panel.querySelector('#' + id + '-toggle'), status = panel.querySelector('#' + id + '-status');
@@ -11165,7 +11167,7 @@ function bindAgentFlagSetting(panel, id, key, onByDefault) {
   toggle.setAttribute('aria-checked', String(agentFlag(key, onByDefault)));
   toggle.addEventListener('click', function () {
     try {
-      localStorage.setItem(key, agentFlag(key, onByDefault) ? '0' : '1');
+      localStorage.setItem(key, agentFlag(key, onByDefault) ? '0' : '1'); agentSyncSoon();
       toggle.setAttribute('aria-checked', String(agentFlag(key, onByDefault))); if (status) status.textContent = '';
     } catch (_) { if (status) status.textContent = tr('Could not save this setting.', '設定を保存できませんでした。'); }
   });
@@ -11430,6 +11432,7 @@ function bindAgentHistoryImport(panel, status, refresh) {
     if (agentBusy || agentPrivacyState.preparing || agentTemporary()) { status.textContent = agentImportMessage(agentImportError('busy')); return; }
     try { await agentStoreSessions(plan.list); }
     catch (error) { status.textContent = agentImportMessage(error); return; }
+    agentSyncSoon();
     var settingsSaved = true;
     keys.forEach(function (key) { try { localStorage.setItem(key, parsed.settings[key]); } catch (_) { settingsSaved = false; } });
     if (keys.length && typeof refreshAgentPersonalization === 'function') refreshAgentPersonalization();
@@ -11599,7 +11602,7 @@ function readAgentMemory() {
 // 書き込みに成功するまで記憶を変えたことにしない（容量不足は例外のまま呼び出し元へ返す）
 function saveAgentMemory(value) {
   var next = cleanAgentMemory(value);
-  localStorage.setItem(AGENT_MEMORY_KEY, JSON.stringify(next));
+  localStorage.setItem(AGENT_MEMORY_KEY, JSON.stringify(next)); agentSyncSoon();
   return next;
 }
 // 覚える候補を足す。同じことは足さない。上限を超えたら古いものから消す
@@ -11793,7 +11796,7 @@ function refreshAgentPersonalization() {
 function saveAgentPersonalization(value) {
   var next = cleanAgentPersonalization(value);
   // 容量不足時も履歴を削減しない。書き込み成功までは有効設定を変更しない。
-  localStorage.setItem('magi_personalization_v1', JSON.stringify(next));
+  localStorage.setItem('magi_personalization_v1', JSON.stringify(next)); agentSyncSoon();
 }
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
@@ -12003,6 +12006,7 @@ async function agentDeleteSavedDuringTemporary(id) {
       else if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) webHistory.setSessions(list);
       else localStorage.setItem('magi_saved_sessions', JSON.stringify(list));
     });
+    agentSyncSoon();
     if (typeof nativeHistory !== 'undefined' && nativeHistory && nativeHistory.active) await nativeHistory.flush();
     if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) await webHistory.flush();
     if (typeof nativeConversation !== 'undefined' && nativeConversation) await nativeConversation.clear(id);
@@ -14152,7 +14156,7 @@ function agentEmojiRecent() {
   } catch (_) { return []; }
 }
 function rememberAgentEmoji(em) {
-  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); } catch (_) {}
+  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); agentSyncSoon(); } catch (_) {}
 }
 function closeAgentEmojiPicker(focus) {
   closeAgentHoverReactions(false);
@@ -16263,7 +16267,7 @@ function setAgentReplyMode(mode) {
   try {
     localStorage.setItem('magi_mode_enabled', mode === 'vote' ? '1' : '0');
     localStorage.setItem('magi_reply_mode', next);
-    agentReplyModeValue = next;
+    agentReplyModeValue = next; agentSyncSoon();
   } catch (_) {
     try {
       if (prevMagi === null) localStorage.removeItem('magi_mode_enabled'); else localStorage.setItem('magi_mode_enabled', prevMagi);
@@ -18876,7 +18880,9 @@ function accountReadSettings() {
     // accountView: 未サインインなら ''（メニュー）か 'signin'・'signup'（中央の画面）、サインイン中なら '' か 'manage'・'clear'・'delete'
     // accountManaging: MAGI のアプリの「アカウントの管理」から、サインインしていないブラウザに来たとき。管理のためだけに入り、このブラウザの同期は始めない
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
-    let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountSyncShown = false, accountAsked = false, accountSyncNote = '', accountTold = '';
+    let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountAsked = false, accountSyncNote = '', accountTold = '';
+    // パスキーを作ってあるか。undefined: まだ聞いていない、'asking': 聞いている、true・false、null: 分からない
+    let accountPasskey, accountPasskeyRemovable = false;
 
     // 会話同期のオン・オフとは独立。タブ内の未送信分も本人ごとに分ける。
     const meditationSaving = new Set();
@@ -18926,6 +18932,15 @@ function accountReadSettings() {
       } catch (_) {}
       if (owner && stage > saved) saveMeditation();
     }
+    // 「アカウントの管理」を開いたときに1回だけ聞く
+    async function askPasskey() {
+      const owner = account.user.ref;
+      accountPasskey = 'asking';
+      const { passkey, removable } = await accountRequest('GET', 'passkey').catch(() => ({}));
+      if (account?.user?.ref !== owner) return;
+      accountPasskey = accountDialog.open ? passkey ?? null : undefined; accountPasskeyRemovable = !!removable; // 待つ間に閉じていたら、次に開いたときに聞き直す
+      renderAccount();
+    }
     async function saveMeditation() {
       const owner = meditationOwner;
       if (!owner || meditationSaving.has(owner)) return;
@@ -18954,7 +18969,7 @@ function accountReadSettings() {
       if (before && before.user?.ref !== current.user?.ref) {
         // 別タブで利用者が替わった。前の人のメニューや削除確認を引き継がない。
         clearTimeout(accountTimer);
-        accountDeleting = accountAsked = accountSyncShown = false;
+        accountDeleting = accountAsked = false; accountPasskey = undefined;
         accountNote = accountSyncNote = accountTold = '';
         accountDialog.close();
       }
@@ -18970,12 +18985,14 @@ function accountReadSettings() {
       }
       return account;
     }
+    // 画面を閉じる・離れるときの送信は、小さければブラウザに最後まで送らせる（keepalive で送れるのは合わせて 64KB まで）
+    const accountLeaving = text => document.visibilityState === 'hidden' && (!text || text.length < 20000);
     async function accountRequest(method, path, body, retried = false) {
-      const ref = account?.user?.ref;
+      const ref = account?.user?.ref, text = body ? JSON.stringify(body) : undefined;
       const response = await fetch('/user/api/' + path, {
         method, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(30000),
         headers: { ...(ref ? { 'X-ST-Account': ref } : {}), ...(body ? { 'Content-Type': 'application/json', ...(account?.csrf ? { 'X-ST-CSRF': account.csrf } : {}) } : {}) },
-        body: body ? JSON.stringify(body) : undefined
+        body: text, keepalive: accountLeaving(text)
       });
       const data = await response.json().catch(() => null);
       if (response.ok && data) return data;
@@ -19021,8 +19038,9 @@ function accountReadSettings() {
       schedule: () => accountTouch()
     });
     const accountSyncing = () => !!(account?.user && accountSync.state().on && accountSync.state().owner === account.user.ref);
-    function accountTouch(wait = 4000) {
-      clearTimeout(accountTimer);
+    // 同期のきっかけは、会話や設定の変化（agentSyncSoon）、画面に戻ったとき、開いている間の1分ごと。手で始める操作は置かない
+    function accountTouch(wait = 2000) {
+      clearTimeout(accountTimer); accountTimer = 0;
       if (accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
     }
     // サインインから戻ったタブで、同期を始める。同期することは利用規約に書いてあり、始めたら画面の通知で知らせる。
@@ -19062,14 +19080,13 @@ function accountReadSettings() {
       renderAccount();
     }
     async function runAccountSync() {
-      if (accountDeleting || !accountSyncing() || document.visibilityState !== 'visible') return;
+      accountTimer = 0;
+      if (accountDeleting || !accountSyncing()) return;
       const owner = account.user.ref;
       if (webHistory && !webHistory.loaded) { // 保存した会話を開いている途中。開き終わるか、開けないと分かるまで待つ
         await webHistory.ready;
         if (accountDeleting || !accountSyncing() || account.user.ref !== owner) return;
       }
-      if (!accountSync.state().at) accountSyncShown = true;
-      if (accountSyncShown) renderAccount();
       // 続けて使えない理由は、メニューを閉じていても1回だけ知らせ、直るまでアイコンに印を付ける
       const tell = message => {
         accountSyncNote = message;
@@ -19079,6 +19096,7 @@ function accountReadSettings() {
       try {
         const report = await accountSync.run(owner);
         if (account.user?.ref !== owner) return;
+        if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
         if (report && !report.full) accountTold = '';
         if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'));
         else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images or too long to sync stay on this device.`, `画像つき・長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
@@ -19100,7 +19118,6 @@ function accountReadSettings() {
         else if (error.code === 'cleared') tell(tr('Sync stopped because you deleted all chats on this device. Chats in your account are kept.', 'この端末の履歴をすべて削除したので、同期を止めました。アカウントの会話は残っています。'));
         else accountSyncNote = tr('Could not sync. It will be tried again.', '同期できませんでした。あとでもう一度試します。');
       } finally {
-        if (account.user?.ref === owner) accountSyncShown = false;
         renderAccount();
       }
     }
@@ -19144,6 +19161,35 @@ function accountReadSettings() {
       accountSync.turnOn(account.user.ref, account.user.epoch); accountNote = accountSyncNote = accountTold = '';
       accountTouch(0);
     }
+    // 方法やパスキーを外した結果。戻ったときと、最後の確認を押したときに出す
+    const removedNotes = () => ({
+        unlinked: tr('Sign-in method removed.', 'サインインの方法を外しました。'),
+        'passkey-removed': tr('Passkey removed. Delete the one left in your device’s password manager there.', 'パスキーを外しました。端末のパスワードマネージャーに残っている分は、そちらで消してください。'),
+        'unlinked-pending': tr('Sign-in method removed. Its record at the sign-in service (Auth0) has not been deleted yet and will be retried automatically.', 'サインインの方法を外しました。外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。')
+    });
+    const keptNotes = () => ({
+        'too-new': tr('A method added within the last 7 days cannot be used to remove an older one. Confirm with the method you are removing, or one you added before it.', '足してから7日たっていない方法では、前からある方法を外せません。外す方法か、それより前からある方法で確かめてください。'),
+        'passkey-kept': tr('Could not remove your passkey. Try again later. Your other devices may have been signed out.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。ほかの端末は、サインアウトしていることがあります。'),
+        'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。')
+    });
+    async function accountRemove() {
+      const owner = account.user.ref, what = accountView.slice('confirm-'.length), again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
+      let result = '';
+      try { ({ result } = await accountRequest('POST', 'remove', { what })); }
+      catch (error) {
+        if (error.status === 401) throw error;
+        // 返事だけが届かなかったときは、サーバーではもう外れていることがある
+        if (!error.status) result = what === 'passkey-remove'
+          ? (await accountRequest('GET', 'passkey')).passkey === false && 'passkey-removed'
+          : !(await refreshAccount()).user?.methods.some(method => what === 'unlink-' + method) && 'unlinked';
+        if (!result && error.code !== 'confirm_required') result = 'unfinished';
+      }
+      await refreshAccount().catch(() => {});
+      if (account.user?.ref !== owner) return;
+      if (accountDialog.open) accountView = 'manage';
+      accountPasskey = undefined;
+      accountNote = { ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again;
+    }
     async function accountDelete() {
       // 応答が届かずセッションを確認し直すと、完了処理の時点ではゲストに戻っている。
       const owner = account.user?.ref, key = meditationKey();
@@ -19186,8 +19232,8 @@ function accountReadSettings() {
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
-      const removing = user?.methods.find(method => accountView === 'unlink-' + method);
-      const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey'].includes(accountView));
+      const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
+      const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey', 'passkey-remove', 'confirm-passkey-remove'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
       const guest = !user && !accountView; // 未サインインのメニュー
       accountDialog.classList.toggle('guest', guest);
@@ -19266,16 +19312,24 @@ function accountReadSettings() {
       } else if (removing) {
         const name = methodName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
         confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
-          tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out. To confirm it is you, sign in once more with ${name} or a method you have used for a while; it is removed right after that.`,
-            `${ja}では入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。次の画面で、${ja}か、前から使っている方法でサインインすると、外れます。`),
+          tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out.${confirmed ? '' : ` To confirm it is you, sign in once more with ${name} or a method you have used for a while. Nothing is removed until you confirm on the screen after that.`}`,
+            `${ja}では入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。${confirmed ? '' : `本人確認のため、${ja}か、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。`}`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
-          'unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing));
+          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
       } else if (accountView === 'passkey') {
         confirmView(tr('Add a passkey', 'パスキーを追加'),
-          tr('On the next page, sign in with your email and password. You will then be asked to create a passkey. It is not offered if you already have one, or for about 30 days after you turn it down.',
-            '次の画面で、メールアドレスとパスワードでサインインしてください。続けて、パスキーを作る画面が出ます。すでにパスキーがあるときと、作成を断ってから30日ほどの間は出ません。'),
+          tr('On the next page, enter the email registered to this account, then its password. You will then be asked to create a passkey (not for about 30 days after you turn it down). If you have not set a password, set one first from “Can’t log in to your account?” on that page. “Continue with a passkey” on that page is for signing in with a passkey you already have.',
+            '次の画面で、このアカウントに登録したメールアドレスとパスワードを順に入れると、パスキーを作る画面が出ます（前に作成を断っていると、30日ほど出ません）。パスワードを決めていないときは、次の画面の「アカウントにログインできませんか？」から先に決めてください。「パスキーを使用して続行する」は、もう作ってあるパスキーで入るためのボタンなので、ここでは使いません。')
+            + (accountPasskey === false ? '' : tr(' If you registered this email with a passkey, you already have one and do not need to add it.', 'メールアドレスをパスキーで登録した方は、もうパスキーがあるので、追加は要りません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'passkey-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
+      } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
+        confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
+          tr('You will no longer be able to sign in to this account with a passkey. You can still sign in with your email and password. If you have not set a password, you can set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out.',
+            'このアカウントに、パスキーでは入れなくなります。メールアドレスとパスワードでは入れます。パスワードを決めていないときは、サインインの画面の「アカウントにログインできませんか？」から決められます。ほかの端末はサインアウトします。')
+            + (confirmed ? '' : tr(' To confirm it is you, sign in once more with your email or a method you have used for a while. Nothing is removed until you confirm on the screen after that.', '本人確認のため、メールアドレスか、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
+          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove')]);
       } else if (accountView === 'clear') {
         confirmView(tr('Delete synced data?', '同期したデータを削除しますか？'),
           tr('All MAGI data saved in your account will be deleted, and sync stops here. Chats on your devices are kept.',
@@ -19292,6 +19346,7 @@ function accountReadSettings() {
             accountNote = tr('Synced data was deleted. It is saved again if you resume sync or sign in again.', '同期したデータを削除しました。同期を再開するか、もう一度サインインすると、また保存します。');
           }));
       } else if (accountView === 'manage') {
+        if (accountPasskey === undefined && user.methods.includes('passkey')) askPasskey();
         title(tr('Manage account', 'アカウントの管理'));
         const head = text(user.name || tr('Signed in', 'サインイン中'), 'account-name');
         head.insertAdjacentHTML('afterbegin', '<span class="account-avatar" aria-hidden="true"></span>');
@@ -19325,11 +19380,13 @@ function accountReadSettings() {
           methods(name, own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), icon,
             !own ? ['link-' + method, tr('Add', '追加'), tr('Add ' + name, ja + 'を追加'), () => accountStart('link', method)]
               : removable && ['unlink-' + method, tr('Remove', '外す'), tr('Remove ' + name, ja + 'を外す'), () => showAccountView('unlink-' + method)]);
-          // パスキーがもうあるかは Auth0 しか知らないので、有無は書かない
-          if (method === 'passkey' && own && offered.includes(method)) methods(tr('Passkey', 'パスキー'), tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
-            ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
+          // パスキーがもうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
+          if (method === 'passkey' && own && offered.includes(method)) methods(tr('Passkey', 'パスキー'),
+            accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountPasskey ? tr('Added', '登録済み') : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
+            accountPasskey === true ? accountPasskeyRemovable && account.enabled && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
-        section(tr('MAGI sync', 'MAGI の同期'))(tr('Synced data', '同期したデータ'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。'), '',
+        section(tr('MAGI sync', 'MAGI の同期'))(tr('Synced data', '同期したデータ'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
+          + (accountSyncing() && accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''), '',
           ['clear', tr('Delete', '削除'), tr('Delete synced data', '同期したデータを削除'), () => showAccountView('clear'), true]);
         if (account.deletable) section(tr('Account', 'アカウント'))(tr('Delete account', 'アカウントの削除'), tr('Deletes your sign-in methods and all data saved in your account.', 'サインインの方法と、アカウントに保存したデータをすべて削除します。'), '',
           ['delete', tr('Delete', '削除'), tr('Delete account', 'アカウントを削除'), () => showAccountView('delete'), true]);
@@ -19342,9 +19399,8 @@ function accountReadSettings() {
         head.querySelector('.account-name').textContent = user.name || tr('Signed in', 'サインイン中');
         head.querySelector('.account-name + p').textContent = user.methods.map(methodName).join(' · ');
         line();
+        const top = accountOptions.childElementCount; // 同期について知らせることがあるときだけ、下に線を足す
         if (accountSyncing()) {
-          row('now', tr('Sync MAGI now', 'MAGI を今すぐ同期'), () => { accountSyncShown = true; accountSyncNote = ''; renderAccount(); accountTouch(0); },
-            accountSyncShown ? tr('Syncing…', '同期中…') : !state.at ? tr('Not yet', 'まだ') : tr('Last ', '最終 ') + new Date(state.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
           if (accountChoice()) {
             text(tr('Your name and custom instructions differ between this device and your account. Which should be used?', '呼び方・カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'));
             for (const [value, label] of [['use-device', tr('Use this device’s', 'この端末の内容を使う')], ['use-account', tr('Use the account’s', 'アカウントの内容を使う')]])
@@ -19357,8 +19413,8 @@ function accountReadSettings() {
           row('sync', other ? tr('Add and sync', '追加して同期する') : state.owner ? tr('Resume sync', '同期を再開') : tr('Start sync', '同期を始める'), () => accountAction(accountTurnOn));
         }
         if (accountSyncNote) text(accountSyncNote).setAttribute('role', 'status');
-        if (accountNote) { line(); note(); }
-        line();
+        if (accountNote) { if (accountOptions.childElementCount > top) line(); note(); }
+        if (accountOptions.childElementCount > top) line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => showAccountView('manage'), '›');
         row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
           // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
@@ -19402,8 +19458,9 @@ function accountReadSettings() {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
       accountView = '';
+      if (accountPasskey !== 'asking') accountPasskey = undefined; // ほかの画面で変わることがあるので、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
-      if (!account?.user) accountNote = '';
+      if (!accountBusy || !account?.user) accountNote = ''; // 一度見せた結果は、次に開いたメニューへ残さない
       accountButton.setAttribute('aria-expanded', 'false');
       if (document.activeElement === document.body && accountButton.offsetWidth) accountButton.focus({ preventScroll: true });
     });
@@ -19449,13 +19506,14 @@ function accountReadSettings() {
         'signed-in': tr('Signed in. ', 'サインインしました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         created: tr('Your account is ready. ', 'アカウントを作成しました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         linked: tr('Added. You can now sign in either way.', '追加しました。どの方法でもサインインできます。'),
-        unlinked: tr('Sign-in method removed.', 'サインインの方法を外しました。'),
-        'unlinked-pending': tr('Sign-in method removed. Its record at the sign-in service (Auth0) has not been deleted yet and will be retried automatically.', 'サインインの方法を外しました。外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。'),
+        ...removedNotes(),
         'passkey-done': tr('Done. If you created a passkey, you can use it the next time you sign in.', '完了しました。パスキーを作った場合は、次のサインインから使えます。')
       }, result);
-      if (good) showToast(good, 'info');
-      if (ask || manage || result && !good) {
-        accountNote = ask || good ? '' : pick({
+      // 「アカウントの管理」から始めたことは、終わったらそこに戻る
+      const managed = good && !['signed-in', 'created'].includes(result), confirm = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove)$/.test(result);
+      if (good && !managed) showToast(good, 'info');
+      if (ask || manage || result && (!good || managed)) {
+        accountNote = managed ? good : ask || good || confirm ? '' : pick({
           'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
           expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
@@ -19463,23 +19521,25 @@ function accountReadSettings() {
           blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
           'confirm-delete': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
           mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
-          'too-new': tr('A method added within the last 7 days cannot be used to remove an older one. Confirm with the method you are removing, or one you added before it.', '足してから7日たっていない方法では、前からある方法を外せません。外す方法か、それより前からある方法で確かめてください。'),
+          ...keptNotes(),
           'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
           'link-again': tr('The previous registration of that method has now been cleaned up. Add it once more.', 'その方法の前の登録が残っていたので、いま片付けました。もう一度追加してください。'),
           'link-pending': tr('The previous registration of that method is still being deleted. Try again later.', 'その方法の前の登録を、まだ削除しているところです。時間をおいてお試しください。'),
-          'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。'),
           deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
           'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
         }, result) ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
         accountDeleting = result === 'confirm-delete' && !!account.user;
         if (manage && !ask) { accountManaging = !account.user; accountView = account.user ? 'manage' : ''; }
+        if (account.user && !ask && result && !good || managed) accountView = 'manage';
+        if (confirm) accountView = result;
         openAccount('signin');
       }
       accountTouch(1500);
-      setInterval(() => accountTouch(0), 60000);
-      window.addEventListener('online', saveMeditation);
+      setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
+      window.addEventListener('online', () => { saveMeditation(); accountTouch(500); });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState !== 'visible') return;
+        // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
+        if (document.visibilityState !== 'visible') { if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
         accountTouch(500);
         if (account?.user && !accountBusy) refreshAccount().catch(() => {});
       });

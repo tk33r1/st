@@ -35,13 +35,13 @@ CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
 CREATE TABLE IF NOT EXISTS login_transactions (
   state_hash   TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
-  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / delete
+  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / delete
   user_id      TEXT,                           -- login 以外のときの本人
   method       TEXT,                           -- link で足す方法、unlink で外す方法
   nonce        TEXT NOT NULL,
   verifier     TEXT NOT NULL,
   expires_at   INTEGER NOT NULL,
-  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete の本人確認が済み、最後の確認を待っている。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた
+  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた
 );
 
 -- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）

@@ -76,9 +76,8 @@ const CONNECTIONS = { google: 'AUTH0_GOOGLE_CONNECTION', github: 'AUTH0_GITHUB_C
 export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) && env[CONNECTIONS[method]] || null;
 export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
-// Auth0 側の利用者を消す（Management API）。独自ドメインではなく、テナントのドメインで呼ぶ。
-// トークンは使うたびに取り、保存しない。もう居ない人（404）は、消えたものとして扱う
-export async function deleteAuth0Users(env, subs) {
+// Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
+async function management(env) {
   const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
   const response = await fetch(`${origin}/oauth/token`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
@@ -88,11 +87,33 @@ export async function deleteAuth0Users(env, subs) {
     }),
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
-  const { access_token: token } = await response.json();
+  const { access_token: token, scope = '' } = await response.json();
+  const call = (method, sub, path = '') => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+    method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
+  });
+  return Object.assign(call, { can: name => scope.split(' ').includes(name) });
+}
+// Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
+export async function deleteAuth0Users(env, subs) {
+  const call = await management(env);
   for (const sub of subs) {
-    const { ok, status } = await fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}`, {
-      method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
-    });
+    const { ok, status } = await call('DELETE', sub);
     if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
   }
+}
+// 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
+export async function passkeysOf(env, sub) {
+  const call = await management(env), response = await call('GET', sub, '/authentication-methods');
+  if (!response.ok) throw new Error('mgmt_methods_' + response.status);
+  const rows = await response.json(), ids = rows.filter(row => row.type === 'passkey').map(row => row.id);
+  return {
+    count: ids.length, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
+    // 全部消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
+    async remove() {
+      for (const id of ids) {
+        const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id));
+        if (!ok && status !== 404) throw new Error('mgmt_passkey_' + status);
+      }
+    },
+  };
 }

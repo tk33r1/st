@@ -30,7 +30,7 @@ AUTH0_LINE_CONNECTION    = "line"
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret
 #   IP_SALT             … IP を回数の鍵にするときの塩（openssl rand -hex 32）
-#   AUTH0_MGMT_CLIENT_ID / AUTH0_MGMT_CLIENT_SECRET … 利用者を消すためだけの Auth0 のアプリ（マシンツーマシン、権限は delete:users だけ）。
+#   AUTH0_MGMT_CLIENT_ID / AUTH0_MGMT_CLIENT_SECRET … 利用者を消すためだけの Auth0 のアプリ（マシンツーマシン、権限は delete:users・read:authentication_methods・delete:authentication_methods だけ）。
 #                         そろうまで、画面に「アカウントを削除」を出さない
 [[d1_databases]]
 binding       = "DB"

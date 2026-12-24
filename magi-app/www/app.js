@@ -876,7 +876,7 @@ function agentEmojiRecent() {
   } catch (_) { return []; }
 }
 function rememberAgentEmoji(em) {
-  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); } catch (_) {}
+  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); agentSyncSoon(); } catch (_) {}
 }
 function closeAgentEmojiPicker(focus) {
   closeAgentHoverReactions(false);
@@ -1698,7 +1698,7 @@ function writeSavedSessions(sessions) {
   if (nativeHistory && nativeHistory.active) nativeHistory.setSessions(sessions);
   else if (webHistory && webHistory.active) { agentAfterSaveSessions(); webHistory.setSessions(sessions); }
   else safeStore('magi_saved_sessions', sessions);
-  if (typeof accountTouch === 'function') accountTouch();
+  agentSyncSoon();
 }
 var genMid = function () { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
 var agentScroll = function () { agentLog.scrollTop = agentLog.scrollHeight; };
@@ -2478,6 +2478,8 @@ function agentFlag(key, onByDefault) {
   try { var value = localStorage.getItem(key); return onByDefault ? value !== '0' : value === '1'; }
   catch (_) { return false; }
 }
+// 会話や、アカウントに保存する設定を変えたら、少し待ってまとめて同期する（サインインしていなければ何もしない）
+function agentSyncSoon() { if (typeof accountSync !== 'undefined' && accountSync) accountTouch(); }
 // agentSettingCard のスイッチ（#<id>-toggle・#<id>-status）を agentFlag の設定につなぐ。保存できなければ状態の行に出す
 function bindAgentFlagSetting(panel, id, key, onByDefault) {
   var toggle = panel.querySelector('#' + id + '-toggle'), status = panel.querySelector('#' + id + '-status');
@@ -2487,7 +2489,7 @@ function bindAgentFlagSetting(panel, id, key, onByDefault) {
   toggle.setAttribute('aria-checked', String(agentFlag(key, onByDefault)));
   toggle.addEventListener('click', function () {
     try {
-      localStorage.setItem(key, agentFlag(key, onByDefault) ? '0' : '1');
+      localStorage.setItem(key, agentFlag(key, onByDefault) ? '0' : '1'); agentSyncSoon();
       toggle.setAttribute('aria-checked', String(agentFlag(key, onByDefault))); if (status) status.textContent = '';
     } catch (_) { if (status) status.textContent = tr('Could not save this setting.', '設定を保存できませんでした。'); }
   });
@@ -2752,6 +2754,7 @@ function bindAgentHistoryImport(panel, status, refresh) {
     if (agentBusy || agentPrivacyState.preparing || agentTemporary()) { status.textContent = agentImportMessage(agentImportError('busy')); return; }
     try { await agentStoreSessions(plan.list); }
     catch (error) { status.textContent = agentImportMessage(error); return; }
+    agentSyncSoon();
     var settingsSaved = true;
     keys.forEach(function (key) { try { localStorage.setItem(key, parsed.settings[key]); } catch (_) { settingsSaved = false; } });
     if (keys.length && typeof refreshAgentPersonalization === 'function') refreshAgentPersonalization();
@@ -2921,7 +2924,7 @@ function readAgentMemory() {
 // 書き込みに成功するまで記憶を変えたことにしない（容量不足は例外のまま呼び出し元へ返す）
 function saveAgentMemory(value) {
   var next = cleanAgentMemory(value);
-  localStorage.setItem(AGENT_MEMORY_KEY, JSON.stringify(next));
+  localStorage.setItem(AGENT_MEMORY_KEY, JSON.stringify(next)); agentSyncSoon();
   return next;
 }
 // 覚える候補を足す。同じことは足さない。上限を超えたら古いものから消す
@@ -3116,7 +3119,7 @@ function refreshAgentPersonalization() {
 function saveAgentPersonalization(value) {
   var next = cleanAgentPersonalization(value);
   // 容量不足時も履歴を削減しない。書き込み成功までは有効設定を変更しない。
-  localStorage.setItem('magi_personalization_v1', JSON.stringify(next));
+  localStorage.setItem('magi_personalization_v1', JSON.stringify(next)); agentSyncSoon();
 }
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
@@ -3328,6 +3331,7 @@ async function agentDeleteSavedDuringTemporary(id) {
       else if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) webHistory.setSessions(list);
       else localStorage.setItem('magi_saved_sessions', JSON.stringify(list));
     });
+    agentSyncSoon();
     if (typeof nativeHistory !== 'undefined' && nativeHistory && nativeHistory.active) await nativeHistory.flush();
     if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) await webHistory.flush();
     if (typeof nativeConversation !== 'undefined' && nativeConversation) await nativeConversation.clear(id);
@@ -5654,7 +5658,7 @@ function setAgentReplyMode(mode) {
   try {
     localStorage.setItem('magi_mode_enabled', mode === 'vote' ? '1' : '0');
     localStorage.setItem('magi_reply_mode', next);
-    agentReplyModeValue = next;
+    agentReplyModeValue = next; agentSyncSoon();
   } catch (_) {
     try {
       if (prevMagi === null) localStorage.removeItem('magi_mode_enabled'); else localStorage.setItem('magi_mode_enabled', prevMagi);
