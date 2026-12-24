@@ -18979,10 +18979,10 @@ function accountReadSettings() {
     let accountPasskeys = [], accountEmails = {};
     // 外そうとしているパスキー。本人確認から戻ったときに名前を出せるよう、タブに置く
     const accountKeyKey = 'tk.account.key';
-    // 保存先の名前。分からないとき（iPhone、Mac、物理キーでは、分からないことがある）は、同期しないものを「セキュリティキーなど」、ほかを作った端末の名前で出す。
+    // 保存先の名前。分からないとき（iPhone、Mac、物理キーでは、分からないことがある）は、同期しないものは「同期しないパスキー」、ほかは作った端末の名前で出す。
     // 同期しないもののうち、Windows Hello と Mac の Chrome は名前が分かるので、残りはほとんど物理キー
     const passkeyName = key => key.name === 'Google Password Manager' ? tr(key.name, 'Google パスワードマネージャー') : key.name === 'iCloud Keychain' ? tr(key.name, 'iCloud キーチェーン')
-      : key.name || (!key.synced ? tr('Security key or similar', 'セキュリティキーなど') : key.device ? tr('Passkey made on ' + key.device, key.device + ' で作成したパスキー') : tr('Passkey', 'パスキー'));
+      : key.name || (!key.synced ? tr('Unsynced passkey (such as a security key)', '同期しないパスキー（セキュリティキーなど）') : key.device ? tr('Passkey made on ' + key.device, key.device + ' で作成したパスキー') : tr('Passkey', 'パスキー'));
     const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
     const savedPasskey = () => { try { return JSON.parse(sessionStorage.getItem(accountKeyKey)); } catch (_) { return null; } };
     const savePasskey = key => { try { key ? sessionStorage.setItem(accountKeyKey, JSON.stringify(key)) : sessionStorage.removeItem(accountKeyKey); } catch (_) {} };
@@ -19766,7 +19766,7 @@ function accountReadSettings() {
           for (const key of accountPasskeys) {
             const name = passkeyName(key);
             keys(name, tr('Added ' + accountDay(key.created), accountDay(key.created) + 'に追加') + (key.used ? tr(' · Last used ' + accountDay(key.used), '・最後に使った日 ' + accountDay(key.used)) : '')
-              + (key.synced ? '' : tr(' · Kept in this one place', '・この1か所だけに保存')), 'key',
+              + (key.synced || !key.name ? '' : tr(' · Kept in this one place', '・この1か所だけに保存')), 'key',
               accountPasskeyRemovable && account.enabled && account.deletable && ['passkey-remove-' + key.id, tr('Remove', '外す'), tr('Remove ' + name, name + 'を外す'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1 }); showAccountView('passkey-remove'); }]);
           }
           keys(tr('Add another', '別の保存先に追加'), tr('For a device that does not use the places above', '上の保存先を使っていない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
