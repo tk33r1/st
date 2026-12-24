@@ -3457,7 +3457,7 @@
     #site-account.editing .layout-head h2 { font-size: 18px }
     #site-account.editing:not(.saving) #account-close { display: none }
     #site-account.editing #account-options { padding: 0 24px 24px }
-    #account-options .account-photo { display: grid; justify-items: center; margin-top: 22px }
+    #account-options .account-photo { display: grid; justify-items: center; margin: 22px 0 20px }
     #account-options .account-photo [data-value="photo"] { position: relative; justify-content: center; width: 96px; min-width: 0; height: 96px; padding: 0; border-radius: 50% }
     #account-options .account-photo [data-value="photo"]:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px }
     #account-options .account-photo .account-avatar { width: 100%; height: 100%; font-size: 38px }
@@ -3471,7 +3471,8 @@
     .account-crop::after { content: ''; position: absolute; width: var(--crop); height: var(--crop); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-color), 0 0 0 999px color-mix(in srgb, var(--surface-color) 72%, transparent); pointer-events: none }
     .account-crop:focus-visible::after { outline: 2px solid var(--primary-color); outline-offset: 2px }
     #account-options .account-zoom { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px }
-    #account-options .account-zoom button { flex: none; justify-content: center; width: 44px; min-width: 0; min-height: 44px; padding: 0; font-size: 20px }
+    #account-options .account-zoom button { flex: none; justify-content: center; width: 44px; min-width: 0; min-height: 44px; padding: 0; border-radius: 50%; font-size: 20px }
+    #account-options .account-zoom button span { text-align: center }
     #account-options .account-zoom input { width: 190px; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--primary-color) }
     #account-options .account-field { display: block; padding: 9px 14px 7px; border: 1px solid var(--border-color); border-radius: 10px; color: var(--secondary-color); font-size: 12px; line-height: 1.4; cursor: text }
     #account-options .account-field:focus-within { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) }
