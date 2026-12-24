@@ -118,6 +118,13 @@ test('同じ中身: そのSHAの不合格・新しい不合格・古い合格・
     assert.equal(sameTreePassed({workflow_runs: [branchRun(overrides)]}, tree), false, JSON.stringify(overrides));
   }
 });
+test('同じ中身: 検査をやり直している間は、古い合格で公開しない', async () => {
+  for (const event of ['push', 'workflow_dispatch']) {
+    const rerun = run({id: 9, event, display_title: 'MAGI Chat Gate ' + sha, status: 'in_progress', conclusion: null, run_attempt: 2, head_commit: {tree_id: event === 'push' ? tree : 'e'.repeat(40)}});
+    await assert.rejects(waitForCheck(sha, {...replyWith(rerun, branchRun()), tree}), /停止/);
+  }
+  assert.equal(sameTreePassed({workflow_runs: [branchRun(), branchRun({id: 6, status: 'queued', conclusion: null, run_attempt: 2})]}, tree), false);
+});
 test('公開経路: Pagesは出力開始より前にゲートを実行する', () => {
   const text = readFileSync(resolve(root, 'build.sh'), 'utf8').replaceAll('\r\n', '\n');
   const gate = '  node .github/scripts/wait-magi-chat-check.mjs';
@@ -182,5 +189,5 @@ test('公開経路: Webと実Javaの両方が成功しなければCIを合格に
   // タグの push で同じコミットを検査し直すと、Pages がその終了を待って時間切れになる（7.7.5 で発生）
   // PR で省くのは、push で同じコミットを検査しているリポジトリ内のブランチだけ
   assert.match(text, /if: github.event_name != 'pull_request' \|\| github.event.pull_request.head.repo.full_name != github.repository \|\| github.event.pull_request.user.login == 'dependabot\[bot\]' \|\| contains\(github.head_ref, 'preview'\)\n/);
-  assert.match(text, /  push:\n(?: +#.*\n)* +branches: \['\*\*', '!\*\*preview\*\*'\]\n/);
+  assert.match(text, /  push:\n(?: +#.*\n)* +branches: \['\*\*', '!\*\*\[Pp\]review\*\*'\]\n/);
 });

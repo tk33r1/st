@@ -26,11 +26,12 @@ const latestRun = (data, sha) => latest(data, r => checkedSha(r) === sha);
 // PRをsquashしたmainのコミットは、SHAは違っても中身（Gitのtree。検査の定義も含む）がブランチの先頭と同じことが多い。
 // 同じ中身のpushの検査のうち最後に終わったものが24時間以内に合格していれば、新しいSHAの検査の終わりを待たない。
 // dispatchのhead_commitは検査対象ではなく起動時のmainを指すので使わない。
+// やり直し中の検査（run_attemptが2以上）は、前の回が不合格だったとみなし、終わるまで古い合格に戻らない。
 const TREE_MAX_AGE = 24 * 60 * 60 * 1000;
 export function sameTreePassed(data, tree, now = Date.now()) {
   if (!/^[a-f0-9]{40}$/.test(tree || '')) return false;
-  const run = latest(data, r => r.event === 'push' && r.status === 'completed' && r.head_commit?.tree_id === tree);
-  return run?.conclusion === 'success' && now - Date.parse(run.updated_at) <= TREE_MAX_AGE;
+  const run = latest(data, r => r.event === 'push' && r.head_commit?.tree_id === tree && (r.status === 'completed' || r.run_attempt > 1));
+  return run?.status === 'completed' && run.conclusion === 'success' && now - Date.parse(run.updated_at) <= TREE_MAX_AGE;
 }
 // 手元に無いコミットなど、中身を確かめられないときは使わない（いつもどおりSHAの検査を待つ）
 function treeOf(sha) {
@@ -66,7 +67,7 @@ async function poll(sha, reuse, {tree, fetcher = fetch, pause = ms => new Promis
       const run = latestRun(result.data, sha);
       // そのSHAの結果が出ていれば、それを優先する（不合格なら、同じ中身の合格があっても止める）
       if (run?.status === 'completed') return reuse ? run.conclusion === 'success' : passed(run);
-      if (sameTreePassed(result.data, tree)) {
+      if (!(run?.run_attempt > 1) && sameTreePassed(result.data, tree)) {
         console.error('同じ中身のコミットが検査に合格済みなので、その結果を使います');
         return true;
       }
@@ -85,7 +86,7 @@ export const waitForCheck = (sha, options) => poll(sha, false, options);
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const task = process.argv.includes('--reuse')
     ? reuseCheck(process.env.CHECK_SHA, {tree: treeOf(process.env.CHECK_SHA)}).then(passed => {
-      console.error(passed ? '同じコミットの検査が合格済みなので、その結果を使います' : '使える合格の結果が無いので、公開の前に検査します');
+      console.error(passed ? '同じコミットか同じ中身の検査が合格済みなので、その結果を使います' : '使える合格の結果が無いので、公開の前に検査します');
       console.log('passed=' + passed);
     })
     : waitForCheck(process.env.CF_PAGES_COMMIT_SHA, {tree: treeOf(process.env.CF_PAGES_COMMIT_SHA)});

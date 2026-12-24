@@ -238,9 +238,11 @@
           ? { label: '本番に反映', kind: 'done', fill: 1, time: p === 'live' && deploy?.built ? `${clock(deploy.built)} 頃` : '' }
           : { label: '本番に反映', kind: 'wait', fill: 0, time: '' });
 
+        // 同じ中身の合格で先に公開した版が、自分の検査で落ちたとき
+        const late = p === 'live' && run.status === 'completed' && run.conclusion !== 'success';
         const end = finishTimes().get(run.sha), left = end - now();
         const state = {
-          live: '本番に出ています', included: '公開済みです（今は後の版が出ています）',
+          live: late ? '本番に出ていますが、後の検査で不合格になりました' : '本番に出ています', included: '公開済みです（今は後の版が出ています）',
           checking: run.status === 'in_progress' ? '検査しています' : '検査の順番を待っています',
           publishing: '公開を待っています', failed: '検査で止まりました', stopped: '公開の処理で止まりました'
         }[p];
@@ -249,7 +251,7 @@
             : published ? '' : left < 5 ? 'いつもより時間がかかっています。'
               : `あと約${left < 90 ? Math.ceil(left / 10) * 10 + '秒' : Math.round(left / 60) + '分'}（${clock(end)} 頃）`;
         const whole = published ? 1 : !active(p) ? 1 : Math.min(.99, (now() - run.created) / Math.max(1, end - run.created));
-        return { p, steps, state, hint, whole, bad: p === 'failed' || p === 'stopped' };
+        return { p, steps, state, hint, whole, bad: late || p === 'failed' || p === 'stopped' };
       }
 
       const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -288,7 +290,7 @@
             a.href = `https://github.com/${REPO}/actions/runs/${run.id}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'GitHub で検査の詳細を見る';
             link.replaceChildren(a); link.dataset.id = run.id; link.hidden = false;
           }
-          const title = v.bad ? '✕ 停止' : active(v.p) ? `${Math.round(v.whole * 100)}% 公開中` : '✓ 公開済み';
+          const title = v.bad ? (v.p === 'live' ? '✕ 検査で不合格' : '✕ 停止') : active(v.p) ? `${Math.round(v.whole * 100)}% 公開中` : '✓ 公開済み';
           if (!document.title.startsWith(title)) document.title = `${title} | tk.st`;
         }
         drawList(run);

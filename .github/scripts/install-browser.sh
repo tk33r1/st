@@ -12,7 +12,9 @@ npm ci --no-audit --no-fund
 deps() { sudo env "PATH=$PATH" timeout -k 5 "$1" node_modules/.bin/playwright install-deps chromium; }
 if ! deps "${INSTALL_DEPS_SECONDS:-60}"; then
   echo '::warning::パッケージの取得が遅いか失敗したので、別の配布元から取り直します'
-  sudo dpkg --configure -a
+  # 打ち切っても、動き出した dpkg は止まらないことがある。終わるのを待って、途中の設定を済ませる
+  for _ in $(seq 30); do sudo dpkg --configure -a && break; sleep 2; done
+  echo 'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-lock-timeout >/dev/null
   if [ -f /etc/apt/apt-mirrors.txt ]; then sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt; fi
   deps 300
 fi
