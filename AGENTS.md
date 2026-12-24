@@ -114,7 +114,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 - 公開されるものを手元で確かめるには `bash build.sh` → `python3 -m http.server --directory _site`。
 - **共通のテストスイートは無いが、MAGI には試験がある**。MAGI（`workers/magi2`・トップページの MAGI・`magi-app/`）を変えたら、
   手元で `node --test --test-force-exit .github/scripts/test-magi2.mjs` を流す。push すると MAGI Chat Gate（`magi-chat-validation.yml`）が
-  ブラウザと Android で検査し、Pages と magi2 の公開はその成功を待つ（後述「MAGI の公開前必須検査」）。
+  ブラウザと Android で検査し、Pages の本番と magi2 の公開はその成功を待つ（後述「MAGI の公開前必須検査」）。
   アカウントと同期（`workers/accounts`・トップページの `ACCOUNT_SYNC` の区画）を変えたら `node --test .github/scripts/test-accounts.mjs` を流す（先に `cd workers && npm ci`）。
   それ以外の区画は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
   下の script 抽出＋`node --check` で構文を確かめるのがこのリポジトリの習慣:
@@ -245,9 +245,10 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 
 - 正本は `magi-app/公開前検査.md`。バグ修正・見た目だけの変更も含め、検査の欠落・失敗を合格と扱わない。
 - `magi-chat-validation.yml` がWeb/PWAの通常・一時×パーソナライズ有効・無効×初回・継続、保存復元と、別ID Android APKの実Java受信・保存・再起動復元を合成応答で検査する。前の回答を今回の成功に数えない。
-- Pagesの `build.sh` は会話イベントの契約を検査し、Cloudflare上では同じSHAの上記workflow成功（pushの実行か、botのpush後に `push-with-retry.sh` が起動したworkflow_dispatchの実行）を待つ。通信エラー・未完了・取消・結果不在では公開しない。magi2のActions公開は、同じSHAの合格した結果があれば（進行中なら待って）それを使い、無ければ同じ検査を先に通す。
+- Pagesの `build.sh` は会話イベントの契約を検査し、Cloudflare上の本番（`main`）では同じSHAの上記workflow成功（pushの実行か、botのpush後に `push-with-retry.sh` が起動したworkflow_dispatchの実行）を待つ。同じ中身（Gitのtree）のpushの検査が24時間以内に合格していれば、それを使って待たない（PRをsquashした直後など）。`main` 以外の見本は待たずに出す。通信エラー・未完了・取消・結果不在では公開しない。magi2のActions公開は、同じSHAか同じ中身の合格した結果があれば（進行中なら待って）それを使い、無ければ同じ検査を先に通す。
   - 画面の試験は `browser` のmatrixで3組に分けて同時に流す。**画面の試験（`test-magi-*.mjs`）をGateに足したら、matrixの短い組と `test-magi-chat-publication.mjs` の一覧の両方に足す**。
-  - リポジトリ内のブランチはpushで検査するので、PRでは繰り返さない（フォークとDependabotのPRだけPRでも検査する。Dependabotは `dependency-automerge.yml` がPRの検査の合格を条件にしているため）。
+  - **見本だけのブランチは、名前に `preview` を入れる**（例: `profile-preview-2`）。pushの検査をせず、見本がすぐ出る。`main` に入れる変更は、`preview` を含まない名前のブランチに置く。
+  - リポジトリ内のブランチはpushで検査するので、PRでは繰り返さない（フォーク・Dependabot・`preview` のブランチのPRだけPRで検査する。Dependabotは `dependency-automerge.yml` がPRの検査の合格を条件にしているため）。
 - Androidの一般配布は `.github/scripts/magi-release-gate.mjs --publish` を使う。コミット照合済みの最終署名APK、同じソースのWeb/Android検査、本番疎通の観測結果、同じSHAのCI成功がそろわなければ公開しない。`gh release create/edit/upload`を直接使ってこの検査を省略しない。
 - 本番疎通は本人の許可と既存の検証予算に従う。固定入力を照合したうえでエージェントが送信してよい。費用・予算が不明なら未実施のまま配布を止め、合成検査で代用したことにしない。
 - **$0.1未満の有料確認は聞かずに進める**（本人指定、2026-12-15）。1つの作業（1回の公開、1つの変更の確認）で台帳へ予約する保守的な見積もりの合計が$0.1未満で、既存の上限（`magi-eval-budget.mjs` の `evaluationBudgetCaps`）に収まるなら、本人に確認せずに予約・送信し、結果と予約額を記録に残して報告する（例: APKの本番確認1回 $0.092）。やり直しなどで合計が$0.1を超える見込みになった時点と、上限が足りないときだけ、必要な額をまとめて1回確認する。会社別D1ガード・事前予約・自動再送しない、の手順は変えない。

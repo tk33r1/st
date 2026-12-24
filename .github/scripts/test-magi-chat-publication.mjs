@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {checkRun, reuseCheck, waitForCheck} from './wait-magi-chat-check.mjs';
+import {checkRun, reuseCheck, sameTreePassed, waitForCheck} from './wait-magi-chat-check.mjs';
 import {existsSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {root} from './magi-chat-contract.mjs';
@@ -97,6 +97,34 @@ test('Pages: GitHubを1回読めなくても、期限内に読み直して同じ
   let n = 0;
   await assert.rejects(waitForCheck(sha, {pause: async () => {}, fetcher: async () => n++ ? {status: 200, json: async () => ({workflow_runs: [run({conclusion: 'failure'})]})} : {status: 500}}), /不成功/);
 });
+const tree = 'd'.repeat(40), HOUR = 60 * 60 * 1000;
+const branchRun = (overrides = {}) => run({id: 5, head_sha: 'b'.repeat(40), head_commit: {tree_id: tree}, updated_at: new Date(Date.now() - HOUR).toISOString(), ...overrides});
+const replyWith = (...runs) => ({fetcher: async () => ({status: 200, json: async () => ({workflow_runs: runs})}), pause: async () => {}, timeout: 0});
+test('同じ中身: ブランチの合格を使い、マージ後のSHAの検査を待たない', async () => {
+  const pending = run({id: 9, status: 'in_progress', conclusion: null, head_commit: {tree_id: tree}});
+  await waitForCheck(sha, {...replyWith(branchRun()), tree});
+  await waitForCheck(sha, {...replyWith(pending, branchRun()), tree});
+  assert.equal(await reuseCheck(sha, {...replyWith(branchRun()), tree}), true);
+  // 中身が分からない・違うときは、いつもどおりSHAの検査を待つ
+  for (const other of [undefined, '', 'e'.repeat(40)]) await assert.rejects(waitForCheck(sha, {...replyWith(pending, branchRun()), tree: other}), /停止/);
+});
+test('同じ中身: そのSHAの不合格・新しい不合格・古い合格・別の種類の結果では使わない', async () => {
+  await assert.rejects(waitForCheck(sha, {...replyWith(run({conclusion: 'failure'}), branchRun()), tree}), /不成功/);
+  assert.equal(await reuseCheck(sha, {...replyWith(run({conclusion: 'failure'}), branchRun()), tree}), false);
+  assert.equal(sameTreePassed({workflow_runs: [branchRun()]}, tree), true);
+  for (const conclusion of ['failure', 'cancelled', 'timed_out']) assert.equal(sameTreePassed({workflow_runs: [branchRun(), branchRun({id: 6, conclusion})]}, tree), false);
+  for (const overrides of [{updated_at: new Date(Date.now() - 25 * HOUR).toISOString()}, {updated_at: undefined}, {event: 'pull_request'}, {event: 'workflow_dispatch'},
+    {status: 'in_progress', conclusion: null}, {repository: {full_name: 'fork/st'}}, {path: '.github/workflows/ai-models.yml'}, {head_commit: null}]) {
+    assert.equal(sameTreePassed({workflow_runs: [branchRun(overrides)]}, tree), false, JSON.stringify(overrides));
+  }
+});
+test('同じ中身: 検査をやり直している間は、古い合格で公開しない', async () => {
+  for (const event of ['push', 'workflow_dispatch']) {
+    const rerun = run({id: 9, event, display_title: 'MAGI Chat Gate ' + sha, status: 'in_progress', conclusion: null, run_attempt: 2, head_commit: {tree_id: event === 'push' ? tree : 'e'.repeat(40)}});
+    await assert.rejects(waitForCheck(sha, {...replyWith(rerun, branchRun()), tree}), /停止/);
+  }
+  assert.equal(sameTreePassed({workflow_runs: [branchRun(), branchRun({id: 6, status: 'queued', conclusion: null, run_attempt: 2})]}, tree), false);
+});
 test('公開経路: Pagesは出力開始より前にゲートを実行する', () => {
   const text = readFileSync(resolve(root, 'build.sh'), 'utf8').replaceAll('\r\n', '\n');
   const gate = '  node .github/scripts/wait-magi-chat-check.mjs';
@@ -105,7 +133,8 @@ test('公開経路: Pagesは出力開始より前にゲートを実行する', (
     const lines = source.split('\n');
     const start = lines.indexOf(output);
     const call = lines.indexOf(gate);
-    return call > 0 && start > call && lines[call - 1] === 'if [ "${CF_PAGES:-}" = "1" ]; then' && lines[call + 1] === 'fi';
+    // main 以外の見本だけは待たない。ブランチ名が無いときは待つ
+    return call > 0 && start > call && lines[call - 1] === 'if [ "${CF_PAGES:-}" = "1" ] && [ "${CF_PAGES_BRANCH:-main}" = "main" ]; then' && lines[call + 1] === 'fi';
   };
   assert(guarded(text));
   assert(!guarded(text.replace(gate, '')));
@@ -159,6 +188,6 @@ test('公開経路: Webと実Javaの両方が成功しなければCIを合格に
   assert.doesNotMatch(text, /continue-on-error/);
   // タグの push で同じコミットを検査し直すと、Pages がその終了を待って時間切れになる（7.7.5 で発生）
   // PR で省くのは、push で同じコミットを検査しているリポジトリ内のブランチだけ
-  assert.match(text, /if: github.event_name != 'pull_request' \|\| github.event.pull_request.head.repo.full_name != github.repository \|\| github.event.pull_request.user.login == 'dependabot\[bot\]'\n/);
-  assert.match(text, /  push:\n(?: +#.*\n)* +branches: \['\*\*'\]\n/);
+  assert.match(text, /if: github.event_name != 'pull_request' \|\| github.event.pull_request.head.repo.full_name != github.repository \|\| github.event.pull_request.user.login == 'dependabot\[bot\]' \|\| contains\(github.head_ref, 'preview'\)\n/);
+  assert.match(text, /  push:\n(?: +#.*\n)* +branches: \['\*\*', '!\*\*\[Pp\]review\*\*'\]\n/);
 });

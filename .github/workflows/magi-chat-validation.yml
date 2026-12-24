@@ -1,11 +1,12 @@
 name: MAGI Chat Gate
 run-name: MAGI Chat Gate ${{ inputs.sha || github.sha }}
 
-# skip-ciコミットはPagesも公開されない。公開されるpushでは同じSHAを必ず検査する。
+# skip-ciコミットはPagesも公開されない。本番に公開されるpush（main）では同じSHAを必ず検査する。
 on:
   push:
     # タグの push では走らせない。同じコミットは main で検査済みで、2回目が始まると、それを待つ Pages の公開が時間切れになる
-    branches: ['**']
+    # 名前に preview を含むブランチは、見本を出すだけで main に入れないので検査しない
+    branches: ['**', '!**[Pp]review**']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -32,9 +33,9 @@ concurrency:
 
 jobs:
   target:
-    # リポジトリ内のブランチは push で同じコミットを検査済みなので、PR では繰り返さない（プレビューの公開も push の結果を待つ）。
-    # フォークの PR は push が来ない。Dependabot の PR は dependency-automerge.yml が PR の検査の合格を条件にしている
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]'
+    # リポジトリ内のブランチは push で同じコミットを検査済みなので、PR では繰り返さない。
+    # フォークの PR と preview のブランチの PR は push の検査が無い。Dependabot の PR は dependency-automerge.yml が PR の検査の合格を条件にしている
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]' || contains(github.head_ref, 'preview')
     runs-on: ubuntu-latest
     steps:
       - name: Require a full commit SHA when pinning the target
@@ -80,9 +81,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install browser verification tools
-        run: |
-          npm --prefix .github/scripts ci --no-audit --no-fund
-          .github/scripts/node_modules/.bin/playwright install --with-deps chromium
+        run: bash .github/scripts/install-browser.sh
       - name: Reject incompatible contracts and unverified releases
         if: matrix.units
         run: |

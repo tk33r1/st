@@ -1,8 +1,10 @@
 // Pagesの公開前に、同じSHAの合成検査が完了したことをGitHubから読む。欠落時も成功扱いにしない。
 // botのpush（GITHUB_TOKEN）はpushの実行を起こさないので、push-with-retry.shが起動するworkflow_dispatchの実行も受け付ける。
 // どちらもmainのそのSHAを検査する（pull_requestやフォークの結果は数えない）。
+// マージ前のブランチと中身が同じなら、そのブランチの合格も使う（sameTreePassed）。
 const EVENTS = ['push', 'workflow_dispatch'];
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -15,10 +17,26 @@ export function checkedSha(run) {
   return null;
 }
 
-function latestRun(data, sha) {
+function latest(data, matches) {
   assert(Array.isArray(data.workflow_runs), 'GitHub応答の形式が不正');
-  return data.workflow_runs.filter(r => checkedSha(r) === sha && r.path === '.github/workflows/magi-chat-validation.yml'
+  return data.workflow_runs.filter(r => matches(r) && r.path === '.github/workflows/magi-chat-validation.yml'
     && EVENTS.includes(r.event) && r.repository?.full_name === 'tk33r1/st').sort((a, b) => b.id - a.id)[0];
+}
+const latestRun = (data, sha) => latest(data, r => checkedSha(r) === sha);
+// PRをsquashしたmainのコミットは、SHAは違っても中身（Gitのtree。検査の定義も含む）がブランチの先頭と同じことが多い。
+// 同じ中身のpushの検査のうち最後に終わったものが24時間以内に合格していれば、新しいSHAの検査の終わりを待たない。
+// dispatchのhead_commitは検査対象ではなく起動時のmainを指すので使わない。
+// やり直し中の検査（run_attemptが2以上）は、前の回が不合格だったとみなし、終わるまで古い合格に戻らない。
+const TREE_MAX_AGE = 24 * 60 * 60 * 1000;
+export function sameTreePassed(data, tree, now = Date.now()) {
+  if (!/^[a-f0-9]{40}$/.test(tree || '')) return false;
+  const run = latest(data, r => r.event === 'push' && r.head_commit?.tree_id === tree && (r.status === 'completed' || r.run_attempt > 1));
+  return run?.status === 'completed' && run.conclusion === 'success' && now - Date.parse(run.updated_at) <= TREE_MAX_AGE;
+}
+// 手元に無いコミットなど、中身を確かめられないときは使わない（いつもどおりSHAの検査を待つ）
+function treeOf(sha) {
+  try { return execFileSync('git', ['rev-parse', '--verify', sha + '^{tree}'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim(); }
+  catch { return undefined; }
 }
 function passed(run) {
   if (!run || run.status !== 'completed') return false;
@@ -36,7 +54,7 @@ async function readRuns(fetcher) {
 }
 // Pagesは起動前も待ち、成功を確認できなければ公開を止める。
 // Workerは進行中だけ待ち、結果なし・不合格・連続3回の通信失敗・時間切れなら再検査する。
-async function poll(sha, reuse, {fetcher = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), timeout = 900000} = {}) {
+async function poll(sha, reuse, {tree, fetcher = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), timeout = 900000} = {}) {
   assert.match(sha || '', /^[a-f0-9]{40}$/, '完全なコミットSHAが必要');
   const deadline = Date.now() + timeout;
   let failures = 0, readFailure;
@@ -47,8 +65,13 @@ async function poll(sha, reuse, {fetcher = fetch, pause = ms => new Promise(r =>
     if (result.data) {
       failures = 0;
       const run = latestRun(result.data, sha);
-      if (reuse && !run) return false;
+      // そのSHAの結果が出ていれば、それを優先する（不合格なら、同じ中身の合格があっても止める）
       if (run?.status === 'completed') return reuse ? run.conclusion === 'success' : passed(run);
+      if (!(run?.run_attempt > 1) && sameTreePassed(result.data, tree)) {
+        console.error('同じ中身のコミットが検査に合格済みなので、その結果を使います');
+        return true;
+      }
+      if (reuse && !run) return false;
     } else if (reuse && ++failures >= 3) return false;
     if (Date.now() >= deadline) break;
     if (!reuse) console.log(readFailure ? 'GitHubの検査結果を読めないため読み直します（' + readFailure + '）' : '同じコミットのMAGI Chat Gate完了を待っています');
@@ -62,10 +85,10 @@ export const reuseCheck = (sha, options) => poll(sha, true, options);
 export const waitForCheck = (sha, options) => poll(sha, false, options);
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const task = process.argv.includes('--reuse')
-    ? reuseCheck(process.env.CHECK_SHA).then(passed => {
-      console.error(passed ? '同じコミットの検査が合格済みなので、その結果を使います' : '使える合格の結果が無いので、公開の前に検査します');
+    ? reuseCheck(process.env.CHECK_SHA, {tree: treeOf(process.env.CHECK_SHA)}).then(passed => {
+      console.error(passed ? '同じコミットか同じ中身の検査が合格済みなので、その結果を使います' : '使える合格の結果が無いので、公開の前に検査します');
       console.log('passed=' + passed);
     })
-    : waitForCheck(process.env.CF_PAGES_COMMIT_SHA);
+    : waitForCheck(process.env.CF_PAGES_COMMIT_SHA, {tree: treeOf(process.env.CF_PAGES_COMMIT_SHA)});
   task.catch(e => { console.error(e.message); process.exitCode = 1; });
 }
