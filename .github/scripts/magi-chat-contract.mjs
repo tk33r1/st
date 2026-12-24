@@ -14,12 +14,33 @@ const input = p => p === 'index.html' || p === 'config/ai-models.json' || p === 
   || p === 'data/magi-usage-pricing.json' || p === 'data/magi-versions.json' || p === '.node-version' || p === 'build.sh' || p === 'AGENTS.md'
   || /^(magi-app\/(www\/|android\/|scripts\/|package|capacitor)|workers\/magi2\/|\.github\/(workflows\/|scripts\/.*magi.*\.(mjs|py)$))/.test(p) && !p.endsWith('.md');
 
-export function sourceFingerprint(revision) {
-  const paths = (revision ? git('ls-tree', '-r', '--name-only', revision) : git('ls-files', '--cached', '--others', '--exclude-standard'))
-    .split('\n').filter(input).sort();
-  const hash = createHash('sha256');
+// ファイルごとにgitを起動せず、Gitの返したサイズでバイナリを区切る。
+function committedFiles(revision, paths) {
+  const data = execFileSync('git', ['cat-file', '--batch=%(objecttype) %(objectsize)', '-Z'], {
+    cwd: root, input: paths.map(p => revision + ':' + p + '\0').join(''), maxBuffer: 128 * 1024 * 1024
+  });
+  const files = new Map();
+  let offset = 0;
   for (const p of paths) {
-    const bytes = revision ? execFileSync('git', ['show', revision + ':' + p], {cwd: root, maxBuffer: 16 * 1024 * 1024}) : readFileSync(resolve(root, p));
+    const end = data.indexOf(0, offset);
+    const header = end >= 0 && /^blob (\d+)$/.exec(data.toString('ascii', offset, end));
+    assert(header, 'Gitから取得できない: ' + p);
+    offset = end + 1 + Number(header[1]);
+    assert.equal(data[offset], 0, 'Gitの応答が不完全: ' + p);
+    files.set(p, data.subarray(end + 1, offset));
+    offset++;
+  }
+  assert.equal(offset, data.length);
+  return files;
+}
+
+export function sourceFingerprint(revision) {
+  const paths = (revision ? git('ls-tree', '-r', '-z', '--name-only', revision) : git('ls-files', '-z', '--cached', '--others', '--exclude-standard'))
+    .split('\0').filter(input).sort();
+  const hash = createHash('sha256');
+  const files = revision && committedFiles(revision, paths);
+  for (const p of paths) {
+    const bytes = revision ? files.get(p) : readFileSync(resolve(root, p));
     hash.update(p + '\0').update(sha256(bytes) + '\n');
   }
   return hash.digest('hex');

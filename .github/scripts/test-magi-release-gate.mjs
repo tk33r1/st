@@ -1,8 +1,11 @@
 // 公開を通す検査に加え、未実施・結果の使い回し・異なる配布物を必ず止める。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {matrix} from './magi-chat-contract.mjs';
-import {validateReports} from './magi-release-gate.mjs';
+import {syntheticReports, validateReports} from './magi-release-gate.mjs';
 
 function fixture() {
   const now = Date.parse('2026-10-25T12:00:00Z'), commit = 'a'.repeat(40), fingerprint = 'b'.repeat(64), apkSha256 = 'c'.repeat(64);
@@ -15,6 +18,41 @@ function fixture() {
     production: {...report('production'), apkSha256, installedApkVerified: true, personalizationOn: true, normalMode: true, observedSending: true, newAnswer: true, complete: true}};
 }
 test('公開ゲート: 全必須検査と最終APKが一致すると合格', () => assert.equal(validateReports(fixture()).pass, true));
+test('配布のCI照合: 起動時のmainと検査対象が異なるときも、検査対象の成果物だけを読む', t => {
+  const f = fixture(), {commit} = f;
+  const stage = mkdtempSync(join(tmpdir(), 'magi-ci-test-'));
+  t.after(() => rmSync(stage, {recursive: true, force: true}));
+  const options = {stage, reports: stage, commit, runId: '123'};
+  const run = {id: 123, head_sha: 'b'.repeat(40), event: 'workflow_dispatch', display_title: 'MAGI Chat Gate ' + commit,
+    path: '.github/workflows/magi-chat-validation.yml', repository: {full_name: 'tk33r1/st'}, status: 'completed', conclusion: 'success'};
+  const lookup = (...args) => {
+    assert.deepEqual(args, ['api', 'repos/tk33r1/st/actions/runs/123']);
+    return JSON.stringify(run);
+  };
+  const dir = join(stage, 'ci'), browser = 'magi-chat-browser-' + commit, android = 'magi-chat-android-' + commit;
+  const download = (...args) => {
+    if (args[0] === 'api') return lookup(...args);
+    assert.deepEqual(args, ['run', 'download', '123', '--repo', 'tk33r1/st', '--name', browser, '--name', android, '--dir', dir]);
+  };
+  const save = (folder, kind) => {
+    mkdirSync(folder, {recursive: true});
+    writeFileSync(join(folder, kind + '.json'), JSON.stringify(f[kind]));
+  };
+  save(stage, 'browser'); save(stage, 'android');
+  assert.throws(() => syntheticReports({...options, commit: run.head_sha, local: true}, lookup), /合格/);
+  assert.deepEqual(syntheticReports({...options, local: true}, lookup), {browser: f.browser, android: f.android});
+  save(join(dir, browser), 'browser');
+  // 手元に合格した結果があっても、取得先に片方しかなければ止める。
+  assert.throws(() => syntheticReports(options, download), /android\.json/);
+  save(join(dir, android, 'workers/.wrangler/magi-chat-gate'), 'android');
+  const reports = syntheticReports(options, download);
+  assert.equal(validateReports({...f, ...reports}).pass, true);
+  assert.deepEqual(Object.keys(reports), ['browser', 'android']);
+  for (const change of [{id: 124}, {status: 'queued'}, {event: 'pull_request'}, {conclusion: 'cancelled'},
+    {display_title: 'MAGI Chat Gate main'}, {path: 'wrong.yml'}, {repository: {full_name: 'fork/st'}}]) {
+    assert.throws(() => syntheticReports(options, () => JSON.stringify({...run, ...change})));
+  }
+});
 test('公開ゲート: 本人指定の7.22訂正だけが7.3からの再インストールを記録する', () => {
   const f = fixture(); f.apk.versionName = '7.22'; f.apk.versionCode = 722; f.referenceVersionCode = 730;
   f.referenceApkSha256 = 'ddd3e2ca60742365bf659b6dc25cd55c747d58e5e545c2db1f5a72335ae67c4c';

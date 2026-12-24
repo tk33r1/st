@@ -41,11 +41,31 @@ def certificate(apk, require_schemes=False):
     return re.search(r'Signer #1 certificate SHA-256 digest: ([a-f0-9]+)', text).group(1)
 
 commit = git('rev-parse', args.commit or 'HEAD').decode().strip()
-files = (git('ls-files', '--cached', '--others', '--exclude-standard', '--', 'magi-app/www/') if args.working_tree
-         else git('ls-tree', '-r', '--name-only', commit, '--', 'magi-app/www/')).decode().splitlines()
-assert files
+files = (git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'magi-app/www/') if args.working_tree
+         else git('ls-tree', '-r', '-z', '--name-only', commit, '--', 'magi-app/www/')).decode().rstrip('\0').split('\0')
+assert files[0]
+
+def committed_files(paths):
+    # APKの全同梱物をバイナリのまま1回で取り出す。
+    query = ''.join(commit + ':' + path + '\0' for path in paths).encode()
+    data = subprocess.check_output(['git', 'cat-file', '--batch=%(objecttype) %(objectsize)', '-Z'], cwd=root, input=query)
+    sources = {}
+    offset = 0
+    for path in paths:
+        end = data.index(b'\0', offset)
+        header = re.fullmatch(rb'blob (\d+)', data[offset:end])
+        assert header, 'Gitから取得できない: ' + path
+        offset = end + 1 + int(header[1])
+        assert data[offset] == 0, 'Gitの応答が不完全: ' + path
+        sources[path] = data[end + 1:offset]
+        offset += 1
+    assert offset == len(data)
+    return sources
+
+sources = {} if args.working_tree else committed_files(files + [
+    'magi-app/android/app/build.gradle', 'magi-app/android/variables.gradle', 'magi-app/package.json'])
 def source_bytes(file):
-    return (root / file).read_bytes() if args.working_tree else git('show', commit + ':' + file)
+    return (root / file).read_bytes() if args.working_tree else sources[file]
 
 def release_version(display):
     # 画面の版（X.Y・X.Y.Z・旧表記のX.YZ。Zは1〜9）から、npm版とversionCode（X×100＋Y×10＋Z）を決める。
@@ -81,14 +101,14 @@ assert cert == certificate(args.reference), '旧配布APKとの署名不一致'
 checked = {}
 with zipfile.ZipFile(args.apk) as archive:
     names = set(archive.namelist())
-    for file in files:
-        path = 'assets/public/' + file.removeprefix('magi-app/www/')
+    packaged = {'assets/public/' + file.removeprefix('magi-app/www/'): file for file in files}
+    for path, file in packaged.items():
         expected = source_bytes(file)
         assert path in names, '同梱欠落: ' + file
         actual = archive.read(path)
         assert actual == expected, 'Git正本と同梱バイト列の不一致: ' + file
         checked[file] = hashlib.sha256(actual).hexdigest()
-    extras = sorted(path for path in names if path.startswith('assets/public/') and not path.endswith('/') and path not in {'assets/public/' + file.removeprefix('magi-app/www/') for file in files})
+    extras = sorted(path for path in names if path.startswith('assets/public/') and not path.endswith('/') and path not in packaged)
     assert all(path in ['assets/public/capacitor.js', 'assets/public/capacitor.plugins.json', 'assets/public/cordova.js', 'assets/public/cordova_plugins.js'] for path in extras), extras
 report = {'pass': True, 'commit': commit, 'versionName': version, 'versionCode': version_code, 'apkSha256': hashlib.sha256(Path(args.apk).read_bytes()).hexdigest(), 'certificateSha256': cert, 'v1': True, 'v2': True, 'wwwFiles': checked, 'runtimeExtras': extras}
 report['source'] = 'working-tree' if args.working_tree else 'commit'

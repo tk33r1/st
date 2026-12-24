@@ -6,6 +6,32 @@ import {tmpdir} from 'node:os';
 import {resolve, join, dirname, basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {matrix, root, sha256, git, sourceFingerprint, checkContract} from './magi-chat-contract.mjs';
+import {checkRun} from './wait-magi-chat-check.mjs';
+
+const gh = (...args) => execFileSync('gh', args, {cwd: root, encoding: 'utf8'}).trim();
+const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
+
+// 配布時は手元の合成検査を使う場合も、指定された実行が同じコミットで合格したことを照合する。
+export function syntheticReports({commit, runId, reports, stage, local = false}, github = gh) {
+  if (runId !== undefined) {
+    assert.match(runId, /^\d+$/, '検査の実行IDが不正');
+    const run = JSON.parse(github('api', 'repos/tk33r1/st/actions/runs/' + runId));
+    assert.equal(String(run.id), runId);
+    assert(checkRun({workflow_runs: [run]}, commit), '指定したMAGI Chat Gateで対象コミットの合格を確認できない');
+  }
+  if (local || runId === undefined) {
+    return {browser: readJson(join(reports, 'browser.json')), android: readJson(join(reports, 'android.json'))};
+  }
+  // 2つの成果物を実行ごとの一時領域に展開する。取得失敗時に手元の古い結果は拾わない。
+  const browser = 'magi-chat-browser-' + commit, android = 'magi-chat-android-' + commit;
+  const dir = join(stage, 'ci');
+  github('run', 'download', runId, '--repo', 'tk33r1/st', '--name', browser, '--name', android, '--dir', dir);
+  return {
+    browser: readJson(join(dir, browser, 'browser.json')),
+    // AndroidはGradleのテスト結果も含むので、リポジトリ直下からのパスが残る。
+    android: readJson(join(dir, android, 'workers/.wrangler/magi-chat-gate/android.json'))
+  };
+}
 
 export function validateReports({commit, fingerprint, apkSha256, apk, referenceVersionCode, referenceApkSha256, allow722Correction = false, browser, android, production, now = Date.now()}) {
   assert.match(commit, /^[a-f0-9]{40}$/); assert.match(fingerprint, /^[a-f0-9]{64}$/);
@@ -47,6 +73,8 @@ export function validateReports({commit, fingerprint, apkSha256, apk, referenceV
 
 async function main() {
   const arg = name => { const i = process.argv.indexOf('--' + name); assert(i >= 0 && process.argv[i + 1], '--' + name + ' が必要'); return process.argv[i + 1]; };
+  const publish = process.argv.includes('--publish'), local = process.argv.includes('--local-reports');
+  const runId = publish || process.argv.includes('--validation-run') ? arg('validation-run') : undefined;
   const commit = git('rev-parse', arg('commit') + '^{commit}');
   assert.equal(git('rev-parse', 'HEAD'), commit, '対象コミットをcheckoutして実行する');
   checkContract(); const fingerprint = sourceFingerprint();
@@ -58,21 +86,17 @@ async function main() {
     const verification = join(stage, 'apk.json');
     execFileSync('python', [resolve(root, 'magi-app/scripts/verify-apk.py'), '--apk', stagedApk, '--reference', resolve(arg('reference')),
       '--commit', commit, '--build-tools', resolve(arg('build-tools')), '--report', verification], {cwd: root, stdio: 'pipe'});
-    const read = name => JSON.parse(readFileSync(resolve(reports, name + '.json'), 'utf8'));
-    const apk = JSON.parse(readFileSync(verification, 'utf8'));
+    const apk = readJson(verification);
     const metadata = execFileSync(join(resolve(arg('build-tools')), process.platform === 'win32' ? 'aapt.exe' : 'aapt'), ['dump', 'badging', resolve(arg('reference'))], {encoding: 'utf8'});
     const referenceVersionCode = Number(metadata.match(/versionCode='(\d+)'/)?.[1]);
-    const result = validateReports({commit, fingerprint, apkSha256: sha256(apkBytes), apk, referenceVersionCode, referenceApkSha256: sha256(readFileSync(resolve(arg('reference')))), allow722Correction: process.argv.includes('--allow-722-correction'), browser: read('browser'), android: read('android'), production: read('production')});
+    const {browser, android} = syntheticReports({commit, runId, reports, stage, local});
+    const result = validateReports({commit, fingerprint, apkSha256: sha256(apkBytes), apk, referenceVersionCode,
+      referenceApkSha256: sha256(readFileSync(resolve(arg('reference')))), allow722Correction: process.argv.includes('--allow-722-correction'),
+      browser, android, production: readJson(join(reports, 'production.json'))});
+    if (runId) result.validationRun = runId;
+    result.syntheticReports = runId && !local ? 'ci' : 'local';
     const output = resolve(reports, 'release-gate.json'); mkdirSync(dirname(output), {recursive: true}); writeFileSync(output, JSON.stringify(result, null, 2) + '\n');
-    if (process.argv.includes('--publish')) {
-      // CIの成功も対象SHAと結び付ける。ローカルJSONだけでは公開しない。
-      const gh = (...args) => execFileSync('gh', args, {cwd: root, encoding: 'utf8'}).trim();
-      const runId = arg('validation-run'); assert.match(runId, /^\d+$/);
-      const run = JSON.parse(gh('api', 'repos/tk33r1/st/actions/runs/' + runId));
-      assert.equal(run.head_sha, commit); assert.equal(run.status, 'completed'); assert.equal(run.conclusion, 'success');
-      assert.equal(run.path, '.github/workflows/magi-chat-validation.yml');
-      assert.equal(run.repository?.full_name, 'tk33r1/st');
-      assert(['push', 'workflow_dispatch'].includes(run.event), 'PR用コミットの結果では配布しない');
+    if (publish) {
       assert.equal(sha256(readFileSync(stagedApk)), result.apkSha256);
       const tag = 'v' + apk.versionName;
       assert.equal(git('rev-list', '-n', '1', tag), commit, '公開タグが対象コミットを指していない');

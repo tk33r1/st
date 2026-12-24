@@ -76,6 +76,7 @@ jobs:
         with:
           node-version-file: .node-version
       - uses: actions/setup-python@v7
+        if: matrix.units
         with:
           python-version: '3.13'
       - name: Install browser verification tools

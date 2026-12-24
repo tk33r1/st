@@ -20,11 +20,13 @@ function latestRun(data, sha) {
   return data.workflow_runs.filter(r => checkedSha(r) === sha && r.path === '.github/workflows/magi-chat-validation.yml'
     && EVENTS.includes(r.event) && r.repository?.full_name === 'tk33r1/st').sort((a, b) => b.id - a.id)[0];
 }
-export function checkRun(data, sha) {
-  const run = latestRun(data, sha);
+function passed(run) {
   if (!run || run.status !== 'completed') return false;
   assert.equal(run.conclusion, 'success', 'チャット検査が不成功: ' + run.conclusion);
   return true;
+}
+export function checkRun(data, sha) {
+  return passed(latestRun(data, sha));
 }
 async function readRuns(fetcher) {
   const headers = {Accept: 'application/vnd.github+json', 'User-Agent': 'tk-st-magi-chat-gate'};
@@ -32,43 +34,32 @@ async function readRuns(fetcher) {
   const response = await fetcher('https://api.github.com/repos/tk33r1/st/actions/workflows/magi-chat-validation.yml/runs?per_page=100', {headers, signal: AbortSignal.timeout(15000)});
   return response.status === 200 ? {data: await response.json()} : {failure: 'HTTP ' + response.status};
 }
-// magi2のWorkerの公開用。同じSHAの検査が合格済みならtrue。進行中なら終わりを待つ。
-// 検査が無い・不成功・読めない・終わらないときはfalse（呼び出し側が検査をやり直す）。
-export async function reuseCheck(sha, {fetcher = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), timeout = 900000} = {}) {
+// Pagesは起動前も待ち、成功を確認できなければ公開を止める。
+// Workerは進行中だけ待ち、結果なし・不合格・連続3回の通信失敗・時間切れなら再検査する。
+async function poll(sha, reuse, {fetcher = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), timeout = 900000} = {}) {
   assert.match(sha || '', /^[a-f0-9]{40}$/, '完全なコミットSHAが必要');
   const deadline = Date.now() + timeout;
-  for (let failures = 0; ;) {
+  let failures = 0, readFailure;
+  do {
     let result;
     try { result = await readRuns(fetcher); } catch (error) { result = {failure: error?.name || 'failed'}; }
+    readFailure = result.data ? null : result.failure || 'empty';
     if (result.data) {
       failures = 0;
       const run = latestRun(result.data, sha);
-      if (!run) return false;
-      if (run.status === 'completed') return run.conclusion === 'success';
-    } else if (++failures >= 3) return false;
-    if (Date.now() >= deadline) return false;
-    await pause(Math.min(20000, Math.max(0, deadline - Date.now())));
-  }
-}
-export async function waitForCheck(sha, {fetcher = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), timeout = 900000} = {}) {
-  assert.match(sha || '', /^[a-f0-9]{40}$/, 'Pagesの完全なコミットSHAが必要');
-  const deadline = Date.now() + timeout;
-  let readFailure = null;
-  do {
-    // GitHubを読めない1回（読み取りの制限・通信の失敗）では止めず、期限まで読み直す。読めないまま期限が来たら公開しない
-    let data = null;
-    try {
-      const result = await readRuns(fetcher);
-      if (result.data) data = result.data; else readFailure = result.failure || 'empty';
-    } catch (error) { readFailure = error?.name || 'failed'; }
-    if (data) { readFailure = null; if (checkRun(data, sha)) return; }
+      if (reuse && !run) return false;
+      if (run?.status === 'completed') return reuse ? run.conclusion === 'success' : passed(run);
+    } else if (reuse && ++failures >= 3) return false;
     if (Date.now() >= deadline) break;
-    console.log(readFailure ? 'GitHubの検査結果を読めないため読み直します（' + readFailure + '）' : '同じコミットのMAGI Chat Gate完了を待っています');
-    await pause(Math.min(60000, Math.max(0, deadline - Date.now())));
+    if (!reuse) console.log(readFailure ? 'GitHubの検査結果を読めないため読み直します（' + readFailure + '）' : '同じコミットのMAGI Chat Gate完了を待っています');
+    await pause(Math.min(reuse ? 20000 : 60000, Math.max(0, deadline - Date.now())));
   } while (Date.now() < deadline);
+  if (reuse) return false;
   if (readFailure) throw new Error('GitHubの検査結果を取得できないため公開を停止（' + readFailure + '）');
   throw new Error('チャット検査の成功を確認できないため公開を停止');
 }
+export const reuseCheck = (sha, options) => poll(sha, true, options);
+export const waitForCheck = (sha, options) => poll(sha, false, options);
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const task = process.argv.includes('--reuse')
     ? reuseCheck(process.env.CHECK_SHA).then(passed => {
