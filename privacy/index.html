@@ -32,8 +32,9 @@
         <tbody>
           <tr><th scope="row">Google の名前、メールアドレス、プロフィール画像、Google の利用者 ID</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
           <tr><th scope="row">GitHub の公開プロフィール（ユーザー名、名前、プロフィール画像など）と、GitHub の利用者 ID</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
+          <tr><th scope="row">LINE の公開プロフィール（表示名、プロフィール画像など）と、LINE の利用者 ID</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
           <tr><th scope="row">登録したメールアドレス、パスキーの公開鍵、元に戻せない形に変えたパスワード</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
-          <tr><th scope="row">表示する名前（Google か GitHub の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）と、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+          <tr><th scope="row">表示する名前（Google、GitHub、LINE の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）と、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
           <tr><th scope="row">サインインの状態を示す Cookie。Android アプリでは、アプリの中に保存する同じ役割の値</th><td data-label="使う目的">サインインを保つこと</td><td data-label="保存する場所">ブラウザかアプリ。照合用の値だけを tk.st（Cloudflare）に保存</td></tr>
           <tr><th scope="row">瞑想を完遂した段階と更新日時</th><td data-label="使う目的">進捗と解放した機能の引き継ぎ</td><td data-label="保存する場所">サインイン中は tk.st（Cloudflare）。ブラウザのタブにも進捗を保存</td></tr>
           <tr><th scope="row">接続元の IP アドレスを、元に戻しにくい形に変えた値</th><td data-label="使う目的">回数の制限、不正利用の防止</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
@@ -42,7 +43,7 @@
       <ul>
         <li>tk.st のデータベースには、メールアドレスの全体とプロフィール画像を保存しません。</li>
         <li>Auth0 も、サインインの記録として IP アドレスやブラウザの種類などを扱います。</li>
-        <li>Google と GitHub から受け取った情報は、サインインのためだけに使います。広告に使ったり、販売したりしません。Google API サービスのユーザーデータに関するポリシー（限定的な使用の要件を含む）に従います。</li>
+        <li>Google、GitHub、LINE から受け取った情報は、サインインのためだけに使います。広告に使ったり、販売したりしません。Google API サービスのユーザーデータに関するポリシー（限定的な使用の要件を含む）に従います。</li>
       </ul>
       <p>2026年12月24日から、サインイン中は、瞑想の進捗を自動で保存します。サインインしていないときの進捗はタブを閉じるまで残り、そのタブでサインインするとアカウントに引き継ぎます。引き継ぎ先を取り違えないように、ブラウザ内でランダムな値を照合します。呼吸や音声は送信しません。</p>
       <h2 id="s2">2. サインインすると保存する情報</h2>
@@ -67,6 +68,7 @@
           <tr><th scope="row">Cloudflare, Inc.</th><td data-label="役割">サイトの配信、データの保存</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
           <tr><th scope="row">Plus Five Five, Inc.（Resend）</th><td data-label="役割">パスワードの再設定などのメールの送信</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
           <tr><th scope="row">GitHub, Inc.</th><td data-label="役割">GitHub でのサインイン</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
+          <tr><th scope="row">LINEヤフー株式会社</th><td data-label="役割">LINE でのサインイン</td><td data-label="会社の所在国">日本</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
           <tr><th scope="row">Google LLC</th><td data-label="役割">Google でのサインイン、アクセス解析</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
         </tbody>
       </table>
@@ -90,7 +92,7 @@
         <li>障害に備えた控えには、最長30日残ります。</li>
         <li>各端末に保存した会話は残ります。端末ごとに MAGI の履歴から削除してください。</li>
         <li>「会話をサイトに保存」の記録は、アカウントとは別に保存しているため、一緒には消えません。</li>
-        <li>Google と GitHub に残る tk.st との連携と、端末に残るパスキーは、それぞれのサービスと端末の設定から外してください。</li>
+        <li>Google、GitHub、LINE に残る tk.st との連携と、端末に残るパスキーは、それぞれのサービスと端末の設定から外してください。</li>
       </ul>
       <h2 id="s7">7. アクセス解析</h2>
       <p>tk.st では、利用の状況を知るために、次のアクセス解析を使っています。見たページ、ブラウザの種類、おおよその地域などが、各社に送られます。</p>
