@@ -18609,7 +18609,6 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
 
     // 見本だけの偽のサーバー（account-ui-preview ブランチだけ。main に入れない）
     if (location.hostname.endsWith('.pages.dev')) {
-      if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', methods: ['google', 'passkey'], meditation: 0 })); }
       const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
       window.fetch = async (url, init) => {
         if (!String(url).startsWith('/user/api/')) return real(url, init);
