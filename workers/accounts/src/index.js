@@ -561,13 +561,20 @@ async function mailing(request, env) {
 async function mailCode(request, env, log) {
   const { user, email, browser, keys, sub } = await mailing(request, env);
   if ((await emailOf(await management(env), [sub])).toLowerCase() === email) throw new HttpError(400, 'same_email');
+  const day = new Date().toISOString().slice(0, 10);
   if (!await counter(env)('email:' + user.id, 5)) throw new HttpError(429, 'too_many_mails');
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+  try { await sendCode(env, email, code); }
+  catch (error) {
+    // 届かなかった分は、1日の回数に数えない。前に届いたコードは、そのまま使える
+    log('mail_failed', String(error?.message).slice(0, 80));
+    await env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind('email:' + user.id, day).run().catch(() => {});
+    throw new HttpError(502, 'mail_failed');
+  }
   // 送り直すと、前のコードは使えなくなる
   const row = await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = json_set(verifier, '$.mail', ?5, '$.tries', 0) WHERE ${MAILING} RETURNING 1`)
     .bind(...keys, Date.now() + MAIL_CODE, await mailHash(env, user, email, code)).first();
   if (!row) throw new HttpError(403, 'confirm_required');
-  try { await sendCode(env, email, code); } catch (error) { log('mail_failed', String(error?.message).slice(0, 80)); throw new HttpError(502, 'mail_failed'); }
   return json({ sent: true }, 200, [cookie(BROWSER, browser, MAIL_CODE / 1000)]);
 }
 async function mailVerify(request, env, log) {
@@ -579,7 +586,14 @@ async function mailVerify(request, env, log) {
   if (!row) throw new HttpError(403, 'confirm_required');
   if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code) || JSON.parse(row.verifier).mail !== await mailHash(env, user, email, body.code)) throw new HttpError(400, 'wrong_code');
   const call = await management(env), old = await emailOf(call, [sub]);
-  if (!await changeEmail(env, call, sub, email)) throw new HttpError(409, 'email_in_use');
+  let changed;
+  try { changed = await changeEmail(env, call, sub, email); }
+  catch (error) {
+    // 返事だけが届かなかったときは、もう変わっていることがある。変わっていれば、続けて前のアドレスに知らせる
+    if ((await emailOf(call, [sub])).toLowerCase() !== email) throw error;
+    changed = true;
+  }
+  if (!changed) throw new HttpError(409, 'email_in_use');
   await env.DB.prepare(`DELETE FROM login_transactions WHERE ${MAILING}`).bind(...keys).run();
   // 前のアドレスに知らせる。届かなくても、変更は済んでいる
   if (old && old.toLowerCase() !== email) await sendChanged(env, old).catch(error => log('notice_failed', String(error?.message).slice(0, 80)));

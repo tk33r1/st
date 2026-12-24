@@ -77,6 +77,7 @@ function setup(overrides = {}) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       const body = JSON.parse(init.body); assert.deepEqual([Object.keys(body), body.email_verified, body.connection], [['email', 'email_verified', 'connection'], true, 'db']);
       if (Object.values(auth0.emails).includes(body.email)) return Response.json({ message: 'The specified new email already exists' }, { status: 400 });
+      if (auth0.patchApplied) auth0.emails[decodeURIComponent(url.split('/users/')[1])] = body.email;
       if (auth0.patchStatus) return Response.json({ message: 'x' }, { status: auth0.patchStatus });
       auth0.emails[decodeURIComponent(url.split('/users/')[1])] = body.email; return Response.json({});
     }
@@ -651,9 +652,12 @@ test('メールアドレスの変更: 本人確認と、新しいアドレスに
   assert.equal(await verify('next@example.com', code()), 'confirm_required');
   const before = code(); await send('taken@example.com'); assert.equal(await verify('next@example.com', before), 'wrong_code');
   assert.equal(await verify('taken@example.com', code()), 'email_in_use'); assert.equal(own(), 'new@example.com');
-  ctx.auth0.mailStatus = 500; assert.equal(await send('next@example.com'), 'mail_failed'); ctx.auth0.mailStatus = 0;
-  await send('next@example.com'); assert.equal(await send('next@example.com'), 'too_many_mails'); // 1日5通まで
+  ctx.auth0.mailStatus = 500; for (let i = 0; i < 6; i++) assert.equal(await send('next@example.com'), 'mail_failed'); ctx.auth0.mailStatus = 0; // 届かなかった分は、回数に数えない
+  await send('next@example.com'); await send('next@example.com'); assert.equal(await send('next@example.com'), 'too_many_mails'); // 1日5通まで
   ctx.auth0.patchStatus = 500; assert.equal(await verify('next@example.com', code()), 'internal'); assert.equal(own(), 'new@example.com');
+  // 変えたあとの返事だけが届かなくても、変わったものとして、前のアドレスに知らせる
+  ctx.auth0.patchApplied = true; const to = ctx.auth0.mails.at(-1).to; assert.deepEqual(to, ['next@example.com']);
+  assert.deepEqual(await verify('next@example.com', code()), { changed: true }); assert.equal(own(), 'next@example.com'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['new@example.com']);
 });
 
 test('メールアドレスの変更: 足したばかりの方法では確かめられず、送る鍵か権限が無ければ出さない', async () => {
