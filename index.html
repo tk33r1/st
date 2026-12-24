@@ -18707,6 +18707,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         }
         if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
         if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: on, passkeys: keys, email: box('email') || 'taro@example.com', emails: { google: 'taro@example.com', github: 'taro-dev@example.com' } }); }
+        if (path === 'passkey/name') { put('keys', keysNow().map(k => k.id === body.id ? { ...k, label: body.name } : k)); return reply({}); }
         if (path === 'email') { put('to', body.email); return reply({}); }
         if (path === 'email/verify') { if (body.code === '000000') return new Response('{"error":"wrong_code"}', { status: 400 }); put('email', box('to')); return reply({}); }
         if (path === 'remove') { const what = box('what'); if (what.startsWith('key:')) put('keys', keysNow().filter(k => k.id !== what.slice(4))); else if (what === 'passkey-remove') put('keys', []); else put('user', { ...user, methods: user.methods.filter(m => m !== what) }); return reply({ result: what === 'passkey-remove' || what.startsWith('key:') ? 'passkey-removed' : 'unlinked' }); }
