@@ -3401,19 +3401,27 @@
     #account-options .account-user .account-avatar { flex: none; width: 34px; height: 34px; font-size: 15px }
     #account-options .account-owned::before { content: '✓'; margin-right: 8px; color: var(--primary-color) }
     .account-avatar { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary-color); color: var(--bg-color); font: 600 12px/1 var(--font-sans) }
-    [data-act="account"] .nav-badge, [data-act="account"]:not(.signed-in) .account-avatar, [data-act="account"].signed-in svg { display: none }
+    [data-act="account"] .nav-badge, [data-act="account"]:not(.signed-in) .account-avatar, [data-act="account"].signed-in svg, #account-logo { display: none }
     [data-act="account"].attention .nav-badge { display: block }
-    /* 消す前の確認は、画面の中央に出す */
+    /* サインインと、消す前の確認は、画面の中央に出す */
     #site-account.centered { inset: 0; margin: auto; width: min(400px, 100vw - 24px); max-height: calc(100dvh - 24px); border-radius: 14px; font-size: 14px }
     #site-account.centered::backdrop { background: rgba(0, 0, 0, .5) }
     #site-account.centered .layout-head { flex-direction: column; gap: 14px; padding: 32px 28px 0; border: 0; text-align: center }
     #site-account.centered .layout-head h2 { margin: 0; font-size: 20px; line-height: 1.4 }
     #site-account.centered #account-close { position: absolute; top: 8px; right: 8px }
+    #site-account.sign-in #account-logo { display: block; border-radius: 10px }
     #site-account.centered #account-options { padding: 8px 28px 26px }
     #site-account.centered #account-options p { padding: 0; font-size: 12px; line-height: 1.7 }
-    #site-account.centered #account-options .account-lead { margin-bottom: 20px; font-size: 13px; text-align: center }
+    #site-account.centered #account-options .account-lead { margin-bottom: 22px; font-size: 13px; text-align: center; text-wrap: balance }
     #site-account.centered #account-options .account-alert { margin-bottom: 14px; padding: 9px 12px; border-radius: 8px; background: var(--primary-bg); color: var(--text-color) }
-    #site-account.centered #account-options .account-button { justify-content: center; min-height: 44px; margin-top: 10px; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); font-weight: 600; text-align: center }
+    #site-account.centered #account-options .account-small { font-size: 11px; text-align: center; text-wrap: balance }
+    #site-account.centered #account-options .account-small a { white-space: nowrap }
+    #site-account.centered #account-options p:lang(ja) { word-break: auto-phrase }
+    #site-account.centered #account-options .account-switch { margin: 20px 0 16px; font-size: 13px; text-align: center }
+    #site-account.centered #account-options .account-switch button { display: inline; width: auto; min-width: 0; min-height: 0; padding: 4px; color: var(--primary-color); font-weight: 600 }
+    #site-account.centered #account-options .account-button { position: relative; justify-content: center; min-height: 44px; margin-top: 10px; padding: 8px 44px; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); font-weight: 600; text-align: center }
+    #site-account.centered #account-options .account-button svg { position: absolute; left: 15px; width: 18px; height: 18px }
+    #site-account.centered #account-options .account-button:not([data-value="email"]) svg { stroke: none }
     #site-account.centered #account-options .account-button.danger { border-color: var(--error-color); background: var(--error-color); color: #fff }
     #site-account.centered #account-options .account-button.danger:hover { filter: brightness(1.1) }
     #settings-options .setting-swatch { width: 13px; height: 13px; margin: 0 2px; border-radius: 50%; background: var(--swatch) }
@@ -3481,6 +3489,8 @@
     @media (max-width: 767px), (pointer: coarse) {
       :is(#customize-layout, #site-settings, #site-account) button { min-height: 44px; min-width: 44px }
       :is(#layout-options, #settings-options, #account-options) button { min-height: 44px }
+      #site-account.centered #account-options .account-switch { margin: 8px 0 6px }
+      #site-account.centered #account-options .account-switch button { min-height: 44px }
     }
 
     #cmd-palette {
@@ -4778,6 +4788,13 @@
     <symbol id="ic-account" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="10" /><circle cx="12" cy="10" r="3.5" /><path d="M5.5 19.5a7 7 0 0 1 13 0" />
     </symbol>
+    <!-- サインインのボタンの Google・GitHub・LINE のマーク（Iconify の logos と simple-icons、CC0） -->
+    <symbol id="ic-google" viewBox="0 0 256 262"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></symbol>
+    <symbol id="ic-github" viewBox="0 0 256 250"><path fill="currentColor" d="M128.001 0C57.317 0 0 57.307 0 128.001c0 56.554 36.676 104.535 87.535 121.46c6.397 1.185 8.746-2.777 8.746-6.158c0-3.052-.12-13.135-.174-23.83c-35.61 7.742-43.124-15.103-43.124-15.103c-5.823-14.795-14.213-18.73-14.213-18.73c-11.613-7.944.876-7.78.876-7.78c12.853.902 19.621 13.19 19.621 13.19c11.417 19.568 29.945 13.911 37.249 10.64c1.149-8.272 4.466-13.92 8.127-17.116c-28.431-3.236-58.318-14.212-58.318-63.258c0-13.975 5-25.394 13.188-34.358c-1.329-3.224-5.71-16.242 1.24-33.874c0 0 10.749-3.44 35.21 13.121c10.21-2.836 21.16-4.258 32.038-4.307c10.878.049 21.837 1.47 32.066 4.307c24.431-16.56 35.165-13.12 35.165-13.12c6.967 17.63 2.584 30.65 1.255 33.873c8.207 8.964 13.173 20.383 13.173 34.358c0 49.163-29.944 59.988-58.447 63.157c4.591 3.972 8.682 11.762 8.682 23.704c0 17.126-.148 30.91-.148 35.126c0 3.407 2.304 7.398 8.792 6.14C219.37 232.5 256 184.537 256 128.002C256 57.307 198.691 0 128.001 0m-80.06 182.34c-.282.636-1.283.827-2.194.39c-.929-.417-1.45-1.284-1.15-1.922c.276-.655 1.279-.838 2.205-.399c.93.418 1.46 1.293 1.139 1.931m6.296 5.618c-.61.566-1.804.303-2.614-.591c-.837-.892-.994-2.086-.375-2.66c.63-.566 1.787-.301 2.626.591c.838.903 1 2.088.363 2.66m4.32 7.188c-.785.545-2.067.034-2.86-1.104c-.784-1.138-.784-2.503.017-3.05c.795-.547 2.058-.055 2.861 1.075c.782 1.157.782 2.522-.019 3.08m7.304 8.325c-.701.774-2.196.566-3.29-.49c-1.119-1.032-1.43-2.496-.726-3.27c.71-.776 2.213-.558 3.315.49c1.11 1.03 1.45 2.505.701 3.27m9.442 2.81c-.31 1.003-1.75 1.459-3.199 1.033c-1.448-.439-2.395-1.613-2.103-2.626c.301-1.01 1.747-1.484 3.207-1.028c1.446.436 2.396 1.602 2.095 2.622m10.744 1.193c.036 1.055-1.193 1.93-2.715 1.95c-1.53.034-2.769-.82-2.786-1.86c0-1.065 1.202-1.932 2.733-1.958c1.522-.03 2.768.818 2.768 1.868m10.555-.405c.182 1.03-.875 2.088-2.387 2.37c-1.485.271-2.861-.365-3.05-1.386c-.184-1.056.893-2.114 2.376-2.387c1.514-.263 2.868.356 3.061 1.403"/></symbol>
+    <symbol id="ic-line" viewBox="0 0 24 24"><path fill="#06c755" d="M19.365 9.863a.631.631 0 0 1 0 1.261H17.61v1.125h1.755a.63.63 0 1 1 0 1.259h-2.386a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63h2.386a.63.63 0 0 1-.003 1.26H17.61v1.125zm-3.855 3.016a.63.63 0 0 1-.631.627a.62.62 0 0 1-.51-.25l-2.443-3.317v2.94a.63.63 0 0 1-1.257 0V8.108a.627.627 0 0 1 .624-.628c.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63c.345 0 .63.285.63.63zm-5.741 0a.63.63 0 0 1-.631.629a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63c.346 0 .628.285.628.63zm-2.466.629H4.917a.634.634 0 0 1-.63-.629V8.108c0-.345.285-.63.63-.63c.348 0 .63.285.63.63v4.141h1.756a.63.63 0 0 1 0 1.259M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608c.391.082.923.258 1.058.59c.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645c1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></symbol>
+    <symbol id="ic-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="15" r="4.5" /><path d="m11.3 11.7 8.7-8.7M16 7l3 3" />
+    </symbol>
     <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
     </symbol>
@@ -5189,6 +5206,7 @@
       <button type="button" id="account-back" aria-label="Back" data-ja-aria="戻る" hidden>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       </button>
+      <img id="account-logo" alt="" width="44" height="44" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20210%20210%22%3E%3Cpath%20fill=%22%234ade80%22%20d=%22M94%2060H33v22h61v81H3v-30h61v-21H3V30h91Zm106-30v30h-31v103h-30V60h-30V30Zm0%200%22/%3E%3Cpath%20fill=%22%234ade80%22%20d=%22M100%2078H39v-2h2v21h-2v-2h63v86H7v-34h63v2h-2v-22h2v2H7V43h95v35Zm0-5v3h-2V45h2v2H9v-2h2v82H9v-2h63v26H9v-2h2v30H9v-2h91v2h-2V97h2v2H37V73Zm108-28v33h-33v-2h2v105h-34V76h2v2h-33V43h96Zm-4%200h2v2h-92v-2h3v31h-3v-3h33v106h-2v-2h30v2h-2V73h33v3h-2Zm0%200%22/%3E%3C/svg%3E">
       <h2 id="account-title"></h2>
       <button type="button" id="account-close" aria-label="Close" data-ja-aria="閉じる">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg>
@@ -18805,10 +18823,12 @@ function accountReadSettings() {
     const accountButton = document.querySelector('[data-act="account"]');
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
-    const ACCOUNT_METHODS = { google: 'Google', passkey: ['Passkey or Password', 'パスキーかパスワード'] };
+    const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Passkey or Password', 'パスキーかパスワード'] };
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
+    // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
+    const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => Object.hasOwn(ACCOUNT_METHODS, method));
     const accountStartKey = 'tk.account.sync-start', accountManageKey = 'tk.account.manage';
-    // accountView: サインイン中の画面。'' か 'manage'・'clear'・'delete'
+    // accountView: 未サインインなら '' か 'signup'、サインイン中なら '' か 'manage'・'clear'・'delete'
     // accountManaging: MAGI のアプリの「アカウントの管理」から、サインインしていないブラウザに来たとき。管理のためだけに入り、このブラウザの同期は始めない
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountSyncShown = false, accountAsked = false, accountSyncNote = '', accountTold = '';
@@ -19107,10 +19127,9 @@ function accountReadSettings() {
         accountNote = tr('The confirmation has expired, so nothing was deleted. Choose Delete account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。');
       }
     }
-    function showAccountView(view) {
-      const from = accountView;
+    function showAccountView(view, focusKey = accountView) {
       accountView = view; accountNote = '';
-      renderAccount(true, from);
+      renderAccount(true, focusKey);
     }
     // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
     function renderAccount(opened = false, focusKey = '') {
@@ -19119,18 +19138,19 @@ function accountReadSettings() {
       const user = account?.user, owner = user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const confirming = user && (accountDeleting || ['clear', 'delete'].includes(accountView));
-      accountDialog.classList.toggle('centered', !!confirming);
+      accountDialog.classList.toggle('centered', !user || !!confirming);
+      accountDialog.classList.toggle('sign-in', !user);
       document.getElementById('account-back').hidden = !user || accountView !== 'manage' || !!accountDeleting;
       accountOptions.replaceChildren();
       const title = value => { document.getElementById('account-title').textContent = value; };
       const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); return p; };
       const line = () => accountOptions.insertAdjacentHTML('beforeend', '<div class="setting-divider"></div>');
       const note = name => { if (accountNote) text(accountNote, name).setAttribute('role', 'status'); };
-      function row(value, label, run, state) {
+      function row(value, label, run, state, icon) {
         const button = document.createElement('button');
         button.type = 'button'; button.dataset.value = value; button.disabled = accountBusy;
-        button.innerHTML = '<span class="setting-name"></span>' + (state === undefined ? '' : '<span class="setting-value"></span>');
-        button.firstChild.textContent = label;
+        button.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="setting-name"></span>' + (state === undefined ? '' : '<span class="setting-value"></span>');
+        button.querySelector('.setting-name').textContent = label;
         if (state !== undefined) button.lastChild.textContent = state;
         button.addEventListener('click', () => {
           if (accountDialog.open && accountOptions.contains(button) && account?.user?.ref === owner) run();
@@ -19145,22 +19165,26 @@ function accountReadSettings() {
         big('cancel', cancel, back); big(value, label, run).classList.add('danger');
       };
       if (!user) {
-        title(accountManaging ? tr('Manage account', 'アカウントの管理') : tr('Account', 'アカウント'));
+        // MAGI のアプリの「アカウントの管理」から来たときは、使っているアカウントで入ってもらうだけなので、作成は出さない
+        const signup = !accountManaging && accountView === 'signup', intent = signup ? 'signup' : 'login';
+        title(accountManaging ? tr('Manage account', 'アカウントの管理') : signup ? tr('Create your account', 'アカウントを作成') : tr('Sign in to tk.st', 'tk.st にサインイン'));
         text(accountManaging ? tr('Sign in with the account you use in the MAGI app to add sign-in methods, or to delete synced data or the account. This does not start syncing the chats in this browser.',
           'MAGI のアプリで使っているアカウントでサインインすると、方法の追加と、同期したデータやアカウントの削除ができます。このブラウザの会話の同期は始まりません。')
-          : tr('Sign in to use your MAGI chats and settings on your other devices.', 'サインインすると、MAGI の会話と設定をほかの端末でも使えます。'));
-        // サインインすると同期が始まる。押す前に読めるようにする
-        if (!accountManaging) text(tr('Your MAGI chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images and temporary chats are not.',
-          'この端末の MAGI の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像つきの会話と一時チャットは保存しません。')
-          + (meditationStage ? tr(' This tab’s meditation progress is saved too.', 'このタブの瞑想の進捗も保存します。') : ''));
-        row('login', tr('Sign in', 'サインイン'), () => accountStart('login'));
-        if (!accountManaging) row('signup', tr('Create account', 'アカウントを作成'), () => accountStart('signup'));
-        text(tr('Use Google, a passkey or a password.', 'Google、パスキー、パスワードのどれかを使えます。'));
+          // サインインすると、この端末の内容を保存して同期が始まる。ボタンより先に読めるようにする（くわしくはプライバシーポリシー）
+          : tr('Save this device’s MAGI chats and settings to your account, and pick up on any device.', 'この端末の MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。'), 'account-lead');
+        note('account-alert');
+        for (const method of accountOffered().filter(method => method !== 'passkey')) {
+          big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart(intent, method), undefined, method);
+        }
+        if (accountOffered().includes('passkey')) big('email', signup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
+        if (!accountManaging) {
+          text(signup ? tr('Already have an account? ', 'アカウントをお持ちの方は') : tr('Don’t have an account? ', 'アカウントをお持ちでない方は'), 'account-switch')
+            .append(row('switch', signup ? tr('Sign in', 'サインイン') : tr('Sign up', '新規登録'), () => showAccountView(signup ? '' : 'signup', 'switch')));
+        }
         // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
-        const terms = text('');
+        const terms = text('', 'account-small');
         terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>プライバシーポリシー</a>に同意したことになります。');
         terms.querySelectorAll('a').forEach((link, i) => { link.href = ['/terms/', '/privacy/'][i]; link.target = '_blank'; link.rel = 'noopener'; });
-        if (accountNote) { line(); note(); }
       } else if (accountDeleting) {
         // 本人確認から戻ったところ。サーバーは、この確認を5分だけ受け付ける
         confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
@@ -19197,7 +19221,7 @@ function accountReadSettings() {
         accountOptions.insertAdjacentHTML('beforeend', '<h3></h3>');
         accountOptions.lastChild.textContent = tr('Sign-in methods', 'サインインの方法');
         for (const method of user.methods) text(methodName(method), 'account-owned');
-        for (const method of Object.keys(ACCOUNT_METHODS)) if (!user.methods.includes(method)) {
+        for (const method of accountOffered()) if (!user.methods.includes(method)) {
           row('link-' + method, tr('Add ', '') + methodName(method) + tr('', method === 'passkey' ? 'を追加' : ' を追加'), () => accountStart('link', method));
         }
         line();

@@ -349,10 +349,11 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
 });
 
 for (const [width, height] of [[1440, 900], [320, 640]]) {
-  test(`アカウント: サインインのメニューに同期の説明を出し、選んだ操作を送る（${width}px）`, async t => {
+  test(`アカウント: サインインの画面は中央に出て、選んだ方法を送る（${width}px）`, async t => {
     const page = await start(t, width, height), sent = [];
+    let methods = ['google', 'github', 'line', 'passkey'];
     await page.route('**/user/api/**', route => {
-      if (route.request().url().endsWith('/session')) return route.fulfill({ json: { enabled: true, user: null } });
+      if (route.request().url().endsWith('/session')) return route.fulfill({ json: { enabled: true, methods, user: null } });
       sent.push(route.request().postDataJSON());
       return route.fulfill({ status: 503, json: { error: 'login_disabled' } });
     });
@@ -362,15 +363,22 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     await page.evaluate(() => openAccount());
     assert.equal(await page.locator('#account-back').isVisible(), false);
     const box = await page.locator('#site-account').boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height);
-    assert.match(await page.textContent('#account-options'), /saved to your account and synced/);
+    assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
-    for (const intent of ['login', 'signup']) {
-      await page.click(`#account-options [data-value="${intent}"]`);
+    assert.match(await page.textContent('#account-options'), /Save this device’s MAGI chats and settings to your account/);
+    for (const [view, value, method] of [['', 'google', 'google'], ['', 'github', 'github'], ['', 'line', 'line'], ['', 'email', 'passkey'], ['signup', 'email', 'passkey']]) {
+      if (view) { await page.click('#account-options [data-value="switch"]'); assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'switch'); }
+      await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
-      assert.deepEqual(sent.at(-1), { intent });
+      assert.deepEqual(sent.at(-1), { intent: view || 'login', method });
     }
     assert.match(await page.textContent('#account-options [role="status"]'), /Could not open/);
+    // 接続を設定していない方法は出さない
+    methods = ['google', 'passkey'];
+    await page.reload();
+    await page.waitForFunction(() => account);
+    await page.evaluate(() => openAccount());
+    assert.deepEqual(await page.locator('#account-options .account-button').evaluateAll(all => all.map(el => el.dataset.value)), ['google', 'email']);
   });
 }
 
