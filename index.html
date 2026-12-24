@@ -2061,16 +2061,16 @@
 
         #terminal-footer {
           flex-direction: column;
-          gap: 1px;
-          padding-top: 3px;
+          gap: 4px;
+          padding-top: 6px;
           padding-bottom: 0;
           padding-left: 0;
         }
 
         .footer-status-row {
           position: relative;
-          padding-top: 1px;
-          padding-bottom: 4px;
+          padding-top: 2px;
+          padding-bottom: 6px;
         }
 
         #remote-badge {
@@ -2091,17 +2091,9 @@
           position: static !important;
           transform: none !important;
           order: -1;
-          text-align: center;
+          justify-content: center;
           width: 100%;
-          display: block;
-          line-height: 12px;
         }
-
-        /* 著作権の表示と、規約などのリンクを1行ずつに分ける。フッターの高さが増えると MAGI と本文が狭くなるので、
-           2行になる分は行間と余白を詰めて、高さを変えない。リンクは行の高さを変えずに、押せる範囲だけを広げる */
-        .footer-legal { display: block }
-        .footer-legal-lead { display: none }
-        .footer-legal a { padding: 6px 0 }
 
         .tl-item { gap: 0.4rem }
 
@@ -3755,11 +3747,14 @@
       width: clamp(min(36rem, 100%), 80%, 60rem);
       margin-inline: auto;
     }
-    .footer-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px }
-    /* 右の行・列や言語の表示に重なる幅では、上の行に分ける */
-    @media (min-width: 768px) and (max-width: 959px) {
-      #terminal-footer { flex-direction: column }
-      .copyright-text { position: static !important; transform: none !important; order: -1 }
+    /* 著作権の表示と規約などのリンクは、ステータスバーの項目になじませて1行に並べる。下線は、乗せたときとキーボードで選んだときだけ */
+    .copyright-text { display: flex; gap: 10px; font-size: 9px; line-height: 12px }
+    .copyright-text a { color: inherit; text-decoration: none; text-underline-offset: 2px }
+    .copyright-text a:is(:hover, :focus-visible) { color: var(--text-color); text-decoration: underline }
+    /* スマホ: 右の余白と同じだけ左を空けて中央に置く。文字の最小サイズなどで入らないときは折り返す。リンクは行の高さを変えずに、押せる範囲だけを広げる */
+    @media (max-width: 767px) {
+      .copyright-text { box-sizing: border-box; flex-wrap: wrap; row-gap: 0; padding-left: 0.8125rem }
+      .copyright-text a { margin: -6px 0; padding: 6px 0 }
     }
     /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
     #app.zen-mode > :is(#titlebar, #terminal-footer),
@@ -5277,8 +5272,11 @@
         </div>
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"
-        style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);">© <span
-          id="copyright-year"></span> <span>Shinya Takeda</span><span class="footer-legal"><span class="footer-legal-lead"> · </span><a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a> · <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a> · <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span></span>
+        style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span>© <span
+          id="copyright-year"></span> Shinya Takeda</span>
+        <a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護">Privacy</a>
+        <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="規約">Terms</a>
+        <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特商法表記">Commercial Disclosure</a></span>
     </footer>
   </div>
 
