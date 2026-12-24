@@ -351,8 +351,9 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
 for (const [width, height] of [[1440, 900], [320, 640]]) {
   test(`アカウント: サインインの画面は中央に出て、選んだ方法を送る（${width}px）`, async t => {
     const page = await start(t, width, height), sent = [];
+    let methods = ['google', 'github', 'line', 'passkey'];
     await page.route('**/user/api/**', route => {
-      if (route.request().url().endsWith('/session')) return route.fulfill({ json: { enabled: true, methods: ['google', 'github', 'line', 'passkey'], user: null } });
+      if (route.request().url().endsWith('/session')) return route.fulfill({ json: { enabled: true, methods, user: null } });
       sent.push(route.request().postDataJSON());
       return route.fulfill({ status: 503, json: { error: 'login_disabled' } });
     });
@@ -364,13 +365,20 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    assert.match(await page.textContent('#account-options'), /saved to your account and synced/);
     for (const [view, value, method] of [['', 'google', 'google'], ['', 'github', 'github'], ['', 'line', 'line'], ['', 'email', 'passkey'], ['signup', 'email', 'passkey']]) {
-      if (view) await page.click('#account-options [data-value="signup"]');
+      if (view) { await page.click('#account-options [data-value="switch"]'); assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'switch'); }
       await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
       assert.deepEqual(sent.at(-1), { intent: view || 'login', method });
     }
     assert.match(await page.textContent('#account-options [role="status"]'), /Could not open/);
+    // 接続を設定していない方法は出さない
+    methods = ['google', 'passkey'];
+    await page.reload();
+    await page.waitForFunction(() => account);
+    await page.evaluate(() => openAccount());
+    assert.deepEqual(await page.locator('#account-options .account-button').evaluateAll(all => all.map(el => el.dataset.value)), ['google', 'email']);
   });
 }
 

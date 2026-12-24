@@ -3415,6 +3415,7 @@
     #site-account.centered #account-options .account-lead { margin-bottom: 20px; font-size: 13px; text-align: center }
     #site-account.centered #account-options .account-alert { margin-bottom: 14px; padding: 9px 12px; border-radius: 8px; background: var(--primary-bg); color: var(--text-color) }
     #site-account.centered #account-options .account-small { margin-top: 10px }
+    #site-account.centered #account-options .account-lead + .account-small { margin: -10px 0 16px }
     #site-account.centered #account-options .account-switch { margin: 18px 0; padding-bottom: 18px; border-bottom: 1px solid var(--border-color); font-size: 13px; text-align: center }
     #site-account.centered #account-options .account-switch button { display: inline; width: auto; min-width: 0; min-height: 0; padding: 4px; color: var(--primary-color); font-weight: 600 }
     #site-account.centered #account-options .account-button { position: relative; justify-content: center; min-height: 44px; margin-top: 10px; padding: 8px 44px; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); font-weight: 600; text-align: center }
@@ -3487,6 +3488,8 @@
     @media (max-width: 767px), (pointer: coarse) {
       :is(#customize-layout, #site-settings, #site-account) button { min-height: 44px; min-width: 44px }
       :is(#layout-options, #settings-options, #account-options) button { min-height: 44px }
+      #site-account.centered #account-options .account-switch { margin: 6px 0 12px; padding-bottom: 6px }
+      #site-account.centered #account-options .account-switch button { min-height: 44px }
     }
 
     #cmd-palette {
@@ -19123,10 +19126,9 @@ function accountReadSettings() {
         accountNote = tr('The confirmation has expired, so nothing was deleted. Choose Delete account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。');
       }
     }
-    function showAccountView(view) {
-      const from = accountView;
+    function showAccountView(view, focusKey = accountView) {
       accountView = view; accountNote = '';
-      renderAccount(true, from);
+      renderAccount(true, focusKey);
     }
     // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
     function renderAccount(opened = false, focusKey = '') {
@@ -19168,18 +19170,18 @@ function accountReadSettings() {
         text(accountManaging ? tr('Sign in with the account you use in the MAGI app to add sign-in methods, or to delete synced data or the account. This does not start syncing the chats in this browser.',
           'MAGI のアプリで使っているアカウントでサインインすると、方法の追加と、同期したデータやアカウントの削除ができます。このブラウザの会話の同期は始まりません。')
           : tr('Pick up your MAGI chats on any of your devices.', 'MAGI の会話の続きを、どの端末でも使えます。'), 'account-lead');
+        // サインインすると同期が始まる。ボタンより先に読めるようにする
+        if (!accountManaging) text(tr('Your MAGI chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images and temporary chats are not.',
+          'この端末の MAGI の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像つきの会話と一時チャットは保存しません。')
+          + (meditationStage ? tr(' This tab’s meditation progress is saved too.', 'このタブの瞑想の進捗も保存します。') : ''), 'account-small');
         note('account-alert');
         for (const method of accountOffered().filter(method => method !== 'passkey')) {
           big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart(intent, method), undefined, method);
         }
-        big('email', signup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
+        if (accountOffered().includes('passkey')) big('email', signup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
         if (!accountManaging) {
           text(signup ? tr('Already have an account? ', 'アカウントをお持ちの方は') : tr('New to tk.st? ', 'はじめての方は'), 'account-switch')
-            .append(row(signup ? 'login' : 'signup', signup ? tr('Sign in', 'サインイン') : tr('Create an account', 'アカウントを作成'), () => showAccountView(signup ? '' : 'signup')));
-          // サインインすると同期が始まる。押す前に読めるようにする
-          text(tr('Your MAGI chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images and temporary chats are not.',
-            'この端末の MAGI の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像つきの会話と一時チャットは保存しません。')
-            + (meditationStage ? tr(' This tab’s meditation progress is saved too.', 'このタブの瞑想の進捗も保存します。') : ''), 'account-small');
+            .append(row('switch', signup ? tr('Sign in', 'サインイン') : tr('Create an account', 'アカウントを作成'), () => showAccountView(signup ? '' : 'signup', 'switch')));
         }
         // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
         const terms = text('', 'account-small');
