@@ -246,7 +246,7 @@ async function appStart(request, env) {
   const { url, browser } = await begin(env, { signup: intent === 'signup', connection, mark: '.app.' + challenge }, { intent: 'login' });
   return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': browser } });
 }
-async function appExchange(request, env) {
+async function appExchange(request, env, log) {
   if (!appOpen(env)) throw new HttpError(503, 'login_disabled');
   const { code, verifier } = await readJson(request, 1000);
   if (!TOKEN.test(code) || !TOKEN.test(verifier)) throw new HttpError(400, 'invalid_code');
@@ -263,7 +263,8 @@ async function appExchange(request, env) {
   ]);
   const user = found.results.length ? await currentUser(request, env, token) : null;
   if (!user) throw new HttpError(403, 'invalid_code');
-  return json({ token, ...await sessionOf(env, user) });
+  // アプリのブラウザの画面でパスキーを作ったとき。古いアプリは知らない結果を失敗と出すので、結果の名前は変えない
+  return json({ token, shut: await shutsNow(env, user.id, user.hash, log), ...await sessionOf(env, user) });
 }
 // 使っている人のセッションを1つ足し、合い鍵を返す。old は、同じブラウザの前の合い鍵（残さない）
 async function openSession(env, userId, old = null) {
@@ -303,11 +304,11 @@ async function callback(request, env, log) {
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
   const started = transaction.expires_at - TRANSACTION;
   // この操作で、パスワードの入口が新しく閉じたら、画面で知らせる
-  const told = async (userId, result) => await shutsNow(env, userId, log) ? result + '-shut' : result;
+  const told = async (userId, result, hash) => await shutsNow(env, userId, hash, log) ? result + '-shut' : result;
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known, log);
     if (result !== 'linked' && !known) await dropStranger(env, identity, log);
-    return back(result === 'linked' ? await told(transaction.user_id, result) : result, done);
+    return back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
   }
 
   if (verify || transaction.intent === 'passkey') {
@@ -318,7 +319,7 @@ async function callback(request, env, log) {
       return back('mismatch', done);
     }
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
-    if (transaction.intent === 'passkey') return back(await told(user.id, 'passkey-done'), done);
+    if (transaction.intent === 'passkey') return back(await told(user.id, 'passkey-done', user.hash), done);
     if (await refused(env, user.id, identity, started, log)) return back('password-off', done);
     if (transaction.intent !== 'delete') {
       const unlinking = transaction.intent === 'unlink', email = transaction.intent === 'email', open = transaction.intent === 'password-open';
@@ -345,6 +346,8 @@ async function callback(request, env, log) {
   }
   if (user?.status !== 'active') return back('blocked', done);
   if (known && await refused(env, userId, identity, started, log)) return back('password-off', done);
+  // パスキーで入れたなら、パスキーがある。Auth0 に聞けなくなっても断れるように、覚えておく
+  if (guarded(env) && identity.via === 'passkey') await noteGate(env, userId, true);
   // 名前の出どころだった方法を外すと空になる。次に入った方法の名前を使う
   if (!user.name && identity.name) await env.DB.prepare("UPDATE users SET name = ?1 WHERE id = ?2 AND name = '' AND status = 'active'").bind(identity.name, userId).run();
   const [, page, challenge] = markOf(state), result = known ? 'signed-in' : 'created';
@@ -357,7 +360,7 @@ async function callback(request, env, log) {
   }
   const secret = await openSession(env, userId, readCookie(request, SESSION));
   // パスワードで入った直後に、Auth0 の画面でパスキーを作ったとき
-  return back(known && identity.via === 'password' ? await told(userId, result) : result, [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
+  return back(identity.via === 'password' ? await told(userId, result, await sha256(secret)) : result, [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
 }
 
 async function createUser(request, env, identity) {
@@ -444,13 +447,9 @@ async function removePasskeys(env, user, only, identity, log) {
     if (count && !can) return 'passkey-kept';
     // パスワードを決めていない人の、ただ1つの入り方は外さない
     if (count && count === list.length && !password && !await spare(env, user, 'passkey')) return 'last-method';
-    const signOutOthers = () => env.DB.batch([
-      env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(user.id, user.hash),
-      env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id),
-    ]);
     // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする。消している間に入り直した端末もあるので、後でもう一度
-    await signOutOthers();
-    try { await remove(only); } finally { await signOutOthers(); }
+    await signOutOthers(env, user.id, user.hash);
+    try { await remove(only); } finally { await signOutOthers(env, user.id, user.hash); }
     await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'passkey' AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
     // 1つも無くなったら、パスワードの入口の選択も忘れる。次にパスキーを作ると、また自動で閉じる
     if (count === list.length) await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password'").bind(user.id).run();
@@ -514,36 +513,45 @@ async function finishDeletion(env, userId, log) {
 // Auth0 は、パスワードが合えば必ず通す。断るのは、戻ってきたここ
 // 本人の選択（open）と、最後に見たときの状態（shut）。sync_items に1行だけ置く（app = 'password'、id = 'gate'）
 const gateOf = async (env, userId) => (await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate'").bind(userId).first())?.body || '';
-const setGate = (env, userId, value) => (value
+// 本人が開けた選択（open）は、本人が閉じるまで上書きしない。読んでから書くまでの間に、別の画面で開けていることもある。変わったら true
+const setGate = async (env, userId, value, own = false) => !!(await (value
   ? env.DB.prepare(
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'gate', 1, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
-     ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at`
-  ).bind(userId, value, value.length, Date.now())
-  : env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate' AND body = 'shut'").bind(userId)).run();
-// 見えたままの状態を覚える。新しく閉じたら true。本人が開けた選択は、上書きしない
-async function noteGate(env, userId, gate, shut) {
-  if (gate === 'open' || shut === (gate === 'shut')) return false;
-  await setGate(env, userId, shut ? 'shut' : '');
-  return shut;
-}
+     ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at
+       WHERE sync_items.body != excluded.body AND (?5 OR sync_items.body != 'open') RETURNING 1`
+  ).bind(userId, value, value.length, Date.now(), own ? 1 : 0)
+  : env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate' RETURNING 1").bind(userId)).first());
+// 見えたままの状態を覚える。新しく閉じたら true。パスキーが無くなったら、本人の選択も忘れる
+const noteGate = async (env, userId, shut) => await setGate(env, userId, shut ? 'shut' : '') && shut;
 // パスワードで入った人を断るか。いまの1回の途中で作ったパスキーは数えない（作った本人を、その場で断らない）
 async function refused(env, userId, identity, started, log) {
   if (!guarded(env) || identity.method !== 'passkey' || identity.via === 'passkey') return false;
   if (!identity.via) { log('via_missing'); return false; } // Action が外れている。全員が入れなくなるより、開けておく
   const gate = await gateOf(env, userId);
   if (gate === 'open') return false;
-  try { return (await passkeysOf(env, identity.sub)).list.some(({ created }) => !(created >= started)); }
+  try {
+    const shut = (await passkeysOf(env, identity.sub)).list.some(({ created }) => !(created >= started));
+    if (shut) await noteGate(env, userId, true);
+    return shut;
+  }
   catch (error) { log('gate_unknown', String(error?.message).slice(0, 80)); return gate === 'shut'; } // 聞けなければ、最後に見たとおりにする
 }
-async function shutsNow(env, userId, log) {
+// 新しく閉じたら true。パスワードを知られて閉じた人の守りになるように、hash のほかのサインインは終わらせる
+async function shutsNow(env, userId, hash, log) {
   if (!guarded(env)) return false;
   try {
-    const [own] = await methodsOf(env, userId), gate = await gateOf(env, userId);
-    if (own?.method !== 'passkey' || gate === 'open') return false;
+    const [own] = await methodsOf(env, userId);
+    if (own?.method !== 'passkey' || await gateOf(env, userId)) return false;
     const { list, password } = await passkeysOf(env, own.sub);
-    return await noteGate(env, userId, gate, list.length > 0) && password; // パスワードを決めていない人には、変わったことが無い
+    if (!list.length || !await noteGate(env, userId, true) || !password) return false; // パスワードを決めていない人には、変わったことが無い
+    await signOutOthers(env, userId, hash);
+    return true;
   } catch (error) { log('gate_unknown', String(error?.message).slice(0, 80)); return false; }
 }
+const signOutOthers = (env, userId, hash) => env.DB.batch([
+  env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(userId, hash || ''),
+  env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(userId),
+]);
 // 開けるのは守りを弱める操作なので、本人確認の印が1回要る。閉じるのは、そのまま
 async function setPassword(request, env) {
   const user = await requireSyncUser(request, env, { write: true });
@@ -551,18 +559,20 @@ async function setPassword(request, env) {
   const { open } = await readJson(request, 1000);
   if (typeof open !== 'boolean') throw new HttpError(400, 'invalid_password');
   if (!await counter(env)('profile:' + user.id, 50)) throw new HttpError(429, 'too_many_writes');
+  // パスキーがまだ無いうちに開けておくと、あとで作っても閉じない
+  const [own] = await methodsOf(env, user.id);
+  if (own?.method !== 'passkey' || !(await passkeysOf(env, own.sub)).list.length) throw new HttpError(409, 'no_passkey');
   if (open) {
     const browser = readCookie(request, BROWSER);
     const confirmed = browser && await env.DB.prepare(
       "DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'password-open' AND used = 2 AND expires_at > ?3 RETURNING 1"
     ).bind(await sha256(browser), user.id, Date.now()).first();
     if (!confirmed) throw new HttpError(403, 'confirm_required');
-    await setGate(env, user.id, 'open');
+    await setGate(env, user.id, 'open', true);
     return json({ gate: 'open' }, 200, [cookie(BROWSER, '', 0)]);
   }
-  const [own] = await methodsOf(env, user.id);
-  if (own?.method !== 'passkey' || !(await passkeysOf(env, own.sub)).list.length) throw new HttpError(409, 'no_passkey');
-  await setGate(env, user.id, 'shut');
+  await setGate(env, user.id, 'shut', true);
+  await signOutOthers(env, user.id, user.hash);
   return json({ gate: 'shut' });
 }
 
@@ -581,7 +591,7 @@ async function passkeyState(request, env, log) {
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async ({ list, password, deletable: can }) => {
       const other = await spare(env, user, 'passkey'), gate = guarded(env) ? await gateOf(env, user.id) : null;
-      if (gate !== null) await noteGate(env, user.id, gate, list.length > 0);
+      if (gate !== null) await noteGate(env, user.id, list.length > 0);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
       return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた、none パスキーがまだ無い、null この仕組みを動かしていない

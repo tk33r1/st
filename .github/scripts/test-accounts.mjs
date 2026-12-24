@@ -597,11 +597,13 @@ test('パスワードの入口: パスキーがある人はパスワードで入
   const ctx = setup(GUARD), me = browser(ctx), gate = async () => (await (await me.send('GET', '/user/api/passkey')).json()).gate;
   assert.equal(await me.signIn(by('pwd')), 'created'); ctx.auth0.methods = [200, [PASSWORD]];
   assert.equal(await gate(), 'none'); assert.equal(gateRow(ctx), undefined);
+  // パスキーが無いうちに開けておくことは、できない（あとで作っても閉じなくなる）
+  await me.finish(await me.start({ intent: 'password-open' }), { ...by('pwd'), auth_time: nowSeconds() }); assert.equal((await me.send('POST', '/user/api/password', { body: { open: true } })).status, 409);
   assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in'); // パスキーが無い間は、これまでどおり
   // 1つでもあれば閉じる。同期しないパスキーでも同じ
   ctx.auth0.methods = [200, [PASSWORD, { ...KEY(), credential_device_type: 'single_device' }]];
   const other = browser(ctx);
-  assert.equal(await other.signIn(by('pwd')), 'password-off'); assert.equal((await other.session()).user, null); assert.equal(other.jar.size, 0);
+  assert.equal(await other.signIn(by('pwd')), 'password-off'); assert.equal(gateRow(ctx), 'shut'); assert.equal((await other.session()).user, null); assert.equal(other.jar.size, 0);
   assert.equal(await other.signIn(by('passkey')), 'signed-in');
   assert.equal(await gate(), 'shut'); assert.equal(gateRow(ctx), 'shut');
   const now = { auth_time: nowSeconds() };
@@ -629,7 +631,8 @@ test('パスワードの入口: 本人確認をすれば開けられ、閉じる
   assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in');
   assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).gate, 'open'); assert.equal(gateRow(ctx), 'open');
   assert.equal(await me.finish(await me.start({ intent: 'passkey' }), by('pwd')), 'passkey-done'); assert.equal(gateRow(ctx), 'open'); // 本人の選択は、勝手に戻さない
-  assert.equal(await set(false), 'shut'); assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off');
+  const phone = browser(ctx); await phone.signIn(by('pwd'));
+  assert.equal(await set(false), 'shut'); assert.equal((await phone.session()).user, null); assert.ok((await me.session()).user); assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off');
   await me.finish(await me.start({ intent: 'passkey-remove', passkey: 'passkey|a' }), { ...by('passkey'), ...now }); assert.equal(await me.remove('passkey-remove-passkey|a'), 'passkey-removed');
   assert.equal(gateRow(ctx), undefined); assert.equal(await set(false), 409); assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in');
   // 足したばかりのほかの方法では、開けられない
@@ -646,8 +649,9 @@ test('パスワードの入口: 作ったその場では断らずに知らせ、
   const ctx = setup(GUARD), me = browser(ctx);
   await me.signIn(by('pwd')); ctx.auth0.methods = [200, [PASSWORD]];
   // パスワードで入った直後に、Auth0 の画面でパスキーを作った
+  const phone = browser(ctx); await phone.signIn(by('pwd'));
   let url = await me.start(); ctx.auth0.methods = [200, [PASSWORD, KEY('passkey|a', Date.now() + 1000)]];
-  assert.equal(await me.finish(url, by('pwd')), 'signed-in-shut'); assert.equal(gateRow(ctx), 'shut'); await me.session();
+  assert.equal(await me.finish(url, by('pwd')), 'signed-in-shut'); assert.equal(gateRow(ctx), 'shut'); assert.ok((await me.session()).user); assert.equal((await phone.session()).user, null); // 前からのサインインは終わる
   ctx.auth0.methods = [200, [PASSWORD, KEY()]]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); // 次からは断る
   ctx.auth0.methods = [500, {}]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); assert.equal(await browser(ctx).signIn(by('passkey')), 'signed-in');
   ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in'); // 見たことが無ければ、入れなくしない
