@@ -3998,9 +3998,17 @@ test('PWAのシェルのファイルを変えたら、キャッシュ名とHTML�
     // 履歴が1件だけだと、どのファイルも同じコミットで変えたように見えて必ず通る。Gate では全部の履歴を取る（test-magi-chat-publication.mjs が見る）
     t.skip('履歴が途中までなので、版の上げ忘れは確かめられない');
   } else {
-    // コミット済み：シェルを最後に変えたコミットは、キャッシュ名を最後に変えたコミットか、その祖先
-    const changed = git(['log', '-1', '--format=%H', '--', ...shell]), bumped = git(['log', '-1', '--format=%H', '-G', 'var CACHE', '--', 'magi-app/www/sw.js']);
-    if (changed && bumped) assert.equal(spawnSync('git', ['merge-base', '--is-ancestor', changed, bumped], { cwd: root }).status, 0, 'シェルを変えたコミットの後に sw.js の CACHE を上げていない');
+    const base = spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+    if (base && base !== git(['rev-parse', 'HEAD'])) {
+      // main に入れる前のブランチ：分かれた所からシェルを変えたなら、キャッシュ名も変えてある（途中のコミットごとには求めない）
+      if (git(['diff', '--name-only', base, 'HEAD', '--', ...shell]))
+        assert.ok(git(['diff', base, 'HEAD', '-U0', '--', 'magi-app/www/sw.js']).includes('var CACHE'), 'シェルのファイルを変えたのに sw.js の CACHE を上げていない');
+    } else {
+      // main：シェルを最後に変えたコミットは、キャッシュ名を最後に変えたコミットか、その祖先（マージのコミットは最初の親との差で見る）
+      const last = args => git(['log', '-1', '--format=%H', '--first-parent', '-m', ...args]);
+      const changed = last(['--', ...shell]), bumped = last(['-G', 'var CACHE', '--', 'magi-app/www/sw.js']);
+      if (changed && bumped) assert.equal(spawnSync('git', ['merge-base', '--is-ancestor', changed, bumped], { cwd: root }).status, 0, 'シェルを変えたコミットの後に sw.js の CACHE を上げていない');
+    }
   }
 });
 

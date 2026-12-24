@@ -68,12 +68,12 @@ jobs:
               camera-browser attach-browser chat-matrix app-header-browser chat-review-browser follow-browser
               a4-browser ws-browser rethink-browser native-background-browser
               privacy-native-browser privacy-browser web-history-browser history-transfer-browser
-          - group: menus-accounts # サインインと同期の試験 5、設定・アプリの画面・確認の質問 125
+          - group: menus-accounts # サインインと同期の試験 6、設定・アプリの画面・確認の質問 101
             accounts: true
             tests: >-
               settings-browser web-management-browser native-input-browser native-widget-browser native-shell
               app-preview a3-browser
-          - group: stream-404 # 返答の流れ 65、サイトの組み立てと404の会話
+          - group: stream-404 # サイトの組み立て 25、返答の流れと404の会話 44
             site: true
             tests: stream-browser a5-browser
     steps:
@@ -110,7 +110,8 @@ jobs:
           node --test .github/scripts/test-accounts.mjs
       - name: Build the site for the 404 conversation
         if: matrix.site
-        run: bash build.sh
+        # npm・PyPI の取得が一時的に落ちただけなら、1回だけやり直す
+        run: bash build.sh || { sleep 15; bash build.sh; }
       - name: Require new answers on Web and PWA
         env:
           TESTS: ${{ matrix.tests }}

@@ -173,7 +173,8 @@ test('検査の分担: 画面の試験は漏れも重複もなく、どれか1�
   const names = groups.flatMap(g => g.slice(g.indexOf('tests:') + 6).replace('>-', '').trim().split(/\s+/));
   // Playwright を読む test-magi-*.mjs は、すべてどれかの組で流す。流さない試験は古くなっても気づけない
   const scripts = resolve(root, '.github/scripts');
-  const browser = readdirSync(scripts).filter(f => /^test-magi-.*\.mjs$/.test(f) && /^import .* from 'playwright';/m.test(readFileSync(resolve(scripts, f), 'utf8')))
+  const browser = readdirSync(scripts).filter(f => /^test-magi-.*\.mjs$/.test(f) && f !== 'test-magi-chat-publication.mjs'
+    && /(?:from|import|require)\s*\(?\s*['"]playwright['"]/.test(readFileSync(resolve(scripts, f), 'utf8')))
     .map(f => f.slice('test-magi-'.length, -'.mjs'.length));
   assert(browser.includes('chat-matrix'));
   assert.deepEqual([...names].sort(), browser.sort());
@@ -183,7 +184,7 @@ test('検査の分担: 画面の試験は漏れも重複もなく、どれか1�
   assert.deepEqual(only('report'), groups.filter(g => /\bchat-matrix\b/.test(g)));
   // 404 の会話は、組み立てたサイト（_site）の索引を読む
   assert.deepEqual(only('site'), groups.filter(g => /\ba5-browser\b/.test(g)));
-  assert.match(text, /if: matrix.site\n +run: bash build.sh\n/);
+  assert.match(text, /if: matrix.site\n(?: +#.*\n)* +run: bash build.sh /);
 });
 test('検査の分担: サインインと同期の試験と、履歴を見る試験を省かない', () => {
   const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8').replace(/\r\n/g, '\n');
