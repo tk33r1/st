@@ -3980,7 +3980,7 @@ test('PWAの初回キャッシュとHTMLは同じ版のアプリJSを読む', ()
 });
 
 // インストール済みのPWAは Service Worker のキャッシュからシェルを返すので、シェルの中身を変えたらキャッシュ名と参照の版を上げないと届かない
-test('PWAのシェルのファイルを変えたら、キャッシュ名とHTMLの参照の版も上げる', () => {
+test('PWAのシェルのファイルを変えたら、キャッシュ名とHTMLの参照の版も上げる', t => {
   const html = read('magi-app/www/index.html'), sw = read('magi-app/www/sw.js');
   const block = sw.slice(sw.indexOf('var CORE = ['), sw.indexOf('];', sw.indexOf('var CORE = [')));
   const core = block.split("'").filter((_, i) => i % 2 === 1).filter(u => u.startsWith('./') && u.length > 2).map(u => u.slice(2));
@@ -3994,6 +3994,9 @@ test('PWAのシェルのファイルを変えたら、キャッシュ名とHTML�
   // 手元の未コミットの変更：シェルのファイルを変えたなら、sw.js のキャッシュ名も変えてある
   if (git(['status', '--porcelain', '--', ...shell])) {
     assert.ok(git(['diff', 'HEAD', '-U0', '--', 'magi-app/www/sw.js']).includes('var CACHE'), 'シェルのファイルを変えたのに sw.js の CACHE を上げていない');
+  } else if (git(['rev-parse', '--is-shallow-repository']) === 'true') {
+    // 履歴が1件だけだと、どのファイルも同じコミットで変えたように見えて必ず通る。Gate では全部の履歴を取る（test-magi-chat-publication.mjs が見る）
+    t.skip('履歴が途中までなので、版の上げ忘れは確かめられない');
   } else {
     // コミット済み：シェルを最後に変えたコミットは、キャッシュ名を最後に変えたコミットか、その祖先
     const changed = git(['log', '-1', '--format=%H', '--', ...shell]), bumped = git(['log', '-1', '--format=%H', '-G', 'var CACHE', '--', 'magi-app/www/sw.js']);

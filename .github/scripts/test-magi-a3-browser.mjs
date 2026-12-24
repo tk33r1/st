@@ -57,7 +57,11 @@ try {
     });
     const ready = async () => {
       await page.locator('#agent-input').waitFor();
-      if (path === '/') await page.evaluate(lang => setLanguage(lang),lang);
+      if (path === '/') {
+        await page.evaluate(lang => setLanguage(lang),lang);
+        // 狭い画面では MAGI は閉じて始まる
+        if (await page.locator('#agentdock').evaluate(e => innerWidth < 768 ? !e.classList.contains('open') : e.classList.contains('collapsed'))) await page.locator('#btn-toggle-agent').click();
+      }
       await page.evaluate(({lang,theme}) => {
         document.documentElement.lang = lang; document.documentElement.setAttribute('data-theme',theme);
       },{lang,theme});

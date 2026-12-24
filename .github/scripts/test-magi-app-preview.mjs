@@ -83,7 +83,7 @@ async function scenario(name,path,{native=false,scheme='light',api='ok',stored={
       assert.equal(modelCalls.length,1);await closePanels(page);await page.locator('#btn-more-agent').click();await page.locator('#btn-about-agent').click();await page.locator('[data-about="privacy"]').click();await page.waitForTimeout(50);assert.equal(modelCalls.length,1);
     }else{
       await page.waitForTimeout(100);const text=await list.textContent();assert.match(text,/Could not load|取得できません/);assert.doesNotMatch(text,/OpenAI|DeepSeek|Google|Gemini|Future Co/);
-      if(api==='failure'){await closePanels(page);modelMode='ok';await page.locator('#btn-more-agent').click();await page.locator('#btn-about-agent').click();await page.locator('[data-about="privacy"]').click();await list.getByText('Shared text <strong>literal</strong>',{exact:true}).waitFor();assert.equal(modelCalls.length,2);}
+      if(api==='failure'){await closePanels(page);const before=modelCalls.length;modelMode='ok';await page.locator('#btn-more-agent').click();await page.locator('#btn-about-agent').click();await page.locator('[data-about="privacy"]').click();await list.getByText('Shared text <strong>literal</strong>',{exact:true}).waitFor();assert.equal(modelCalls.length,before+1);}
     }
     await closePanels(page);
     await page.locator('.magi-node[data-codename="Shinya Takeda"]').click();const desc=page.locator('.magi-desc');await desc.waitFor();await page.waitForTimeout(100);

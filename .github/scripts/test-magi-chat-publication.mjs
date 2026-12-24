@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {checkRun, reuseCheck, sameTreePassed, waitForCheck} from './wait-magi-chat-check.mjs';
-import {existsSync, readFileSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {root} from './magi-chat-contract.mjs';
 const sha = 'a'.repeat(40);
@@ -170,16 +170,27 @@ test('magi2の公開: 同じSHAの合格だけを使い回し、それ以外は�
 test('検査の分担: 画面の試験は漏れも重複もなく、どれか1組に入る', () => {
   const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8').replace(/\r\n/g, '\n');
   const groups = [...text.matchAll(/^          - group: [^\n]*\n((?:            [^\n]*\n)+)/gm)].map(m => m[1]);
-  assert.equal(groups.length, 3);
   const names = groups.flatMap(g => g.slice(g.indexOf('tests:') + 6).replace('>-', '').trim().split(/\s+/));
-  // 減らすときは、ここも意図して直す
-  assert.deepEqual([...names].sort(), ['a4-browser', 'app-header-browser', 'attach-browser', 'camera-browser', 'chat-matrix', 'chat-review-browser',
-    'follow-browser', 'history-transfer-browser', 'hover-reactions-browser', 'native-background-browser', 'privacy-browser', 'privacy-native-browser',
-    'reply-bar-browser', 'reply-mode-browser', 'rethink-browser', 'web-history-browser', 'ws-browser']);
-  for (const name of names) assert(existsSync(resolve(root, '.github/scripts/test-magi-' + name + '.mjs')), name);
-  assert.equal(groups.filter(g => /units: true/.test(g)).length, 1);
+  // Playwright を読む test-magi-*.mjs は、すべてどれかの組で流す。流さない試験は古くなっても気づけない
+  const scripts = resolve(root, '.github/scripts');
+  const browser = readdirSync(scripts).filter(f => /^test-magi-.*\.mjs$/.test(f) && /^import .* from 'playwright';/m.test(readFileSync(resolve(scripts, f), 'utf8')))
+    .map(f => f.slice('test-magi-'.length, -'.mjs'.length));
+  assert(browser.includes('chat-matrix'));
+  assert.deepEqual([...names].sort(), browser.sort());
+  const only = flag => groups.filter(g => new RegExp('^            ' + flag + ': true$', 'm').test(g));
+  assert.equal(only('units').length, 1);
   // 配布の検査が読む browser.json は chat-matrix の組が残す
-  assert.deepEqual(groups.filter(g => /report: true/.test(g)), groups.filter(g => /\bchat-matrix\b/.test(g)));
+  assert.deepEqual(only('report'), groups.filter(g => /\bchat-matrix\b/.test(g)));
+  // 404 の会話は、組み立てたサイト（_site）の索引を読む
+  assert.deepEqual(only('site'), groups.filter(g => /\ba5-browser\b/.test(g)));
+  assert.match(text, /if: matrix.site\n +run: bash build.sh\n/);
+});
+test('検査の分担: サインインと同期の試験と、履歴を見る試験を省かない', () => {
+  const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal([...text.matchAll(/^            accounts: true$/gm)].length, 1);
+  assert.match(text, /if: matrix.accounts\n +run: \|\n +npm --prefix workers ci [^\n]*\n +node --test .github\/scripts\/test-accounts.mjs\n/);
+  // 履歴が1件だけだと、PWA の版の上げ忘れを見つけられない
+  assert.match(text, /fetch-depth: \$\{\{ matrix.units && '0' \|\| '1' \}\}/);
 });
 test('公開経路: Webと実Javaの両方が成功しなければCIを合格にしない', () => {
   const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8');
