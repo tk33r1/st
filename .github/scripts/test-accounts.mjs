@@ -275,7 +275,6 @@ test('瞑想はサインインした本人だけが順に進め、MAGI 同期と
   assert.equal((await post(me, 3)).status, 409);
   for (const stage of [2, 3, 4, 5]) assert.deepEqual(await (await post(phone, stage)).json(), { stage });
   assert.deepEqual(await (await post(me, 2)).json(), { stage: 5 });
-  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200);
   assert.equal((await me.session()).user.meditation, 5);
   assert.equal((await other.session()).user.meditation, 0);
   assert.equal(await confirmDelete(me, google), 'confirm-delete');
@@ -304,8 +303,6 @@ test('名前とアイコン: 本人が変えられ、方法を外しても残り
   // MAGI に置くのは呼び方だけ
   assert.equal((await me.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } })).status, 200);
   assert.deepEqual((await (await me.send('GET', '/user/api/magi/sync?epoch=1')).json()).items.map(row => row.id), ['set:magi_personalization_v1', 'chat:a']);
-  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200);
-  assert.equal((await me.session()).user.icon, jpeg);
   // 名前の出どころだった方法を外しても、決めた名前は変わらない
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
   assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: nowSeconds() }), 'unlinked');
@@ -339,12 +336,12 @@ test('名前と MAGI の呼び方: 1つの名前として扱い、どちらで�
   // MAGI の設定で変えた名前は、プロフィールにも入る。カスタム指示だけの変更では触らない
   let done = await push(item.rev, setting('Shin')); assert.deepEqual(await user(), ['Shin', true]); assert.equal((await items())[0].rev, done.rev);
   done = await push(done.rev, setting('Shin', '短く')); assert.deepEqual(await user(), ['Shin', true]); assert.equal((await items())[0].body, setting('Shin', '短く'));
-  // MAGI のデータを消しても、最後に決めた名前が残る
-  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200); assert.deepEqual(await user(), ['Shin', true]);
+  // MAGI のデータが無くなっても、最後に決めた名前が残る
+  clear(db); assert.deepEqual(await user(), ['Shin', true]);
   assert.deepEqual((await items(2)).map(one => one.body), [setting('Shin')]);
-  // 空にしたら呼ばず、サインインの方法から取った名前に戻る。データを消しても、前の名前は戻らない
+  // 空にしたら呼ばず、サインインの方法から取った名前に戻る。データが無くなっても、前の名前は戻らない
   assert.equal((await push((await items(2))[0].rev, setting('', '短く'), 2)).status, 'ok'); assert.deepEqual(await user(), ['Shinya T', false]);
-  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200); assert.deepEqual(await user(), ['Shinya T', false]); assert.deepEqual(await items(3), []);
+  clear(db); assert.deepEqual(await user(), ['Shinya T', false]); assert.deepEqual(await items(3), []);
   // この変更より前に決めた名前は、開いたときに写す。書く向きを変える文字は落とし、オフの指示や壊れた中身は引き継がない
   assert.equal((await me.send('POST', '/user/api/profile', { body: { name: 'A' } })).status, 200);
   assert.equal((await push((await items(3))[0].rev, setting('A', '使わない指示', false), 3)).status, 'ok'); assert.deepEqual(await user(), ['Shinya T', false]);
@@ -603,6 +600,8 @@ function device(net, { max = 50, merge, take } = {}) {
   self.drop = id => { sync.deleted(id); self.chats = self.chats.filter(row => row.id !== id); };
   return self;
 }
+// 世代を進めて、アカウントの MAGI のデータを消す（2026-12-25 までは「同期したデータを削除」の操作があった）
+const clear = db => db.exec("UPDATE users SET sync_epoch = sync_epoch + 1; DELETE FROM sync_items WHERE app = 'magi'");
 async function pair() {
   const ctx = setup(), one = browser(ctx), two = browser(ctx);
   await one.signIn(google); await two.signIn(google);
@@ -666,8 +665,9 @@ test('同期: サインアウトから同じ人が戻ると、続きから合わ
   await a.on(); await b.run();
   assert.equal(a.settings.mode, 'new'); assert.equal(b.settings.mode, 'new');
   assert.deepEqual(ids(a), ['z']); assert.deepEqual(ids(b), ['y', 'z']);
-  // 止めた後や、別の人の後は、最初から合わせる
-  a.sync.leave('me'); a.sync.turnOff(); await a.on(); assert.deepEqual(ids(a), ['y', 'z']);
+  // 止めた後や、別の人の後は、最初から合わせる。止めたままサインアウトしても、入り直せば始まる印を残す
+  a.sync.leave('me'); a.sync.turnOff(); a.sync.leave('me'); assert.equal(a.sync.state().left, true);
+  a.sync.turnOff(); await a.on(); assert.deepEqual(ids(a), ['y', 'z']);
   a.sync.leave('me'); a.sync.turnOn('you', 1); assert.deepEqual({ ...a.sync.state().items }, {});
 });
 
@@ -693,8 +693,8 @@ test('同期: 多くの会話を分けて受け取り、アカウント側を消
   const small = device(one, { max: 5 }); await small.on(); assert.equal(small.chats.length, 5);
   await small.run(); await b.run(); assert.equal(b.chats.length, 30);
   // 送っている途中で消しても、残りが後から入らない。同期していた端末はそこで止まり、会話は残る
-  a.chats.push(chat('late', ['L'], 99)); const send = one.send;
-  a.before = async method => { if (method === 'POST') { a.before = null; assert.equal((await send('POST', '/user/api/magi/clear', { body: {} })).status, 200); } };
+  a.chats.push(chat('late', ['L'], 99));
+  a.before = async method => { if (method === 'POST') { a.before = null; clear(ctx.env.DB.db); } };
   await assert.rejects(a.run(), { code: 'sync_cleared' }); await assert.rejects(b.run(), { code: 'sync_cleared' });
   assert.equal(count(ctx, 'sync_items'), 0); assert.equal(b.chats.length, 30);
   await b.on(); assert.equal(b.chats.length, 30); assert.equal(count(ctx, 'sync_items'), 30);
@@ -904,7 +904,7 @@ test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず
   const cookie = '__Host-st_session=' + web.jar.get('__Host-st_session');
   const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
   const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json();
-  for (const path of ['/user/api/delete', '/user/api/magi/clear', '/user/api/login', '/user/api/meditation', '/user/api/profile']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
+  for (const path of ['/user/api/delete', '/user/api/login', '/user/api/meditation', '/user/api/profile']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
   // 形の違う合い鍵を付けても、Cookie には戻らない
   assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { cookie, ref: user.ref, token: 'x' })).status, 401);
   const preflight = await worker.fetch(new Request(ORIGIN + '/user/api/magi/sync', { method: 'OPTIONS', headers: { Origin: 'https://localhost', 'Access-Control-Request-Method': 'POST' } }), ctx.env);

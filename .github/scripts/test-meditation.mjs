@@ -264,7 +264,7 @@ test('ゲストの完遂を同じタブでサインインした本人へ移し�
 
 async function accountPage(t) {
   const { page } = await start(t);
-  const api = { ref: 'alice', stage: 0, offline: false, writes: [] };
+  const api = { ref: 'alice', epoch: 1, stage: 0, offline: false, writes: [] };
   await page.context().route('**/*', route => route.request().url() === 'http://localhost/'
     ? route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : route.abort());
   await page.unroute('**/*');
@@ -272,8 +272,12 @@ async function accountPage(t) {
     const req = route.request(), path = req.url().split('/user/api/')[1];
     if (path === 'session') {
       if (api.offline) return route.abort();
-      const user = api.ref && { ref: api.ref, name: api.ref, methods: ['google'], meditation: api.stage, epoch: 1 };
+      const user = api.ref && { ref: api.ref, name: api.ref, methods: ['google'], meditation: api.stage, epoch: api.epoch };
       return route.fulfill({ json: { enabled: true, deletable: true, csrf: 'test', user } });
+    }
+    if (path.startsWith('magi/sync')) { // MAGI は、サインインしている間いつも同期する
+      api.synced = req.headers()['x-st-account'];
+      return route.fulfill({ json: req.method() === 'GET' ? { items: [], cursor: 0, more: false } : { results: req.postDataJSON().items.map((item, i) => ({ id: item.id, rev: i + 1, status: 'ok' })) } });
     }
     api.writes.push([path, req.headers()['x-st-account'], req.postDataJSON().stage]);
     if (path === 'delete') { api.ref = null; return route.abort(); } // 削除後に応答だけ失われる
@@ -313,14 +317,13 @@ test('別タブでアカウントが替わったら旧メニューと削除確�
   await page.evaluate(() => {
     openAccount();
     showAccountView('manage');
-    window.oldClear = accountOptions.querySelector('[data-value=clear]');
-    window.confirm = () => true;
+    window.oldDelete = accountOptions.querySelector('[data-value=delete]');
   });
   api.ref = 'bob';
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForFunction(() => account?.user?.ref === 'bob');
   assert.equal(await page.evaluate(() => accountDialog.open), false);
-  await page.evaluate(() => { oldClear.click(); openAccount(); });
+  await page.evaluate(() => { oldDelete.click(); openAccount(); });
   assert.equal(await page.locator('#account-options .account-name').textContent(), 'bob');
   await page.evaluate(() => { accountDeleting = true; renderAccount(); });
   api.ref = 'carol';
@@ -329,43 +332,51 @@ test('別タブでアカウントが替わったら旧メニューと削除確�
   assert.deepEqual(api.writes, []);
 });
 
-test('サインインから戻ると同期を始め、別のアカウントで使っていた端末では先に聞く', async t => {
+test('サインインしている間は聞かずに同期し、履歴をすべて削除したときだけ止める', async t => {
   const { page, api, home } = await accountPage(t);
+  const syncing = ref => page.waitForFunction(ref => account?.user?.ref === ref && accountSyncing() && accountSync.state().at, ref);
   await page.goto(home);
-  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  await syncing('alice');
+  assert.equal(api.synced, 'alice');
+  assert.equal(await page.locator('[data-act=account].attention').count(), 0);
+  // 前に別のアカウントで使っていた端末でも、確かめずに今のアカウントと同期する
+  api.ref = 'bob';
+  await page.goto(home + '?b#account=signed-in');
+  await syncing('bob');
+  assert.equal(api.synced, 'bob');
+  assert.equal(await page.evaluate(() => accountDialog.open), false);
+  // 前の世代のまま止まっていた端末も、聞かずに合わせ直す
+  await page.evaluate(() => accountSync.turnOff());
+  api.epoch = 2;
+  await page.reload();
+  await syncing('bob');
+  // 履歴をすべて削除したときは止まったままで、本人が再開する
+  await page.evaluate(() => { localStorage.setItem('magi_history_cleared', 'x'); accountTouch(0); });
+  await page.waitForFunction(() => !accountSyncing());
+  await page.reload();
+  await page.waitForFunction(() => account?.user);
   assert.equal(await page.evaluate(() => accountSyncing()), false);
   assert.equal(await page.locator('[data-act=account].attention').count(), 1);
-  // URL だけでは始めない
-  await page.goto(home + '?0#account=signed-in');
-  await page.waitForFunction(() => account?.user?.ref === 'alice');
-  assert.equal(await page.evaluate(() => accountSyncing()), false);
-  // サインインの画面から進んだタブは、取得に失敗しても、つながったところで始める
-  const leave = () => page.evaluate(() => localStorage.setItem('tk.account.sync-start', String(Date.now())));
-  await leave();
-  api.offline = true;
-  await page.goto(home + '?a#account=signed-in');
-  await page.waitForFunction(() => sessionStorage.getItem('tk.account.sync-start') === '1');
-  api.offline = false;
-  await page.reload();
-  await page.waitForFunction(() => account?.user && accountSyncing());
-  assert.equal(await page.evaluate(() => accountDialog.open), false);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.account.sync-start')), null);
-  api.ref = 'bob';
-  await leave();
-  await page.goto(home + '?b#account=signed-in');
-  await page.waitForFunction(() => account?.user?.ref === 'bob' && accountDialog.open);
-  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  await page.click('[data-act=account]');
   await page.click('#account-options [data-value=sync]');
-  await page.waitForFunction(() => accountSyncing());
+  await syncing('bob');
+  // 止まったままサインアウトしても、入り直すと始まる
+  await page.evaluate(() => { accountSync.turnOff(); accountDialog.close(); });
+  await page.click('[data-act=account]');
+  await page.click('#account-options [data-value=logout]');
+  await page.waitForFunction(() => !account.user);
+  await page.reload();
+  await syncing('bob');
 });
 
-test('同期を有効にする直前の再確認で別のアカウントになったら中止する', async t => {
+test('同期を再開する直前の再確認で別のアカウントになったら、その人として同期する', async t => {
   const { page, api, home } = await accountPage(t);
   await page.goto(home);
-  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  await page.waitForFunction(() => accountSyncing());
+  await page.evaluate(() => accountSync.turnOff());
   api.ref = 'bob';
   await page.evaluate(() => accountAction(accountTurnOn));
-  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  assert.equal(await page.evaluate(() => accountSync.state().owner), 'bob');
 });
 
 for (const result of ['signed-in', 'created']) {

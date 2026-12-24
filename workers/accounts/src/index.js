@@ -14,14 +14,13 @@
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
-//   POST /user/api/magi/clear     アカウントに置いた同期データを消す
 //
 // ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない。
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
 import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, emailOf, management, offered, passkeysOf, redeemCode } from './oidc.js';
-import { calledName, clear, PERSONAL, pull, push, setCalledName } from './sync.js';
+import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
 const DAY = 86_400_000;
@@ -519,7 +518,6 @@ const ROUTES = {
   'POST /user/api/meditation': meditation,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),
-  'POST /user/api/magi/clear': async (request, env) => json(await clear(env, await requireSyncUser(request, env, { write: true }))),
 };
 
 // アプリの合い鍵で呼べるもの。アカウントの削除などは、ブラウザで本人確認をしてから行う
