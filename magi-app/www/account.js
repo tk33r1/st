@@ -10,7 +10,7 @@
  * - ほかの端末から消すのは、本人が消した会話だけ。上限で一覧から外れた会話や、ブラウザが消した保存は、削除とみなさない。
  * - 設定は、最後に合わせた中身（body）も覚える。記憶を両方の端末で変えたとき、消した項目と増えた項目を見分けるため。
  * - 保存量の上限で断られた分（full）は、中身が変わるか、何かが消えて空きができるか、1日たつまで送り直さない。
- * - 呼び方・カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
+ * - 呼び方は、プロフィールの名前と同じもの（accounts Worker がそろえる）。カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
  * - 画像の付いた会話は送らない（画像を落とした写しが、元の会話を上書きしないように）。一時チャットは扱わない。 */
 function createAccountSync(io) {
   var STATE = 'magi_sync_v1', DELETED = 'magi_sync_deleted_v1', CHOICES = 'magi_sync_choices_v1', CLEARED = 'magi_history_cleared';
@@ -222,8 +222,17 @@ function accountCleanSetting(name, value) {
 // base は、この端末が最後にアカウントと合わせた中身（初めて合わせるときは無い）
 function accountMergeSetting(name, own, theirs, base) {
   if (name === 'magi_personalization_v1') {
-    const empty = value => { const p = JSON.parse(value); return !p.preferred_name.trim() && !p.custom_instructions.trim(); };
-    return empty(own) ? theirs : empty(theirs) ? own : null;
+    // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
+    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {}, out = { version: 1, enabled: true };
+    for (const key of ['preferred_name', 'custom_instructions']) {
+      const a = mine[key], b = account[key];
+      if (b === before[key]) out[key] = a;
+      else if (a === before[key] || a === b || !a.trim()) out[key] = b;
+      else if (!b.trim()) out[key] = a;
+      else if (key === 'preferred_name') out[key] = b;
+      else return null; // 本人に選んでもらう
+    }
+    return accountCleanSetting(name, JSON.stringify(out)) ?? theirs;
   }
   if (name !== 'magi_memory_v1') return theirs;
   // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
@@ -391,6 +400,11 @@ function accountSignedOut(note) {
   renderAccount();
 }
 const accountExpired = () => accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'));
+// 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
+function accountRename() {
+  const name = refreshAgentPersonalization()?.preferred_name;
+  if (name && name !== account.user.name) account = { ...account, user: { ...account.user, name, called: true } };
+}
 async function runAccountSync() {
   accountTimer = 0;
   if (!accountSyncing()) return;
@@ -412,6 +426,7 @@ async function runAccountSync() {
     if (account.user?.ref !== owner) return;
     if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
     if (report && !report.full) accountTold = '';
+    if (report && !accountChoice()) accountRename();
     if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'), tr('Your account storage is full.', 'アカウントの保存量が上限です'));
     else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images, shared articles or too much text stay on this device.`, `画像や共有した記事のある会話、長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
   } catch (error) {

@@ -292,31 +292,59 @@ test('名前とアイコン: 本人が変えられ、方法を外しても残り
   const first = (await me.session()).user.name; assert.ok(first); assert.equal((await me.session()).user.icon, '');
   assert.equal((await post(me, { name: 'A' }, { 'X-ST-CSRF': 'bad' })).status, 403);
   assert.equal((await post(me, { name: 'A' }, { 'X-ST-Account': other.ref })).status, 409);
-  for (const bad of [{}, { name: '' }, { name: ' \n ' }, { name: '\u200b' }, { name: null }, { name: 1 }, { name: 'あ'.repeat(41) }, { icon: '' }, { icon: 1 }, { icon: 'https://example.com/a.png' },
+  for (const bad of [{}, { name: '' }, { name: ' \n ' }, { name: '\u200b' }, { name: null }, { name: 1 }, { name: 'あ'.repeat(51) }, { icon: '' }, { icon: 1 }, { icon: 'https://example.com/a.png' },
     { icon: 'data:image/svg+xml;base64,PHN2Zz4=' }, { icon: 'data:image/webp;base64,PHN2Zz4=' }, { icon: jpeg + '"onerror=' }, { name: 'B', icon: 'x' }]) assert.equal((await post(me, bad)).status, 400, JSON.stringify(bad));
   assert.equal((await post(me, { icon: webp + 'A'.repeat(24000) })).status, 400);
   assert.equal((await post(me, { icon: webp + 'A'.repeat(40000) })).status, 413);
   assert.equal((await me.session()).user.name, first);
-  assert.deepEqual(await (await post(me, { name: '  武田\n 伸也👩‍💻 ', icon: webp })).json(), { name: '武田 伸也👩‍💻', icon: webp });
-  assert.deepEqual(await (await post(phone, { icon: jpeg })).json(), { name: '武田 伸也👩‍💻', icon: jpeg });
+  assert.deepEqual(await (await post(me, { name: '  武田\n 伸也👩‍💻 ', icon: webp })).json(), { name: '武田 伸也👩‍💻', called: true, icon: webp });
+  assert.deepEqual(await (await post(phone, { icon: jpeg })).json(), { name: '武田 伸也👩‍💻', called: true, icon: jpeg });
   const { user } = await me.session(); assert.equal(user.name, '武田 伸也👩‍💻'); assert.equal(user.icon, jpeg);
   assert.notEqual((await other.session()).user.name, user.name); assert.equal((await other.session()).user.icon, '');
-  // MAGI の同期とは混ざらない
+  // MAGI に置くのは呼び方だけ
   assert.equal((await me.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } })).status, 200);
-  assert.deepEqual((await (await me.send('GET', '/user/api/magi/sync?epoch=1')).json()).items.map(row => row.id), ['chat:a']);
+  assert.deepEqual((await (await me.send('GET', '/user/api/magi/sync?epoch=1')).json()).items.map(row => row.id), ['set:magi_personalization_v1', 'chat:a']);
   assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200);
   assert.equal((await me.session()).user.icon, jpeg);
   // 名前の出どころだった方法を外しても、決めた名前は変わらない
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
   assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: nowSeconds() }), 'unlinked');
   assert.equal((await me.session()).user.name, '武田 伸也👩‍💻');
-  assert.deepEqual(await (await post(me, { icon: null })).json(), { name: '武田 伸也👩‍💻', icon: '' });
+  assert.deepEqual(await (await post(me, { icon: null })).json(), { name: '武田 伸也👩‍💻', called: true, icon: '' });
   let status; for (let i = 0; i < 60 && status !== 429; i++) status = (await post(me, { name: 'n' + i })).status;
   assert.equal(status, 429);
   assert.equal(await confirmDelete(me, passkey), 'confirm-delete');
   assert.equal((await deleteAccount(me)).status, 200);
   assert.equal(count(ctx, 'sync_items'), 0);
   assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM counters WHERE key LIKE 'profile:%'").get().n, 0);
+});
+
+test('名前と MAGI の呼び方: 1つの名前として扱い、どちらで変えても両方が変わる', async () => {
+  const ctx = setup(), me = browser(ctx), db = ctx.env.DB.db; await me.signIn(google);
+  const KEY = 'set:magi_personalization_v1', setting = (name, text = '', enabled = true) => JSON.stringify({ version: 1, enabled, preferred_name: name, custom_instructions: text });
+  const items = async (epoch = 1) => (await (await me.send('GET', '/user/api/magi/sync?epoch=' + epoch)).json()).items;
+  const push = async (base, body, epoch = 1) => (await (await me.send('POST', '/user/api/magi/sync', { body: { epoch, items: [{ id: KEY, base, body }] } })).json()).results[0];
+  const user = async () => { const { name, called } = (await me.session()).user; return [name, called]; };
+  const later = app => db.exec(`UPDATE sync_items SET updated_at = updated_at + 1000 WHERE app = '${app}'`);
+  // サインインの方法から取っただけの名前は、MAGI に渡さない
+  assert.deepEqual(await user(), ['Shinya T', false]); assert.deepEqual(await items(), []);
+  // MAGI の設定で決めた呼び方が、プロフィールの名前になる
+  const first = await push(0, setting('たけださん', '短く')); assert.equal(first.status, 'ok'); assert.deepEqual(await user(), ['たけださん', true]);
+  // プロフィールで変えると、カスタム指示を残して呼び方だけが変わり、ふつうの同期で届く
+  assert.equal((await me.send('POST', '/user/api/profile', { body: { name: '\u200f伸也' } })).status, 200);
+  let [item] = await items(); assert.equal(item.body, setting('伸也', '短く')); assert.ok(item.rev > first.rev); assert.deepEqual(await user(), ['伸也', true]);
+  assert.equal((await push(first.rev, setting('古い'))).status, 'conflict');
+  // 変わっていなければ書かない
+  await user(); assert.equal((await items())[0].rev, item.rev);
+  // 後から MAGI の設定で変えた方も、プロフィールに出る。空にしたら呼ばず、決めた名前だけを出す
+  let done = await push(item.rev, setting('Shin')); later('magi'); assert.deepEqual(await user(), ['Shin', true]); assert.equal((await items())[0].body, setting('Shin'));
+  done = await push(done.rev, setting('', '短く')); later('magi'); assert.deepEqual(await user(), ['伸也', false]);
+  // 前から決めてあった名前は、開いたときに写す。オフにしていた古い指示や壊れた中身は引き継がない
+  done = await push(done.rev, setting('旧', '使わない指示', false)); later('profile'); later('profile'); later('profile'); assert.deepEqual(await user(), ['伸也', true]); assert.equal((await items())[0].body, setting('伸也'));
+  done = await push((await items())[0].rev, { x: 1 }); later('profile'); later('profile'); later('profile'); assert.deepEqual(await user(), ['伸也', true]); assert.equal((await items())[0].body, setting('伸也'));
+  // MAGI のデータを消しても名前は残り、呼び方だけが新しい世代に戻る
+  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200); assert.deepEqual(await user(), ['伸也', true]);
+  assert.deepEqual((await items(2)).map(row => row.body), [setting('伸也')]);
 });
 
 test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両方から消し、ほかの人は残す', async () => {
@@ -698,6 +726,16 @@ test('同期: 呼び方などが両方で違えば、選ぶまでどちらも変
     b.sync.choose('me', useAccount); await b.run(); await a.run();
     assert.equal(a.settings.me, useAccount ? 'A' : 'B'); assert.equal(b.settings.me, useAccount ? 'A' : 'B'); assert.equal(b.sync.choices().length, 0);
   }
+});
+
+test('同期: 呼び方はアカウントの方にそろえ、カスタム指示は両方で変えたときだけ聞く', () => {
+  const merge = new Function('accountCleanSetting', home.slice(home.indexOf('function accountMergeSetting('), home.indexOf('function accountReadSettings(')) + '; return accountMergeSetting;')((_name, value) => value);
+  const set = (name, text) => JSON.stringify({ version: 1, enabled: true, preferred_name: name, custom_instructions: text });
+  for (const [own, theirs, base, want] of [
+    [['', ''], ['A', 'x'], null, ['A', 'x']], [['B', 'y'], ['', ''], null, ['B', 'y']], [['B', ''], ['A', 'x'], null, ['A', 'x']], [['B', 'y'], ['A', ''], null, ['A', 'y']],
+    [['B', 'y'], ['A', 'x'], null, null], [['B', 'x'], ['A', 'x'], null, ['A', 'x']],
+    [['O', 'y'], ['A', 'x'], ['O', 'x'], ['A', 'y']], [['B', 'x'], ['O', 'z'], ['O', 'x'], ['B', 'z']], [['O', ''], ['A', 'x'], ['O', 'x'], ['A', '']], [['B', 'y'], ['A', 'z'], ['O', 'x'], null], [['B', 'x'], ['A', 'x'], ['O', 'x'], ['A', 'x']],
+  ]) assert.equal(merge('magi_personalization_v1', set(...own), set(...theirs), base && set(...base)), want && set(...want), JSON.stringify([own, theirs, base]));
 });
 
 test('同期: 片方で消した記憶は、もう片方で増えた記憶と混ざっても戻らない', async () => {

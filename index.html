@@ -11181,6 +11181,7 @@ function bindAgentAppearance(panel, chooseLanguage) {
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
     + '<label for="personal-name" id="personal-name-label">' + tr('Name', '呼び方') + '<small id="personal-name-count"></small></label><input id="personal-name" type="text" autocomplete="off" placeholder="' + tr('What should MAGI call you?', '例：たけださん') + '">'
+    + (typeof accountSync !== 'undefined' && accountSync && accountSyncing() ? '<p class="agent-settings-meta">' + tr('This is the same name as in your tk.st profile. Changing it here changes your profile too.', 'tk.st のプロフィールの名前と同じものです。ここで変えると、プロフィールの名前も変わります。') + '</p>' : '')
     + '<label for="personal-instructions">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
     + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
@@ -18678,7 +18679,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
  * - ほかの端末から消すのは、本人が消した会話だけ。上限で一覧から外れた会話や、ブラウザが消した保存は、削除とみなさない。
  * - 設定は、最後に合わせた中身（body）も覚える。記憶を両方の端末で変えたとき、消した項目と増えた項目を見分けるため。
  * - 保存量の上限で断られた分（full）は、中身が変わるか、何かが消えて空きができるか、1日たつまで送り直さない。
- * - 呼び方・カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
+ * - 呼び方は、プロフィールの名前と同じもの（accounts Worker がそろえる）。カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
  * - 画像の付いた会話は送らない（画像を落とした写しが、元の会話を上書きしないように）。一時チャットは扱わない。 */
 function createAccountSync(io) {
   var STATE = 'magi_sync_v1', DELETED = 'magi_sync_deleted_v1', CHOICES = 'magi_sync_choices_v1', CLEARED = 'magi_history_cleared';
@@ -18890,8 +18891,17 @@ function accountCleanSetting(name, value) {
 // base は、この端末が最後にアカウントと合わせた中身（初めて合わせるときは無い）
 function accountMergeSetting(name, own, theirs, base) {
   if (name === 'magi_personalization_v1') {
-    const empty = value => { const p = JSON.parse(value); return !p.preferred_name.trim() && !p.custom_instructions.trim(); };
-    return empty(own) ? theirs : empty(theirs) ? own : null;
+    // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
+    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {}, out = { version: 1, enabled: true };
+    for (const key of ['preferred_name', 'custom_instructions']) {
+      const a = mine[key], b = account[key];
+      if (b === before[key]) out[key] = a;
+      else if (a === before[key] || a === b || !a.trim()) out[key] = b;
+      else if (!b.trim()) out[key] = a;
+      else if (key === 'preferred_name') out[key] = b;
+      else return null; // 本人に選んでもらう
+    }
+    return accountCleanSetting(name, JSON.stringify(out)) ?? theirs;
   }
   if (name !== 'magi_memory_v1') return theirs;
   // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
@@ -19163,6 +19173,11 @@ function accountReadSettings() {
       accountNote = tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。');
       renderAccount();
     }
+    // 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
+    function accountRename() {
+      const name = refreshAgentPersonalization()?.preferred_name;
+      if (name && name !== account.user.name) account = { ...account, user: { ...account.user, name, called: true } };
+    }
     async function runAccountSync() {
       accountTimer = 0;
       if (accountDeleting || !accountSyncing()) return;
@@ -19182,6 +19197,7 @@ function accountReadSettings() {
         if (account.user?.ref !== owner) return;
         if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
         if (report && !report.full) accountTold = '';
+        if (report && !accountChoice()) accountRename();
         if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'));
         else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images or too long to sync stay on this device.`, `画像つき・長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
         if (accountChoice() && !accountAsked) {
@@ -19436,11 +19452,11 @@ function accountReadSettings() {
             accountNote = tr('Synced data was deleted. It is saved again if you resume sync or sign in again.', '同期したデータを削除しました。同期を再開するか、もう一度サインインすると、また保存します。');
           }));
       } else if (editing) {
-        const first = Array.from(user.name || '').slice(0, 40).join('').trim();
+        const first = Array.from(user.name || '').slice(0, 50).join('').trim();
         const draft = accountDraft ||= { first, name: first, firstIcon: user.icon || '', icon: user.icon || '', loading: null };
         title(tr('Edit profile', 'プロフィールを編集'));
         note('account-alert');
-        // 入力の上限は accounts Worker と同じ40文字。maxlength は絵文字などを2つ以上に数えるので、余裕を持たせて保存のときに数える
+        // 入力の上限は accounts Worker と同じ50文字。maxlength は絵文字などを2つ以上に数えるので、余裕を持たせて保存のときに数える
         accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"><div></div></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label><div class="account-field fixed" hidden><span></span><span class="account-email"></span></div>');
         const photo = accountOptions.querySelector('.account-photo'), file = photo.nextElementSibling, name = accountOptions.querySelector('#account-name');
         const fail = message => { accountNote = message; renderAccount(true, 'name'); };
@@ -19449,14 +19465,15 @@ function accountReadSettings() {
         paintEmail();
         name.value = draft.name; name.disabled = accountBusy;
         name.addEventListener('input', () => { draft.name = name.value; });
-        text(tr('Only you can see your profile. What MAGI calls you is set in MAGI’s settings.', 'プロフィールは、自分の画面にだけ表示されます。MAGI からの呼び方は、MAGI の設定で決めます。'));
+        text(tr('MAGI calls you by this name too. Your photo and email appear only on your own screens.', 'MAGI も、この名前で呼びます。写真とメールアドレスは、自分の画面にだけ表示されます。'));
         const actions = document.createElement('div');
         actions.className = 'account-actions';
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => showAccountView('manage')));
         const save = big('save', tr('Save', '保存'), () => {
-          const chosen = draft.name.trim(), named = chosen !== draft.first;
-          if (named && !chosen) { fail(tr('Enter a name.', '名前を入力してください。')); return; }
-          if (named && Array.from(chosen).length > 40) { fail(tr('Use up to 40 characters for your name.', '名前は40文字までにしてください。')); return; }
+          // サインインの方法から取っただけの名前は、変えなくても、保存したときに本人の名前（MAGI の呼び方）になる
+          const chosen = draft.name.trim(), changed = chosen !== draft.first, named = changed || !!chosen && user.called === false;
+          if (changed && !chosen) { fail(tr('Enter a name.', '名前を入力してください。')); return; }
+          if (named && Array.from(chosen).length > 50) { fail(tr('Use up to 50 characters for your name.', '名前は50文字までにしてください。')); return; }
           // 開いたときから変えたものだけを送る（ほかの端末で変えた方を戻さない）
           const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon || null } : {}) };
           accountNote = '';
@@ -19480,6 +19497,7 @@ function accountReadSettings() {
             account = { ...account, user: { ...account.user, ...saved } }; // 入れ替えて、先に始まっていた読み込みが古い内容に戻さないようにする
             if (accountView === 'profile') accountView = 'manage';
             accountNote = tr('Your profile was updated.', 'プロフィールを更新しました。');
+            accountTouch(0); // 新しい呼び方を、この端末の MAGI に受け取る
           });
         });
         save.classList.add('primary');

@@ -34,7 +34,7 @@
           <tr><th scope="row">GitHub の公開プロフィール（ユーザー名、名前、公開しているメールアドレス、プロフィール画像など）と、GitHub の利用者 ID</th><td data-label="使う目的">本人の確認、本人の画面での表示（メールアドレス）</td><td data-label="保存する場所">Auth0</td></tr>
           <tr><th scope="row">LINE の公開プロフィール（表示名、プロフィール画像など）と、LINE の利用者 ID</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
           <tr><th scope="row">登録したメールアドレス、パスキーの公開鍵、元に戻せない形に変えたパスワード</th><td data-label="使う目的">本人の確認、本人の画面での表示（メールアドレス）</td><td data-label="保存する場所">Auth0</td></tr>
-          <tr><th scope="row">表示する名前（Google、GitHub、LINE の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）、「アカウントの管理」で決めた名前、「アカウントの管理」で選んだアイコンの写真（小さく作り直したもの）、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+          <tr><th scope="row">表示する名前（Google、GitHub、LINE の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）、「アカウントの管理」で決めた名前、「アカウントの管理」で選んだアイコンの写真（小さく作り直したもの）、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け、MAGI からの呼び方（自分で決めた名前だけ）</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
           <tr><th scope="row">サインインの状態を示す Cookie。Android アプリでは、アプリの中に保存する同じ役割の値</th><td data-label="使う目的">サインインを保つこと</td><td data-label="保存する場所">ブラウザかアプリ。照合用の値だけを tk.st（Cloudflare）に保存</td></tr>
           <tr><th scope="row">瞑想を完遂した段階と更新日時</th><td data-label="使う目的">進捗と解放した機能の引き継ぎ</td><td data-label="保存する場所">サインイン中は tk.st（Cloudflare）。ブラウザのタブにも進捗を保存</td></tr>
           <tr><th scope="row">接続元の IP アドレスを、元に戻しにくい形に変えた値</th><td data-label="使う目的">回数の制限、不正利用の防止</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
@@ -42,6 +42,7 @@
       </table>
       <ul>
         <li>tk.st のデータベースには、メールアドレスの全体と、Google、GitHub、LINE のプロフィール画像を保存しません。メールアドレスは、「アカウントの管理」を開いたときに Auth0 から読んで、本人の画面にだけ表示します。</li>
+        <li>「アカウントの管理」で決めた名前は、MAGI の設定の「呼び方」と同じものです。どちらで変えても、両方が変わります。MAGI の回答を作るときに、外部の AI 事業者へ送ります。Google、GitHub、LINE から受け取った名前は、「アカウントの管理」の「編集」で保存するまで送りません。</li>
         <li>アイコンに選んだ写真は、端末の中で小さく作り直してから送ります。元の写真と、撮影場所などの情報は送りません。</li>
         <li>Auth0 も、サインインの記録として IP アドレスやブラウザの種類などを扱います。</li>
         <li>Google、GitHub、LINE から受け取った情報は、サインインと、本人の画面での表示のためだけに使います。広告に使ったり、販売したりしません。Google API サービスのユーザーデータに関するポリシー（限定的な使用の要件を含む）に従います。</li>
