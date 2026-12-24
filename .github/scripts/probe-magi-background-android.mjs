@@ -90,7 +90,7 @@ try {
       ? Promise.resolve(new Response(JSON.stringify({ features: { privacy_contract: 1, personalization: true } }), { headers: { 'Content-Type': 'application/json' } }))
       : Promise.reject(new Error('B3 native test blocks JS fetch'));
     localStorage.setItem('magi_location_enabled', '0'); // 合成試験では位置権限・測位を求めない。
-    saveAgentPersonalization({ version: 1, enabled: personalization, preferred_name: 'SYNTHETIC-NAME', custom_instructions: '' });
+    saveAgentPersonalization({ version: 1, enabled: personalization, preferred_name: 'SYNTHETIC-NAME', custom_instructions: 'Synthetic instructions.' });
     syncCurrentToSaved(); resetAgent(); agentInput.value = 'B3 synthetic background probe';
     const make = nativeConversation.id; nativeConversation.id = () => (window.nativeTestId = make());
     agentSend();
