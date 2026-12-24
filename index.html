@@ -11156,9 +11156,9 @@ function agentFlag(key, onByDefault) {
   try { var value = localStorage.getItem(key); return onByDefault ? value !== '0' : value === '1'; }
   catch (_) { return false; }
 }
-// agentSettingCard のスイッチ（#<id>-toggle・#<id>-status）を agentFlag の設定につなぐ。保存できなければ状態の行に出す
 // 会話や、アカウントに保存する設定を変えたら、少し待ってまとめて同期する（サインインしていなければ何もしない）
 function agentSyncSoon() { if (typeof accountSync !== 'undefined' && accountSync) accountTouch(); }
+// agentSettingCard のスイッチ（#<id>-toggle・#<id>-status）を agentFlag の設定につなぐ。保存できなければ状態の行に出す
 function bindAgentFlagSetting(panel, id, key, onByDefault) {
   var toggle = panel.querySelector('#' + id + '-toggle'), status = panel.querySelector('#' + id + '-status');
   if (!toggle) return;
@@ -14156,7 +14156,7 @@ function agentEmojiRecent() {
   } catch (_) { return []; }
 }
 function rememberAgentEmoji(em) {
-  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); } catch (_) {}
+  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); agentSyncSoon(); } catch (_) {}
 }
 function closeAgentEmojiPicker(focus) {
   closeAgentHoverReactions(false);
@@ -19096,6 +19096,7 @@ function accountReadSettings() {
       try {
         const report = await accountSync.run(owner);
         if (account.user?.ref !== owner) return;
+        if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
         if (report && !report.full) accountTold = '';
         if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'));
         else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images or too long to sync stay on this device.`, `画像つき・長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
@@ -19421,6 +19422,7 @@ function accountReadSettings() {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
       accountView = '';
+      if (accountPasskey === null) accountPasskey = undefined; // 聞けなかったときは、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
       if (!account?.user) accountNote = '';
       accountButton.setAttribute('aria-expanded', 'false');
@@ -19498,7 +19500,7 @@ function accountReadSettings() {
       setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
       window.addEventListener('online', () => { saveMeditation(); accountTouch(500); });
       document.addEventListener('visibilitychange', () => {
-        // 変えた直後に画面を離れても、待っていた分をその場で送る
+        // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
         if (document.visibilityState !== 'visible') { if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
         accountTouch(500);
         if (account?.user && !accountBusy) refreshAccount().catch(() => {});

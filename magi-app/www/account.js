@@ -332,6 +332,11 @@ function accountSettleCurrent() {
 }
 const accountEditing = () => !!document.querySelector('#agent-settings-panel .personal-actions:not([hidden])')
   || [...document.querySelectorAll('#memory-editor textarea')].some(area => area.value !== area.defaultValue);
+// 画面を離れている間の同期で知らせることができたら、戻ったときに出す（すぐ消える知らせを見落とさせない）
+function accountNotice(message) {
+  if (document.visibilityState === 'visible') { agentToast(message); return; }
+  document.addEventListener('visibilitychange', () => accountNotice(message), { once: true });
+}
 var accountSync = !accountAllowed ? null : createAccountSync({
   storage: localStorage, hash: window.MagiWebHistory.hash, now: () => Date.now(), request: accountRequest,
   newId: () => 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
@@ -364,7 +369,7 @@ var accountSync = !accountAllowed ? null : createAccountSync({
     if (panel) agentRefreshImportedSettings(panel, keys);
     else { agentReplyModeValue = undefined; renderAgentReplyMode(); }
   },
-  onCopies: () => agentToast(tr('A chat changed on two devices. Both were kept.', '2つの端末で変わった会話を両方残しました')),
+  onCopies: () => accountNotice(tr('A chat changed on two devices. Both were kept.', '2つの端末で変わった会話を両方残しました')),
   // 複数のタブが同時に動かさない。ほかのタブが動いていれば任せる
   lock: work => navigator.locks ? navigator.locks.request('st-account-sync', { ifAvailable: true }, lock => lock ? work() : null) : work(),
   schedule: () => accountTouch()
@@ -398,13 +403,14 @@ async function runAccountSync() {
   if (accountSyncShown) renderAccount();
   const tell = (message, short) => {
     accountSyncNote = message;
-    if (accountTold !== message && !document.getElementById('agent-account-panel')) agentToast(short);
+    if (accountTold !== message && !document.getElementById('agent-account-panel')) accountNotice(short);
     accountTold = message;
   };
   const stopped = tr('Sync has stopped. See Account.', '同期が止まりました。「アカウント」を確認してください');
   try {
     const report = await accountSync.run(owner);
     if (account.user?.ref !== owner) return;
+    if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
     if (report && !report.full) accountTold = '';
     if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'), tr('Your account storage is full.', 'アカウントの保存量が上限です'));
     else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images, shared articles or too much text stay on this device.`, `画像や共有した記事のある会話、長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
@@ -666,7 +672,7 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
   setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
   window.addEventListener('online', () => accountTouch(500));
   document.addEventListener('visibilitychange', () => {
-    // 変えた直後に画面を離れても、待っていた分をその場で送る
+    // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
     if (document.visibilityState !== 'visible') { if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
     accountTouch(500);
     if (account?.user && !accountBusy) refreshAccount().catch(() => {});

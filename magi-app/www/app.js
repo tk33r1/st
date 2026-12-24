@@ -876,7 +876,7 @@ function agentEmojiRecent() {
   } catch (_) { return []; }
 }
 function rememberAgentEmoji(em) {
-  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); } catch (_) {}
+  try { localStorage.setItem('magi_emoji_recent', JSON.stringify([em].concat(agentEmojiRecent().filter(function (old) { return old !== em; })).slice(0, 42))); agentSyncSoon(); } catch (_) {}
 }
 function closeAgentEmojiPicker(focus) {
   closeAgentHoverReactions(false);
@@ -2478,9 +2478,9 @@ function agentFlag(key, onByDefault) {
   try { var value = localStorage.getItem(key); return onByDefault ? value !== '0' : value === '1'; }
   catch (_) { return false; }
 }
-// agentSettingCard のスイッチ（#<id>-toggle・#<id>-status）を agentFlag の設定につなぐ。保存できなければ状態の行に出す
 // 会話や、アカウントに保存する設定を変えたら、少し待ってまとめて同期する（サインインしていなければ何もしない）
 function agentSyncSoon() { if (typeof accountSync !== 'undefined' && accountSync) accountTouch(); }
+// agentSettingCard のスイッチ（#<id>-toggle・#<id>-status）を agentFlag の設定につなぐ。保存できなければ状態の行に出す
 function bindAgentFlagSetting(panel, id, key, onByDefault) {
   var toggle = panel.querySelector('#' + id + '-toggle'), status = panel.querySelector('#' + id + '-status');
   if (!toggle) return;
