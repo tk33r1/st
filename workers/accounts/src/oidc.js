@@ -100,9 +100,19 @@ export async function deleteAuth0Users(env, subs) {
     if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
   }
 }
-// パスキーをもう作ってあるか。権限（read:authentication_methods）が無いと 403 になる
-export async function hasPasskey(env, sub) {
-  const response = await (await management(env))('GET', sub, '/authentication-methods');
+// 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
+export async function passkeysOf(env, sub) {
+  const call = await management(env), response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
-  return (await response.json()).some(row => row.type === 'passkey');
+  const rows = await response.json(), ids = rows.filter(row => row.type === 'passkey').map(row => row.id);
+  return {
+    count: ids.length, password: rows.some(row => row.type === 'password'),
+    // 全部消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
+    async remove() {
+      for (const id of ids) {
+        const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id));
+        if (!ok && status !== 404) throw new Error('mgmt_passkey_' + status);
+      }
+    },
+  };
 }

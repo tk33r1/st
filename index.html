@@ -18882,7 +18882,7 @@ function accountReadSettings() {
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountAsked = false, accountSyncNote = '', accountTold = '';
     // パスキーを作ってあるか。undefined: まだ聞いていない、'asking': 聞いている、true・false、null: 分からない
-    let accountPasskey;
+    let accountPasskey, accountPasskeyRemovable = false;
 
     // 会話同期のオン・オフとは独立。タブ内の未送信分も本人ごとに分ける。
     const meditationSaving = new Set();
@@ -18936,9 +18936,9 @@ function accountReadSettings() {
     async function askPasskey() {
       const owner = account.user.ref;
       accountPasskey = 'asking';
-      const { passkey } = await accountRequest('GET', 'passkey').catch(() => ({}));
+      const { passkey, removable } = await accountRequest('GET', 'passkey').catch(() => ({}));
       if (account?.user?.ref !== owner) return;
-      accountPasskey = passkey ?? null;
+      accountPasskey = passkey ?? null; accountPasskeyRemovable = !!removable;
       renderAccount();
     }
     async function saveMeditation() {
@@ -19204,7 +19204,7 @@ function accountReadSettings() {
       const user = account?.user, owner = user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => accountView === 'unlink-' + method);
-      const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey'].includes(accountView));
+      const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey', 'passkey-remove'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
       const guest = !user && !accountView; // 未サインインのメニュー
       accountDialog.classList.toggle('guest', guest);
@@ -19294,6 +19294,12 @@ function accountReadSettings() {
             + (accountPasskey === false ? '' : tr(' If you registered this email with a passkey, you already have one and do not need to add it.', 'メールアドレスをパスキーで登録した方は、もうパスキーがあるので、追加は要りません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'passkey-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
+      } else if (accountView === 'passkey-remove') {
+        confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
+          tr('You will no longer be able to sign in to this account with a passkey. You can still sign in with your email and password. If you have not set a password, you can set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out. To confirm it is you, sign in on the next page.',
+            'このアカウントに、パスキーでは入れなくなります。メールアドレスとパスワードでは入れます。パスワードを決めていないときは、サインインの画面の「アカウントにログインできませんか？」から決められます。ほかの端末はサインアウトします。次の画面で本人確認のためにサインインすると、外れます。'),
+          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          'passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove'));
       } else if (accountView === 'clear') {
         confirmView(tr('Delete synced data?', '同期したデータを削除しますか？'),
           tr('All MAGI data saved in your account will be deleted, and sync stops here. Chats on your devices are kept.',
@@ -19344,10 +19350,10 @@ function accountReadSettings() {
           methods(name, own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), icon,
             !own ? ['link-' + method, tr('Add', '追加'), tr('Add ' + name, ja + 'を追加'), () => accountStart('link', method)]
               : removable && ['unlink-' + method, tr('Remove', '外す'), tr('Remove ' + name, ja + 'を外す'), () => showAccountView('unlink-' + method)]);
-          // パスキーがもうあるかは Auth0 しか知らない。あれば足せないので、ボタンを出さない。分からないときは、ボタンの先で両方の場合を案内する
+          // パスキーがもうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
           if (method === 'passkey' && own && offered.includes(method)) methods(tr('Passkey', 'パスキー'),
             accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountPasskey ? tr('Added', '登録済み') : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
-            !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
+            accountPasskey === true ? accountPasskeyRemovable && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(tr('Synced data', '同期したデータ'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
           + (accountSyncing() && accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''), '',
@@ -19471,6 +19477,7 @@ function accountReadSettings() {
         created: tr('Your account is ready. ', 'アカウントを作成しました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         linked: tr('Added. You can now sign in either way.', '追加しました。どの方法でもサインインできます。'),
         unlinked: tr('Sign-in method removed.', 'サインインの方法を外しました。'),
+        'passkey-removed': tr('Passkey removed. Delete the one left in your device’s password manager there.', 'パスキーを外しました。端末のパスワードマネージャーに残っている分は、そちらで消してください。'),
         'unlinked-pending': tr('Sign-in method removed. Its record at the sign-in service (Auth0) has not been deleted yet and will be retried automatically.', 'サインインの方法を外しました。外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。'),
         'passkey-done': tr('Done. If you created a passkey, you can use it the next time you sign in.', '完了しました。パスキーを作った場合は、次のサインインから使えます。')
       }, result);
@@ -19488,6 +19495,7 @@ function accountReadSettings() {
           'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
           'link-again': tr('The previous registration of that method has now been cleaned up. Add it once more.', 'その方法の前の登録が残っていたので、いま片付けました。もう一度追加してください。'),
           'link-pending': tr('The previous registration of that method is still being deleted. Try again later.', 'その方法の前の登録を、まだ削除しているところです。時間をおいてお試しください。'),
+          'passkey-kept': tr('Could not remove your passkey. Try again later.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。'),
           'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。'),
           deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
           'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')

@@ -58,10 +58,16 @@ function setup(overrides = {}) {
       assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
       return Response.json({ access_token: 'mgmt' });
     }
-    if (init?.method === 'DELETE' && url.startsWith(`https://${TENANT}/api/v2/users/`)) {
+    if (init?.method === 'DELETE' && url.startsWith(`https://${TENANT}/api/v2/users/`) && !url.includes('/authentication-methods/')) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       if (auth0.status < 300) removed.push(decodeURIComponent(url.split('/users/')[1]));
       return new Response(null, { status: auth0.status });
+    }
+    if (init?.method === 'DELETE' && url.includes('/authentication-methods/')) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt');
+      if (auth0.passkeyStatus) return new Response(null, { status: auth0.passkeyStatus });
+      const id = decodeURIComponent(url.split('/authentication-methods/')[1]); assert.ok(auth0.methods[1].some(row => row.id === id));
+      auth0.methods = [200, auth0.methods[1].filter(row => row.id !== id)]; return new Response(null, { status: 204 });
     }
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}/authentication-methods`) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
@@ -419,6 +425,33 @@ test('パスキーの有無: 本人の分だけを Auth0 に聞き、権限が�
   ctx.auth0.methods = [200, [{ type: 'password' }, { type: 'passkey', id: 'passkey|x', user_agent: 'x' }]]; assert.equal(await ask(), true);
   assert.equal(await ask({ headers: { 'X-ST-Account': 'other' } }), 409); assert.equal(await ask({ site: 'cross-site' }), 403);
   ctx.env.DB.db.prepare("UPDATE counters SET count = 100 WHERE key LIKE 'passkey:%'").run(); assert.equal(await ask(), null);
+});
+
+test('パスキーだけを外す: 本人確認のあとに全部消し、メールアドレスは残し、ほかの端末をサインアウトする', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), start = () => me.start({ intent: 'passkey-remove' }), now = { auth_time: nowSeconds() };
+  const two = () => [200, [{ type: 'passkey', id: 'passkey|a' }, { type: 'totp', id: 't' }, { type: 'passkey', id: 'passkey|b' }]], state = async () => (await me.send('GET', '/user/api/passkey')).json();
+  await me.signIn(google); assert.equal((await start()).status, 409); // メールアドレスの登録が無い
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey); await phone.signIn(passkey);
+  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true });
+  assert.equal(await me.finish(await start(), { ...google, auth_time: nowSeconds() - 400 }), 'failed'); // 前のサインインのままでは外せない
+  ctx.auth0.passkeyStatus = 403; assert.equal(await me.finish(await start(), { ...google, ...now }), 'passkey-kept'); assert.ok((await phone.session()).user);
+  ctx.auth0.passkeyStatus = 0; assert.equal(await me.finish(await start(), { ...google, ...now }), 'passkey-removed');
+  assert.deepEqual(ctx.auth0.methods[1], [{ type: 'totp', id: 't' }]); assert.deepEqual(ctx.removed, []);
+  assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']); assert.equal((await phone.session()).user, null);
+  assert.deepEqual(await state(), { passkey: false, removable: false });
+});
+
+test('パスキーだけを外す: ただ1つの入り方と、足したばかりの方法での確認では外さない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), now = { auth_time: nowSeconds() }, start = () => me.start({ intent: 'passkey-remove' }), one = { type: 'passkey', id: 'passkey|a' };
+  await me.signIn(passkey); ctx.auth0.methods = [200, [one]];
+  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false });
+  assert.equal(await me.finish(await start(), { ...passkey, ...now }), 'last-method'); assert.equal(ctx.auth0.methods[1].length, 1);
+  ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run();
+  await me.finish(await me.start({ intent: 'link', method: 'google' }), google);
+  assert.equal(await me.finish(await start(), { ...google, ...now }), 'too-new'); assert.equal(ctx.auth0.methods[1].length, 1);
+  ctx.auth0.methods = [200, [one, { type: 'password', id: 'p' }]];
+  assert.equal(await me.finish(await start(), { ...passkey, ...now }), 'passkey-removed');
+  const none = setup(), her = browser(none); await her.signIn(passkey); assert.equal((await her.start({ intent: 'passkey-remove' })).status, 503);
 });
 
 // ── 同期 ── トップページの区画をそのまま取り出し、本物の Worker につないで2台の端末を動かす

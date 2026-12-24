@@ -35,7 +35,7 @@ CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
 CREATE TABLE IF NOT EXISTS login_transactions (
   state_hash   TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
-  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / delete
+  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / delete
   user_id      TEXT,                           -- login 以外のときの本人
   method       TEXT,                           -- link で足す方法、unlink で外す方法
   nonce        TEXT NOT NULL,
