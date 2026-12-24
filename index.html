@@ -1280,16 +1280,27 @@
       border-radius: 6px;
       transition: color var(--duration-fast), background-color var(--duration-fast);
     }
+    #btn-reload svg { display: block }
+    #btn-sign-in {
+      height: 25px;
+      margin-block: -4px; /* スマホの低いタイトルバーを押し広げない */
+      padding: 0 9px;
+      color: var(--text-color);
+      background: var(--surface-hover);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font: 500 12px/1 var(--font-sans);
+      white-space: nowrap;
+      transition: border-color var(--duration-fast), color var(--duration-fast);
+    }
+    #btn-sign-in:is(:hover, :focus-visible) { border-color: var(--primary-color); color: var(--primary-color) }
+    #btn-sign-in[hidden] { display: none }
     .layout-btn:hover { color: var(--text-color); background: var(--surface-hover) }
     /* 開いている領域だけを塗る */
     .layout-btn[aria-expanded="true"] .layout-area { fill: currentColor }
-    @media (max-width: 359px) {
-      #reload-name { display: none }
-    }
     @media (min-width: 768px) and (max-width: 959px) {
       #titlebar { padding-inline: 10px }
       #titlebar > div:last-child { gap: 8px }
-      #btn-reload { gap: 4px }
     }
     #palette-keys { margin-left: auto; font-size: 11px }
     #breadcrumb { font-size: 11px; border-color: var(--border-subtle) }
@@ -2020,6 +2031,9 @@
         #titlebar .palette-launch { display: none }
         /* タイトルバーの高さいっぱいを押せるようにする */
         .layout-btn { width: 36px; height: 37px; margin-block: -8px }
+        /* 見た目の高さは変えず、押せる範囲だけをタイトルバーいっぱいに広げる */
+        #btn-sign-in, #btn-reload { position: relative }
+        :is(#btn-sign-in, #btn-reload)::after { content: ''; position: absolute; inset: -7px 0 }
         #sidebar-tree .tree-item, #tree-folder { min-height: 44px }
 
         #activitybar {
@@ -3408,7 +3422,9 @@
     #site-account.centered .layout-head { flex-direction: column; gap: 14px; padding: 32px 28px 0; border: 0; text-align: center }
     #site-account.centered .layout-head h2 { margin: 0; font-size: 20px; line-height: 1.4 }
     #site-account.centered #account-close { position: absolute; top: 8px; right: 8px }
-    #site-account.sign-in #account-logo { display: block; border-radius: 10px }
+    #site-account.sign-in #account-logo { display: block; width: 60px; height: 44px; fill: currentColor; stroke: none; color: #4ade80 }
+    /* 未サインインのメニューは、VS Code と同じく項目だけを並べる */
+    #site-account.guest .layout-head:not(:focus-within) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%) }
     #site-account.centered #account-options { padding: 8px 28px 26px }
     #site-account.centered #account-options p { padding: 0; font-size: 12px; line-height: 1.7 }
     #site-account.centered #account-options .account-lead { margin-bottom: 22px; font-size: 13px; text-align: center; text-wrap: balance }
@@ -4811,6 +4827,7 @@
     <symbol id="ic-arsenal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="10" /><line x1="22" y1="12" x2="18" y2="12" /><line x1="6" y1="12" x2="2" y2="12" /><line x1="12" y1="6" x2="12" y2="2" /><line x1="12" y1="22" x2="12" y2="18" /><circle cx="12" cy="12" r="3" />
     </symbol>
+    <symbol id="ic-st" viewBox="3 30 205 151" fill="currentColor" stroke="none"><path d="M94 60H33v22h61v81H3v-30h61v-21H3V30h91Zm106-30v30h-31v103h-30V60h-30V30Zm0 0"/><path d="M100 78H39v-2h2v21h-2v-2h63v86H7v-34h63v2h-2v-22h2v2H7V43h95v35Zm0-5v3h-2V45h2v2H9v-2h2v82H9v-2h63v26H9v-2h2v30H9v-2h91v2h-2V97h2v2H37V73Zm108-28v33h-33v-2h2v105h-34V76h2v2h-33V43h96Zm-4 0h2v2h-92v-2h3v31h-3v-3h33v106h-2v-2h30v2h-2V73h33v3h-2Zm0 0"/></symbol>
     <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </symbol>
@@ -4927,6 +4944,7 @@
         <span data-ja="コマンドパレット">Command Palette</span><span id="palette-keys" aria-hidden="true"></span>
       </button>
       <div class="flex items-center gap-4">
+        <button id="btn-sign-in" type="button" data-ja="サインイン" aria-haspopup="dialog" aria-controls="site-account" hidden>Sign in</button>
         <div id="layout-toggles" class="flex items-center">
           <button id="btn-customize-layout" class="layout-btn" type="button" title="Customize Layout" data-ja-title="レイアウトのカスタマイズ"
             aria-label="Customize Layout" data-ja-aria="レイアウトのカスタマイズ" aria-controls="customize-layout" aria-haspopup="dialog" aria-expanded="false">
@@ -4941,9 +4959,9 @@
           <button id="btn-toggle-agent" class="layout-btn" type="button" title="Toggle MAGI" data-ja-title="MAGIの切替" data-ja-aria="MAGIの切替" aria-label="Toggle MAGI"
             aria-controls="agentdock" aria-expanded="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path class="layout-area" d="M14.5 4v16h4a2.5 2.5 0 0 0 2.5-2.5v-11A2.5 2.5 0 0 0 18.5 4z" /></svg></button>
         </div>
-        <button id="btn-reload" class="flex items-center gap-2 cursor-pointer whitespace-nowrap transition-opacity hover:opacity-70"
+        <button id="btn-reload" class="cursor-pointer transition-opacity hover:opacity-70"
           title="Reload Terminal" data-ja-title="ターミナルを再読み込み" data-ja-aria="ターミナルを再読み込み" aria-label="Reload Terminal">
-          <span class="text-primary">▸</span> <span class="text-xs tracking-wider text-secondary">ST<span id="reload-name">@portfolio</span>:~</span>
+          <svg class="text-primary" aria-hidden="true" width="24" height="18"><use href="#ic-st" /></svg>
         </button>
       </div>
     </header>
@@ -5233,7 +5251,7 @@
 
   <dialog id="site-account" aria-labelledby="account-title">
     <div class="layout-head">
-      <img id="account-logo" alt="" width="44" height="44" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20210%20210%22%3E%3Cpath%20fill=%22%234ade80%22%20d=%22M94%2060H33v22h61v81H3v-30h61v-21H3V30h91Zm106-30v30h-31v103h-30V60h-30V30Zm0%200%22/%3E%3Cpath%20fill=%22%234ade80%22%20d=%22M100%2078H39v-2h2v21h-2v-2h63v86H7v-34h63v2h-2v-22h2v2H7V43h95v35Zm0-5v3h-2V45h2v2H9v-2h2v82H9v-2h63v26H9v-2h2v30H9v-2h91v2h-2V97h2v2H37V73Zm108-28v33h-33v-2h2v105h-34V76h2v2h-33V43h96Zm-4%200h2v2h-92v-2h3v31h-3v-3h33v106h-2v-2h30v2h-2V73h33v3h-2Zm0%200%22/%3E%3C/svg%3E">
+      <svg id="account-logo" aria-hidden="true" width="44" height="44"><use href="#ic-st" /></svg>
       <h2 id="account-title"></h2>
       <button type="button" id="account-close" aria-label="Close" data-ja-aria="閉じる">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg>
@@ -10157,7 +10175,7 @@ function cleanAgentAlternativesItem(item) {
       // 押した要素が先に書き換えられた（送信⇄停止のアイコンなど）なら、外側を押した扱いにしない。
       // 外れた要素は closest() で親をたどれず、スマホでドックが閉じていた
       // MAGI モード中の操作と復帰ボタンでは、背後の引き出しを閉じない。
-      if (!e.target.isConnected || zenMode || DOM.app.classList.contains('magi-expanded') || e.target.closest('#btn-customize-layout, #btn-expand-agent, #zen-exit')) return;
+      if (!e.target.isConnected || zenMode || DOM.app.classList.contains('magi-expanded') || e.target.closest('#btn-sign-in, #btn-customize-layout, #btn-expand-agent, #zen-exit')) return;
       if (sidebarDrawerOpen && !e.target.closest('#sidebar, #activitybar, #btn-toggle-sidebar')) { closeSidebarDrawer(); return; }
       // 開閉ボタンでは閉じない。スマホだけは MAGI がサイドバーとターミナルを覆うので、その2つのボタンなら MAGI を閉じて見せる
       if (dockOverlay.matches && agentDockEl.classList.contains('open') && !e.target.closest('#agentdock, [data-act="settings"], [data-act="account"], ' + (isMobile() ? '#btn-toggle-agent' : '#layout-toggles'))) { closeAgentDock(); return; }
@@ -18847,7 +18865,7 @@ function accountReadSettings() {
   return out;
 }
 // ACCOUNT_DATA_END
-    const accountButton = document.querySelector('[data-act="account"]');
+    const accountButton = document.querySelector('[data-act="account"]'), signInButton = document.getElementById('btn-sign-in');
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
     const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Email', 'メールアドレス'] }; // passkey は Auth0 のデータベース接続（パスワードとパスキー）
@@ -18855,7 +18873,7 @@ function accountReadSettings() {
     // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => Object.hasOwn(ACCOUNT_METHODS, method));
     const accountStartKey = 'tk.account.sync-start', accountManageKey = 'tk.account.manage';
-    // accountView: 未サインインなら '' か 'signup'、サインイン中なら '' か 'manage'・'clear'・'delete'
+    // accountView: 未サインインなら ''（メニュー）か 'signin'・'signup'（中央の画面）、サインイン中なら '' か 'manage'・'clear'・'delete'
     // accountManaging: MAGI のアプリの「アカウントの管理」から、サインインしていないブラウザに来たとき。管理のためだけに入り、このブラウザの同期は始めない
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountSyncShown = false, accountAsked = false, accountSyncNote = '', accountTold = '';
@@ -19029,6 +19047,7 @@ function accountReadSettings() {
     function paintAccountButton() {
       const user = account?.user;
       accountButton.classList.toggle('signed-in', !!user);
+      signInButton.hidden = !account?.enabled || !!user;
       accountButton.classList.toggle('attention', !!user && (!accountSyncing() || !!accountTold || accountChoice()));
       accountButton.querySelector('.account-avatar').textContent = user ? accountInitial() : '';
       accountButton.setAttribute('aria-description', !user ? '' : tr(`Signed in: ${user.name}`, `サインイン中: ${user.name}`)
@@ -19037,7 +19056,7 @@ function accountReadSettings() {
     // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
     function accountSignedOut() {
       clearTimeout(accountTimer);
-      account = { ...account, user: null }; accountDeleting = false; accountView = '';
+      account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
       restoreMeditation();
       accountNote = tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。');
       renderAccount();
@@ -19170,9 +19189,11 @@ function accountReadSettings() {
       const removing = user?.methods.find(method => accountView === 'unlink-' + method);
       const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
-      accountDialog.classList.toggle('centered', !user || !!confirming || managing);
+      const guest = !user && !accountView; // 未サインインのメニュー
+      accountDialog.classList.toggle('guest', guest);
+      accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing));
       accountDialog.classList.toggle('managing', managing);
-      accountDialog.classList.toggle('sign-in', !user);
+      accountDialog.classList.toggle('sign-in', !user && !guest);
       accountOptions.replaceChildren();
       const title = value => { document.getElementById('account-title').textContent = value; };
       const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); return p; };
@@ -19196,7 +19217,21 @@ function accountReadSettings() {
         title(heading); text(accountName()); text(body, 'account-lead'); note('account-alert');
         big('cancel', cancel, back); big(value, label, run).classList.toggle('danger', danger);
       };
-      if (!user) {
+      if (guest) {
+        title(tr('Account', 'アカウント'));
+        row('signin', tr('Sign in to sync MAGI…', 'サインインして MAGI を同期…'), () => showAccountView('signin'));
+        row('signup', tr('Create an account…', 'アカウントを作成…'), () => showAccountView('signup'));
+        line();
+        row('magi', tr('MAGI settings…', 'MAGI の設定…'), () => {
+          accountDialog.close(); openAgentDock();
+          const page = document.querySelector('.agent-info-page:not([hidden])');
+          if (page?.id === 'agent-settings-panel') { page.querySelector('.agent-page-back').focus({ preventScroll: true }); return; } // もう一度開くと閉じてしまう
+          if (!page?.agentUnsaved?.() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'))) showAgentSettings();
+        });
+        line();
+        for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', 'プライバシーポリシー')]])
+          row(value, label, () => { accountDialog.close(); window.open(`/${value}/`, '_blank', 'noopener'); });
+      } else if (!user) {
         // MAGI のアプリの「アカウントの管理」から来たときは、使っているアカウントで入ってもらうだけなので、作成は出さない
         const signup = !accountManaging && accountView === 'signup', intent = signup ? 'signup' : 'login';
         title(accountManaging ? tr('Manage account', 'アカウントの管理') : signup ? tr('Create your account', 'アカウントを作成') : tr('Sign in to tk.st', 'tk.st にサインイン'));
@@ -19209,7 +19244,7 @@ function accountReadSettings() {
         if (accountOffered().includes('passkey')) big('email', signup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
         if (!accountManaging) {
           text(signup ? tr('Already have an account? ', 'アカウントをお持ちの方は') : tr('Don’t have an account? ', 'アカウントをお持ちでない方は'), 'account-switch')
-            .append(row('switch', signup ? tr('Sign in', 'サインイン') : tr('Sign up', '新規登録'), () => showAccountView(signup ? '' : 'signup', 'switch')));
+            .append(row('switch', signup ? tr('Sign in', 'サインイン') : tr('Sign up', '新規登録'), () => showAccountView(signup ? 'signin' : 'signup', 'switch')));
         }
         // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
         const terms = text('', 'account-small');
@@ -19349,14 +19384,17 @@ function accountReadSettings() {
       accountDialog.classList.toggle('detached', !rect.width);
       accountDialog.style.setProperty('--settings-bottom', Math.max(8, innerHeight - rect.bottom) + 'px');
     }
-    function openAccount() {
+    // view は、未サインインで開く画面（'' はメニュー、'signin' は中央のサインイン）。伝えることが残っていれば、メニューでなくサインインの画面を開く
+    function openAccount(view = '') {
       if (overlayActive() || accountDialog.open || DOM.app.classList.contains('magi-expanded')) return;
       closeSuggest();
+      if (!account?.user) accountView = view || (accountNote || accountManaging ? 'signin' : '');
       positionAccount();
-      accountButton.setAttribute('aria-expanded', 'true');
+      accountButton.setAttribute('aria-expanded', String(!!account?.user || !accountView));
       accountDialog.showModal();
       renderAccount(true);
     }
+    signInButton.addEventListener('click', () => openAccount('signin'));
     bindOptionList(accountDialog, accountOptions);
     window.addEventListener('resize', () => { if (accountDialog.open) positionAccount(); });
     document.getElementById('account-close').addEventListener('click', () => accountDialog.close());
@@ -19435,7 +19473,7 @@ function accountReadSettings() {
         }, result) ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
         accountDeleting = result === 'confirm-delete' && !!account.user;
         if (manage && !ask) { accountManaging = !account.user; accountView = account.user ? 'manage' : ''; }
-        openAccount();
+        openAccount('signin');
       }
       accountTouch(1500);
       setInterval(() => accountTouch(0), 60000);
@@ -19480,7 +19518,7 @@ function accountReadSettings() {
           { icon: '❐', label: tr('File: New Window', 'ファイル: 新しいウィンドウ'), run: () => { showToast(tr('Opening new window...', '新しいウィンドウを開いています…'), 'info'); window.open(window.location.origin + window.location.pathname, '_blank', 'noopener,noreferrer'); } },
           { icon: '⚙', label: tr('Preferences: Open Settings', '基本設定: 設定を開く'), run: () => openSettings() },
           ...settingGroups().filter(group => group.key !== 'layout').map(group => ({ icon: group.icon, label: tr('Preferences: ', '基本設定: ') + group.title, run: () => openSettings(group.key) })),
-          ...(accountButton.hidden ? [] : [{ icon: '◉', label: tr('Accounts: Open', 'アカウント: 開く'), run: openAccount }]),
+          ...(accountButton.hidden ? [] : [{ icon: '◉', label: tr('Accounts: Open', 'アカウント: 開く'), run: () => openAccount() }]),
           { icon: '◐', label: tr('Preferences: Toggle Light/Dark Mode', '基本設定: ライト・ダークの切替'), run: toggleTheme },
           { icon: '▦', label: tr('View: Customize Layout', '表示: レイアウトのカスタマイズ'), run: openLayout },
           ...(meditationStage ? [{ icon: '◯', label: tr('View: Toggle ZEN Mode', '表示: ZENモードの切替'), run: toggleZenMode }] : []),
