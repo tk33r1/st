@@ -349,7 +349,10 @@ test('方法を外す: 本人確認のあと1つだけ外し、Auth0 からも�
   assert.equal(await unlink('google', passkey), 'too-new');
   ctx.env.DB.db.exec(`UPDATE identities SET created_at = created_at - ${8 * 864e5}`);
   const phone = browser(ctx); await phone.signIn(google);
+  // アプリへ渡す途中だった合図も使えなくなる
+  ctx.env.DB.db.exec("UPDATE login_transactions SET used = 3 WHERE state_hash = (SELECT state_hash FROM login_transactions WHERE used = 1 AND user_id IS NOT NULL LIMIT 1)");
   assert.equal(await unlink('google', passkey), 'unlinked');
+  assert.equal(ctx.env.DB.db.prepare('SELECT COUNT(*) AS n FROM login_transactions WHERE used = 3').get().n, 0);
   assert.deepEqual(ctx.removed.splice(0), ['google-oauth2|1']);
   // ほかの端末はサインアウトし、名前は確かめた方法のものになる
   assert.equal((await phone.session()).user, null); assert.equal((await me.session()).user.name, 'someone');

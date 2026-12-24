@@ -257,7 +257,7 @@ const ACCOUNT_ICONS = {
 };
 const ACCOUNT_SITE = 'https://tk.st', ACCOUNT_RETURN = '/user/app';
 const accountStartKey = 'tk.account.sync-start', accountPendingKey = 'magi_account_pending';
-const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Passkey or password', 'パスキーかパスワード'] };
+const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Email', 'メールアドレス'] };
 const accountMethodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
 // 保存を止めているブラウザでは使えない（読むだけで例外になる）
 const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return !!window.MagiWebHistory; } catch (_) { return false; } })();
@@ -449,6 +449,7 @@ function accountArrived(result, started) {
     limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
     busy: tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。'),
     blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
+    'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
     deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
     'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
   };

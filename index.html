@@ -3436,8 +3436,8 @@
     .account-card { border: 1px solid var(--border-color); border-radius: 10px }
     .account-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px }
     .account-item + .account-item { border-top: 1px solid var(--border-color) }
-    .account-item > svg { flex: none; width: 20px; height: 20px; stroke: none }
-    .account-item:is([data-icon="mail"], [data-icon="key"]) > svg { stroke: currentColor }
+    #account-options .account-item > svg { width: 20px; height: 20px }
+    #account-options .account-item:not([data-icon="mail"], [data-icon="key"]) > svg { stroke: none }
     .account-item > div { flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere }
     .account-item :is(strong, span) { display: block }
     .account-item strong { font-size: 14px; font-weight: 600 }
@@ -3512,7 +3512,7 @@
       :is(#customize-layout, #site-settings, #site-account) button { min-height: 44px; min-width: 44px }
       :is(#layout-options, #settings-options, #account-options) button { min-height: 44px }
       #site-account.centered #account-options .account-switch { margin: 8px 0 6px }
-      #site-account.centered #account-options .account-switch button { min-height: 44px }
+      #site-account.centered #account-options .account-switch button, #account-options .account-item button { min-height: 44px }
     }
 
     #cmd-palette {
@@ -18843,9 +18843,7 @@ function accountReadSettings() {
     const accountButton = document.querySelector('[data-act="account"]');
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
-    const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Passkey or Password', 'パスキーかパスワード'] };
-    // 「アカウントの管理」では、パスキーを別の行に分けるので、メールアドレスの登録として呼ぶ
-    const methodLabel = method => method === 'passkey' ? tr('Email', 'メールアドレス') : methodName(method);
+    const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Email', 'メールアドレス'] }; // passkey は Auth0 のデータベース接続（パスワードとパスキー）
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
     // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => Object.hasOwn(ACCOUNT_METHODS, method));
@@ -19224,10 +19222,10 @@ function accountReadSettings() {
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'delete-start', tr('Continue', '本人確認に進む'), () => accountStart('delete'));
       } else if (removing) {
-        const name = methodLabel(removing), ja = name + (removing === 'passkey' ? '' : ' ');
+        const name = methodName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
         confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
-          tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out. To confirm it is you, sign in once more; it is removed right after that.`,
-            `${ja}では、このアカウントに入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と、保存したデータは残ります。ほかの端末はサインアウトします。本人確認のためにもう一度サインインすると、外れます。`),
+          tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out. To confirm it is you, sign in once more with ${name} or a method you have used for a while; it is removed right after that.`,
+            `${ja}では、このアカウントに入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と、保存したデータは残ります。ほかの端末はサインアウトします。本人確認のため、${ja}か、前から使っている方法でもう一度サインインすると、外れます。`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing));
       } else if (accountView === 'passkey') {
@@ -19279,7 +19277,7 @@ function accountReadSettings() {
         };
         const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
         for (const method of [...new Set([...offered, ...user.methods])]) {
-          const own = user.methods.includes(method), name = methodLabel(method), ja = name + (method === 'passkey' ? '' : ' '), icon = method === 'passkey' ? 'mail' : method;
+          const own = user.methods.includes(method), name = methodName(method), ja = name + (method === 'passkey' ? '' : ' '), icon = method === 'passkey' ? 'mail' : method;
           // 最後の1つは外せない（入れなくなる）
           const removable = own && account.enabled && account.deletable && user.methods.some(other => other !== method && offered.includes(other));
           methods(name, own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), icon,

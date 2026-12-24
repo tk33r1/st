@@ -333,18 +333,20 @@ async function unlink(env, user, method, identity, log) {
   if (!target) return 'unlinked'; // ほかの画面で、もう外れていた
   // 開いたままの画面を使った他人が、自分の方法を足し、それで本人の方法を外して、アカウントを奪えないようにする
   if (!proof || proof.created_at > target.created_at && Date.now() - proof.created_at < SETTLED) return 'too-new';
-  // 外す方法から取った名前は残さない（パスキーとパスワードの人は、メールアドレスの一部）
-  const name = proof !== target ? identity.name : identity.name === user.name ? '' : user.name;
+  // 名前は、ふつう最初の方法から取っている（パスキーとパスワードの人は、メールアドレスの一部）。それを外すときは残さず、確かめた方法か、次に入った方法の名前にする
+  const first = results.every(row => row.created_at >= target.created_at);
+  const name = !first && !(proof === target && identity.name === user.name) ? user.name : proof === target ? '' : identity.name;
   const id = crypto.randomUUID(), moved = 'EXISTS (SELECT 1 FROM users WHERE id = ?1)';
-  await env.DB.batch([
-    env.DB.prepare(`INSERT INTO users (id, name, status, created_at) SELECT ?4, '', 'removing', ?5 FROM identities i WHERE ${SPARE}`)
+  const [made] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO users (id, name, status, created_at) SELECT ?4, '', 'removing', ?5 FROM identities i WHERE ${SPARE} RETURNING id`)
       .bind(user.id, method, JSON.stringify(offered(env)), id, Date.now()),
     env.DB.prepare(`UPDATE identities SET user_id = ?1 WHERE user_id = ?2 AND method = ?3 AND ${moved}`).bind(id, user.id, method),
     env.DB.prepare(`UPDATE users SET name = ?3 WHERE id = ?2 AND ${moved}`).bind(id, user.id, name),
-    // その方法で入ったほかの端末が残らないように、この画面のほかはサインアウトする
+    // その方法で入ったほかの端末が残らないように、この画面のほかはサインアウトし、アプリへ渡す途中の合図も捨てる
     env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?2 AND secret_hash != ?3 AND ${moved}`).bind(id, user.id, user.hash),
+    env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?2 AND used >= 3 AND ${moved}`).bind(id, user.id),
   ]);
-  if (!await env.DB.prepare('SELECT 1 FROM identities WHERE user_id = ?1').bind(id).first()) return 'last-method';
+  if (!made.results.length) return await env.DB.prepare('SELECT 1 FROM identities WHERE user_id = ?1 AND method = ?2').bind(user.id, method).first() ? 'last-method' : 'unlinked';
   return await finishDeletion(env, id, log) ? 'unlinked' : 'unlinked-pending';
 }
 
