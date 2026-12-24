@@ -621,7 +621,7 @@ function renderAccount() {
       'この端末の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
     // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
     add('p', 'account-small', '', view).innerHTML = tr('By creating an account, you agree to the <a href="https://tk.st/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="https://tk.st/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
-      'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したことになります。');
+      'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">個人情報保護方針</a>に同意したことになります。');
   } else {
     const state = accountSync.state(), other = state.owner && state.owner !== user.ref;
     const head = add('div', 'agent-about-card account-user');

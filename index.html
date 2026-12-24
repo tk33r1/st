@@ -2096,6 +2096,11 @@
           display: block;
         }
 
+        /* 決まりのページへのリンクは次の行に置き、指で押せる高さにする */
+        .footer-legal { display: block }
+        .footer-legal-lead { display: none }
+        .footer-legal a { display: inline-block; padding: 6px 2px }
+
         .tl-item { gap: 0.4rem }
 
         .tl-year {
@@ -3728,6 +3733,8 @@
       width: clamp(min(36rem, 100%), 80%, 60rem);
       margin-inline: auto;
     }
+    .footer-legal a { color: inherit; text-decoration: none }
+    .footer-legal a:hover { text-decoration: underline }
     /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
     #app.zen-mode > :is(#titlebar, #terminal-footer),
     #app.zen-mode #ide > :not(#editor-group),
@@ -4912,6 +4919,7 @@
     <a href="https://tk.st/contact/">Contact Page</a>
     <a href="https://tk.st/terms/">Terms of Use</a>
     <a href="https://tk.st/privacy/">Privacy Policy</a>
+    <a href="https://tk.st/tokushoho/">Commercial Disclosure</a>
     <h3><a href="?cmd=clear">clear</a></h3>
     <p>Clear terminal</p>
     <h3><a href="?cmd=help">help</a></h3>
@@ -5244,7 +5252,7 @@
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"
         style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span>©</span> <span
-          id="copyright-year"></span> <span>Shinya Takeda</span> <span>·</span> <a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="プライバシー" style="color:inherit">Privacy</a></span>
+          id="copyright-year"></span> <span>Shinya Takeda</span><span class="footer-legal"><span class="footer-legal-lead"> · </span><a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a> · <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a> · <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span></span>
     </footer>
   </div>
 
@@ -19323,7 +19331,7 @@ function accountReadSettings() {
           if (!page?.agentUnsaved?.() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'))) showAgentSettings();
         });
         line();
-        for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', 'プライバシーポリシー')]])
+        for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', '個人情報保護方針')]])
           row(value, label, () => { accountDialog.close(); window.open(`/${value}/`, '_blank', 'noopener'); });
       } else if (!user) {
         // MAGI のアプリの「アカウントの管理」から来たときは、使っているアカウントで入ってもらうだけなので、作成は出さない
@@ -19342,7 +19350,7 @@ function accountReadSettings() {
         }
         // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
         const terms = text('', 'account-small');
-        terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>プライバシーポリシー</a>に同意したことになります。');
+        terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
         terms.querySelectorAll('a').forEach((link, i) => { link.href = ['/terms/', '/privacy/'][i]; link.target = '_blank'; link.rel = 'noopener'; });
       } else if (accountDeleting) {
         // 本人確認から戻ったところ。サーバーは、この確認を5分だけ受け付ける
