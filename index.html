@@ -18938,7 +18938,7 @@ function accountReadSettings() {
       accountPasskey = 'asking';
       const { passkey, removable } = await accountRequest('GET', 'passkey').catch(() => ({}));
       if (account?.user?.ref !== owner) return;
-      accountPasskey = passkey ?? null; accountPasskeyRemovable = !!removable;
+      accountPasskey = accountDialog.open ? passkey ?? null : undefined; accountPasskeyRemovable = !!removable; // 待つ間に閉じていたら、次に開いたときに聞き直す
       renderAccount();
     }
     async function saveMeditation() {
@@ -19169,26 +19169,26 @@ function accountReadSettings() {
     });
     const keptNotes = () => ({
         'too-new': tr('A method added within the last 7 days cannot be used to remove an older one. Confirm with the method you are removing, or one you added before it.', '足してから7日たっていない方法では、前からある方法を外せません。外す方法か、それより前からある方法で確かめてください。'),
-        'passkey-kept': tr('Could not remove your passkey. Try again later.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。'),
+        'passkey-kept': tr('Could not remove your passkey. Try again later. Your other devices may have been signed out.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。ほかの端末は、サインアウトしていることがあります。'),
         'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。')
     });
     async function accountRemove() {
-      const view = accountView;
-      let result;
-      try { ({ result } = await accountRequest('POST', 'remove', {})); }
+      const owner = account.user.ref, what = accountView.slice('confirm-'.length), again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
+      let result = '';
+      try { ({ result } = await accountRequest('POST', 'remove', { what })); }
       catch (error) {
+        if (error.status === 401) throw error;
         // 返事だけが届かなかったときは、サーバーではもう外れていることがある
-        if (!error.status) {
-          await refreshAccount();
-          if (view !== 'confirm-passkey-remove' && !account.user?.methods.some(method => view === 'confirm-unlink-' + method)) result = 'unlinked';
-        }
-        if (!result && error.code !== 'confirm_required') throw error;
+        if (!error.status) result = what === 'passkey-remove'
+          ? (await accountRequest('GET', 'passkey')).passkey === false && 'passkey-removed'
+          : !(await refreshAccount()).user?.methods.some(method => what === 'unlink-' + method) && 'unlinked';
+        if (!result && error.code !== 'confirm_required') result = 'unfinished';
       }
       await refreshAccount().catch(() => {});
-      if (!account.user) return;
+      if (account.user?.ref !== owner) return;
       if (accountDialog.open) accountView = 'manage';
       accountPasskey = undefined;
-      accountNote = { ...removedNotes(), ...keptNotes() }[result] || tr('Too much time has passed since you confirmed it was you. Start again.', '本人確認から時間がたったので、もう一度やり直してください。');
+      accountNote = { ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again;
     }
     async function accountDelete() {
       // 応答が届かずセッションを確認し直すと、完了処理の時点ではゲストに戻っている。

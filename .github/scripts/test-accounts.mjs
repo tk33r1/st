@@ -112,9 +112,9 @@ function browser(ctx, ip = '192.0.2.1') {
     async through(url, claims) {
       const result = await self.finish(url, claims);
       if (!/^confirm-(unlink-[a-z]+|passkey-remove)$/.test(result)) return result;
-      await self.session(); return self.remove();
+      await self.session(); return self.remove(result.slice('confirm-'.length));
     },
-    async remove() { const response = await self.send('POST', '/user/api/remove', { body: {} }); return response.ok ? (await response.json()).result : response.status; },
+    async remove(what) { const response = await self.send('POST', '/user/api/remove', { body: { what } }); return response.ok ? (await response.json()).result : response.status; },
     async signIn(claims, body) { const result = await self.finish(await self.start(body), claims); await self.session(); return result; },
   };
   return self;
@@ -362,7 +362,7 @@ test('方法を外す: 本人確認のあと1つだけ外し、Auth0 からも�
   // 本人確認から戻っただけでは外れない。削除の確認には使えず、時間がたつと使えない
   assert.equal(await me.finish(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: nowSeconds() }), 'confirm-unlink-google');
   assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 403);
-  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1 WHERE used = 2'); assert.equal(await me.remove(), 403);
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1 WHERE used = 2'); assert.equal(await me.remove('unlink-google'), 403);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
   // 2つの画面で、最後の2つを同時に外そうとしても、1つは残る
   const second = await me.start({ intent: 'unlink', method: 'passkey' }), kept = me.jar.get('__Host-st_signin');
@@ -449,7 +449,8 @@ test('パスキーだけを外す: 本人確認のあとに全部消し、メー
   ctx.auth0.scope += ' delete:authentication_methods';
   // 本人確認だけでは何も消えず、最後の確認は1回だけ、そのブラウザだけで使える
   assert.equal(await me.finish(await start(), { ...google, ...now }), 'confirm-passkey-remove'); assert.equal(ctx.auth0.methods[1].length, 3);
-  await phone.session(); assert.equal(await phone.remove(), 403); await me.session();
+  await phone.session(); assert.equal(await phone.remove('passkey-remove'), 403); await me.session(); assert.equal(await me.remove('unlink-passkey'), 403); // 画面と違う操作は通さない
+  await me.session();
   ctx.auth0.passkeyStatus = 403; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-kept'); assert.equal((await phone.session()).user, null); // 途中で失敗しても、ほかの端末は先にサインアウトする
   ctx.auth0.passkeyStatus = 0; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-removed');
   assert.deepEqual(ctx.auth0.methods[1], [{ type: 'totp', id: 't' }]); assert.deepEqual(ctx.removed, []);

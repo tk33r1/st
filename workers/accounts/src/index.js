@@ -368,16 +368,17 @@ async function removePasskeys(env, user, identity, log) {
   if (!target) return 'passkey-removed';
   if (tooNew(target, proof)) return 'too-new';
   try {
-    const { count, password, remove } = await passkeysOf(env, target.sub);
-    if (!count) return 'passkey-removed';
+    const { count, password, deletable: can, remove } = await passkeysOf(env, target.sub);
     // パスワードを決めていない人の、ただ1つの入り方は外さない
-    if (!password && !await spare(env, user, 'passkey')) return 'last-method';
-    // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする
-    await env.DB.batch([
+    if (count && !password && !await spare(env, user, 'passkey')) return 'last-method';
+    if (count && !can) return 'passkey-kept';
+    const signOutOthers = () => env.DB.batch([
       env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(user.id, user.hash),
       env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id),
     ]);
-    await remove();
+    // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする。消している間に入り直した端末もあるので、後でもう一度
+    await signOutOthers();
+    try { await remove(); } finally { await signOutOthers(); }
     return 'passkey-removed';
   } catch (error) { log('passkey_kept', String(error?.message).slice(0, 80)); return 'passkey-kept'; }
 }
@@ -385,11 +386,12 @@ async function removePasskeys(env, user, identity, log) {
 async function removeMethod(request, env, log) {
   const user = await requireSyncUser(request, env, { write: true });
   if (!allowed(env, 'unlink')) throw new HttpError(503, 'login_disabled');
-  await readJson(request, 1000);
+  // 画面に出している操作（unlink-google、passkey-remove など）と、確かめた操作が同じときだけ。別のタブで、ほかの方法を外し始めていることがある
+  const { what } = await readJson(request, 1000);
   const browser = readCookie(request, BROWSER);
   const confirmed = browser && await env.DB.prepare(
-    `DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent IN ('unlink', 'passkey-remove') AND used = 2 AND expires_at > ?3 RETURNING intent, method, verifier`
-  ).bind(await sha256(browser), user.id, Date.now()).first();
+    `DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent IN ('unlink', 'passkey-remove') AND intent || COALESCE('-' || method, '') = ?4 AND used = 2 AND expires_at > ?3 RETURNING intent, method, verifier`
+  ).bind(await sha256(browser), user.id, Date.now(), String(what)).first();
   if (!confirmed) throw new HttpError(403, 'confirm_required');
   const identity = JSON.parse(confirmed.verifier);
   return json({ result: confirmed.intent === 'unlink' ? await unlink(env, user, confirmed.method, identity, log) : await removePasskeys(env, user, identity, log) }, 200, [cookie(BROWSER, '', 0)]);
