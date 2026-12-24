@@ -1,5 +1,207 @@
 [
   {
+    "date": "20261225",
+    "title": "2026年12月25日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリ初のドラム式洗濯機（9万9900円）は、社内で売れるか懸念があったにもかかわらず注文が殺到して品切れになった。SPAの企画・設計力が家電でも通用するかを示す事例となった。 年始の初売りは2027年1月1日から12日間の開催で、家具・家電約500アイテムが期間限定価格になる。N+のハローキティ第2弾や半固体電池のモバイルバッテリーなど、商品開発の話題も続いた。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリ初のドラム式洗濯機（9万9900円）は、社内で売れるか懸念があったにもかかわらず注文が殺到して品切れになった。SPAの企画・設計力が家電でも通用するかを示す事例となった。",
+      "年始の初売りは2027年1月1日から12日間の開催で、家具・家電約500アイテムが期間限定価格になる。N+のハローキティ第2弾や半固体電池のモバイルバッテリーなど、商品開発の話題も続いた。",
+      "ラーメンの発売や調理家電のラインアップ拡大は、家具専門店から暮らし全体の提案へ領域を広げる動きとして注目される。生活者のSNSでも、寝具・ルームウェアを他社と比べて選ぶ購買行動が見られた。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリ、1月1日から12日間の初売り開催 家具・家電約500アイテムが期間限定価格に",
+        "original_title": "",
+        "source": "AMP[アンプ]",
+        "source_id": "JP-06",
+        "summary": "ニトリは2027年1月1日から12日間にわたり「初売り」を開催する。家具・家電など約500アイテムが期間限定価格となり、メッシュのオフィスチェアは8990円で販売される。年始の需要期に合わせた大規模な価格施策である。",
+        "why_it_matters": "約500アイテムを12日間という長期で値下げする施策は、年始の買い回りを店舗とECの両方で取り込む狙いが読み取れる。SPAとして原価と在庫を自社で管理しているからこそ、期間限定価格を組みやすい構造が強みとなる。一方で価格訴求が続くと定価購入への心理的ハードルが上がる懸念もあり、通年の価格体系との整合が問われる。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "初売り",
+          "家具",
+          "家電"
+        ],
+        "search_terms": [
+          "初売り 期間限定価格",
+          "New Year sale 2027",
+          "Nitori New Year sale"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9IbFQ1dXlNSDRUZjMwZEVkbml1bGVJUTMtMzNONmRLSjhZY19GRWdCeWhFZUpWN3pmc1FWX1JCeWdhUFVJNktaRV9YMHNoejA4OE8yMVNiREZHS2ZRaTY3cg?oc=5",
+        "source_pub_ts": 1798085025
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ初のドラム式洗濯機9万9900円、社内の懸念を越えて注文殺到・品切れ",
+        "original_title": "",
+        "source": "PRESIDENT Online（プレジデントオンライン）",
+        "source_id": "JP-17",
+        "summary": "ニトリ初のドラム式洗濯機が9万9900円で発売された。開発段階では社内で「売れるのか」と懸念する声があったが、発売後は注文が殺到し品切れとなった。記事では、価格を抑えるために省いた機能と、暮らしに必要として残した機能の判断を紹介している。",
+        "why_it_matters": "高機能家電を低価格で届けるには、何を削り何を残すかの取捨選択が商品力を左右する。ニトリのSPAで培った企画・設計の力が、家電というカテゴリでも通用するかを示す事例だ。社内の懸念を覆して需要を掴んだ点は、開発体制の示唆になる。一方で品切れは機会損失にもつながるため、生産・在庫計画との連動が今後の課題となるだろう。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "家電",
+          "ドラム式洗濯機"
+        ],
+        "search_terms": [
+          "ドラム式洗濯機 9万9900円",
+          "ニトリ 初 ドラム式洗濯機",
+          "Nitori drum washing machine",
+          "home appliance product development"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTFBWX0N4cWZlSWlfdDNxLWx3UnA3d3FQcm5UZkptSjlRMWMxdUUxU040ODJ6cWU2eURjRE1MODBvS1JGanNraXdLbl9ybzU1djQwRGpRbWRPVm5MSEU?oc=5",
+        "source_pub_ts": 1798071164
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "燃えにくい半固体電池採用のモバイルバッテリー3タイプ、1990円から発売",
+        "original_title": "",
+        "source": "AppBank",
+        "source_id": "JP-02",
+        "summary": "ニトリは、燃えにくい半固体電池を採用したモバイルバッテリーを新シリーズ『life+one』として3タイプ発売した。価格は1990円からと手頃な設定で、順次販売が進んでいる。「燃えにくさ」を前面に打ち出した点が特徴で、複数のメディアが取り上げている。",
+        "why_it_matters": "モバイルバッテリーは日用品でありながら安全性への関心が高まっているカテゴリで、「燃えにくさ」を明確な価値として打ち出した点は、低価格PBの差別化に有効だ。家具・インテリアの販売網を持つニトリが、暮らしの安心を支える小型家電へ領域を広げる動きとして、既存顧客の買い回り促進にもつながる。価格と安全性の両立をどこまで維持できるかが、今後の評価を左右する。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "モバイルバッテリー",
+          "PB"
+        ],
+        "search_terms": [
+          "モバイルバッテリー 半固体電池",
+          "燃えにくい 充電器 power bank",
+          "Nitori solid-state battery power bank"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTFBJQUJaSXpTM19sLUR2Mzk3VW90Y191d2xaeXhudlNwMW5YbkN6MGF5MjZhcV9yRzFCaVM2al9aNW1hSldQYVNmSk41cnFjQ1lrWGQ1clZaVnVuZkVvblZIc1VxeG9ZeGFjS3lsTE1LN2rSAXZBVV95cUxQckJNZkNwcHE2MTNtRnZzYUFRQVVPZGlVZXotVEhiZ2x1MVFuLTd2SEF3bS1tNFhCNTFMX2FObnNLaWxxaUg2LXFwUXNPVTd2Q01qVG5hbUhCODJ6X2t4aWhkWnN1Y2Z1Nm1ZY1A5ODBIelJDUWJn?oc=5",
+        "source_pub_ts": 1798106706
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "N+、ハローキティとフィーフィーの冬の新作を2027年元日から発売",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-01",
+        "summary": "ニトリのアパレルブランド「N+」は、ハローキティとのコラボ第2弾を発表した。ひつじのお友だち「フィーフィー」と楽しめる冬の新作を、2027年元日から発売する。前回に続く協業であり、キャラクターを活用した季節商品の展開となる。",
+        "why_it_matters": "キャラクターコラボは購入動機を機能から共感へ広げる有効な手段で、N+のブランド認知拡大に寄与する。家具中心のイメージを持つニトリにとって、アパレルでの若年層・女性層の取り込みを進める材料になる。第2弾という継続性は、コラボ商品をリピート購入につなげる設計の強さを示している。",
+        "tags": [
+          "N+",
+          "ニトリ",
+          "コラボ",
+          "アパレル",
+          "ハローキティ"
+        ],
+        "search_terms": [
+          "ハローキティ コラボ 冬ウェア",
+          "Hello Kitty collaboration apparel",
+          "N+ Nitori Hello Kitty"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9EZEtNUXVBWmp4UUo2YU1yNVhCeGR4S2NVZWFrYUxRLUZYYm1kU0RJTE1lVEFBSWJuTlB3blV6SWNfSlN0UmNhajNsS2NvZ193amFPU2xaeUFnVTN4Ni1kNDJib0R2cFBNWEJ3dXlwTXZRbmJaMVE?oc=5",
+        "source_pub_ts": 1798113644
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "家具のニトリがラーメンを発売、札幌の行列店「けやき」監修",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-03",
+        "summary": "家具大手のニトリが、札幌の行列店「けやき」監修によるラーメンを発売する。ファンファン福岡などが取り上げた。行列店として知られる店舗の監修という点が特徴で、ニトリの商品ラインアップが家具や雑貨の枠を超えて食品分野へ広がることを示す話題である。",
+        "why_it_matters": "家具・インテリアの専門店が食品に踏み込むことは、暮らし全体を提案するブランドの拡張を象徴する。行列店の監修という外部の信頼資源を借りることで、話題性と購買理由を同時に作れる点が特徴だ。食品は来店頻度が高く、店舗回遊や週末の集客に寄与する可能性がある。一方で本業であるインテリアとの距離感をどう保つかが問われる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "食品",
+          "コラボ",
+          "ラーメン"
+        ],
+        "search_terms": [
+          "ラーメン 監修 食品展開",
+          "ramen collaboration food",
+          "Nitori ramen Sapporo"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE82czNOMmtRcDVieU5iLUtQRy1vX0dDOFQtYVNpYjQwSU43S1gyNUZZXzE1UktGcGFrVGdoSF94Vmx2ZHVNdFFlSzNQUmo5QjRZNWxBZ1FiVXpwRmVtLXBKMjN2OHJHdm94Yy1GZHNkQWVpeTRhWkNsVzZwOGdsOHc?oc=5",
+        "source_pub_ts": 1798097416
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリのスリム調理ポットがラインアップ拡大、ボタン1つで温かい料理",
+        "original_title": "",
+        "source": "INTERNET Watch",
+        "source_id": "JP-19",
+        "summary": "ニトリの「スリム調理ポット」のラインアップが拡大した。ボタン1つで温かい料理を調理できる点が特徴で、忙しい日の調理負担を減らす製品として訴求している。調理家電の品ぞろえを強化する動きとして位置づけられる。",
+        "why_it_matters": "ボタン操作だけで調理できる家電は、共働き世帯や単身者の時短ニーズと合致しやすい。家具中心の店舗で調理家電を扱うことで、キッチン周りの買い回りを広げる効果が見込まれる。ラインアップを広げる際は、用途や容量の違いが顧客の選び分けを明確にできるかが鍵となる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "調理家電",
+          "時短"
+        ],
+        "search_terms": [
+          "スリム調理ポット 時短調理",
+          "slim cooking pot",
+          "Nitori cooker appliance"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFBZSFl0MVJ0V2E5ak82bVRPNmotbUtBNUtVOXVNWjZXdmdFTWFLRGZUY3lPcnhFZGxyOE5xMkVpNU82dEtkTmQ3RTN6ZXhhYzVrWGN4LU5qcVUwcndKeDZ4cUJEM2tEZnN5QzJn?oc=5",
+        "source_pub_ts": 1798066800
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "寒がりの人がワークマン・ニトリ・無印のパジャマを比較、眠りの質で選ぶ購買行動",
+        "original_title": "",
+        "source": "X（Yahoo!リアルタイム検索）",
+        "source_id": "SNS-01",
+        "summary": "X上で、寒さに弱い投稿者がワークマン、ニトリ、無印良品のパジャマを全て購入して比べたという体験談が投稿された。朝まで目が覚めず最もぐっすり眠れたのはどれかを検証した内容で、投稿は59いいね、57リポストを集めている。複数ブランドを試して比べる購買行動が見られる。",
+        "why_it_matters": "寝具やルームウェアは温かさと眠りの深さという体感価値で選ばれやすく、ニトリは他の生活雑貨ブランドと並べて比較される存在だと分かる。こうした生活者の比較検討に対して、素材や防寒性を具体的に伝える商品説明が購入判断を後押しするだろう。反響は小規模だが、冬の睡眠快適性を切り口にした提案の余地を示している。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "パジャマ",
+          "睡眠",
+          "防寒"
+        ],
+        "search_terms": [
+          "パジャマ 睡眠 防寒",
+          "pajamas sleep warmth",
+          "social media review pajamas"
+        ],
+        "url": "https://x.com/miso_momoki_76/status/2136024080851890664",
+        "source_pub_ts": 1798110000
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "寒いのﾀﾋぬほど苦手で「 ワークマン 」「 ニトリ 」「 無印 」パジャマ全部買ったんだけど、朝まで目が覚めず1番グッスリ眠れたのは、、、、...",
+        "platform": "x",
+        "author": "@miso_momoki_76",
+        "url": "https://x.com/miso_momoki_76/status/2136024080851890664",
+        "likes": 59,
+        "retweets": 57,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:00",
+        "captured_at": "",
+        "text": "寒いのﾀﾋぬほど苦手で「 ワークマン 」「 ニトリ 」「 無印 」パジャマ全部買ったんだけど、朝まで目が覚めず1番グッスリ眠れたのは、、、、 pic.x.com/OpnHxdpLx8",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261224",
     "title": "2026年12月24日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリホールディングスが中国大陸に3店舗を新規オープンし、グループ店舗数は1112店舗に到達。国内外で店舗網の拡大が続いている。 那覇初出店となる天久（来年3月）や「ニトリ デコホーム」入間市店（2027年1月22日オープン）など、新店計画の具体的な日程が相次いで明らかになった。",
