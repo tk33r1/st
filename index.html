@@ -3756,11 +3756,6 @@
       .copyright-text { box-sizing: border-box; flex-wrap: wrap; row-gap: 0; padding-left: 0.8125rem }
       .copyright-text a { margin: -6px 0; padding: 6px 0 }
     }
-    /* 右の行・列や言語の表示に重なる幅では、上の行に分ける */
-    @media (min-width: 768px) and (max-width: 959px) {
-      #terminal-footer { flex-direction: column }
-      .copyright-text { position: static !important; transform: none !important; order: -1 }
-    }
     /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
     #app.zen-mode > :is(#titlebar, #terminal-footer),
     #app.zen-mode #ide > :not(#editor-group),
