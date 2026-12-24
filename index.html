@@ -19762,7 +19762,7 @@ function accountReadSettings() {
           for (const key of accountPasskeys) {
             const name = passkeyName(key);
             keys(name, tr('Added ' + accountDay(key.created), accountDay(key.created) + 'に追加') + (key.used ? tr(' · Last used ' + accountDay(key.used), '・最後に使った日 ' + accountDay(key.used)) : '')
-              + (key.synced ? '' : tr(' · This device only', '・この1か所だけ')), 'key',
+              + (key.synced ? '' : tr(' · Not synced', '・同期なし')), 'key',
               accountPasskeyRemovable && account.enabled && account.deletable && ['passkey-remove-' + key.id, tr('Remove', '外す'), tr('Remove ' + name, name + 'を外す'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1 }); showAccountView('passkey-remove'); }]);
           }
           keys(tr('Add another', '別の保存先に追加'), tr('For a device that does not use the places above', '上の保存先を使っていない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
