@@ -21,6 +21,7 @@ test('公開用の疎なcheckoutにも、実行スクリプトのすべてのロ
   }
   visit(resolve('.github/scripts/wait-magi-chat-check.mjs'),lists[0]);
   visit(resolve('.github/scripts/magi2-deploy-worker.mjs'),lists[1]);
+  visit(resolve('.github/scripts/ai-model-deploy-plan.mjs'),lists[1]);
 });
 test('キーを先に公開せず、版照合の直後に同じdeployで反映し、一時ファイルを消す',async()=>{
   const events=[];let secretFile;

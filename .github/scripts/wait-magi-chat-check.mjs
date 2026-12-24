@@ -17,21 +17,26 @@ export function checkedSha(run) {
   return null;
 }
 
-function latest(data, matches) {
+// 新しく始まった順
+function gateRuns(data, matches) {
   assert(Array.isArray(data.workflow_runs), 'GitHub応答の形式が不正');
   return data.workflow_runs.filter(r => matches(r) && r.path === '.github/workflows/magi-chat-validation.yml'
-    && EVENTS.includes(r.event) && r.repository?.full_name === 'tk33r1/st').sort((a, b) => b.id - a.id)[0];
+    && EVENTS.includes(r.event) && r.repository?.full_name === 'tk33r1/st').sort((a, b) => b.id - a.id);
 }
-const latestRun = (data, sha) => latest(data, r => checkedSha(r) === sha);
+const latestRun = (data, sha) => gateRuns(data, r => checkedSha(r) === sha)[0];
 // PRをsquashしたmainのコミットは、SHAは違っても中身（Gitのtree。検査の定義も含む）がブランチの先頭と同じことが多い。
 // 同じ中身のpushの検査のうち最後に終わったものが24時間以内に合格していれば、新しいSHAの検査の終わりを待たない。
+// 古い検査をやり直すと、後から始まった検査より後に終わる。どちらの順で見ても合格のときだけ使う。
 // dispatchのhead_commitは検査対象ではなく起動時のmainを指すので使わない。
 // やり直し中の検査（run_attemptが2以上）は、前の回が不合格だったとみなし、終わるまで古い合格に戻らない。
 const TREE_MAX_AGE = 24 * 60 * 60 * 1000;
 export function sameTreePassed(data, tree, now = Date.now()) {
   if (!/^[a-f0-9]{40}$/.test(tree || '')) return false;
-  const run = latest(data, r => r.event === 'push' && r.head_commit?.tree_id === tree && (r.status === 'completed' || r.run_attempt > 1));
-  return run?.status === 'completed' && run.conclusion === 'success' && now - Date.parse(run.updated_at) <= TREE_MAX_AGE;
+  const runs = gateRuns(data, r => r.event === 'push' && r.head_commit?.tree_id === tree && (r.status === 'completed' || r.run_attempt > 1));
+  if (!runs.length || runs.some(r => r.status !== 'completed')) return false;
+  const ended = r => Date.parse(r.updated_at);
+  const last = runs.reduce((a, b) => ended(b) > ended(a) ? b : a);
+  return [runs[0], last].every(r => r.conclusion === 'success' && now - ended(r) <= TREE_MAX_AGE);
 }
 // 手元に無いコミットなど、中身を確かめられないときは使わない（いつもどおりSHAの検査を待つ）
 function treeOf(sha) {
