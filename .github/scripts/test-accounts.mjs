@@ -143,7 +143,7 @@ function browser(ctx, ip = '192.0.2.1') {
 }
 const google = { sub: 'google-oauth2|1', name: 'Shinya T', nickname: 'shinya' };
 const passkey = { sub: 'auth0|1', name: 'someone@example.com', nickname: 'someone' };
-const plain = ({ passkeys, ...rest }) => rest;
+const plain = ({ passkeys, gate, ...rest }) => rest;
 const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
@@ -587,6 +587,79 @@ test('パスキーだけを外す: ただ1つの入り方と、足したばか�
   ctx.auth0.methods = [200, [one, { type: 'password', id: 'p' }]];
   assert.equal(await me.through(await start(), { ...passkey, ...now }), 'passkey-removed');
   const none = setup(), her = browser(none); await her.signIn(passkey); assert.equal((await her.start({ intent: 'passkey-remove' })).status, 503);
+});
+
+const VIA = 'https://tk.st/via', by = name => ({ ...passkey, [VIA]: name });
+const GUARD = { ...MANAGEMENT, PASSWORD_GUARD: 'true' };
+const KEY = (id = 'passkey|a', created = Date.now() - 86400000) => ({ type: 'passkey', id, created_at: new Date(created).toISOString() }), PASSWORD = { type: 'password', id: 'p' };
+const gateRow = ctx => ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE app = 'password'").get()?.body;
+test('パスワードの入口: パスキーがある人はパスワードで入れず、本人確認にも使えない', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), gate = async () => (await (await me.send('GET', '/user/api/passkey')).json()).gate;
+  assert.equal(await me.signIn(by('pwd')), 'created'); ctx.auth0.methods = [200, [PASSWORD]];
+  assert.equal(await gate(), 'none'); assert.equal(gateRow(ctx), undefined);
+  assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in'); // パスキーが無い間は、これまでどおり
+  // 1つでもあれば閉じる。同期しないパスキーでも同じ
+  ctx.auth0.methods = [200, [PASSWORD, { ...KEY(), credential_device_type: 'single_device' }]];
+  const other = browser(ctx);
+  assert.equal(await other.signIn(by('pwd')), 'password-off'); assert.equal((await other.session()).user, null); assert.equal(other.jar.size, 0);
+  assert.equal(await other.signIn(by('passkey')), 'signed-in');
+  assert.equal(await gate(), 'shut'); assert.equal(gateRow(ctx), 'shut');
+  const now = { auth_time: nowSeconds() };
+  for (const intent of ['delete', 'email', 'passkey-remove', 'password-open']) {
+    const start = await me.start({ intent }); if (intent === 'email') { assert.equal(start.status, 503); continue; }
+    assert.equal(await me.finish(start, { ...by('pwd'), ...now }), 'password-off');
+  }
+  assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 403);
+  // アプリからのサインインも同じ
+  ctx.env.APP_SIGN_IN = 'true';
+  const start = await me.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
+  assert.equal(await me.finish(new URL(start.headers.get('Location')), by('pwd')), ORIGIN + '/user/app#account=password-off');
+  // ほかの人の決めた状態や、ほかの方法には影響しない
+  assert.equal(await browser(ctx).signIn(google), 'created');
+});
+
+test('パスワードの入口: 本人確認をすれば開けられ、閉じるのはそのまま。最後のパスキーを外すと、また入れる', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), now = { auth_time: nowSeconds() }, set = async (open, options) => { const response = await me.send('POST', '/user/api/password', { body: { open }, ...options }); return response.ok ? (await response.json()).gate : response.status; };
+  await me.signIn(by('passkey')); ctx.auth0.methods = [200, [PASSWORD, KEY()]];
+  assert.equal(await set(true), 403); assert.equal(await set('yes'), 400); assert.equal(await set(true, { origin: 'https://evil.example' }), 403);
+  assert.equal(await me.finish(await me.start({ intent: 'delete' }), { ...by('passkey'), ...now }), 'confirm-delete'); assert.equal(await set(true), 403); // ほかの操作の本人確認では開けない
+  assert.equal(await me.finish(await me.start({ intent: 'password-open' }), { ...by('passkey'), ...now }), 'confirm-password-open');
+  assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); // 最後の確認までは、閉じたまま
+  assert.equal(await set(true), 'open'); assert.equal(await set(true), 403);
+  assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in');
+  assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).gate, 'open'); assert.equal(gateRow(ctx), 'open');
+  assert.equal(await me.finish(await me.start({ intent: 'passkey' }), by('pwd')), 'passkey-done'); assert.equal(gateRow(ctx), 'open'); // 本人の選択は、勝手に戻さない
+  assert.equal(await set(false), 'shut'); assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off');
+  await me.finish(await me.start({ intent: 'passkey-remove', passkey: 'passkey|a' }), { ...by('passkey'), ...now }); assert.equal(await me.remove('passkey-remove-passkey|a'), 'passkey-removed');
+  assert.equal(gateRow(ctx), undefined); assert.equal(await set(false), 409); assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in');
+  // 足したばかりのほかの方法では、開けられない
+  ctx.auth0.methods = [200, [PASSWORD, KEY()]]; ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run(); await me.session();
+  await me.finish(await me.start({ intent: 'link', method: 'google' }), google);
+  assert.equal(await me.finish(await me.start({ intent: 'password-open' }), { ...google, ...now }), 'too-new-password');
+  // 仕組みを動かす前は、何も変えない
+  const off = setup(MANAGEMENT), her = browser(off); await her.signIn(passkey); off.auth0.methods = [200, [PASSWORD, KEY()]];
+  assert.equal(await browser(off).signIn(by('pwd')), 'signed-in'); assert.equal((await her.start({ intent: 'password-open' })).status, 503);
+  assert.equal((await her.send('POST', '/user/api/password', { body: { open: false } })).status, 503); assert.equal((await (await her.send('GET', '/user/api/passkey')).json()).gate, null);
+});
+
+test('パスワードの入口: 作ったその場では断らずに知らせ、Auth0 に聞けないときは最後に見たとおりにする', async () => {
+  const ctx = setup(GUARD), me = browser(ctx);
+  await me.signIn(by('pwd')); ctx.auth0.methods = [200, [PASSWORD]];
+  // パスワードで入った直後に、Auth0 の画面でパスキーを作った
+  let url = await me.start(); ctx.auth0.methods = [200, [PASSWORD, KEY('passkey|a', Date.now() + 1000)]];
+  assert.equal(await me.finish(url, by('pwd')), 'signed-in-shut'); assert.equal(gateRow(ctx), 'shut'); await me.session();
+  ctx.auth0.methods = [200, [PASSWORD, KEY()]]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); // 次からは断る
+  ctx.auth0.methods = [500, {}]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); assert.equal(await browser(ctx).signIn(by('passkey')), 'signed-in');
+  ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in'); // 見たことが無ければ、入れなくしない
+  // 何で入ったかの印が無いとき（Auth0 の Action を外した）も、入れなくしない
+  ctx.auth0.methods = [200, [PASSWORD, KEY()]]; assert.equal(await browser(ctx).signIn(passkey), 'signed-in');
+  // 「パスキーを追加」から作ったときも知らせる。パスワードを決めていない人には、変わったことが無いので出さない
+  assert.equal(await me.finish(await me.start({ intent: 'passkey' }), by('pwd')), 'passkey-done-shut'); assert.equal(await me.finish(await me.start({ intent: 'passkey' }), by('pwd')), 'passkey-done');
+  ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); ctx.auth0.methods = [200, [KEY()]];
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal(gateRow(ctx), 'shut');
+  // アカウントを消すと、選択も消える
+  assert.equal(await me.finish(await me.start({ intent: 'delete' }), { ...by('passkey'), auth_time: nowSeconds() }), 'confirm-delete');
+  assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 200); assert.equal(gateRow(ctx), undefined);
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {
