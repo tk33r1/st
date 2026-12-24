@@ -2061,16 +2061,16 @@
 
         #terminal-footer {
           flex-direction: column;
-          gap: 4px;
-          padding-top: 6px;
+          gap: 1px;
+          padding-top: 3px;
           padding-bottom: 0;
           padding-left: 0;
         }
 
         .footer-status-row {
           position: relative;
-          padding-top: 2px;
-          padding-bottom: 6px;
+          padding-top: 1px;
+          padding-bottom: 4px;
         }
 
         #remote-badge {
@@ -2094,10 +2094,13 @@
           text-align: center;
           width: 100%;
           display: block;
+          line-height: 12px;
         }
 
-        /* フッターの高さが増えると MAGI と本文が狭くなるので、1行のまま、入らない分から省く。
-           リンクの上下の余白は、行の高さを変えずに押せる範囲だけを広げる */
+        /* 著作権の表示と、規約などのリンクを1行ずつに分ける。フッターの高さが増えると MAGI と本文が狭くなるので、
+           2行になる分は行間と余白を詰めて、高さを変えない。リンクは行の高さを変えずに、押せる範囲だけを広げる */
+        .footer-legal { display: block }
+        .footer-legal-lead { display: none }
         .footer-legal a { padding: 6px 0 }
 
         .tl-item { gap: 0.4rem }
@@ -3752,8 +3755,6 @@
       margin-inline: auto;
     }
     .footer-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px }
-    @media (max-width: 479px) { .copyright-name { display: none } }
-    @media (max-width: 359px) { .copyright-mark, .footer-legal-lead { display: none } }
     /* 右の行・列や言語の表示に重なる幅では、上の行に分ける */
     @media (min-width: 768px) and (max-width: 959px) {
       #terminal-footer { flex-direction: column }
@@ -5275,8 +5276,8 @@
         </div>
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"
-        style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span class="copyright-mark">© <span
-          id="copyright-year"></span></span><span class="copyright-name"> Shinya Takeda</span><span class="footer-legal"><span class="footer-legal-lead"> · </span><a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a> · <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a> · <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span></span>
+        style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);">© <span
+          id="copyright-year"></span> <span>Shinya Takeda</span><span class="footer-legal"><span class="footer-legal-lead"> · </span><a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a> · <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a> · <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span></span>
     </footer>
   </div>
 
