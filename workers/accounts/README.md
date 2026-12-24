@@ -30,7 +30,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 
 1. Auth0: アプリ（一般的な Web アプリ）の Allowed Callback URLs に `https://tk.st/user/api/callback` を入れる
 2. Auth0: 独自ドメイン `auth.tk.st` を付ける（2026-12-23 に確認済み）。Cloudflare の DNS の CNAME はプロキシを切ったまま（DNS のみ）、消さずに残す（証明書の更新に要る）
-3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）
+3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）。GitHub の接続には、GitHub の Settings > Developer settings > OAuth Apps で作ったアプリを設定する。Authorization callback URL は同じ `https://auth.tk.st/login/callback`、Permissions は何も選ばない（公開プロフィールだけを受け取る）。LINE の接続には、LINE Developers で作った LINE ログインのチャネルを設定する。コールバック URL は同じで、チャネルを「公開」にするまで作った本人しか入れない
 4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。Attributes の Email で「Verify email on sign up」をオン、方法を OTP にする（コードを入れるまで利用者ができない。切ると、他人のアドレスで先に作れてしまうので切らない）。ほかの接続はこのアプリで切る
 5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
@@ -67,7 +67,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 
 手元の試験は偽の Auth0 を使っている。次は本物でしか分からない。
 
-- Google・パスキー・パスワードのそれぞれで、サインアップ・サインイン・もう1つの方法の追加
+- Google・GitHub・LINE・パスキー・パスワードのそれぞれで、サインアップ・サインイン・もう1つの方法の追加
 - 「パスワードを忘れた」のメールが届き、決め直して入れること
 - iPhone の Safari、iPhone のホーム画面に追加した MAGI、Android の Chrome での往復
 - Android アプリ: 署名した APK で、サインインのあとアプリへ自動で戻ること（`adb shell pm get-app-links st.tk.magi` が `tk.st: verified`）、戻らないときにボタンで戻れること、パスキーで入れること
