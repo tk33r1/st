@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       expected-version-id:
-        description: 'magi2の公開前に照合する本番版ID。空なら照合しない'
+        description: '公開の前に照合する本番の版ID。変わっていたら公開しない。空なら照合しない'
         required: false
         type: string
         default: ''
@@ -76,7 +76,8 @@ jobs:
 
   deploy:
     needs: [magi-chat-result, magi-chat-check]
-    if: always() && (inputs.worker != 'magi2' || needs.magi-chat-result.outputs.passed == 'true' || needs.magi-chat-check.result == 'success')
+    # 前の job が省かれても進む。always() にすると、実行を取り消しても公開が始まる
+    if: ${{ !cancelled() && (inputs.worker != 'magi2' || needs.magi-chat-result.outputs.passed == 'true' || needs.magi-chat-check.result == 'success') }}
     runs-on: ubuntu-latest
     outputs:
       version-id: ${{ steps.published.outputs.version-id }}
@@ -90,7 +91,7 @@ jobs:
         [[ "$DEPLOY_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo '::error::A full commit SHA is required'; exit 1; }
         [[ "$WORKER" =~ ^[a-z][a-z0-9-]*$ ]] || { echo '::error::Invalid Worker name'; exit 1; }
         if [ -n "$EXPECTED_VERSION_ID" ]; then
-          [[ "$WORKER" == magi2 && "$EXPECTED_VERSION_ID" =~ ^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$ ]] || { echo '::error::Invalid expected MAGI version ID'; exit 1; }
+          [[ "$EXPECTED_VERSION_ID" =~ ^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$ ]] || { echo '::error::Invalid expected version ID'; exit 1; }
         fi
     - uses: actions/checkout@v7
       with:
@@ -104,11 +105,12 @@ jobs:
         path: .deploy-caller
         sparse-checkout: |
           .github/workflows/deploy-worker.yml
+          .github/scripts/ai-model-deploy-plan.mjs
           .github/scripts/magi2-deploy-cloudflare.mjs
           .github/scripts/magi2-deploy-worker.mjs
           .github/scripts/magi2-deploy-http.mjs
           .github/scripts/magi2-deploy-contract.mjs
-          workers/magi2/wrangler.toml
+          workers/*/wrangler.toml
         sparse-checkout-cone-mode: false
         persist-credentials: false
     - uses: actions/setup-node@v7
@@ -151,6 +153,17 @@ jobs:
           echo "::error::リポジトリ Secrets に CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID を登録してください"
           exit 1
         fi
+
+    # 自動の公開は、判断してから公開するまでに検査などで数分あく。その間に別の版が出ていたら、古いコードで上書きしない。
+    # 下のキーの設定も版を作るので、その前に見る。magi2 は公開の直前にもう一度見る（magi2-deploy-worker.mjs）
+    - name: Stop if production has moved since the plan
+      if: ${{ inputs.expected-version-id != '' && !inputs.dry-run }}
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        WORKER: ${{ inputs.worker }}
+        EXPECTED_VERSION_ID: ${{ inputs.expected-version-id }}
+      run: node .deploy-caller/.github/scripts/ai-model-deploy-plan.mjs --verify "$WORKER" --expected-version-id "$EXPECTED_VERSION_ID"
 
     # DB更新が通ってからキーを設定する。権限不足なら既存のキーを変更せず止める。
     # dry-runでは本番を変更しない。

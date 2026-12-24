@@ -125,6 +125,16 @@ test('同じ中身: 検査をやり直している間は、古い合格で公開
   }
   assert.equal(sameTreePassed({workflow_runs: [branchRun(), branchRun({id: 6, status: 'queued', conclusion: null, run_attempt: 2})]}, tree), false);
 });
+test('同じ中身: 古い検査をやり直して後から不合格になったら、間に始まった合格を使わない', () => {
+  const at = minutes => new Date(Date.now() - minutes * 60000).toISOString();
+  const newer = branchRun({id: 6, updated_at: at(60)}), rerun = overrides => branchRun({id: 5, run_attempt: 2, updated_at: at(1), ...overrides});
+  assert.equal(sameTreePassed({workflow_runs: [newer, rerun({conclusion: 'failure'})]}, tree), false);
+  assert.equal(sameTreePassed({workflow_runs: [newer, rerun({status: 'in_progress', conclusion: null})]}, tree), false);
+  assert.equal(sameTreePassed({workflow_runs: [newer, rerun()]}, tree), true);
+  // 先に終わった不合格は、後から始まって合格した検査を妨げない。後から始まった不合格は、終わった順によらず止める
+  assert.equal(sameTreePassed({workflow_runs: [newer, rerun({conclusion: 'failure', updated_at: at(120)})]}, tree), true);
+  assert.equal(sameTreePassed({workflow_runs: [branchRun({id: 6, conclusion: 'failure', updated_at: at(60)}), rerun()]}, tree), false);
+});
 test('公開経路: Pagesは出力開始より前にゲートを実行する', () => {
   const text = readFileSync(resolve(root, 'build.sh'), 'utf8').replaceAll('\r\n', '\n');
   const gate = '  node .github/scripts/wait-magi-chat-check.mjs';
@@ -145,7 +155,9 @@ test('公開経路: magi2の検査がキー同期・デプロイに先行する'
   const text = readFileSync(resolve(root, '.github/workflows/deploy-worker-core.yml'), 'utf8');
   // 合格済みの結果が確かめられないときは、必ず検査を走らせる（読む処理が落ちたときも passed は空）
   assert.match(text, /magi-chat-check:\n\s+needs: \[magi-chat-result\]\n\s+if: \$\{\{ !cancelled\(\) && inputs.worker == 'magi2' && needs.magi-chat-result.outputs.passed != 'true' \}\}\n\s+uses: .*magi-chat-validation.yml/);
-  assert.match(text, /deploy:\n\s+needs: \[magi-chat-result, magi-chat-check\]\n\s+if: always\(\) && \(inputs.worker != 'magi2' \|\| needs.magi-chat-result.outputs.passed == 'true' \|\| needs.magi-chat-check.result == 'success'\)\n/);
+  assert.match(text, /deploy:\n\s+needs: \[magi-chat-result, magi-chat-check\]\n\s+(?: +#.*\n)* +if: \$\{\{ !cancelled\(\) && \(inputs.worker != 'magi2' \|\| needs.magi-chat-result.outputs.passed == 'true' \|\| needs.magi-chat-check.result == 'success'\) \}\}\n/);
+  // always() の job は、実行を取り消しても始まる
+  assert.doesNotMatch(text, /if:.*always\(\)/);
   assert.match(text, /CHECK_SHA: \$\{\{ inputs.sha \}\}/);
   assert.doesNotMatch(text, /continue-on-error/);
   // 呼び出し側の権限が足りないと、GitHub は公開の workflow を始めない

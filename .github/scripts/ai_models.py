@@ -1367,8 +1367,9 @@ def build_deploy_notice(held, failed, plan_failed, sha, run_url):
                           'main のいまの状態を出してよければ公開する。「Deploy Worker」で出せば記録が残り、次からは自動で公開できる']))
     if failed:
         # 公開は Worker ごとに並べて走るが、結果はまとめてしか受け取れないので、どれが失敗したかは実行の記録で見る
-        todo.append((f'{"・".join(failed)} の公開が途中で失敗した（{"どれが失敗したかは" if len(failed) > 1 else "失敗した段階は"}実行の記録で見る）',
+        todo.append((f'{"・".join(failed)} の公開が途中で止まった（{"どれが止まったかは" if len(failed) > 1 else "止まった段階は"}実行の記録で見る）',
                      ['MAGI Chat Gate か公開のどちらで止まったかを見る（このお知らせを Claude Code に渡して調べさせればよい）',
+                      'その間に手で別の版を公開していたときは、古いコードで上書きしないように止めている（記録に production_changed と出る）',
                       '直したら、Actions の「Deploy Worker」で公開する']))
     names = '・'.join(sorted({h['worker'] for h in held} | set(failed))) or '関係する Worker'
     out = ['# AIモデルの切り替えの公開', '',

@@ -148,6 +148,7 @@ jobs:
     outputs:
       deploy: ${{ steps.plan.outputs.deploy }}
       held: ${{ steps.plan.outputs.held }}
+      versions: ${{ steps.plan.outputs.versions }}
     steps:
     - uses: actions/checkout@v7
       with:
@@ -177,6 +178,10 @@ jobs:
       fail-fast: false
       matrix:
         worker: ${{ fromJSON(needs.plan.outputs.deploy) }}
+    # 手動の公開（deploy-worker.yml）と同じ組。同じ Worker の公開を重ねない
+    concurrency:
+      group: deploy-worker-${{ matrix.worker }}
+      cancel-in-progress: false
     permissions:
       contents: read
       actions: read # 同じコミットの MAGI Chat Gate の結果を読む
@@ -184,6 +189,8 @@ jobs:
     with:
       worker: ${{ matrix.worker }}
       sha: ${{ needs.watch.outputs.sha }}
+      # 判断したときの本番の版。その後に手で別の版を出していたら、上書きせずに止まる
+      expected-version-id: ${{ fromJSON(needs.plan.outputs.versions)[matrix.worker] }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -193,7 +200,7 @@ jobs:
   # 新しいモデルは main に入ったのに、本番に出せなかった Worker があれば知らせる（見送り・確かめる段階の失敗・公開の失敗）
   deploy-notice:
     needs: [watch, plan, deploy]
-    if: ${{ always() && needs.watch.outputs.sha != '' && (needs.plan.result == 'failure' || (needs.plan.outputs.held != '' && needs.plan.outputs.held != '[]') || needs.deploy.result == 'failure') }}
+    if: ${{ always() && needs.watch.outputs.sha != '' && (needs.plan.result == 'failure' || (needs.plan.outputs.held != '' && needs.plan.outputs.held != '[]') || needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -210,7 +217,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         HELD: ${{ needs.plan.outputs.held || '[]' }}
-        FAILED: ${{ needs.deploy.result == 'failure' && needs.plan.outputs.deploy || '[]' }}
+        FAILED: ${{ (needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled') && needs.plan.outputs.deploy || '[]' }}
         PLAN_FAILED: ${{ needs.plan.result == 'failure' && 'true' || '' }}
         SHA: ${{ needs.watch.outputs.sha }}
       run: |

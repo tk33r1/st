@@ -331,7 +331,8 @@ class DeployNotice(unittest.TestCase):
         self.assertIn('**結論: 対応が必要です。', text)
         self.assertIn('`data/magi-versions.json`', text)
         self.assertIn('公開したコミットを読めなかった', text)
-        self.assertIn('dj-request の公開が途中で失敗した', text)
+        self.assertIn('dj-request の公開が途中で止まった', text)
+        self.assertIn('production_changed', text)
         self.assertIn('どの Worker も公開していない', text)
         self.assertNotIn('Issue', text)
 
