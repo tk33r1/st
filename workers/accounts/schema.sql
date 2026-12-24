@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   status     TEXT NOT NULL DEFAULT 'active',   -- active / blocked / deleting（Auth0 側の削除待ち。ほかのデータは消えている）/ removing（外した方法だけの、Auth0 側の削除待ち）
   name       TEXT NOT NULL DEFAULT '',         -- サインインの方法から取った名前。本人が決めた名前（sync_items の profile）があれば、そちらを出す
   sync_seq   INTEGER NOT NULL DEFAULT 0,       -- 同期の通し番号。sync_items.rev に配る
-  sync_epoch INTEGER NOT NULL DEFAULT 1,       -- 同期データを消すたびに進む。古い世代の書き込みを断る
+  sync_epoch INTEGER NOT NULL DEFAULT 1,       -- 同期の世代。アカウントの削除で進み、古い世代の書き込みを断る
   created_at INTEGER NOT NULL
 );
 

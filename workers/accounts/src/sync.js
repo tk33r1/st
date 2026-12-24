@@ -8,7 +8,7 @@ const ITEM_ID = /^(?:chat:[A-Za-z0-9_-]{1,160}|set:[a-z0-9_]{1,60})$/;
 const size = text => new TextEncoder().encode(text).byteLength;
 const shape = row => ({ id: row.id, rev: row.rev, body: row.body === null ? null : JSON.parse(row.body) });
 
-// 同期データを消した後に、消す前の続きとして書き込ませない（送っている途中の端末・ほかの端末が、消したデータを戻さないように）
+// 前の世代の続きとして書き込ませない（送っている途中の端末・ほかの端末が、消したデータを戻さないように）
 function requireEpoch(user, epoch) {
   if (Number(epoch) !== user.epoch) throw new HttpError(409, 'sync_cleared');
 }
@@ -107,13 +107,4 @@ export async function push(env, user, request, countUp) {
     }
   }
   return { results };
-}
-
-// アカウントに置いた同期データをすべて消す。端末の会話は消さない。世代を進めるので、同期していた端末はそこで止まる
-export async function clear(env, user) {
-  await env.DB.batch([
-    env.DB.prepare('UPDATE users SET sync_epoch = sync_epoch + 1 WHERE id = ?1').bind(user.id),
-    env.DB.prepare('DELETE FROM sync_items WHERE user_id = ?1 AND app = ?2').bind(user.id, APP),
-  ]);
-  return { cleared: true };
 }

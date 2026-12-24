@@ -8,20 +8,19 @@
 //   POST /user/api/app/token      アプリが、戻ってきた1回限りの合図を、アプリ用の合い鍵に替える
 //   POST /user/api/logout         サインアウト（all: true で全端末）
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
-//   GET  /user/api/passkey        Auth0 だけが持つこと。パスキーをもう作ってあるか（分からなければ null）、それだけを外せるか、登録したメールアドレス（同じく null）
+//   GET  /user/api/passkey        Auth0 だけが持つこと。パスキーをもう作ってあるか（分からなければ null）、それだけを外せるか、パスワードを決めてあるか、登録したメールアドレス（同じく null）
 //   POST /user/api/remove         方法かパスキーを1つ外す（直前の本人確認が要る）
 //   POST /user/api/profile        画面に出す名前とアイコンを変える（取得は session）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
-//   POST /user/api/magi/clear     アカウントに置いた同期データを消す
 //
 // ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない。
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
 import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, emailOf, management, offered, passkeysOf, redeemCode } from './oidc.js';
-import { calledName, clear, PERSONAL, pull, push, setCalledName } from './sync.js';
+import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
 const DAY = 86_400_000;
@@ -202,7 +201,9 @@ async function login(request, env) {
   if (page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
-  const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page },
+  // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
+  const hint = connection && own && (passkey || body.method === 'passkey') && deletable(env) ? await management(env).then(call => emailOfUser(env, call, user.id)).catch(() => '') : '';
+  const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page, hint },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink ? body.method : null });
   return json({ url }, 200, [browser]);
 }
@@ -363,6 +364,11 @@ async function link(request, env, transaction, identity, known, log) {
     if (!['deleting', 'removing'].includes(owner?.status)) return 'in-use';
     return await finishDeletion(env, known.user_id, log) ? 'link-again' : 'link-pending';
   }
+  // 1つのアカウントに2つのメールアドレスを持たせない（2026-12-25 の本人の希望）。まだ1つも分からない人は、どれでもよい。Auth0 に聞けなかったときは止めない
+  if (identity.method === 'passkey' && deletable(env)) try {
+    const call = await management(env), [own, added] = await Promise.all([emailOfUser(env, call, user.id), emailOf(call, [identity.sub])]);
+    if (own && added && own.toLowerCase() !== added.toLowerCase()) return 'other-email';
+  } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
   const row = await env.DB.prepare(
     // 並行して削除が始まっていたら足さない
     `INSERT INTO identities (issuer, sub, user_id, method, created_at) SELECT ?1, ?2, id, ?4, ?5 FROM users WHERE id = ?3 AND status = 'active'
@@ -478,10 +484,12 @@ async function finishDeletion(env, userId, log) {
 }
 
 // パスキーの有無とメールアドレスは Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にするか、出さない）
+// メールアドレスで登録した方法を先に見る
+const methodsOf = async (env, userId) => (await env.DB.prepare("SELECT sub, method FROM identities WHERE user_id = ?1 ORDER BY method <> 'passkey', created_at").bind(userId).all()).results;
+const emailOfUser = async (env, call, userId) => emailOf(call, (await methodsOf(env, userId)).map(row => row.sub), { sure: true });
 async function passkeyState(request, env, log) {
   const user = await requireSyncUser(request, env);
-  // メールアドレスで登録した方法を先に見る
-  const { results } = await env.DB.prepare("SELECT sub, method FROM identities WHERE user_id = ?1 ORDER BY method <> 'passkey', created_at").bind(user.id).all();
+  const results = await methodsOf(env, user.id);
   const own = results[0]?.method === 'passkey' ? results[0].sub : null, unknown = { passkey: own ? null : false }, off = { ...unknown, email: null };
   if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json(off);
   const failed = (event, value) => error => { log(event, String(error?.message).slice(0, 80)); return value; };
@@ -489,7 +497,7 @@ async function passkeyState(request, env, log) {
   try { call = await management(env); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
   const [passkey, email] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async ({ count, password, deletable: can }) => (
-      { passkey: count > 0, removable: can && count > 0 && (password || await spare(env, user, 'passkey')) })).catch(failed('passkey_unknown', unknown)) : unknown,
+      { passkey: count > 0, password, removable: can && count > 0 && (password || await spare(env, user, 'passkey')) })).catch(failed('passkey_unknown', unknown)) : unknown,
     emailOf(call, results.map(row => row.sub)).catch(failed('email_unknown', null)),
   ]);
   return json({ ...passkey, email });
@@ -519,7 +527,6 @@ const ROUTES = {
   'POST /user/api/meditation': meditation,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),
-  'POST /user/api/magi/clear': async (request, env) => json(await clear(env, await requireSyncUser(request, env, { write: true }))),
 };
 
 // アプリの合い鍵で呼べるもの。アカウントの削除などは、ブラウザで本人確認をしてから行う

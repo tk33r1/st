@@ -9,7 +9,7 @@ pattern   = "tk.st/user/*"
 zone_name = "tk.st"
 
 [vars]
-# "true" で、下の secret が2つともあるときだけサインインを受け付ける。止めても、サインアウトと同期データの削除は動く
+# "true" で、下の secret が2つともあるときだけサインインを受け付ける。止めても、同期とサインアウトは動く
 LOGIN_ENABLED = "true"
 PUBLIC_ORIGIN = "https://tk.st"
 # "true" で、Android アプリからのサインインと同期を受け付ける
