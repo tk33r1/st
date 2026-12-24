@@ -326,6 +326,81 @@ test('アカウントの削除: Auth0 が失敗しても tk.st のデータは�
   }
 });
 
+test('方法を外す: 本人確認のあと1つだけ外し、Auth0 からも消す。最後の1つは外せない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), other = browser(ctx);
+  const unlink = async (method, claims) => { const url = await me.start({ intent: 'unlink', method }); return url.status ?? me.finish(url, { auth_time: nowSeconds(), ...claims }); };
+  await me.signIn(google); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
+  assert.equal(await unlink('google', google), 409); // ほかに無い
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  for (const bad of ['github', 'toString', undefined, null]) assert.equal(await unlink(bad, google), 409);
+  const url = await me.start({ intent: 'unlink', method: 'google' });
+  assert.deepEqual(['connection', 'max_age', 'prompt'].map(key => url.searchParams.get(key)), [null, '0', 'login']);
+  // 古い確認・別の人の確認・ログインしていない人では外れない
+  ctx.env.DB.db.exec("UPDATE identities SET created_at = created_at - 1000 WHERE method = 'google'");
+  assert.equal(await unlink('google', { ...google, auth_time: nowSeconds() - 400 }), 'failed');
+  assert.equal(await unlink('google', { sub: 'auth0|2' }), 'mismatch');
+  assert.equal(await unlink('google', { sub: 'auth0|77' }), 'mismatch'); assert.deepEqual(ctx.removed.splice(0), ['auth0|77']);
+  assert.equal((await browser(ctx).start({ intent: 'unlink', method: 'google' })).status, 401);
+  assert.equal((await me.send('POST', '/user/api/login', { body: { intent: 'unlink', method: 'google' }, headers: { 'X-ST-CSRF': 'x' } })).status, 403);
+  assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
+  // 2つの画面で、最後の2つを同時に外そうとしても、1つは残る
+  const second = await me.start({ intent: 'unlink', method: 'passkey' }), kept = me.jar.get('__Host-st_signin');
+  // 足したばかりの方法で、前からある方法は外せない（7日たつか、外す方法そのものなら外せる）
+  assert.equal(await unlink('google', passkey), 'too-new');
+  ctx.env.DB.db.exec(`UPDATE identities SET created_at = created_at - ${8 * 864e5}`);
+  const phone = browser(ctx); await phone.signIn(google);
+  assert.equal(await unlink('google', passkey), 'unlinked');
+  assert.deepEqual(ctx.removed.splice(0), ['google-oauth2|1']);
+  // ほかの端末はサインアウトし、名前は確かめた方法のものになる
+  assert.equal((await phone.session()).user, null); assert.equal((await me.session()).user.name, 'someone');
+  me.jar.set('__Host-st_signin', kept);
+  assert.equal(await me.finish(second, { ...passkey, auth_time: nowSeconds() }), 'last-method');
+  assert.deepEqual([(await me.session()).user.methods, count(ctx, 'users'), count(ctx, 'identities'), ctx.removed], [['passkey'], 2, 2, []]);
+  // 外した方法で入ると、別の新しいアカウントになる
+  const { ref } = (await me.session()).user, again = browser(ctx);
+  assert.equal(await again.signIn(google), 'created'); assert.notEqual((await again.session()).user.ref, ref);
+});
+
+test('方法を外す: Auth0 が失敗したら後で片付け、出すのをやめた方法しか残らないときは外さない', async () => {
+  const ctx = setup({ ...MANAGEMENT, AUTH0_GITHUB_CONNECTION: 'gh' }), me = browser(ctx), github = { sub: 'github|7', name: 'octo' };
+  await me.signIn(google); await me.finish(await me.start({ intent: 'link', method: 'github' }), github);
+  ctx.env.AUTH0_GITHUB_CONNECTION = '';
+  assert.equal((await me.start({ intent: 'unlink', method: 'google' })).status, 409);
+  ctx.auth0.status = 500;
+  assert.equal(await me.finish(await me.start({ intent: 'unlink', method: 'github' }), { ...google, auth_time: nowSeconds() }), 'unlinked-pending');
+  assert.deepEqual([(await me.session()).user.methods, count(ctx, 'identities')], [['google'], 2]);
+  // 片付けが残っている間に、外した方法で入る・もう一度足す
+  ctx.env.AUTH0_GITHUB_CONNECTION = 'gh';
+  assert.equal(await browser(ctx).signIn(github), 'method-removed');
+  const add = async () => me.finish(await me.start({ intent: 'link', method: 'github' }), github);
+  assert.equal(await add(), 'link-pending');
+  ctx.auth0.status = 204; assert.equal(await add(), 'link-again'); assert.deepEqual(ctx.removed.splice(0), ['github|7']); assert.equal(await add(), 'linked');
+  // 2つの画面で同じ方法を外しても、外れたと伝える。外す方法の名前は残さず、次に入ったときに付け直す
+  const twice = await me.start({ intent: 'unlink', method: 'github' }), kept = me.jar.get('__Host-st_signin');
+  ctx.auth0.status = 500; ctx.env.DB.db.exec("UPDATE users SET name = 'octo' WHERE status = 'active'");
+  assert.equal(await me.finish(await me.start({ intent: 'unlink', method: 'github' }), { ...github, auth_time: nowSeconds() }), 'unlinked-pending');
+  assert.equal((await me.session()).user.name, '');
+  me.jar.set('__Host-st_signin', kept); assert.equal(await me.finish(twice, { ...google, auth_time: nowSeconds() }), 'unlinked');
+  const later = browser(ctx); await later.signIn(google); assert.equal((await later.session()).user.name, 'Shinya T');
+  ctx.auth0.status = 204; await worker.scheduled({}, ctx.env);
+  assert.deepEqual([ctx.removed, count(ctx, 'identities'), count(ctx, 'users')], [['github|7'], 1, 1]);
+  ctx.env.LOGIN_ENABLED = 'false'; assert.equal((await me.start({ intent: 'unlink', method: 'google' })).status, 503);
+  const none = setup(), her = browser(none); await her.signIn(google); assert.equal((await her.start({ intent: 'unlink', method: 'google' })).status, 503);
+});
+
+test('パスキーを足す: メールアドレスの接続で入り直し、本人のときだけ済んだと伝える', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), start = () => me.start({ intent: 'passkey' });
+  await me.signIn(google); assert.equal((await start()).status, 409); // メールアドレスの登録が無い
+  assert.equal((await browser(ctx).start({ intent: 'passkey' })).status, 401);
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  const url = await start(), session = me.jar.get('__Host-st_session');
+  assert.deepEqual(['connection', 'prompt', 'screen_hint'].map(key => url.searchParams.get(key)), ['db', 'login', null]);
+  assert.equal(await me.finish(url, passkey), 'passkey-done');
+  assert.equal(me.jar.get('__Host-st_session'), session);
+  assert.equal(await me.finish(await start(), { sub: 'auth0|77' }), 'mismatch'); assert.deepEqual(ctx.removed, ['auth0|77']);
+  assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
+});
+
 // ── 同期 ── トップページの区画をそのまま取り出し、本物の Worker につないで2台の端末を動かす
 const home = read('index.html');
 const block = home.slice(home.indexOf('// ACCOUNT_SYNC_BEGIN'), home.indexOf('// ACCOUNT_SYNC_END'));

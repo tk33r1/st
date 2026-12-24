@@ -344,8 +344,9 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
   // 同期の説明は「アカウントの管理」にある
   await page.click('#account-options [data-value="manage"]');
-  assert.match(await page.textContent('#account-options'), /MAGI sync.*Syncing saves your MAGI chats and settings to your account/);
-  await page.click('#account-back');
+  assert.match(await page.textContent('#account-options'), /MAGI sync.*Your MAGI chats and settings are saved to your account/);
+  await page.click('#account-close');
+  await page.click('[data-act="account"]');
   await page.click('#account-options [data-value="logout"]');
   await page.waitForFunction(() => !accountDialog.open && !account.user);
   assert.match(await page.textContent('#toast-container'), /Signed out/);
@@ -365,7 +366,6 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     await page.reload();
     await page.waitForFunction(() => account);
     await page.evaluate(() => openAccount());
-    assert.equal(await page.locator('#account-back').isVisible(), false);
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);

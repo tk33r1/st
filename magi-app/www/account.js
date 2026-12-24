@@ -631,7 +631,7 @@ function renderAccount() {
       button('sync', other ? tr('Add and sync', '追加して同期する') : state.owner ? tr('Resume sync', '同期を再開') : tr('Start sync', '同期を始める'), accountResume, add('div', 'agent-about-actions', '', sync));
     }
     const rows = add('div', 'agent-about-card agent-about-rows');
-    add('small', '', tr('Add sign-in methods, or delete synced data or your account (opens tk.st)', '方法の追加、同期したデータやアカウントの削除（tk.st が開きます）'),
+    add('small', '', tr('Add or remove sign-in methods, or delete synced data or your account (opens tk.st)', '方法の追加と取り外し、同期したデータやアカウントの削除（tk.st が開きます）'),
       button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
     button('logout', tr('Sign out', 'サインアウト'), accountLogout, rows);
   }

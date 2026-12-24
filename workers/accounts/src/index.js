@@ -1,7 +1,7 @@
 // tk.st のアカウント（route: tk.st/user/*）。設計は ログイン設計書.md。
 //
 //   GET  /user/api/session        いまの状態（未サインインなら user は null）
-//   POST /user/api/login          サインイン・サインアップ・方法の追加・削除の前の本人確認を始める。認証先の URL を返す
+//   POST /user/api/login          サインイン・サインアップ・方法の追加・方法を外すかアカウントを削除する前の本人確認を始める。認証先の URL を返す
 //   GET  /user/api/callback       Auth0 から戻る先
 //   GET  /user/api/app/start      Android アプリのサインインを始める（アプリが端末のブラウザで開く）
 //   GET  /user/app                アプリへ戻るページ。ふだんはアプリがこの URL を受け取り、開かなかったときだけボタンを出す
@@ -23,6 +23,7 @@ import { clear, pull, push } from './sync.js';
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
 const DAY = 86_400_000;
 const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000;
+const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -66,6 +67,8 @@ const refOf = async id => (await sha256('ref:' + id)).slice(0, 16);
 const fromApp = request => request.headers.has('Authorization');
 const appToken = request => { const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization'))?.[1]; return token && TOKEN.test(token) ? token : null; };
 
+// 方法を外すのは、Auth0 からも消せて、ほかの方法で入れるときだけ。アカウントの削除は、新しいサインインを止めている間も受け付ける
+const allowed = (env, intent) => (intent === 'delete' || configured(env)) && (!['delete', 'unlink'].includes(intent) || deletable(env));
 const appOpen = env => env.APP_SIGN_IN === 'true';
 
 async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
@@ -137,20 +140,25 @@ async function meditation(request, env) {
 async function login(request, env) {
   requireSameOrigin(request, env);
   const body = await readJson(request, 1000);
-  const link = body.intent === 'link', remove = body.intent === 'delete';
-  if (!(remove ? deletable(env) : configured(env))) throw new HttpError(503, 'login_disabled');
+  const link = body.intent === 'link', unlink = body.intent === 'unlink', verify = unlink || body.intent === 'delete';
+  // パスキーは、Auth0 の画面でパスワードで入った後にだけ作れる（tk.st のページからは auth.tk.st のパスキーを作れない）。本人の接続で入り直してもらう
+  const passkey = body.intent === 'passkey';
+  if (!allowed(env, body.intent)) throw new HttpError(503, 'login_disabled');
   // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
-  const connection = !remove && body.method !== undefined ? connectionOf(env, String(body.method)) : null;
-  if (!['login', 'signup', 'link', 'delete'].includes(body.intent) || !remove && !connection && (link || body.method !== undefined)) throw new HttpError(400, 'invalid_intent');
-  const user = link || remove ? await requireUser(request, env, { write: true }) : null;
+  const connection = passkey ? connectionOf(env, 'passkey') : !verify && body.method !== undefined ? connectionOf(env, String(body.method)) : null;
+  if (!['login', 'signup', 'link', 'unlink', 'passkey', 'delete'].includes(body.intent) || !verify && !connection && (link || passkey || body.method !== undefined)) throw new HttpError(400, 'invalid_intent');
+  const own = link || passkey || verify;
+  const user = own ? await requireUser(request, env, { write: true }) : null;
+  if (passkey && !await env.DB.prepare("SELECT 1 FROM identities WHERE user_id = ?1 AND method = 'passkey'").bind(user.id).first()) throw new HttpError(409, 'no_password');
+  if (unlink && !await env.DB.prepare(`SELECT 1 FROM identities i WHERE ${SPARE}`).bind(user.id, String(body.method), JSON.stringify(offered(env))).first()) throw new HttpError(409, 'last_method');
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
   const page = body.page === undefined ? '' : String(body.page);
   if (page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
-  const { url, browser } = await begin(env, { signup, connection, fresh: remove, mark: page && '.' + page },
-    { intent: link || remove ? body.intent : 'login', userId: user?.id ?? null, method: link ? body.method : null });
+  const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page },
+    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink ? body.method : null });
   return json({ url }, 200, [browser]);
 }
 // 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
@@ -225,27 +233,30 @@ async function callback(request, env, log) {
     // access_denied は、本人が取り消したか、Auth0 が断ったとき
     return back(params.get('error') === 'access_denied' ? 'denied' : 'failed', done);
   }
-  const remove = transaction.intent === 'delete';
-  if (!(remove ? deletable(env) : configured(env))) return back('failed', done);
+  const verify = ['delete', 'unlink'].includes(transaction.intent);
+  if (!allowed(env, transaction.intent)) return back('failed', done);
 
   let identity;
-  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, fresh: remove }); }
+  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, fresh: verify }); }
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
   if (transaction.intent === 'link') {
-    const result = await link(request, env, transaction, identity, known);
+    const result = await link(request, env, transaction, identity, known, log);
     if (result !== 'linked' && !known) await dropStranger(env, identity, log);
     return back(result, done);
   }
 
-  if (remove) {
+  if (verify || transaction.intent === 'passkey') {
     const user = await currentUser(request, env);
     if (!user || user.id !== transaction.user_id) return back('expired', done);
     if (known?.user_id !== user.id) {
       if (!known) await dropStranger(env, identity, log);
       return back('mismatch', done);
     }
+    // パスキーを作ったかどうかは、Auth0 からは伝わらない
+    if (transaction.intent === 'passkey') return back('passkey-done', done);
+    if (transaction.intent === 'unlink') return back(await unlink(env, user, transaction.method, identity, log), done);
     // 確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき
     await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1 WHERE state_hash = ?2')
       .bind(Date.now() + CONFIRM, await sha256(state)).run();
@@ -254,12 +265,18 @@ async function callback(request, env, log) {
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
   if (!userId) return back('limited', done);
-  const user = await env.DB.prepare('SELECT status FROM users WHERE id = ?1').bind(userId).first();
+  const user = await env.DB.prepare('SELECT status, name FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
     return back(await finishDeletion(env, userId, log) ? 'delete-finished' : 'deleting', done);
   }
+  if (user?.status === 'removing') { // 本人のアカウントは、残した方法のほうにある
+    await finishDeletion(env, userId, log);
+    return back('method-removed', done);
+  }
   if (user?.status !== 'active') return back('blocked', done);
+  // 名前の出どころだった方法を外すと空になる。次に入った方法の名前を使う
+  if (!user.name && identity.name) await env.DB.prepare("UPDATE users SET name = ?1 WHERE id = ?2 AND name = '' AND status = 'active'").bind(identity.name, userId).run();
   const [, page, challenge] = markOf(state), result = known ? 'signed-in' : 'created';
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
@@ -286,17 +303,49 @@ async function createUser(request, env, identity) {
 }
 
 // サインイン中の本人に、もう1つの方法を足す。ほかのアカウントで使っている方法は足せない（黙って統合しない）
-async function link(request, env, transaction, identity, known) {
+async function link(request, env, transaction, identity, known, log) {
   const user = await currentUser(request, env);
   if (!user || user.id !== transaction.user_id) return 'expired';
   if (identity.method !== transaction.method) return 'failed';
-  if (known) return known.user_id === user.id ? 'linked' : 'in-use';
+  if (known) {
+    if (known.user_id === user.id) return 'linked';
+    // 前に外した（か、前のアカウントで消した）方法の片付けが残っていたら、ここで進める。Auth0 の登録も消えるので、足すのはもう一度入ってから
+    const owner = await env.DB.prepare('SELECT status FROM users WHERE id = ?1').bind(known.user_id).first();
+    if (!['deleting', 'removing'].includes(owner?.status)) return 'in-use';
+    return await finishDeletion(env, known.user_id, log) ? 'link-again' : 'link-pending';
+  }
   const row = await env.DB.prepare(
     // 並行して削除が始まっていたら足さない
     `INSERT INTO identities (issuer, sub, user_id, method, created_at) SELECT ?1, ?2, id, ?4, ?5 FROM users WHERE id = ?3 AND status = 'active'
      ON CONFLICT DO NOTHING RETURNING user_id`
   ).bind(identity.issuer, identity.sub, user.id, identity.method, Date.now()).first();
   return row ? 'linked' : 'in-use';
+}
+
+// 方法を1つ外せる条件: 本人の方法で、いま使える方法がほかに残ること（?1 利用者、?2 外す方法、?3 使える方法の一覧）
+const SPARE = `i.user_id = ?1 AND i.method = ?2 AND EXISTS (
+  SELECT 1 FROM identities o WHERE o.user_id = ?1 AND o.method != ?2 AND o.method IN (SELECT value FROM json_each(?3)))`;
+// 本人確認のあと、方法を1つ外す。外した方法は、名前もデータも無い「取り外し中（removing）」の利用者に付け替え、アカウントの削除と同じ道で Auth0 から消す
+// （失敗しても毎日の片付けがもう一度試す。済むまで、その方法で新しいアカウントは作らない）
+async function unlink(env, user, method, identity, log) {
+  const { results } = await env.DB.prepare('SELECT method, issuer, sub, created_at FROM identities WHERE user_id = ?1').bind(user.id).all();
+  const target = results.find(row => row.method === method), proof = results.find(row => row.issuer === identity.issuer && row.sub === identity.sub);
+  if (!target) return 'unlinked'; // ほかの画面で、もう外れていた
+  // 開いたままの画面を使った他人が、自分の方法を足し、それで本人の方法を外して、アカウントを奪えないようにする
+  if (!proof || proof.created_at > target.created_at && Date.now() - proof.created_at < SETTLED) return 'too-new';
+  // 外す方法から取った名前は残さない（パスキーとパスワードの人は、メールアドレスの一部）
+  const name = proof !== target ? identity.name : identity.name === user.name ? '' : user.name;
+  const id = crypto.randomUUID(), moved = 'EXISTS (SELECT 1 FROM users WHERE id = ?1)';
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO users (id, name, status, created_at) SELECT ?4, '', 'removing', ?5 FROM identities i WHERE ${SPARE}`)
+      .bind(user.id, method, JSON.stringify(offered(env)), id, Date.now()),
+    env.DB.prepare(`UPDATE identities SET user_id = ?1 WHERE user_id = ?2 AND method = ?3 AND ${moved}`).bind(id, user.id, method),
+    env.DB.prepare(`UPDATE users SET name = ?3 WHERE id = ?2 AND ${moved}`).bind(id, user.id, name),
+    // その方法で入ったほかの端末が残らないように、この画面のほかはサインアウトする
+    env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?2 AND secret_hash != ?3 AND ${moved}`).bind(id, user.id, user.hash),
+  ]);
+  if (!await env.DB.prepare('SELECT 1 FROM identities WHERE user_id = ?1').bind(id).first()) return 'last-method';
+  return await finishDeletion(env, id, log) ? 'unlinked' : 'unlinked-pending';
 }
 
 async function logout(request, env) {
@@ -394,7 +443,7 @@ export default {
       env.DB.prepare('DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1').bind(now - 180 * DAY),
     ]);
     // 1回の実行で呼べる数に上限がある。いつも失敗する人で詰まらないように、順番は毎回変える
-    const { results } = await env.DB.prepare("SELECT id FROM users WHERE status = 'deleting' ORDER BY RANDOM() LIMIT 10").all();
+    const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 10").all();
     for (const { id } of results) await finishDeletion(env, id, (...words) => console.error('scheduled', ...words));
   },
 };

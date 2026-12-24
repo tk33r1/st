@@ -53,9 +53,9 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 
 ## アカウントの削除
 
-- 直前にもう一度サインインした本人だけが消せる。tk.st のデータはその場で消し、続けて Auth0 の利用者を消す。
-- Auth0 側が失敗すると `users.status` が `deleting` のまま残り、毎日の片付けか、本人の次のサインインでもう一度試す。残っているかは `SELECT COUNT(*) FROM users WHERE status = 'deleting'` で分かる。
-- D1 を Time Travel で戻すと、その後に削除した人も戻る。戻す前に `SELECT id, status FROM users WHERE status != 'deleting'` を控える。戻した後、そこに無い人を消し、`blocked` を付け直す（その間に作られた人は、もともと戻らない）。
+- 直前にもう一度サインインした本人だけが消せる。tk.st のデータはその場で消し、続けて Auth0 の利用者を消す。サインインの方法を1つ外したときも同じで、外した方法だけを `removing` の利用者に付け替えてから消す。
+- Auth0 側が失敗すると `users.status` が `deleting` か `removing` のまま残り、毎日の片付けか、本人の次のサインインでもう一度試す。残っているかは `SELECT COUNT(*) FROM users WHERE status IN ('deleting', 'removing')` で分かる。
+- D1 を Time Travel で戻すと、その後に削除した人と、外した方法も戻る。戻す前に `SELECT id, status FROM users WHERE status NOT IN ('deleting', 'removing')` と `SELECT issuer, sub, user_id FROM identities` を控える。戻した後、そこに無い人を消し、`blocked` を付け直す（その間に作られた人は、もともと戻らない）。`identities` も、控えに無い行と `user_id` が違う行を消す（外した方法で、また入れてしまう）。
 
 ## MAGI のアプリ
 
@@ -71,6 +71,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - 「パスワードを忘れた」のメールが届き、決め直して入れること
 - iPhone の Safari、iPhone のホーム画面に追加した MAGI、Android の Chrome での往復
 - Android アプリ: 署名した APK で、サインインのあとアプリへ自動で戻ること（`adb shell pm get-app-links st.tk.magi` が `tk.st: verified`）、戻らないときにボタンで戻れること、パスキーで入れること
+- サインインの方法を1つ外すこと（Auth0 の利用者の一覧からも消える）、「パスキーを追加」でパスワードのあとにパスキーを作る画面が出ること
 - アカウントの削除: 本人確認の戻りに `auth_time` が入ること、Auth0 の利用者の一覧から消えること、Google を選んだときに Google が確かめ直すか（Google にサインインしたままのブラウザでは、選ぶだけで通るかもしれない）
 
 ## まだ確かめていないこと
