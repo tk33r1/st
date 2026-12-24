@@ -35,13 +35,13 @@ CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
 CREATE TABLE IF NOT EXISTS login_transactions (
   state_hash   TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
-  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / delete
+  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / email / delete
   user_id      TEXT,                           -- login 以外のときの本人
-  method       TEXT,                           -- link で足す方法、unlink で外す方法
+  method       TEXT,                           -- link で足す方法、unlink で外す方法、passkey-remove で外すパスキーの ID
   nonce        TEXT NOT NULL,
   verifier     TEXT NOT NULL,
   expires_at   INTEGER NOT NULL,
-  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた
+  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた
 );
 
 -- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS counters (
   PRIMARY KEY (key, day)
 );
 
--- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）
+-- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）
 CREATE TABLE IF NOT EXISTS sync_items (
   user_id    TEXT NOT NULL,
   app        TEXT NOT NULL,
