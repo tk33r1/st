@@ -56,11 +56,10 @@ function createAccountSync(io) {
         s.items[item.id] = { rev: item.rev, hash: io.hash(theirs), body: theirs };
         var pending = name in asked;
         if (own === theirs) { if (pending) { delete asked[name]; write(CHOICES, asked); } return; }
-        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。文字列でなければ、本人に選んでもらうもの（{ own, theirs } は、選ぶ前に両方へ入れておく中身）。
-        // 選んでもらっている間に届いた変更は、前に合わせた版が無いものとして混ぜ直す
+        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。文字列でなければ、本人に選んでもらうもの（{ own } は、選んでもらう間この端末で使う中身）
         var both = own !== undefined && !(known && known.hash === io.hash(own));
-        var value = both ? io.mergeSetting(name, own, theirs, pending ? undefined : known && known.body) : theirs, ask = typeof value !== 'string';
-        if (ask) { asked[name] = value ? value.theirs : theirs; value = value ? value.own : own; }
+        var value = both ? io.mergeSetting(name, own, theirs, known && known.body, pending) : theirs, ask = typeof value !== 'string';
+        if (ask) { asked[name] = theirs; value = value ? value.own : own; }
         else if (pending) delete asked[name];
         if (ask || pending) write(CHOICES, asked);
         if (value !== own) settings[name] = changed[name] = value;
@@ -197,7 +196,7 @@ function createAccountSync(io) {
     choose: function (name, account) {
       var asked = choices(), theirs = asked[name];
       delete asked[name]; write(CHOICES, asked);
-      if (account && theirs !== undefined) { var values = {}; values[name] = theirs; io.writeSettings(values); }
+      if (account && theirs !== undefined) { var values = {}; values[name] = io.takeSetting(name, io.readSettings()[name], theirs); io.writeSettings(values); }
     },
     // 重なった呼び出しは1つにまとめ、終わってからもう一度だけ動かす
     run: function (owner) {
@@ -224,17 +223,17 @@ function accountCleanSetting(name, value) {
   catch (_) { return null; }
 }
 // base は、この端末が最後にアカウントと合わせた中身（初めて合わせるときは無い）
-function accountMergeSetting(name, own, theirs, base) {
+function accountMergeSetting(name, own, theirs, base, pending) {
   if (name === 'magi_personalization_v1') {
     // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
     const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {};
-    const pick = key => {
+    const pick = (key, last = before[key]) => {
       const a = mine[key], b = account[key];
-      return b === before[key] ? a : a === before[key] || a === b || !a.trim() ? b : !b.trim() ? a : null;
+      return b === last ? a : a === last || a === b || !a.trim() ? b : !b.trim() ? a : null;
     };
-    const called = pick('preferred_name') ?? account.preferred_name, instructions = pick('custom_instructions');
-    const make = text => accountCleanSetting(name, JSON.stringify({ version: 1, enabled: true, preferred_name: called, custom_instructions: text })) ?? theirs;
-    return instructions === null ? { own: make(mine.custom_instructions), theirs: make(account.custom_instructions) } : make(instructions); // 指示は本人に選んでもらい、呼び方はどちらを選んでも同じにする
+    const called = pick('preferred_name') ?? account.preferred_name, instructions = pick('custom_instructions', pending ? null : before.custom_instructions); // 選んでもらっている間は、前に合わせた版が無いものとして比べる
+    const merged = accountCleanSetting(name, JSON.stringify({ version: 1, enabled: true, preferred_name: called, custom_instructions: instructions ?? mine.custom_instructions })) ?? theirs;
+    return instructions === null ? { own: merged } : merged; // 指示は本人に選んでもらう。呼び方は、選ぶ前からそろえておく
   }
   if (name !== 'magi_memory_v1') return theirs;
   // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
@@ -249,6 +248,11 @@ function accountMergeSetting(name, own, theirs, base) {
     keys.add(agentMemoryKey(item.text)); merged.items.push(item);
   }
   return accountCleanSetting(name, JSON.stringify(merged)) ?? theirs;
+}
+// 本人がアカウントの内容を選んだとき。選ぶのはカスタム指示だけで、呼び方はこの端末の今のものを残す
+function accountTakeSetting(name, own, theirs) {
+  if (name !== 'magi_personalization_v1' || own === undefined) return theirs;
+  return accountCleanSetting(name, JSON.stringify({ ...JSON.parse(theirs), enabled: true, preferred_name: JSON.parse(own).preferred_name })) ?? theirs;
 }
 function accountReadSettings() {
   const out = {};
@@ -353,7 +357,7 @@ var accountSync = !accountAllowed ? null : createAccountSync({
   newId: () => 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
   // 設定を書いている途中も待つ（受け取った設定で入力欄を書き直すと、下書きが消える）
   busy: () => agentBusy || nativeAndroid && !!agentCurrentRestore || sharedLoading || historyLoading || agentPrivacyState.preparing || agentTemporary() || accountEditing(),
-  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, readSettings: accountReadSettings,
+  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, readSettings: accountReadSettings,
   readChats() {
     // 保存した会話を開けていない間の空の一覧を、本物の一覧とみなさない
     if (nativeAndroid ? !(nativeHistory && nativeHistory.active) : !webHistory || !webHistory.loaded || webHistory.mode !== 'idb') return null;
@@ -656,7 +660,7 @@ function renderAccount() {
         : tr('Waiting to sync', '同期を待っています'), sync);
       if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
       if (accountChoice()) {
-        add('p', '', tr('Your name and custom instructions differ between this device and your account. Which should be used?', '呼び方・カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'), sync);
+        add('p', '', tr('Your custom instructions differ between this device and your account. Which should be used?', 'カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'), sync);
         const pick = add('div', 'agent-about-actions', '', sync);
         for (const [value, label] of [['use-device', tr('Use this device’s', 'この端末の内容')], ['use-account', tr('Use the account’s', 'アカウントの内容')]])
           button(value, label, () => { accountSync.choose('magi_personalization_v1', value === 'use-account'); renderAccount(); accountTouch(0); }, pick);

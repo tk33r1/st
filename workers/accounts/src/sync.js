@@ -24,16 +24,16 @@ export function calledName(body) {
 // 直前の文で書けたとき（その行が最新の番号を持つとき）だけ動く
 function profileName(env, user, before, name) {
   if (name === before) return [];
-  const written = `EXISTS (SELECT 1 FROM sync_items i JOIN users u ON u.id = i.user_id WHERE i.user_id = ?1 AND i.app = '${APP}' AND i.id = '${PERSONAL}' AND i.rev = u.sync_seq)`;
+  const written = `EXISTS (SELECT 1 FROM sync_items i JOIN users u ON u.id = i.user_id WHERE i.user_id = ?1 AND i.app = '${APP}' AND i.id = '${PERSONAL}' AND i.rev = u.sync_seq AND u.sync_epoch = ?2)`;
   return [name
     ? env.DB.prepare(
-      `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT ?1, 'profile', 'name', 1, ?2, ?3, ?4 WHERE ${written}
+      `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT ?1, 'profile', 'name', 1, ?3, ?4, ?5 WHERE ${written}
        ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at`
-    ).bind(user.id, name, size(name), Date.now())
-    : env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'profile' AND id = 'name' AND ${written}`).bind(user.id)];
+    ).bind(user.id, user.epoch, name, size(name), Date.now())
+    : env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'profile' AND id = 'name' AND ${written}`).bind(user.id, user.epoch)];
 }
 // 決めた名前を呼び方に写す。カスタム指示は残し、形は画面の cleanAgentPersonalization と同じにする。各端末は、ふつうの同期で受け取る。
-// now は、名前と一緒に読んだ行。その後に端末が書いていたら何もしない（次にセッションを読んだときに合わせる）
+// now は、名前と一緒に読んだ行。その後に端末が書いていたら何もしない（呼び出し側が読み直す）
 export function setCalledName(env, user, name, now) {
   const body = JSON.stringify(JSON.stringify({ version: 1, enabled: true, preferred_name: name, custom_instructions: personal(now?.body).custom_instructions || '' }));
   return put(env, user, { id: PERSONAL, base: now?.rev || 0, body, bytes: size(body) });

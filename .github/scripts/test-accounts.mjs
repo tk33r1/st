@@ -349,6 +349,9 @@ test('名前と MAGI の呼び方: 1つの名前として扱い、どちらで�
   assert.equal((await me.send('POST', '/user/api/profile', { body: { name: 'A' } })).status, 200);
   assert.equal((await push((await items(3))[0].rev, setting('A', '使わない指示', false), 3)).status, 'ok'); assert.deepEqual(await user(), ['Shinya T', false]);
   assert.equal((await me.send('POST', '/user/api/profile', { body: { name: 'B' } })).status, 200); row('\u200fC'); assert.deepEqual(await user(), ['C', true]); assert.equal((await items(3))[0].body, setting('C'));
+  // 続いた空白は、画面の書き方のまま残す
+  const spaced = await push((await items(3))[0].rev, setting('武田　 伸也'), 3); assert.deepEqual(await user(), ['武田 伸也', true]); assert.equal((await items(3))[0].rev, spaced.rev);
+  assert.equal((await push(spaced.rev, setting('C'), 3)).status, 'ok');
   // 照合で負けた書き込みは、名前も変えない
   assert.equal((await push(1, setting('D'), 3)).status, 'conflict'); assert.deepEqual(await user(), ['C', true]);
 });
@@ -569,7 +572,7 @@ const home = read('index.html');
 const block = home.slice(home.indexOf('// ACCOUNT_SYNC_BEGIN'), home.indexOf('// ACCOUNT_SYNC_END'));
 const cyrb = text => { let h = 5381; for (const c of text) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(16) + text.length; };
 const chat = (id, texts, timestamp = 1, extra = {}) => ({ id, title: texts[0], timestamp, history: texts.map(content => ({ role: 'user', content })), ...extra });
-function device(net, { max = 50, merge } = {}) {
+function device(net, { max = 50, merge, take } = {}) {
   const store = new Map(), context = vm.createContext({ TextEncoder, Error, Promise });
   vm.runInContext(block + '\nthis.create = createAccountSync;', context);
   const self = { chats: [], settings: {}, busy: false, copies: 0, requests: [], store };
@@ -578,7 +581,7 @@ function device(net, { max = 50, merge } = {}) {
     storage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) },
     hash: cyrb, now: () => 123, newId: () => 'copy_' + Math.random().toString(36).slice(2) + n++, busy: () => self.busy,
     cleanChat: row => row && row.history && !JSON.stringify(row.history).includes('image_url') ? structuredClone(row) : null,
-    cleanSetting: (_name, value) => typeof value === 'string' ? value : null,
+    cleanSetting: (_name, value) => typeof value === 'string' ? value : null, takeSetting: take || ((_name, _own, theirs) => theirs),
     mergeSetting: merge || ((name, own, theirs) => name === 'memory' ? [...new Set([...theirs.split(','), ...own.split(',')])].join(',') : name === 'me' ? null : theirs),
     readChats: () => self.chats, readSettings: () => ({ ...self.settings }),
     writeChats: async (list, _touched, synced) => {
@@ -739,24 +742,28 @@ test('同期: 呼び方はアカウントの方にそろえ、カスタム指示
   const set = (name, text) => JSON.stringify({ version: 1, enabled: true, preferred_name: name, custom_instructions: text });
   for (const [own, theirs, base, want] of [
     [['', ''], ['A', 'x'], null, ['A', 'x']], [['B', 'y'], ['', ''], null, ['B', 'y']], [['B', ''], ['A', 'x'], null, ['A', 'x']], [['B', 'y'], ['A', ''], null, ['A', 'y']],
-    [['B', 'y'], ['A', 'x'], null, [['A', 'y'], ['A', 'x']]], [['B', 'x'], ['A', 'x'], null, ['A', 'x']],
-    [['O', 'y'], ['A', 'x'], ['O', 'x'], ['A', 'y']], [['B', 'x'], ['O', 'z'], ['O', 'x'], ['B', 'z']], [['O', ''], ['A', 'x'], ['O', 'x'], ['A', '']], [['O', 'y'], ['A', 'z'], ['O', 'x'], [['A', 'y'], ['A', 'z']]], [['B', 'x'], ['A', 'x'], ['O', 'x'], ['A', 'x']],
-  ]) assert.deepEqual(merge('magi_personalization_v1', set(...own), set(...theirs), base && set(...base)), typeof want[0] === 'string' ? set(...want) : { own: set(...want[0]), theirs: set(...want[1]) }, JSON.stringify([own, theirs, base]));
+    [['B', 'y'], ['A', 'x'], null, [['A', 'y']]], [['B', 'x'], ['A', 'x'], null, ['A', 'x']],
+    [['O', 'y'], ['A', 'x'], ['O', 'x'], ['A', 'y']], [['B', 'x'], ['O', 'z'], ['O', 'x'], ['B', 'z']], [['O', ''], ['A', 'x'], ['O', 'x'], ['A', '']], [['O', 'y'], ['A', 'z'], ['O', 'x'], [['A', 'y']]], [['B', 'x'], ['A', 'x'], ['O', 'x'], ['A', 'x']],
+  ]) assert.deepEqual(merge('magi_personalization_v1', set(...own), set(...theirs), base && set(...base)), typeof want[0] === 'string' ? set(...want) : { own: set(...want[0]) }, JSON.stringify([own, theirs, base]));
 });
 
 test('同期: カスタム指示を選んでもらう間に名前が変わっても、どちらを選んでも新しい名前のまま', async () => {
-  const merge = new Function('accountCleanSetting', home.slice(home.indexOf('function accountMergeSetting('), home.indexOf('function accountReadSettings(')) + '; return accountMergeSetting;')((_name, value) => value);
+  const { merge, take } = new Function('accountCleanSetting', home.slice(home.indexOf('function accountMergeSetting('), home.indexOf('function accountReadSettings(')) + '; return { merge: accountMergeSetting, take: accountTakeSetting };')((_name, value) => value);
   const KEY = 'magi_personalization_v1', set = (name, text) => JSON.stringify({ version: 1, enabled: true, preferred_name: name, custom_instructions: text });
-  for (const useAccount of [true, false]) {
+  for (const useAccount of [true, false]) for (const change of ['profile', 'cleared', 'here']) {
     const { ctx, one } = await pair(), two = browser(ctx); await two.signIn(google);
-    const a = device(one, { merge }), b = device(two, { merge });
+    const a = device(one, { merge, take }), b = device(two, { merge, take });
     a.settings = { [KEY]: set('O', 'x') }; await a.on(); await b.on(); await b.run(); assert.equal(b.settings[KEY], set('O', 'x'));
     a.settings[KEY] = set('A', 'z'); await a.run(); b.settings[KEY] = set('O', 'y'); await b.run();
     assert.equal(b.settings[KEY], set('A', 'y')); assert.deepEqual([...b.sync.choices()], [KEY]);
-    assert.equal((await one.send('POST', '/user/api/profile', { body: { name: 'B' } })).status, 200); await b.run();
-    assert.equal(b.settings[KEY], set('B', 'y')); assert.deepEqual([...b.sync.choices()], [KEY]);
+    const name = { profile: 'B', cleared: '', here: 'C' }[change];
+    if (change === 'profile') assert.equal((await one.send('POST', '/user/api/profile', { body: { name } })).status, 200);
+    if (change === 'cleared') { a.settings[KEY] = set('', 'z'); await a.run(); }
+    if (change === 'here') { b.settings[KEY] = set('C', 'y'); a.settings[KEY] = set('A', 'w'); await a.run(); }
+    await b.run(); assert.equal(b.settings[KEY], set(name, 'y')); assert.deepEqual([...b.sync.choices()], [KEY]);
     b.sync.choose(KEY, useAccount); await b.run(); await a.run();
-    const want = set('B', useAccount ? 'z' : 'y'); assert.equal(b.settings[KEY], want); assert.equal(a.settings[KEY], want); assert.equal((await one.session()).user.name, 'B');
+    const want = set(name, !useAccount ? 'y' : change === 'here' ? 'w' : 'z'); assert.equal(b.settings[KEY], want); assert.equal(a.settings[KEY], want);
+    assert.equal((await one.session()).user.name, name || 'Shinya T');
   }
 });
 

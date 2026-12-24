@@ -111,7 +111,7 @@ async function session(request, env) {
 }
 // 決めた名前は MAGI の呼び方にもなるので、上限（50文字）と使えない文字（書く向きを変える制御文字）を、画面の cleanAgentPersonalization に合わせる
 const cleanName = name => typeof name === 'string' ? name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
-async function sessionOf(env, user) {
+async function sessionOf(env, user, again = false) {
   const [own, progress, profile, personal] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
@@ -123,7 +123,10 @@ async function sessionOf(env, user) {
   // サインインの方法から取った名前（user.name）は、本人が保存するまで MAGI には渡さない
   const { name: row, icon } = Object.fromEntries(profile.results.map(row => [row.id, row])), set = personal.results[0], chosen = cleanName(row?.body);
   let called = calledName(set?.body);
-  if (chosen && chosen !== called && await setCalledName(env, user, chosen, set)) called = chosen;
+  if (chosen && chosen !== cleanName(called)) {
+    if (await setCalledName(env, user, chosen, set)) called = chosen;
+    else if (!again) return sessionOf(env, user, true); // 読んだ後に端末が書いていた
+  }
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
     user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
