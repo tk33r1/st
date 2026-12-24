@@ -16,7 +16,8 @@ sys.path.insert(0, str(scripts))
 from production_smoke_state import SmokeObservation
 
 
-def rows(*, text='', send='Send', reply='', temporary=False, checked=None, label=None, checkable=True, name=None):
+def rows(*, text='', send='Send', question='', reply='', temporary=False, mode_label=None,
+         checked=None, label=None, checkable=True, name=None):
     root = ET.Element('hierarchy')
     if name is not None:
         ET.SubElement(root, 'node', {'resource-id': 'personal-name', 'text': name})
@@ -24,11 +25,19 @@ def rows(*, text='', send='Send', reply='', temporary=False, checked=None, label
         ET.SubElement(root, 'node', {'resource-id': 'personal-enabled', 'checked': str(checked).lower(), 'checkable': str(checkable).lower()})
     if label is not None:
         ET.SubElement(root, 'node', {'resource-id': 'personal-enabled-label', 'text': label})
-    ET.SubElement(root, 'node', {'resource-id': 'btn-temporary-agent', 'checked': str(temporary).lower()})
+    if mode_label is None:
+        mode_label = 'Return to normal chat' if temporary else 'Temporary chat'
+    ET.SubElement(root, 'node', {'resource-id': 'btn-temporary-agent', 'checked': str(temporary).lower(),
+                                'content-desc': mode_label})
     ET.SubElement(root, 'node', {'resource-id': 'agent-input', 'text': text})
     ET.SubElement(root, 'node', {'resource-id': 'agent-send', 'content-desc': send})
     log = ET.SubElement(root, 'node', {'resource-id': 'agent-log'})
-    ET.SubElement(log, 'node', {'text': reply})
+    if question:
+        ET.SubElement(log, 'node', {'text': question})
+    if reply:
+        ET.SubElement(log, 'node', {'text': '✦ Shinya Takeda'})
+        ET.SubElement(log, 'node', {'text': '3秒考えました' if send == '送信' else 'Thought for 3s'})
+        ET.SubElement(log, 'node', {'text': reply})
     return list(root.iter('node'))
 
 
@@ -115,39 +124,78 @@ class ObservationTest(unittest.TestCase):
         return o
 
     def test_new_completed_answer(self):
+        for mode, busy, idle in [('Temporary chat', 'Stop', 'Send'), ('一時チャット', 'すぐに全部表示', '送信')]:
+            o = self.ready()
+            self.assertFalse(o.observe(rows(text=o.question, mode_label=mode, send=idle)))
+            self.assertFalse(o.observe(rows(question=o.question, mode_label=mode, send=busy)))
+            self.assertTrue(o.observe(rows(question=o.question, reply=o.marker, mode_label=mode, send=idle)))
+
+    def test_edited_input_invalidates_preparation(self):
+        for edited in [None, '', 'UNIQUE', 'another question']:
+            o = self.ready()
+            o.observe(rows(text=o.question))
+            if edited is not None:
+                o.observe(rows(text=edited))
+            # 編集中の画面を観測できなくても、利用者が送った印だけを回答扱いしない。
+            o.observe(rows(question=o.marker, send='Stop'))
+            self.assertFalse(o.observe(rows(question=o.marker)))
+            self.assertFalse(o.observe(rows(question=o.question, reply=o.marker)))
         o = self.ready()
-        self.assertFalse(o.observe(rows(text=o.question)))
-        self.assertFalse(o.observe(rows(send='Stop')))
-        self.assertTrue(o.observe(rows(reply=o.marker)))
+        o.observe(rows(text=o.question))
+        o.observe(rows(text='another question'))
+        o.observe(rows(question=o.question, send='Stop'))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.marker)))
+
+    def test_requires_one_question_then_reply_heading_then_marker(self):
+        for texts in [['UNIQUE'], ['Q', 'UNIQUE'], ['Q', 'UNIQUE', '✦ Shinya Takeda'],
+                      ['Q', '✦ Shinya Takeda', 'another answer', 'UNIQUE'],
+                      ['✦ Shinya Takeda', 'Q', 'UNIQUE'], ['Q', '✦ Shinya Takeda', 'UNIQUE', 'UNIQUE'],
+                      ['Q', '✦ Shinya Takeda', 'UNIQUE', 'Q']]:
+            o = self.ready()
+            o.observe(rows(text=o.question))
+            o.observe(rows(question=o.question, send='Stop'))
+            screen = rows()
+            log = next(n for n in screen if n.get('resource-id') == 'agent-log')
+            for text in texts:
+                ET.SubElement(log, 'node', {'text': o.question if text == 'Q' else text})
+            self.assertFalse(o.observe(screen), texts)
+
+    def test_temporary_or_unknown_label_cancels_normal_observation(self):
+        for label in ['Return to normal chat', '通常チャットに戻る', '']:
+            o = self.ready()
+            o.observe(rows(text=o.question))
+            o.observe(rows(question=o.question, send='Stop', mode_label=label))
+            self.assertFalse(o.observe(rows(question=o.question, reply=o.marker)))
 
     def test_previous_answer_is_not_success(self):
         o = self.ready()
         self.assertFalse(o.observe(rows(reply=o.marker)))
-        with self.assertRaisesRegex(ValueError, '送信前から回答がある'):
-            o.observe(rows(text=o.question, reply=o.marker))
+        for existing in [dict(reply=o.marker), dict(question=o.question), dict(reply='previous')]:
+            with self.assertRaisesRegex(ValueError, '送信前から質問または回答がある'):
+                o.observe(rows(text=o.question, **existing))
 
     def test_requires_sending(self):
         o = self.ready()
         o.observe(rows(text=o.question))
-        self.assertFalse(o.observe(rows(reply=o.marker)))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.marker)))
 
     def test_temporary_is_not_normal(self):
         o = self.ready()
         o.observe(rows(text=o.question, temporary=True))
-        o.observe(rows(send='Stop', temporary=True))
-        self.assertFalse(o.observe(rows(reply=o.marker, temporary=True)))
+        o.observe(rows(question=o.question, send='Stop', temporary=True))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.marker, temporary=True)))
 
     def test_personalization_off_is_not_on(self):
         o = SmokeObservation('UNIQUE')
         o.observe(rows(text=o.question, checked=False))
-        o.observe(rows(send='Stop', checked=False))
-        self.assertFalse(o.observe(rows(reply=o.marker, checked=False)))
+        o.observe(rows(question=o.question, send='Stop', checked=False))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.marker, checked=False)))
 
     def test_question_does_not_count_as_answer(self):
         o = self.ready()
         o.observe(rows(text=o.question))
-        o.observe(rows(send='Stop'))
-        self.assertFalse(o.observe(rows(reply=o.question)))
+        o.observe(rows(question=o.question, send='Stop'))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.question)))
 
     def test_unsaved_toggle_does_not_count(self):
         o = SmokeObservation('UNIQUE')
@@ -156,8 +204,8 @@ class ObservationTest(unittest.TestCase):
         self.assertFalse(o.settings_on)
         o.observe(rows(checked=False))
         o.observe(rows(text=o.question))
-        o.observe(rows(send='Stop'))
-        self.assertFalse(o.observe(rows(reply=o.marker)))
+        o.observe(rows(question=o.question, send='Stop'))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.marker)))
 
     def test_webview_explicit_label_requires_saved_and_reopened_on(self):
         for label in ['Personalization: on', 'パーソナライズ: オン']:
@@ -167,8 +215,8 @@ class ObservationTest(unittest.TestCase):
             o.observe(rows())
             o.observe(rows(checked=False, checkable=False, label=label))
             self.assertTrue(o.settings_on)
-            o.observe(rows(text=o.question)); o.observe(rows(send='Stop'))
-            self.assertTrue(o.observe(rows(reply=o.marker)))
+            o.observe(rows(text=o.question)); o.observe(rows(question=o.question, send='Stop'))
+            self.assertTrue(o.observe(rows(question=o.question, reply=o.marker)))
 
     def test_off_missing_or_conflicting_labels_do_not_count(self):
         for label, checkable in [('Personalization: off', False), ('パーソナライズ: オフ', False), (None, False), ('Personalization: on', True)]:
@@ -183,8 +231,8 @@ class ObservationTest(unittest.TestCase):
         o.observe(rows(name='合成さん')); self.assertFalse(o.settings_on)
         o.observe(rows())
         o.observe(rows(name='合成さん')); self.assertTrue(o.settings_on)
-        o.observe(rows(text=o.question)); o.observe(rows(send='Stop'))
-        self.assertTrue(o.observe(rows(reply=o.marker)))
+        o.observe(rows(text=o.question)); o.observe(rows(question=o.question, send='Stop'))
+        self.assertTrue(o.observe(rows(question=o.question, reply=o.marker)))
         for empty in ['', '  ', 'What should MAGI call you?', '例：たけださん']:
             o = SmokeObservation('UNIQUE')
             o.observe(rows(name=empty)); o.observe(rows()); o.observe(rows(name=empty))

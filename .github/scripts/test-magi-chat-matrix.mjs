@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
 import {resolve, dirname, extname, sep} from 'node:path';
 import {chromium, _android as playwrightAndroid} from 'playwright';
-import {matrix, root, git, sha256, sourceFingerprint, checkContract, checkTurnMessages} from './magi-chat-contract.mjs';
+import {matrix, root, git, sha256, sourceFingerprint, checkContract, checkTurnMessages, checkSavedChat} from './magi-chat-contract.mjs';
 
 const arg = (name, fallback = '') => process.argv.find(v => v.startsWith('--' + name + '='))?.slice(name.length + 3) || fallback;
 const android = process.argv.includes('--android'), adb = arg('adb'), device = arg('device'), apk = arg('apk');
@@ -152,6 +152,18 @@ async function connect() {
     await sleep(1500); await attach();
   }
 }
+async function checkNoErrors() {
+  assert.equal(await page.locator('.agent-err').count(), 0, '会話にエラーが表示された');
+}
+async function checkConversation(questions) {
+  await checkNoErrors();
+  const {history, rendered} = await page.evaluate(() => ({
+    history: agentHistory.map(m => [m.role, m.content]),
+    rendered: Array.from(agentLog.querySelectorAll('.agent-user > span, .agent-reply-body'),
+      el => [el.matches('.agent-user > span') ? 'user' : 'assistant', el.innerText])
+  }));
+  checkSavedChat(questions, history, rendered);
+}
 async function send(question, background = false) {
   const before = await page.evaluate(() => ({sequence: agentSendSequence, answers: agentHistory.filter(m => m.role === 'assistant').length}));
   const count = requests.length;
@@ -170,7 +182,7 @@ async function send(question, background = false) {
     await page.evaluate(() => nativeHistory.flush());
     await page.waitForFunction(async () => !(await nativeConversation.pending()).length, null, {polling: 100});
   }
-  assert.equal(await page.locator('.agent-error').count(), 0);
+  await checkNoErrors();
   return body;
 }
 
@@ -232,25 +244,30 @@ try {
         if (android) await Capacitor.Plugins.MagiConversation.setNotificationPreference({enabled: false});
         if (temporary) { await toggleAgentTemporary(); agentPrivacyState.temporaryPersonalization = personal; syncAgentPrivacyUI(); }
       }, {temporary, personal, android});
-      let previousQuestion;
+      const questions = [];
       for (const turn of [1, 2]) {
         const question = `MAGI-GATE-${nonce}-${surface}-${id}-${turn}`, body = await send(question);
-        checkTurnMessages(body.messages, question, previousQuestion);
-        previousQuestion = question;
+        checkTurnMessages(body.messages, question, questions.at(-1));
+        questions.push(question);
         assert.equal(!!body.personalization, personal);
         assert.equal(body.conversation_mode === 'temporary', temporary);
         report.cases.push({id: surface + '/' + id + '/' + turn, pass: true, newAnswer: true, rendered: true, complete: true, requests: 1});
       }
       if (!temporary) {
-        const expected = await page.evaluate(() => agentHistory.at(-1).content);
+        await checkConversation(questions);
         if (android) await page.evaluate(() => nativeHistory.flush());
         await page.reload(); await ready();
-        await page.waitForFunction(text => agentHistory.at(-1)?.content === text, expected, {polling: 100});
-        assert.equal(await page.locator('.agent-reply-body').last().innerText(), expected);
+        await page.waitForFunction(text => agentHistory.at(-1)?.content === text, 'ANSWER-' + questions.at(-1), {polling: 100});
+        await checkConversation(questions);
         report.cases.push({id: surface + '/' + id + '/saved', pass: true, restored: true});
       }
     }
-    if (!android) await context.close();
+    if (!android) {
+      // 実際の描画関数でエラーを出し、セレクターのずれで検査が空振りしないことを確かめる。
+      await page.evaluate(() => renderAgentError({message: 'Synthetic error'}));
+      await assert.rejects(checkNoErrors(), /会話にエラーが表示された/);
+      await context.close();
+    }
   }
 
   if (android) {
@@ -284,7 +301,7 @@ try {
     await sleep(1500); await connect();
     await page.waitForFunction(text => agentHistory.at(-1)?.content === text && !agentBusy, 'ANSWER-' + question, {polling: 100});
     await page.evaluate(() => nativeHistory.flush()); await page.reload(); await ready();
-    assert.equal(await page.evaluate(text => agentHistory.filter(m => m.content === text).length, 'ANSWER-' + question), 1);
+    await checkConversation([question]);
     assert.equal(requests.length, count + 1);
     report.cases.push({id: 'android/background-restart', pass: true, restored: true, requests: 1, answers: 1, serviceStopped: true});
   }

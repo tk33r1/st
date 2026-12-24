@@ -5,7 +5,20 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {matrix} from './magi-chat-contract.mjs';
-import {checkRemoteTag, syntheticReports, validateReports} from './magi-release-gate.mjs';
+import {checkLatestApk, checkRemoteTag, syntheticReports, validateReports} from './magi-release-gate.mjs';
+
+test('配布元: 最新の一般配布APKだけを比較元にし、別版・欠落・重複・取得失敗を拒否する', () => {
+  const hash = 'a'.repeat(64), asset = {name: 'magi-android.apk', digest: 'sha256:' + hash};
+  const check = patch => checkLatestApk(hash, (...args) => {
+    assert.deepEqual(args, ['api', 'repos/tk33r1/st/releases/latest']);
+    return JSON.stringify({draft: false, prerelease: false, assets: [asset], ...patch});
+  });
+  check({});
+  for (const patch of [{draft: true}, {prerelease: true}, {assets: null}, {assets: []}, {assets: [asset, asset]},
+    {assets: [{...asset, name: 'other.apk'}]}, {assets: [{...asset, digest: null}]},
+    {assets: [{...asset, digest: 'sha256:' + 'b'.repeat(64)}]}]) assert.throws(() => check(patch));
+  assert.throws(() => checkLatestApk(hash, () => { throw new Error('offline'); }), /offline/);
+});
 
 test('公開タグ: GitHubの軽量タグ・注釈付きタグの参照先を照合し、欠落・不一致・取得失敗で止める', () => {
   const tag = 'v7.2', ref = 'refs/tags/' + tag, commit = 'a'.repeat(40), other = 'b'.repeat(40);

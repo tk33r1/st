@@ -24,6 +24,7 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { checkedSha } from './wait-magi-chat-check.mjs';
 
 export const REQUIRED_WORKFLOWS = ['.github/workflows/magi-chat-validation.yml', '.github/workflows/dependency-update-check.yml'];
 const DEPENDABOT = 'dependabot[bot]';
@@ -167,10 +168,13 @@ export function evaluate({ pr, repo, commits, files }) {
 // 検査の状態。'success' | 'pending' | 'failure' | 'stale'（待ちすぎ）。event の実行だけを見て、同じ workflow の再実行は新しい方を見る。
 // 確かめられた失敗は、ほかの検査を待たずに先に返す。since（検査の対象ができた時刻）から WAIT_HOURS を過ぎても
 // 必須の検査がそろわない・終わらないときは 'stale'。
-export function checksState(runs, { event = 'pull_request', since = null, now = Date.now() } = {}) {
+export function checksState(runs, { event = 'pull_request', targetSha, since = null, now = Date.now() } = {}) {
   const latest = new Map();
   for (const r of runs) {
     if (r.event !== event) continue;
+    // head_sha は起動元。別のコミットを検査した実行で候補の成否を上書きしない。
+    if (event === 'workflow_dispatch' && REQUIRED_WORKFLOWS.includes(r.path)
+        && (!targetSha || checkedSha(r) !== targetSha)) continue;
     const prev = latest.get(r.path);
     if (!prev || r.run_number > prev.run_number || (r.run_number === prev.run_number && r.run_attempt > prev.run_attempt)) latest.set(r.path, r);
   }
@@ -410,7 +414,7 @@ export async function run({ token, repo, dryRun = false, log = console.log, now 
       const [base, head] = commit.parents.map(c => c.sha);
       if (head !== pr.head.sha) return drop(branch, 'PR が更新された');
       const runs = (await api('GET', `{repo}/actions/runs?head_sha=${ref.object.sha}&per_page=100`)).workflow_runs;
-      const state = checksState(runs, { event: 'workflow_dispatch', since: commit.committer.date, now });
+      const state = checksState(runs, { event: 'workflow_dispatch', targetSha: ref.object.sha, since: commit.committer.date, now });
       if (state === 'failure' || state === 'stale') {
         failed.add(pr.number);
         log(`#${pr.number}: 最新の main と合わせた検査が${state === 'failure' ? '失敗' : '止まった'}`);

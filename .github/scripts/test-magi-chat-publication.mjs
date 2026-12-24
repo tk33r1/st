@@ -98,9 +98,19 @@ test('Pages: GitHubを1回読めなくても、期限内に読み直して同じ
   await assert.rejects(waitForCheck(sha, {pause: async () => {}, fetcher: async () => n++ ? {status: 200, json: async () => ({workflow_runs: [run({conclusion: 'failure'})]})} : {status: 500}}), /不成功/);
 });
 test('公開経路: Pagesは出力開始より前にゲートを実行する', () => {
-  const text = readFileSync(resolve(root, 'build.sh'), 'utf8');
-  assert(text.indexOf('wait-magi-chat-check.mjs') < text.indexOf('rm -rf "$OUT"'));
-  assert.match(text, /CF_PAGES.*1/);
+  const text = readFileSync(resolve(root, 'build.sh'), 'utf8').replaceAll('\r\n', '\n');
+  const gate = '  node .github/scripts/wait-magi-chat-check.mjs';
+  const output = 'rm -rf "$OUT"';
+  const guarded = source => {
+    const lines = source.split('\n');
+    const start = lines.indexOf(output);
+    const call = lines.indexOf(gate);
+    return call > 0 && start > call && lines[call - 1] === 'if [ "${CF_PAGES:-}" = "1" ]; then' && lines[call + 1] === 'fi';
+  };
+  assert(guarded(text));
+  assert(!guarded(text.replace(gate, '')));
+  assert(!guarded(text.replace(output, '')));
+  assert(!guarded(output + '\n' + text));
 });
 test('公開経路: magi2の検査がキー同期・デプロイに先行する', () => {
   const text = readFileSync(resolve(root, '.github/workflows/deploy-worker-core.yml'), 'utf8');

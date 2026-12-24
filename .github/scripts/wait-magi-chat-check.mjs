@@ -7,10 +7,12 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // dispatch の head_sha は起動時のブランチを指すため、実行名から検査対象を確定できなければ使わない。
-function checkedSha(run) {
+export function checkedSha(run) {
   if (run.event !== 'workflow_dispatch') return run.head_sha;
   if (typeof run.display_title !== 'string') return null;
-  return /^MAGI Chat Gate ([a-f0-9]{40})$/.exec(run.display_title)?.[1] ?? null;
+  if (run.path === '.github/workflows/magi-chat-validation.yml') return /^MAGI Chat Gate ([a-f0-9]{40})$/.exec(run.display_title)?.[1] ?? null;
+  if (run.path === '.github/workflows/dependency-update-check.yml') return /^Dependency Update Check ([a-f0-9]{40})$/.exec(run.display_title)?.[1] ?? null;
+  return null;
 }
 
 function latestRun(data, sha) {

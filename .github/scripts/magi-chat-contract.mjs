@@ -17,6 +17,13 @@ export function checkTurnMessages(messages, question, previousQuestion) {
   assert.deepEqual(messages.map(m => [m.role, m.content]), expected, '送信した質問・直前の回答が検査中の会話と一致しない');
 }
 
+// 消えた履歴を基準にしないよう、検査で送った質問から全往復を組み立てる。
+export function checkSavedChat(questions, history, rendered) {
+  const expected = questions.flatMap(q => [['user', q], ['assistant', 'ANSWER-' + q]]);
+  assert.deepEqual(history, expected, '保存した会話の履歴が一致しない');
+  assert.deepEqual(rendered, expected, '保存した会話の表示が一致しない');
+}
+
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
 const input = p => p === 'index.html' || p === 'config/ai-models.json' || p === 'data/magi-context.json'

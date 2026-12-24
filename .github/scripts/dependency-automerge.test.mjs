@@ -99,8 +99,19 @@ test('検査: PR の実行だけを見て、確かめた失敗は先に返し、
   assert.equal(checksState([r(gate, 'failure'), r(gate, 'success', { run_attempt: 2 }), r(check, 'success')]), 'success', '再実行の新しい方');
   assert.equal(checksState([r(gate, 'success'), r(check, null, { status: 'in_progress' })]), 'pending');
   assert.equal(checksState([r(gate, 'success'), r(check, 'success'), r('.github/workflows/other.yml', 'cancelled')]), 'failure');
-  const d = (path, conclusion) => r(path, conclusion, { event: 'workflow_dispatch' });
-  assert.equal(checksState([d(gate, 'success'), d(check, 'success')], { event: 'workflow_dispatch' }), 'success', '候補は dispatch の実行を見る');
+  const targetSha = 'a'.repeat(40), options = { event: 'workflow_dispatch', targetSha };
+  const d = (path, conclusion) => r(path, conclusion, { event: options.event, head_sha: targetSha,
+    display_title: (path === gate ? 'MAGI Chat Gate ' : 'Dependency Update Check ') + targetSha });
+  const good = [d(gate, 'success'), d(check, 'success')];
+  assert.equal(checksState(good, options), 'success', '候補は dispatch の実行を見る');
+  assert.equal(checksState(good, { event: options.event }), 'pending');
+  for (const [run, other] of [good, [...good].reverse()]) {
+    for (const display_title of [undefined, other.display_title, run.display_title.replace(targetSha, 'b'.repeat(40))]) {
+      const unrelated = { ...run, display_title, run_number: 2 };
+      assert.equal(checksState([unrelated, other], options), 'pending');
+      assert.equal(checksState([d(run.path, 'failure'), unrelated, other], options), 'failure');
+    }
+  }
   assert.equal(checksState([r(gate, 'success'), r(check, 'success')], { event: 'workflow_dispatch' }), 'pending');
   const rerun = [r(gate, 'success'), r(check, null, { status: 'in_progress', run_started_at: '2026-12-07T11:30:00Z' })];
   assert.equal(checksState(rerun, { since: '2026-12-01T00:00:00Z', now }), 'pending', '古いコミットでも、再実行が動いている間は止まったとみなさない');
@@ -164,7 +175,8 @@ function fakeGitHub({ candidate = null, candidateRuns = [], main = 'm1', filesEr
   if (candidate) {
     state.refs['automerge/5'] = sha('c1');
     state.commits[sha('c1')] = { parents: [{ sha: sha(candidate.base) }, { sha: prHead }], committer: { date: candidate.date ?? new Date().toISOString() } };
-    state.runs[sha('c1')] = candidateRuns.map(([p, conclusion, status = 'completed']) => ({ ...ok(p, 'workflow_dispatch'), conclusion, status }));
+    state.runs[sha('c1')] = candidateRuns.map(([p, conclusion, status = 'completed']) => ({ ...ok(p, 'workflow_dispatch'), conclusion, status,
+      head_sha: sha('c1'), display_title: (p === REQUIRED[0] ? 'MAGI Chat Gate ' : 'Dependency Update Check ') + sha('c1') }));
   }
   const pr = { number: 5, title: 'update: bump ws from 8.23.0 to 8.23.1 in /workers', html_url: 'u5', user: { login: 'dependabot[bot]' }, state: 'open', draft: false, base: { ref: 'main' }, head: { sha: prHead, ref: 'dependabot/npm_and_yarn/workers/ws-8.23.1', repo: { full_name: repo } } };
   const routes = [
@@ -222,6 +234,16 @@ test('候補: PR の検査が通ったら、いまの main に合わせた候補
   assert.deepEqual(fake.state.commits[fake.sha('c2')].parents.map(p => p.sha), [fake.sha('m1'), fake.prHead]);
   const dispatched = fake.state.calls.filter(c => c.url.endsWith('/dispatches'));
   assert.deepEqual(dispatched.map(c => [c.url.split('/').at(-2), c.body.ref, c.body.inputs.sha]), REQUIRED.map(p => [p.split('/').at(-1), 'automerge/5', fake.sha('c2')]));
+});
+
+test('候補: 同じブランチから別のSHAを検査した成功ではmainを更新しない', async () => {
+  for (const i of [0, 1]) {
+    const fake = fakeGitHub({ candidate: { base: 'm1' }, candidateRuns: REQUIRED.map(p => [p, 'success']) });
+    const run = fake.state.runs[fake.sha('c1')][i];
+    run.display_title = run.display_title.replace(run.head_sha, fake.sha('c2'));
+    assert.equal((await withFake(fake)).merged, null);
+    assert.equal(fake.state.main, fake.sha('m1'));
+  }
 });
 
 test('候補: 検査が通り、main が候補の親のままなら早送りする', async () => {
