@@ -3450,7 +3450,7 @@
     #site-account.managing #account-close { top: 14px; right: 14px }
     #site-account.managing #account-options { padding: 18px 24px 24px }
     #site-account.managing #account-options .account-name { display: flex; align-items: center; gap: 12px; font-size: 15px }
-    #site-account.managing .account-name .account-avatar { flex: none; width: 40px; height: 40px; font-size: 17px }
+    #site-account.managing .account-name .account-avatar { display: grid; flex: none; width: 40px; height: 40px; font-size: 17px }
     #site-account.managing .account-head { padding: 0 }
     #site-account.managing .account-head p { flex: 1; min-width: 0 }
     /* 名前とアイコンの編集 */
@@ -18335,14 +18335,14 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       else if (!DOM.app.classList.contains('magi-expanded')) (layoutOpener.offsetWidth ? layoutOpener : layoutButton).focus({ preventScroll: true });
     });
     // レイアウトと歯車のメニューは、外側のクリックと上下キーの操作をそろえる。
-    function bindOptionList(dialog, options) {
+    function bindOptionList(dialog, options, close = () => dialog.close()) {
       // 中で押し始めて外で離したとき（入力欄の文字をなぞったときなど）は閉じない
       let pressed = null;
       dialog.addEventListener('pointerdown', e => { pressed = e.target; });
       dialog.addEventListener('click', e => {
         if (e.target !== dialog || pressed !== dialog) return;
         const b = dialog.getBoundingClientRect();
-        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) close();
       });
       dialog.addEventListener('keydown', e => {
         if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
@@ -19079,12 +19079,10 @@ function accountReadSettings() {
     // 左下のアイコン。サインイン中は名前の頭文字、本人に決めてもらうことがあれば印を付ける
     const accountInitial = () => (Array.from((account.user.name || '').trim())[0] || '•').toUpperCase();
     // 選んだアイコン。無ければ名前の頭文字
-    function paintAvatar(avatar, icon = account.user.icon) {
+    function paintAvatar(avatar, icon = account.user.icon, old = avatar.firstElementChild) {
       if (!icon) { avatar.textContent = accountInitial(); return; }
-      if (avatar.firstElementChild?.src === icon) return; // 描き直すたびに読み直さない
-      const image = new Image();
-      image.alt = ''; image.src = icon;
-      avatar.replaceChildren(image);
+      // 描き直すたびに読み直すとちらつくので、同じ画像はそのまま使う
+      avatar.replaceChildren(old?.src === icon ? old : Object.assign(new Image(), { alt: '', src: icon }));
     }
     // 写真の真ん中を正方形に切り抜き、小さく描き直す。元の写真と、撮影場所などの付帯情報は送らない
     async function accountIcon(file) {
@@ -19289,6 +19287,7 @@ function accountReadSettings() {
       accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing || editing));
       accountDialog.classList.toggle('managing', managing);
       accountDialog.classList.toggle('sign-in', !user && !guest);
+      const oldImage = accountOptions.querySelector('.account-avatar img');
       accountOptions.replaceChildren();
       const title = value => { document.getElementById('account-title').textContent = value; };
       const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); return p; };
@@ -19395,7 +19394,7 @@ function accountReadSettings() {
             accountNote = tr('Synced data was deleted. It is saved again if you resume sync or sign in again.', '同期したデータを削除しました。同期を再開するか、もう一度サインインすると、また保存します。');
           }));
       } else if (editing) {
-        const first = Array.from(user.name || '').slice(0, 40).join('');
+        const first = Array.from(user.name || '').slice(0, 40).join('').trim();
         const draft = accountDraft ||= { first, name: first, firstIcon: user.icon || '', icon: user.icon || '', loading: null };
         title(tr('Edit profile', 'プロフィールを編集'));
         note('account-alert');
@@ -19416,12 +19415,16 @@ function accountReadSettings() {
           const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon || null } : {}) };
           accountNote = '';
           if (!Object.keys(change).length) { showAccountView('manage'); return; }
+          const refused = (message, value) => { accountNote = message; accountBusy = false; renderAccount(true, value); };
           accountAction(async () => {
             let saved;
             try { saved = await accountRequest('POST', 'profile', change); }
             catch (error) {
-              if (account.user?.ref !== owner || error.status !== 429 && error.code !== 'invalid_name') throw error;
-              accountNote = error.status === 429 ? tr('You have changed your profile too many times today. Try again tomorrow.', '今日の変更の上限に達しました。明日もう一度お試しください。') : tr('This name cannot be used.', 'この名前は使えません。');
+              if (account.user?.ref !== owner || error.status === 401) throw error;
+              // 入力を残したまま、直すところか「保存」に戻す
+              if (error.code === 'invalid_name') refused(tr('This name cannot be used.', 'この名前は使えません。'), 'name');
+              else refused(error.status === 429 ? tr('You have changed your profile too many times today. Try again tomorrow.', '今日の変更の上限に達しました。明日もう一度お試しください。')
+                : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), 'save');
               return;
             }
             if (account.user?.ref !== owner) return;
@@ -19452,9 +19455,10 @@ function accountReadSettings() {
           draft.loading = null;
           if (!failed) draft.icon = icon;
           if (accountView !== 'profile') return;
+          accountOptions.querySelector('.account-alert')?.remove();
           accountNote = failed ? tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。') : '';
-          if (failed) { renderAccount(true, 'photo'); return; }
-          accountOptions.querySelector('.account-alert')?.remove(); paintPhoto();
+          if (failed) { note('account-alert'); accountOptions.prepend(accountOptions.lastChild); }
+          paintPhoto();
         });
         paintPhoto();
       } else if (accountView === 'manage') {
@@ -19463,7 +19467,7 @@ function accountReadSettings() {
         const head = document.createElement('div'); head.className = 'account-item account-head';
         const name = text(user.name || tr('Signed in', 'サインイン中'), 'account-name'), edit = row('profile', tr('Edit', '編集'), () => { accountDraft = null; showAccountView('profile', 'name'); });
         name.insertAdjacentHTML('afterbegin', '<span class="account-avatar" aria-hidden="true"></span>');
-        paintAvatar(name.firstChild);
+        paintAvatar(name.firstChild, user.icon, oldImage);
         edit.setAttribute('aria-label', tr('Edit your name and photo', '名前とアイコンを編集'));
         head.append(name, edit); accountOptions.append(head);
         note('account-alert');
@@ -19510,7 +19514,7 @@ function accountReadSettings() {
         title(tr('Account', 'アカウント'));
         accountOptions.insertAdjacentHTML('beforeend', '<div class="account-user"><span class="account-avatar" aria-hidden="true"></span><div><p class="account-name"></p><p></p></div></div>');
         const head = accountOptions.lastChild;
-        paintAvatar(head.firstChild);
+        paintAvatar(head.firstChild, user.icon, oldImage);
         head.querySelector('.account-name').textContent = user.name || tr('Signed in', 'サインイン中');
         head.querySelector('.account-name + p').textContent = user.methods.map(methodName).join(' · ');
         line();
@@ -19566,9 +19570,14 @@ function accountReadSettings() {
       renderAccount(true);
     }
     signInButton.addEventListener('click', () => openAccount('signin'));
-    bindOptionList(accountDialog, accountOptions);
+    // 名前やアイコンを変えかけていたら、閉じる前に確かめる
+    const accountUnsaved = () => !!accountDraft && accountView === 'profile' && (accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
+    const accountLeave = () => !accountUnsaved() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'));
+    const closeAccount = () => { if (accountLeave()) accountDialog.close(); };
+    bindOptionList(accountDialog, accountOptions, closeAccount);
+    accountDialog.addEventListener('cancel', event => { if (event.target === accountDialog && !accountLeave()) event.preventDefault(); }); // Escape。写真を選ぶ画面を閉じたときの cancel は別
     window.addEventListener('resize', () => { if (accountDialog.open) positionAccount(); });
-    document.getElementById('account-close').addEventListener('click', () => accountDialog.close());
+    document.getElementById('account-close').addEventListener('click', closeAccount);
     accountDialog.addEventListener('close', () => {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす

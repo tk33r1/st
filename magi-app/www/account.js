@@ -595,6 +595,7 @@ function renderAccount() {
   const panel = document.getElementById('agent-account-panel');
   if (!panel || !account) return;
   const box = panel.querySelector('.agent-about-content'), user = account.user, focus = box.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+  const oldImage = box.querySelector('.account-avatar img');
   box.replaceChildren();
   const add = (tag, name, value, parent = box) => { const el = document.createElement(tag); if (name) el.className = name; if (value) el.textContent = value; parent.append(el); return el; };
   const button = (value, label, run, parent, icon) => {
@@ -625,7 +626,7 @@ function renderAccount() {
     const state = accountSync.state(), other = state.owner && state.owner !== user.ref;
     const head = add('div', 'agent-about-card account-user');
     const avatar = add('span', 'account-avatar', '', head);
-    avatar.setAttribute('aria-hidden', 'true'); paintAvatar(avatar);
+    avatar.setAttribute('aria-hidden', 'true'); paintAvatar(avatar, oldImage);
     const name = add('div', '', '', head);
     add('span', 'agent-about-title', user.name || tr('Signed in', 'サインイン中'), name);
     add('small', '', user.methods.map(accountMethodName).join(' · '), name);
