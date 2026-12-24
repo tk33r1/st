@@ -234,7 +234,7 @@ try {
       await closePanels(page);
     } else {
       await page.locator('#btn-more-agent').click(); await page.locator('#btn-settings-agent').click();
-      assert.equal(await page.locator('#personal-name').isVisible(), true);
+      assert.equal(await page.locator('#personal-instructions').isVisible(), true);
       // 7.02からPWAにもIP推定の位置情報の設定がある（GPSは求めない。詳細はtest-magi-web-management-browser）
       assert.match(await page.locator('#native-location-note').innerText(), /IP address/);
       await closePanels(page);

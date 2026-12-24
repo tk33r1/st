@@ -42,7 +42,7 @@ try:
         raise ValueError('最終APKと実機が異なる')
     report['installedApkVerified'] = True
     print('観測器は送信しません。許可された検証予算内で、固定文を照合して送信してください。', flush=True)
-    print('通常チャットの設定のパーソナライズで呼び方を入力して保存し、閉じてからもう一度開いてください。保存後の呼び方を再確認します。', flush=True)
+    print('通常チャットの設定のパーソナライズでカスタム指示を入力して保存し、閉じてからもう一度開いてください。保存後のカスタム指示を再確認します。', flush=True)
     deadline = time.monotonic() + 360
     while time.monotonic() < deadline:
         rows = nodes()

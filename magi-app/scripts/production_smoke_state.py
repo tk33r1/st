@@ -6,8 +6,8 @@ def find(rows, id):
     return next((n for n in rows if n.get('resource-id') == id), None)
 
 
-# 呼び方の欄の例文（agentPersonalizationFormHTML の placeholder）
-NAME_PLACEHOLDERS = ['What should MAGI call you?', '例：たけださん']
+# カスタム指示の欄の例文（agentPersonalizationFormHTML の placeholder）
+INSTRUCTION_PLACEHOLDERS = ['How would you like MAGI to respond?', '例：簡潔に、結論から回答']
 # app.js の agent-who。利用者の発言も同じ agent-log の中にある。
 REPLY_HEADING = '✦ Shinya Takeda'
 THINKING_TIME = re.compile(r'Thought for [0-9]+s|[0-9]+秒考えました')
@@ -31,8 +31,8 @@ class SmokeObservation:
         self._saw_on = self._closed_after_on = False
 
     def observe(self, rows):
-        toggle, name = find(rows, 'personal-enabled'), find(rows, 'personal-name')
-        if toggle is not None or name is not None:
+        toggle, instructions = find(rows, 'personal-enabled'), find(rows, 'personal-instructions')
+        if toggle is not None or instructions is not None:
             self.prepared = self.sending = False
             if toggle is not None:
                 # 7.6.9以前：WebViewがrole=switchをcheckable=falseで出す端末は、実際の状態を含む可視ラベルで照合する。
@@ -41,9 +41,9 @@ class SmokeObservation:
                 on = toggle.get('checked') == 'true' or (toggle.get('checkable') == 'false'
                         and state_text in ['Personalization: on', 'パーソナライズ: オン'])
             else:
-                # 切り替えの無い版（2026-12-20以降）：呼び方が入っていれば使う。空の欄に出る例文は入力と数えない
-                text = (name.get('text') or '').strip()
-                on = bool(text) and text not in NAME_PLACEHOLDERS
+                # 切り替えの無い版（2026-12-20以降）：カスタム指示が入っていれば使う。空の欄に出る例文は入力と数えない
+                text = (instructions.get('text') or '').strip()
+                on = bool(text) and text not in INSTRUCTION_PLACEHOLDERS
             if not on:
                 self.settings_on = self._saw_on = self._closed_after_on = False
             elif self._saw_on and self._closed_after_on:

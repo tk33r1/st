@@ -10203,9 +10203,22 @@ test('パーソナライズ: 呼び方と指示にオン・オフは無く、入
     assert.equal((await ctx.agentPrivacyRequest()).personalization.preferred_name, '合成さん');
     raw = JSON.stringify({ version: 1, enabled: true, preferred_name: '', custom_instructions: '' });
     assert.equal(await ctx.agentPrivacyRequest(), null, '空なら送らない');
+    // 呼ぶ名前はアカウントのプロフィールで決める。サインインしていない端末に残っている名前は送らない
+    const file = source === home ? home : read('magi-app/www/account.js'), indent = source === home ? '    ' : '';
+    vm.runInContext('var account = null, syncing = false, accountSyncing = () => syncing;\n' + between(file, 'function accountCalledName(stored) {', '\n' + indent + '}\n') + '\n}', ctx);
+    raw = JSON.stringify({ version: 1, enabled: true, preferred_name: 'OLD', custom_instructions: '' });
+    const sent = async (account, syncing = false) => { Object.assign(ctx, { account, syncing }); return (await ctx.agentPrivacyRequest())?.personalization.preferred_name; };
+    assert.equal(await sent(null), 'OLD', '状態が分からない間は保存したものを使う');
+    assert.equal(await sent({ user: null }), undefined, 'サインインしていなければ、名前は送らない');
+    assert.equal(await sent({ user: { name: 'NEW', called: true } }, true), 'OLD', '同期している間は、同期で受け取った名前を使う');
+    assert.equal(await sent({ user: { name: 'NEW', called: true } }), 'NEW');
+    assert.equal(await sent({ user: { name: 'GOOGLE', called: false } }), undefined, 'サインインの方法から取っただけの名前は送らない');
+    raw = JSON.stringify({ version: 1, enabled: true, preferred_name: 'OLD', custom_instructions: '簡潔に' });
+    ctx.account = { user: null };
+    assert.deepEqual(JSON.parse(JSON.stringify((await ctx.agentPrivacyRequest()).personalization)), { enabled: true, preferred_name: '', custom_instructions: '簡潔に' });
     // 設定画面に切り替えは無く、記憶だけに切り替えがある
     const form = between(source, 'function agentPersonalizationFormHTML() {', '\n}\n');
-    assert.ok(!form.includes('role="switch"') && form.includes('personal-name') && form.includes('personal-instructions'));
+    assert.ok(!form.includes('role="switch"') && !form.includes('personal-name') && form.includes('personal-instructions'));
     assert.ok(between(source, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END').includes('id="memory-enabled" type="button" role="switch"'));
   }
 });

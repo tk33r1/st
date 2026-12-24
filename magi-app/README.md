@@ -485,7 +485,7 @@ keytool -genkeypair -v -keystore magi-app/release.jks -alias magi \
 
 Android専用の5本のスクリプトとReadabilityは、Androidで履歴を開く前にだけ読み込む。PWAの事前キャッシュには入れない。
 
-Web・PWA・Android共通で、︙メニューには「会話を共有」「設定」「MAGIについて」を置く。一時チャットでは共有を隠す。「設定」の外観は、カラーモード（ライト・ダーク・システムを絵で選ぶ3択。既定はシステムで端末のテーマに追従し、選んだモードは `magi_color_mode` に保存する。トップページは同じキーでページ全体の色を決める）と、行を押して English／Japanese から選ぶ「言語」を置く。「パーソナライズ」の欄には呼び方・カスタム指示・記憶を並べる。呼び方とカスタム指示にオン／オフは無く、「保存」で確定し、入力したものだけを使う（空なら使わない。2026-12-20 以前にオフにしていた値は使わない）。記憶だけにオン／オフがある（AGENTS.md「会話をまたぐ記憶」）。一時チャットは初期状態でパーソナライズなしとし、会話開始前に中央の選択ボタンから、その会話だけの適用を選ぶ。選択は端末に保存せず、終了時に破棄する。
+Web・PWA・Android共通で、︙メニューには「会話を共有」「設定」「MAGIについて」を置く。一時チャットでは共有を隠す。「設定」の外観は、カラーモード（ライト・ダーク・システムを絵で選ぶ3択。既定はシステムで端末のテーマに追従し、選んだモードは `magi_color_mode` に保存する。トップページは同じキーでページ全体の色を決める）と、行を押して English／Japanese から選ぶ「言語」を置く。「パーソナライズ」の欄にはカスタム指示・記憶を並べる。呼び方の欄は無い（2026-12-24 の本人の指定）。MAGI が呼ぶ名前は tk.st のアカウントのプロフィールだけで決め、サインインしていなければ名前は送らない。カスタム指示にオン／オフは無く、「保存」で確定し、入力したときだけ使う（空なら使わない。2026-12-20 以前にオフにしていた値は使わない）。記憶だけにオン／オフがある（AGENTS.md「会話をまたぐ記憶」）。一時チャットは初期状態でパーソナライズなしとし、会話開始前に中央の選択ボタンから、その会話だけの適用を選ぶ。選択は端末に保存せず、終了時に破棄する。
 Web・PWAも同じ画面に位置情報の利用、通知、全会話の書き出し・削除を表示する。Webの位置情報はIP由来の市・地域を使い、GPSの許可は求めない。通知は明示的なオン操作で許可を求め、画面を開いたまま受信を完了できた通常回答だけを一般的な文面で知らせる。ブラウザを閉じた後の受信・一時チャットの通知は行わない。対応しないブラウザではスイッチを無効にして説明する。
 Webの書き出しは保存済み会話のJSONから画像・ファイル参照を除き、削除は確認後に会話用キーだけを消す。設定は保持し、保存先の削除に失敗した場合は会話キーを復元する。削除の合図を別タブにも送り、古い会話をメモリから復元させない。
 Androidでは同じ画面に「位置情報サービス」と「通知」のトグル、ウィジェット・履歴の操作も表示する。
@@ -516,7 +516,7 @@ Android 6.82以降の位置情報はGPSを優先する。設定を端末内に�
 
 ## Temporary chat and personalization (6.9)
 
-The dotted speech bubble starts an empty temporary conversation and restores the previous normal chat when turned off. Temporary chat bypasses history, original-image storage, ratings, sharing and native durable receipt; it keeps copy, retry and supported read-aloud playback. Personalization is off by default and stores the preferred name and custom instructions per device/origin. Temporary chats start without personalization, but their own settings sheet can explicitly apply the saved name and instructions without changing normal-chat settings. The temporary choice stays in memory and resets when the chat ends. The empty-chat view contains a centered notice and a details modal; the dotted speech bubble gains a plus to return to normal chat. See [release verification](archive/6.9公開評価20261025.md).
+The dotted speech bubble starts an empty temporary conversation and restores the previous normal chat when turned off. Temporary chat bypasses history, original-image storage, ratings, sharing and native durable receipt; it keeps copy, retry and supported read-aloud playback. Custom instructions are stored per device/origin; the name MAGI uses comes from the tk.st account profile. Temporary chats start without personalization, but their own settings sheet can explicitly apply the saved name and instructions without changing normal-chat settings. The temporary choice stays in memory and resets when the chat ends. The empty-chat view contains a centered notice and a details modal; the dotted speech bubble gains a plus to return to normal chat. See [release verification](archive/6.9公開評価20261025.md).
 
 ## tk.st のアカウントと同期
 

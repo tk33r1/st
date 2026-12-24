@@ -351,7 +351,7 @@ try {
       const top = el => box(el).top - box(el.closest('.agent-settings-card')).top;
       const theme = document.querySelector('#color-mode-label');
       const lang = document.querySelector('#btn-lang');
-      return [top(theme), top(document.querySelector('#debate-open-label')), top(document.querySelector('#personal-name-label')),
+      return [top(theme), top(document.querySelector('#debate-open-label')), top(document.querySelector('#personal-instructions-label')),
         box(lang.closest('.agent-settings-card')).bottom - box(lang).bottom + parseFloat(getComputedStyle(lang).paddingBottom)];
     });
     assert.deepEqual(insets, [15, 15, 15, 15], name + ' card insets');
