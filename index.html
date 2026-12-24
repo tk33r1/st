@@ -19540,9 +19540,8 @@ function accountReadSettings() {
           accountView + '-start', tr('Continue', '進む'), () => accountStart('link', 'passkey'), false);
       } else if (accountView === 'passkey' && accountPasskeys.length) {
         // 2つ目から。その端末で、手元のパスキー（QR コード）を使って入ると、Auth0 が、その端末用のパスキーを作る画面を出す（Local enrollment）
-        const stores = [...new Set(accountPasskeys.map(passkeyName))];
         title(tr('Add a passkey', 'パスキーを追加')); text(accountName());
-        text(tr(`Your passkey is saved in ${stores.join(', ')}. Any device signed in to the same place can already use it.`, `いまのパスキーは「${stores.join('」「')}」にあります。同じ保存先を使っている端末では、そのまま入れます。`), 'account-lead');
+        text(tr('A device that uses a place already on your list can sign in with the passkey there. Nothing needs to be added.', '一覧にある保存先を使っている端末では、そのパスキーでそのまま入れます。足す必要はありません。'), 'account-lead');
         text(tr('To save one somewhere else, such as an iPhone or Windows Hello:', 'iPhone や Windows Hello など、別の保存先に足すとき'), 'account-steps-title');
         const steps = document.createElement('ol'); steps.className = 'account-steps';
         for (const step of [tr('Open tk.st on that device, choose Sign in, and continue with email or passkey.', 'その端末で tk.st を開き、「サインイン」から「メールアドレスかパスキーで続ける」に進みます。'),
