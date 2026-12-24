@@ -1,10 +1,18 @@
 """本番観測器の否定検査。ADB・ネットワーク・AI送信は使わない。"""
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
+import runpy
 import sys
 import subprocess
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'magi-app/scripts'))
+import zipfile
+scripts = Path(__file__).resolve().parents[2] / 'magi-app/scripts'
+sys.path.insert(0, str(scripts))
 from production_smoke_state import SmokeObservation
 
 
@@ -22,6 +30,66 @@ def rows(*, text='', send='Send', reply='', temporary=False, checked=None, label
     log = ET.SubElement(root, 'node', {'resource-id': 'agent-log'})
     ET.SubElement(log, 'node', {'text': reply})
     return list(root.iter('node'))
+
+
+class ReleaseCheckTest(unittest.TestCase):
+    def execute(self, script, args, command):
+        with patch.object(sys, 'argv', [script, *args]), patch.object(subprocess, 'check_output', command), redirect_stdout(StringIO()):
+            runpy.run_path(str(scripts / script), run_name='__main__')
+
+    def test_wrong_installed_apk_stops_before_reading_screen(self):
+        def command(argv, **kwargs):
+            if argv[0] == 'node':
+                return b'{}'
+            if argv[3:6] == ['shell', 'pm', 'path']:
+                return b'package:/data/app/example/base.apk'
+            if argv[3:5] == ['exec-out', 'cat']:
+                return b'other apk'
+            self.fail(argv)
+
+        with TemporaryDirectory() as tmp:
+            apk, report = Path(tmp, 'release.apk'), Path(tmp, 'result.json')
+            apk.write_bytes(b'release')
+            with self.assertRaisesRegex(ValueError, '最終APKと実機が異なる'):
+                self.execute('record-production-smoke.py', ['--adb', 'unused', '--device', 'unused',
+                             '--apk', str(apk), '--report', str(report)], command)
+            result = json.loads(report.read_text(encoding='utf-8'))
+            self.assertFalse(result['pass'])
+            self.assertNotIn('installedApkVerified', result)
+
+    def test_apk_checks_signature_version_and_packaged_bytes(self):
+        # Git・Android SDKの出力だけを模擬し、照合とZIPの読み込みは配布時と同じ処理を通す。
+        files = [b'page', b'versionName "7.2"\nversionCode 720', b'minSdkVersion = 24\ncompileSdkVersion = 37\ntargetSdkVersion = 37',
+                 b'{"version":"7.2.0"}']
+        def command(argv, **kwargs):
+            if argv[:2] == ['git', 'rev-parse']:
+                return b'a' * 40
+            if argv[:2] == ['git', 'ls-tree']:
+                return b'magi-app/www/index.html\0'
+            if argv[:2] == ['git', 'cat-file']:
+                return b''.join(b'blob %d\0' % len(f) + f + b'\0' for f in files)
+            if argv[1:3] == ['dump', 'badging']:
+                return f"package: name='st.tk.magi' versionName='7.2' versionCode='{code}'\nsdkVersion:'24'\ntargetSdkVersion:'37'".encode()
+            if argv[1] == '-jar':
+                cert = reference if argv[-1].endswith('old.apk') else 'aa'
+                return ('Verified using v1 scheme (JAR): true\nVerified using v2 scheme (APK): true\n'
+                        'Number of signers: 1\nSigner #1 certificate SHA-256 digest: ' + cert).encode()
+            self.fail(argv)
+
+        with TemporaryDirectory() as tmp:
+            apk, report = Path(tmp, 'release.apk'), Path(tmp, 'result.json')
+            args = ['--apk', str(apk), '--report', str(report), '--build-tools', tmp, '--commit', 'HEAD', '--reference', 'old.apk']
+            for code, reference, content, error in [(721, 'aa', b'page', 'versionCode'), (720, 'bb', b'page', '署名不一致'),
+                                                     (720, 'aa', b'other', '同梱バイト列'), (720, 'aa', b'page', None)]:
+                with zipfile.ZipFile(apk, 'w') as archive:
+                    archive.writestr('assets/public/index.html', content)
+                if error:
+                    with self.assertRaisesRegex(ValueError, error):
+                        self.execute('verify-apk.py', args, command)
+                    self.assertFalse(report.exists())
+                else:
+                    self.execute('verify-apk.py', args, command)
+                    self.assertTrue(json.loads(report.read_text(encoding='utf-8'))['pass'])
 
 
 class ObservationTest(unittest.TestCase):
@@ -55,7 +123,7 @@ class ObservationTest(unittest.TestCase):
     def test_previous_answer_is_not_success(self):
         o = self.ready()
         self.assertFalse(o.observe(rows(reply=o.marker)))
-        with self.assertRaises(AssertionError):
+        with self.assertRaisesRegex(ValueError, '送信前から回答がある'):
             o.observe(rows(text=o.question, reply=o.marker))
 
     def test_requires_sending(self):

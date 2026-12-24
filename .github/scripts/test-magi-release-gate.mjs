@@ -5,7 +5,22 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {matrix} from './magi-chat-contract.mjs';
-import {syntheticReports, validateReports} from './magi-release-gate.mjs';
+import {checkRemoteTag, syntheticReports, validateReports} from './magi-release-gate.mjs';
+
+test('公開タグ: GitHubの軽量タグ・注釈付きタグの参照先を照合し、欠落・不一致・取得失敗で止める', () => {
+  const tag = 'v7.2', ref = 'refs/tags/' + tag, commit = 'a'.repeat(40), other = 'b'.repeat(40);
+  const check = output => checkRemoteTag(tag, commit, (...args) => {
+    assert.deepEqual(args, ['ls-remote', '--exit-code', '--tags', 'https://github.com/tk33r1/st.git', ref, ref + '^{}']);
+    return output;
+  });
+  check(commit + '\t' + ref);
+  check(other + '\t' + ref + '\n' + commit + '\t' + ref + '^{}');
+  check(other + '\t' + ref + '\r\n' + commit + '\t' + ref + '^{}');
+  assert.throws(() => check(''), /公開タグがない/);
+  assert.throws(() => check(other + '\t' + ref), /指していない/);
+  assert.throws(() => check(commit + '\t' + ref + '\n' + other + '\t' + ref + '^{}'), /指していない/);
+  assert.throws(() => checkRemoteTag(tag, commit, () => { throw new Error('offline'); }), /offline/);
+});
 
 function fixture() {
   const now = Date.parse('2026-10-25T12:00:00Z'), commit = 'a'.repeat(40), fingerprint = 'b'.repeat(64), apkSha256 = 'c'.repeat(64);
@@ -40,6 +55,9 @@ test('配布のCI照合: 起動時のmainと検査対象が異なるときも、
   };
   save(stage, 'browser'); save(stage, 'android');
   assert.throws(() => syntheticReports({...options, commit: run.head_sha, local: true}, lookup), /合格/);
+  for (const display_title of [undefined, 'MAGI Chat Gate', 'unexpected']) {
+    assert.throws(() => syntheticReports({...options, local: true}, () => JSON.stringify({...run, head_sha: commit, display_title})), /合格/);
+  }
   assert.deepEqual(syntheticReports({...options, local: true}, lookup), {browser: f.browser, android: f.android});
   save(join(dir, browser), 'browser');
   // 手元に合格した結果があっても、取得先に片方しかなければ止める。

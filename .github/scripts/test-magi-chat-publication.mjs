@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {checkRun, reuseCheck, waitForCheck} from './wait-magi-chat-check.mjs';
 import {existsSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -8,13 +9,48 @@ const sha = 'a'.repeat(40);
 const run = (overrides = {}) => ({id: 1, head_sha: sha, path: '.github/workflows/magi-chat-validation.yml', event: 'push',
   repository: {full_name: 'tk33r1/st'}, status: 'completed', conclusion: 'success', ...overrides});
 test('Pages: 同じSHAの成功だけを受け付ける', () => assert.equal(checkRun({workflow_runs: [run()]}, sha), true));
-test('Pages: botのpushで起動した同じSHAの検査も受け付ける', () => assert.equal(checkRun({workflow_runs: [run({event: 'workflow_dispatch'})]}, sha), true));
+test('Pages: botのpushで起動した同じSHAの検査も受け付ける', () => {
+  assert.equal(checkRun({workflow_runs: [run({event: 'workflow_dispatch', display_title: 'MAGI Chat Gate ' + sha})]}, sha), true);
+});
 
-test('Pages: SHAを名前に含めない旧dispatchとpushはhead_shaを使い、不正な固定SHAを旧形式へ戻さない',()=>{
-  assert.equal(checkRun({workflow_runs:[run({event:'workflow_dispatch',display_title:'MAGI Chat Gate'})]},sha),true);
+test('PagesとWorker: pushだけがhead_shaを使い、検査対象が不明なdispatchは使わない', async () => {
   assert.equal(checkRun({workflow_runs:[run({display_title:'MAGI Chat Gate '+'b'.repeat(40)})]},sha),true);
-  for(const title of ['main',sha.slice(1),sha+'a',sha.toUpperCase(),sha+' suffix'])
-    assert.equal(checkRun({workflow_runs:[run({event:'workflow_dispatch',display_title:'MAGI Chat Gate '+title})]},sha),false);
+  const invalid = ['main', sha.slice(1), sha + 'a', sha.toUpperCase(), sha + ' suffix'].map(s => 'MAGI Chat Gate ' + s);
+  for (const display_title of [undefined, null, '', 'unknown', 'MAGI Chat Gate', ['MAGI Chat Gate ' + sha], ...invalid]) {
+    const data = {workflow_runs: [run({event: 'workflow_dispatch', display_title})]};
+    assert.equal(checkRun(data, sha), false);
+    assert.equal(await reuseCheck(sha, {fetcher: async () => ({status: 200, json: async () => data}), timeout: 0}), false);
+  }
+});
+
+test('bot: pushをやり直した後は成功したSHAに固定して検査を起動する', () => {
+  const bash = process.platform === 'win32' ? resolve(process.env.ProgramFiles, 'Git/bin/bash.exe') : 'bash';
+  // 外部のGit・GitHubへ接続しない。1回目のpushは失敗、2回目のpush直後にもHEADが進む。
+  const mock = `
+    head=${sha}
+    git() {
+      case "$1" in
+        pull|rebase) return 0 ;;
+        rev-parse) echo "$head" ;;
+        push)
+          echo "push $3"
+          if [ "$head" = "${sha}" ]; then head=${'b'.repeat(40)}; return 1; fi
+          head=${'c'.repeat(40)} ;;
+        log) echo "update" ;;
+        *) exit 2 ;;
+      esac
+    }
+    gh() { echo "gh $*"; }
+    sleep() { :; }
+    source .github/scripts/push-with-retry.sh
+  `;
+  const result = spawnSync(bash, ['--noprofile', '--norc', '-c', mock], {cwd: root, encoding: 'utf8'});
+  assert.equal(result.status, 0, result.error?.message || result.stderr);
+  const pushed = 'b'.repeat(40);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), [
+    'push ' + sha + ':refs/heads/main', 'push ' + pushed + ':refs/heads/main',
+    'gh workflow run magi-chat-validation.yml --ref main -f sha=' + pushed
+  ]);
 });
 
 test('Pages: mainが進んだ後のdispatchも、実際の検査SHAだけに適用する', () => {

@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
 import {resolve, dirname, extname, sep} from 'node:path';
 import {chromium, _android as playwrightAndroid} from 'playwright';
-import {matrix, root, git, sha256, sourceFingerprint, checkContract} from './magi-chat-contract.mjs';
+import {matrix, root, git, sha256, sourceFingerprint, checkContract, checkTurnMessages} from './magi-chat-contract.mjs';
 
 const arg = (name, fallback = '') => process.argv.find(v => v.startsWith('--' + name + '='))?.slice(name.length + 3) || fallback;
 const android = process.argv.includes('--android'), adb = arg('adb'), device = arg('device'), apk = arg('apk');
@@ -166,8 +166,6 @@ async function send(question, background = false) {
   assert.equal(await page.locator('.agent-reply-body').last().innerText(), 'ANSWER-' + question);
   assert.equal(requests.length, count + 1, '1回の操作が1回の要求になる');
   const body = requests.at(-1).body;
-  assert.equal(body.messages.at(-1).content, question);
-  if (before.answers) assert(body.messages.some(m => m.role === 'assistant'), '継続では前の回答を送る');
   if (android && body.conversation_mode !== 'temporary') {
     await page.evaluate(() => nativeHistory.flush());
     await page.waitForFunction(async () => !(await nativeConversation.pending()).length, null, {polling: 100});
@@ -234,8 +232,11 @@ try {
         if (android) await Capacitor.Plugins.MagiConversation.setNotificationPreference({enabled: false});
         if (temporary) { await toggleAgentTemporary(); agentPrivacyState.temporaryPersonalization = personal; syncAgentPrivacyUI(); }
       }, {temporary, personal, android});
+      let previousQuestion;
       for (const turn of [1, 2]) {
         const question = `MAGI-GATE-${nonce}-${surface}-${id}-${turn}`, body = await send(question);
+        checkTurnMessages(body.messages, question, previousQuestion);
+        previousQuestion = question;
         assert.equal(!!body.personalization, personal);
         assert.equal(body.conversation_mode === 'temporary', temporary);
         report.cases.push({id: surface + '/' + id + '/' + turn, pass: true, newAnswer: true, rendered: true, complete: true, requests: 1});

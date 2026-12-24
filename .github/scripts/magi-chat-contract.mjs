@@ -8,6 +8,15 @@ import {fileURLToPath} from 'node:url';
 
 export const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 export const matrix = ['normal-off', 'normal-on', 'temporary-off', 'temporary-on'];
+// 各条件は新しい会話から始める。画面の履歴が消えていても2問目の照合を省かない。
+export function checkTurnMessages(messages, question, previousQuestion) {
+  const expected = previousQuestion
+    ? [['user', previousQuestion], ['assistant', 'ANSWER-' + previousQuestion]]
+    : [];
+  expected.push(['user', question]);
+  assert.deepEqual(messages.map(m => [m.role, m.content]), expected, '送信した質問・直前の回答が検査中の会話と一致しない');
+}
+
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
 const input = p => p === 'index.html' || p === 'config/ai-models.json' || p === 'data/magi-context.json'

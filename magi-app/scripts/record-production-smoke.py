@@ -36,8 +36,10 @@ def nodes():
 
 try:
     installed = run('shell', 'pm', 'path', 'st.tk.magi').decode().strip().removeprefix('package:')
-    assert installed.startswith('/data/app/') and installed.endswith('/base.apk')
-    assert hashlib.sha256(run('exec-out', 'cat', installed)).hexdigest() == report['apkSha256'], '最終APKと実機が異なる'
+    if not installed.startswith('/data/app/') or not installed.endswith('/base.apk'):
+        raise ValueError('実機の配布用APKを特定できない')
+    if hashlib.sha256(run('exec-out', 'cat', installed)).hexdigest() != report['apkSha256']:
+        raise ValueError('最終APKと実機が異なる')
     report['installedApkVerified'] = True
     print('観測器は送信しません。許可された検証予算内で、固定文を照合して送信してください。', flush=True)
     print('通常チャットの設定のパーソナライズで呼び方を入力して保存し、閉じてからもう一度開いてください。保存後の呼び方を再確認します。', flush=True)
@@ -49,7 +51,8 @@ try:
             report['personalizationOn'] = True
             break
         time.sleep(1)
-    assert report.get('personalizationOn'), 'パーソナライズ有効を確認できない'
+    if not report.get('personalizationOn'):
+        raise RuntimeError('パーソナライズ有効を確認できない')
     print('設定を閉じ、新しい通常チャットで次の合成文を照合して送信してください。', flush=True)
     print(question, flush=True)
     while time.monotonic() < deadline:
@@ -58,7 +61,8 @@ try:
             report.update({'personalizationOn': True, 'normalMode': True, 'observedSending': True, 'newAnswer': True, 'complete': True, 'pass': True})
             break
         time.sleep(1)
-    assert report['pass'], '本番応答の正常終了が未確認。自動再送はしない'
+    if not report['pass']:
+        raise RuntimeError('本番応答の正常終了が未確認。自動再送はしない')
 except Exception as error:
     report['error'] = str(error)
     raise

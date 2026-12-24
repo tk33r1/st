@@ -138,10 +138,8 @@
       // 検査の対象のコミット。wait-magi-chat-check.mjs の checkedSha と同じ読み方
       function checkedSha(run) {
         if (run.event !== 'workflow_dispatch') return run.head_sha;
-        const title = String(run.display_title || '');
-        if (!title.startsWith('MAGI Chat Gate ')) return run.head_sha;
-        const match = /^MAGI Chat Gate ([a-f0-9]{40})$/.exec(title);
-        return match ? match[1] : null;
+        if (typeof run.display_title !== 'string') return null;
+        return /^MAGI Chat Gate ([a-f0-9]{40})$/.exec(run.display_title)?.[1] ?? null;
       }
 
       function readRuns(data) {

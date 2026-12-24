@@ -44,7 +44,8 @@ class SmokeObservation:
         if temporary is None or temporary.get('checked') != 'false' or field is None or send is None:
             return False
         if field.get('text') == self.question:
-            assert not any(n.get('text') == self.marker for n in rows), '送信前から回答がある'
+            if any(n.get('text') == self.marker for n in rows):
+                raise ValueError('送信前から回答がある')
             self.prepared = True
         if self.prepared and send.get('content-desc') in ['Stop', '停止', 'Show all now', 'すぐに全部表示']:
             self.sending = True

@@ -11,6 +11,19 @@ import {checkRun} from './wait-magi-chat-check.mjs';
 const gh = (...args) => execFileSync('gh', args, {cwd: root, encoding: 'utf8'}).trim();
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 
+// --verify-tag は存在だけを確認する。注釈付きタグでは ^{} の行が示すコミットを照合する。
+export function checkRemoteTag(tag, commit, runGit = git) {
+  const ref = 'refs/tags/' + tag;
+  const result = runGit('ls-remote', '--exit-code', '--tags', 'https://github.com/tk33r1/st.git', ref, ref + '^{}');
+  const refs = new Map();
+  for (const line of result.split(/\r?\n/)) {
+    const [sha, name] = line.split('\t');
+    refs.set(name, sha);
+  }
+  assert(refs.has(ref), 'GitHubに公開タグがない: ' + tag);
+  assert.equal(refs.get(ref + '^{}') ?? refs.get(ref), commit, 'GitHubの公開タグが対象コミットを指していない');
+}
+
 // 配布時は手元の合成検査を使う場合も、指定された実行が同じコミットで合格したことを照合する。
 export function syntheticReports({commit, runId, reports, stage, local = false}, github = gh) {
   if (runId !== undefined) {
@@ -99,15 +112,17 @@ async function main() {
     if (publish) {
       assert.equal(sha256(readFileSync(stagedApk)), result.apkSha256);
       const tag = 'v' + apk.versionName;
-      assert.equal(git('rev-list', '-n', '1', tag), commit, '公開タグが対象コミットを指していない');
+      assert.equal(git('rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}'), commit, '手元の公開タグが対象コミットを指していない');
       // 公開済みの同名Releaseの置換や、既存draftの流用はしない。
       const releases = JSON.parse(gh('api', '--paginate', '--slurp', 'repos/tk33r1/st/releases?per_page=100')).flat();
       assert(!releases.some(r => r.tag_name === tag), '既存Releaseを変更しない。新しい版が必要');
       const notes = join(stage, 'notes.md'); copyFileSync(resolve(arg('notes')), notes);
+      checkRemoteTag(tag, commit);
       gh('release', 'create', tag, stagedApk, '--repo', 'tk33r1/st', '--verify-tag', '--draft', '--title', 'MAGI ' + apk.versionName, '--notes-file', notes);
       // ダウンロードした実配布物のhashまで一致してからdraftを解除する。
       gh('release', 'download', tag, '--repo', 'tk33r1/st', '--pattern', 'magi-android.apk', '--dir', join(stage, 'download'));
       assert.equal(sha256(readFileSync(join(stage, 'download/magi-android.apk'))), result.apkSha256);
+      checkRemoteTag(tag, commit);
       gh('release', 'edit', tag, '--repo', 'tk33r1/st', '--draft=false', '--latest');
     }
     console.log(JSON.stringify(result));
