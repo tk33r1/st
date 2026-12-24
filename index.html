@@ -3420,6 +3420,7 @@
     #site-account.centered #account-options .account-switch { margin: 20px 0 16px; font-size: 13px; text-align: center }
     #site-account.centered #account-options .account-switch button { display: inline; width: auto; min-width: 0; min-height: 0; padding: 4px; color: var(--primary-color); font-weight: 600 }
     #site-account.centered #account-options .account-button { position: relative; justify-content: center; min-height: 44px; margin-top: 10px; padding: 8px 44px; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); font-weight: 600; text-align: center }
+    #site-account.centered #account-options :is(.account-button, .account-alert):first-child { margin-top: 16px }
     #site-account.centered #account-options .account-button svg { position: absolute; left: 15px; width: 18px; height: 18px }
     #site-account.centered #account-options .account-button:not([data-value="email"]) svg { stroke: none }
     #site-account.centered #account-options .account-button.danger { border-color: var(--error-color); background: var(--error-color); color: #fff }
@@ -18980,7 +18981,7 @@ function accountReadSettings() {
       clearTimeout(accountTimer);
       if (accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
     }
-    // サインインから戻ったタブで、同期を始める。同期を始めることは、サインインの画面に書いてある。
+    // サインインから戻ったタブで、同期を始める。同期することは利用規約に書いてあり、始めたら画面の通知で知らせる。
     // 印はその画面から進むときに付け、戻ったときに確かめる（URL の #account=signed-in だけでは始めない）。
     // 別のタブに戻ることがあるので、進むときの印は localStorage に置く。
     // この端末の会話が別のアカウントのものなら、混ぜてよいかを本人に聞く（戻り値 true）
@@ -19168,10 +19169,8 @@ function accountReadSettings() {
         // MAGI のアプリの「アカウントの管理」から来たときは、使っているアカウントで入ってもらうだけなので、作成は出さない
         const signup = !accountManaging && accountView === 'signup', intent = signup ? 'signup' : 'login';
         title(accountManaging ? tr('Manage account', 'アカウントの管理') : signup ? tr('Create your account', 'アカウントを作成') : tr('Sign in to tk.st', 'tk.st にサインイン'));
-        text(accountManaging ? tr('Sign in with the account you use in the MAGI app to add sign-in methods, or to delete synced data or the account. This does not start syncing the chats in this browser.',
-          'MAGI のアプリで使っているアカウントでサインインすると、方法の追加と、同期したデータやアカウントの削除ができます。このブラウザの会話の同期は始まりません。')
-          // サインインすると、この端末の内容を保存して同期が始まる。ボタンより先に読めるようにする（くわしくはプライバシーポリシー）
-          : tr('Save this device’s MAGI chats and settings to your account, and pick up on any device.', 'この端末の MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。'), 'account-lead');
+        if (accountManaging) text(tr('Sign in with the account you use in the MAGI app to add sign-in methods, or to delete synced data or the account. This does not start syncing the chats in this browser.',
+          'MAGI のアプリで使っているアカウントでサインインすると、方法の追加と、同期したデータやアカウントの削除ができます。このブラウザの会話の同期は始まりません。'), 'account-lead');
         note('account-alert');
         for (const method of accountOffered().filter(method => method !== 'passkey')) {
           big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart(intent, method), undefined, method);
@@ -19224,9 +19223,11 @@ function accountReadSettings() {
         for (const method of accountOffered()) if (!user.methods.includes(method)) {
           row('link-' + method, tr('Add ', '') + methodName(method) + tr('', method === 'passkey' ? 'を追加' : ' を追加'), () => accountStart('link', method));
         }
-        line();
+        accountOptions.insertAdjacentHTML('beforeend', '<h3></h3>');
+        accountOptions.lastChild.textContent = tr('MAGI sync', 'MAGI の同期');
+        text(tr('Syncing saves your MAGI chats and settings to your account, so you can pick up on any device.', '同期すると、MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。'));
         row('clear', tr('Delete synced data…', '同期したデータを削除…'), () => showAccountView('clear'));
-        if (account.deletable) row('delete', tr('Delete account…', 'アカウントを削除…'), () => showAccountView('delete'));
+        if (account.deletable) { line(); row('delete', tr('Delete account…', 'アカウントを削除…'), () => showAccountView('delete')); }
         if (accountNote) { line(); note(); }
       } else {
         const state = accountSync.state(), other = state.owner && state.owner !== owner;

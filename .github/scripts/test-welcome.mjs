@@ -342,6 +342,10 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   await page.focus('#account-close');
   await page.evaluate(() => renderAccount());
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
+  // 同期の説明は「アカウントの管理」にある
+  await page.click('#account-options [data-value="manage"]');
+  assert.match(await page.textContent('#account-options'), /MAGI sync.*Syncing saves your MAGI chats and settings to your account/);
+  await page.click('#account-back');
   await page.click('#account-options [data-value="logout"]');
   await page.waitForFunction(() => !accountDialog.open && !account.user);
   assert.match(await page.textContent('#toast-container'), /Signed out/);
@@ -365,7 +369,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
-    assert.match(await page.textContent('#account-options'), /Save this device’s MAGI chats and settings to your account/);
+    assert.equal(await page.locator('#account-options .account-lead').count(), 0);
     for (const [view, value, method] of [['', 'google', 'google'], ['', 'github', 'github'], ['', 'line', 'line'], ['', 'email', 'passkey'], ['signup', 'email', 'passkey']]) {
       if (view) { await page.click('#account-options [data-value="switch"]'); assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'switch'); }
       await page.click(`#account-options [data-value="${value}"]`);
