@@ -11,6 +11,17 @@ import {checkRun} from './wait-magi-chat-check.mjs';
 const gh = (...args) => execFileSync('gh', args, {cwd: root, encoding: 'utf8'}).trim();
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 
+// アプリ内更新が参照する最新の一般配布物と同じAPKだけを比較元にする。
+export function checkLatestApk(referenceSha256, github = gh) {
+  assert.match(referenceSha256, /^[a-f0-9]{64}$/);
+  const release = JSON.parse(github('api', 'repos/tk33r1/st/releases/latest'));
+  assert(release.draft === false && release.prerelease === false && Array.isArray(release.assets),
+    '最新の一般配布版を確認できない');
+  const apks = release.assets.filter(asset => asset.name === 'magi-android.apk');
+  assert.equal(apks.length, 1, '最新の一般配布APKを特定できない');
+  assert.equal(apks[0].digest, 'sha256:' + referenceSha256, '比較元APKが最新の一般配布APKと一致しない');
+}
+
 // --verify-tag は存在だけを確認する。注釈付きタグでは ^{} の行が示すコミットを照合する。
 export function checkRemoteTag(tag, commit, runGit = git) {
   const ref = 'refs/tags/' + tag;
@@ -96,17 +107,25 @@ async function main() {
   const stage = mkdtempSync(join(tmpdir(), 'magi-release-'));
   try {
     const stagedApk = join(stage, 'magi-android.apk'); writeFileSync(stagedApk, apkBytes);
+    // 署名、versionCode、GitHubのdigestをすべて同じバイト列で検査する。
+    const reference = join(stage, 'reference.apk');
+    copyFileSync(resolve(arg('reference')), reference);
+    const referenceApkSha256 = sha256(readFileSync(reference));
+    if (runId) checkLatestApk(referenceApkSha256);
     const verification = join(stage, 'apk.json');
-    execFileSync('python', [resolve(root, 'magi-app/scripts/verify-apk.py'), '--apk', stagedApk, '--reference', resolve(arg('reference')),
+    execFileSync('python', [resolve(root, 'magi-app/scripts/verify-apk.py'), '--apk', stagedApk, '--reference', reference,
       '--commit', commit, '--build-tools', resolve(arg('build-tools')), '--report', verification], {cwd: root, stdio: 'pipe'});
     const apk = readJson(verification);
-    const metadata = execFileSync(join(resolve(arg('build-tools')), process.platform === 'win32' ? 'aapt.exe' : 'aapt'), ['dump', 'badging', resolve(arg('reference'))], {encoding: 'utf8'});
+    const metadata = execFileSync(join(resolve(arg('build-tools')), process.platform === 'win32' ? 'aapt.exe' : 'aapt'), ['dump', 'badging', reference], {encoding: 'utf8'});
     const referenceVersionCode = Number(metadata.match(/versionCode='(\d+)'/)?.[1]);
     const {browser, android} = syntheticReports({commit, runId, reports, stage, local});
     const result = validateReports({commit, fingerprint, apkSha256: sha256(apkBytes), apk, referenceVersionCode,
-      referenceApkSha256: sha256(readFileSync(resolve(arg('reference')))), allow722Correction: process.argv.includes('--allow-722-correction'),
+      referenceApkSha256, allow722Correction: process.argv.includes('--allow-722-correction'),
       browser, android, production: readJson(join(reports, 'production.json'))});
-    if (runId) result.validationRun = runId;
+    if (runId) {
+      result.validationRun = runId;
+      result.latestApkSha256 = referenceApkSha256;
+    }
     result.syntheticReports = runId && !local ? 'ci' : 'local';
     const output = resolve(reports, 'release-gate.json'); mkdirSync(dirname(output), {recursive: true}); writeFileSync(output, JSON.stringify(result, null, 2) + '\n');
     if (publish) {
@@ -122,6 +141,7 @@ async function main() {
       // ダウンロードした実配布物のhashまで一致してからdraftを解除する。
       gh('release', 'download', tag, '--repo', 'tk33r1/st', '--pattern', 'magi-android.apk', '--dir', join(stage, 'download'));
       assert.equal(sha256(readFileSync(join(stage, 'download/magi-android.apk'))), result.apkSha256);
+      checkLatestApk(referenceApkSha256);
       checkRemoteTag(tag, commit);
       gh('release', 'edit', tag, '--repo', 'tk33r1/st', '--draft=false', '--latest');
     }

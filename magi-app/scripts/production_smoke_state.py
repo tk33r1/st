@@ -1,4 +1,5 @@
 """本番の画面を順に観測する。過去の回答や入力本文は成功と数えない。"""
+import re
 
 
 def find(rows, id):
@@ -7,6 +8,19 @@ def find(rows, id):
 
 # 呼び方の欄の例文（agentPersonalizationFormHTML の placeholder）
 NAME_PLACEHOLDERS = ['What should MAGI call you?', '例：たけださん']
+# app.js の agent-who。利用者の発言も同じ agent-log の中にある。
+REPLY_HEADING = '✦ Shinya Takeda'
+THINKING_TIME = re.compile(r'Thought for [0-9]+s|[0-9]+秒考えました')
+
+
+def matches_reply(texts, question, marker):
+    # 回答者名と本文の間には、app.js の計時表示だけが入る。
+    # 別の回答の後で利用者が印を送っても、今回の回答には数えない。
+    if texts.count(REPLY_HEADING) != 1 or texts.count(marker) != 1:
+        return False
+    heading, answer = texts.index(REPLY_HEADING), texts.index(marker)
+    return (texts.index(question) < heading < answer
+            and all(THINKING_TIME.fullmatch(t) for t in texts[heading + 1:answer] if t))
 
 
 class SmokeObservation:
@@ -19,6 +33,7 @@ class SmokeObservation:
     def observe(self, rows):
         toggle, name = find(rows, 'personal-enabled'), find(rows, 'personal-name')
         if toggle is not None or name is not None:
+            self.prepared = self.sending = False
             if toggle is not None:
                 # 7.6.9以前：WebViewがrole=switchをcheckable=falseで出す端末は、実際の状態を含む可視ラベルで照合する。
                 label = find(rows, 'personal-enabled-label')
@@ -41,15 +56,30 @@ class SmokeObservation:
         if not self.settings_on:
             return False
         temporary, field, send = (find(rows, id) for id in ['btn-temporary-agent', 'agent-input', 'agent-send'])
-        if temporary is None or temporary.get('checked') != 'false' or field is None or send is None:
+        # WebView が一時チャットでも checked=false を返す場合に備え、切替先も照合する。
+        if (temporary is None or temporary.get('checked') != 'false'
+                or temporary.get('content-desc') not in ['Temporary chat', '一時チャット']
+                or field is None or send is None):
+            self.prepared = self.sending = False
             return False
-        if field.get('text') == self.question:
-            if any(n.get('text') == self.marker for n in rows):
-                raise ValueError('送信前から回答がある')
-            self.prepared = True
-        if self.prepared and send.get('content-desc') in ['Stop', '停止', 'Show all now', 'すぐに全部表示']:
-            self.sending = True
         log = find(rows, 'agent-log')
-        return bool(self.prepared and self.sending and log is not None
-                    and any(n.get('text') == self.marker for n in log.iter('node'))
-                    and send.get('content-desc') in ['Send', '送信'] and field.get('text', '') == '')
+        texts = [n.get('text', '').strip() for n in log.iter('node')] if log is not None else []
+        draft = field.get('text', '')
+        action = send.get('content-desc')
+        idle = action in ['Send', '送信']
+        if idle and draft == self.question:
+            if any(n.get('text') == self.marker for n in rows) or self.question in texts or REPLY_HEADING in texts:
+                raise ValueError('送信前から質問または回答がある')
+            self.prepared = True
+            self.sending = False
+            return False
+        # 固定文の編集や別の会話への移動後に、以前の準備・送信を使い回さない。
+        if draft or not self.prepared or texts.count(self.question) != 1:
+            self.prepared = self.sending = False
+            return False
+        if action in ['Stop', '停止', 'Show all now', 'すぐに全部表示']:
+            self.sending = True
+            return False
+        complete = idle and self.sending and matches_reply(texts, self.question, self.marker)
+        self.prepared = self.sending = False
+        return complete
