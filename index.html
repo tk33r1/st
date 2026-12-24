@@ -18613,7 +18613,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
 
     // 見本だけの偽のサーバー（account-ui-preview ブランチだけ。main に入れない）
     if (location.hostname.endsWith('.pages.dev')) {
-      if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', methods: ['google', 'passkey'], meditation: 0 })); }
+      if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', methods: ['passkey'], meditation: 0 })); }
       const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
       window.fetch = async (url, init) => {
         if (!String(url).startsWith('/user/api/')) return real(url, init);
@@ -18629,7 +18629,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
           return reply({ url: '/?sample=' + Date.now() + '#account=' + ({ link: 'linked', unlink: 'confirm-unlink-' + body.method, passkey: 'passkey-done', 'passkey-remove': 'confirm-passkey-remove', delete: 'confirm-delete', signup: 'created' }[body.intent] || 'signed-in') });
         }
         if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
-        if (path === 'passkey') { const has = user.methods.includes('passkey') && (box('pk') ?? true); return reply({ passkey: has, removable: has }); }
+        if (path === 'passkey') { const has = user.methods.includes('passkey') && (box('pk') ?? true); return reply({ passkey: has, removable: has && user.methods.length > 1 }); }
         if (path === 'remove') { const what = box('what'); if (what === 'passkey-remove') put('pk', false); else put('user', { ...user, methods: user.methods.filter(m => m !== what) }); return reply({ result: what === 'passkey-remove' ? 'passkey-removed' : 'unlinked' }); }
         if (path === 'magi/clear') { put('user', { ...user, epoch: user.epoch + 1 }); return reply({}); }
         if (path === 'magi/sync') return reply(init.method === 'GET' ? { items: [], cursor: 0, more: false } : { results: body.items.map((item, i) => ({ id: item.id, status: 'ok', rev: i + 1 })) });
