@@ -17,10 +17,11 @@ ${code}
 
 Your tk.st confirmation code is ${code}. It works for 10 minutes. Do not share it. If you did not ask for this, ignore this email.`);
 // 前のアドレスへの知らせ。新しいアドレスは書かない（このアドレスを、もう本人が使っていないことがある）
-export const sendChanged = (env, to) => send(env, to, 'tk.st のメールアドレスが変わりました',
-  `tk.st のアカウントのメールアドレスが、このアドレスから別のアドレスに変わりました。
+// maybe は、変えたあとの返事が届かず、変わったかどうかを確かめられなかったとき
+export const sendChanged = (env, to, maybe = false) => send(env, to, maybe ? 'tk.st のメールアドレスの変更について' : 'tk.st のメールアドレスが変わりました',
+  `${maybe ? 'tk.st のアカウントのメールアドレスを、このアドレスから別のアドレスに変える手続きがありました。通信の都合で、変わっていないこともあります。' : 'tk.st のアカウントのメールアドレスが、このアドレスから別のアドレスに変わりました。'}
 
 ご自分で変えた場合は、何もしなくて大丈夫です。
 心当たりが無い場合は、https://tk.st/contact/ からすぐにご連絡ください。
 
-The email address on your tk.st account was changed from this one. If this was not you, contact us at https://tk.st/contact/ right away.`);
+${maybe ? 'Someone asked to change the email address on your tk.st account from this one. It may not have changed.' : 'The email address on your tk.st account was changed from this one.'} If this was not you, contact us at https://tk.st/contact/ right away.`);

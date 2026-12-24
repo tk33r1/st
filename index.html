@@ -19029,7 +19029,7 @@ function accountReadSettings() {
     const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・'));
     // 名前を変えている途中のパスキー（first は、開いたときの名前）
     let accountKeyDraft = null;
-    const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/([年月])/g, '$1\u2060'); }; // 日付の途中で折り返さない
+    const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/(\d)([年月日])/g, '$1\u2060$2').replace(/([年月])/g, '$1\u2060'); }; // 日付の途中で折り返さない
     // 1つだけのとき（古いサーバー）は { all: true }
     const savedPasskey = () => { try { return JSON.parse(sessionStorage.getItem(accountKeyKey)); } catch (_) { return null; } };
     const savePasskey = key => { try { key ? sessionStorage.setItem(accountKeyKey, JSON.stringify(key)) : sessionStorage.removeItem(accountKeyKey); } catch (_) {} };
@@ -19701,18 +19701,19 @@ function accountReadSettings() {
         code.previousElementSibling.textContent = tr('6-digit code', '6桁のコード'); code.value = mail.code; code.disabled = accountBusy; code.parentElement.hidden = !mail.sent;
         to.addEventListener('input', () => { mail.to = to.value; }); code.addEventListener('input', () => { mail.code = code.value; });
         // 直せる間違いは、この画面で伝える。本人確認の期限が切れたら、始めからやり直してもらう
-        const mailFailed = error => {
+        const mailFailed = (error, unsure = false) => {
+          const usable = !!mail.sentTo && mail.sentTo === mail.to.trim() && mail.until > Date.now();
           const notes = {
             invalid_email: tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), same_email: tr('That is already your email address.', 'いまと同じメールアドレスです。'),
-            too_many_mails: tr('No more codes can be sent today. A code you already received still works within 10 minutes.', '今日はもうコードを送れません。前に届いたコードは、10分以内なら使えます。'), mail_failed: tr('The code could not be sent. Try again later.', 'コードを送れませんでした。時間をおいてお試しください。'),
+            too_many_mails: usable ? tr('No more codes can be sent today. The code you already received still works within 10 minutes.', '今日はもうコードを送れません。前に届いたコードは、10分以内なら使えます。') : tr('No more codes can be sent today. Try again tomorrow.', '今日はもうコードを送れません。明日お試しください。'), mail_failed: tr('The code could not be sent. Try again later.', 'コードを送れませんでした。時間をおいてお試しください。'),
             wrong_code: tr('That code is not right.', 'コードが違います。'), email_in_use: tr('That address is used by another account, so nothing was changed.', 'そのアドレスは別のアカウントで使われているので、変えていません。'),
-            confirm_required: tr('Too much time passed or too many wrong codes were entered. Nothing was changed. Start again from “Edit”.', '時間が切れたか、コードを何度も間違えたので、変えていません。「編集」からもう一度やり直してください。')
+            confirm_required: unsure ? tr('We could not check whether your email address was changed. Check the address shown below.', 'メールアドレスが変わったかを確かめられませんでした。下に出ているアドレスを確かめてください。') : tr('Too much time passed or too many wrong codes were entered. Nothing was changed. Start again from “Edit”.', '時間が切れたか、コードを何度も間違えたので、変えていません。「編集」からもう一度やり直してください。')
           }, note = Object.hasOwn(notes, error.code) && notes[error.code];
           if (!note) return false;
-          if (error.code === 'confirm_required') { keepMail(null); accountView = 'manage'; accountNote = note; }
+          if (error.code === 'confirm_required') { forgetAuth0(); keepMail(null); accountView = 'manage'; accountNote = note; }
           else { 
             if (error.code === 'email_in_use') mail.sent = false;
-            else if (mail.sentTo && mail.sentTo === mail.to.trim() && mail.until > Date.now()) mail.sent = true; // 送り直せなくても、前に届いたコードは使える
+            else if (usable) mail.sent = true; // 送り直せなくても、前に届いたコードは使える
             fail(note, mail.sent ? 'email-code' : 'email-new');
           }
           return true;
@@ -19722,7 +19723,8 @@ function accountReadSettings() {
           accountNote = '';
           accountAction(async () => {
             try { await accountRequest('POST', 'email', { email: mail.to.trim() }); }
-            catch (error) { if (!mailFailed(error)) throw error; return; }
+            catch (error) { if (accountMail === mail && !mailFailed(error)) throw error; return; }
+            if (accountMail !== mail) return; // 待つ間に閉じたら、続きを残さない
             Object.assign(mail, { sent: true, sentTo: mail.to.trim(), until: Date.now() + 600000, code: '' }); keepMail(mail); accountNote = tr('We sent a code. It works for 10 minutes.', 'コードを送りました。10分以内に入れてください。');
           }).then(() => { if (mail.sent) renderAccount(true, 'email-code'); });
         };
@@ -19734,10 +19736,10 @@ function accountReadSettings() {
             catch (error) {
               // 返事だけが届かなかったときは、サーバーではもう変わっていることがある
               const lost = !error.status || error.status >= 500 || error.code === 'confirm_required';
-              const now = lost && (await accountRequest('GET', 'passkey').catch(() => ({}))).email;
-              if (lost && typeof now !== 'string') throw error;
-              if (!lost || now.toLowerCase() !== mail.to.trim().toLowerCase()) { if (!mailFailed(error)) throw error; return; }
+              const now = lost && (await accountRequest('GET', 'passkey').catch(() => ({}))).emails?.passkey; // ほかの方法のアドレスと取り違えない
+              if (!now || now.toLowerCase() !== mail.to.trim().toLowerCase()) { if (accountMail === mail && !mailFailed(error, lost && !now)) throw error; return; }
             }
+            if (accountMail !== mail) return forgetAuth0();
             forgetAuth0(); keepMail(null); accountView = 'manage'; accountNote = tr('Your email address was changed.', 'メールアドレスを変更しました。');
           });
         };
@@ -19934,7 +19936,7 @@ function accountReadSettings() {
           showToast(tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。'), 'info');
         }));
       }
-      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || !managing && accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus(); // 管理の画面は、開いたときに「外す」を選んだ状態にしない
+      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || mailing && accountOptions.querySelector(`[data-value="${accountMail.sent ? 'email-code' : 'email-new'}"]:not(:disabled)`) || !managing && accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus(); // 管理の画面は、開いたときに「外す」を選んだ状態にしない
     }
     function positionAccount() {
       const rect = accountButton.getBoundingClientRect();

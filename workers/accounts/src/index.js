@@ -483,7 +483,7 @@ async function removeAccount(request, env, log) {
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET status = 'deleting', name = '', sync_epoch = sync_epoch + 1 WHERE id = ?1").bind(user.id),
     ...['sync_items', 'web_sessions', 'login_transactions'].map(table => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?1`).bind(user.id)),
-    env.DB.prepare('DELETE FROM counters WHERE key IN (?1, ?2, ?3, ?4)').bind('sync:' + user.id, 'passkey:' + user.id, 'profile:' + user.id, 'email:' + user.id),
+    env.DB.prepare('DELETE FROM counters WHERE key IN (?1, ?2, ?3, ?4, ?5)').bind('sync:' + user.id, 'passkey:' + user.id, 'profile:' + user.id, 'email:' + user.id, 'email-try:' + user.id),
   ]);
   return json({ deleted: true, pending: !await finishDeletion(env, user.id, log) }, 200, [cookie(SESSION, '', 0), cookie(BROWSER, '', 0)]);
 }
@@ -561,20 +561,21 @@ async function mailing(request, env) {
 async function mailCode(request, env, log) {
   const { user, email, browser, keys, sub } = await mailing(request, env);
   if ((await emailOf(await management(env), [sub])).toLowerCase() === email) throw new HttpError(400, 'same_email');
+  // 送れたのは1日5通まで。はっきり断られた分は数えないので、試す回数にも別の上限を置く
   const day = new Date().toISOString().slice(0, 10);
-  if (!await counter(env)('email:' + user.id, 5)) throw new HttpError(429, 'too_many_mails');
+  if (!await counter(env)('email-try:' + user.id, 20) || !await counter(env)('email:' + user.id, 5)) throw new HttpError(429, 'too_many_mails');
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
-  try { await sendCode(env, email, code); }
-  catch (error) {
-    // 届かなかった分は、1日の回数に数えない。前に届いたコードは、そのまま使える
-    log('mail_failed', String(error?.message).slice(0, 80));
-    await env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind('email:' + user.id, day).run().catch(() => {});
-    throw new HttpError(502, 'mail_failed');
-  }
-  // 送り直すと、前のコードは使えなくなる
-  const row = await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = json_set(verifier, '$.mail', ?5, '$.tries', 0) WHERE ${MAILING} RETURNING 1`)
+  // 送る前に置く（返事だけが届かないと、届いたコードが使えなくなる）。送れたと分かるまでは、前のコードも使える
+  const row = await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = json_set(verifier, '$.last', json_extract(verifier, '$.mail'), '$.mail', ?5, '$.tries', 0) WHERE ${MAILING} RETURNING 1`)
     .bind(...keys, Date.now() + MAIL_CODE, await mailHash(env, user, email, code)).first();
   if (!row) throw new HttpError(403, 'confirm_required');
+  try { await sendCode(env, email, code); }
+  catch (error) {
+    log('mail_failed', String(error?.message).slice(0, 80));
+    if (/^mail_\d+$/.test(error?.message)) await env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind('email:' + user.id, day).run().catch(() => {});
+    throw new HttpError(502, 'mail_failed');
+  }
+  await env.DB.prepare(`UPDATE login_transactions SET verifier = json_remove(verifier, '$.last') WHERE ${MAILING}`).bind(...keys).run();
   return json({ sent: true }, 200, [cookie(BROWSER, browser, MAIL_CODE / 1000)]);
 }
 async function mailVerify(request, env, log) {
@@ -584,19 +585,22 @@ async function mailVerify(request, env, log) {
     `UPDATE login_transactions SET verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') + 1) WHERE ${MAILING} AND json_extract(verifier, '$.tries') < 5 RETURNING verifier`
   ).bind(...keys).first();
   if (!row) throw new HttpError(403, 'confirm_required');
-  if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code) || JSON.parse(row.verifier).mail !== await mailHash(env, user, email, body.code)) throw new HttpError(400, 'wrong_code');
+  const sent = JSON.parse(row.verifier);
+  if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code) || ![sent.mail, sent.last].includes(await mailHash(env, user, email, body.code))) throw new HttpError(400, 'wrong_code');
   const call = await management(env), old = await emailOf(call, [sub]);
+  const tell = maybe => old && old.toLowerCase() !== email && sendChanged(env, old, maybe).catch(error => log('notice_failed', String(error?.message).slice(0, 80)));
   let changed;
   try { changed = await changeEmail(env, call, sub, email); }
   catch (error) {
-    // 返事だけが届かなかったときは、もう変わっていることがある。変わっていれば、続けて前のアドレスに知らせる
-    if ((await emailOf(call, [sub])).toLowerCase() !== email) throw error;
+    // 返事だけが届かなかったときは、もう変わっていることがある。変わっていれば続け、確かめられなければ、そう書いて前のアドレスに知らせる
+    const now = await emailOf(call, [sub]).catch(() => null), refused = /^mgmt_change_\d+$/.test(error?.message);
+    if (now?.toLowerCase() !== email) { if (now === null || !refused) await tell(true); throw error; }
     changed = true;
   }
   if (!changed) throw new HttpError(409, 'email_in_use');
   await env.DB.prepare(`DELETE FROM login_transactions WHERE ${MAILING}`).bind(...keys).run();
   // 前のアドレスに知らせる。届かなくても、変更は済んでいる
-  if (old && old.toLowerCase() !== email) await sendChanged(env, old).catch(error => log('notice_failed', String(error?.message).slice(0, 80)));
+  await tell();
   return json({ changed: true }, 200, [cookie(BROWSER, '', 0)]);
 }
 
