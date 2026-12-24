@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Thu, 24 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Thu, 24 Dec 2026 06:48:37 +0900</lastBuildDate>
+    <pubDate>Fri, 25 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 25 Dec 2026 06:47:16 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月25日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261225/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261225/</guid>
+      <pubDate>Fri, 25 Dec 2026 08:00:00 +0900</pubDate>
+      <description>AIによる発注自動化が、小売・外食の省人化と営業体制の見直しを同時に進める段階に入っている（キューブシステムのAI自動発注提供開始、人手不足を背景とした店舗改革の動き）。 サイネージ視聴者の心理推定技術の特許取得など、リテールメディアが「見られた回数」から「反応」を評価する方向へ進みつつある。</description>
+    </item>
     <item>
       <title>2026年12月24日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261224/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261211/</guid>
       <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
       <description>店舗の自動化は、バックヤードや配送から施設警備などの周辺業務へ広がっている。アイリスオーヤマの警備ロボット「SQ-2」が三井不動産の8施設に本格導入された。 決済体験では非接触化が次の段階に入り、インフィニオンはUWBを使ったウォークスルー決済を提案した。店舗体験を「購買の場」から「顧客接点」へ再設計する動きも進んでいる。</description>
-    </item>
-    <item>
-      <title>2026年12月10日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261210/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261210/</guid>
-      <pubDate>Thu, 10 Dec 2026 08:00:00 +0900</pubDate>
-      <description>イオンペットが全国約200店舗のネットワークインフラを全面刷新し、店舗DXの土台づくりが本格化している リテールメディアは業界横断の拡大と、顧客接点を重視する運営へと広がりを見せている</description>
     </item>
   </channel>
 </rss>

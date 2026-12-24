@@ -1,5 +1,182 @@
 [
   {
+    "date": "20261225",
+    "title": "2026年12月25日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "AIによる発注自動化が、小売・外食の省人化と営業体制の見直しを同時に進める段階に入っている（キューブシステムのAI自動発注提供開始、人手不足を背景とした店舗改革の動き）。 サイネージ視聴者の心理推定技術の特許取得など、リテールメディアが「見られた回数」から「反応」を評価する方向へ進みつつある。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "AIによる発注自動化が、小売・外食の省人化と営業体制の見直しを同時に進める段階に入っている（キューブシステムのAI自動発注提供開始、人手不足を背景とした店舗改革の動き）。",
+      "サイネージ視聴者の心理推定技術の特許取得など、リテールメディアが「見られた回数」から「反応」を評価する方向へ進みつつある。",
+      "無人コンビニの公共施設への設置やセミセルフ型の決済導入など、省人化の仕組みが小売以外の生活インフラにも広がっている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "キューブシステム、小売業向けAI自動発注システム「SynC-U」の提供を開始",
+        "original_title": "",
+        "source": "日本経済新聞",
+        "source_id": "JP-04",
+        "summary": "キューブシステムは2026年12月24日、小売業向けのAI自動発注システム「SynC-U AI自動発注システム」の提供を開始したと適時開示した。小売店の発注業務をAIで自動化し、担当者の負担軽減と在庫の適正化を支援する狙いとみられる。詳細な機能や価格は、同社の公表資料で確認が必要だ。",
+        "why_it_matters": "発注業務の自動化は、人手不足が続く小売現場で省力化と在庫最適化を同時に狙える施策として注目度が高い。需要予測と発注を一体で扱えるかが導入判断の分かれ目になる。自社の発注プロセスの属人性を棚卸しし、既存POSや基幹システムとの連携可否を早めに確認しておくことが重要だ。",
+        "tags": [
+          "AI発注",
+          "需要予測",
+          "小売システム"
+        ],
+        "search_terms": [
+          "AI自動発注 小売",
+          "自動発注システム",
+          "retail AI auto-ordering",
+          "SynC-U Cube System"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9RZDl2dWYwcW5hejlqeHNzTzFsREhBMVpjZjNibjMxM0hCd3Jjdy1YWm5tMGlyRTdCUmt5UGNLbl91UG1oMGV6bTY5S2NCZkJ0UUxkNmNuU3I5YUx3LW9iUFJmeWdhaXN5cnc?oc=5",
+        "source_pub_ts": 1798097400
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "AIが発注を担い、週24時間営業から正社員へ 人手不足時代のスーパー・外食の店舗改革",
+        "original_title": "",
+        "source": "kabu-ir.com",
+        "source_id": "JP-07",
+        "summary": "人手不足を背景に、AIが発注業務を担うことで店舗運営の在り方が変わりつつあることを伝える記事。発注を自動化することで従業員の業務時間を圧縮し、週24時間営業や正社員化といった働き方の見直しにつながるという論点が示されている。スーパーや外食の競争力を左右する要因として位置づけられている。",
+        "why_it_matters": "発注をAIに任せることは、単なる効率化にとどまらず、店舗の営業時間や雇用形態を見直す経営判断につながる。人手依存から脱却できるかが、今後の小売・外食の競争力の差になる。自社でどの業務をAIに委ね、どこに人を残すかの線引きを議論すべき段階に来ている。",
+        "tags": [
+          "人手不足",
+          "AI発注",
+          "店舗運営"
+        ],
+        "search_terms": [
+          "人手不足 店舗改革",
+          "AI発注 働き方改革",
+          "store labor shortage AI",
+          "retail ordering automation"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9jWkd1eVBoVXZlMFBENzZHOGh5WE5ZSC1MTEREdkRubUdaVTloLW1GRXF6SklkLVp5YlVoVDN4Tjh5d0lmRjlVUDl0aFJHaUJ3QmtRTw?oc=5",
+        "source_pub_ts": 1798073543
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "サイネージ広告の視聴者の心理状態を推定する新技術で特許取得",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-01",
+        "summary": "デジタルサイネージの広告を見る視聴者の心理状態を推定する新技術について特許を取得したと報じられた。視聴者の反応を推定できれば、広告の効果測定や表示内容の最適化につながる可能性がある。ただし記事は特許取得の事実を伝える内容で、推定の精度や具体的な仕組み、導入先については詳細が示されていない。",
+        "why_it_matters": "店頭や屋外のサイネージは、購買行動に近いタイミングで情報を届けられるリテールメディアの重要な接点だ。視聴者の心理状態が推定できれば、視聴回数中心の指標から反応を踏まえた評価へ移行する可能性がある。一方でプライバシーへの配慮や取得データの扱いについて透明性を確保することが導入の前提となる。",
+        "tags": [
+          "デジタルサイネージ",
+          "効果測定",
+          "リテールメディア"
+        ],
+        "search_terms": [
+          "サイネージ 視聴者分析",
+          "digital signage viewer analysis",
+          "retail media measurement",
+          "店頭広告 効果測定"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFBHaUdNUHVzNER3OGdfSFZEVHZfa3R0V2pnbGYtNHRjM21wWW5LbmJ1a1RCeVd4OWxjbDFEX2huSk1uWGROYjdnQ0ZlOFFwclZCYU9yay1CaVQ4d1dRT3VNN2EyVkdlb05QUHlVQnoxNDdVUUJtOVpfMlhsWQ?oc=5",
+        "source_pub_ts": 1798136123
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "鈴鹿市役所、キャッシュレス対応のセミセルフレジを1月4日から導入",
+        "original_title": "",
+        "source": "Yahoo!ニュース（伊勢新聞）",
+        "source_id": "JP-10",
+        "summary": "三重県鈴鹿市の市役所が、キャッシュレス決済に対応したセミセルフレジを1月4日から導入すると伊勢新聞が報じた。支払い窓口の混雑緩和や職員の事務負担軽減が狙いとみられる。自治体窓口にセルフ型の決済機を取り入れる動きで、民間のセルフレジで培われた仕組みが公共サービスにも広がりつつあることを示している。",
+        "why_it_matters": "セミセルフレジは、利用者が自ら操作し職員が確認を補助する形で、省人化と利便性を両立させる方式として注目される。公共窓口では現金を扱う場面の多さが課題だったが、キャッシュレス対応は運用負荷を下げる鍵になる。小売でも、現金処理の比率と有人対応の割り振りを見直す際の参考になる。",
+        "tags": [
+          "セミセルフレジ",
+          "キャッシュレス",
+          "公共サービス"
+        ],
+        "search_terms": [
+          "セミセルフレジ 導入",
+          "semi-self checkout",
+          "キャッシュレス決済 窓口",
+          "self-service payment public sector"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTFBzQ1JucjZYa0JSWGJSbzRJbkU5bktpSjNJM3VtNjlZQkVUTXZIWjlwX2xPbXVId3haTDdXTTFaUFdNM3FCZ0ZBMlZ6bmNhcTRsR05oaDgxUFVXU0gycWxtcnNhaUkzeGh2OWdPaE9MVXpYenctbWtqcFNlbVJ2TGs?oc=5",
+        "source_pub_ts": 1798066866
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "岡山市役所新庁舎に無人コンビニを設置、市街地を見渡す展望テラス隣に",
+        "original_title": "",
+        "source": "山陽新聞",
+        "source_id": "JP-05",
+        "summary": "岡山市の新庁舎内に無人コンビニが設置されることを山陽新聞が伝えた。市街地を見渡せる展望テラスの隣という立地で、庁舎を訪れる市民や来庁者の利便性向上が期待される。公共施設に無人店舗を組み込む事例として、地域の生活インフラの一部になりつつある動きを示している。",
+        "why_it_matters": "無人店舗は民間小売の省人化策にとどまらず、公共施設の付帯サービスとしても活用されつつある。来庁者という限定的な利用者層に対し、決済や在庫管理をどう無人で完結させるかが運営上の鍵になる。施設運営者と事業者の役割分担を明確にした事例として、他の公共施設や商業施設への応用が見込まれる。",
+        "tags": [
+          "無人店舗",
+          "公共施設",
+          "省人化"
+        ],
+        "search_terms": [
+          "無人コンビニ 公共施設",
+          "unmanned convenience store",
+          "無人店舗 設置事例",
+          "public facility retail kiosk"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5yd3FCa1hOSG9MT0Rqbml6NjhWMlh0elZBeUxNMGYtWFVCYURHRUxEaWdXcVBlSndsaDM3QnJJNGJ1cElDTGJaX3pFQTlVcGVUazRQcWpubXE1WENx?oc=5",
+        "source_pub_ts": 1798088992
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "スーパーバリュー、店舗スタッフによる商品情報発信を強化 全25店舗に配信ツールを導入",
+        "original_title": "",
+        "source": "流通ニュース",
+        "source_id": "JP-06",
+        "summary": "スーパーバリューは、店舗スタッフが商品情報を発信する取り組みを強化するため、全25店舗に配信ツールを導入した。現場のスタッフが売場の情報を素早く届けられる体制を整えることで、顧客への商品訴求や情報の鮮度向上を図る狙いとみられる。店舗の人材を生かしたコミュニケーション施策として、店頭と情報発信の連携を進める動きだ。",
+        "why_it_matters": "店舗スタッフが発信主体になる仕組みは、売場の魅力を現場の言葉で伝えられる点で差別化につながる。一方、情報発信の内容や頻度が店舗ごとにばらつくと、ブランド全体の一貫性を損なうリスクもある。配信ツールで承認フローや更新を標準化できるかが、運用の成否を分ける。",
+        "tags": [
+          "店舗スタッフ",
+          "情報発信",
+          "配信ツール"
+        ],
+        "search_terms": [
+          "店舗スタッフ 情報発信",
+          "store staff content distribution",
+          "スーパー 配信ツール導入",
+          "retail staff communication tool"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTFA0QnlNbHM1ekVsNl9xNjM5d1ZuNy11LWdwQUQxaGkwNkotRXZYQWstajhSWlphd1NUZXNEa1dJa0xEaDhYdGtBRlBMQUwyNzN4?oc=5",
+        "source_pub_ts": 1798080180
+      },
+      {
+        "region": "GLOBAL",
+        "category": "リテールメディア・広告",
+        "title": "ブランド各社、ホリデーシーズンのフラッシュセールでSMSを活用",
+        "original_title": "Brands leverage SMS for targeted holiday flash sales",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "米Modern Retailは、ブランド各社がホリデーシーズンのフラッシュセールにSMS（ショートメッセージ）を活用し、対象を絞った販促を行っている動きを報じた。顧客に直接届くメッセージで即時性の高い販促を実施できる点が背景にあるとされる。既存顧客への直接的な接点を、短期の販売機会に組み込む事例として位置づけられる。",
+        "why_it_matters": "年末商戦のように短期間で販売を集中させたい局面では、顧客データに基づくターゲティングと即時性のある配信が効果を左右する。SMSは到達力が高い一方、配信頻度や許諾管理を誤ると顧客の信頼を損ないかねない。日本でも会員データとアプリやLINEなど既存チャネルを組み合わせ、配信設計を見直す契機になる。",
+        "tags": [
+          "SMS",
+          "フラッシュセール",
+          "顧客接点"
+        ],
+        "search_terms": [
+          "SMS販促 年末商戦",
+          "SMS marketing holiday sales",
+          "フラッシュセール 顧客ターゲティング",
+          "retail direct messaging"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxPVlBCVU5rR3lyaHVOXzBuUzhpYVE5NER4UFdYMzNOeWRxb3BFeVdHS05jd0JvcXp6UlVZMlZhMUtHd0RJQ21lZTR4UW44MWVJYlpialpQTzFmWS0yWk9ib2dOZEJLajZ5WlJFZldUd1FabFZ1V1kzb3ptbTV4bTlZTkNjZw?oc=5",
+        "source_pub_ts": 1798088705
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261224",
     "title": "2026年12月24日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "あさひが需要予測・計画AIを導入するなど、AIによる需要予測の実装が専門店や小売で広がっている リテールメディアは異業種連携と購買データ基盤の拡大が進み、広告の規模と質の両面で動き出している",
