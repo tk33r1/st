@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []] };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -56,7 +56,7 @@ function setup(overrides = {}) {
     }
     if (url === `https://${TENANT}/oauth/token`) {
       assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
-      return Response.json({ access_token: 'mgmt' });
+      return Response.json({ access_token: 'mgmt', scope: auth0.scope });
     }
     if (init?.method === 'DELETE' && url.startsWith(`https://${TENANT}/api/v2/users/`) && !url.includes('/authentication-methods/')) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
@@ -108,6 +108,13 @@ function browser(ctx, ip = '192.0.2.1') {
       assert.equal(response.status, 303);
       return response.headers.get('Location').replace(ORIGIN + '/#account=', '');
     },
+    // 本人確認から戻り、最後の確認も押す（方法・パスキーを外すとき）
+    async through(url, claims) {
+      const result = await self.finish(url, claims);
+      if (!/^confirm-(unlink-[a-z]+|passkey-remove)$/.test(result)) return result;
+      await self.session(); return self.remove();
+    },
+    async remove() { const response = await self.send('POST', '/user/api/remove', { body: {} }); return response.ok ? (await response.json()).result : response.status; },
     async signIn(claims, body) { const result = await self.finish(await self.start(body), claims); await self.session(); return result; },
   };
   return self;
@@ -338,7 +345,7 @@ test('アカウントの削除: Auth0 が失敗しても tk.st のデータは�
 
 test('方法を外す: 本人確認のあと1つだけ外し、Auth0 からも消す。最後の1つは外せない', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), other = browser(ctx);
-  const unlink = async (method, claims) => { const url = await me.start({ intent: 'unlink', method }); return url.status ?? me.finish(url, { auth_time: nowSeconds(), ...claims }); };
+  const unlink = async (method, claims) => { const url = await me.start({ intent: 'unlink', method }); return url.status ?? me.through(url, { auth_time: nowSeconds(), ...claims }); };
   await me.signIn(google); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
   assert.equal(await unlink('google', google), 409); // ほかに無い
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
@@ -352,6 +359,10 @@ test('方法を外す: 本人確認のあと1つだけ外し、Auth0 からも�
   assert.equal(await unlink('google', { sub: 'auth0|77' }), 'mismatch'); assert.deepEqual(ctx.removed.splice(0), ['auth0|77']);
   assert.equal((await browser(ctx).start({ intent: 'unlink', method: 'google' })).status, 401);
   assert.equal((await me.send('POST', '/user/api/login', { body: { intent: 'unlink', method: 'google' }, headers: { 'X-ST-CSRF': 'x' } })).status, 403);
+  // 本人確認から戻っただけでは外れない。削除の確認には使えず、時間がたつと使えない
+  assert.equal(await me.finish(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: nowSeconds() }), 'confirm-unlink-google');
+  assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 403);
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1 WHERE used = 2'); assert.equal(await me.remove(), 403);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
   // 2つの画面で、最後の2つを同時に外そうとしても、1つは残る
   const second = await me.start({ intent: 'unlink', method: 'passkey' }), kept = me.jar.get('__Host-st_signin');
@@ -367,7 +378,7 @@ test('方法を外す: 本人確認のあと1つだけ外し、Auth0 からも�
   // ほかの端末はサインアウトし、名前は確かめた方法のものになる
   assert.equal((await phone.session()).user, null); assert.equal((await me.session()).user.name, 'someone');
   me.jar.set('__Host-st_signin', kept);
-  assert.equal(await me.finish(second, { ...passkey, auth_time: nowSeconds() }), 'last-method');
+  assert.equal(await me.through(second, { ...passkey, auth_time: nowSeconds() }), 'last-method');
   assert.deepEqual([(await me.session()).user.methods, count(ctx, 'users'), count(ctx, 'identities'), ctx.removed], [['passkey'], 2, 2, []]);
   // 外した方法で入ると、別の新しいアカウントになる
   const { ref } = (await me.session()).user, again = browser(ctx);
@@ -380,7 +391,7 @@ test('方法を外す: Auth0 が失敗したら後で片付け、出すのをや
   ctx.env.AUTH0_GITHUB_CONNECTION = '';
   assert.equal((await me.start({ intent: 'unlink', method: 'google' })).status, 409);
   ctx.auth0.status = 500;
-  assert.equal(await me.finish(await me.start({ intent: 'unlink', method: 'github' }), { ...google, auth_time: nowSeconds() }), 'unlinked-pending');
+  assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'github' }), { ...google, auth_time: nowSeconds() }), 'unlinked-pending');
   assert.deepEqual([(await me.session()).user.methods, count(ctx, 'identities')], [['google'], 2]);
   // 片付けが残っている間に、外した方法で入る・もう一度足す
   ctx.env.AUTH0_GITHUB_CONNECTION = 'gh';
@@ -391,9 +402,9 @@ test('方法を外す: Auth0 が失敗したら後で片付け、出すのをや
   // 2つの画面で同じ方法を外しても、外れたと伝える。外す方法の名前は残さず、次に入ったときに付け直す
   const twice = await me.start({ intent: 'unlink', method: 'github' }), kept = me.jar.get('__Host-st_signin');
   ctx.auth0.status = 500; ctx.env.DB.db.exec("UPDATE users SET name = 'octo' WHERE status = 'active'");
-  assert.equal(await me.finish(await me.start({ intent: 'unlink', method: 'github' }), { ...github, auth_time: nowSeconds() }), 'unlinked-pending');
+  assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'github' }), { ...github, auth_time: nowSeconds() }), 'unlinked-pending');
   assert.equal((await me.session()).user.name, '');
-  me.jar.set('__Host-st_signin', kept); assert.equal(await me.finish(twice, { ...google, auth_time: nowSeconds() }), 'unlinked');
+  me.jar.set('__Host-st_signin', kept); assert.equal(await me.through(twice, { ...google, auth_time: nowSeconds() }), 'unlinked');
   const later = browser(ctx); await later.signIn(google); assert.equal((await later.session()).user.name, 'Shinya T');
   ctx.auth0.status = 204; await worker.scheduled({}, ctx.env);
   assert.deepEqual([ctx.removed, count(ctx, 'identities'), count(ctx, 'users')], [['github|7'], 1, 1]);
@@ -434,8 +445,13 @@ test('パスキーだけを外す: 本人確認のあとに全部消し、メー
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey); await phone.signIn(passkey);
   ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true });
   assert.equal(await me.finish(await start(), { ...google, auth_time: nowSeconds() - 400 }), 'failed'); // 前のサインインのままでは外せない
-  ctx.auth0.passkeyStatus = 403; assert.equal(await me.finish(await start(), { ...google, ...now }), 'passkey-kept'); assert.ok((await phone.session()).user);
-  ctx.auth0.passkeyStatus = 0; assert.equal(await me.finish(await start(), { ...google, ...now }), 'passkey-removed');
+  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, removable: false }); // 消す権限が無ければ、ボタンを出さない
+  ctx.auth0.scope += ' delete:authentication_methods';
+  // 本人確認だけでは何も消えず、最後の確認は1回だけ、そのブラウザだけで使える
+  assert.equal(await me.finish(await start(), { ...google, ...now }), 'confirm-passkey-remove'); assert.equal(ctx.auth0.methods[1].length, 3);
+  await phone.session(); assert.equal(await phone.remove(), 403); await me.session();
+  ctx.auth0.passkeyStatus = 403; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-kept'); assert.equal((await phone.session()).user, null); // 途中で失敗しても、ほかの端末は先にサインアウトする
+  ctx.auth0.passkeyStatus = 0; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-removed');
   assert.deepEqual(ctx.auth0.methods[1], [{ type: 'totp', id: 't' }]); assert.deepEqual(ctx.removed, []);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']); assert.equal((await phone.session()).user, null);
   assert.deepEqual(await state(), { passkey: false, removable: false });
@@ -445,12 +461,12 @@ test('パスキーだけを外す: ただ1つの入り方と、足したばか�
   const ctx = setup(MANAGEMENT), me = browser(ctx), now = { auth_time: nowSeconds() }, start = () => me.start({ intent: 'passkey-remove' }), one = { type: 'passkey', id: 'passkey|a' };
   await me.signIn(passkey); ctx.auth0.methods = [200, [one]];
   assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false });
-  assert.equal(await me.finish(await start(), { ...passkey, ...now }), 'last-method'); assert.equal(ctx.auth0.methods[1].length, 1);
+  assert.equal(await me.through(await start(), { ...passkey, ...now }), 'last-method'); assert.equal(ctx.auth0.methods[1].length, 1);
   ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run();
   await me.finish(await me.start({ intent: 'link', method: 'google' }), google);
-  assert.equal(await me.finish(await start(), { ...google, ...now }), 'too-new'); assert.equal(ctx.auth0.methods[1].length, 1);
+  assert.equal(await me.through(await start(), { ...google, ...now }), 'too-new'); assert.equal(ctx.auth0.methods[1].length, 1);
   ctx.auth0.methods = [200, [one, { type: 'password', id: 'p' }]];
-  assert.equal(await me.finish(await start(), { ...passkey, ...now }), 'passkey-removed');
+  assert.equal(await me.through(await start(), { ...passkey, ...now }), 'passkey-removed');
   const none = setup(), her = browser(none); await her.signIn(passkey); assert.equal((await her.start({ intent: 'passkey-remove' })).status, 503);
 });
 

@@ -9,6 +9,7 @@
 //   POST /user/api/logout         サインアウト（all: true で全端末）
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
 //   GET  /user/api/passkey        パスキーをもう作ってあるか（Auth0 に聞く。分からなければ null）と、それだけを外せるか
+//   POST /user/api/remove         方法かパスキーを1つ外す（直前の本人確認が要る）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
@@ -257,12 +258,15 @@ async function callback(request, env, log) {
     }
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
     if (transaction.intent === 'passkey') return back('passkey-done', done);
-    if (transaction.intent === 'passkey-remove') return back(await removePasskeys(env, user, identity, log), done);
-    if (transaction.intent === 'unlink') return back(await unlink(env, user, transaction.method, identity, log), done);
-    // 確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき
-    await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1 WHERE state_hash = ?2')
-      .bind(Date.now() + CONFIRM, await sha256(state)).run();
-    return back('confirm-delete', [cookie(BROWSER, browser, CONFIRM / 1000)]);
+    if (transaction.intent !== 'delete') {
+      const { target, proof } = await removal(env, user, transaction.method ?? 'passkey', identity);
+      if (!target) return back(transaction.method ? 'unlinked' : 'passkey-removed', done); // ほかの画面で、もう外れていた
+      if (tooNew(target, proof)) return back('too-new', done);
+    }
+    // 確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき。どの方法で確かめたかは、要らなくなった verifier に置き換えて残す
+    await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1, verifier = ?3 WHERE state_hash = ?2')
+      .bind(Date.now() + CONFIRM, await sha256(state), JSON.stringify({ issuer: identity.issuer, sub: identity.sub, name: identity.name })).run();
+    return back('confirm-' + transaction.intent + (transaction.method ? '-' + transaction.method : ''), [cookie(BROWSER, browser, CONFIRM / 1000)]);
   }
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
@@ -327,14 +331,19 @@ async function link(request, env, transaction, identity, known, log) {
 // 方法を1つ外せる条件: 本人の方法で、いま使える方法がほかに残ること（?1 利用者、?2 外す方法、?3 使える方法の一覧）
 const SPARE = `i.user_id = ?1 AND i.method = ?2 AND EXISTS (
   SELECT 1 FROM identities o WHERE o.user_id = ?1 AND o.method != ?2 AND o.method IN (SELECT value FROM json_each(?3)))`;
-// 本人確認のあと、方法を1つ外す。外した方法は、名前もデータも無い「取り外し中（removing）」の利用者に付け替え、アカウントの削除と同じ道で Auth0 から消す
+// 外す方法（target）と、本人確認に使った方法（proof）
+async function removal(env, user, method, identity) {
+  const { results } = await env.DB.prepare('SELECT method, issuer, sub, created_at FROM identities WHERE user_id = ?1').bind(user.id).all();
+  return { results, target: results.find(row => row.method === method), proof: results.find(row => row.issuer === identity.issuer && row.sub === identity.sub) };
+}
+// 開いたままの画面を使った他人が、自分の方法を足し、それで本人の方法を外して、アカウントを奪えないようにする
+const tooNew = (target, proof) => !proof || proof.created_at > target.created_at && Date.now() - proof.created_at < SETTLED;
+// 本人確認のあと、最後の確認が押されたら、方法を1つ外す。外した方法は、名前もデータも無い「取り外し中（removing）」の利用者に付け替え、アカウントの削除と同じ道で Auth0 から消す
 // （失敗しても毎日の片付けがもう一度試す。済むまで、その方法で新しいアカウントは作らない）
 async function unlink(env, user, method, identity, log) {
-  const { results } = await env.DB.prepare('SELECT method, issuer, sub, created_at FROM identities WHERE user_id = ?1').bind(user.id).all();
-  const target = results.find(row => row.method === method), proof = results.find(row => row.issuer === identity.issuer && row.sub === identity.sub);
-  if (!target) return 'unlinked'; // ほかの画面で、もう外れていた
-  // 開いたままの画面を使った他人が、自分の方法を足し、それで本人の方法を外して、アカウントを奪えないようにする
-  if (!proof || proof.created_at > target.created_at && Date.now() - proof.created_at < SETTLED) return 'too-new';
+  const { results, target, proof } = await removal(env, user, method, identity);
+  if (!target) return 'unlinked';
+  if (tooNew(target, proof)) return 'too-new';
   // 名前は、ふつう最初の方法から取っている（パスキーとパスワードの人は、メールアドレスの一部）。それを外すときは残さず、確かめた方法か、次に入った方法の名前にする
   const first = results.every(row => row.created_at >= target.created_at);
   const name = !first && !(proof === target && identity.name === user.name) ? user.name : proof === target ? '' : identity.name;
@@ -355,21 +364,35 @@ const spare = async (env, user, method) =>
   !!await env.DB.prepare(`SELECT 1 FROM identities i WHERE ${SPARE}`).bind(user.id, method, JSON.stringify(offered(env))).first();
 // 本人確認のあと、パスキーだけを外す。メールアドレスとパスワードは残す。確かめる方法の条件と、ほかの端末のサインアウトは unlink と同じ
 async function removePasskeys(env, user, identity, log) {
-  const { results } = await env.DB.prepare('SELECT method, issuer, sub, created_at FROM identities WHERE user_id = ?1').bind(user.id).all();
-  const target = results.find(row => row.method === 'passkey'), proof = results.find(row => row.issuer === identity.issuer && row.sub === identity.sub);
+  const { target, proof } = await removal(env, user, 'passkey', identity);
   if (!target) return 'passkey-removed';
-  if (!proof || proof.created_at > target.created_at && Date.now() - proof.created_at < SETTLED) return 'too-new';
+  if (tooNew(target, proof)) return 'too-new';
   try {
     const { count, password, remove } = await passkeysOf(env, target.sub);
+    if (!count) return 'passkey-removed';
     // パスワードを決めていない人の、ただ1つの入り方は外さない
-    if (count && !password && !await spare(env, user, 'passkey')) return 'last-method';
+    if (!password && !await spare(env, user, 'passkey')) return 'last-method';
+    // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(user.id, user.hash),
+      env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id),
+    ]);
     await remove();
+    return 'passkey-removed';
   } catch (error) { log('passkey_kept', String(error?.message).slice(0, 80)); return 'passkey-kept'; }
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(user.id, user.hash),
-    env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id),
-  ]);
-  return 'passkey-removed';
+}
+// 最後の確認が押された。本人確認の印は1回だけ使える
+async function removeMethod(request, env, log) {
+  const user = await requireSyncUser(request, env, { write: true });
+  if (!allowed(env, 'unlink')) throw new HttpError(503, 'login_disabled');
+  await readJson(request, 1000);
+  const browser = readCookie(request, BROWSER);
+  const confirmed = browser && await env.DB.prepare(
+    `DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent IN ('unlink', 'passkey-remove') AND used = 2 AND expires_at > ?3 RETURNING intent, method, verifier`
+  ).bind(await sha256(browser), user.id, Date.now()).first();
+  if (!confirmed) throw new HttpError(403, 'confirm_required');
+  const identity = JSON.parse(confirmed.verifier);
+  return json({ result: confirmed.intent === 'unlink' ? await unlink(env, user, confirmed.method, identity, log) : await removePasskeys(env, user, identity, log) }, 200, [cookie(BROWSER, '', 0)]);
 }
 
 async function logout(request, env) {
@@ -416,8 +439,8 @@ async function passkeyState(request, env, log) {
   if (!own) return json({ passkey: false });
   if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json({ passkey: null });
   try {
-    const { count, password } = await passkeysOf(env, own.sub);
-    return json({ passkey: count > 0, removable: count > 0 && (password || await spare(env, user, 'passkey')) });
+    const { count, password, deletable: can } = await passkeysOf(env, own.sub);
+    return json({ passkey: count > 0, removable: can && count > 0 && (password || await spare(env, user, 'passkey')) });
   } catch (error) { log('passkey_unknown', String(error?.message).slice(0, 80)); return json({ passkey: null }); }
 }
 
@@ -439,6 +462,7 @@ const ROUTES = {
   'POST /user/api/app/token': appExchange,
   'POST /user/api/logout': logout,
   'POST /user/api/delete': removeAccount,
+  'POST /user/api/remove': removeMethod,
   'GET /user/api/passkey': passkeyState,
   'POST /user/api/meditation': meditation,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),

@@ -87,10 +87,11 @@ async function management(env) {
     }),
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
-  const { access_token: token } = await response.json();
-  return (method, sub, path = '') => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+  const { access_token: token, scope = '' } = await response.json();
+  const call = (method, sub, path = '') => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
     method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
   });
+  return Object.assign(call, { can: name => scope.split(' ').includes(name) });
 }
 // Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
 export async function deleteAuth0Users(env, subs) {
@@ -106,7 +107,7 @@ export async function passkeysOf(env, sub) {
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), ids = rows.filter(row => row.type === 'passkey').map(row => row.id);
   return {
-    count: ids.length, password: rows.some(row => row.type === 'password'),
+    count: ids.length, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     // 全部消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
     async remove() {
       for (const id of ids) {

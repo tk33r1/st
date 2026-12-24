@@ -19161,6 +19161,35 @@ function accountReadSettings() {
       accountSync.turnOn(account.user.ref, account.user.epoch); accountNote = accountSyncNote = accountTold = '';
       accountTouch(0);
     }
+    // 方法やパスキーを外した結果。戻ったときと、最後の確認を押したときに出す
+    const removedNotes = () => ({
+        unlinked: tr('Sign-in method removed.', 'サインインの方法を外しました。'),
+        'passkey-removed': tr('Passkey removed. Delete the one left in your device’s password manager there.', 'パスキーを外しました。端末のパスワードマネージャーに残っている分は、そちらで消してください。'),
+        'unlinked-pending': tr('Sign-in method removed. Its record at the sign-in service (Auth0) has not been deleted yet and will be retried automatically.', 'サインインの方法を外しました。外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。')
+    });
+    const keptNotes = () => ({
+        'too-new': tr('A method added within the last 7 days cannot be used to remove an older one. Confirm with the method you are removing, or one you added before it.', '足してから7日たっていない方法では、前からある方法を外せません。外す方法か、それより前からある方法で確かめてください。'),
+        'passkey-kept': tr('Could not remove your passkey. Try again later.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。'),
+        'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。')
+    });
+    async function accountRemove() {
+      const view = accountView;
+      let result;
+      try { ({ result } = await accountRequest('POST', 'remove', {})); }
+      catch (error) {
+        // 返事だけが届かなかったときは、サーバーではもう外れていることがある
+        if (!error.status) {
+          await refreshAccount();
+          if (view !== 'confirm-passkey-remove' && !account.user?.methods.some(method => view === 'confirm-unlink-' + method)) result = 'unlinked';
+        }
+        if (!result && error.code !== 'confirm_required') throw error;
+      }
+      await refreshAccount().catch(() => {});
+      if (!account.user) return;
+      if (accountDialog.open) accountView = 'manage';
+      accountPasskey = undefined;
+      accountNote = { ...removedNotes(), ...keptNotes() }[result] || tr('Too much time has passed since you confirmed it was you. Start again.', '本人確認から時間がたったので、もう一度やり直してください。');
+    }
     async function accountDelete() {
       // 応答が届かずセッションを確認し直すと、完了処理の時点ではゲストに戻っている。
       const owner = account.user?.ref, key = meditationKey();
@@ -19203,8 +19232,8 @@ function accountReadSettings() {
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
-      const removing = user?.methods.find(method => accountView === 'unlink-' + method);
-      const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey', 'passkey-remove'].includes(accountView));
+      const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
+      const confirming = user && (accountDeleting || removing || ['clear', 'delete', 'passkey', 'passkey-remove', 'confirm-passkey-remove'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
       const guest = !user && !accountView; // 未サインインのメニュー
       accountDialog.classList.toggle('guest', guest);
@@ -19283,23 +19312,24 @@ function accountReadSettings() {
       } else if (removing) {
         const name = methodName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
         confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
-          tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out. To confirm it is you, sign in once more with ${name} or a method you have used for a while; it is removed right after that.`,
-            `${ja}では入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。次の画面で、${ja}か、前から使っている方法でサインインすると、外れます。`),
+          tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out.${confirmed ? '' : ` To confirm it is you, sign in once more with ${name} or a method you have used for a while. Nothing is removed until you confirm on the screen after that.`}`,
+            `${ja}では入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。${confirmed ? '' : `本人確認のため、${ja}か、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。`}`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
-          'unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing));
+          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
       } else if (accountView === 'passkey') {
         confirmView(tr('Add a passkey', 'パスキーを追加'),
-          tr('On the next page, enter the email registered to this account, then its password. You will then be asked to create a passkey (not for about 30 days after you turn it down). “Continue with a passkey” on that page is for signing in with a passkey you already have.',
-            '次の画面で、このアカウントに登録したメールアドレスとパスワードを順に入れると、パスキーを作る画面が出ます（前に作成を断っていると、30日ほど出ません）。「パスキーを使用して続行する」は、もう作ってあるパスキーで入るためのボタンなので、ここでは使いません。')
+          tr('On the next page, enter the email registered to this account, then its password. You will then be asked to create a passkey (not for about 30 days after you turn it down). If you have not set a password, set one first from “Can’t log in to your account?” on that page. “Continue with a passkey” on that page is for signing in with a passkey you already have.',
+            '次の画面で、このアカウントに登録したメールアドレスとパスワードを順に入れると、パスキーを作る画面が出ます（前に作成を断っていると、30日ほど出ません）。パスワードを決めていないときは、次の画面の「アカウントにログインできませんか？」から先に決めてください。「パスキーを使用して続行する」は、もう作ってあるパスキーで入るためのボタンなので、ここでは使いません。')
             + (accountPasskey === false ? '' : tr(' If you registered this email with a passkey, you already have one and do not need to add it.', 'メールアドレスをパスキーで登録した方は、もうパスキーがあるので、追加は要りません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'passkey-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
-      } else if (accountView === 'passkey-remove') {
+      } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
         confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
-          tr('You will no longer be able to sign in to this account with a passkey. You can still sign in with your email and password. If you have not set a password, you can set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out. To confirm it is you, sign in on the next page.',
-            'このアカウントに、パスキーでは入れなくなります。メールアドレスとパスワードでは入れます。パスワードを決めていないときは、サインインの画面の「アカウントにログインできませんか？」から決められます。ほかの端末はサインアウトします。次の画面で本人確認のためにサインインすると、外れます。'),
+          tr('You will no longer be able to sign in to this account with a passkey. You can still sign in with your email and password. If you have not set a password, you can set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out.',
+            'このアカウントに、パスキーでは入れなくなります。メールアドレスとパスワードでは入れます。パスワードを決めていないときは、サインインの画面の「アカウントにログインできませんか？」から決められます。ほかの端末はサインアウトします。')
+            + (confirmed ? '' : tr(' To confirm it is you, sign in once more with your email or a method you have used for a while. Nothing is removed until you confirm on the screen after that.', '本人確認のため、メールアドレスか、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
-          'passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove'));
+          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove')]);
       } else if (accountView === 'clear') {
         confirmView(tr('Delete synced data?', '同期したデータを削除しますか？'),
           tr('All MAGI data saved in your account will be deleted, and sync stops here. Chats on your devices are kept.',
@@ -19353,7 +19383,7 @@ function accountReadSettings() {
           // パスキーがもうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
           if (method === 'passkey' && own && offered.includes(method)) methods(tr('Passkey', 'パスキー'),
             accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountPasskey ? tr('Added', '登録済み') : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
-            accountPasskey === true ? accountPasskeyRemovable && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
+            accountPasskey === true ? accountPasskeyRemovable && account.enabled && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(tr('Synced data', '同期したデータ'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
           + (accountSyncing() && accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''), '',
@@ -19428,7 +19458,7 @@ function accountReadSettings() {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
       accountView = '';
-      if (accountPasskey === null) accountPasskey = undefined; // 聞けなかったときは、次に開いたときに聞き直す
+      if (accountPasskey !== 'asking') accountPasskey = undefined; // ほかの画面で変わることがあるので、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
       if (!account?.user) accountNote = '';
       accountButton.setAttribute('aria-expanded', 'false');
@@ -19476,14 +19506,14 @@ function accountReadSettings() {
         'signed-in': tr('Signed in. ', 'サインインしました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         created: tr('Your account is ready. ', 'アカウントを作成しました。') + (accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : ''),
         linked: tr('Added. You can now sign in either way.', '追加しました。どの方法でもサインインできます。'),
-        unlinked: tr('Sign-in method removed.', 'サインインの方法を外しました。'),
-        'passkey-removed': tr('Passkey removed. Delete the one left in your device’s password manager there.', 'パスキーを外しました。端末のパスワードマネージャーに残っている分は、そちらで消してください。'),
-        'unlinked-pending': tr('Sign-in method removed. Its record at the sign-in service (Auth0) has not been deleted yet and will be retried automatically.', 'サインインの方法を外しました。外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。'),
+        ...removedNotes(),
         'passkey-done': tr('Done. If you created a passkey, you can use it the next time you sign in.', '完了しました。パスキーを作った場合は、次のサインインから使えます。')
       }, result);
-      if (good) showToast(good, 'info');
-      if (ask || manage || result && !good) {
-        accountNote = ask || good ? '' : pick({
+      // 「アカウントの管理」から始めたことは、終わったらそこに戻る
+      const managed = good && !['signed-in', 'created'].includes(result), confirm = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove)$/.test(result);
+      if (good && !managed) showToast(good, 'info');
+      if (ask || manage || result && (!good || managed)) {
+        accountNote = managed ? good : ask || good || confirm ? '' : pick({
           'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
           expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
@@ -19491,17 +19521,17 @@ function accountReadSettings() {
           blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
           'confirm-delete': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
           mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
-          'too-new': tr('A method added within the last 7 days cannot be used to remove an older one. Confirm with the method you are removing, or one you added before it.', '足してから7日たっていない方法では、前からある方法を外せません。外す方法か、それより前からある方法で確かめてください。'),
+          ...keptNotes(),
           'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
           'link-again': tr('The previous registration of that method has now been cleaned up. Add it once more.', 'その方法の前の登録が残っていたので、いま片付けました。もう一度追加してください。'),
           'link-pending': tr('The previous registration of that method is still being deleted. Try again later.', 'その方法の前の登録を、まだ削除しているところです。時間をおいてお試しください。'),
-          'passkey-kept': tr('Could not remove your passkey. Try again later.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。'),
-          'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。'),
           deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
           'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
         }, result) ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
         accountDeleting = result === 'confirm-delete' && !!account.user;
         if (manage && !ask) { accountManaging = !account.user; accountView = account.user ? 'manage' : ''; }
+        if (account.user && !ask && result && !good || managed) accountView = 'manage';
+        if (confirm) accountView = result;
         openAccount('signin');
       }
       accountTouch(1500);
