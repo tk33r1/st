@@ -16,7 +16,7 @@ function keySet(issuer) {
   return keySets.get(issuer);
 }
 
-export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '' } = {}) {
+export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '', hint = '' } = {}) {
   // mark は、戻るページの印（index.js の pageOf）
   const state = randomToken() + mark, nonce = randomToken(), verifier = randomToken();
   const url = new URL('authorize', issuerOf(env));
@@ -34,6 +34,8 @@ export async function authorizeRequest(env, { signup = false, connection = null,
     ...(fresh ? { max_age: '0' } : {}),
     ...(signup ? { screen_hint: 'signup' } : {}),
     ...(connection ? { connection } : {}),
+    // メールアドレスの欄に、最初から入れておく
+    ...(hint ? { login_hint: hint } : {}),
   }).toString();
   return { url: url.toString(), state, nonce, verifier };
 }

@@ -519,15 +519,23 @@ test('メールアドレス: 本人の分だけを Auth0 から読み、メー�
   const ctx = setup(MANAGEMENT), me = browser(ctx), ask = async () => { ctx.auth0.asked.length = 0; return (await me.send('GET', '/user/api/passkey')).json(); };
   await me.signIn(google); const [first] = ctx.env.DB.db.prepare('SELECT sub FROM identities').all().map(row => row.sub);
   assert.deepEqual(await ask(), { passkey: false, email: '' }); // Auth0 に居ない人
-  ctx.auth0.emails = { [first]: 'g@example.com', 'auth0|1': 'own@example.com' };
+  ctx.auth0.emails = { [first]: 'g@example.com', 'auth0|1': 'G@example.com', 'auth0|3': 'other@example.com' };
   assert.deepEqual(await ask(), { passkey: false, email: 'g@example.com' }); assert.deepEqual(ctx.auth0.asked, [first]);
-  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  // パスワードかパスキーの追加では、同じメールアドレスを入れておき、違うアドレスで登録したら断って、その登録を消す
+  const add = async () => me.start({ intent: 'link', method: 'passkey' });
+  assert.equal((await add()).searchParams.get('login_hint'), 'g@example.com');
+  assert.equal((await me.start({ intent: 'link', method: 'google' })).searchParams.get('login_hint'), null);
+  assert.equal(await me.finish(await add(), { sub: 'auth0|3' }), 'other-email'); assert.deepEqual(ctx.removed.splice(0), ['auth0|3']);
+  assert.deepEqual((await me.session()).user.methods, ['google']);
+  assert.equal(await me.finish(await add(), passkey), 'linked');
+  assert.equal((await me.start({ intent: 'passkey' })).searchParams.get('login_hint'), 'G@example.com');
   ctx.auth0.methods = [200, [{ type: 'passkey', id: 'a' }]];
-  assert.deepEqual(await ask(), { passkey: true, removable: true, email: 'own@example.com' }); assert.deepEqual(ctx.auth0.asked, ['auth0|1', first]);
+  assert.deepEqual(await ask(), { passkey: true, password: false, removable: true, email: 'G@example.com' }); assert.deepEqual(ctx.auth0.asked, ['auth0|1', first]);
   ctx.auth0.emails['auth0|1'] = ''; assert.equal((await ask()).email, 'g@example.com'); // 無い方法は飛ばす
   ctx.auth0.methods = [403, {}]; assert.deepEqual(await ask(), { passkey: null, email: 'g@example.com' });
   Object.assign(ctx.auth0, { emailStatus: 500, emailFails: 'auth0|1' }); assert.equal((await ask()).email, 'g@example.com'); ctx.auth0.emailFails = ''; // 1つだけ失敗しても、ほかで分かれば出す
-  ctx.auth0.emailStatus = 403; ctx.auth0.methods = [200, []]; assert.deepEqual(await ask(), { passkey: false, removable: false, email: null }); // 権限が無くても、パスキーは分かる
+  ctx.auth0.emailStatus = 403; ctx.auth0.methods = [200, []]; assert.deepEqual(await ask(), { passkey: false, password: false, removable: false, email: null }); // 権限が無くても、パスキーは分かる
+  assert.equal((await me.start({ intent: 'passkey' })).searchParams.get('login_hint'), null);
   const dump = JSON.stringify(['users', 'identities', 'sync_items', 'web_sessions'].map(table => ctx.env.DB.db.prepare('SELECT * FROM ' + table).all())); assert.ok(!dump.includes('example.com'));
 });
 
@@ -536,9 +544,9 @@ test('パスキーだけを外す: 本人確認のあとに全部消し、メー
   const two = () => [200, [{ type: 'passkey', id: 'passkey|a' }, { type: 'totp', id: 't' }, { type: 'passkey', id: 'passkey|b' }]], state = async () => (await me.send('GET', '/user/api/passkey')).json();
   await me.signIn(google); assert.equal((await start()).status, 409); // メールアドレスの登録が無い
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey); await phone.signIn(passkey);
-  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true, email: '' });
+  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, password: false, removable: true, email: '' });
   assert.equal(await me.finish(await start(), { ...google, auth_time: nowSeconds() - 400 }), 'failed'); // 前のサインインのままでは外せない
-  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, removable: false, email: '' }); // 消す権限が無ければ、ボタンを出さない
+  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, password: false, removable: false, email: '' }); // 消す権限が無ければ、ボタンを出さない
   ctx.auth0.scope += ' delete:authentication_methods';
   // 本人確認だけでは何も消えず、最後の確認は1回だけ、そのブラウザだけで使える
   assert.equal(await me.finish(await start(), { ...google, ...now }), 'confirm-passkey-remove'); assert.equal(ctx.auth0.methods[1].length, 3);
@@ -548,13 +556,13 @@ test('パスキーだけを外す: 本人確認のあとに全部消し、メー
   ctx.auth0.passkeyStatus = 0; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-removed');
   assert.deepEqual(ctx.auth0.methods[1], [{ type: 'totp', id: 't' }]); assert.deepEqual(ctx.removed, []);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']); assert.equal((await phone.session()).user, null);
-  assert.deepEqual(await state(), { passkey: false, removable: false, email: '' });
+  assert.deepEqual(await state(), { passkey: false, password: false, removable: false, email: '' });
 });
 
 test('パスキーだけを外す: ただ1つの入り方と、足したばかりの方法での確認では外さない', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), now = { auth_time: nowSeconds() }, start = () => me.start({ intent: 'passkey-remove' }), one = { type: 'passkey', id: 'passkey|a' };
   await me.signIn(passkey); ctx.auth0.methods = [200, [one]];
-  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false, email: '' });
+  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, password: false, removable: false, email: '' });
   assert.equal(await me.through(await start(), { ...passkey, ...now }), 'last-method'); assert.equal(ctx.auth0.methods[1].length, 1);
   ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run();
   await me.finish(await me.start({ intent: 'link', method: 'google' }), google);

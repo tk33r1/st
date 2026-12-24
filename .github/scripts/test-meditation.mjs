@@ -279,7 +279,7 @@ async function accountPage(t) {
       api.synced = req.headers()['x-st-account'];
       return route.fulfill({ json: req.method() === 'GET' ? { items: [], cursor: 0, more: false } : { results: req.postDataJSON().items.map((item, i) => ({ id: item.id, rev: i + 1, status: 'ok' })) } });
     }
-    if (path === 'passkey') return route.fulfill({ json: { passkey: false, email: '' } });
+    if (path === 'passkey') return route.fulfill({ json: { passkey: false, email: 'a@example.com' } });
     if (path === 'login') { api.login = req.postDataJSON(); return route.fulfill({ status: 429, json: { error: 'too_many' } }); }
     api.writes.push([path, req.headers()['x-st-account'], req.postDataJSON().stage]);
     if (path === 'delete') { api.ref = null; return route.abort(); } // 削除後に応答だけ失われる
@@ -411,7 +411,7 @@ test('プロフィールの写真は、位置と大きさを決めてから保�
   assert.deepEqual(api.writes.map(row => row[0]), ['profile']);
   // Google だけの人にも、パスキーの行を出す
   await page.click('#account-options [data-value=passkey]');
-  assert.match(await page.textContent('#account-options'), /register one on the next page/);
+  assert.match(await page.textContent('#account-options'), /continue with a@example\.com as entered.*create a passkey/);
   await page.click('#account-options [data-value=passkey-start]');
   await page.waitForFunction(() => !accountBusy);
   assert.deepEqual(api.login, { intent: 'link', method: 'passkey' });
