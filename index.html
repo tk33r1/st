@@ -19165,7 +19165,7 @@ function accountReadSettings() {
       if (!user) {
         // MAGI のアプリの「アカウントの管理」から来たときは、使っているアカウントで入ってもらうだけなので、作成は出さない
         const signup = !accountManaging && accountView === 'signup', intent = signup ? 'signup' : 'login';
-        title(accountManaging ? tr('Manage account', 'アカウントの管理') : signup ? tr('Create your account', 'アカウントを新規登録') : tr('Sign in to tk.st', 'tk.st にサインイン'));
+        title(accountManaging ? tr('Manage account', 'アカウントの管理') : signup ? tr('Create your account', 'アカウントを作成') : tr('Sign in to tk.st', 'tk.st にサインイン'));
         text(accountManaging ? tr('Sign in with the account you use in the MAGI app to add sign-in methods, or to delete synced data or the account. This does not start syncing the chats in this browser.',
           'MAGI のアプリで使っているアカウントでサインインすると、方法の追加と、同期したデータやアカウントの削除ができます。このブラウザの会話の同期は始まりません。')
           // サインインすると、この端末の内容を保存して同期が始まる。ボタンより先に読めるようにする（くわしくはプライバシーポリシー）
