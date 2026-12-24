@@ -525,6 +525,7 @@ test('メールアドレス: 本人の分だけを Auth0 から読み、メー�
   const add = async () => me.start({ intent: 'link', method: 'passkey' });
   assert.equal((await add()).searchParams.get('login_hint'), 'g@example.com');
   assert.equal((await me.start({ intent: 'link', method: 'google' })).searchParams.get('login_hint'), null);
+  Object.assign(ctx.auth0, { emailStatus: 500, emailFails: first }); assert.equal((await add()).searchParams.get('login_hint'), null); Object.assign(ctx.auth0, { emailStatus: 0, emailFails: '' });
   assert.equal(await me.finish(await add(), { sub: 'auth0|3' }), 'other-email'); assert.deepEqual(ctx.removed.splice(0), ['auth0|3']);
   assert.deepEqual((await me.session()).user.methods, ['google']);
   assert.equal(await me.finish(await add(), passkey), 'linked');

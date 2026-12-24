@@ -366,7 +366,12 @@ test('サインインしている間は聞かずに同期し、履歴をすべ�
   // 止まったまま期限が切れても、サインインから戻れば始まる
   await page.evaluate(() => { accountDialog.close(); localStorage.setItem('magi_history_cleared', 'y'); accountTouch(0); });
   await page.waitForFunction(() => !accountSyncing());
+  // URL だけでは始めない
   await page.goto(home + '?c#account=signed-in');
+  await page.waitForFunction(() => account?.user);
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.goto(home + '?d#account=signed-in');
   await syncing('bob');
 });
 
@@ -395,6 +400,8 @@ test('プロフィールの写真は、位置と大きさを決めてから保�
   const box = await page.locator('.account-crop').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 150, y + 40, { steps: 4 }); await page.mouse.move(x + 180, y + 40); await page.mouse.up();
   assert.deepEqual(await page.evaluate(() => [accountDraft.crop.x, accountDraft.crop.y]), [.5, 0]);
+  await page.click('#account-options [data-value=zoom-out]'); // もう縮まないので、動かない
+  assert.deepEqual(await page.evaluate(() => [accountDraft.crop.x, accountDraft.crop.zoom]), [.5, 1]);
   await page.click('#account-options [data-value=zoom-in]');
   assert.ok(Math.abs(await page.evaluate(() => accountDraft.crop.zoom) - 1.2) < 1e-6);
   await page.focus('.account-crop'); for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');

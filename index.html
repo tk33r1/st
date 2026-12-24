@@ -18958,7 +18958,7 @@ function accountReadSettings() {
     // 「アカウントの管理」では、メールアドレスの登録を「パスワード」と「パスキー」の2行で見せる
     const rowName = method => method === 'passkey' ? tr('Password', 'パスワード') : methodName(method);
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => Object.hasOwn(ACCOUNT_METHODS, method));
-    const accountManageKey = 'tk.account.manage';
+    const accountStartKey = 'tk.account.start', accountManageKey = 'tk.account.manage';
     // accountView: 未サインインなら ''（メニュー）か 'signin'・'signup'（中央の画面）、サインイン中なら '' か 'manage'・'profile'・'photo'（画像を調整）・'delete'
     // accountManaging: MAGI のアプリの「アカウントの管理」から、サインインしていないブラウザに来たとき。サインインの画面に、作成を出さない
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
@@ -19017,7 +19017,7 @@ function accountReadSettings() {
       if (owner && stage > saved) saveMeditation();
     }
     // サインインの方法が変わったら、Auth0 に聞き直す
-    function forgetAuth0() { accountPasskey = undefined; accountEmail = { ref: '', value: '' }; }
+    function forgetAuth0() { accountPasskey = accountPassword = undefined; accountEmail = { ref: '', value: '' }; }
     // 「アカウントの管理」を開いたときに1回だけ聞く
     async function askPasskey() {
       const owner = account.user.ref;
@@ -19061,7 +19061,7 @@ function accountReadSettings() {
       if (before && before.user?.ref !== current.user?.ref) {
         // 別タブで利用者が替わった。前の人のメニューや削除確認を引き継がない。
         clearTimeout(accountTimer);
-        accountDeleting = accountAsked = false; accountPasskey = undefined;
+        accountDeleting = accountAsked = false; accountPasskey = accountPassword = undefined;
         accountNote = accountSyncNote = accountTold = '';
         accountDialog.close();
       } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
@@ -19146,7 +19146,7 @@ function accountReadSettings() {
         accountSync.turnOn(ref, epoch);
         accountSyncNote = accountTold = '';
         accountTouch(500);
-        if (!arrived && state.owner !== ref) showToast(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'), 'info');
+        if (!arrived && !state.left) showToast(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'), 'info');
       } catch (_) {} // 保存できないブラウザでは同期しない（メニューに「同期を再開」が出る）
     }
     // 左下のアイコン。サインイン中は名前の頭文字、本人に決めてもらうことがあれば印を付ける
@@ -19270,6 +19270,7 @@ function accountReadSettings() {
         if (intent === 'login' || intent === 'signup') try {
           if (accountManaging) sessionStorage.setItem(accountManageKey, accountAppRef || '1');
           else sessionStorage.removeItem(accountManageKey);
+          localStorage.setItem(accountStartKey, String(Date.now()));
         } catch (_) {}
         location.assign(url);
       } catch (error) {
@@ -19375,7 +19376,7 @@ function accountReadSettings() {
       if (['profile', 'photo'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
-      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'passkey', 'passkey-remove', 'confirm-passkey-remove'].includes(accountView));
+      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
       const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
       const editing = adjusting || !!user && !confirming && accountView === 'profile';
@@ -19463,6 +19464,13 @@ function accountReadSettings() {
             `${ja}では入れなくなります。${removing === 'passkey' ? 'パスキーがあれば、一緒に削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。${confirmed ? '' : `本人確認のため、${ja}か、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。`}`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
+      } else if (accountView === 'password-reset') {
+        // パスキーだけで登録した人。Auth0 では、再設定のメールからパスワードを決める
+        confirmView(tr('Set a password', 'パスワードを設定'),
+          tr('On the next page, continue with your email, choose “Can’t log in to your account?”, and set a password from the email you receive.',
+            '次の画面で、メールアドレスのまま進み、「アカウントにログインできませんか？」を選ぶと、パスワードを決めるためのメールが届きます。'),
+          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          'password-reset-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
       } else if (accountView === 'password' || accountView === 'passkey' && !user.methods.includes('passkey')) {
         // どちらも、メールアドレスの登録から始まる
         const passkey = accountView === 'passkey', email = accountEmail.ref === owner && accountEmail.value;
@@ -19497,8 +19505,9 @@ function accountReadSettings() {
         stage.append(image);
         const short = Math.min(image.naturalWidth, image.naturalHeight), frame = () => parseFloat(getComputedStyle(stage, '::after').width) || 224;
         // 枠の中に隙間ができないところまでしか動かさない
-        const place = (zoom = crop.zoom, x = crop.x * zoom / crop.zoom, y = crop.y * zoom / crop.zoom) => {
+        const place = (zoom = crop.zoom, dx = 0, dy = 0) => {
           zoom = Math.min(MAX, Math.max(1, zoom));
+          const x = crop.x * zoom / crop.zoom + dx, y = crop.y * zoom / crop.zoom + dy;
           const limit = (value, length) => { const room = (length / short * zoom - 1) / 2; return Math.min(room, Math.max(-room, value)); };
           Object.assign(crop, { zoom, x: limit(x, image.naturalWidth), y: limit(y, image.naturalHeight) });
           image.style.width = `calc(var(--crop) * ${image.naturalWidth / short * zoom})`;
@@ -19517,14 +19526,14 @@ function accountReadSettings() {
           pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
           // 2本の指では、広げた分だけ拡大する
           if (before) place(crop.zoom * spread() / before);
-          place(crop.zoom, crop.x + (event.clientX - last.x) / size / many, crop.y + (event.clientY - last.y) / size / many);
+          place(crop.zoom, (event.clientX - last.x) / size / many, (event.clientY - last.y) / size / many);
         });
         for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, event => pointers.delete(event.pointerId));
         stage.addEventListener('wheel', event => { event.preventDefault(); place(crop.zoom * Math.exp(-event.deltaY / 500)); }, { passive: false });
         stage.addEventListener('keydown', event => {
           const move = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.05], ArrowDown: [0, .05] }[event.key];
           if (!move) return;
-          event.preventDefault(); event.stopPropagation(); place(crop.zoom, crop.x + move[0], crop.y + move[1]);
+          event.preventDefault(); event.stopPropagation(); place(crop.zoom, ...move);
         });
         place();
         const leave = () => { draft.crop = null; showAccountView('profile', 'photo'); };
@@ -19650,8 +19659,9 @@ function accountReadSettings() {
           const own = user.methods.includes(method), email = method === 'passkey', name = rowName(method), ja = name + (email ? '' : ' ');
           // 最後の1つは外せない（入れなくなる）
           const removable = own && account.enabled && account.deletable && user.methods.some(other => other !== method && offered.includes(other));
-          methods(name, email ? own && accountPassword !== false ? tr('Set', '設定済み') : tr('Not set', '未設定') : own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), email ? 'lock' : method,
+          methods(name, email ? !own ? tr('Not set', '未設定') : accountPassword === false ? tr('Not set. You sign in with a passkey.', '未設定。パスキーで入れます') : accountPassword ? tr('Set', '設定済み') : accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : tr('Email registered', 'メールアドレスを登録済み') : own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), email ? 'lock' : method,
             !own ? ['link-' + method, tr('Add', '追加'), tr('Add ' + name, ja + 'を追加'), () => email ? showAccountView('password') : accountStart('link', method)]
+              : email && accountPassword === false ? ['password-reset', tr('Set', '設定'), tr('Set a password', 'パスワードを設定'), () => showAccountView('password-reset')]
               : removable && ['unlink-' + method, tr('Remove', '外す'), tr('Remove ' + name, ja + 'を外す'), () => showAccountView('unlink-' + method)]);
           // パスキーはメールアドレスの登録に付くので、まだなら、その登録から始める（画面の途中で作れる）。
           // もうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
@@ -19738,7 +19748,7 @@ function accountReadSettings() {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
       accountView = ''; accountDraft = null;
-      if (accountPasskey !== 'asking') accountPasskey = undefined; // ほかの画面で変わることがあるので、次に開いたときに聞き直す
+      if (accountPasskey !== 'asking') accountPasskey = accountPassword = undefined; // ほかの画面で変わることがあるので、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
       if (!accountBusy || !account?.user) accountNote = ''; // 一度見せた結果は、次に開いたメニューへ残さない
       accountButton.setAttribute('aria-expanded', 'false');
@@ -19764,7 +19774,10 @@ function accountReadSettings() {
       }
       if (!account.enabled && !account.user) return;
       accountButton.hidden = false;
-      accountAutoSync(['signed-in', 'created'].includes(result));
+      // 止めた同期を始め直すのは、この画面からサインインに進んだときだけ（URL の #account=signed-in だけでは始めない）
+      let arrived = false;
+      if (['signed-in', 'created'].includes(result)) try { arrived = Date.now() - localStorage.getItem(accountStartKey) < 3600000; localStorage.removeItem(accountStartKey); } catch (_) {}
+      accountAutoSync(arrived);
       let manage = result === 'manage';
       accountAppRef = manage && hash[2] || '';
       if (result && !manage) try {

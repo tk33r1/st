@@ -272,7 +272,7 @@ const ACCOUNT_ICONS = {
   key: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5" /><path d="m11.3 11.7 8.7-8.7M16 7l3 3" /></svg>'
 };
 const ACCOUNT_SITE = 'https://tk.st', ACCOUNT_RETURN = '/user/app';
-const accountPendingKey = 'magi_account_pending';
+const accountStartKey = 'tk.account.start', accountPendingKey = 'magi_account_pending';
 const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Email', 'メールアドレス'] };
 const accountMethodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
 // 保存を止めているブラウザでは使えない（読むだけで例外になる）
@@ -476,13 +476,14 @@ function accountAutoSync(arrived = false) {
     accountSync.turnOn(ref, epoch);
     accountSyncNote = accountTold = '';
     accountTouch(500);
-    if (!arrived && state.owner !== ref) accountNotice(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'));
+    if (!arrived && !state.left) accountNotice(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'));
   } catch (_) {} // 保存できないブラウザでは同期しない（メニューに「同期を再開」が出る）
 }
 // サインインの結果を知らせる
-function accountArrived(result) {
+// started は、この画面からサインインに進んだとき。止めた同期を始め直すのは、そのときだけ（だれでも作れる URL の #account=signed-in だけでは始めない）
+function accountArrived(result, started = true) {
   const signedIn = ['signed-in', 'created'].includes(result) && !!account?.user;
-  accountAutoSync(signedIn);
+  accountAutoSync(signedIn && started);
   accountTouch(500);
   accountNote = '';
   if (signedIn) {
@@ -521,6 +522,7 @@ async function accountStart(intent, method) {
       return;
     }
     const { url } = await accountRequest('POST', 'login', { intent, method, page: 'magi' });
+    accountStore(accountStartKey, String(Date.now()));
     location.assign(url);
   } catch (error) {
     accountBusy = false;
@@ -706,7 +708,7 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
     document.addEventListener('visibilitychange', retry);
     return;
   }
-  if (result) accountArrived(result); else { accountAutoSync(); renderAccount(); }
+  if (result) { const started = Date.now() - accountStored(accountStartKey) < 3600000; accountStore(accountStartKey, null); accountArrived(result, started); } else { accountAutoSync(); renderAccount(); }
   accountTouch(1500);
   setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
   window.addEventListener('online', () => accountTouch(500));
