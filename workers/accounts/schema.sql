@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS users (
   id         TEXT PRIMARY KEY,                 -- 乱数の UUID。Auth0 の ID とは分ける
   status     TEXT NOT NULL DEFAULT 'active',   -- active / blocked / deleting（Auth0 側の削除待ち。ほかのデータは消えている）/ removing（外した方法だけの、Auth0 側の削除待ち）
-  name       TEXT NOT NULL DEFAULT '',         -- メニューに出す名前
+  name       TEXT NOT NULL DEFAULT '',         -- サインインの方法から取った名前。本人が決めた名前（sync_items の profile）があれば、そちらを出す
   sync_seq   INTEGER NOT NULL DEFAULT 0,       -- 同期の通し番号。sync_items.rev に配る
   sync_epoch INTEGER NOT NULL DEFAULT 1,       -- 同期データを消すたびに進む。古い世代の書き込みを断る
   created_at INTEGER NOT NULL
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS counters (
   PRIMARY KEY (key, day)
 );
 
--- 同期するデータ。app は magi または meditation（id は progress、rev と body は完遂段階）
+-- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前と、縮小したアイコンの data URL。rev は決まった番号）
 CREATE TABLE IF NOT EXISTS sync_items (
   user_id    TEXT NOT NULL,
   app        TEXT NOT NULL,

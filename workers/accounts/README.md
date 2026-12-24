@@ -11,6 +11,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 サインイン中は、MAGI の同期が止まっていても、通常 → rain → forest → ocean → void の順に完遂した段階だけを保存する。
 `GET /user/api/session` の `user.meditation` は 0〜5、`POST /user/api/meditation` は `{"stage":1}` のように次の段階を1つずつ送る。
 既存の `sync_items` の `app='meditation'`、`id='progress'` の1行を使うのでスキーマの更新は不要。MAGI の同期データを消しても残り、アカウントの削除で消える。
+本人が決めた名前とアイコンも、同じ形で `app='profile'`（`id` は `name` と `icon`）の行に置く。`POST /user/api/profile` に `{"name":"…","icon":"data:image/webp;base64,…"}` の変えたい方だけを送り、`icon: null` で消す。取得は `GET /user/api/session` の `user.name`・`user.icon`。アイコンは画面が144pxに縮めたもので、24,000文字まで。
 呼吸や音、手紙のパスワードは送らない。完遂時間は画面で判定する。ゲストの記録はタブの sessionStorage に置き、そのタブでサインインまたは新規登録したときに引き継ぐ。
 サインイン直後にセッションを取得できなければ、再接続時、タブに戻ったとき、または再読み込み時に再試行する。引き継ぎ中はランダムな照合用の値を sessionStorage と localStorage に置き、別タブで新たなサインインがあれば以前の引き継ぎを取り消す。進捗やアカウント情報はこの照合に使わない。
 先に accounts Worker をデプロイし、その後でトップページを公開する。

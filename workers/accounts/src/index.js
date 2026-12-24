@@ -10,6 +10,7 @@
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
 //   GET  /user/api/passkey        パスキーをもう作ってあるか（Auth0 に聞く。分からなければ null）と、それだけを外せるか
 //   POST /user/api/remove         方法かパスキーを1つ外す（直前の本人確認が要る）
+//   POST /user/api/profile        画面に出す名前とアイコンを変える（取得は session）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
@@ -109,15 +110,46 @@ async function session(request, env) {
   return json(await sessionOf(env, user));
 }
 async function sessionOf(env, user) {
-  const [own, progress] = await env.DB.batch([
+  const [own, progress, profile] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
+    env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'profile'").bind(user.id),
   ]);
+  const { name = user.name, icon = '' } = Object.fromEntries(profile.results.map(row => [row.id, row.body]));
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: user.name, methods: own.results.map(row => row.method),
+    user: { ref: await refOf(user.id), epoch: user.epoch, name, icon, methods: own.results.map(row => row.method),
       meditation: progress.results[0]?.rev ?? 0 },
   };
+}
+
+// 本人が決めた名前とアイコン。サインインの方法から取った名前（users.name）とは別に置くので、方法を外しても残る。
+// sync_items を使い、MAGI の同期とは app で分ける。rev は、同じ app の中で重ならないための決まった番号。
+// アイコンは、画面が縮めて作り直した小さな画像（data URL）だけを受け取る。元の写真も、撮影場所などの付帯情報も届かない
+const PROFILE = { name: 1, icon: 2 }, ICON_MAX = 24_000;
+const ICON = /^data:image\/(?:webp;base64,UklGR|jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]+={0,2}$/;
+async function saveProfile(request, env) {
+  const user = await requireSyncUser(request, env, { write: true });
+  const body = await readJson(request, ICON_MAX + 2000), rows = [];
+  if (body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
+    if (!/[^\p{C}\p{Z}]/u.test(name) || Array.from(name).length > 40) throw new HttpError(400, 'invalid_name');
+    rows.push(['name', name]);
+  }
+  if (body.icon !== undefined) {
+    if (body.icon !== null && (typeof body.icon !== 'string' || body.icon.length > ICON_MAX || !ICON.test(body.icon))) throw new HttpError(400, 'invalid_icon');
+    rows.push(['icon', body.icon]);
+  }
+  if (!rows.length) throw new HttpError(400, 'invalid_profile');
+  if (!await counter(env)('profile:' + user.id, 50)) throw new HttpError(429, 'too_many_writes');
+  await env.DB.batch(rows.map(([id, value]) => value === null
+    ? env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'profile' AND id = ?2").bind(user.id, id)
+    : env.DB.prepare(
+      `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'profile', ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND status = 'active'
+       ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at`
+    ).bind(user.id, id, PROFILE[id], value, new TextEncoder().encode(value).byteLength, Date.now())));
+  const { user: { name, icon } } = await sessionOf(env, user);
+  return json({ name, icon });
 }
 
 // 通常、雨、森、海、虚空の順。1人1行の rev を完遂段階として使い、MAGI の同期とは分ける。
@@ -419,7 +451,7 @@ async function removeAccount(request, env, log) {
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET status = 'deleting', name = '', sync_epoch = sync_epoch + 1 WHERE id = ?1").bind(user.id),
     ...['sync_items', 'web_sessions', 'login_transactions'].map(table => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?1`).bind(user.id)),
-    env.DB.prepare('DELETE FROM counters WHERE key IN (?1, ?2)').bind('sync:' + user.id, 'passkey:' + user.id),
+    env.DB.prepare('DELETE FROM counters WHERE key IN (?1, ?2, ?3)').bind('sync:' + user.id, 'passkey:' + user.id, 'profile:' + user.id),
   ]);
   return json({ deleted: true, pending: !await finishDeletion(env, user.id, log) }, 200, [cookie(SESSION, '', 0), cookie(BROWSER, '', 0)]);
 }
@@ -466,6 +498,7 @@ const ROUTES = {
   'POST /user/api/delete': removeAccount,
   'POST /user/api/remove': removeMethod,
   'GET /user/api/passkey': passkeyState,
+  'POST /user/api/profile': saveProfile,
   'POST /user/api/meditation': meditation,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),

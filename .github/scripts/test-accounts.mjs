@@ -276,6 +276,42 @@ test('瞑想はサインインした本人だけが順に進め、MAGI 同期と
   assert.equal(count(ctx, 'sync_items'), 0);
 });
 
+test('名前とアイコン: 本人が変えられ、方法を外しても残り、アカウントの削除で消える', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
+  const post = (who, body, headers) => who.send('POST', '/user/api/profile', { body, headers });
+  const webp = 'data:image/webp;base64,UklGRiQAAABXRUJQ', jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  assert.equal((await post(me, { name: 'A' })).status, 401);
+  await me.signIn(google); await phone.signIn(google); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
+  const first = (await me.session()).user.name; assert.ok(first); assert.equal((await me.session()).user.icon, '');
+  assert.equal((await post(me, { name: 'A' }, { 'X-ST-CSRF': 'bad' })).status, 403);
+  assert.equal((await post(me, { name: 'A' }, { 'X-ST-Account': other.ref })).status, 409);
+  for (const bad of [{}, { name: '' }, { name: ' \n ' }, { name: '\u200b' }, { name: null }, { name: 1 }, { name: 'あ'.repeat(41) }, { icon: '' }, { icon: 1 }, { icon: 'https://example.com/a.png' },
+    { icon: 'data:image/svg+xml;base64,PHN2Zz4=' }, { icon: 'data:image/webp;base64,PHN2Zz4=' }, { icon: jpeg + '"onerror=' }, { name: 'B', icon: 'x' }]) assert.equal((await post(me, bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await post(me, { icon: webp + 'A'.repeat(24000) })).status, 400);
+  assert.equal((await post(me, { icon: webp + 'A'.repeat(40000) })).status, 413);
+  assert.equal((await me.session()).user.name, first);
+  assert.deepEqual(await (await post(me, { name: '  武田\n 伸也👩‍💻 ', icon: webp })).json(), { name: '武田 伸也👩‍💻', icon: webp });
+  assert.deepEqual(await (await post(phone, { icon: jpeg })).json(), { name: '武田 伸也👩‍💻', icon: jpeg });
+  const { user } = await me.session(); assert.equal(user.name, '武田 伸也👩‍💻'); assert.equal(user.icon, jpeg);
+  assert.notEqual((await other.session()).user.name, user.name); assert.equal((await other.session()).user.icon, '');
+  // MAGI の同期とは混ざらない
+  assert.equal((await me.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } })).status, 200);
+  assert.deepEqual((await (await me.send('GET', '/user/api/magi/sync?epoch=1')).json()).items.map(row => row.id), ['chat:a']);
+  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200);
+  assert.equal((await me.session()).user.icon, jpeg);
+  // 名前の出どころだった方法を外しても、決めた名前は変わらない
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: nowSeconds() }), 'unlinked');
+  assert.equal((await me.session()).user.name, '武田 伸也👩‍💻');
+  assert.deepEqual(await (await post(me, { icon: null })).json(), { name: '武田 伸也👩‍💻', icon: '' });
+  let status; for (let i = 0; i < 60 && status !== 429; i++) status = (await post(me, { name: 'n' + i })).status;
+  assert.equal(status, 429);
+  assert.equal(await confirmDelete(me, passkey), 'confirm-delete');
+  assert.equal((await deleteAccount(me)).status, 200);
+  assert.equal(count(ctx, 'sync_items'), 0);
+  assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM counters WHERE key LIKE 'profile:%'").get().n, 0);
+});
+
 test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両方から消し、ほかの人は残す', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
   await me.signIn(google); await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
@@ -778,7 +814,7 @@ test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず
   const cookie = '__Host-st_session=' + web.jar.get('__Host-st_session');
   const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
   const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json();
-  for (const path of ['/user/api/delete', '/user/api/magi/clear', '/user/api/login', '/user/api/meditation']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
+  for (const path of ['/user/api/delete', '/user/api/magi/clear', '/user/api/login', '/user/api/meditation', '/user/api/profile']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
   // 形の違う合い鍵を付けても、Cookie には戻らない
   assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { cookie, ref: user.ref, token: 'x' })).status, 401);
   const preflight = await worker.fetch(new Request(ORIGIN + '/user/api/magi/sync', { method: 'OPTIONS', headers: { Origin: 'https://localhost', 'Access-Control-Request-Method': 'POST' } }), ctx.env);
