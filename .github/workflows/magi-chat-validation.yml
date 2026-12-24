@@ -47,7 +47,7 @@ jobs:
           fi
 
   # 画面の試験は互いに独立なので、別々のマシンで同時に流す。各組が Android（約3分20秒）より短くなるように分けてある（秒は2026-12の実測）。
-  # tests は test-magi-<名前>.mjs。試験を足したら、短い組に足す（漏れと重複は test-magi-chat-publication.mjs が見る）
+  # tests は test-magi-<名前>.mjs。Playwright を使う試験を足したら、短い組に足す（漏れと重複は test-magi-chat-publication.mjs が見る）
   browser:
     needs: target
     name: browser (${{ matrix.group }})
@@ -68,16 +68,26 @@ jobs:
               camera-browser attach-browser chat-matrix app-header-browser chat-review-browser follow-browser
               a4-browser ws-browser rethink-browser native-background-browser
               privacy-native-browser privacy-browser web-history-browser history-transfer-browser
+          - group: menus-accounts # サインインと同期の試験 6、設定・アプリの画面・確認の質問 101
+            accounts: true
+            tests: >-
+              settings-browser web-management-browser native-input-browser native-widget-browser native-shell
+              app-preview a3-browser
+          - group: stream-404 # サイトの組み立て 25、返答の流れと404の会話 44
+            site: true
+            tests: stream-browser a5-browser
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
+          # units の「シェルを変えたら版も上げる」は、いつ変えたかを履歴で見る（数の 0 は偽になるので文字で書く）
+          fetch-depth: ${{ matrix.units && '0' || '1' }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
       - uses: actions/setup-python@v7
-        if: matrix.units
+        if: matrix.units || matrix.site
         with:
           python-version: '3.13'
       - name: Install browser verification tools
@@ -93,6 +103,15 @@ jobs:
         if: matrix.units
         # 検索②とクリック記録も magi2 の Worker を読む。検索の検査（search-phase4-validation.yml）は PR だけで動くので、ここでも回す
         run: node --test --test-force-exit .github/scripts/test-magi2.mjs .github/scripts/test-phase4-rank-worker.mjs .github/scripts/test-search-click.mjs
+      - name: Sign-in and account sync
+        if: matrix.accounts
+        run: |
+          npm --prefix workers ci --no-audit --no-fund
+          node --test .github/scripts/test-accounts.mjs
+      - name: Build the site for the 404 conversation
+        if: matrix.site
+        # npm・PyPI の取得が一時的に落ちただけなら、1回だけやり直す
+        run: bash build.sh || { sleep 15; bash build.sh; }
       - name: Require new answers on Web and PWA
         env:
           TESTS: ${{ matrix.tests }}

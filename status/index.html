@@ -115,7 +115,7 @@
       const REPO = 'tk33r1/st';
       const API = `https://api.github.com/repos/${REPO}`;
       const GATE = 'magi-chat-validation.yml';
-      // 目安の秒数（2026-12 の実測: Android 167〜247、検査の合格から公開まで 46〜103。画面は3組に分けて同時に流す）
+      // 目安の秒数（2026-12 の実測: Android 167〜247、検査の合格から公開まで 46〜103。画面は組に分けて同時に流す）
       const EST = { gate: 240, android: 200, browser: 180, publish: 90 };
 
       const $ = id => document.getElementById(id);
