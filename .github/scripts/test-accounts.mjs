@@ -77,7 +77,7 @@ function setup(overrides = {}) {
     if (email) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       const sub = decodeURIComponent(email[1]); auth0.asked.push(sub);
-      if (auth0.emailStatus) return Response.json({}, { status: auth0.emailStatus });
+      if (auth0.emailStatus && (!auth0.emailFails || auth0.emailFails === sub)) return Response.json({}, { status: auth0.emailStatus });
       return sub in auth0.emails ? Response.json(auth0.emails[sub] ? { email: auth0.emails[sub] } : {}) : Response.json({}, { status: 404 });
     }
     throw new Error('unexpected fetch ' + url);
@@ -489,9 +489,10 @@ test('メールアドレス: 本人の分だけを Auth0 から読み、メー�
   assert.deepEqual(await ask(), { passkey: false, email: 'g@example.com' }); assert.deepEqual(ctx.auth0.asked, [first]);
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
   ctx.auth0.methods = [200, [{ type: 'passkey', id: 'a' }]];
-  assert.deepEqual(await ask(), { passkey: true, removable: true, email: 'own@example.com' }); assert.deepEqual(ctx.auth0.asked, ['auth0|1']);
+  assert.deepEqual(await ask(), { passkey: true, removable: true, email: 'own@example.com' }); assert.deepEqual(ctx.auth0.asked, ['auth0|1', first]);
   ctx.auth0.emails['auth0|1'] = ''; assert.equal((await ask()).email, 'g@example.com'); // 無い方法は飛ばす
   ctx.auth0.methods = [403, {}]; assert.deepEqual(await ask(), { passkey: null, email: 'g@example.com' });
+  Object.assign(ctx.auth0, { emailStatus: 500, emailFails: 'auth0|1' }); assert.equal((await ask()).email, 'g@example.com'); ctx.auth0.emailFails = ''; // 1つだけ失敗しても、ほかで分かれば出す
   ctx.auth0.emailStatus = 403; ctx.auth0.methods = [200, []]; assert.deepEqual(await ask(), { passkey: false, removable: false, email: null }); // 権限が無くても、パスキーは分かる
   const dump = JSON.stringify(['users', 'identities', 'sync_items', 'web_sessions'].map(table => ctx.env.DB.db.prepare('SELECT * FROM ' + table).all())); assert.ok(!dump.includes('example.com'));
 });

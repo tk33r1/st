@@ -3570,7 +3570,7 @@
       :is(#layout-options, #settings-options, #account-options) button { min-height: 44px }
       #site-account.centered #account-options .account-switch { margin: 8px 0 6px }
       #site-account.managing #account-close { top: 6px; right: 8px }
-      #site-account.centered #account-options .account-switch button, #account-options .account-item button, #site-account.editing #account-options .account-actions button { min-height: 44px }
+      #site-account.centered #account-options .account-switch button, #account-options .account-item button, #site-account.editing #account-options .account-actions .account-button:nth-child(n) { min-height: 44px }
     }
 
     #cmd-palette {
@@ -18981,6 +18981,8 @@ function accountReadSettings() {
       } catch (_) {}
       if (owner && stage > saved) saveMeditation();
     }
+    // サインインの方法が変わったら、Auth0 に聞き直す
+    function forgetAuth0() { accountPasskey = undefined; accountEmail = { ref: '', value: '' }; }
     // 「アカウントの管理」を開いたときに1回だけ聞く
     async function askPasskey() {
       const owner = account.user.ref;
@@ -19027,7 +19029,7 @@ function accountReadSettings() {
         accountDeleting = accountAsked = false; accountPasskey = undefined;
         accountNote = accountSyncNote = accountTold = '';
         accountDialog.close();
-      }
+      } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
       account = current;
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
@@ -19269,7 +19271,7 @@ function accountReadSettings() {
       await refreshAccount().catch(() => {});
       if (account.user?.ref !== owner) return;
       if (accountDialog.open) accountView = 'manage';
-      accountPasskey = undefined;
+      forgetAuth0();
       accountNote = { ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again;
     }
     async function accountDelete() {

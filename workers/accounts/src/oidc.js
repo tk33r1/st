@@ -101,16 +101,18 @@ export async function deleteAuth0Users(env, subs) {
     if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
   }
 }
-// 登録したメールアドレス。先に見つかったものを返し、どの方法にも無ければ空。権限（read:users）が無いと 403 になる
+// 登録したメールアドレス。並びの早いものを返し、どの方法にも無ければ空。権限（read:users）が無いと 403 になる
 export async function emailOf(call, subs) {
-  for (const sub of subs) {
+  const found = await Promise.allSettled(subs.map(async sub => {
     const response = await call('GET', sub, '?fields=email&include_fields=true');
-    if (response.status === 404) continue;
+    if (response.status === 404) return '';
     if (!response.ok) throw new Error('mgmt_email_' + response.status);
     const { email } = await response.json();
-    if (typeof email === 'string' && email) return email;
-  }
-  return '';
+    return typeof email === 'string' ? email : '';
+  }));
+  const email = found.find(({ value }) => value)?.value, failed = found.find(({ reason }) => reason);
+  if (!email && failed) throw failed.reason; // 1つだけ失敗しても、ほかで分かれば出す
+  return email || '';
 }
 // 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
 export async function passkeysOf(env, sub, call) {
