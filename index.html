@@ -3732,7 +3732,7 @@
       width: clamp(min(36rem, 100%), 80%, 60rem);
       margin-inline: auto;
     }
-    .footer-legal a { color: inherit; text-decoration: none }
+    .footer-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px }
     @media (max-width: 479px) { .copyright-name { display: none } }
     @media (max-width: 359px) { .copyright-mark, .footer-legal-lead { display: none } }
     /* 右の行・列や言語の表示に重なる幅では、上の行に分ける */
@@ -3740,7 +3740,6 @@
       #terminal-footer { flex-direction: column }
       .copyright-text { position: static !important; transform: none !important; order: -1 }
     }
-    .footer-legal a:hover { text-decoration: underline }
     /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
     #app.zen-mode > :is(#titlebar, #terminal-footer),
     #app.zen-mode #ide > :not(#editor-group),
