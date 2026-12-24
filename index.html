@@ -19460,7 +19460,7 @@ function accountReadSettings() {
       accountView = '';
       if (accountPasskey !== 'asking') accountPasskey = undefined; // ほかの画面で変わることがあるので、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
-      if (!account?.user) accountNote = '';
+      if (!accountBusy || !account?.user) accountNote = ''; // 一度見せた結果は、次に開いたメニューへ残さない
       accountButton.setAttribute('aria-expanded', 'false');
       if (document.activeElement === document.body && accountButton.offsetWidth) accountButton.focus({ preventScroll: true });
     });
