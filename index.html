@@ -3433,6 +3433,8 @@
     #site-account.managing .account-name .account-avatar { flex: none; width: 40px; height: 40px; font-size: 17px }
     #site-account.managing #account-options .account-alert { margin: 14px 0 0 }
     #site-account.managing #account-options h3 { margin: 22px 0 8px; color: var(--secondary-color); font-size: 13px }
+    #site-account.managing #account-options:focus { outline: 0 }
+    #account-options .account-item .setting-name { text-align: center }
     .account-card { border: 1px solid var(--border-color); border-radius: 10px }
     .account-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px }
     .account-item + .account-item { border-top: 1px solid var(--border-color) }
@@ -19335,7 +19337,7 @@ function accountReadSettings() {
           showToast(tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。'), 'info');
         }));
       }
-      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
+      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || !managing && accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus(); // 管理の画面は、開いたときに「外す」を選んだ状態にしない
     }
     function positionAccount() {
       const rect = accountButton.getBoundingClientRect();
