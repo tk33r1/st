@@ -12,12 +12,12 @@ CREATE TABLE IF NOT EXISTS users (
   created_at INTEGER NOT NULL
 );
 
--- サインインの方法。1人が Google とデータベース接続の両方を持てる（Auth0 の無料プランは統合できないので、ここで束ねる）
+-- サインインの方法。1人が複数の方法を持てる（Auth0 の無料プランは統合できないので、ここで束ねる）
 CREATE TABLE IF NOT EXISTS identities (
   issuer     TEXT NOT NULL,
   sub        TEXT NOT NULL,
   user_id    TEXT NOT NULL,
-  method     TEXT NOT NULL,                    -- google / passkey（Auth0 のデータベース接続。パスワードの人も含む）
+  method     TEXT NOT NULL,                    -- google / github / line / passkey（Auth0 のデータベース接続。パスワードの人も含む）
   created_at INTEGER NOT NULL,
   PRIMARY KEY (issuer, sub),
   UNIQUE (user_id, method)

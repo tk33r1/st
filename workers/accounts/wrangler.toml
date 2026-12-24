@@ -23,7 +23,7 @@ AUTH0_TENANT_DOMAIN = "st-prod.jp.auth0.com"
 # Auth0 の接続の名前。ここに無い接続から来た人は断る
 AUTH0_PASSKEY_CONNECTION = "Username-Password-Authentication"
 AUTH0_GOOGLE_CONNECTION  = "google-oauth2"
-# 次の2行は、消すとその方法が画面から消え、その方法で来た人も断る（アカウントの削除だけはできる）
+# 次の2行は、消すとその方法が画面から消え、その方法で来た人も断る（サインイン中の人が自分で消すことだけはできる）
 AUTH0_GITHUB_CONNECTION  = "github"
 AUTH0_LINE_CONNECTION    = "line"
 
