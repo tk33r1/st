@@ -18690,7 +18690,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     if (location.hostname.endsWith('.pages.dev')) {
       if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', called: true, methods: ['google', 'github', 'passkey'], meditation: 0 })); }
       const now = Date.now(), day = 86400000;
-      const keysNow = () => box('keys') || [{ id: 'k1', name: 'Google Password Manager', created: now - 2 * day, used: now - 3600000, synced: true }, { id: 'k2', name: '', device: 'iPhone', created: now - day, used: now - day, synced: true }, { id: 'k3', name: 'Windows Hello', created: now - day, used: null, synced: false }, { id: 'k4', name: '', device: 'Windows', created: now - day, used: now - day, synced: false }];
+      const keysNow = () => box('keys2') || [{ id: 'k1', store: 'Google Password Manager', device: 'Windows', created: now - 2 * day, used: now - 3600000, synced: true, name: '' }, { id: 'k2', store: '', device: 'iPhone', created: now - day, used: now - day, synced: true, name: '' }, { id: 'k3', store: 'Windows Hello', device: 'Windows', created: now - day, used: null, synced: false, name: '' }, { id: 'k4', store: '', device: 'Windows', created: now - day, used: now - day, synced: false, name: '予備の YubiKey' }];
       const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
       window.fetch = async (url, init) => {
         if (!String(url).startsWith('/user/api/')) return real(url, init);
@@ -18706,11 +18706,11 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
           return reply({ url: '/?sample=' + Date.now() + '#account=' + ({ link: 'linked', unlink: 'confirm-unlink-' + body.method, passkey: 'passkey-done', 'passkey-remove': 'confirm-passkey-remove', delete: 'confirm-delete', email: 'confirm-email', signup: 'created' }[body.intent] || 'signed-in') });
         }
         if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
-        if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: on, passkeys: keys, email: box('email') || 'taro@example.com', emails: { google: 'taro@example.com', github: 'taro-dev@example.com' } }); }
-        if (path === 'passkey/name') { put('keys', keysNow().map(k => k.id === body.id ? { ...k, label: body.name } : k)); return reply({}); }
-        if (path === 'email') { put('to', body.email); return reply({}); }
+        if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: on, passkeys: keys, email: box('email') || 'taro@example.com', emails: { google: 'taro@example.com', github: 'taro-dev@example.com' }, mail: on }); }
+        if (path === 'passkey/name') { put('keys2', keysNow().map(k => k.id === body.id ? { ...k, name: body.name } : k)); return reply({}); }
+        if (path === 'email') { if (body.email === (box('email') || 'taro@example.com')) return new Response('{"error":"same_email"}', { status: 400 }); put('to', body.email); return reply({}); }
         if (path === 'email/verify') { if (body.code === '000000') return new Response('{"error":"wrong_code"}', { status: 400 }); put('email', box('to')); return reply({}); }
-        if (path === 'remove') { const what = box('what'); if (what.startsWith('key:')) put('keys', keysNow().filter(k => k.id !== what.slice(4))); else if (what === 'passkey-remove') put('keys', []); else put('user', { ...user, methods: user.methods.filter(m => m !== what) }); return reply({ result: what === 'passkey-remove' || what.startsWith('key:') ? 'passkey-removed' : 'unlinked' }); }
+        if (path === 'remove') { const what = box('what'); if (what.startsWith('key:')) put('keys2', keysNow().filter(k => k.id !== what.slice(4))); else if (what === 'passkey-remove') put('keys2', []); else put('user', { ...user, methods: user.methods.filter(m => m !== what) }); return reply({ result: what === 'passkey-remove' || what.startsWith('key:') ? 'passkey-removed' : 'unlinked' }); }
         if (path === 'profile') { const saved = { called: true, name: body.name ?? user.name, icon: body.icon === undefined ? user.icon || '' : body.icon || '' }; put('user', { ...user, ...saved }); if (body.name) { const old = box('set'), text = old ? JSON.parse(old.body).custom_instructions : ''; put('set', { id: 'set:magi_personalization_v1', rev: Date.now(), body: JSON.stringify({ version: 1, enabled: true, preferred_name: body.name, custom_instructions: text }) }); } return reply(saved); }
         if (path === 'magi/clear') { put('user', { ...user, epoch: user.epoch + 1 }); return reply({}); }
         if (path === 'magi/sync') {
@@ -19012,15 +19012,20 @@ function accountReadSettings() {
     // パスキーを作ってあるか。undefined: まだ聞いていない、'asking': 聞いている、true・false、null: 分からない
     let accountPasskey, accountPasskeyRemovable = false, accountPassword, accountEmail = { ref: '', value: '' };
     // 作ってあるパスキー（保存先の名前、作成日、最後に使った日）と、方法ごとのメールアドレス。どちらも Auth0 から届く
-    let accountPasskeys = [], accountEmails = {};
+    let accountPasskeys = [], accountEmails = {}, accountMailable = false;
     // 外そうとしているパスキー。本人確認から戻ったときに名前を出せるよう、タブに置く
     const accountKeyKey = 'tk.account.key';
-    // 出し方は、Google と Android のパスキー管理の手引きのとおり。名前は、本人が付けた名前、保存先（番号から分かるもの）、作った端末の順。推測した名前は出さない
-    const passkeyStore = key => key.name === 'Google Password Manager' ? tr(key.name, 'Google パスワードマネージャー') : key.name === 'iCloud Keychain' ? tr(key.name, 'iCloud キーチェーン')
-      : key.name || (key.device ? tr('Passkey made on ' + key.device, key.device + ' で作成したパスキー') : tr('Passkey', 'パスキー'));
-    const passkeyName = key => key.label || passkeyStore(key);
-    const passkeyDates = key => tr('Added ' + accountDay(key.created), accountDay(key.created) + 'に追加') + (key.used ? tr(' · Last used ' + accountDay(key.used), '・最後に使った日 ' + accountDay(key.used)) : '')
-      + (key.synced ? '' : tr(' · Not synced', '・同期なし'));
+    // 確かに分かることだけを出す（Google と Android のパスキー管理の手引きに合わせた）。名前は、本人が付けたもの、番号で分かった保存先、どちらも無ければ「パスキー」。
+    // 端末は、足したときに開いていたブラウザのもの（iPad は Mac と名乗ることがある）
+    const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome' };
+    const passkeyStore = key => key.store ? tr(key.store, PASSKEY_STORES[key.store] || key.store) : tr('Passkey', 'パスキー');
+    const passkeyName = key => key.name || passkeyStore(key);
+    const passkeyFacts = key => {
+      const day = key.created && accountDay(key.created), device = key.device === 'Mac' ? tr('a Mac or iPad', 'Mac か iPad') : key.device;
+      return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最後に使った日 ' + accountDay(key.used)) : '',
+        key.synced === false ? tr('Not synced', '同期なし') : ''].filter(Boolean).join(tr(' · ', '・'));
+    };
+    const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・'));
     // 名前を変えている途中のパスキー（first は、開いたときの名前）
     let accountKeyDraft = null;
     const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
@@ -19080,15 +19085,15 @@ function accountReadSettings() {
       if (owner && stage > saved) saveMeditation();
     }
     // サインインの方法が変わったら、Auth0 に聞き直す
-    function forgetAuth0() { accountPasskey = accountPassword = undefined; accountPasskeys = []; accountEmails = {}; accountEmail = { ref: '', value: '' }; }
+    function forgetAuth0() { accountPasskey = accountPassword = undefined; accountPasskeys = []; accountEmails = {}; accountMailable = false; accountEmail = { ref: '', value: '' }; }
     // 「アカウントの管理」を開いたときに1回だけ聞く
     async function askPasskey() {
       const owner = account.user.ref;
       accountPasskey = 'asking';
-      const { passkey, removable, password, email, passkeys, emails } = await accountRequest('GET', 'passkey').catch(() => ({}));
+      const { passkey, removable, password, email, passkeys, emails, mail } = await accountRequest('GET', 'passkey').catch(() => ({}));
       if (account?.user?.ref !== owner) return;
       if (typeof email === 'string') accountEmail = { ref: owner, value: email };
-      accountPasskeys = Array.isArray(passkeys) ? passkeys : []; accountEmails = emails || {};
+      accountPasskeys = Array.isArray(passkeys) ? passkeys : []; accountEmails = emails || {}; accountMailable = !!mail;
       accountPasskey = accountDialog.open ? passkey ?? null : undefined; accountPasskeyRemovable = !!removable; accountPassword = password; // 待つ間に閉じていたら、次に開いたときに聞き直す
       renderAccount(); paintEmail();
     }
@@ -19378,9 +19383,9 @@ function accountReadSettings() {
         'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。')
     });
     async function accountRemove() {
-      const owner = account.user.ref, what = accountView.slice('confirm-'.length), key = savedPasskey(), again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
+      const owner = account.user.ref, what = accountView.slice('confirm-'.length), key = accountView === 'confirm-passkey-remove' ? savedPasskey() : null, again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
       let result = '';
-      try { ({ result } = await accountRequest('POST', 'remove', { what })); }
+      try { ({ result } = await accountRequest('POST', 'remove', { what: key ? what + '-' + key.id : what })); }
       catch (error) {
         if (error.status === 401) throw error;
         // 返事だけが届かなかったときは、サーバーではもう外れていることがある
@@ -19574,7 +19579,7 @@ function accountReadSettings() {
       } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
         const key = savedPasskey();
         if (key) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
-          tr(`You will no longer be able to sign in with this one: ${passkeyName(key)} (${passkeyDates(key)}).`, `「${passkeyName(key)}」（${passkeyDates(key)}）では入れなくなります。`)
+          tr(`You will no longer be able to sign in with this one: ${passkeyName(key)} (${passkeyFacts(key)}).`, `「${passkeyName(key)}」（${passkeyFacts(key)}）では入れなくなります。`)
             + (key.others ? tr(' Your other passkeys are kept.', 'ほかのパスキーは残ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。')
             + (confirmed ? '' : tr(' To confirm it is you, sign in once more. Nothing is removed until you confirm on the screen after that.', '本人確認のため、もう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
@@ -19645,7 +19650,8 @@ function accountReadSettings() {
         const input = accountOptions.lastChild.lastChild;
         input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
         input.addEventListener('input', () => { draft.name = input.value; });
-        text((passkeyStore(key) === draft.first ? '' : passkeyStore(key) + tr(' · ', '・')) + passkeyDates(key));
+        text([passkeyStore(key), passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
+        if (!accountPasskeyRemovable && accountPassword === false && user.methods.length === 1) text(tr('This is your only way to sign in, so it cannot be removed. Add another method first.', 'ただ1つの入り方なので、外せません。先に、ほかの方法を追加してください。'));
         if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
         actions.className = 'account-actions';
         const leave = () => { accountKeyDraft = null; showAccountView('manage'); };
@@ -19672,11 +19678,25 @@ function accountReadSettings() {
         to.previousElementSibling.textContent = tr('New email address', '新しいメールアドレス'); to.value = mail.to; to.disabled = accountBusy; to.readOnly = mail.sent;
         code.previousElementSibling.textContent = tr('6-digit code', '6桁のコード'); code.value = mail.code; code.disabled = accountBusy; code.parentElement.hidden = !mail.sent;
         to.addEventListener('input', () => { mail.to = to.value; }); code.addEventListener('input', () => { mail.code = code.value; });
+        // 直せる間違いは、この画面で伝える。本人確認の期限が切れたら、始めからやり直してもらう
+        const mailFailed = error => {
+          const notes = {
+            invalid_email: tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), same_email: tr('That is already your email address.', 'いまと同じメールアドレスです。'),
+            too_many_mails: tr('No more codes can be sent today. Try again tomorrow.', '今日はもうコードを送れません。明日お試しください。'), mail_failed: tr('The code could not be sent. Try again later.', 'コードを送れませんでした。時間をおいてお試しください。'),
+            wrong_code: tr('That code is not right.', 'コードが違います。'), email_in_use: tr('That address is used by another account, so nothing was changed.', 'そのアドレスは別のアカウントで使われているので、変えていません。'),
+            confirm_required: tr('Too much time passed or too many wrong codes were entered. Nothing was changed. Start again from “Edit”.', '時間が切れたか、コードを何度も間違えたので、変えていません。「編集」からもう一度やり直してください。')
+          }, note = Object.hasOwn(notes, error.code) && notes[error.code];
+          if (!note) return false;
+          if (error.code === 'confirm_required') { accountMail = null; accountView = 'manage'; accountNote = note; }
+          else { if (error.code === 'email_in_use') mail.sent = false; fail(note, error.code === 'wrong_code' ? 'email-code' : 'email-new'); }
+          return true;
+        };
         const send = () => {
           if (!to.value.trim() || !to.checkValidity()) { fail(tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), 'email-new'); return; }
           accountNote = '';
           accountAction(async () => {
-            await accountRequest('POST', 'email', { email: mail.to.trim() });
+            try { await accountRequest('POST', 'email', { email: mail.to.trim() }); }
+            catch (error) { if (!mailFailed(error)) throw error; return; }
             mail.sent = true; mail.code = ''; accountNote = tr('We sent a code. It works for 10 minutes.', 'コードを送りました。10分以内に入れてください。');
           }).then(() => { if (mail.sent) renderAccount(true, 'email-code'); });
         };
@@ -19684,8 +19704,8 @@ function accountReadSettings() {
           if (!/^[0-9]{6}$/.test(mail.code.trim())) { fail(tr('Enter the 6-digit code from the email.', 'メールに届いた6桁のコードを入れてください。'), 'email-code'); return; }
           accountNote = '';
           accountAction(async () => {
-            try { await accountRequest('POST', 'email/verify', { code: mail.code.trim() }); }
-            catch (error) { if (error.code !== 'wrong_code') throw error; fail(tr('That code is not right.', 'コードが違います。'), 'email-code'); return; }
+            try { await accountRequest('POST', 'email/verify', { email: mail.to.trim(), code: mail.code.trim() }); }
+            catch (error) { if (!mailFailed(error)) throw error; return; }
             forgetAuth0(); accountMail = null; accountView = 'manage'; accountNote = tr('Your email address was changed.', 'メールアドレスを変更しました。');
           });
         };
@@ -19712,7 +19732,7 @@ function accountReadSettings() {
         name.previousElementSibling.textContent = tr('Name', '名前'); // 欄の枠の中に出す
         const place = name.closest('label').nextElementSibling;
         place.firstChild.textContent = tr('Email', 'メールアドレス');
-        if (account.deletable) place.append(row('email', tr('Change', '変更'), () => { if (accountLeave()) { accountDraft = null; showAccountView('email'); } }));
+        if (accountMailable) place.append(row('email', tr('Change', '変更'), () => { if (accountLeave()) { accountDraft = null; showAccountView('email'); } }));
         paintEmail();
         name.value = draft.name; name.disabled = accountBusy;
         name.addEventListener('input', () => { draft.name = name.value; });
@@ -19830,7 +19850,7 @@ function accountReadSettings() {
           const keys = section(tr('Passkeys', 'パスキー'));
           for (const key of accountPasskeys) {
             const name = passkeyName(key);
-            keys(name, (key.label ? passkeyStore(key) + tr(' · ', '・') : '') + passkeyDates(key), 'key',
+            keys(name, passkeyDetail(key), 'key',
               account.enabled && account.deletable && ['passkey-edit-' + key.id, tr('Edit', '編集'), tr('Edit ' + name, name + 'を編集'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1 }); accountKeyDraft = { first: name, name }; showAccountView('passkey-edit', 'passkey-name'); }]);
           }
           keys(tr('Add another', '別の保存先に追加'), tr('For a device that does not use the places above', '上の保存先を使っていない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
@@ -19973,6 +19993,7 @@ function accountReadSettings() {
           'confirm-delete': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
           mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
           ...keptNotes(),
+          'too-new-email': tr('A method added within the last 7 days cannot be used to change your email address. Confirm with your password, your passkey, or an older method.', '足してから7日たっていない方法では、メールアドレスを変えられません。パスワードかパスキー、または前からある方法で確かめてください。'),
           'other-email': tr('That email address differs from the one on your profile, so it was not added. Try again with the same address.', 'プロフィールのメールアドレスと違うので、追加していません。同じメールアドレスで、もう一度お試しください。'),
           'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
           'link-again': tr('The previous registration of that method has now been cleaned up. Add it once more.', 'その方法の前の登録が残っていたので、いま片付けました。もう一度追加してください。'),

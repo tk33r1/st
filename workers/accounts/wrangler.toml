@@ -30,8 +30,9 @@ AUTH0_LINE_CONNECTION    = "line"
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret
 #   IP_SALT             … IP を回数の鍵にするときの塩（openssl rand -hex 32）
-#   AUTH0_MGMT_CLIENT_ID / AUTH0_MGMT_CLIENT_SECRET … 利用者を消し、メールアドレスとパスキーの有無を本人に見せるための Auth0 のアプリ（マシンツーマシン、権限は delete:users・read:users・read:authentication_methods・delete:authentication_methods だけ）。
+#   AUTH0_MGMT_CLIENT_ID / AUTH0_MGMT_CLIENT_SECRET … 利用者を消し、メールアドレスとパスキーの有無を本人に見せるための Auth0 のアプリ（マシンツーマシン、権限は delete:users・read:users・read:authentication_methods・delete:authentication_methods。メールアドレスの変更を使うときだけ update:users も足す）。
 #                         そろうまで、画面に「アカウントを削除」を出さない
+#   RESEND_API_KEY      … メールアドレスを変えるときの確認コードを送る Resend の鍵（tk.st 限定・送信専用）。無い間は、変更のボタンを出さず、受け付けない
 [[d1_databases]]
 binding       = "DB"
 database_name = "tk-st-accounts-db"

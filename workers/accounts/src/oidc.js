@@ -90,8 +90,8 @@ export async function management(env) {
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
   const { access_token: token, scope = '' } = await response.json();
-  const call = (method, sub, path = '') => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
-    method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
+  const call = (method, sub, path = '', body) => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, signal: AbortSignal.timeout(8000), ...(body ? { body: JSON.stringify(body) } : {}),
   });
   return Object.assign(call, { can: name => scope.split(' ').includes(name) });
 }
@@ -103,30 +103,58 @@ export async function deleteAuth0Users(env, subs) {
     if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
   }
 }
-// 登録したメールアドレス。並びの早いものを返し、どの方法にも無ければ空。権限（read:users）が無いと 403 になる
-export async function emailOf(call, subs, { sure = false } = {}) {
-  const found = await Promise.allSettled(subs.map(async sub => {
-    const response = await call('GET', sub, '?fields=email&include_fields=true');
-    if (response.status === 404) return '';
-    if (!response.ok) throw new Error('mgmt_email_' + response.status);
-    const { email } = await response.json();
-    return typeof email === 'string' ? email : '';
-  }));
+// 登録したメールアドレスを、方法ごとに読む。権限（read:users）が無いと 403 になる
+export const emailsOf = (call, subs) => Promise.allSettled(subs.map(async sub => {
+  const response = await call('GET', sub, '?fields=email&include_fields=true');
+  if (response.status === 404) return '';
+  if (!response.ok) throw new Error('mgmt_email_' + response.status);
+  const { email } = await response.json();
+  return typeof email === 'string' ? email : '';
+}));
+// 並びの早いものを選ぶ。どの方法にも無ければ空
+export function firstEmail(found, sure = false) {
   const email = found.find(({ value }) => value)?.value, failed = found.find(({ reason }) => reason);
   if (failed && (sure || !email)) throw failed.reason; // 1つだけ失敗しても、ほかで分かれば出す。sure は、取り違えると困るとき
   return email || '';
 }
+export const emailOf = async (call, subs, { sure = false } = {}) => firstEmail(await emailsOf(call, subs), sure);
+// 確かめ終わったメールアドレスに替える（権限は update:users）。ほかの人が使っているときは false
+export async function changeEmail(env, call, sub, email) {
+  const response = await call('PATCH', sub, '', { email, email_verified: true, connection: env.AUTH0_PASSKEY_CONNECTION });
+  if (response.ok) return true;
+  const { message } = await response.json().catch(() => ({}));
+  if ([400, 409].includes(response.status) && /already exists/i.test(message)) return false;
+  throw new Error('mgmt_change_' + response.status);
+}
+
+// パスキーの保存先の名前。番号（AAGUID）から確かに分かるものだけ（passkeydeveloper/passkey-authenticator-aaguids で確かめた、2026-12-25）。
+// 知らない番号と、空の番号（iPhone と Mac で多い）は、名前を出さない。番号は本人が偽れるので、見分ける助けにだけ使う
+const STORES = {
+  'ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4': 'Google Password Manager', 'adce0002-35bc-c60a-648b-0b25f1f05503': 'Chrome on Mac',
+  'fbfc3007-154e-4ecc-8c0b-6e020557d7bd': 'Apple Passwords', 'dd4ec289-e01d-41c9-bb89-70fa845d4bf2': 'Apple Passwords',
+  '08987058-cadc-4b81-b6e1-30de50dcbe96': 'Windows Hello', '9ddd1817-af5a-4672-a2b9-3e3dd95000a9': 'Windows Hello', '6028b017-b1d4-4c02-b4b3-afcdafc96bb2': 'Windows Hello',
+  'bada5566-a7aa-401f-bd96-45619a55120d': '1Password', 'd548826e-79b4-db40-a3d8-11116f7e8349': 'Bitwarden', '531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
+  'b84e4048-15dc-4dd0-8640-f4f60813c8af': 'NordPass', '0ea242b4-43c4-4a1b-8b17-dd6d0b6baec6': 'Keeper',
+};
+// 足したときに開いていたブラウザの端末。iPad は Mac と名乗ることがある
+const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS/, 'Chromebook'], [/Macintosh/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
+const passkeyRow = row => ({
+  id: String(row.id), store: STORES[String(row.aaguid).toLowerCase()] || '', device: deviceOf(String(row.user_agent || '')),
+  created: Date.parse(row.created_at) || null, used: Date.parse(row.last_auth_at) || null,
+  // 同期できるかは、パスキー自身が作られたときに出す印。印が無いときは、分からない
+  synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
+});
 // 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
 export async function passkeysOf(env, sub, call) {
   call ||= await management(env);
   const response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
-  const rows = await response.json(), ids = rows.filter(row => row.type === 'passkey').map(row => row.id);
+  const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
   return {
-    count: ids.length, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
-    // 全部消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
-    async remove() {
-      for (const id of ids) {
+    list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
+    // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
+    async remove(only) {
+      for (const { id } of list) if (!only || id === only) {
         const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id));
         if (!ok && status !== 404) throw new Error('mgmt_passkey_' + status);
       }
