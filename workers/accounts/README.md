@@ -42,7 +42,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
    npx wrangler secret put AUTH0_CLIENT_SECRET --config accounts/wrangler.toml
    npx wrangler secret put IP_SALT --config accounts/wrangler.toml
    ```
-7. アカウントの削除: Auth0 で「マシンツーマシン」のアプリを1つ作り、Auth0 Management API の `delete:users` だけを許可する。その Client ID と Client Secret を、2つとも secret として入れる。そろうまで、画面に「アカウントを削除」は出ない
+7. アカウントの削除: Auth0 で「マシンツーマシン」のアプリを1つ作り、Auth0 Management API の `delete:users` と `read:authentication_methods` だけを許可する（後の方は、パスキーが登録済みかを「アカウントの管理」に出すため。無くても動く）。その Client ID と Client Secret を、2つとも secret として入れる。そろうまで、画面に「アカウントを削除」は出ない
    ```bash
    npx wrangler secret put AUTH0_MGMT_CLIENT_ID --config accounts/wrangler.toml
    npx wrangler secret put AUTH0_MGMT_CLIENT_SECRET --config accounts/wrangler.toml

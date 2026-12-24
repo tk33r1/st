@@ -8,6 +8,7 @@
 //   POST /user/api/app/token      アプリが、戻ってきた1回限りの合図を、アプリ用の合い鍵に替える
 //   POST /user/api/logout         サインアウト（all: true で全端末）
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
+//   GET  /user/api/passkey        パスキーをもう作ってあるか（Auth0 に聞く。分からなければ null）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
@@ -17,7 +18,7 @@
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
-import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, offered, deletable, deleteAuth0Users, redeemCode } from './oidc.js';
+import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, hasPasskey, offered, redeemCode } from './oidc.js';
 import { clear, pull, push } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
@@ -372,7 +373,7 @@ async function removeAccount(request, env, log) {
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET status = 'deleting', name = '', sync_epoch = sync_epoch + 1 WHERE id = ?1").bind(user.id),
     ...['sync_items', 'web_sessions', 'login_transactions'].map(table => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?1`).bind(user.id)),
-    env.DB.prepare('DELETE FROM counters WHERE key = ?1').bind('sync:' + user.id),
+    env.DB.prepare('DELETE FROM counters WHERE key IN (?1, ?2)').bind('sync:' + user.id, 'passkey:' + user.id),
   ]);
   return json({ deleted: true, pending: !await finishDeletion(env, user.id, log) }, 200, [cookie(SESSION, '', 0), cookie(BROWSER, '', 0)]);
 }
@@ -385,6 +386,16 @@ async function finishDeletion(env, userId, log) {
       env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(userId)));
     return true;
   } catch (error) { log('delete_pending', String(error?.message).slice(0, 80)); return false; }
+}
+
+// パスキーの有無は Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にする）
+async function passkeyState(request, env, log) {
+  const user = await requireSyncUser(request, env);
+  const own = await env.DB.prepare("SELECT sub FROM identities WHERE user_id = ?1 AND method = 'passkey'").bind(user.id).first();
+  if (!own) return json({ passkey: false });
+  if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json({ passkey: null });
+  try { return json({ passkey: await hasPasskey(env, own.sub) }); }
+  catch (error) { log('passkey_unknown', String(error?.message).slice(0, 80)); return json({ passkey: null }); }
 }
 
 // 方法の追加や削除の確認で別の方法を選ぶと、Auth0 にだけ、だれのアカウントでもない利用者が残る。それを消す
@@ -405,6 +416,7 @@ const ROUTES = {
   'POST /user/api/app/token': appExchange,
   'POST /user/api/logout': logout,
   'POST /user/api/delete': removeAccount,
+  'GET /user/api/passkey': passkeyState,
   'POST /user/api/meditation': meditation,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),

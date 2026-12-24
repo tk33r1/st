@@ -9927,12 +9927,12 @@ test('記憶: 画面の共通区画はトップページとアプリで同じで
     const blocks = [home, mobile].map(s => between(s, '// ' + name + '_BEGIN', '// ' + name + '_END').replace(/\r\n/g, '\n'));
     assert.ok(blocks[0].length > 1000, name); assert.equal(blocks[0], blocks[1], name);
   }
-  let stored = null;
-  const ctx = vm.createContext({ localStorage: { getItem: () => stored, setItem: (k, v) => { assert.equal(k, 'magi_memory_v1'); stored = v; } }, Date, Set });
+  let stored = null, syncs = 0;
+  const ctx = vm.createContext({ localStorage: { getItem: () => stored, setItem: (k, v) => { assert.equal(k, 'magi_memory_v1'); stored = v; } }, Date, Set, agentSyncSoon: () => { syncs++; } });
   vm.runInContext(between(mobile, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END'), ctx);
   assert.equal(ctx.agentMemoryOn(), false); assert.equal(ctx.agentMemoryForRequest({ memory: true }), null);
   assert.equal(ctx.agentLearnMemory({ add: ['猫が好き'] }), 0, 'オフの間は覚えない');
-  ctx.saveAgentMemory({ version: 1, enabled: true, items: [{ text: '犬が好き', at: 1 }] });
+  ctx.saveAgentMemory({ version: 1, enabled: true, items: [{ text: '犬が好き', at: 1 }] }); assert.equal(syncs, 1, '記憶を変えたら同期する');
   assert.equal(ctx.agentLearnMemory({ add: ['猫が好き', '犬が好き。', 'a\u202eb'] }), 1);
   assert.deepEqual(JSON.parse(stored).items.map(i => i.text), ['犬が好き', '猫が好き']);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.agentMemoryForRequest({ memory: true }))), { items: ['犬が好き', '猫が好き'], learn: true });
@@ -10095,7 +10095,7 @@ test('記憶の設定: 表示の反対へ切り替え、別のタブの変更に
     const add = el('button'), clear = el('button'), windowListeners = {};
     const box = { ...el(), querySelector: sel => sel.startsWith('#') ? ids[sel.slice(1)] : sel === '[data-memory="add"]' ? add : sel === '[data-memory="clear"]' ? clear : null, querySelectorAll: () => [] };
     const panel = { querySelector: () => box, addEventListener() {} };
-    const ctx = vm.createContext({ localStorage: { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; } }, Date, Set, tr: en => en, announceAgent() {}, confirm: () => true,
+    const ctx = vm.createContext({ localStorage: { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; } }, Date, Set, tr: en => en, announceAgent() {}, agentSyncSoon() {}, confirm: () => true,
       document: { createElement: el }, window: { addEventListener(t, fn) { (windowListeners[t] ||= []).push(fn); }, removeEventListener(t, fn) { windowListeners[t] = (windowListeners[t] || []).filter(f => f !== fn); } } });
     vm.runInContext(between(source, '// AGENT_MEMORY_BEGIN', '// AGENT_MEMORY_END'), ctx);
     ctx.bindAgentMemorySettings(panel);

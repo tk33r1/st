@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204 };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []] };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -62,6 +62,10 @@ function setup(overrides = {}) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       if (auth0.status < 300) removed.push(decodeURIComponent(url.split('/users/')[1]));
       return new Response(null, { status: auth0.status });
+    }
+    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}/authentication-methods`) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt');
+      return Response.json(auth0.methods[1], { status: auth0.methods[0] });
     }
     throw new Error('unexpected fetch ' + url);
   };
@@ -402,6 +406,19 @@ test('パスキーを足す: メールアドレスの接続で入り直し、本
   assert.equal(me.jar.get('__Host-st_session'), session);
   assert.equal(await me.finish(await start(), { sub: 'auth0|77' }), 'mismatch'); assert.deepEqual(ctx.removed, ['auth0|77']);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
+});
+
+test('パスキーの有無: 本人の分だけを Auth0 に聞き、権限が無いときは分からないと答える', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), ask = async (options) => { const response = await me.send('GET', '/user/api/passkey', options); return response.ok ? (await response.json()).passkey : response.status; };
+  assert.equal(await ask(), 401);
+  await me.signIn(google); ctx.auth0.methods = [500, {}]; assert.equal(await ask(), false); // メールアドレスの登録が無ければ、聞かない
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  assert.equal(await ask(), null);
+  ctx.auth0.methods = [403, { error: 'insufficient_scope' }]; assert.equal(await ask(), null);
+  ctx.auth0.methods = [200, [{ type: 'password' }]]; assert.equal(await ask(), false);
+  ctx.auth0.methods = [200, [{ type: 'password' }, { type: 'passkey', id: 'passkey|x', user_agent: 'x' }]]; assert.equal(await ask(), true);
+  assert.equal(await ask({ headers: { 'X-ST-Account': 'other' } }), 409); assert.equal(await ask({ site: 'cross-site' }), 403);
+  ctx.env.DB.db.prepare("UPDATE counters SET count = 100 WHERE key LIKE 'passkey:%'").run(); assert.equal(await ask(), null);
 });
 
 // ── 同期 ── トップページの区画をそのまま取り出し、本物の Worker につないで2台の端末を動かす

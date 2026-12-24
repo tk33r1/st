@@ -76,9 +76,8 @@ const CONNECTIONS = { google: 'AUTH0_GOOGLE_CONNECTION', github: 'AUTH0_GITHUB_C
 export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) && env[CONNECTIONS[method]] || null;
 export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
-// Auth0 側の利用者を消す（Management API）。独自ドメインではなく、テナントのドメインで呼ぶ。
-// トークンは使うたびに取り、保存しない。もう居ない人（404）は、消えたものとして扱う
-export async function deleteAuth0Users(env, subs) {
+// Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
+async function management(env) {
   const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
   const response = await fetch(`${origin}/oauth/token`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
@@ -89,10 +88,21 @@ export async function deleteAuth0Users(env, subs) {
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
   const { access_token: token } = await response.json();
+  return (method, sub, path = '') => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+    method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
+  });
+}
+// Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
+export async function deleteAuth0Users(env, subs) {
+  const call = await management(env);
   for (const sub of subs) {
-    const { ok, status } = await fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}`, {
-      method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
-    });
+    const { ok, status } = await call('DELETE', sub);
     if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
   }
+}
+// パスキーをもう作ってあるか。権限（read:authentication_methods）が無いと 403 になる
+export async function hasPasskey(env, sub) {
+  const response = await (await management(env))('GET', sub, '/authentication-methods');
+  if (!response.ok) throw new Error('mgmt_methods_' + response.status);
+  return (await response.json()).some(row => row.type === 'passkey');
 }
