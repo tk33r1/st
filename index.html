@@ -18688,7 +18688,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     if (location.hostname.endsWith('.pages.dev')) {
       if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', called: true, methods: ['google', 'github', 'passkey'], meditation: 0 })); }
       const now = Date.now(), day = 86400000;
-      const keysNow = () => box('keys') || [{ id: 'k1', name: 'Google Password Manager', created: now - 2 * day, used: now - 3600000, synced: true }, { id: 'k2', name: '', device: 'iPhone', created: now - day, used: now - day, synced: true }, { id: 'k3', name: 'Windows Hello', created: now - day, used: null, synced: false }];
+      const keysNow = () => box('keys') || [{ id: 'k1', name: 'Google Password Manager', created: now - 2 * day, used: now - 3600000, synced: true }, { id: 'k2', name: '', device: 'iPhone', created: now - day, used: now - day, synced: true }, { id: 'k3', name: 'Windows Hello', created: now - day, used: null, synced: false }, { id: 'k4', name: '', device: 'Windows', created: now - day, used: now - day, synced: false }];
       const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
       window.fetch = async (url, init) => {
         if (!String(url).startsWith('/user/api/')) return real(url, init);
