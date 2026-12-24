@@ -9820,7 +9820,7 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
     assert.match(src, /stored && stored\.unread === true/);
     assert.match(src, /if \(reopened && \(agentBusy \|\| !agentStoredConflict\(.*\) \{\s*agentChatMarkRead\(id\);/);
     assert.match(src, /if \(keptMid === false\)/);
-    assert.match(src, /var personalDirty = nameInput && !nameInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden;/);
+    assert.match(src, /var personalDirty = instructionsInput && !instructionsInput\.disabled && !panel\.querySelector\('\.personal-actions'\)\.hidden;/);
     assert.match(src, /area\.value !== area\.defaultValue/);
     assert.match(src, /return personalDirty \|\| memoryDirty;/);
     assert.match(src, /if \(panel\.agentUnsaved\(\)\s*\n\s*&& !confirm\(/);
@@ -10205,17 +10205,23 @@ test('パーソナライズ: 呼び方と指示にオン・オフは無く、入
     assert.equal(await ctx.agentPrivacyRequest(), null, '空なら送らない');
     // 呼ぶ名前はアカウントのプロフィールで決める。サインインしていない端末に残っている名前は送らない
     const file = source === home ? home : read('magi-app/www/account.js'), indent = source === home ? '    ' : '';
-    vm.runInContext('var account = null, syncing = false, accountSyncing = () => syncing;\n' + between(file, 'function accountCalledName(stored) {', '\n' + indent + '}\n') + '\n}', ctx);
+    vm.runInContext('var account = null;\n' + between(file, 'function accountCalledName(stored) {', '\n' + indent + '}\n') + '\n}', ctx);
     raw = JSON.stringify({ version: 1, enabled: true, preferred_name: 'OLD', custom_instructions: '' });
-    const sent = async (account, syncing = false) => { Object.assign(ctx, { account, syncing }); return (await ctx.agentPrivacyRequest())?.personalization.preferred_name; };
+    const sent = async account => { ctx.account = account; return (await ctx.agentPrivacyRequest())?.personalization.preferred_name; };
     assert.equal(await sent(null), 'OLD', '状態が分からない間は保存したものを使う');
     assert.equal(await sent({ user: null }), undefined, 'サインインしていなければ、名前は送らない');
-    assert.equal(await sent({ user: { name: 'NEW', called: true } }, true), 'OLD', '同期している間は、同期で受け取った名前を使う');
     assert.equal(await sent({ user: { name: 'NEW', called: true } }), 'NEW');
+    assert.equal(await sent({ user: { name: 'NEW' } }), 'OLD', '名前の扱いが古いサーバーなら、保存したものを使う');
     assert.equal(await sent({ user: { name: 'GOOGLE', called: false } }), undefined, 'サインインの方法から取っただけの名前は送らない');
     raw = JSON.stringify({ version: 1, enabled: true, preferred_name: 'OLD', custom_instructions: '簡潔に' });
     ctx.account = { user: null };
     assert.deepEqual(JSON.parse(JSON.stringify((await ctx.agentPrivacyRequest()).personalization)), { enabled: true, preferred_name: '', custom_instructions: '簡潔に' });
+    // 同期を新しく始めるときは、端末に残っている名前をアカウントの名前にそろえる（最初の同期でプロフィールの名前にしない）
+    ctx.agentSyncSoon = () => {};
+    vm.runInContext(between(file, 'function accountOwnName() {', '\n' + indent + '}\n') + '\n}', ctx);
+    ctx.account = { user: { name: 'GOOGLE', called: false } }; ctx.accountOwnName();
+    assert.deepEqual(JSON.parse(raw), { version: 1, enabled: true, preferred_name: '', custom_instructions: '簡潔に' });
+    ctx.account = { user: { name: 'NEW', called: true } }; ctx.accountOwnName(); assert.equal(JSON.parse(raw).preferred_name, 'NEW');
     // 設定画面に切り替えは無く、記憶だけに切り替えがある
     const form = between(source, 'function agentPersonalizationFormHTML() {', '\n}\n');
     assert.ok(!form.includes('role="switch"') && !form.includes('personal-name') && form.includes('personal-instructions'));

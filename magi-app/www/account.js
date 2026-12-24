@@ -185,6 +185,7 @@ function createAccountSync(io) {
       var s = state();
       // 同じ人が戻ったら、続きから始める。サインアウト中の設定の変更を、アカウントの古い内容で上書きしないため
       if (s.left && s.owner === owner && s.epoch === epoch && s.cleared === io.storage.getItem(CLEARED)) { s.on = true; delete s.left; write(STATE, s); return; }
+      io.startSettings();
       write(STATE, { v: 1, owner: owner, epoch: epoch, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
       write(DELETED, {}); write(CHOICES, {});
     },
@@ -357,7 +358,7 @@ var accountSync = !accountAllowed ? null : createAccountSync({
   newId: () => 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
   // 設定を書いている途中も待つ（受け取った設定で入力欄を書き直すと、下書きが消える）
   busy: () => agentBusy || nativeAndroid && !!agentCurrentRestore || sharedLoading || historyLoading || agentPrivacyState.preparing || agentTemporary() || accountEditing(),
-  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, readSettings: accountReadSettings,
+  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, startSettings: accountOwnName, readSettings: accountReadSettings,
   readChats() {
     // 保存した会話を開けていない間の空の一覧を、本物の一覧とみなさない
     if (nativeAndroid ? !(nativeHistory && nativeHistory.active) : !webHistory || !webHistory.loaded || webHistory.mode !== 'idb') return null;
@@ -407,10 +408,15 @@ function accountSignedOut(note) {
 }
 const accountExpired = () => accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'));
 // MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
-// アカウントの状態がまだ分からない間は、保存してあるものを使う
+// アカウントの状態がまだ分からない間は、保存してあるもの（最後に同期で受け取った名前）を使う
 function accountCalledName(stored) {
-  if (!account || account.user && (accountSyncing() || account.user.called === undefined)) return stored;
+  if (!account || account.user && account.user.called === undefined) return stored;
   return account.user?.called ? account.user.name : '';
+}
+// 同期を新しく始める前に、この端末に残っている名前（前の設定の「呼び方」や、ほかの人の名前）を、アカウントの名前にそろえる。そろえないと、最初の同期でプロフィールの名前になってしまう
+function accountOwnName() {
+  const now = refreshAgentPersonalization(), name = now && accountCalledName(now.preferred_name);
+  if (now && name !== now.preferred_name) saveAgentPersonalization({ version: 1, enabled: true, preferred_name: name, custom_instructions: now.custom_instructions });
 }
 // 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
 function accountRename() {
