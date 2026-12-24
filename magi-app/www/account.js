@@ -490,7 +490,7 @@ function accountArrived(result, started = true) {
   accountNote = '';
   if (signedIn) {
     agentToast((result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました'))
-      + (shut ? tr(' Your password no longer works here. Use your passkey next time. Your other devices were signed out.', '。これからはパスワードでは入れません。次からはパスキーで入ってください（ほかの端末はサインアウトしました）') : ''));
+      + (shut ? tr(' You now sign in with your passkey. Your password is off, and your other devices were signed out.', '。これからはパスキーで入ります。パスワードはオフにし、ほかの端末はサインアウトしました') : ''));
     renderAccount(); return;
   }
   const notes = {
@@ -499,7 +499,7 @@ function accountArrived(result, started = true) {
     limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
     busy: tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。'),
     blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
-    'password-off': tr('This account has a passkey, so its password cannot be used. Use your passkey or another method you connected. If you can’t, contact us from the Contact page on tk.st.', 'このアカウントにはパスキーがあるので、パスワードでは入れません。パスキーか、接続してあるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
+    'password-off': tr('Your password is off. Use your passkey or another connected method. If none works, contact us from the Contact page on tk.st.', 'パスワードはオフです。パスキーか、つないであるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
     'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
     deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
     'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
