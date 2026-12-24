@@ -172,6 +172,9 @@ test('サインイン: 画面で選んだ方法へ直接進み、GitHub は接�
   on.env.AUTH0_GITHUB_CONNECTION = '';
   assert.equal(await browser(on).signIn(github), 'failed');
   assert.equal(await confirmDelete(me, github), 'confirm-delete');
+  const dj = browser(setup({ AUTH0_LINE_CONNECTION: 'line' })); // 名前に @ が入っていても、メールアドレスでなければそのまま使う
+  assert.equal(await dj.signIn({ sub: 'line|U1', name: 'しんや@DJ' }, { intent: 'login', method: 'line' }), 'created');
+  assert.equal((await dj.session()).user.name, 'しんや@DJ');
 });
 
 test('方法の追加: パスキーと Google を1人に束ね、別の人の方法は奪わない', async () => {
