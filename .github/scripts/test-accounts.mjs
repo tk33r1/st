@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], emails: {}, asked: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -72,6 +72,13 @@ function setup(overrides = {}) {
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}/authentication-methods`) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       return Response.json(auth0.methods[1], { status: auth0.methods[0] });
+    }
+    const email = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email&include_fields=true$`));
+    if (email) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt');
+      const sub = decodeURIComponent(email[1]); auth0.asked.push(sub);
+      if (auth0.emailStatus && (!auth0.emailFails || auth0.emailFails === sub)) return Response.json({}, { status: auth0.emailStatus });
+      return sub in auth0.emails ? Response.json(auth0.emails[sub] ? { email: auth0.emails[sub] } : {}) : Response.json({}, { status: 404 });
     }
     throw new Error('unexpected fetch ' + url);
   };
@@ -276,6 +283,42 @@ test('瞑想はサインインした本人だけが順に進め、MAGI 同期と
   assert.equal(count(ctx, 'sync_items'), 0);
 });
 
+test('名前とアイコン: 本人が変えられ、方法を外しても残り、アカウントの削除で消える', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
+  const post = (who, body, headers) => who.send('POST', '/user/api/profile', { body, headers });
+  const webp = 'data:image/webp;base64,UklGRiQAAABXRUJQ', jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  assert.equal((await post(me, { name: 'A' })).status, 401);
+  await me.signIn(google); await phone.signIn(google); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
+  const first = (await me.session()).user.name; assert.ok(first); assert.equal((await me.session()).user.icon, '');
+  assert.equal((await post(me, { name: 'A' }, { 'X-ST-CSRF': 'bad' })).status, 403);
+  assert.equal((await post(me, { name: 'A' }, { 'X-ST-Account': other.ref })).status, 409);
+  for (const bad of [{}, { name: '' }, { name: ' \n ' }, { name: '\u200b' }, { name: null }, { name: 1 }, { name: 'あ'.repeat(41) }, { icon: '' }, { icon: 1 }, { icon: 'https://example.com/a.png' },
+    { icon: 'data:image/svg+xml;base64,PHN2Zz4=' }, { icon: 'data:image/webp;base64,PHN2Zz4=' }, { icon: jpeg + '"onerror=' }, { name: 'B', icon: 'x' }]) assert.equal((await post(me, bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await post(me, { icon: webp + 'A'.repeat(24000) })).status, 400);
+  assert.equal((await post(me, { icon: webp + 'A'.repeat(40000) })).status, 413);
+  assert.equal((await me.session()).user.name, first);
+  assert.deepEqual(await (await post(me, { name: '  武田\n 伸也👩‍💻 ', icon: webp })).json(), { name: '武田 伸也👩‍💻', icon: webp });
+  assert.deepEqual(await (await post(phone, { icon: jpeg })).json(), { name: '武田 伸也👩‍💻', icon: jpeg });
+  const { user } = await me.session(); assert.equal(user.name, '武田 伸也👩‍💻'); assert.equal(user.icon, jpeg);
+  assert.notEqual((await other.session()).user.name, user.name); assert.equal((await other.session()).user.icon, '');
+  // MAGI の同期とは混ざらない
+  assert.equal((await me.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } })).status, 200);
+  assert.deepEqual((await (await me.send('GET', '/user/api/magi/sync?epoch=1')).json()).items.map(row => row.id), ['chat:a']);
+  assert.equal((await me.send('POST', '/user/api/magi/clear', { body: {} })).status, 200);
+  assert.equal((await me.session()).user.icon, jpeg);
+  // 名前の出どころだった方法を外しても、決めた名前は変わらない
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: nowSeconds() }), 'unlinked');
+  assert.equal((await me.session()).user.name, '武田 伸也👩‍💻');
+  assert.deepEqual(await (await post(me, { icon: null })).json(), { name: '武田 伸也👩‍💻', icon: '' });
+  let status; for (let i = 0; i < 60 && status !== 429; i++) status = (await post(me, { name: 'n' + i })).status;
+  assert.equal(status, 429);
+  assert.equal(await confirmDelete(me, passkey), 'confirm-delete');
+  assert.equal((await deleteAccount(me)).status, 200);
+  assert.equal(count(ctx, 'sync_items'), 0);
+  assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM counters WHERE key LIKE 'profile:%'").get().n, 0);
+});
+
 test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両方から消し、ほかの人は残す', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
   await me.signIn(google); await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
@@ -438,14 +481,30 @@ test('パスキーの有無: 本人の分だけを Auth0 に聞き、権限が�
   ctx.env.DB.db.prepare("UPDATE counters SET count = 100 WHERE key LIKE 'passkey:%'").run(); assert.equal(await ask(), null);
 });
 
+test('メールアドレス: 本人の分だけを Auth0 から読み、メールアドレスで登録した方法を先に見て、保存しない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), ask = async () => { ctx.auth0.asked.length = 0; return (await me.send('GET', '/user/api/passkey')).json(); };
+  await me.signIn(google); const [first] = ctx.env.DB.db.prepare('SELECT sub FROM identities').all().map(row => row.sub);
+  assert.deepEqual(await ask(), { passkey: false, email: '' }); // Auth0 に居ない人
+  ctx.auth0.emails = { [first]: 'g@example.com', 'auth0|1': 'own@example.com' };
+  assert.deepEqual(await ask(), { passkey: false, email: 'g@example.com' }); assert.deepEqual(ctx.auth0.asked, [first]);
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  ctx.auth0.methods = [200, [{ type: 'passkey', id: 'a' }]];
+  assert.deepEqual(await ask(), { passkey: true, removable: true, email: 'own@example.com' }); assert.deepEqual(ctx.auth0.asked, ['auth0|1', first]);
+  ctx.auth0.emails['auth0|1'] = ''; assert.equal((await ask()).email, 'g@example.com'); // 無い方法は飛ばす
+  ctx.auth0.methods = [403, {}]; assert.deepEqual(await ask(), { passkey: null, email: 'g@example.com' });
+  Object.assign(ctx.auth0, { emailStatus: 500, emailFails: 'auth0|1' }); assert.equal((await ask()).email, 'g@example.com'); ctx.auth0.emailFails = ''; // 1つだけ失敗しても、ほかで分かれば出す
+  ctx.auth0.emailStatus = 403; ctx.auth0.methods = [200, []]; assert.deepEqual(await ask(), { passkey: false, removable: false, email: null }); // 権限が無くても、パスキーは分かる
+  const dump = JSON.stringify(['users', 'identities', 'sync_items', 'web_sessions'].map(table => ctx.env.DB.db.prepare('SELECT * FROM ' + table).all())); assert.ok(!dump.includes('example.com'));
+});
+
 test('パスキーだけを外す: 本人確認のあとに全部消し、メールアドレスは残し、ほかの端末をサインアウトする', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), start = () => me.start({ intent: 'passkey-remove' }), now = { auth_time: nowSeconds() };
   const two = () => [200, [{ type: 'passkey', id: 'passkey|a' }, { type: 'totp', id: 't' }, { type: 'passkey', id: 'passkey|b' }]], state = async () => (await me.send('GET', '/user/api/passkey')).json();
   await me.signIn(google); assert.equal((await start()).status, 409); // メールアドレスの登録が無い
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey); await phone.signIn(passkey);
-  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true });
+  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true, email: '' });
   assert.equal(await me.finish(await start(), { ...google, auth_time: nowSeconds() - 400 }), 'failed'); // 前のサインインのままでは外せない
-  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, removable: false }); // 消す権限が無ければ、ボタンを出さない
+  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, removable: false, email: '' }); // 消す権限が無ければ、ボタンを出さない
   ctx.auth0.scope += ' delete:authentication_methods';
   // 本人確認だけでは何も消えず、最後の確認は1回だけ、そのブラウザだけで使える
   assert.equal(await me.finish(await start(), { ...google, ...now }), 'confirm-passkey-remove'); assert.equal(ctx.auth0.methods[1].length, 3);
@@ -455,13 +514,13 @@ test('パスキーだけを外す: 本人確認のあとに全部消し、メー
   ctx.auth0.passkeyStatus = 0; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-removed');
   assert.deepEqual(ctx.auth0.methods[1], [{ type: 'totp', id: 't' }]); assert.deepEqual(ctx.removed, []);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']); assert.equal((await phone.session()).user, null);
-  assert.deepEqual(await state(), { passkey: false, removable: false });
+  assert.deepEqual(await state(), { passkey: false, removable: false, email: '' });
 });
 
 test('パスキーだけを外す: ただ1つの入り方と、足したばかりの方法での確認では外さない', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), now = { auth_time: nowSeconds() }, start = () => me.start({ intent: 'passkey-remove' }), one = { type: 'passkey', id: 'passkey|a' };
   await me.signIn(passkey); ctx.auth0.methods = [200, [one]];
-  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false });
+  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false, email: '' });
   assert.equal(await me.through(await start(), { ...passkey, ...now }), 'last-method'); assert.equal(ctx.auth0.methods[1].length, 1);
   ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run();
   await me.finish(await me.start({ intent: 'link', method: 'google' }), google);
@@ -778,7 +837,7 @@ test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず
   const cookie = '__Host-st_session=' + web.jar.get('__Host-st_session');
   const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
   const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json();
-  for (const path of ['/user/api/delete', '/user/api/magi/clear', '/user/api/login', '/user/api/meditation']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
+  for (const path of ['/user/api/delete', '/user/api/magi/clear', '/user/api/login', '/user/api/meditation', '/user/api/profile']) assert.equal((await appCall(ctx, 'POST', path, { token, ref: user.ref, body: {} })).status, 403, path);
   // 形の違う合い鍵を付けても、Cookie には戻らない
   assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { cookie, ref: user.ref, token: 'x' })).status, 401);
   const preflight = await worker.fetch(new Request(ORIGIN + '/user/api/magi/sync', { method: 'OPTIONS', headers: { Origin: 'https://localhost', 'Access-Control-Request-Method': 'POST' } }), ctx.env);

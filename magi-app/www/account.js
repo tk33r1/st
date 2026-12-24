@@ -562,6 +562,13 @@ function accountManage() {
 }
 
 const accountInitial = () => (Array.from((account.user.name || '').trim())[0] || '•').toUpperCase();
+// トップページの「アカウントの管理」で選んだアイコン。無ければ名前の頭文字
+function paintAvatar(avatar, old = null) {
+  if (!account.user.icon) { avatar.textContent = accountInitial(); return; }
+  // 描き直すたびに読み直すとちらつくので、同じ画像はそのまま使う
+  const image = old?.src === account.user.icon ? old : Object.assign(new Image(), { alt: '', src: account.user.icon });
+  avatar.replaceChildren(image);
+}
 // 左から出る一覧の下と、設定の入口。サインインを受け付けていないとき・読めないときは出さない
 function paintAccount() {
   if (!accountSync) return;
@@ -569,8 +576,9 @@ function paintAccount() {
     const user = account?.user;
     button.hidden = !(account?.enabled || user);
     button.classList.toggle('attention', accountAttention());
+    const old = button.querySelector('.account-avatar img');
     button.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><span><b></b><small></small></span>';
-    button.querySelector('.account-avatar').textContent = user ? accountInitial() : '';
+    if (user) paintAvatar(button.querySelector('.account-avatar'), old);
     button.querySelector('b').textContent = user ? user.name || tr('Signed in', 'サインイン中') : tr('Sign in', 'サインイン');
     button.querySelector('small').textContent = !user ? tr('Use your chats on your other devices', '会話の続きをほかの端末でも使えます')
       : accountAttention() ? tr('Needs your attention', '確認することがあります') : tr('Syncing', '同期しています');
@@ -587,6 +595,7 @@ function renderAccount() {
   const panel = document.getElementById('agent-account-panel');
   if (!panel || !account) return;
   const box = panel.querySelector('.agent-about-content'), user = account.user, focus = box.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+  const oldImage = box.querySelector('.account-avatar img');
   box.replaceChildren();
   const add = (tag, name, value, parent = box) => { const el = document.createElement(tag); if (name) el.className = name; if (value) el.textContent = value; parent.append(el); return el; };
   const button = (value, label, run, parent, icon) => {
@@ -612,11 +621,12 @@ function renderAccount() {
       'この端末の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
     // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
     add('p', 'account-small', '', view).innerHTML = tr('By creating an account, you agree to the <a href="https://tk.st/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="https://tk.st/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
-      'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したことになります。');
+      'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">個人情報保護方針</a>に同意したことになります。');
   } else {
     const state = accountSync.state(), other = state.owner && state.owner !== user.ref;
     const head = add('div', 'agent-about-card account-user');
-    add('span', 'account-avatar', accountInitial(), head).setAttribute('aria-hidden', 'true');
+    const avatar = add('span', 'account-avatar', '', head);
+    avatar.setAttribute('aria-hidden', 'true'); paintAvatar(avatar, oldImage);
     const name = add('div', '', '', head);
     add('span', 'agent-about-title', user.name || tr('Signed in', 'サインイン中'), name);
     add('small', '', user.methods.map(accountMethodName).join(' · '), name);
@@ -641,7 +651,7 @@ function renderAccount() {
       button('sync', other ? tr('Add and sync', '追加して同期する') : state.owner ? tr('Resume sync', '同期を再開') : tr('Start sync', '同期を始める'), accountResume, add('div', 'agent-about-actions', '', sync));
     }
     const rows = add('div', 'agent-about-card agent-about-rows');
-    add('small', '', tr('Add or remove sign-in methods, or delete synced data or your account (opens tk.st)', '方法の追加と取り外し、同期したデータやアカウントの削除（tk.st が開きます）'),
+    add('small', '', tr('Change your name and photo, add or remove sign-in methods, or delete synced data or your account (opens tk.st)', '名前とアイコンの変更、方法の追加と取り外し、同期したデータやアカウントの削除（tk.st が開きます）'),
       button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
     button('logout', tr('Sign out', 'サインアウト'), accountLogout, rows);
   }

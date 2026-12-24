@@ -1,4 +1,4 @@
-/* 利用規約（/terms/）とプライバシーポリシー（/privacy/）の見た目 */
+/* 利用規約（/terms/）、個人情報保護方針（/privacy/）、特定商取引法に基づく表記（/tokushoho/）の見た目 */
 :root {
   color-scheme: light dark;
   --bg: #f7f9f8; --card: #ffffff; --line: #d3dcd9; --text: #17211e; --sub: #51625d; --accent: #08734f;
@@ -29,6 +29,10 @@ th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: l
 thead th { color: var(--sub); font-size: .8125rem; white-space: nowrap; }
 tbody th { font-weight: 600; }
 tbody tr:last-child > * { border-bottom: 0; }
+/* 項目と中身だけの表（特定商取引法に基づく表記）。見出しの行がないので、狭い画面でも見出しの名前を付けない */
+.facts th { width: 11em; }
+.facts ul { margin: 0; }
+.facts li:last-child { margin-bottom: 0; }
 @media (max-width: 600px) {
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tbody, tr, tbody th, td { display: block; }
@@ -36,7 +40,8 @@ tbody tr:last-child > * { border-bottom: 0; }
   tbody tr:last-child { border-bottom: 0; }
   tbody th, td { padding: 0; border: 0; }
   td { margin-top: 4px; }
-  td::before { content: attr(data-label) "："; color: var(--sub); font-size: .8125rem; }
+  td[data-label]::before { content: attr(data-label) "："; color: var(--sub); font-size: .8125rem; }
+  .facts th { width: auto; }
 }
 footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--sub); font-size: .875rem; }
 @media print { body { background: none; } header, footer { display: none; } }

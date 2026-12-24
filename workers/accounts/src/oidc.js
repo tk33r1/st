@@ -77,7 +77,7 @@ export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) 
 export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
 // Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
-async function management(env) {
+export async function management(env) {
   const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
   const response = await fetch(`${origin}/oauth/token`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
@@ -101,9 +101,23 @@ export async function deleteAuth0Users(env, subs) {
     if (!ok && status !== 404) throw new Error('mgmt_delete_' + status);
   }
 }
+// 登録したメールアドレス。並びの早いものを返し、どの方法にも無ければ空。権限（read:users）が無いと 403 になる
+export async function emailOf(call, subs) {
+  const found = await Promise.allSettled(subs.map(async sub => {
+    const response = await call('GET', sub, '?fields=email&include_fields=true');
+    if (response.status === 404) return '';
+    if (!response.ok) throw new Error('mgmt_email_' + response.status);
+    const { email } = await response.json();
+    return typeof email === 'string' ? email : '';
+  }));
+  const email = found.find(({ value }) => value)?.value, failed = found.find(({ reason }) => reason);
+  if (!email && failed) throw failed.reason; // 1つだけ失敗しても、ほかで分かれば出す
+  return email || '';
+}
 // 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
-export async function passkeysOf(env, sub) {
-  const call = await management(env), response = await call('GET', sub, '/authentication-methods');
+export async function passkeysOf(env, sub, call) {
+  call ||= await management(env);
+  const response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), ids = rows.filter(row => row.type === 'passkey').map(row => row.id);
   return {
