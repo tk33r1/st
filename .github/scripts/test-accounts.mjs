@@ -143,7 +143,7 @@ function browser(ctx, ip = '192.0.2.1') {
 }
 const google = { sub: 'google-oauth2|1', name: 'Shinya T', nickname: 'shinya' };
 const passkey = { sub: 'auth0|1', name: 'someone@example.com', nickname: 'someone' };
-const plain = ({ passkeys, gate, ...rest }) => rest;
+const plain = ({ passkeys, gate, closed, ...rest }) => rest;
 const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
@@ -603,9 +603,9 @@ test('パスワードの入口: パスキーがある人はパスワードで入
   // 1つでもあれば閉じる。同期しないパスキーでも同じ
   ctx.auth0.methods = [200, [PASSWORD, { ...KEY(), credential_device_type: 'single_device' }]];
   const other = browser(ctx);
-  assert.equal(await other.signIn(by('pwd')), 'password-off'); assert.equal(gateRow(ctx), 'shut'); assert.equal((await other.session()).user, null); assert.equal(other.jar.size, 0);
-  assert.equal(await other.signIn(by('passkey')), 'signed-in');
-  assert.equal(await gate(), 'shut'); assert.equal(gateRow(ctx), 'shut');
+  assert.equal(await other.signIn(by('pwd')), 'password-off'); assert.equal(gateRow(ctx), 'seen'); assert.ok((await me.session()).user); assert.equal((await other.session()).user, null); assert.equal(other.jar.size, 0);
+  assert.equal(await other.signIn(by('passkey')), 'signed-in-shut'); assert.equal(gateRow(ctx), 'shut'); assert.equal((await me.session()).user, null); // 本人がパスキーで来たときに知らせ、前からのサインインを終わらせる
+  assert.equal(await me.signIn(by('passkey')), 'signed-in'); assert.equal(await gate(), 'shut');
   const now = { auth_time: nowSeconds() };
   for (const intent of ['delete', 'email', 'passkey-remove', 'password-open']) {
     const start = await me.start({ intent }); if (intent === 'email') { assert.equal(start.status, 503); continue; }
@@ -652,6 +652,8 @@ test('パスワードの入口: 作ったその場では断らずに知らせ、
   const phone = browser(ctx); await phone.signIn(by('pwd'));
   let url = await me.start(); ctx.auth0.methods = [200, [PASSWORD, KEY('passkey|a', Date.now() + 1000)]];
   assert.equal(await me.finish(url, by('pwd')), 'signed-in-shut'); assert.equal(gateRow(ctx), 'shut'); assert.ok((await me.session()).user); assert.equal((await phone.session()).user, null); // 前からのサインインは終わる
+  // 閉じて知らせたあとは、その前に始めていたパスワードのサインインも断る
+  url = await phone.start(); ctx.auth0.methods = [200, [PASSWORD, KEY('passkey|a', Date.now() + 1000)]]; assert.equal(await phone.finish(url, by('pwd')), 'password-off');
   ctx.auth0.methods = [200, [PASSWORD, KEY()]]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); // 次からは断る
   ctx.auth0.methods = [500, {}]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); assert.equal(await browser(ctx).signIn(by('passkey')), 'signed-in');
   ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in'); // 見たことが無ければ、入れなくしない
@@ -1092,6 +1094,14 @@ test('アプリ: ブラウザで入り、1回限りの合図を合い鍵に替�
   // 同じ人のブラウザから、すべての端末でサインアウトするとアプリも止まる
   await web.signIn(google); assert.equal((await web.send('POST', '/user/api/logout', { body: { all: true } })).status, 200);
   assert.equal((await appCall(ctx, 'GET', path, { token, ref: user.ref })).status, 401);
+});
+
+test('アプリ: 入ったときにパスワードの入口が閉じたら知らせ、返事が届かなくても送り直せる', async () => {
+  const ctx = setup({ ...APP, ...GUARD }), old = browser(ctx); await old.signIn(by('passkey')); ctx.auth0.methods = [200, [PASSWORD, KEY()]];
+  const { back } = await appSignIn(ctx, by('passkey')), code = /code=([A-Za-z0-9_-]{43})$/.exec(back.hash)[1];
+  const exchange = async () => { const response = await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } }); assert.equal(response.status, 200); return response.json(); };
+  const first = await exchange(); assert.equal(first.shut, true); assert.equal((await old.session()).user, null);
+  const again = await exchange(); assert.equal(again.token, first.token); assert.equal(again.shut, false);
 });
 
 test('アプリ: サインアウト・期限切れの合図・取り消し・受け付けない始め方', async () => {
