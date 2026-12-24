@@ -1280,8 +1280,10 @@
       border-radius: 6px;
       transition: color var(--duration-fast), background-color var(--duration-fast);
     }
+    #btn-reload svg { display: block }
     #btn-sign-in {
       height: 25px;
+      margin-block: -4px; /* スマホの低いタイトルバーを押し広げない */
       padding: 0 9px;
       color: var(--text-color);
       background: var(--surface-hover);
