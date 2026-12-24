@@ -1370,10 +1370,12 @@ def build_deploy_notice(held, failed, plan_failed, sha, run_url):
         todo.append((f'{"・".join(failed)} の公開が途中で止まった（{"どれが止まったかは" if len(failed) > 1 else "止まった段階は"}実行の記録で見る）',
                      ['MAGI Chat Gate か公開のどちらで止まったかを見る（このお知らせを Claude Code に渡して調べさせればよい）',
                       'その間に手で別の版を公開していたときは、古いコードで上書きしないように止めている（記録に production_changed と出る）',
-                      '直したら、Actions の「Deploy Worker」で公開する']))
+                      'まだ新しいモデルが出ていなければ、直してから Actions の「Deploy Worker」で公開する（止まった実行のやり直しは、判断したときの版と合わずにまた止まることがある）']))
     names = '・'.join(sorted({h['worker'] for h in held} | set(failed))) or '関係する Worker'
-    out = ['# AIモデルの切り替えの公開', '',
-           f'**結論: 対応が必要です。新しいモデルは main に入りましたが、{names} は本番に出ていません（本番は前のモデルのまま）。**',
+    # 途中で止まった Worker は、その間に手で公開した版に新しいモデルが入っていることがあるので、本番が前のモデルとは言い切らない
+    conclusion = (f'確認が必要です。新しいモデルは main に入りましたが、{names} を自動で公開できませんでした。' if failed else
+                  f'対応が必要です。新しいモデルは main に入りましたが、{names} は本番に出ていません（本番は前のモデルのまま）。')
+    out = ['# AIモデルの切り替えの公開', '', f'**結論: {conclusion}**',
            '', '## やること', '']
     for i, (heading, lines) in enumerate(todo, 1):
         out.append(f'{i}. **{heading}**')

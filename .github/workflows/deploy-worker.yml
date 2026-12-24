@@ -37,10 +37,12 @@ permissions:
   contents: read
   actions: read # magi2 は同じコミットの MAGI Chat Gate の結果を読む（deploy-worker-core.yml）
 
-# 同じ Worker のデプロイを重ねない（後から押したほうを待たせる）
+# 同じ Worker のデプロイを重ねない（後から押したほうを待たせる）。AI モデルの自動の公開（ai-model-watch.yml）とも同じ組。
+# queue: max が無いと、待てるのは1件だけで、次が来ると先に待っていた公開が取り消される
 concurrency:
   group: deploy-worker-${{ inputs.worker }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:

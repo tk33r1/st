@@ -182,6 +182,7 @@ jobs:
     concurrency:
       group: deploy-worker-${{ matrix.worker }}
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       actions: read # 同じコミットの MAGI Chat Gate の結果を読む
@@ -197,10 +198,10 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
 
-  # 新しいモデルは main に入ったのに、本番に出せなかった Worker があれば知らせる（見送り・確かめる段階の失敗・公開の失敗）
+  # 新しいモデルは main に入ったのに、本番に出せなかった Worker があれば知らせる（見送り・確かめる段階の失敗・公開の失敗・途中の取り消し）
   deploy-notice:
     needs: [watch, plan, deploy]
-    if: ${{ always() && needs.watch.outputs.sha != '' && (needs.plan.result == 'failure' || (needs.plan.outputs.held != '' && needs.plan.outputs.held != '[]') || needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled') }}
+    if: ${{ always() && needs.watch.outputs.sha != '' && (needs.plan.result == 'failure' || needs.plan.result == 'cancelled' || (needs.plan.outputs.held != '' && needs.plan.outputs.held != '[]') || (needs.plan.outputs.deploy != '' && needs.plan.outputs.deploy != '[]' && needs.deploy.result != 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -217,8 +218,8 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         HELD: ${{ needs.plan.outputs.held || '[]' }}
-        FAILED: ${{ (needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled') && needs.plan.outputs.deploy || '[]' }}
-        PLAN_FAILED: ${{ needs.plan.result == 'failure' && 'true' || '' }}
+        FAILED: ${{ needs.plan.result == 'success' && needs.deploy.result != 'success' && needs.plan.outputs.deploy || '[]' }}
+        PLAN_FAILED: ${{ (needs.plan.result == 'failure' || needs.plan.result == 'cancelled') && 'true' || '' }}
         SHA: ${{ needs.watch.outputs.sha }}
       run: |
         body="$RUNNER_TEMP/notice.md"

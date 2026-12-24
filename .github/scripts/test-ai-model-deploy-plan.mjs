@@ -36,8 +36,8 @@ test('自動の公開: 判断した版を渡し、手動の公開と同じ組で
   const read = name => readFileSync(new URL('../workflows/' + name, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const watch = read('ai-model-watch.yml'), core = read('deploy-worker-core.yml');
   assert.match(watch, /expected-version-id: \$\{\{ fromJSON\(needs.plan.outputs.versions\)\[matrix.worker\] \}\}/);
-  assert.match(watch, /concurrency:\n +group: deploy-worker-\$\{\{ matrix.worker \}\}\n/);
-  assert.match(read('deploy-worker.yml'), /group: deploy-worker-\$\{\{ inputs.worker \}\}\n/);
+  assert.match(watch, /concurrency:\n +group: deploy-worker-\$\{\{ matrix.worker \}\}\n +cancel-in-progress: false\n +queue: max\n/);
+  assert.match(read('deploy-worker.yml'), /group: deploy-worker-\$\{\{ inputs.worker \}\}\n +cancel-in-progress: false\n +queue: max\n/);
   // 版を作る手順（キーの設定）と公開より前に確かめる
   const verify = core.indexOf('ai-model-deploy-plan.mjs --verify');
   assert(verify > 0 && verify < core.indexOf('wrangler secret put') && verify < core.indexOf('- name: Deploy\n'));

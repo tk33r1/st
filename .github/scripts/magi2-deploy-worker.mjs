@@ -34,4 +34,7 @@ async function main() {
   });
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)
-  main().catch(()=>{console.error('magi_deployment_failed');process.exitCode=1;});
+  main().catch(error=>{
+    // 中身はキーやCloudflareの応答を含みうるので出さない。版が変わって止めたことだけは分かるようにする
+    console.error('magi_deployment_failed'+(error?.message==='cloudflare_expectation_changed'?': production_changed':''));process.exitCode=1;
+  });

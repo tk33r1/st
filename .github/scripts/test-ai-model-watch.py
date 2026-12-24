@@ -328,7 +328,9 @@ class DeployNotice(unittest.TestCase):
         held = [{'worker': 'magi2', 'reason': 'pending', 'files': ['data/magi-versions.json']},
                 {'worker': 'games', 'reason': 'unknown', 'files': []}]
         text = m.build_deploy_notice(held, ['dj-request'], True, 'abc', 'https://example.invalid/run')
-        self.assertIn('**結論: 対応が必要です。', text)
+        self.assertIn('**結論: 確認が必要です。', text)
+        self.assertNotIn('前のモデルのまま', text)
+        self.assertIn('前のモデルのまま', m.build_deploy_notice(held, [], False, 'abc', 'https://example.invalid/run'))
         self.assertIn('`data/magi-versions.json`', text)
         self.assertIn('公開したコミットを読めなかった', text)
         self.assertIn('dj-request の公開が途中で止まった', text)
