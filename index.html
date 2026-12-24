@@ -3753,11 +3753,9 @@
     .copyright-text a:is(:hover, :focus-visible) { color: var(--text-color); text-decoration: underline }
     /* スマホ: 右の余白と同じだけ左を空けて中央に置く。文字の最小サイズなどで入らないときは折り返す。リンクは行の高さを変えずに、押せる範囲だけを広げる */
     @media (max-width: 767px) {
-      .copyright-text { box-sizing: border-box; flex-wrap: wrap; column-gap: 7px; row-gap: 0; padding-left: 0.8125rem }
+      .copyright-text { box-sizing: border-box; flex-wrap: wrap; row-gap: 0; padding-left: 0.8125rem }
       .copyright-text a { margin: -6px 0; padding: 6px 0 }
     }
-    @media (max-width: 379px) { .copyright-text { column-gap: 6px; padding-left: 0 } }
-    @media (max-width: 349px) { .copyright-name { display: none } }
     /* 右の行・列や言語の表示に重なる幅では、上の行に分ける */
     @media (min-width: 768px) and (max-width: 959px) {
       #terminal-footer { flex-direction: column }
@@ -5280,10 +5278,10 @@
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"
         style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span>© <span
-          id="copyright-year"></span><span class="copyright-name"> Shinya Takeda</span></span>
-        <a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a>
-        <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a>
-        <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span>
+          id="copyright-year"></span> Shinya Takeda</span>
+        <a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護">Privacy</a>
+        <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="規約">Terms</a>
+        <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特商法表記">Commercial Disclosure</a></span>
     </footer>
   </div>
 
