@@ -143,7 +143,7 @@ function browser(ctx, ip = '192.0.2.1') {
 }
 const google = { sub: 'google-oauth2|1', name: 'Shinya T', nickname: 'shinya' };
 const passkey = { sub: 'auth0|1', name: 'someone@example.com', nickname: 'someone' };
-const plain = ({ passkeys, gate, closed, ...rest }) => rest;
+const plain = ({ passkeys, gate, left, closed, ...rest }) => rest;
 const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
@@ -592,7 +592,7 @@ test('パスキーだけを外す: ただ1つの入り方と、足したばか�
 const VIA = 'https://tk.st/via', by = name => ({ ...passkey, [VIA]: name });
 const GUARD = { ...MANAGEMENT, PASSWORD_GUARD: 'true' };
 const KEY = (id = 'passkey|a', created = Date.now() - 86400000) => ({ type: 'passkey', id, created_at: new Date(created).toISOString() }), PASSWORD = { type: 'password', id: 'p' };
-const gateRow = ctx => ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE app = 'password'").get()?.body;
+const gateRow = ctx => ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE app = 'password'").get()?.body.split(':')[0];
 test('パスワードの入口: パスキーがある人はパスワードで入れず、本人確認にも使えない', async () => {
   const ctx = setup(GUARD), me = browser(ctx), gate = async () => (await (await me.send('GET', '/user/api/passkey')).json()).gate;
   assert.equal(await me.signIn(by('pwd')), 'created'); ctx.auth0.methods = [200, [PASSWORD]];
@@ -635,6 +635,15 @@ test('パスワードの入口: 本人確認をすれば開けられ、閉じる
   assert.equal(await set(false), 'shut'); assert.equal((await phone.session()).user, null); assert.ok((await me.session()).user); assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off');
   await me.finish(await me.start({ intent: 'passkey-remove', passkey: 'passkey|a' }), { ...by('passkey'), ...now }); assert.equal(await me.remove('passkey-remove-passkey|a'), 'passkey-removed');
   assert.equal(gateRow(ctx), undefined); assert.equal(await set(false), 409); assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in');
+  // 1時間で、自動で閉じる。その間に入った端末は、サインインしたまま
+  ctx.auth0.methods = [200, [PASSWORD, KEY()]]; await me.session();
+  assert.equal(await me.finish(await me.start({ intent: 'password-open' }), { ...by('passkey'), ...now }), 'confirm-password-open'); assert.equal(await set(true), 'open');
+  const state = async () => (await me.send('GET', '/user/api/passkey')).json(), tv = browser(ctx); assert.equal(await tv.signIn(by('pwd')), 'signed-in');
+  const { left } = await state(); assert.ok(left > 3590000 && left <= 3600000);
+  ctx.env.DB.db.prepare("UPDATE sync_items SET body = 'open:' || (substr(body, 6) - 3600000) WHERE app = 'password'").run();
+  const after = await state(); assert.equal(after.gate, 'shut'); assert.equal(after.left, 0); assert.equal(after.closed, false);
+  assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off'); assert.ok((await tv.session()).user); assert.equal(await browser(ctx).signIn(by('passkey')), 'signed-in');
+  ctx.auth0.methods = [500, {}]; assert.equal(await browser(ctx).signIn(by('pwd')), 'password-off');
   // 足したばかりのほかの方法では、開けられない
   ctx.auth0.methods = [200, [PASSWORD, KEY()]]; ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run(); await me.session();
   await me.finish(await me.start({ intent: 'link', method: 'google' }), google);
