@@ -486,7 +486,7 @@ async function finishDeletion(env, userId, log) {
 // パスキーの有無とメールアドレスは Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にするか、出さない）
 // メールアドレスで登録した方法を先に見る
 const methodsOf = async (env, userId) => (await env.DB.prepare("SELECT sub, method FROM identities WHERE user_id = ?1 ORDER BY method <> 'passkey', created_at").bind(userId).all()).results;
-const emailOfUser = async (env, call, userId) => emailOf(call, (await methodsOf(env, userId)).map(row => row.sub));
+const emailOfUser = async (env, call, userId) => emailOf(call, (await methodsOf(env, userId)).map(row => row.sub), { sure: true });
 async function passkeyState(request, env, log) {
   const user = await requireSyncUser(request, env);
   const results = await methodsOf(env, user.id);

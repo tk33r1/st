@@ -104,7 +104,7 @@ export async function deleteAuth0Users(env, subs) {
   }
 }
 // 登録したメールアドレス。並びの早いものを返し、どの方法にも無ければ空。権限（read:users）が無いと 403 になる
-export async function emailOf(call, subs) {
+export async function emailOf(call, subs, { sure = false } = {}) {
   const found = await Promise.allSettled(subs.map(async sub => {
     const response = await call('GET', sub, '?fields=email&include_fields=true');
     if (response.status === 404) return '';
@@ -113,7 +113,7 @@ export async function emailOf(call, subs) {
     return typeof email === 'string' ? email : '';
   }));
   const email = found.find(({ value }) => value)?.value, failed = found.find(({ reason }) => reason);
-  if (!email && failed) throw failed.reason; // 1つだけ失敗しても、ほかで分かれば出す
+  if (failed && (sure || !email)) throw failed.reason; // 1つだけ失敗しても、ほかで分かれば出す。sure は、取り違えると困るとき
   return email || '';
 }
 // 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
