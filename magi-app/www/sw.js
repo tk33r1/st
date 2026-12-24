@@ -1,9 +1,9 @@
 /* MAGI PWA service worker — cache the app shell only.
  * API calls (/magi2/*) are always network: never cache streamed responses. */
-var CACHE = 'magi-shell-v239';
+var CACHE = 'magi-shell-v240';
 // Shell files, icons included (they are committed in www/).
 var CORE = [
-  './', './index.html', './app.js?v=20261224_6', './account.js?v=20261224_3', './web-history.js?v=20261222_1', './share-image.js?v=20261102_2', './app-theme.js?v=20261220_1', './manifest.webmanifest',
+  './', './index.html', './app.js?v=20261224_7', './account.js?v=20261224_3', './web-history.js?v=20261222_1', './share-image.js?v=20261102_2', './app-theme.js?v=20261220_1', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'
 ];
 
