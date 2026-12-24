@@ -19899,7 +19899,7 @@ function accountReadSettings() {
           showToast(tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。'), 'info');
         }));
       }
-      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || !managing && accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus(); // 管理の画面は、開いたときに「外す」を選んだ状態にしない
+      if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || mailing && accountOptions.querySelector(`[data-value="${accountMail.sent ? 'email-code' : 'email-new'}"]:not(:disabled)`) || !managing && accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus(); // 管理の画面は、開いたときに「外す」を選んだ状態にしない
     }
     function positionAccount() {
       const rect = accountButton.getBoundingClientRect();
