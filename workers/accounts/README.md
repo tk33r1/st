@@ -76,9 +76,10 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 2. 本人の返信があり、3日待っても「止めてほしい」という連絡が無ければ開ける。Auth0 の User Management で本人を探して `user_id`（`auth0|…`）を控え、次を実行する。
 
    ```bash
-   npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --command "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT user_id, 'password', 'gate', 1, 'open', 4, unixepoch() * 1000 FROM identities WHERE sub = 'auth0|…' ON CONFLICT (user_id, app, id) DO UPDATE SET body = 'open', size = 4, updated_at = excluded.updated_at"
+   npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --command "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT user_id, 'password', 'gate', 1, 'open:' || ((unixepoch() + 86400) * 1000), 18, unixepoch() * 1000 FROM identities WHERE sub = 'auth0|…' ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at"
    ```
-3. パスワードを決め直して入れたら、失くしたパスキーを外し、新しいパスキーを作って、パスワードをオフに戻してもらう。
+   開いているのは24時間。過ぎると自動で閉じるので、開けたことをすぐに知らせる。
+3. パスワードを決め直して入れたら、失くしたパスキーを外し、新しいパスキーを作ってもらう。
 
 全員のパスワードをすぐに開けるときは、`PASSWORD_GUARD` を `"false"` にしてデプロイする。
 
@@ -99,7 +100,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - サインインの方法を1つ外すこと（Auth0 の利用者の一覧からも消える）、「パスキーを追加」でパスワードのあとにパスキーを作る画面が出ること
 - パスキーの一覧: 端末とブラウザの組み合わせごとに、保存先の名前、端末、「同期なし」が実際と合うこと。1つだけ外せること
 - メールアドレスの変更: コードが届き、替えた後に新しいアドレスとパスワードで入れて、作ってあるパスキーでも入れること。前のアドレスに知らせが届くこと
-- パスワードの入口: パスキーを作ると知らせが出ること、パスワードでは断られ、パスキーでは入れること、「アカウントの管理」のスイッチで開けられること
+- パスワードの入口: パスキーを作ると知らせが出ること、パスワードでは断られ、パスキーでは入れること、「アカウントの管理」のスイッチで1時間だけ開けられること
 - アカウントの削除: 本人確認の戻りに `auth_time` が入ること、Auth0 の利用者の一覧から消えること、Google を選んだときに Google が確かめ直すか（Google にサインインしたままのブラウザでは、選ぶだけで通るかもしれない）
 
 ## まだ確かめていないこと

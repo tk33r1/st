@@ -510,8 +510,15 @@ async function finishDeletion(env, userId, log) {
 // 1つでもあれば閉じ、本人は「アカウントの管理」で開けられる。入れなくなった人は、問い合わせを受けて運営者が開ける（README）。
 // Auth0 は、パスワードが合えば必ず通す。断るのは、戻ってきたここ
 // 本人の選択と、最後に見た状態を、sync_items に1行だけ置く（app = 'password'、id = 'gate'）。
-// open 本人が開けた、shut 閉じた（ほかの端末をサインアウトし、本人に知らせた）、seen パスワードで来た人を断っただけで、本人にはまだ知らせていない
-const gateOf = async (env, userId) => (await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate'").bind(userId).first())?.body || '';
+// open:時刻 本人が開けた（その時刻まで。過ぎたら shut と同じ）、shut 閉じた（ほかの端末をサインアウトし、本人に知らせた）、seen パスワードで来た人を断っただけで、本人にはまだ知らせていない
+const OPEN_FOR = 60 * 60 * 1000;
+const gateLeft = async (env, userId) => {
+  const body = (await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate'").bind(userId).first())?.body || '';
+  if (!body.startsWith('open')) return { gate: body, left: 0 };
+  const left = Number(body.slice(5)) - Date.now();
+  return left > 0 ? { gate: 'open', left } : { gate: 'shut', left: 0 };
+};
+const gateOf = async (env, userId) => (await gateLeft(env, userId)).gate;
 // 本人が開けた選択は、本人が閉じるまで上書きしない。読んでから書くまでの間に、別の画面で開けていることもある。変わったら true
 const setGate = async (env, userId, value, own = false) => !!await env.DB.prepare(
   `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'gate', 1, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
@@ -571,8 +578,8 @@ async function setPassword(request, env) {
       "DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'password-open' AND used = 2 AND expires_at > ?3 RETURNING 1"
     ).bind(await sha256(browser), user.id, Date.now()).first();
     if (!confirmed) throw new HttpError(403, 'confirm_required');
-    await setGate(env, user.id, 'open', true);
-    return json({ gate: 'open' }, 200, [cookie(BROWSER, '', 0)]);
+    await setGate(env, user.id, 'open:' + (Date.now() + OPEN_FOR), true);
+    return json({ gate: 'open', left: OPEN_FOR }, 200, [cookie(BROWSER, '', 0)]);
   }
   await setGate(env, user.id, 'shut', true);
   await signOutOthers(env, user.id, user.hash);
@@ -593,12 +600,12 @@ async function passkeyState(request, env, log) {
   try { call = await management(env); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async ({ list, password, deletable: can }) => {
-      const other = await spare(env, user, 'passkey'), gate = guarded(env) ? await gateOf(env, user.id) : null;
+      const other = await spare(env, user, 'passkey'), { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const closed = gate !== null && await noteGate(env, user.id, { list, password }, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
       return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || password || other),
-        // パスワードの入口。shut 閉じている、open 本人が開けた、none パスキーがまだ無い、null この仕組みを動かしていない
-        gate: gate === null ? null : !list.length ? 'none' : gate === 'open' ? 'open' : 'shut', closed,
+        // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない
+        gate: gate === null ? null : !list.length ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
         passkeys: list.map(row => ({ ...row, name: names.find(({ id }) => id === row.id)?.body || '' })) };
     }).catch(failed('passkey_unknown', unknown)) : unknown,
     emailsOf(call, results.map(row => row.sub)).then(found => ({ email: firstEmail(found), emails: Object.fromEntries(results.flatMap(({ method }, at) => found[at].value ? [[method, found[at].value]] : [])) }))
