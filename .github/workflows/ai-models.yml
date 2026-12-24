@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   check:
+    # リポジトリ内のブランチは push で検査済みなので、PR では繰り返さない。フォークの PR は push が来ない
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
     - name: Checkout repository

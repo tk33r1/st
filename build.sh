@@ -12,9 +12,10 @@ cd "$(dirname "$0")"
 OUT=_site
 SEARCH_BUILD_PYTHON="${SEARCH_BUILD_PYTHON:-python3}"
 
-# 最重要の会話契約を先に検査し、Pagesでは同じSHAの実ブラウザ・Java検査も待つ。
+# 最重要の会話契約を先に検査し、Pagesの本番（main）では実ブラウザ・Java検査の合格も待つ。
+# main 以外は見本（*.st-dmt.pages.dev）なので待たない。ブランチ名が分からないときは本番とみなして待つ。
 node .github/scripts/magi-chat-contract.mjs
-if [ "${CF_PAGES:-}" = "1" ]; then
+if [ "${CF_PAGES:-}" = "1" ] && [ "${CF_PAGES_BRANCH:-main}" = "main" ]; then
   node .github/scripts/wait-magi-chat-check.mjs
 fi
 

@@ -358,7 +358,7 @@
           };
         };
         checks.set(run.sha, { android: newest('android', 'github-actions'), browser: newest('browser', 'github-actions'), pages: newest('Cloudflare Pages', 'cloudflare-workers-and-pages') });
-        if (!active(phase(run))) settled.add(run.sha);
+        if (run.status === 'completed' && !active(phase(run))) settled.add(run.sha); // 同じ中身の合格で、検査の途中に公開されることがある
       }
 
       // 残りの回数を、回復する時刻まで持たせる間隔にする（1回の更新で最大2回読む）
