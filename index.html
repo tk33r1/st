@@ -19672,7 +19672,7 @@ function accountReadSettings() {
             invalid_email: tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), same_email: tr('That is already your email address.', 'いまと同じメールアドレスです。'),
             too_many_mails: usable ? tr('No more codes can be sent today. The code you already received still works within 10 minutes.', '今日はもうコードを送れません。前に届いたコードは、10分以内なら使えます。') : tr('No more codes can be sent today. Try again tomorrow.', '今日はもうコードを送れません。明日お試しください。'), mail_failed: tr('The code could not be sent. Try again later.', 'コードを送れませんでした。時間をおいてお試しください。'),
             wrong_code: tr('That code is not right.', 'コードが違います。'), email_in_use: tr('That address is used by another account, so nothing was changed.', 'そのアドレスは別のアカウントで使われているので、変えていません。'),
-            confirm_required: unsure ? tr('We could not check whether your email address was changed. Check the address shown below.', 'メールアドレスが変わったかを確かめられませんでした。下に出ているアドレスを確かめてください。') : tr('Too much time passed or too many wrong codes were entered. Nothing was changed. Start again from “Edit”.', '時間が切れたか、コードを何度も間違えたので、変えていません。「編集」からもう一度やり直してください。')
+            confirm_required: unsure ? tr('We could not check whether your email address was changed. Open Manage account again later and check the address shown there.', 'メールアドレスが変わったかを確かめられませんでした。時間をおいて「アカウントの管理」を開き、出ているアドレスを確かめてください。') : tr('Too much time passed or too many wrong codes were entered. Nothing was changed. Start again from “Edit”.', '時間が切れたか、コードを何度も間違えたので、変えていません。「編集」からもう一度やり直してください。')
           }, note = Object.hasOwn(notes, error.code) && notes[error.code];
           if (!note) return false;
           if (error.code === 'confirm_required') { forgetAuth0(); keepMail(null); accountView = 'manage'; accountNote = note; }
@@ -19687,10 +19687,15 @@ function accountReadSettings() {
           if (!to.value.trim() || !to.checkValidity()) { fail(tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), 'email-new'); return; }
           accountNote = '';
           accountAction(async () => {
-            try { await accountRequest('POST', 'email', { email: mail.to.trim() }); }
-            catch (error) { if (accountMail === mail && !mailFailed(error)) throw error; return; }
+            let unsure;
+            try { ({ unsure } = await accountRequest('POST', 'email', { email: mail.to.trim() })); }
+            catch (error) {
+              if (error.status) { if (error.status === 401 || accountMail === mail && !mailFailed(error)) throw error; return; }
+              unsure = true; // 返事だけが届かず、メールは届いていることがある
+            }
             if (accountMail !== mail) return; // 待つ間に閉じたら、続きを残さない
-            Object.assign(mail, { sent: true, sentTo: mail.to.trim(), until: Date.now() + 600000, code: '' }); keepMail(mail); accountNote = tr('We sent a code. It works for 10 minutes.', 'コードを送りました。10分以内に入れてください。');
+            Object.assign(mail, { sent: true, sentTo: mail.to.trim(), until: Date.now() + 600000, code: '' }); keepMail(mail); accountNote = unsure ? tr('We could not check whether the code was sent. If it arrives, enter it. If not, choose Edit and send it again.', 'コードを送れたかを確かめられませんでした。届いたら、入れてください。届かなければ、「直す」から送り直してください。')
+              : tr('We sent a code. It works for 10 minutes.', 'コードを送りました。10分以内に入れてください。');
           }).then(() => { if (mail.sent) renderAccount(true, 'email-code'); });
         };
         const change = () => {
@@ -19702,7 +19707,7 @@ function accountReadSettings() {
               // 返事だけが届かなかったときは、サーバーではもう変わっていることがある
               const lost = !error.status || error.status >= 500 || error.code === 'confirm_required';
               const now = lost && (await accountRequest('GET', 'passkey').catch(() => ({}))).emails?.passkey; // ほかの方法のアドレスと取り違えない
-              if (!now || now.toLowerCase() !== mail.to.trim().toLowerCase()) { if (accountMail === mail && !mailFailed(error, lost && !now)) throw error; return; }
+              if (!now || now.toLowerCase() !== mail.to.trim().toLowerCase()) { if (error.status === 401 || accountMail === mail && !mailFailed(error, lost && !now)) throw error; return; }
             }
             if (accountMail !== mail) return forgetAuth0();
             forgetAuth0(); keepMail(null); accountView = 'manage'; accountNote = tr('Your email address was changed.', 'メールアドレスを変更しました。');

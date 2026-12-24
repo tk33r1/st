@@ -656,10 +656,10 @@ test('メールアドレスの変更: 本人確認と、新しいアドレスに
   assert.equal(await verify('taken@example.com', code()), 'email_in_use'); assert.equal(own(), 'new@example.com');
   ctx.auth0.mailStatus = 500; for (let i = 0; i < 6; i++) assert.equal(await send('next@example.com'), 'mail_failed'); ctx.auth0.mailStatus = 0; // 届かなかった分は、回数に数えない
   await send('next@example.com'); await send('next@example.com'); assert.equal(await send('next@example.com'), 'too_many_mails'); // 1日5通まで
-  ctx.auth0.patchStatus = 500; assert.equal(await verify('next@example.com', code()), 'internal'); assert.equal(own(), 'new@example.com'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['next@example.com']); // 変わっていないと分かれば、知らせない
+  const last = code(); ctx.auth0.patchStatus = 500; assert.equal(await verify('next@example.com', last), 'internal'); assert.equal(own(), 'new@example.com'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['new@example.com']); // あとから変わることもあるので、知らせる
   // 変えたあとの返事だけが届かなくても、変わったものとして、前のアドレスに知らせる
   ctx.auth0.patchApplied = true;
-  assert.deepEqual(await verify('next@example.com', code()), { changed: true }); assert.equal(own(), 'next@example.com'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['new@example.com']);
+  assert.deepEqual(await verify('next@example.com', last), { changed: true }); assert.equal(own(), 'next@example.com'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['new@example.com']);
 });
 
 test('メールアドレスの変更: 返事が届かなくても、届いたコードは使え、前のアドレスへの知らせは抜けない', async () => {
@@ -668,15 +668,21 @@ test('メールアドレスの変更: 返事が届かなくても、届いたコ
   const post = async (path, body) => { const response = await me.send('POST', path, { body }), result = await response.json(); return result.error || result; };
   const send = email => post('/user/api/email', { email }), verify = (email, code) => post('/user/api/email/verify', { email, code }), code = at => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(at).text)[1];
   await me.finish(await me.start({ intent: 'email' }), { ...passkey, ...now }); await send('new@example.com');
-  ctx.auth0.mailLost = true; assert.equal(await send('new@example.com'), 'mail_failed'); ctx.auth0.mailLost = false;
-  // 送れたか分からないときは、前のコードも新しいコードも使える。変わったかも分からなければ、そう書いて知らせる
+  // はっきり断られたら、前のコードと試した回数はそのまま。送れたか分からないときは、送ったものとして扱う
+  const right = code(-1), wrong = right === '111111' ? '222222' : '111111'; ctx.auth0.mailStatus = 500;
+  for (let i = 0; i < 2; i++) { assert.equal(await verify('new@example.com', wrong), 'wrong_code'); assert.equal(await send('new@example.com'), 'mail_failed'); } ctx.auth0.mailStatus = 0;
+  assert.equal(JSON.parse(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'email'").get().verifier).tries, 2);
+  ctx.auth0.patchStatus = 429; assert.equal(await verify('new@example.com', right), 'internal'); assert.equal(ctx.auth0.mails.length, 1); // 断られた変更は、知らせない
+  ctx.auth0.patchStatus = 0; ctx.auth0.mailLost = true; assert.deepEqual(await send('new@example.com'), { sent: true, unsure: true }); ctx.auth0.mailLost = false;
+  assert.ok(right === code(-1) || await verify('new@example.com', right) === 'wrong_code');
+  const sent = code(-1); // 変わったかを確かめられなければ、そう書いて知らせる
   Object.assign(ctx.auth0, { patchStatus: 500, patchApplied: true, patchBlind: true });
-  assert.equal(await verify('new@example.com', code(0)), 'internal'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['old@example.com']); assert.match(ctx.auth0.mails.at(-1).text, /変わっていないこともあります/);
+  assert.equal(await verify('new@example.com', sent), 'internal'); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['old@example.com']); assert.match(ctx.auth0.mails.at(-1).text, /変わっていないこともあります/);
   Object.assign(ctx.auth0, { patchStatus: 0, emailStatus: 0, patchBlind: false }); ctx.auth0.emails['auth0|1'] = 'old@example.com';
-  assert.deepEqual(await verify('new@example.com', code(1)), { changed: true });
+  assert.deepEqual(await verify('new@example.com', sent), { changed: true });
   // はっきり断られた分は数えないが、試せるのは1日20回まで
   await me.finish(await me.start({ intent: 'email' }), { ...passkey, ...now }); ctx.auth0.mailStatus = 429;
-  for (let i = 0; i < 18; i++) assert.equal(await send('next@example.com'), 'mail_failed');
+  for (let i = 0; i < 16; i++) assert.equal(await send('next@example.com'), 'mail_failed');
   assert.equal(await send('next@example.com'), 'too_many_mails');
 });
 
