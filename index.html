@@ -19075,13 +19075,16 @@ function accountReadSettings() {
     }
     // サインインの方法が変わったら、Auth0 に聞き直す
     function forgetAuth0() { accountPasskey = accountPassword = undefined; accountGate = null; accountPasskeys = []; accountEmails = {}; accountMailable = false; accountEmail = { ref: '', value: '' }; }
+    // パスワードの入口が新しく閉じたときの知らせ
+    const shutNote = () => tr('You have a passkey, so your password can no longer be used to sign in. Your other devices were signed out. You can change this in Manage account.', 'パスキーがあるので、これからはパスワードでは入れません。ほかの端末はサインアウトしました。「アカウントの管理」で変えられます。');
     // 「アカウントの管理」を開いたときに1回だけ聞く
     async function askPasskey() {
       const owner = account.user.ref;
       accountPasskey = 'asking';
-      const { passkey, removable, password, email, passkeys, emails, mail, gate } = await accountRequest('GET', 'passkey').catch(() => ({}));
+      const { passkey, removable, password, email, passkeys, emails, mail, gate, closed } = await accountRequest('GET', 'passkey').catch(() => ({}));
       if (account?.user?.ref !== owner) return;
       if (typeof email === 'string') accountEmail = { ref: owner, value: email };
+      if (closed) accountNote = [accountNote, shutNote()].filter(Boolean).join(' ');
       accountGate = gate || null; // パスワードの入口: shut 閉じている、open 本人が開けた、none パスキーがまだ無い、null この仕組みを使っていない
       accountPasskeys = Array.isArray(passkeys) ? passkeys : []; accountEmails = emails || {}; accountMailable = !!mail;
       accountPasskey = accountDialog.open ? passkey ?? null : undefined; accountPasskeyRemovable = !!removable; accountPassword = password; // 待つ間に閉じていたら、次に開いたときに聞き直す
@@ -20034,7 +20037,7 @@ function accountReadSettings() {
       }, result);
       // 「アカウントの管理」から始めたことは、終わったらそこに戻る
       const managed = good && !['signed-in', 'created'].includes(result), confirm = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove|email|password-open)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
-      const told = shut ? tr(' You have a passkey, so your password can no longer be used to sign in. Your other devices were signed out. You can change this in Manage account.', 'パスキーがあるので、これからはパスワードでは入れません。ほかの端末はサインアウトしました。「アカウントの管理」で変えられます。') : '';
+      const told = shut ? ' ' + shutNote() : '';
       if (good && !managed) showToast(good + told, 'info');
       if (manage || result && (!good || managed)) {
         accountNote = managed ? good + told : good || confirm ? '' : pick({
@@ -20047,7 +20050,7 @@ function accountReadSettings() {
           'confirm-delete': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
           mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
           ...keptNotes(),
-          'too-new-email': tr('A method added within the last 7 days cannot be used to change your email address. Confirm with your password, your passkey, or an older method.', '足してから7日たっていない方法では、メールアドレスを変えられません。パスワードかパスキー、または前からある方法で確かめてください。'),
+          'too-new-email': tr('A method added within the last 7 days cannot be used to change your email address. Confirm with your passkey (or your password, if you have no passkey) or an older method.', '足してから7日たっていない方法では、メールアドレスを変えられません。パスキー（無ければパスワード）か、前からある方法で確かめてください。'),
           'too-new-password': tr('A method added within the last 7 days cannot be used to turn on your password. Confirm with your passkey or an older method.', '足してから7日たっていない方法では、パスワードをオンにできません。パスキーか、前からある方法で確かめてください。'),
           'password-off': tr('This account has a passkey, so its password cannot be used. Use your passkey or another method you connected. If you can’t, contact us from the Contact page on tk.st.', 'このアカウントにはパスキーがあるので、パスワードでは入れません。パスキーか、接続してあるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
           'other-email': tr('That email address differs from the one on your profile, so it was not added. Try again with the same address.', 'プロフィールのメールアドレスと違うので、追加していません。同じメールアドレスで、もう一度お試しください。'),

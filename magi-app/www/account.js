@@ -489,7 +489,7 @@ function accountArrived(result, started = true) {
   accountTouch(500);
   accountNote = '';
   if (signedIn) {
-    agentToast(result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました')
+    agentToast((result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました'))
       + (shut ? tr(' Your password no longer works here. Use your passkey next time. Your other devices were signed out.', '。これからはパスワードでは入れません。次からはパスキーで入ってください（ほかの端末はサインアウトしました）') : ''));
     renderAccount(); return;
   }
