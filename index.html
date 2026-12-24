@@ -19375,14 +19375,15 @@ function accountReadSettings() {
         const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
         for (const method of [...new Set([...offered, ...user.methods])]) {
           const own = user.methods.includes(method), name = methodName(method), ja = name + (method === 'passkey' ? '' : ' '), icon = method === 'passkey' ? 'mail' : method;
-          // 最後の1つは外せない（入れなくなる）
-          const removable = own && account.enabled && account.deletable && user.methods.some(other => other !== method && offered.includes(other));
-          methods(name, own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), icon,
+          // 最後の1つは外せない（入れなくなる）。ボタンが無い理由を、状態の横に書く
+          const manageable = own && account.enabled && account.deletable, spare = user.methods.some(other => other !== method && offered.includes(other));
+          const removable = manageable && spare, last = manageable && !spare ? tr(' · Add another method to remove it', '・ほかの方法を追加すると外せます') : '';
+          methods(name, own ? tr('Connected', '接続済み') + last : tr('Not connected', '未接続'), icon,
             !own ? ['link-' + method, tr('Add', '追加'), tr('Add ' + name, ja + 'を追加'), () => accountStart('link', method)]
               : removable && ['unlink-' + method, tr('Remove', '外す'), tr('Remove ' + name, ja + 'を外す'), () => showAccountView('unlink-' + method)]);
           // パスキーがもうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
           if (method === 'passkey' && own && offered.includes(method)) methods(tr('Passkey', 'パスキー'),
-            accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountPasskey ? tr('Added', '登録済み') : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
+            accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountPasskey ? tr('Added', '登録済み') + (accountPasskeyRemovable ? '' : last) : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
             accountPasskey === true ? accountPasskeyRemovable && account.enabled && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(tr('Synced data', '同期したデータ'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
