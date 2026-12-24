@@ -315,7 +315,7 @@ async function refreshAccount() {
   if (account !== before) return account;
   if (before && before.user?.ref !== current.user?.ref) { clearTimeout(accountTimer); accountNote = accountSyncNote = accountTold = ''; accountSyncShown = false; }
   account = current;
-  accountAutoSync();
+  if (before) accountAutoSync(); // 開いたときは initAccount が始める
   renderAccount();
   return account;
 }
@@ -467,21 +467,22 @@ async function runAccountSync() {
   }
 }
 // サインインしている間は、いつも同期する。始めるかどうかは聞かない（2026-12-25 の本人の希望）。前に別のアカウントで使っていた端末の会話も、今のアカウントに足す。
-// 止めておくのは、この端末の履歴をすべて削除したときだけ（「同期を再開」を押すか、サインアウトして入り直すと、また始まる）
-function accountAutoSync() {
+// 止めておくのは、この端末の履歴をすべて削除したときだけ（「同期を再開」を押すか、もう一度サインインすると、また始まる）。arrived は、サインインから戻ったとき
+function accountAutoSync(arrived = false) {
   if (!account?.user) return;
   try {
-    const state = accountSync.state(), { ref, epoch } = account.user;
-    if (state.owner === ref && state.epoch === epoch && !state.left) return;
+    const state = accountSync.state(), { ref, epoch } = account.user, cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
+    if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
     accountSync.turnOn(ref, epoch);
     accountSyncNote = accountTold = '';
     accountTouch(500);
+    if (!arrived && state.owner !== ref) accountNotice(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'));
   } catch (_) {} // 保存できないブラウザでは同期しない（メニューに「同期を再開」が出る）
 }
 // サインインの結果を知らせる
 function accountArrived(result) {
   const signedIn = ['signed-in', 'created'].includes(result) && !!account?.user;
-  accountAutoSync();
+  accountAutoSync(signedIn);
   accountTouch(500);
   accountNote = '';
   if (signedIn) {
@@ -705,7 +706,7 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
     document.addEventListener('visibilitychange', retry);
     return;
   }
-  if (result) accountArrived(result);
+  if (result) accountArrived(result); else { accountAutoSync(); renderAccount(); }
   accountTouch(1500);
   setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
   window.addEventListener('online', () => accountTouch(500));

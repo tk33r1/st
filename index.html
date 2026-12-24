@@ -3463,9 +3463,16 @@
     #account-options .account-photo .account-avatar { width: 100%; height: 100%; font-size: 38px }
     #account-options .account-photo svg { position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border: 1px solid var(--border-color); border-radius: 50%; background: var(--surface-color); color: var(--text-color); box-shadow: 0 1px 3px rgba(0, 0, 0, .18) }
     #account-options .account-photo [data-value="photo"]:not(:disabled):hover svg { background: var(--primary-bg) }
-    /* 「写真を外す」が出ても下が動かないよう、場所を空けておく */
-    #account-options .account-photo > div { display: grid; min-height: 44px }
-    #account-options .account-photo [data-value="no-photo"] { width: auto; min-height: 44px; padding: 4px 12px; color: var(--secondary-color); font-size: 13px }
+    .account-avatar:has(img) { background: transparent }
+    /* 画像を調整。丸の中がアイコンになり、外にはみ出した分は薄く見せる */
+    .account-crop { --crop: 224px; position: relative; display: grid; place-items: center; height: 300px; margin: 18px -24px 0; overflow: hidden; outline: 0; cursor: grab; touch-action: none; user-select: none }
+    .account-crop:active { cursor: grabbing }
+    .account-crop img { position: absolute; max-width: none; pointer-events: none }
+    .account-crop::after { content: ''; position: absolute; width: var(--crop); height: var(--crop); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-color), 0 0 0 999px color-mix(in srgb, var(--surface-color) 72%, transparent); pointer-events: none }
+    .account-crop:focus-visible::after { outline: 2px solid var(--primary-color); outline-offset: 2px }
+    #account-options .account-zoom { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px }
+    #account-options .account-zoom button { flex: none; justify-content: center; width: 44px; min-width: 0; min-height: 44px; padding: 0; font-size: 20px }
+    #account-options .account-zoom input { width: 190px; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--primary-color) }
     #account-options .account-field { display: block; padding: 9px 14px 7px; border: 1px solid var(--border-color); border-radius: 10px; color: var(--secondary-color); font-size: 12px; line-height: 1.4; cursor: text }
     #account-options .account-field:focus-within { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) }
     #account-name { display: block; width: 100%; min-height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-color); font: 16px/1.4 var(--font-sans) }
@@ -18950,7 +18957,7 @@ function accountReadSettings() {
     // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => Object.hasOwn(ACCOUNT_METHODS, method));
     const accountManageKey = 'tk.account.manage';
-    // accountView: 未サインインなら ''（メニュー）か 'signin'・'signup'（中央の画面）、サインイン中なら '' か 'manage'・'profile'・'clear'・'delete'
+    // accountView: 未サインインなら ''（メニュー）か 'signin'・'signup'（中央の画面）、サインイン中なら '' か 'manage'・'profile'・'photo'（画像を調整）・'delete'
     // accountManaging: MAGI のアプリの「アカウントの管理」から、サインインしていないブラウザに来たとき。サインインの画面に、作成を出さない
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountAsked = false, accountSyncNote = '', accountTold = '';
@@ -19057,7 +19064,7 @@ function accountReadSettings() {
         accountDialog.close();
       } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
       account = current;
-      accountAutoSync();
+      if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
       if (transfer) {
@@ -19128,15 +19135,16 @@ function accountReadSettings() {
       if (accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
     }
     // サインインしている間は、いつも同期する。始めるかどうかは聞かない（2026-12-25 の本人の希望）。前に別のアカウントで使っていた端末の会話も、今のアカウントに足す。
-    // 止めておくのは、この端末の履歴をすべて削除したときだけ（「同期を再開」を押すか、サインアウトして入り直すと、また始まる）
-    function accountAutoSync() {
+    // 止めておくのは、この端末の履歴をすべて削除したときだけ（「同期を再開」を押すか、もう一度サインインすると、また始まる）。arrived は、サインインから戻ったとき
+    function accountAutoSync(arrived = false) {
       if (!account?.user) return;
       try {
-        const state = accountSync.state(), { ref, epoch } = account.user;
-        if (state.owner === ref && state.epoch === epoch && !state.left) return;
+        const state = accountSync.state(), { ref, epoch } = account.user, cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
+        if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
         accountSync.turnOn(ref, epoch);
         accountSyncNote = accountTold = '';
         accountTouch(500);
+        if (!arrived && state.owner !== ref) showToast(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'), 'info');
       } catch (_) {} // 保存できないブラウザでは同期しない（メニューに「同期を再開」が出る）
     }
     // 左下のアイコン。サインイン中は名前の頭文字、本人に決めてもらうことがあれば印を付ける
@@ -19147,25 +19155,31 @@ function accountReadSettings() {
       // 描き直すたびに読み直すとちらつくので、同じ画像はそのまま使う
       avatar.replaceChildren(old?.src === icon ? old : Object.assign(new Image(), { alt: '', src: icon }));
     }
-    // 写真の真ん中を正方形に切り抜き、小さく描き直す。元の写真と、撮影場所などの付帯情報は送らない
-    async function accountIcon(file) {
+    async function accountImage(file) {
       const image = new Image(), url = URL.createObjectURL(file);
       try {
         image.src = url; await image.decode();
-        const { naturalWidth: width, naturalHeight: height } = image, side = Math.min(width, height), size = 192;
-        if (!side) throw new Error('icon_empty'); // 大きさの無い SVG
-        const canvas = document.createElement('canvas'), draw = canvas.getContext('2d');
-        canvas.width = canvas.height = size;
-        draw.fillStyle = '#fff'; draw.fillRect(0, 0, size, size);
-        draw.imageSmoothingQuality = 'high';
-        draw.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
-        // WebP を作れないブラウザは PNG を返すので、JPEG にする
-        for (const [type, quality] of [['image/webp', .86], ['image/webp', .7], ['image/jpeg', .86], ['image/jpeg', .7], ['image/jpeg', .5]]) {
-          const data = canvas.toDataURL(type, quality);
-          if (data.startsWith(`data:${type};`) && data.length <= 24000) return data; // 上限は accounts Worker の ICON_MAX と同じ
-        }
-        throw new Error('icon_too_large');
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('icon_empty'); // 大きさの無い SVG
+        image.alt = '';
+        return image;
       } finally { URL.revokeObjectURL(url); }
+    }
+    // 「画像を調整」で決めた範囲を正方形に切り抜き、小さく描き直す。元の写真と、撮影場所などの付帯情報は送らない。
+    // zoom は短い辺を枠に合わせたときを1とする倍率。x・y は、枠の幅を1とした画像のずれ
+    function accountIcon({ image, zoom, x, y }) {
+      const { naturalWidth: width, naturalHeight: height } = image, side = Math.min(width, height) / zoom, size = 192;
+      const canvas = document.createElement('canvas'), draw = canvas.getContext('2d');
+      canvas.width = canvas.height = size;
+      draw.imageSmoothingQuality = 'high';
+      const paint = () => draw.drawImage(image, (width - side) / 2 - x * side, (height - side) / 2 - y * side, side, side, 0, 0, size, size);
+      paint();
+      // 透けているところは透けたまま残す。WebP を作れないブラウザは PNG を返すので、白い地の JPEG にする
+      for (const [type, quality] of [['image/webp', .86], ['image/webp', .7], ['image/jpeg', .86], ['image/jpeg', .7], ['image/jpeg', .5]]) {
+        if (type === 'image/jpeg') { draw.fillStyle = '#fff'; draw.fillRect(0, 0, size, size); paint(); }
+        const data = canvas.toDataURL(type, quality);
+        if (data.startsWith(`data:${type};`) && data.length <= 24000) return data; // 上限は accounts Worker の ICON_MAX と同じ
+      }
+      throw new Error('icon_too_large');
     }
     const accountChoice = () => accountSyncing() && accountSync.choices().includes('magi_personalization_v1');
     function paintAccountButton() {
@@ -19356,12 +19370,13 @@ function accountReadSettings() {
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
       // 名前を入力している間に、同期の知らせなどで描き直さない（変換中の文字が消える）
-      if (accountView === 'profile' && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled')) return;
+      if (['profile', 'photo'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
       const confirming = user && (accountDeleting || removing || ['delete', 'passkey', 'passkey-remove', 'confirm-passkey-remove'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
-      const editing = !!user && !confirming && accountView === 'profile';
+      const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
+      const editing = adjusting || !!user && !confirming && accountView === 'profile';
       const guest = !user && !accountView; // 未サインインのメニュー
       accountDialog.classList.toggle('guest', guest);
       accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing || editing));
@@ -19446,6 +19461,12 @@ function accountReadSettings() {
             `${ja}では入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。${confirmed ? '' : `本人確認のため、${ja}か、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。`}`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
+      } else if (accountView === 'passkey' && !user.methods.includes('passkey')) {
+        confirmView(tr('Add a passkey', 'パスキーを追加'),
+          tr('A passkey belongs to an email address, so you register one on the next page. Enter your email there and follow the page to create a passkey. After that you can sign in to this account with that email or the passkey too.',
+            'パスキーはメールアドレスに付くので、次の画面でメールアドレスを登録します。メールアドレスを入れて進むと、パスキーを作れます。終わると、このアカウントにメールアドレスやパスキーでも入れるようになります。'),
+          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          'passkey-start', tr('Continue', '進む'), () => accountStart('link', 'passkey'), false);
       } else if (accountView === 'passkey') {
         confirmView(tr('Add a passkey', 'パスキーを追加'),
           tr('On the next page, enter the email registered to this account, then its password. You will then be asked to create a passkey (not for about 30 days after you turn it down). If you have not set a password, set one first from “Can’t log in to your account?” on that page. “Continue with a passkey” on that page is for signing in with a passkey you already have.',
@@ -19460,13 +19481,64 @@ function accountReadSettings() {
             + (confirmed ? '' : tr(' To confirm it is you, sign in once more with your email or a method you have used for a while. Nothing is removed until you confirm on the screen after that.', '本人確認のため、メールアドレスか、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove')]);
+      } else if (adjusting) {
+        const draft = accountDraft, crop = draft.crop, { image } = crop, MAX = 4;
+        title(tr('Adjust image', '画像を調整'));
+        note('account-alert');
+        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-crop" tabindex="0" role="group"></div><div class="account-zoom"><input type="range" min="1" step="0.01" data-value="zoom" /></div><div class="account-actions"></div>');
+        const stage = accountOptions.querySelector('.account-crop'), slider = accountOptions.querySelector('.account-zoom input'), actions = accountOptions.lastChild, pointers = new Map();
+        stage.setAttribute('aria-label', tr('Drag, or use the arrow keys, to move the image', 'ドラッグか矢印キーで、画像を動かします'));
+        slider.setAttribute('aria-label', tr('Zoom', '拡大')); slider.max = MAX;
+        stage.append(image);
+        const short = Math.min(image.naturalWidth, image.naturalHeight), frame = () => parseFloat(getComputedStyle(stage, '::after').width) || 224;
+        // 枠の中に隙間ができないところまでしか動かさない
+        const place = (zoom = crop.zoom, x = crop.x * zoom / crop.zoom, y = crop.y * zoom / crop.zoom) => {
+          zoom = Math.min(MAX, Math.max(1, zoom));
+          const limit = (value, length) => { const room = (length / short * zoom - 1) / 2; return Math.min(room, Math.max(-room, value)); };
+          Object.assign(crop, { zoom, x: limit(x, image.naturalWidth), y: limit(y, image.naturalHeight) });
+          image.style.width = `calc(var(--crop) * ${image.naturalWidth / short * zoom})`;
+          image.style.transform = `translate(calc(var(--crop) * ${crop.x}), calc(var(--crop) * ${crop.y}))`;
+          slider.value = zoom;
+        };
+        const step = (value, label, sign, by) => { const button = row(value, sign, () => place(crop.zoom + by)); button.setAttribute('aria-label', label); return button; };
+        slider.before(step('zoom-out', tr('Zoom out', '縮小'), '−', -.2)); slider.after(step('zoom-in', tr('Zoom in', '拡大'), '+', .2));
+        slider.addEventListener('input', () => place(+slider.value));
+        const spread = () => { const [a, b] = [...pointers.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+        stage.addEventListener('pointerdown', event => { if (event.button) return; stage.setPointerCapture(event.pointerId); pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); });
+        stage.addEventListener('pointermove', event => {
+          const last = pointers.get(event.pointerId);
+          if (!last) return;
+          const before = spread(), many = pointers.size, size = frame();
+          pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          // 2本の指では、広げた分だけ拡大する
+          if (before) place(crop.zoom * spread() / before);
+          place(crop.zoom, crop.x + (event.clientX - last.x) / size / many, crop.y + (event.clientY - last.y) / size / many);
+        });
+        for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, event => pointers.delete(event.pointerId));
+        stage.addEventListener('wheel', event => { event.preventDefault(); place(crop.zoom * Math.exp(-event.deltaY / 500)); }, { passive: false });
+        stage.addEventListener('keydown', event => {
+          const move = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.05], ArrowDown: [0, .05] }[event.key];
+          if (!move) return;
+          event.preventDefault(); event.stopPropagation(); place(crop.zoom, crop.x + move[0], crop.y + move[1]);
+        });
+        place();
+        const leave = () => { draft.crop = null; showAccountView('profile', 'photo'); };
+        const save = big('crop-save', tr('Save', '保存'), () => {
+          let icon;
+          try { icon = accountIcon(crop); } catch (_) {}
+          leave();
+          if (icon) draft.icon = icon; else accountNote = tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。');
+          renderAccount(true, 'photo');
+        });
+        save.classList.add('primary');
+        actions.append(big('cancel', tr('Cancel', 'キャンセル'), leave), save);
       } else if (editing) {
         const first = Array.from(user.name || '').slice(0, 50).join('').trim();
         const draft = accountDraft ||= { first, name: first, firstIcon: user.icon || '', icon: user.icon || '', loading: null };
         title(tr('Edit profile', 'プロフィールを編集'));
         note('account-alert');
         // 入力の上限は accounts Worker と同じ50文字。maxlength は絵文字などを2つ以上に数えるので、余裕を持たせて保存のときに数える
-        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"><div></div></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label><div class="account-field fixed" hidden><span></span><span class="account-email"></span></div>');
+        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label><div class="account-field fixed" hidden><span></span><span class="account-email"></span></div>');
         const photo = accountOptions.querySelector('.account-photo'), file = photo.nextElementSibling, name = accountOptions.querySelector('#account-name');
         const fail = message => { accountNote = message; renderAccount(true, 'name'); };
         name.previousElementSibling.textContent = tr('Name', '名前'); // 欄の枠の中に出す
@@ -19474,8 +19546,7 @@ function accountReadSettings() {
         paintEmail();
         name.value = draft.name; name.disabled = accountBusy;
         name.addEventListener('input', () => { draft.name = name.value; });
-        text((user.called === false ? tr('Save a name and MAGI will call you by it too.', '名前を決めて保存すると、MAGI もその名前で呼びます。') : tr('MAGI calls you by this name too.', 'MAGI も、この名前で呼びます。'))
-          + tr(' Your photo and email appear only on your own screens.', '写真とメールアドレスは、自分の画面にだけ表示されます。'));
+        text(user.called === false ? tr('Save a name and MAGI will call you by it too.', '名前を決めて保存すると、MAGI もその名前で呼びます。') : tr('MAGI calls you by this name too.', 'MAGI も、この名前で呼びます。'));
         const actions = document.createElement('div');
         actions.className = 'account-actions';
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => showAccountView('manage')));
@@ -19485,7 +19556,7 @@ function accountReadSettings() {
           if (changed && !chosen) { fail(tr('Enter a name.', '名前を入力してください。')); return; }
           if (named && Array.from(chosen).length > 50) { fail(tr('Use up to 50 characters for your name.', '名前は50文字までにしてください。')); return; }
           // 開いたときから変えたものだけを送る（ほかの端末で変えた方を戻さない）
-          const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon || null } : {}) };
+          const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon } : {}) };
           accountNote = '';
           if (!Object.keys(change).length) { showAccountView('manage'); return; }
           const refused = (message, value) => { accountNote = message; accountBusy = false;
@@ -19518,28 +19589,23 @@ function accountReadSettings() {
         name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); save.click(); } });
         // 写真のところだけを描き直す（入力中の名前はそのまま）。写真を読み終わるまでは保存できない
         const paintPhoto = () => {
-          const focused = photo.lastChild.contains(document.activeElement);
           pick.setAttribute('aria-label', draft.icon ? tr('Change photo', '写真を変える') : tr('Choose photo', '写真を選ぶ'));
-          photo.lastChild.replaceChildren();
-          if (draft.icon) photo.lastChild.append(row('no-photo', tr('Remove photo', '写真を外す'), () => { draft.icon = ''; draft.loading = null; accountNote = ''; accountOptions.querySelector('.account-alert')?.remove(); paintPhoto(); }));
           paintAvatar(pick.firstChild, draft.icon, pick.querySelector('img') || oldImage);
           save.disabled = accountBusy || !!draft.loading;
-          if (focused) pick.focus();
         };
         file.addEventListener('change', async () => {
           const chosen = file.files[0], current = {};
           if (!chosen) return;
           file.value = ''; // 同じ写真を選び直せるように
           draft.loading = current; paintPhoto();
-          let icon, failed = false;
-          try { icon = await accountIcon(chosen); } catch (_) { failed = true; }
+          const image = await accountImage(chosen).catch(() => null);
           if (accountDraft !== draft || draft.loading !== current) return; // 閉じたか、別の写真を選んだ
           draft.loading = null;
-          if (!failed) draft.icon = icon;
           if (accountView !== 'profile') return;
+          if (image) { draft.crop = { image, zoom: 1, x: 0, y: 0 }; showAccountView('photo', 'zoom'); return; }
           accountOptions.querySelector('.account-alert')?.remove();
-          accountNote = failed ? tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。') : '';
-          if (failed) { note('account-alert'); accountOptions.prepend(accountOptions.lastChild); }
+          accountNote = tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。');
+          note('account-alert'); accountOptions.prepend(accountOptions.lastChild);
           paintPhoto();
         });
         paintPhoto();
@@ -19582,13 +19648,17 @@ function accountReadSettings() {
           methods(name, own ? tr('Connected', '接続済み') : tr('Not connected', '未接続'), icon,
             !own ? ['link-' + method, tr('Add', '追加'), tr('Add ' + name, ja + 'を追加'), () => accountStart('link', method)]
               : removable && ['unlink-' + method, tr('Remove', '外す'), tr('Remove ' + name, ja + 'を外す'), () => showAccountView('unlink-' + method)]);
-          // パスキーがもうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
-          if (method === 'passkey' && own && offered.includes(method)) methods(tr('Passkey', 'パスキー'),
-            accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountPasskey ? tr('Added', '登録済み') : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
-            accountPasskey === true ? accountPasskeyRemovable && account.enabled && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
+          // パスキーはメールアドレスの登録に付くので、まだなら、その登録から始める（画面の途中で作れる）。
+          // もうあるかは Auth0 しか知らない。あれば「外す」、無ければ「追加」。分からないときは「追加」を出し、その先で両方の場合を案内する
+          if (method === 'passkey' && offered.includes(method)) methods(tr('Passkey', 'パスキー'),
+            own && accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : own && accountPasskey ? tr('Added', '登録済み') : tr('Sign in with your fingerprint, face or screen lock', '指紋や顔、端末のロックの解除でサインイン'), 'key',
+            !own ? ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')] : accountPasskey === true ? accountPasskeyRemovable && account.enabled && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => showAccountView('passkey-remove')] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
-        section(tr('MAGI sync', 'MAGI の同期'))(tr('Automatic', '自動'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
-          + (accountSyncing() && accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''));
+        section(tr('MAGI sync', 'MAGI の同期'))(...accountSyncing()
+          ? [tr('Automatic', '自動'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
+            + (accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')]
+          : [tr('Stopped on this device', 'この端末では停止中'), tr('New chats are saved on this device only.', '新しい会話は、この端末だけに保存します。'), '',
+            ['sync', tr('Resume', '再開'), tr('Resume sync', '同期を再開'), () => accountAction(accountTurnOn)]]);
         if (account.deletable) section(tr('Account', 'アカウント'))(tr('Delete account', 'アカウントの削除'), tr('Deletes your sign-in methods and all data saved in your account.', 'サインインの方法と、アカウントに保存したデータをすべて削除します。'), '',
           ['delete', tr('Delete', '削除'), tr('Delete account', 'アカウントを削除'), () => showAccountView('delete'), true]);
       } else {
@@ -19650,7 +19720,7 @@ function accountReadSettings() {
     }
     signInButton.addEventListener('click', () => openAccount('signin'));
     // 名前やアイコンを変えかけていたら、閉じる前に確かめる
-    const accountUnsaved = () => !!accountDraft && !accountBusy && accountView === 'profile' && (accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
+    const accountUnsaved = () => !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
     const accountLeave = () => !accountUnsaved() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'));
     const closeAccount = () => { if (accountLeave()) accountDialog.close(); };
     bindOptionList(accountDialog, accountOptions, closeAccount);
@@ -19689,6 +19759,7 @@ function accountReadSettings() {
       }
       if (!account.enabled && !account.user) return;
       accountButton.hidden = false;
+      accountAutoSync(['signed-in', 'created'].includes(result));
       let manage = result === 'manage';
       accountAppRef = manage && hash[2] || '';
       if (result && !manage) try {

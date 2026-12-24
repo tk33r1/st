@@ -279,6 +279,8 @@ async function accountPage(t) {
       api.synced = req.headers()['x-st-account'];
       return route.fulfill({ json: req.method() === 'GET' ? { items: [], cursor: 0, more: false } : { results: req.postDataJSON().items.map((item, i) => ({ id: item.id, rev: i + 1, status: 'ok' })) } });
     }
+    if (path === 'passkey') return route.fulfill({ json: { passkey: false, email: '' } });
+    if (path === 'login') { api.login = req.postDataJSON(); return route.fulfill({ status: 429, json: { error: 'too_many' } }); }
     api.writes.push([path, req.headers()['x-st-account'], req.postDataJSON().stage]);
     if (path === 'delete') { api.ref = null; return route.abort(); } // 削除後に応答だけ失われる
     if (path === 'meditation') api.stage = req.postDataJSON().stage;
@@ -345,6 +347,7 @@ test('サインインしている間は聞かずに同期し、履歴をすべ�
   await syncing('bob');
   assert.equal(api.synced, 'bob');
   assert.equal(await page.evaluate(() => accountDialog.open), false);
+  assert.match(await page.textContent('#toast-container'), /Syncing your MAGI chats has started/);
   // 前の世代のまま止まっていた端末も、聞かずに合わせ直す
   await page.evaluate(() => accountSync.turnOff());
   api.epoch = 2;
@@ -360,13 +363,58 @@ test('サインインしている間は聞かずに同期し、履歴をすべ�
   await page.click('[data-act=account]');
   await page.click('#account-options [data-value=sync]');
   await syncing('bob');
-  // 止まったままサインアウトしても、入り直すと始まる
-  await page.evaluate(() => { accountSync.turnOff(); accountDialog.close(); });
-  await page.click('[data-act=account]');
-  await page.click('#account-options [data-value=logout]');
-  await page.waitForFunction(() => !account.user);
-  await page.reload();
+  // 止まったまま期限が切れても、サインインから戻れば始まる
+  await page.evaluate(() => { accountDialog.close(); localStorage.setItem('magi_history_cleared', 'y'); accountTouch(0); });
+  await page.waitForFunction(() => !accountSyncing());
+  await page.goto(home + '?c#account=signed-in');
   await syncing('bob');
+});
+
+test('プロフィールの写真は、位置と大きさを決めてから保存し、パスキーはメールアドレスの登録から足せる', async t => {
+  const { page, api, home } = await accountPage(t);
+  await page.goto(home);
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  await page.evaluate(() => { openAccount(); showAccountView('profile'); });
+  // 左半分が赤、右半分が透明の、横長の画像
+  const image = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 200 }), draw = canvas.getContext('2d');
+    draw.fillStyle = '#f00'; draw.fillRect(0, 0, 200, 200);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  const pick = async () => { await page.setInputFiles('#account-options input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: image }); await page.waitForSelector('.account-crop img'); };
+  await pick();
+  assert.equal(await page.textContent('#account-title'), 'Adjust image');
+  assert.equal(await page.locator('#account-options [data-value="no-photo"]').count(), 0);
+  // 途中の同期の知らせでは描き直さない。やめると元のまま
+  await page.evaluate(() => renderAccount());
+  assert.equal(await page.locator('.account-crop').count(), 1);
+  await page.click('#account-options [data-value=cancel]');
+  assert.equal(await page.evaluate(() => accountDraft.icon), '');
+  await pick();
+  // 左の端まで動かし、それ以上は動かない
+  const box = await page.locator('.account-crop').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 150, y + 40, { steps: 4 }); await page.mouse.move(x + 180, y + 40); await page.mouse.up();
+  assert.deepEqual(await page.evaluate(() => [accountDraft.crop.x, accountDraft.crop.y]), [.5, 0]);
+  await page.click('#account-options [data-value=zoom-in]');
+  assert.ok(Math.abs(await page.evaluate(() => accountDraft.crop.zoom) - 1.2) < 1e-6);
+  await page.focus('.account-crop'); for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
+  await page.click('#account-options [data-value=crop-save]');
+  assert.equal(await page.textContent('#account-title'), 'Edit profile');
+  const pixel = await page.evaluate(async () => {
+    const image = new Image(); image.src = accountDraft.icon; await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: 192, height: 192 }), draw = canvas.getContext('2d');
+    draw.drawImage(image, 0, 0); return [...draw.getImageData(180, 96, 1, 1).data];
+  });
+  assert.ok(pixel[0] > 200 && pixel[1] < 40 && pixel[3] === 255, String(pixel)); // 右の端まで赤い左半分
+  await page.click('#account-options [data-value=save]');
+  await page.waitForFunction(() => accountView === 'manage');
+  assert.deepEqual(api.writes.map(row => row[0]), ['profile']);
+  // Google だけの人にも、パスキーの行を出す
+  await page.click('#account-options [data-value=passkey]');
+  assert.match(await page.textContent('#account-options'), /register one on the next page/);
+  await page.click('#account-options [data-value=passkey-start]');
+  await page.waitForFunction(() => !accountBusy);
+  assert.deepEqual(api.login, { intent: 'link', method: 'passkey' });
 });
 
 test('同期を再開する直前の再確認で別のアカウントになったら、その人として同期する', async t => {
