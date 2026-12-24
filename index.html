@@ -3424,6 +3424,9 @@
     #site-account.centered #account-options .account-button:not([data-value="email"]) svg { stroke: none }
     #site-account.centered #account-options .account-button.danger { border-color: var(--error-color); background: var(--error-color); color: #fff }
     #site-account.centered #account-options .account-button.danger:hover { filter: brightness(1.1) }
+    /* 消す前の確認は、文が長いので左にそろえる */
+    #site-account.centered:not(.sign-in, .managing) .layout-head { align-items: flex-start; padding-right: 52px; text-align: left }
+    #site-account.centered:not(.sign-in, .managing) #account-options .account-lead { margin-top: 10px; text-align: left; text-wrap: pretty }
     #site-account.managing { width: min(560px, 100vw - 24px) }
     #site-account.managing .layout-head { flex-direction: row; padding: 18px 56px 14px 24px; border-bottom: 1px solid var(--border-color); text-align: left }
     #site-account.managing .layout-head h2 { font-size: 17px }
@@ -3443,7 +3446,8 @@
     .account-item > div { flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere }
     .account-item :is(strong, span) { display: block }
     .account-item strong { font-size: 14px; font-weight: 600 }
-    .account-item > div span { color: var(--secondary-color); font-size: 12px }
+    .account-item > div span { color: var(--secondary-color); font-size: 12px; text-wrap: pretty }
+    .account-item > div span:lang(ja) { word-break: auto-phrase }
     #account-options .account-item button { flex: none; justify-content: center; width: auto; min-width: 64px; min-height: 34px; padding: 5px 14px; border: 1px solid var(--border-color); border-radius: 7px; color: var(--text-color); font-size: 13px; font-weight: 500 }
     #account-options .account-item button:not(.danger):hover { background: var(--primary-bg) }
     #account-options .account-item button.danger { border-color: color-mix(in srgb, var(--error-color) 55%, transparent); color: var(--error-color) }
@@ -3514,6 +3518,7 @@
       :is(#customize-layout, #site-settings, #site-account) button { min-height: 44px; min-width: 44px }
       :is(#layout-options, #settings-options, #account-options) button { min-height: 44px }
       #site-account.centered #account-options .account-switch { margin: 8px 0 6px }
+      #site-account.managing #account-close { top: 6px; right: 8px }
       #site-account.centered #account-options .account-switch button, #account-options .account-item button { min-height: 44px }
     }
 
@@ -19227,7 +19232,7 @@ function accountReadSettings() {
         const name = methodName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
         confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
           tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your registered email, password and passkey are deleted too.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out. To confirm it is you, sign in once more with ${name} or a method you have used for a while; it is removed right after that.`,
-            `${ja}では、このアカウントに入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と、保存したデータは残ります。ほかの端末はサインアウトします。本人確認のため、${ja}か、前から使っている方法でもう一度サインインすると、外れます。`),
+            `${ja}では入れなくなります。${removing === 'passkey' ? '登録したメールアドレスとパスワード、パスキーも削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。次の画面で、${ja}か、前から使っている方法でサインインすると、外れます。`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing));
       } else if (accountView === 'passkey') {
