@@ -2096,10 +2096,9 @@
           display: block;
         }
 
-        /* 決まりのページへのリンクは次の行に置き、指で押せる高さにする */
-        .footer-legal { display: block }
-        .footer-legal-lead { display: none }
-        .footer-legal a { display: inline-block; padding: 6px 2px }
+        /* フッターの高さが増えると MAGI と本文が狭くなるので、1行のまま、入らない分から省く。
+           リンクの上下の余白は、行の高さを変えずに押せる範囲だけを広げる */
+        .footer-legal a { padding: 6px 0 }
 
         .tl-item { gap: 0.4rem }
 
@@ -3734,6 +3733,13 @@
       margin-inline: auto;
     }
     .footer-legal a { color: inherit; text-decoration: none }
+    @media (max-width: 479px) { .copyright-name { display: none } }
+    @media (max-width: 359px) { .copyright-mark, .footer-legal-lead { display: none } }
+    /* 右の行・列や言語の表示に重なる幅では、上の行に分ける */
+    @media (min-width: 768px) and (max-width: 959px) {
+      #terminal-footer { flex-direction: column }
+      .copyright-text { position: static !important; transform: none !important; order: -1 }
+    }
     .footer-legal a:hover { text-decoration: underline }
     /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
     #app.zen-mode > :is(#titlebar, #terminal-footer),
@@ -5251,8 +5257,8 @@
         </div>
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"
-        style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span>©</span> <span
-          id="copyright-year"></span> <span>Shinya Takeda</span><span class="footer-legal"><span class="footer-legal-lead"> · </span><a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a> · <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a> · <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span></span>
+        style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);"><span class="copyright-mark">© <span
+          id="copyright-year"></span></span><span class="copyright-name"> Shinya Takeda</span><span class="footer-legal"><span class="footer-legal-lead"> · </span><a href="https://tk.st/privacy/" target="_blank" rel="noopener" data-ja="個人情報保護方針">Privacy</a> · <a href="https://tk.st/terms/" target="_blank" rel="noopener" data-ja="利用規約">Terms</a> · <a href="https://tk.st/tokushoho/" target="_blank" rel="noopener" data-ja="特定商取引法に基づく表記">Commercial Disclosure</a></span></span>
     </footer>
   </div>
 
@@ -19423,7 +19429,9 @@ function accountReadSettings() {
           const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon || null } : {}) };
           accountNote = '';
           if (!Object.keys(change).length) { showAccountView('manage'); return; }
-          const refused = (message, value) => { accountNote = message; accountBusy = false; renderAccount(accountView === 'profile' && (document.activeElement === document.body || accountOptions.contains(document.activeElement)), value); };
+          const refused = (message, value) => { accountNote = message; accountBusy = false;
+            if (!accountDialog.open) showToast(tr('Your profile was not saved. ', 'プロフィールは保存されませんでした。') + message, 'warn'); // 待たずに閉じていたら、画面には残らないので知らせる
+            renderAccount(accountView === 'profile' && (document.activeElement === document.body || accountOptions.contains(document.activeElement)), value); };
           accountAction(async () => {
             let saved;
             try { saved = await accountRequest('POST', 'profile', change); }
