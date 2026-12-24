@@ -3482,6 +3482,7 @@
     #account-options .account-field.fixed:not([hidden]):has(button) { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px }
     #account-options .account-field.fixed button { grid-area: 1 / 2 / 3; justify-content: center; width: auto; min-height: 34px; padding: 5px 14px; border: 1px solid var(--border-color); border-radius: 7px; color: var(--text-color); font-size: 13px; font-weight: 500 }
     #account-options .account-field.fixed button:hover { background: var(--primary-bg) }
+    #account-options .account-input { outline: 0 }
     #account-options .account-field input[readonly] { color: var(--secondary-color) }
     #account-options .account-steps-title { margin: 14px 0 0; font-size: 13px; font-weight: 600 }
     .account-steps { margin: 6px 0 18px; padding-left: 1.6em; color: var(--secondary-color); font-size: 13px; line-height: 1.7 }
@@ -19625,7 +19626,10 @@ function accountReadSettings() {
         };
         text(mail.sent ? tr('Open the email sent to the new address and enter its code.', '新しいアドレスに届いたメールを開いて、コードを入れてください。') : tr('We will send a code to the new address.', '新しいアドレスに、確認のコードを送ります。'));
         actions.className = 'account-actions';
-        if (mail.sent) actions.append(big('again', tr('Change address', 'アドレスを直す'), () => { mail.sent = false; showAccountView('confirm-email', 'email-new'); }));
+        if (mail.sent) {
+          const fix = row('again', tr('Edit', '直す'), () => { mail.sent = false; showAccountView('confirm-email', 'email-new'); });
+          to.parentElement.classList.add('fixed'); to.parentElement.append(fix);
+        }
         const next = mail.sent ? big('email-verify', tr('Change', '変更する'), change) : big('email-send', tr('Send code', 'コードを送る'), send);
         next.classList.add('primary');
         for (const input of [to, code]) input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); next.click(); } });
