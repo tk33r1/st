@@ -19415,12 +19415,13 @@ function accountReadSettings() {
           const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon || null } : {}) };
           accountNote = '';
           if (!Object.keys(change).length) { showAccountView('manage'); return; }
-          const refused = (message, value) => { accountNote = message; accountBusy = false; renderAccount(true, value); };
+          const refused = (message, value) => { accountNote = message; accountBusy = false; renderAccount(accountView === 'profile' && (document.activeElement === document.body || accountOptions.contains(document.activeElement)), value); };
           accountAction(async () => {
             let saved;
             try { saved = await accountRequest('POST', 'profile', change); }
             catch (error) {
               if (account.user?.ref !== owner || error.status === 401) throw error;
+              if (error.code === 'account_changed') { await refreshAccount(); return; } // 別のタブで人が替わっていた。この画面は閉じる
               // 入力を残したまま、直すところか「保存」に戻す
               if (error.code === 'invalid_name') refused(tr('This name cannot be used.', 'この名前は使えません。'), 'name');
               else refused(error.status === 429 ? tr('You have changed your profile too many times today. Try again tomorrow.', '今日の変更の上限に達しました。明日もう一度お試しください。')
@@ -19440,7 +19441,7 @@ function accountReadSettings() {
           const focused = photo.contains(document.activeElement), pick = row('photo', draft.icon ? tr('Change photo', '写真を変える') : tr('Choose photo', '写真を選ぶ'), () => file.click());
           photo.lastChild.replaceChildren(pick);
           if (draft.icon) photo.lastChild.append(row('no-photo', tr('Remove photo', '写真を外す'), () => { draft.icon = ''; draft.loading = null; accountNote = ''; accountOptions.querySelector('.account-alert')?.remove(); paintPhoto(); }));
-          paintAvatar(photo.firstChild, draft.icon);
+          paintAvatar(photo.firstChild, draft.icon, photo.querySelector('img') || oldImage);
           save.disabled = accountBusy || !!draft.loading;
           if (focused) pick.focus();
         };
@@ -19571,11 +19572,13 @@ function accountReadSettings() {
     }
     signInButton.addEventListener('click', () => openAccount('signin'));
     // 名前やアイコンを変えかけていたら、閉じる前に確かめる
-    const accountUnsaved = () => !!accountDraft && accountView === 'profile' && (accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
+    const accountUnsaved = () => !!accountDraft && !accountBusy && accountView === 'profile' && (accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
     const accountLeave = () => !accountUnsaved() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'));
     const closeAccount = () => { if (accountLeave()) accountDialog.close(); };
     bindOptionList(accountDialog, accountOptions, closeAccount);
-    accountDialog.addEventListener('cancel', event => { if (event.target === accountDialog && !accountLeave()) event.preventDefault(); }); // Escape。写真を選ぶ画面を閉じたときの cancel は別
+    // Escape。続けて押すと cancel は止められないブラウザがあるので、キーのところで受ける。cancel は Android の戻る操作のため（写真を選ぶ画面を閉じたときの cancel は別）
+    accountDialog.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing && accountUnsaved()) { event.preventDefault(); closeAccount(); } });
+    accountDialog.addEventListener('cancel', event => { if (event.target === accountDialog && !accountLeave()) event.preventDefault(); });
     window.addEventListener('resize', () => { if (accountDialog.open) positionAccount(); });
     document.getElementById('account-close').addEventListener('click', closeAccount);
     accountDialog.addEventListener('close', () => {
