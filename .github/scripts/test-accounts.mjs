@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], emails: {}, asked: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -72,6 +72,13 @@ function setup(overrides = {}) {
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}/authentication-methods`) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       return Response.json(auth0.methods[1], { status: auth0.methods[0] });
+    }
+    const email = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email&include_fields=true$`));
+    if (email) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt');
+      const sub = decodeURIComponent(email[1]); auth0.asked.push(sub);
+      if (auth0.emailStatus) return Response.json({}, { status: auth0.emailStatus });
+      return sub in auth0.emails ? Response.json(auth0.emails[sub] ? { email: auth0.emails[sub] } : {}) : Response.json({}, { status: 404 });
     }
     throw new Error('unexpected fetch ' + url);
   };
@@ -474,14 +481,29 @@ test('パスキーの有無: 本人の分だけを Auth0 に聞き、権限が�
   ctx.env.DB.db.prepare("UPDATE counters SET count = 100 WHERE key LIKE 'passkey:%'").run(); assert.equal(await ask(), null);
 });
 
+test('メールアドレス: 本人の分だけを Auth0 から読み、メールアドレスで登録した方法を先に見て、保存しない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), ask = async () => { ctx.auth0.asked.length = 0; return (await me.send('GET', '/user/api/passkey')).json(); };
+  await me.signIn(google); const [first] = ctx.env.DB.db.prepare('SELECT sub FROM identities').all().map(row => row.sub);
+  assert.deepEqual(await ask(), { passkey: false, email: '' }); // Auth0 に居ない人
+  ctx.auth0.emails = { [first]: 'g@example.com', 'auth0|1': 'own@example.com' };
+  assert.deepEqual(await ask(), { passkey: false, email: 'g@example.com' }); assert.deepEqual(ctx.auth0.asked, [first]);
+  await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey);
+  ctx.auth0.methods = [200, [{ type: 'passkey', id: 'a' }]];
+  assert.deepEqual(await ask(), { passkey: true, removable: true, email: 'own@example.com' }); assert.deepEqual(ctx.auth0.asked, ['auth0|1']);
+  ctx.auth0.emails['auth0|1'] = ''; assert.equal((await ask()).email, 'g@example.com'); // 無い方法は飛ばす
+  ctx.auth0.methods = [403, {}]; assert.deepEqual(await ask(), { passkey: null, email: 'g@example.com' });
+  ctx.auth0.emailStatus = 403; ctx.auth0.methods = [200, []]; assert.deepEqual(await ask(), { passkey: false, removable: false, email: null }); // 権限が無くても、パスキーは分かる
+  const dump = JSON.stringify(['users', 'identities', 'sync_items', 'web_sessions'].map(table => ctx.env.DB.db.prepare('SELECT * FROM ' + table).all())); assert.ok(!dump.includes('example.com'));
+});
+
 test('パスキーだけを外す: 本人確認のあとに全部消し、メールアドレスは残し、ほかの端末をサインアウトする', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), start = () => me.start({ intent: 'passkey-remove' }), now = { auth_time: nowSeconds() };
   const two = () => [200, [{ type: 'passkey', id: 'passkey|a' }, { type: 'totp', id: 't' }, { type: 'passkey', id: 'passkey|b' }]], state = async () => (await me.send('GET', '/user/api/passkey')).json();
   await me.signIn(google); assert.equal((await start()).status, 409); // メールアドレスの登録が無い
   await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey); await phone.signIn(passkey);
-  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true });
+  ctx.auth0.methods = two(); assert.deepEqual(await state(), { passkey: true, removable: true, email: '' });
   assert.equal(await me.finish(await start(), { ...google, auth_time: nowSeconds() - 400 }), 'failed'); // 前のサインインのままでは外せない
-  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, removable: false }); // 消す権限が無ければ、ボタンを出さない
+  ctx.auth0.scope = 'delete:users read:authentication_methods'; assert.deepEqual(await state(), { passkey: true, removable: false, email: '' }); // 消す権限が無ければ、ボタンを出さない
   ctx.auth0.scope += ' delete:authentication_methods';
   // 本人確認だけでは何も消えず、最後の確認は1回だけ、そのブラウザだけで使える
   assert.equal(await me.finish(await start(), { ...google, ...now }), 'confirm-passkey-remove'); assert.equal(ctx.auth0.methods[1].length, 3);
@@ -491,13 +513,13 @@ test('パスキーだけを外す: 本人確認のあとに全部消し、メー
   ctx.auth0.passkeyStatus = 0; assert.equal(await me.through(await start(), { ...google, ...now }), 'passkey-removed');
   assert.deepEqual(ctx.auth0.methods[1], [{ type: 'totp', id: 't' }]); assert.deepEqual(ctx.removed, []);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']); assert.equal((await phone.session()).user, null);
-  assert.deepEqual(await state(), { passkey: false, removable: false });
+  assert.deepEqual(await state(), { passkey: false, removable: false, email: '' });
 });
 
 test('パスキーだけを外す: ただ1つの入り方と、足したばかりの方法での確認では外さない', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), now = { auth_time: nowSeconds() }, start = () => me.start({ intent: 'passkey-remove' }), one = { type: 'passkey', id: 'passkey|a' };
   await me.signIn(passkey); ctx.auth0.methods = [200, [one]];
-  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false });
+  assert.deepEqual(await (await me.send('GET', '/user/api/passkey')).json(), { passkey: true, removable: false, email: '' });
   assert.equal(await me.through(await start(), { ...passkey, ...now }), 'last-method'); assert.equal(ctx.auth0.methods[1].length, 1);
   ctx.env.DB.db.prepare('UPDATE identities SET created_at = created_at - 1000').run();
   await me.finish(await me.start({ intent: 'link', method: 'google' }), google);

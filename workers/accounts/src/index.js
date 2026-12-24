@@ -8,7 +8,7 @@
 //   POST /user/api/app/token      アプリが、戻ってきた1回限りの合図を、アプリ用の合い鍵に替える
 //   POST /user/api/logout         サインアウト（all: true で全端末）
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
-//   GET  /user/api/passkey        パスキーをもう作ってあるか（Auth0 に聞く。分からなければ null）と、それだけを外せるか
+//   GET  /user/api/passkey        Auth0 だけが持つこと。パスキーをもう作ってあるか（分からなければ null）、それだけを外せるか、登録したメールアドレス（同じく null）
 //   POST /user/api/remove         方法かパスキーを1つ外す（直前の本人確認が要る）
 //   POST /user/api/profile        画面に出す名前とアイコンを変える（取得は session）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
@@ -20,7 +20,7 @@
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
-import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, offered, passkeysOf, redeemCode } from './oidc.js';
+import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, emailOf, management, offered, passkeysOf, redeemCode } from './oidc.js';
 import { clear, pull, push } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
@@ -466,16 +466,22 @@ async function finishDeletion(env, userId, log) {
   } catch (error) { log('delete_pending', String(error?.message).slice(0, 80)); return false; }
 }
 
-// パスキーの有無は Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にする）
+// パスキーの有無とメールアドレスは Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にするか、出さない）
 async function passkeyState(request, env, log) {
   const user = await requireSyncUser(request, env);
-  const own = await env.DB.prepare("SELECT sub FROM identities WHERE user_id = ?1 AND method = 'passkey'").bind(user.id).first();
-  if (!own) return json({ passkey: false });
-  if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json({ passkey: null });
-  try {
-    const { count, password, deletable: can } = await passkeysOf(env, own.sub);
-    return json({ passkey: count > 0, removable: can && count > 0 && (password || await spare(env, user, 'passkey')) });
-  } catch (error) { log('passkey_unknown', String(error?.message).slice(0, 80)); return json({ passkey: null }); }
+  // メールアドレスで登録した方法を先に見る
+  const { results } = await env.DB.prepare("SELECT sub, method FROM identities WHERE user_id = ?1 ORDER BY method <> 'passkey', created_at").bind(user.id).all();
+  const own = results[0]?.method === 'passkey' ? results[0].sub : null, unknown = { passkey: own ? null : false }, off = { ...unknown, email: null };
+  if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json(off);
+  const failed = (event, value) => error => { log(event, String(error?.message).slice(0, 80)); return value; };
+  let call;
+  try { call = await management(env); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
+  const [passkey, email] = await Promise.all([
+    own ? passkeysOf(env, own, call).then(async ({ count, password, deletable: can }) => (
+      { passkey: count > 0, removable: can && count > 0 && (password || await spare(env, user, 'passkey')) })).catch(failed('passkey_unknown', unknown)) : unknown,
+    emailOf(call, results.map(row => row.sub)).catch(failed('email_unknown', null)),
+  ]);
+  return json({ ...passkey, email });
 }
 
 // 方法の追加や削除の確認で別の方法を選ぶと、Auth0 にだけ、だれのアカウントでもない利用者が残る。それを消す

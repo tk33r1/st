@@ -3460,10 +3460,11 @@
     /* 名前とアイコンの編集。写真は中央に大きく置き、右下のカメラの印から選ぶ。閉じるのは「キャンセル」 */
     #site-account.editing .layout-head { padding: 22px 24px 0 }
     #site-account.editing .layout-head h2 { font-size: 18px }
-    #site-account.editing #account-close { display: none }
+    #site-account.editing:not(.saving) #account-close { display: none }
     #site-account.editing #account-options { padding: 0 24px 24px }
     #account-options .account-photo { display: grid; justify-items: center; margin-top: 22px }
     #account-options .account-photo [data-value="photo"] { position: relative; justify-content: center; width: 96px; min-width: 0; height: 96px; padding: 0; border-radius: 50% }
+    #account-options .account-photo [data-value="photo"]:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px }
     #account-options .account-photo .account-avatar { width: 100%; height: 100%; font-size: 38px }
     #account-options .account-photo svg { position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border: 1px solid var(--border-color); border-radius: 50%; background: var(--surface-color); color: var(--text-color); box-shadow: 0 1px 3px rgba(0, 0, 0, .18) }
     #account-options .account-photo [data-value="photo"]:not(:disabled):hover svg { background: var(--primary-bg) }
@@ -3473,9 +3474,15 @@
     #account-options .account-field { display: block; padding: 9px 14px 7px; border: 1px solid var(--border-color); border-radius: 10px; color: var(--secondary-color); font-size: 12px; line-height: 1.4; cursor: text }
     #account-options .account-field:focus-within { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) }
     #account-name { display: block; width: 100%; min-height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-color); font: 16px/1.4 var(--font-sans) }
-    #site-account.editing #account-options .account-field + p { margin-top: 10px; font-size: 12px; text-align: center }
+    #account-options .account-field + .account-field { margin-top: 10px }
+    #account-options .account-field.fixed { border-color: transparent; background: var(--primary-bg); cursor: auto }
+    #account-options .account-field .account-email { min-height: 28px; color: var(--text-color); font-size: 16px; line-height: 28px }
+    #account-options .account-email { display: block; overflow-wrap: anywhere }
+    #account-options .account-head .account-email { color: var(--secondary-color); font-size: 13px; font-weight: 400 }
+    #account-options :is(.account-field, .account-head) [hidden], #account-options .account-field[hidden] { display: none }
+    #site-account.editing #account-options .account-field ~ p { margin-top: 10px; font-size: 12px; text-align: center }
     .account-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px }
-    #site-account.editing #account-options .account-actions button { width: auto; min-height: 40px; margin: 0; padding: 8px 20px; border-radius: 999px }
+    #site-account.editing #account-options .account-actions .account-button:nth-child(n) { width: auto; min-height: 40px; margin: 0; padding: 8px 20px; border-radius: 999px }
     #site-account.centered #account-options .account-button.primary { border-color: var(--primary-color); background: var(--primary-color); color: var(--bg-color) }
     #site-account.centered #account-options .account-button.primary:hover { filter: brightness(1.1) }
     #site-account.managing #account-options .account-alert { margin: 14px 0 0 }
@@ -18922,7 +18929,7 @@ function accountReadSettings() {
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountAsked = false, accountSyncNote = '', accountTold = '';
     // パスキーを作ってあるか。undefined: まだ聞いていない、'asking': 聞いている、true・false、null: 分からない
-    let accountPasskey, accountPasskeyRemovable = false;
+    let accountPasskey, accountPasskeyRemovable = false, accountEmail = { ref: '', value: '' };
     // 編集中の名前とアイコン（first は、開いたときの名前）。保存するか閉じるまで、画面にだけ置く
     let accountDraft = null;
 
@@ -18978,10 +18985,16 @@ function accountReadSettings() {
     async function askPasskey() {
       const owner = account.user.ref;
       accountPasskey = 'asking';
-      const { passkey, removable } = await accountRequest('GET', 'passkey').catch(() => ({}));
+      const { passkey, removable, email } = await accountRequest('GET', 'passkey').catch(() => ({}));
       if (account?.user?.ref !== owner) return;
+      if (typeof email === 'string') accountEmail = { ref: owner, value: email };
       accountPasskey = accountDialog.open ? passkey ?? null : undefined; accountPasskeyRemovable = !!removable; // 待つ間に閉じていたら、次に開いたときに聞き直す
-      renderAccount();
+      renderAccount(); paintEmail();
+    }
+    // メールアドレスは Auth0 だけが持ち、あとから届く。名前の入力中でも、そこだけを描く
+    function paintEmail() {
+      const value = accountEmail.ref === account?.user?.ref ? accountEmail.value : '';
+      for (const place of accountOptions.querySelectorAll('.account-email')) { place.textContent = value; (place.closest('.account-field') || place).hidden = !value; }
     }
     async function saveMeditation() {
       const owner = meditationOwner;
@@ -19122,7 +19135,7 @@ function accountReadSettings() {
         draw.imageSmoothingQuality = 'high';
         draw.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
         // WebP を作れないブラウザは PNG を返すので、JPEG にする
-        for (const [type, quality] of [['image/webp', .86], ['image/webp', .7], ['image/jpeg', .86], ['image/jpeg', .5]]) {
+        for (const [type, quality] of [['image/webp', .86], ['image/webp', .7], ['image/jpeg', .86], ['image/jpeg', .7], ['image/jpeg', .5]]) {
           const data = canvas.toDataURL(type, quality);
           if (data.startsWith(`data:${type};`) && data.length <= 24000) return data; // 上限は accounts Worker の ICON_MAX と同じ
         }
@@ -19311,6 +19324,7 @@ function accountReadSettings() {
       accountDialog.classList.toggle('guest', guest);
       accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing || editing));
       accountDialog.classList.toggle('managing', managing);
+      accountDialog.classList.toggle('saving', accountBusy); // 保存を待つ間は「キャンセル」も押せないので、×を出す
       accountDialog.classList.toggle('editing', editing);
       accountDialog.classList.toggle('sign-in', !user && !guest);
       const oldImage = accountOptions.querySelector('.account-avatar img');
@@ -19425,13 +19439,15 @@ function accountReadSettings() {
         title(tr('Edit profile', 'プロフィールを編集'));
         note('account-alert');
         // 入力の上限は accounts Worker と同じ40文字。maxlength は絵文字などを2つ以上に数えるので、余裕を持たせて保存のときに数える
-        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"><div></div></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label>');
+        accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"><div></div></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label><div class="account-field fixed" hidden><span></span><span class="account-email"></span></div>');
         const photo = accountOptions.querySelector('.account-photo'), file = photo.nextElementSibling, name = accountOptions.querySelector('#account-name');
         const fail = message => { accountNote = message; renderAccount(true, 'name'); };
         name.previousElementSibling.textContent = tr('Name', '名前'); // 欄の枠の中に出す
+        name.closest('label').nextElementSibling.firstChild.textContent = tr('Email', 'メールアドレス');
+        paintEmail();
         name.value = draft.name; name.disabled = accountBusy;
         name.addEventListener('input', () => { draft.name = name.value; });
-        text(tr('Only you can see your name and photo.', '名前と写真は、自分の画面にだけ表示されます。'));
+        text(tr('Only you can see your profile. What MAGI calls you is set in MAGI’s settings.', 'プロフィールは、自分の画面にだけ表示されます。MAGI からの呼び方は、MAGI の設定で決めます。'));
         const actions = document.createElement('div');
         actions.className = 'account-actions';
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => showAccountView('manage')));
@@ -19498,14 +19514,15 @@ function accountReadSettings() {
         });
         paintPhoto();
       } else if (accountView === 'manage') {
-        if (accountPasskey === undefined && user.methods.includes('passkey')) askPasskey();
+        if (accountPasskey === undefined) askPasskey();
         title(tr('Manage account', 'アカウントの管理'));
         const head = document.createElement('div'); head.className = 'account-item account-head';
-        const name = text(user.name || tr('Signed in', 'サインイン中'), 'account-name'), edit = row('profile', tr('Edit', '編集'), () => { accountDraft = null; showAccountView('profile', 'photo'); });
-        name.insertAdjacentHTML('afterbegin', '<span class="account-avatar" aria-hidden="true"></span>');
+        const name = text('', 'account-name'), edit = row('profile', tr('Edit', '編集'), () => { accountDraft = null; showAccountView('profile', 'photo'); });
+        name.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><span><span></span><span class="account-email"></span></span>';
+        name.lastChild.firstChild.textContent = user.name || tr('Signed in', 'サインイン中');
         paintAvatar(name.firstChild, user.icon, oldImage);
         edit.setAttribute('aria-label', tr('Edit your name and photo', '名前とアイコンを編集'));
-        head.append(name, edit); accountOptions.append(head);
+        head.append(name, edit); accountOptions.append(head); paintEmail();
         note('account-alert');
         if (accountAppRef && accountAppRef !== user.ref) text(tr('This is not the account you use in the MAGI app. To manage that one, close this, sign out, and sign in with it.',
           'MAGI のアプリで使っているアカウントとは別のアカウントです。アプリの方を管理するには、この画面を閉じてサインアウトし、そのアカウントで入り直してください。'), 'account-alert');
