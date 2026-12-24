@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.8",
+      "date": "2026-12-24",
+      "changes": {
+        "ja": [
+          "MAGIのWebアプリとAndroidアプリで、tk.stのアカウントにサインインできるようにしました。入口は、左から出る一覧の下と、設定のいちばん上です。",
+          "サインインすると、会話、呼び方、カスタム指示、記憶、設定が、トップページやほかの端末と同期します。画像や共有した記事のある会話と、一時チャットは同期しません。",
+          "トップページのアカウントのメニューを、同期、アカウントの管理、サインアウトだけにまとめました。"
+        ],
+        "en": [
+          "You can now sign in to your tk.st account in the MAGI web app and Android app, from the bottom of the chat list or the top of Settings.",
+          "Once you sign in, your chats, name, custom instructions, memory and settings sync with the homepage and your other devices. Chats with images or shared articles and temporary chats are not synced.",
+          "The account menu on the homepage now shows only sync, account management and sign-out."
+        ]
+      }
+    },
+    {
       "version": "7.7.5",
       "date": "2026-12-23",
       "changes": {
