@@ -18988,13 +18988,13 @@ function accountReadSettings() {
     const passkeyName = key => key.name || passkeyStore(key);
     const passkeyFacts = key => {
       const day = key.created && accountDay(key.created), device = key.device === 'Mac' ? tr('a Mac or iPad', 'Mac か iPad') : key.device;
-      return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最後に使った日 ' + accountDay(key.used)) : '',
+      return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? ' ' + device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : '',
         key.synced === false ? tr('Not synced', '同期なし') : ''].filter(Boolean).join(tr(' · ', '・'));
     };
     const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・'));
     // 名前を変えている途中のパスキー（first は、開いたときの名前）
     let accountKeyDraft = null;
-    const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
+    const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/([年月])/g, '$1\u2060'); }; // 日付の途中で折り返さない
     // 1つだけのとき（古いサーバー）は { all: true }
     const savedPasskey = () => { try { return JSON.parse(sessionStorage.getItem(accountKeyKey)); } catch (_) { return null; } };
     const savePasskey = key => { try { key ? sessionStorage.setItem(accountKeyKey, JSON.stringify(key)) : sessionStorage.removeItem(accountKeyKey); } catch (_) {} };
@@ -19630,7 +19630,7 @@ function accountReadSettings() {
         const input = accountOptions.lastChild.lastChild;
         input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
         input.addEventListener('input', () => { draft.name = input.value; });
-        text([passkeyStore(key), passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
+        text([key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
         if (!accountPasskeyRemovable && accountPassword === false && user.methods.length === 1) text(tr('This is your only way to sign in, so it cannot be removed. Add another method first.', 'ただ1つの入り方なので、外せません。先に、ほかの方法を追加してください。'));
         if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
         actions.className = 'account-actions';
