@@ -365,7 +365,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
-    assert.match(await page.textContent('#account-options'), /saved to your account and synced/);
+    assert.match(await page.textContent('#account-options'), /Save this device’s MAGI chats and settings to your account/);
     for (const [view, value, method] of [['', 'google', 'google'], ['', 'github', 'github'], ['', 'line', 'line'], ['', 'email', 'passkey'], ['signup', 'email', 'passkey']]) {
       if (view) { await page.click('#account-options [data-value="switch"]'); assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'switch'); }
       await page.click(`#account-options [data-value="${value}"]`);
