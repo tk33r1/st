@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.8.1",
+      "date": "2026-12-24",
+      "changes": {
+        "ja": [
+          "会話や設定が変わると自動で同期するようにし、「今すぐ同期」のボタンをなくしました。",
+          "GitHubとLINEでもサインインできるようにしました。",
+          "「アカウントの管理」で、サインインの方法とパスキーを1つずつ追加したり外したりできるようにしました。",
+          "トップページの右上に「サインイン」のボタンを加え、サインインの画面を作り直しました。"
+        ],
+        "en": [
+          "Your chats and settings now sync automatically whenever they change, so the Sync now button is gone.",
+          "You can now also sign in with GitHub or LINE.",
+          "In Manage account, you can now add or remove sign-in methods and passkeys one at a time.",
+          "The homepage now has a Sign in button at the top right and a redesigned sign-in screen."
+        ]
+      }
+    },
+    {
       "version": "7.8",
       "date": "2026-12-24",
       "changes": {
