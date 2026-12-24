@@ -10,7 +10,7 @@ npm ci --no-audit --no-fund
 
 # root で動かす timeout なら、途中の apt まで止められる
 deps() { sudo env "PATH=$PATH" timeout -k 5 "$1" node_modules/.bin/playwright install-deps chromium; }
-if ! deps "${INSTALL_DEPS_SECONDS:-60}"; then
+if ! deps "$((5 + RANDOM % 6))"; then
   echo '::warning::パッケージの取得が遅いか失敗したので、別の配布元から取り直します'
   # 打ち切っても、動き出した dpkg は止まらないことがある。終わるのを待って、途中の設定を済ませる
   for _ in $(seq 30); do sudo dpkg --configure -a && break; sleep 2; done
