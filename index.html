@@ -3478,10 +3478,11 @@
     #account-options .account-field:focus-within { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) }
     #account-name { display: block; width: 100%; min-height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-color); font: 16px/1.4 var(--font-sans) }
     #account-options .account-field + .account-field { margin-top: 10px }
-    #account-options .account-field.fixed { border-color: transparent; background: var(--primary-bg); cursor: auto }
-    #account-options .account-field .account-email { min-height: 28px; color: var(--text-color); font-size: 16px; line-height: 28px }
+    #account-options .account-field.fixed { border-style: dashed; cursor: auto }
+    #account-options .account-field .account-email { min-height: 28px; font-size: 16px; line-height: 28px }
     #account-options .account-email { display: block; overflow-wrap: anywhere }
     #account-options .account-head .account-email { color: var(--secondary-color); font-size: 13px; font-weight: 400 }
+    #site-account.managing #account-options .account-head .account-name { line-height: 1.35 }
     #account-options :is(.account-field, .account-head) [hidden], #account-options .account-field[hidden] { display: none }
     #site-account.editing #account-options .account-field ~ p { margin-top: 10px; font-size: 12px; text-align: center }
     .account-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px }
