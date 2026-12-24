@@ -3484,6 +3484,7 @@
     #account-options .account-field.fixed button:hover { background: var(--primary-bg) }
     #account-options .account-input { outline: 0 }
     #account-options .account-field input[readonly] { color: var(--secondary-color) }
+    #account-options .account-remove { width: auto; margin: 6px auto 0; justify-content: center; color: var(--error-color); font-size: 13px }
     #account-options .account-steps-title { margin: 14px 0 0; font-size: 13px; font-weight: 600 }
     .account-steps { margin: 6px 0 18px; padding-left: 1.6em; color: var(--secondary-color); font-size: 13px; line-height: 1.7 }
     .account-steps li + li { margin-top: 6px }
@@ -18979,10 +18980,14 @@ function accountReadSettings() {
     let accountPasskeys = [], accountEmails = {};
     // 外そうとしているパスキー。本人確認から戻ったときに名前を出せるよう、タブに置く
     const accountKeyKey = 'tk.account.key';
-    // 保存先の名前。分からないとき（iPhone、Mac、物理キーでは、分からないことがある）は、同期しないものは「同期しないパスキー」、ほかは作った端末の名前で出す。
-    // 同期しないもののうち、Windows Hello と Mac の Chrome は名前が分かるので、残りはほとんど物理キー
-    const passkeyName = key => key.name === 'Google Password Manager' ? tr(key.name, 'Google パスワードマネージャー') : key.name === 'iCloud Keychain' ? tr(key.name, 'iCloud キーチェーン')
-      : key.name || (!key.synced ? tr('Unsynced passkey (such as a security key)', '同期しないパスキー（セキュリティキーなど）') : key.device ? tr('Passkey made on ' + key.device, key.device + ' で作成したパスキー') : tr('Passkey', 'パスキー'));
+    // 出し方は、Google と Android のパスキー管理の手引きのとおり。名前は、本人が付けた名前、保存先（番号から分かるもの）、作った端末の順。推測した名前は出さない
+    const passkeyStore = key => key.name === 'Google Password Manager' ? tr(key.name, 'Google パスワードマネージャー') : key.name === 'iCloud Keychain' ? tr(key.name, 'iCloud キーチェーン')
+      : key.name || (key.device ? tr('Passkey made on ' + key.device, key.device + ' で作成したパスキー') : tr('Passkey', 'パスキー'));
+    const passkeyName = key => key.label || passkeyStore(key);
+    const passkeyDates = key => tr('Added ' + accountDay(key.created), accountDay(key.created) + 'に追加') + (key.used ? tr(' · Last used ' + accountDay(key.used), '・最後に使った日 ' + accountDay(key.used)) : '')
+      + (key.synced ? '' : tr(' · Not synced', '・同期なし'));
+    // 名前を変えている途中のパスキー（first は、開いたときの名前）
+    let accountKeyDraft = null;
     const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
     const savedPasskey = () => { try { return JSON.parse(sessionStorage.getItem(accountKeyKey)); } catch (_) { return null; } };
     const savePasskey = key => { try { key ? sessionStorage.setItem(accountKeyKey, JSON.stringify(key)) : sessionStorage.removeItem(accountKeyKey); } catch (_) {} };
@@ -19085,7 +19090,7 @@ function accountReadSettings() {
       if (before && before.user?.ref !== current.user?.ref) {
         // 別タブで利用者が替わった。前の人のメニューや削除確認を引き継がない。
         clearTimeout(accountTimer);
-        accountDeleting = accountAsked = false; forgetAuth0(); accountMail = null;
+        accountDeleting = accountAsked = false; forgetAuth0(); accountMail = accountKeyDraft = null;
         accountNote = accountSyncNote = accountTold = '';
         accountDialog.close();
       } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
@@ -19398,14 +19403,15 @@ function accountReadSettings() {
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
       // 名前を入力している間に、同期の知らせなどで描き直さない（変換中の文字が消える）
-      if (['profile', 'photo', 'confirm-email'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled')) return;
+      if (['profile', 'photo', 'confirm-email', 'passkey-edit'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
       const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
       const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
       const mailing = !!user && !confirming && accountView === 'confirm-email';
-      const editing = adjusting || mailing || !!user && !confirming && accountView === 'profile';
+      const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey();
+      const editing = adjusting || mailing || naming || !!user && !confirming && accountView === 'profile';
       const guest = !user && !accountView; // 未サインインのメニュー
       accountDialog.classList.toggle('guest', guest);
       accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing || editing));
@@ -19533,7 +19539,7 @@ function accountReadSettings() {
       } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
         const key = savedPasskey();
         if (key) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
-          tr(`You will no longer be able to sign in with this one: ${passkeyName(key)}.`, `「${passkeyName(key)}」では入れなくなります。`)
+          tr(`You will no longer be able to sign in with this one: ${passkeyName(key)} (${passkeyDates(key)}).`, `「${passkeyName(key)}」（${passkeyDates(key)}）では入れなくなります。`)
             + (key.others ? tr(' Your other passkeys are kept.', 'ほかのパスキーは残ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。')
             + (confirmed ? '' : tr(' To confirm it is you, sign in once more. Nothing is removed until you confirm on the screen after that.', '本人確認のため、もう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
@@ -19596,6 +19602,30 @@ function accountReadSettings() {
         });
         save.classList.add('primary');
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), leave), save);
+      } else if (naming) {
+        const key = savedPasskey(), draft = accountKeyDraft ||= { first: passkeyName(key), name: passkeyName(key) }, actions = document.createElement('div');
+        title(tr('Edit passkey', 'パスキーを編集'));
+        note('account-alert');
+        accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="text" class="account-input" data-value="passkey-name" maxlength="50" autocomplete="off" /></label>');
+        const input = accountOptions.lastChild.lastChild;
+        input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
+        input.addEventListener('input', () => { draft.name = input.value; });
+        text((passkeyStore(key) === draft.first ? '' : passkeyStore(key) + tr(' · ', '・')) + passkeyDates(key));
+        if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
+        actions.className = 'account-actions';
+        const leave = () => { accountKeyDraft = null; showAccountView('manage'); };
+        const save = big('save', tr('Save', '保存'), () => {
+          const name = draft.name.trim();
+          if (name === draft.first) { leave(); return; }
+          accountNote = '';
+          accountAction(async () => {
+            await accountRequest('POST', 'passkey/name', { id: key.id, name }); // 空にすると、保存先の名前に戻る
+            forgetAuth0(); accountKeyDraft = null; accountView = 'manage';
+          });
+        });
+        save.classList.add('primary');
+        input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); save.click(); } });
+        actions.append(big('cancel', tr('Cancel', 'キャンセル'), leave), save); accountOptions.append(actions);
       } else if (mailing) {
         // 本人確認から戻ったところ。新しいアドレスにコードを送り、入れてもらってから切り替える
         const mail = accountMail ||= { to: '', sent: false, code: '' };
@@ -19765,9 +19795,8 @@ function accountReadSettings() {
           const keys = section(tr('Passkeys', 'パスキー'));
           for (const key of accountPasskeys) {
             const name = passkeyName(key);
-            keys(name, tr('Added ' + accountDay(key.created), accountDay(key.created) + 'に追加') + (key.used ? tr(' · Last used ' + accountDay(key.used), '・最後に使った日 ' + accountDay(key.used)) : '')
-              + (key.synced || !key.name ? '' : tr(' · Kept in this one place', '・この1か所だけに保存')), 'key',
-              accountPasskeyRemovable && account.enabled && account.deletable && ['passkey-remove-' + key.id, tr('Remove', '外す'), tr('Remove ' + name, name + 'を外す'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1 }); showAccountView('passkey-remove'); }]);
+            keys(name, (key.label ? passkeyStore(key) + tr(' · ', '・') : '') + passkeyDates(key), 'key',
+              account.enabled && account.deletable && ['passkey-edit-' + key.id, tr('Edit', '編集'), tr('Edit ' + name, name + 'を編集'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1 }); accountKeyDraft = { first: name, name }; showAccountView('passkey-edit', 'passkey-name'); }]);
           }
           keys(tr('Add another', '別の保存先に追加'), tr('For a device that does not use the places above', '上の保存先を使っていない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
@@ -19837,7 +19866,7 @@ function accountReadSettings() {
     }
     signInButton.addEventListener('click', () => openAccount('signin'));
     // 名前やアイコンを変えかけていたら、閉じる前に確かめる
-    const accountUnsaved = () => !!accountMail?.to && !accountBusy && accountView === 'confirm-email' || !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
+    const accountUnsaved = () => !!accountMail?.to && !accountBusy && accountView === 'confirm-email' || !!accountKeyDraft && !accountBusy && accountView === 'passkey-edit' && accountKeyDraft.name.trim() !== accountKeyDraft.first || !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
     const accountLeave = () => !accountUnsaved() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'));
     const closeAccount = () => { if (accountLeave()) accountDialog.close(); };
     bindOptionList(accountDialog, accountOptions, closeAccount);
@@ -19849,7 +19878,7 @@ function accountReadSettings() {
     accountDialog.addEventListener('close', () => {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
-      accountView = ''; accountDraft = accountMail = null;
+      accountView = ''; accountDraft = accountMail = accountKeyDraft = null;
       if (accountPasskey !== 'asking') { accountPasskey = accountPassword = undefined; accountPasskeys = []; } // ほかの画面で変わることがあるので、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
       if (!accountBusy || !account?.user) accountNote = ''; // 一度見せた結果は、次に開いたメニューへ残さない
