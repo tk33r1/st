@@ -274,7 +274,7 @@ try {
     step('バックグラウンド受信と再起動後の復元');
     await page.evaluate(async () => {
       if (agentTemporary()) await toggleAgentTemporary(); resetAgent();
-      saveAgentPersonalization({version: 1, enabled: true, preferred_name: 'SYNTHETIC', custom_instructions: ''});
+      saveAgentPersonalization({version: 1, enabled: true, preferred_name: 'SYNTHETIC', custom_instructions: 'Synthetic instructions.'});
       const read = Capacitor.Plugins.MagiConversation.read.bind(Capacitor.Plugins.MagiConversation);
       Capacitor.Plugins.MagiConversation.read = async args => { await new Promise(() => {}); return read(args); };
     });

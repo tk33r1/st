@@ -10,7 +10,7 @@
  * - ほかの端末から消すのは、本人が消した会話だけ。上限で一覧から外れた会話や、ブラウザが消した保存は、削除とみなさない。
  * - 設定は、最後に合わせた中身（body）も覚える。記憶を両方の端末で変えたとき、消した項目と増えた項目を見分けるため。
  * - 保存量の上限で断られた分（full）は、中身が変わるか、何かが消えて空きができるか、1日たつまで送り直さない。
- * - 呼び方・カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
+ * - 呼び方は、プロフィールの名前と同じもの（accounts Worker がそろえる）。カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
  * - 画像の付いた会話は送らない（画像を落とした写しが、元の会話を上書きしないように）。一時チャットは扱わない。 */
 function createAccountSync(io) {
   var STATE = 'magi_sync_v1', DELETED = 'magi_sync_deleted_v1', CHOICES = 'magi_sync_choices_v1', CLEARED = 'magi_history_cleared';
@@ -54,12 +54,15 @@ function createAccountSync(io) {
         var name = item.id.slice(4), own = settings[name], theirs = item.body === null ? null : io.cleanSetting(name, item.body);
         if (theirs === null) { s.items[item.id] = { rev: item.rev, hash: own === undefined ? '' : io.hash(own) }; return; }
         s.items[item.id] = { rev: item.rev, hash: io.hash(theirs), body: theirs };
-        if (own === theirs) return;
-        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。null は、本人に選んでもらうもの
+        var pending = name in asked;
+        if (own === theirs) { if (pending) { delete asked[name]; write(CHOICES, asked); } return; }
+        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。文字列でなければ、本人に選んでもらうもの（{ own } は、選んでもらう間この端末で使う中身）
         var both = own !== undefined && !(known && known.hash === io.hash(own));
-        var value = both ? io.mergeSetting(name, own, theirs, known && known.body) : theirs;
-        if (value === null) { asked[name] = theirs; write(CHOICES, asked); }
-        else if (value !== own) settings[name] = changed[name] = value;
+        var value = both ? io.mergeSetting(name, own, theirs, known && known.body, pending) : theirs, ask = typeof value !== 'string';
+        if (ask) { asked[name] = theirs; value = value ? value.own : own; }
+        else if (pending) delete asked[name];
+        if (ask || pending) write(CHOICES, asked);
+        if (value !== own) settings[name] = changed[name] = value;
         return;
       }
       if (item.id.indexOf('chat:') !== 0) return;
@@ -182,6 +185,7 @@ function createAccountSync(io) {
       var s = state();
       // 同じ人が戻ったら、続きから始める。サインアウト中の設定の変更を、アカウントの古い内容で上書きしないため
       if (s.left && s.owner === owner && s.epoch === epoch && s.cleared === io.storage.getItem(CLEARED)) { s.on = true; delete s.left; write(STATE, s); return; }
+      io.startSettings();
       write(STATE, { v: 1, owner: owner, epoch: epoch, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
       write(DELETED, {}); write(CHOICES, {});
     },
@@ -193,7 +197,7 @@ function createAccountSync(io) {
     choose: function (name, account) {
       var asked = choices(), theirs = asked[name];
       delete asked[name]; write(CHOICES, asked);
-      if (account && theirs !== undefined) { var values = {}; values[name] = theirs; io.writeSettings(values); }
+      if (account && theirs !== undefined) { var values = {}; values[name] = io.takeSetting(name, io.readSettings()[name], theirs); io.writeSettings(values); }
     },
     // 重なった呼び出しは1つにまとめ、終わってからもう一度だけ動かす
     run: function (owner) {
@@ -220,10 +224,17 @@ function accountCleanSetting(name, value) {
   catch (_) { return null; }
 }
 // base は、この端末が最後にアカウントと合わせた中身（初めて合わせるときは無い）
-function accountMergeSetting(name, own, theirs, base) {
+function accountMergeSetting(name, own, theirs, base, pending) {
   if (name === 'magi_personalization_v1') {
-    const empty = value => { const p = JSON.parse(value); return !p.preferred_name.trim() && !p.custom_instructions.trim(); };
-    return empty(own) ? theirs : empty(theirs) ? own : null;
+    // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
+    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {};
+    const pick = (key, last = before[key]) => {
+      const a = mine[key], b = account[key];
+      return b === last ? a : a === last || a === b || !a.trim() ? b : !b.trim() ? a : null;
+    };
+    const called = pick('preferred_name') ?? account.preferred_name, instructions = pick('custom_instructions', pending ? null : before.custom_instructions); // 選んでもらっている間は、前に合わせた版が無いものとして比べる
+    const merged = accountCleanSetting(name, JSON.stringify({ version: 1, enabled: true, preferred_name: called, custom_instructions: instructions ?? mine.custom_instructions })) ?? theirs;
+    return instructions === null ? { own: merged } : merged; // 指示は本人に選んでもらう。呼び方は、選ぶ前からそろえておく
   }
   if (name !== 'magi_memory_v1') return theirs;
   // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
@@ -238,6 +249,11 @@ function accountMergeSetting(name, own, theirs, base) {
     keys.add(agentMemoryKey(item.text)); merged.items.push(item);
   }
   return accountCleanSetting(name, JSON.stringify(merged)) ?? theirs;
+}
+// 本人がアカウントの内容を選んだとき。選ぶのはカスタム指示だけで、呼び方はこの端末の今のものを残す
+function accountTakeSetting(name, own, theirs) {
+  if (name !== 'magi_personalization_v1' || own === undefined) return theirs;
+  return accountCleanSetting(name, JSON.stringify({ ...JSON.parse(theirs), enabled: true, preferred_name: JSON.parse(own).preferred_name })) ?? theirs;
 }
 function accountReadSettings() {
   const out = {};
@@ -342,7 +358,7 @@ var accountSync = !accountAllowed ? null : createAccountSync({
   newId: () => 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
   // 設定を書いている途中も待つ（受け取った設定で入力欄を書き直すと、下書きが消える）
   busy: () => agentBusy || nativeAndroid && !!agentCurrentRestore || sharedLoading || historyLoading || agentPrivacyState.preparing || agentTemporary() || accountEditing(),
-  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, readSettings: accountReadSettings,
+  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, startSettings: accountOwnName, readSettings: accountReadSettings,
   readChats() {
     // 保存した会話を開けていない間の空の一覧を、本物の一覧とみなさない
     if (nativeAndroid ? !(nativeHistory && nativeHistory.active) : !webHistory || !webHistory.loaded || webHistory.mode !== 'idb') return null;
@@ -391,6 +407,23 @@ function accountSignedOut(note) {
   renderAccount();
 }
 const accountExpired = () => accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'));
+// MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
+// アカウントの状態がまだ分からない間は、保存してあるもの（最後に同期で受け取った名前）を使う
+function accountCalledName(stored) {
+  if (!account || account.user && account.user.called === undefined) return stored;
+  return account.user?.called ? account.user.name : '';
+}
+// 同期を新しく始める前に、この端末に残っている名前（前の設定の「呼び方」や、ほかの人の名前）を、アカウントの名前にそろえる。そろえないと、最初の同期でプロフィールの名前になってしまう
+function accountOwnName() {
+  const now = refreshAgentPersonalization(), name = now && accountCalledName(now.preferred_name);
+  if (now && name !== now.preferred_name) saveAgentPersonalization({ version: 1, enabled: true, preferred_name: name, custom_instructions: now.custom_instructions });
+}
+// 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
+function accountRename() {
+  const name = refreshAgentPersonalization()?.preferred_name;
+  if (name && name !== account.user.name) account = { ...account, user: { ...account.user, name, called: true } };
+  else if (name === '' && account.user.called) { account = { ...account, user: { ...account.user, called: false } }; refreshAccount().catch(() => {}); } // 空にした。出す名前を取り直す
+}
 async function runAccountSync() {
   accountTimer = 0;
   if (!accountSyncing()) return;
@@ -412,6 +445,7 @@ async function runAccountSync() {
     if (account.user?.ref !== owner) return;
     if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
     if (report && !report.full) accountTold = '';
+    if (report && !accountChoice()) accountRename();
     if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'), tr('Your account storage is full.', 'アカウントの保存量が上限です'));
     else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images, shared articles or too much text stay on this device.`, `画像や共有した記事のある会話、長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
   } catch (error) {
@@ -618,7 +652,7 @@ function renderAccount() {
     const other = add('p', 'account-switch', accountSignup ? tr('Already have an account? ', 'アカウントをお持ちの方は ') : tr('New to tk.st? ', 'はじめての方は '), view);
     button('switch', accountSignup ? tr('Sign in', 'サインイン') : tr('Create an account', 'アカウントを作成'), () => { accountSignup = !accountSignup; accountNote = ''; renderAccount(); }, other);
     add('p', 'account-small', tr('Your chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images or shared articles and temporary chats are not.',
-      'この端末の会話、呼び方、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
+      'この端末の会話、名前、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
     // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
     add('p', 'account-small', '', view).innerHTML = tr('By creating an account, you agree to the <a href="https://tk.st/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="https://tk.st/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
       'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">個人情報保護方針</a>に同意したことになります。');
@@ -638,7 +672,7 @@ function renderAccount() {
         : tr('Waiting to sync', '同期を待っています'), sync);
       if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
       if (accountChoice()) {
-        add('p', '', tr('Your name and custom instructions differ between this device and your account. Which should be used?', '呼び方・カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'), sync);
+        add('p', '', tr('Your custom instructions differ between this device and your account. Which should be used?', 'カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'), sync);
         const pick = add('div', 'agent-about-actions', '', sync);
         for (const [value, label] of [['use-device', tr('Use this device’s', 'この端末の内容')], ['use-account', tr('Use the account’s', 'アカウントの内容')]])
           button(value, label, () => { accountSync.choose('magi_personalization_v1', value === 'use-account'); renderAccount(); accountTouch(0); }, pick);
@@ -646,7 +680,7 @@ function renderAccount() {
     } else {
       add('p', '', other ? tr('The chats on this device were synced with another account. Add them to this account and sync?', 'この端末の会話は、別のアカウントと同期していました。今のアカウントに追加して同期しますか？')
         : state.owner ? tr('Sync is stopped on this device. New chats are saved on this device only.', 'この端末では同期が止まっています。新しい会話は、この端末だけに保存します。')
-        : tr('This device is not synced yet. Syncing saves your chats, name, custom instructions, memory and settings to your account.', 'この端末は、まだ同期していません。同期すると、会話、呼び方、カスタム指示、記憶、設定をアカウントに保存します。'), sync);
+        : tr('This device is not synced yet. Syncing saves your chats, name, custom instructions, memory and settings to your account.', 'この端末は、まだ同期していません。同期すると、会話、名前、カスタム指示、記憶、設定をアカウントに保存します。'), sync);
       if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
       button('sync', other ? tr('Add and sync', '追加して同期する') : state.owner ? tr('Resume sync', '同期を再開') : tr('Start sync', '同期を始める'), accountResume, add('div', 'agent-about-actions', '', sync));
     }

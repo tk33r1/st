@@ -21,7 +21,7 @@
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
 import { CALLBACK_PATH, authorizeRequest, configured, connectionOf, deletable, deleteAuth0Users, emailOf, management, offered, passkeysOf, redeemCode } from './oidc.js';
-import { clear, pull, push } from './sync.js';
+import { calledName, clear, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
 const DAY = 86_400_000;
@@ -109,16 +109,27 @@ async function session(request, env) {
   if (!user) return json({ enabled: configured(env), methods: offered(env), user: null }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
   return json(await sessionOf(env, user));
 }
-async function sessionOf(env, user) {
-  const [own, progress, profile] = await env.DB.batch([
+// 決めた名前は MAGI の呼び方にもなるので、上限（50文字）と使えない文字（書く向きを変える制御文字）を、画面の cleanAgentPersonalization に合わせる
+const cleanName = name => typeof name === 'string' ? name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
+async function sessionOf(env, user, again = false) {
+  const [own, progress, profile, personal] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
     env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'profile'").bind(user.id),
+    env.DB.prepare("SELECT rev, body FROM sync_items WHERE user_id = ?1 AND app = 'magi' AND id = ?2").bind(user.id, PERSONAL),
   ]);
-  const { name = user.name, icon = '' } = Object.fromEntries(profile.results.map(row => [row.id, row.body]));
+  // 本人が決めた名前と、MAGI の設定の呼び方は、1つの名前として扱う（2026-12-24 の本人の希望）。端末が呼び方を変えると決めた名前も変わるので（sync.js）、
+  // 違っているのは、名前を決めた直後か、MAGI のデータを消した後。ここで呼び方に写す。
+  // サインインの方法から取った名前（user.name）は、本人が保存するまで MAGI には渡さない
+  const { name: row, icon } = Object.fromEntries(profile.results.map(row => [row.id, row])), set = personal.results[0], chosen = cleanName(row?.body);
+  let called = calledName(set?.body);
+  if (chosen && chosen !== cleanName(called)) {
+    if (await setCalledName(env, user, chosen, set)) called = chosen;
+    else if (!again) return sessionOf(env, user, true); // 読んだ後に端末が書いていた
+  }
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name, icon, methods: own.results.map(row => row.method),
+    user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
       meditation: progress.results[0]?.rev ?? 0 },
   };
 }
@@ -132,8 +143,8 @@ async function saveProfile(request, env) {
   const user = await requireSyncUser(request, env, { write: true });
   const body = await readJson(request, ICON_MAX + 2000), rows = [];
   if (body.name !== undefined) {
-    const name = typeof body.name === 'string' ? body.name.replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
-    if (!/[^\p{C}\p{Z}]/u.test(name) || Array.from(name).length > 40) throw new HttpError(400, 'invalid_name');
+    const name = cleanName(body.name);
+    if (!/[^\p{C}\p{Z}]/u.test(name) || Array.from(name).length > 50) throw new HttpError(400, 'invalid_name');
     rows.push(['name', name]);
   }
   if (body.icon !== undefined) {
@@ -148,8 +159,8 @@ async function saveProfile(request, env) {
       `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'profile', ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND status = 'active'
        ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at`
     ).bind(user.id, id, PROFILE[id], value, new TextEncoder().encode(value).byteLength, Date.now())));
-  const { user: { name, icon } } = await sessionOf(env, user);
-  return json({ name, icon });
+  const { user: { name, called, icon } } = await sessionOf(env, user);
+  return json({ name, called, icon });
 }
 
 // 通常、雨、森、海、虚空の順。1人1行の rev を完遂段階として使い、MAGI の同期とは分ける。
