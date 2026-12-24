@@ -365,7 +365,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
     await page.reload();
     await page.waitForFunction(() => account);
-    await page.evaluate(() => openAccount());
+    await page.evaluate(() => openAccount('signin'));
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
@@ -381,7 +381,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     methods = ['google', 'passkey'];
     await page.reload();
     await page.waitForFunction(() => account);
-    await page.evaluate(() => openAccount());
+    await page.evaluate(() => openAccount('signin'));
     assert.deepEqual(await page.locator('#account-options .account-button').evaluateAll(all => all.map(el => el.dataset.value)), ['google', 'email']);
   });
 }
@@ -573,10 +573,12 @@ test('スマホの3つのボタンは、重なる引き出しを1つだけ開く
 test('タイトルバーの部品はどの幅でも重ならず、はみ出さない', async t => {
   const page = await start(t, 1440, 900);
   assert.equal(await page.locator('#layout-toggles button:first-child').getAttribute('id'), 'btn-customize-layout');
+  // いちばん幅を取る、日本語の「サインイン」が出ている状態で確かめる
+  await page.evaluate(() => Object.assign(document.getElementById('btn-sign-in'), { hidden: false, textContent: 'サインイン' }));
   for (const width of [320, 359, 360, 389, 390, 767, 768, 820, 906, 959, 960, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await afterLayout(page);
-    const boxes = await page.evaluate(() => ['#window-btns', '#title-palette', '#layout-toggles', '#btn-reload']
+    const boxes = await page.evaluate(() => ['#window-btns', '#title-palette', '#btn-sign-in', '#layout-toggles', '#btn-reload']
       .map(s => document.querySelector(s).getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.right]));
     boxes.forEach(([left, right], i) => assert.ok(left >= (i ? boxes[i - 1][1] : 0) && right <= width, width + ' ' + JSON.stringify(boxes)));
     assert.equal((await page.locator('#titlebar').boundingBox()).height, width < 768 ? 38 : 42, String(width));
