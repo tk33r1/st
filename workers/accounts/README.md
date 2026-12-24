@@ -49,7 +49,13 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
    npx wrangler secret put AUTH0_MGMT_CLIENT_ID --config accounts/wrangler.toml
    npx wrangler secret put AUTH0_MGMT_CLIENT_SECRET --config accounts/wrangler.toml
    ```
-8. `https://tk.st/#account=preview` で確かめる
+8. メールアドレスの変更（使うときだけ）: 次の2つがそろうまで、画面に「変更」は出ない
+   - 手順7のアプリに、Management API の `update:users` を足す
+   - Resend で、`tk.st` 限定・送信専用（Sending access）のキーをもう1つ作り、secret として入れる（Auth0 に入れたキーとは分ける。片方だけを止められるように）
+     ```bash
+     npx wrangler secret put RESEND_API_KEY --config accounts/wrangler.toml
+     ```
+9. `https://tk.st/#account=preview` で確かめる
 
 利用者ができたあとに `auth.tk.st` を変えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。
 
@@ -74,6 +80,8 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - iPhone の Safari、iPhone のホーム画面に追加した MAGI、Android の Chrome での往復
 - Android アプリ: 署名した APK で、サインインのあとアプリへ自動で戻ること（`adb shell pm get-app-links st.tk.magi` が `tk.st: verified`）、戻らないときにボタンで戻れること、パスキーで入れること
 - サインインの方法を1つ外すこと（Auth0 の利用者の一覧からも消える）、「パスキーを追加」でパスワードのあとにパスキーを作る画面が出ること
+- パスキーの一覧: 端末とブラウザの組み合わせごとに、保存先の名前、端末、「同期なし」が実際と合うこと。1つだけ外せること
+- メールアドレスの変更: コードが届き、替えた後に新しいアドレスとパスワードで入れて、作ってあるパスキーでも入れること。前のアドレスに知らせが届くこと
 - アカウントの削除: 本人確認の戻りに `auth_time` が入ること、Auth0 の利用者の一覧から消えること、Google を選んだときに Google が確かめ直すか（Google にサインインしたままのブラウザでは、選ぶだけで通るかもしれない）
 
 ## まだ確かめていないこと

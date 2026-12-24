@@ -33,15 +33,15 @@
           <tr><th scope="row">Google の名前、メールアドレス、プロフィール画像、Google の利用者 ID</th><td data-label="使う目的">本人の確認、本人の画面での表示（メールアドレス）</td><td data-label="保存する場所">Auth0</td></tr>
           <tr><th scope="row">GitHub の公開プロフィール（ユーザー名、名前、公開しているメールアドレス、プロフィール画像など）と、GitHub の利用者 ID</th><td data-label="使う目的">本人の確認、本人の画面での表示（メールアドレス）</td><td data-label="保存する場所">Auth0</td></tr>
           <tr><th scope="row">LINE の公開プロフィール（表示名、プロフィール画像など）と、LINE の利用者 ID</th><td data-label="使う目的">本人の確認</td><td data-label="保存する場所">Auth0</td></tr>
-          <tr><th scope="row">登録したメールアドレス、パスキーの公開鍵、元に戻せない形に変えたパスワード</th><td data-label="使う目的">本人の確認、本人の画面での表示（メールアドレス）</td><td data-label="保存する場所">Auth0</td></tr>
-          <tr><th scope="row">表示する名前（Google、GitHub、LINE の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）、「アカウントの管理」で決めた名前、「アカウントの管理」で選んだアイコンの写真（小さく作り直したもの）、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け、MAGI からの呼び方（自分で決めた名前だけ）</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+          <tr><th scope="row">登録したメールアドレス、パスキー（公開鍵、保存先の種類、追加したときの端末とブラウザの種類、追加した日時、最後に使った日時）、元に戻せない形に変えたパスワード</th><td data-label="使う目的">本人の確認、本人の画面での表示（メールアドレス、パスキーの一覧）</td><td data-label="保存する場所">Auth0</td></tr>
+          <tr><th scope="row">表示する名前（Google、GitHub、LINE の名前。パスキーとパスワードの方は、メールアドレスの @ より前の部分）、「アカウントの管理」で決めた名前、「アカウントの管理」で選んだアイコンの写真（小さく作り直したもの）、パスキーに付けた名前、サインインの方法を見分ける ID</th><td data-label="使う目的">メニューの表示、本人とデータの結び付け、MAGI からの呼び方（自分で決めた名前だけ）</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
           <tr><th scope="row">サインインの状態を示す Cookie。Android アプリでは、アプリの中に保存する同じ役割の値</th><td data-label="使う目的">サインインを保つこと</td><td data-label="保存する場所">ブラウザかアプリ。照合用の値だけを tk.st（Cloudflare）に保存</td></tr>
           <tr><th scope="row">瞑想を完遂した段階と更新日時</th><td data-label="使う目的">進捗と解放した機能の引き継ぎ</td><td data-label="保存する場所">サインイン中は tk.st（Cloudflare）。ブラウザのタブにも進捗を保存</td></tr>
           <tr><th scope="row">接続元の IP アドレスを、元に戻しにくい形に変えた値</th><td data-label="使う目的">回数の制限、不正利用の防止</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
         </tbody>
       </table>
       <ul>
-        <li>tk.st のデータベースには、メールアドレスの全体と、Google、GitHub、LINE のプロフィール画像を保存しません。メールアドレスは、「アカウントの管理」を開いたときと、パスワードかパスキーを追加するときに Auth0 から読んで、本人の画面にだけ表示します。</li>
+        <li>tk.st のデータベースには、メールアドレスの全体と、Google、GitHub、LINE のプロフィール画像を保存しません。メールアドレスは、「アカウントの管理」を開いたときと、パスワードかパスキーを追加するときに Auth0 から読んで、本人の画面にだけ表示します。メールアドレスを変えるときは、新しいアドレスに確認のコードを、変えたあとに前のアドレスへお知らせを送ります。</li>
         <li>「アカウントの管理」で決めた名前は、MAGI があなたを呼ぶときにも使います。MAGI の回答を作るときに、外部の AI 事業者へ送ります。Google、GitHub、LINE から受け取った名前と、メールアドレスから取った名前は、「アカウントの管理」の「編集」で自分の名前として保存するまで送りません。</li>
         <li>アイコンに選んだ写真は、端末の中で小さく作り直してから送ります。元の写真と、撮影場所などの情報は送りません。</li>
         <li>Auth0 も、サインインの記録として IP アドレスやブラウザの種類などを扱います。</li>
@@ -68,7 +68,7 @@
         <tbody>
           <tr><th scope="row">Okta, Inc.（Auth0）</th><td data-label="役割">サインイン</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">日本の地域を選んでいます</td></tr>
           <tr><th scope="row">Cloudflare, Inc.</th><td data-label="役割">サイトの配信、データの保存</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
-          <tr><th scope="row">Plus Five Five, Inc.（Resend）</th><td data-label="役割">パスワードの再設定などのメールの送信</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
+          <tr><th scope="row">Plus Five Five, Inc.（Resend）</th><td data-label="役割">パスワードの再設定、メールアドレスの確認などのメールの送信</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
           <tr><th scope="row">GitHub, Inc.</th><td data-label="役割">GitHub でのサインイン</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
           <tr><th scope="row">LINEヤフー株式会社</th><td data-label="役割">LINE でのサインイン</td><td data-label="会社の所在国">日本</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
           <tr><th scope="row">Google LLC</th><td data-label="役割">Google でのサインイン、アクセス解析</td><td data-label="会社の所在国">アメリカ</td><td data-label="データの保存先">国を固定していないため、特定できません</td></tr>
