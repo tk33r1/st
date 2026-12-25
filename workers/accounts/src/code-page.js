@@ -42,10 +42,10 @@ var busy = false;
 addEventListener('submit', function (event) { if (busy) { event.preventDefault(); return; } busy = true; document.querySelectorAll('button').forEach(function (el) { el.setAttribute('aria-disabled', 'true'); }); });
 addEventListener('pageshow', function () { busy = false; document.querySelectorAll('button').forEach(function (el) { el.removeAttribute('aria-disabled'); }); });`;
 
-// notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先
-export function codePage(headers, { ja, path, waiting, coded, minutes, notice, back, status = 200 }) {
+// notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
+export function codePage(headers, { ja, path, waiting, coded, minutes, notice, broken, back, status = 200 }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && Object.hasOwn(NOTES, notice) ? NOTES[notice === 'many' && !coded ? 'none' : notice] : null;
-  const title = waiting ? tr('Enter the code from your email', 'メールのコードを入れてください') : tr('This page is no longer valid', 'この画面は使えなくなりました');
+  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? tr('Enter the code from your email', 'メールのコードを入れてください') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   const body = waiting ? `
 <p class="lead">${tr('This is your first time signing in from this browser, so we need to check it is you.', 'このブラウザからは初めてのサインインなので、ご本人かを確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1]).replace('{m}', minutes)}</p>` : ''}
@@ -58,8 +58,8 @@ ${coded ? `<form method="post" action="${path}">
 <p class="foot">${tr('If it does not arrive, check your spam folder. If you cannot open that mailbox, go back and use another sign-in method, or <a href="/contact/">contact us</a>.',
     '届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。')}</p>
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
-<p class="lead">${tr('Too much time passed, or another sign-in was started. Sign in again.', '時間がたったか、別のサインインを始めたためです。もう一度サインインしてください。')}</p>
-<a class="button" href="${back}">${tr('Go back', '戻る')}</a>`;
+<p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Too much time passed, your password was changed, or another sign-in was started. Sign in again.', '時間がたったか、パスワードを変えたか、別のサインインを始めたためです。もう一度サインインしてください。')}</p>
+<a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
   return new Response(`<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - tk.st</title>
 <style nonce="${nonce}">${STYLE}</style></head><body><main>
