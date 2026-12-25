@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS login_transactions (
   nonce        TEXT NOT NULL,
   verifier     TEXT NOT NULL,
   expires_at   INTEGER NOT NULL,
-  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email・password-open の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた
+  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email・password-open の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた。5: パスワードは合い、メールのコードを待っている（verifier は、コードの hash、試した回数、戻るページ）
 );
 
 -- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS counters (
   PRIMARY KEY (key, day)
 );
 
--- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）、password（id は gate。body は open:時刻 その時刻（ミリ秒）まではパスキーがあってもパスワードで入れると本人が決めた、shut 閉じて知らせた、seen 断っただけでまだ知らせていない。id が set の行はパスワードがある印、none の行は updated_at のときには無かった印（どちらか1行）。id が reset の行は、パスワードを変えるメールを頼んだ時刻か、変えたかを聞けなかった時刻。遅くとも約8日で消す）
+-- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）、password（id は gate。body は open:時刻 その時刻（ミリ秒）まではパスキーがあってもパスワードで入れると本人が決めた、shut 閉じて知らせた、seen 断っただけでまだ知らせていない。id が set の行はパスワードがある印、none の行は updated_at のときには無かった印（どちらか1行）。id が reset の行は、パスワードを変えるメールを頼んだ時刻か、変えたかを聞けなかった時刻。遅くとも約8日で消す）、browser（id は、入ったことのあるブラウザの Cookie の hash、updated_at は最後に入った時刻。180日で消す）、passkey-ok（id は、本人がサインインを済ませて確かめたパスキーの ID）
 CREATE TABLE IF NOT EXISTS sync_items (
   user_id    TEXT NOT NULL,
   app        TEXT NOT NULL,

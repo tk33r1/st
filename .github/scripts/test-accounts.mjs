@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { own: [200, { authentication_methods: [] }], status: 204, busy: 0, methods: [200, []], emails: {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { own: [200, { authentication_methods: [] }], status: 204, busy: 0, methods: [200, []], emails: overrides.PASSWORD_CODE ? { 'auth0|1': 'me@example.com' } : {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -122,9 +122,9 @@ function browser(ctx, ip = '192.0.2.1') {
   const jar = new Map();
   const self = {
     jar, csrf: '', ref: '', epoch: 1,
-    async send(method, path, { body, headers = {}, origin = ORIGIN, site = 'same-origin' } = {}) {
+    async send(method, path, { body, raw, headers = {}, origin = ORIGIN, site = 'same-origin' } = {}) {
       const response = await worker.fetch(new Request(ORIGIN + path, {
-        method, body: body === undefined ? undefined : JSON.stringify(body),
+        method, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
         headers: { 'CF-Connecting-IP': ip, 'Sec-Fetch-Site': site, ...(method === 'POST' ? { Origin: origin, 'Content-Type': 'application/json', 'X-ST-CSRF': self.csrf } : {}), ...(self.ref ? { 'X-ST-Account': self.ref } : {}),
           ...(jar.size ? { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...headers },
       }), ctx.env);
@@ -146,7 +146,7 @@ function browser(ctx, ip = '192.0.2.1') {
       ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...claims });
       const response = await self.send('GET', `/user/api/callback?code=${code}&state=${url.searchParams.get('state')}`, { site: 'cross-site' });
       assert.equal(response.status, 303);
-      return response.headers.get('Location').replace(ORIGIN + '/#account=', '');
+      return response.headers.get('Location').replace(ORIGIN + '/#account=', '').replace(ORIGIN + '/user/code', '/user/code');
     },
     // 本人確認から戻り、最後の確認も押す（方法・パスキーを外すとき）
     async through(url, claims) {
@@ -161,6 +161,11 @@ function browser(ctx, ip = '192.0.2.1') {
 }
 const google = { sub: 'google-oauth2|1', name: 'Shinya T', nickname: 'shinya' };
 const passkey = { sub: 'auth0|1', name: 'someone@example.com', nickname: 'someone' };
+// 本物と同じ形の入り方の印（設計書の 7）
+const VIA = 'https://tk.st/via', CODE = { ...MANAGEMENT, PASSWORD_CODE: '2026-01-01T00:00:00Z', RESEND_API_KEY: 're_test' };
+// メールのコードのページから送る
+const codeAnswer = (who, body, options = {}) => who.send('POST', '/user/code' + (options.query || ''), { ...options, raw: new URLSearchParams(body).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+const where = response => { assert.equal(response.status, 303); return response.headers.get('Location').replace(ORIGIN, ''); };
 const plain = ({ passkeys, gate, left, closed, ...rest }) => rest;
 const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
@@ -607,7 +612,7 @@ test('パスキーだけを外す: ただ1つの入り方と、足したばか�
   const none = setup(), her = browser(none); await her.signIn(passkey); assert.equal((await her.start({ intent: 'passkey-remove' })).status, 503);
 });
 
-const VIA = 'https://tk.st/via', by = name => ({ ...passkey, [VIA]: name });
+const by = name => ({ ...passkey, [VIA]: name });
 const GUARD = { ...MANAGEMENT, PASSWORD_GUARD: 'true' };
 const KEY = (id = 'passkey|a', created = Date.now() - 86400000) => ({ type: 'passkey', id, created_at: new Date(created).toISOString() }), PASSWORD = { type: 'password', id: 'p' };
 const gateRow = ctx => ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE app = 'password' AND id = 'gate'").get()?.body.split(':')[0];
@@ -986,6 +991,145 @@ async function pair() {
 }
 const ids = d => d.chats.map(row => row.id).sort();
 
+test('メールのコード: パスワードで、初めてのブラウザから入る人にだけ聞き、合うまでサインインさせない', async () => {
+  const ctx = setup(CODE), me = browser(ctx), pwd = { ...passkey, [VIA]: 'pwd' }, code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  const answer = codeAnswer, rows = app => ctx.env.DB.db.prepare('SELECT * FROM sync_items WHERE app = ?').all(app);
+  assert.equal(await me.signIn(pwd), 'created'); assert.equal(ctx.auth0.mails.length, 0); // 登録したばかりの人には聞かない
+  assert.equal(await me.signIn(pwd), 'signed-in'); // 入ったことのあるブラウザ
+  assert.ok(!JSON.stringify(rows('browser')).includes(me.jar.get('__Host-st_known'))); assert.equal(rows('browser').length, 1);
+  assert.match((await me.send('GET', '/user/code')).headers.get('Content-Type'), /html/);
+
+  const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), pwd), '/user/code?s=sent');
+  assert.deepEqual([ctx.auth0.mails.length, ctx.auth0.mails[0].to, ctx.auth0.mails[0].from], [1, ['me@example.com'], 'tk.st <no-reply@tk.st>']);
+  assert.equal((await pc.session()).user, null); assert.ok(!pc.jar.has('__Host-st_known'));
+  const page = await pc.send('GET', '/user/code?s=sent', { headers: { 'Accept-Language': 'ja,en;q=0.5' } }), html = await page.text();
+  assert.equal(page.status, 200); assert.match(html, /メールのコードを入れてください/); assert.match(html, /コードを送りました/); assert.doesNotMatch(html, /src=|https?:|me@example/);
+  assert.equal(page.headers.get('Referrer-Policy'), 'same-origin'); assert.match(page.headers.get('Content-Security-Policy'), /default-src 'none'.*form-action 'self'/);
+  assert.match(await (await pc.send('GET', '/user/code?s=__proto__&p="><script>', {})).text(), /action="\/user\/code"/);
+  const stored = JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM login_transactions').all()); assert.ok(!stored.includes(code())); assert.ok(!stored.includes('me@example.com'));
+
+  // よそのページ・ほかのブラウザからは進めない
+  for (const outside of [{ origin: 'https://evil.test' }, { origin: 'null' }, { site: 'cross-site' }]) assert.equal(await answer(pc, { code: code() }, outside).then(where), '/user/code?s=failed');
+  assert.equal(await answer(browser(ctx), { code: code() }).then(where), '/user/code?s=expired');
+  const wrong = code() === '111111' ? '222222' : '111111';
+  for (const bad of [wrong, '', '1', code() + '1']) assert.equal(await answer(pc, { code: bad }).then(where), '/user/code?s=wrong');
+  assert.equal((await pc.session()).user, null);
+  const full = ` ${code().slice(0, 3)} ${code().slice(3)} `.replace(/\d/g, digit => String.fromCharCode(digit.charCodeAt(0) + 0xfee0)); // 全角や空白が入っても通す
+  assert.equal(await answer(pc, { code: full }).then(where), '/#account=signed-in');
+  assert.ok((await pc.session()).user); assert.equal(rows('browser').length, 2);
+  assert.equal(await answer(pc, { code: code() }).then(where), '/user/code?s=expired'); assert.equal((await pc.send('GET', '/user/code')).status, 410); // 1回だけ
+  // 次からは聞かない。サインアウトしても覚えている
+  await pc.send('POST', '/user/api/logout', { body: {} }); assert.equal(await pc.signIn(pwd), 'signed-in'); assert.equal(ctx.auth0.mails.length, 1);
+  // すべての端末でサインアウトすると、どのブラウザも忘れる
+  await pc.send('POST', '/user/api/logout', { body: { all: true } }); assert.equal(rows('browser').length, 0);
+  assert.equal(await me.finish(await me.start(), pwd), '/user/code?s=sent');
+});
+
+test('メールのコード: パスキーと Google の人、動かしていないとき、何で入ったか分からないとき、覚えておく期限', async () => {
+  const pwd = { ...passkey, [VIA]: 'pwd' };
+  for (const [off, asked] of [[{ PASSWORD_CODE: '' }, 0], [{ RESEND_API_KEY: '' }, 0], [{}, 1]]) {
+    const ctx = setup({ ...CODE, ...off }); await browser(ctx).signIn(pwd);
+    const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), pwd), asked ? '/user/code?s=sent' : 'signed-in'); assert.equal(pc.jar.has('__Host-st_known'), false);
+  }
+  const ctx = setup(CODE), me = browser(ctx), enter = (who, claims) => who.start().then(url => who.finish(url, claims));
+  await me.signIn(google); assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), pwd), 'linked');
+  for (const claims of [google, { ...passkey, [VIA]: 'passkey' }]) assert.equal(await enter(browser(ctx), claims), 'signed-in');
+  assert.equal(ctx.auth0.mails.length, 0);
+  assert.equal(await enter(me, pwd), 'signed-in'); // Google で入ったことのあるブラウザは、初めてではない
+  assert.equal(await enter(browser(ctx), passkey), '/user/code?s=sent'); // Action が外れている
+  ctx.env.DB.db.prepare("UPDATE sync_items SET updated_at = ? WHERE app = 'browser'").run(Date.now() - 181 * 864e5);
+  assert.equal(await enter(me, pwd), '/user/code?s=sent');
+  await worker.scheduled({}, ctx.env); assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'browser'").get().n, 0);
+});
+
+test('メールのコード: 待つ間にパスワードが決め直されたか、全端末をサインアウトしたら、合っていても通さない', async () => {
+  const ctx = setup(CODE), me = browser(ctx), pwd = { ...passkey, [VIA]: 'pwd' }, code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  const wait = async () => { const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), pwd), '/user/code?s=sent'); return pc; };
+  await me.signIn(pwd);
+  let pc = await wait(); assert.match(ctx.auth0.mails.at(-1).text, /パスワードを知っています/); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString();
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired'); assert.equal((await pc.session()).user, null); assert.equal((await pc.send('GET', '/user/code?s=expired')).status, 410);
+  ctx.auth0.changed = new Date(Date.now() - 60000).toISOString(); pc = await wait(); assert.equal(where(await codeAnswer(pc, { code: code() })), '/#account=signed-in');
+  await me.signIn(pwd); pc = await wait(); await me.send('POST', '/user/api/logout', { body: { all: true } }); assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired');
+  // 途中で失敗したら、同じコードでもう一度試せる
+  pc = await wait(); const db = ctx.env.DB, prepare = db.prepare; db.prepare = sql => { if (sql.startsWith('INSERT INTO web_sessions') || sql.startsWith('DELETE FROM web_sessions')) throw new Error('d1'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=failed'); db.prepare = sql => { if (sql.includes("'browser', ?2")) throw new Error('d1'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/#account=signed-in'); assert.ok((await pc.session()).user); db.prepare = prepare; // 覚えられなくても入れる
+  const unknown = browser(ctx); await unknown.finish(await unknown.start(), passkey); assert.doesNotMatch(ctx.auth0.mails.at(-1).text, /知っています/);
+});
+
+test('メールのコード: コードを入れずに作ったパスキーでは抜けられず、本人のパスワードも閉じない', async () => {
+  const ctx = setup({ ...CODE, PASSWORD_GUARD: 'true' }), me = browser(ctx), thief = browser(ctx), by = via => ({ ...passkey, [VIA]: via }), code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  const enter = async (who, via, meanwhile) => { const url = await who.start(); meanwhile?.(); return who.finish(url, by(via)); }, keys = () => ctx.auth0.methods[1], ok = () => ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(row => row.id);
+  const key = (id, used) => ({ type: 'passkey', id, created_at: new Date().toISOString(), last_auth_at: used && new Date().toISOString() });
+  await me.signIn(by('pwd'));
+  // 他人が、パスワードで入った画面で自分のパスキーを作る。戻って来ても、来なくても、そのパスキーで入ると聞かれる
+  assert.equal(await enter(thief, 'pwd', () => keys().push(key('bad'))), '/user/code?s=sent'); assert.deepEqual(ok(), []);
+  assert.equal(await enter(browser(ctx), 'passkey'), '/user/code?s=sent'); assert.doesNotMatch(ctx.auth0.mails.at(-1).text, /知っています/);
+  // 本人は、いつものブラウザにパスワードで入れて、知らないパスキーは確かめたことにならない
+  await new Promise(done => setTimeout(done, 5)); assert.equal(await enter(me, 'pwd'), 'signed-in'); assert.deepEqual(ok(), []);
+  // 確かめていないものが残っていれば、途中で作ったものも確かめない（他人が何度も試しているかもしれない）
+  assert.equal(await enter(me, 'pwd', () => keys().push(key('unsure'))), 'signed-in'); assert.deepEqual(ok(), []); keys().length = 0;
+  // 本人がサインインの途中で作ったものは確かめたことになり、パスワードを閉じる
+  assert.equal(await enter(me, 'pwd', () => keys().push(key('good'))), 'signed-in-shut'); assert.deepEqual(ok(), ['good']);
+  keys().push(key('bad2')); assert.equal(await enter(browser(ctx), 'pwd'), 'password-off'); // 閉じたあとは、コードも聞かずに断る
+  assert.equal(await enter(browser(ctx), 'passkey'), '/user/code?s=sent'); // 知らないパスキーが残っている間は聞く
+  ctx.auth0.methods = [200, keys().filter(({ id }) => id !== 'bad2')]; const phone = browser(ctx); assert.equal(await enter(phone, 'passkey'), 'signed-in');
+  ctx.auth0.methods[0] = 500; assert.match(await enter(browser(ctx), 'passkey'), /^\/user\/code/); ctx.auth0.methods[0] = 200; // 聞けないときは、確かめる
+  // コードを入れたら、そのとき使ったパスキーを確かめたことにする。2つ使われていたら、どちらも確かめない
+  ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app IN ('passkey-ok', 'browser'); DELETE FROM counters"); const pc = browser(ctx);
+  assert.equal(await enter(pc, 'passkey', () => { keys()[0].last_auth_at = new Date().toISOString(); keys().push(key('two', true)); keys()[1].created_at = '2026-03-01T00:00:00Z'; }), '/user/code?s=sent');
+  assert.match(where(await codeAnswer(pc, { code: code() })), /^\/#account=signed-in/); assert.deepEqual(ok(), []);
+  const last = browser(ctx); assert.equal(await enter(last, 'passkey', () => { keys().pop(); keys()[0].last_auth_at = new Date(Date.now() + 1).toISOString(); }), '/user/code?s=sent');
+  await codeAnswer(last, { code: code() }); assert.deepEqual(ok(), ['good']);
+  // コードを待つ間に他人が作ったパスキーは、本人のものと取り違えない
+  ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app IN ('passkey-ok', 'browser', 'password')"); ctx.auth0.methods = [200, []]; const slow = browser(ctx); assert.equal(await enter(slow, 'pwd'), '/user/code?s=sent');
+  const mine = code(); ctx.auth0.methods = [200, [key('late')]]; assert.equal(where(await codeAnswer(slow, { code: mine })), '/#account=signed-in'); assert.deepEqual(ok(), []);
+  // 確かめていないものだけになっても、閉じてある入口は開けない
+  ctx.env.DB.db.exec("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'gate', 1, 'shut', 4, 1 FROM users"); keys()[0].created_at = '2026-03-01T00:00:00Z'; assert.equal(await enter(browser(ctx), 'pwd'), 'password-off');
+  // 始める前からあるパスキーは、確かめたものとして扱う
+  ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'passkey-ok'"); keys()[0].created_at = '2025-12-01T00:00:00Z'; assert.equal(await enter(browser(ctx), 'passkey'), 'signed-in');
+  // 日時が来るまでは、動かさない
+  const soon = setup({ ...CODE, PASSWORD_CODE: new Date(Date.now() + 60000).toISOString() }); await browser(soon).signIn(by('pwd')); assert.equal(await browser(soon).signIn(by('pwd')), 'signed-in');
+});
+
+test('メールのコード: 同じ回線と全員の上限で止め、延ばせる時間にも終わりがある', async () => {
+  const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, used = key => ctx.env.DB.db.prepare('SELECT count FROM counters WHERE key LIKE ?').get(key)?.count; await browser(ctx).signIn(pwd);
+  const pc = browser(ctx); await pc.finish(await pc.start(), pwd); assert.deepEqual([used('code:%'), used('code-line:%'), used('code-all')], [1, 1, 1]);
+  ctx.env.DB.db.exec("UPDATE counters SET count = 70 WHERE key = 'code-all'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many'); assert.deepEqual([used('code:%'), used('code-line:%')], [1, 1]);
+  const late = browser(ctx); assert.equal(await late.finish(await late.start(), pwd), '/user/code?s=many');
+  const html = await (await late.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(); assert.doesNotMatch(html, /id="code"/); assert.match(html, /明日お試しください/);
+  assert.match(await (await pc.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(), /id="code"/);
+  ctx.env.DB.db.exec("UPDATE counters SET count = 20 WHERE key LIKE 'code-line:%'; UPDATE counters SET count = 1 WHERE key = 'code-all'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many');
+  // 作ったばかりのアカウントは、まとめて20通まで
+  ctx.env.DB.db.exec("UPDATE counters SET count = 1; UPDATE counters SET count = 20 WHERE key = 'code-young'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many');
+  ctx.env.DB.db.exec('UPDATE users SET created_at = 1'); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=sent');
+  // 終わりが近ければ、短い時間を伝える。3分も無ければ送らない
+  const until = left => ctx.env.DB.db.prepare("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', ?) WHERE used = 5").run(Date.now() + left), sent = () => ctx.auth0.mails.length;
+  until(5 * 60000 + 500); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=sent'); assert.match(ctx.auth0.mails.at(-1).text, /\n5分以内に/);
+  assert.match(await (await pc.send('GET', '/user/code?s=sent', { headers: { 'Accept-Language': 'ja' } })).text(), /5分以内に/);
+  const before = sent(); until(170000); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=late'); assert.equal(sent(), before);
+});
+
+test('メールのコード: 5回まちがえると使えず、送り直すと新しいものだけが使え、送れないときは入れない', async () => {
+  const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1], pc = browser(ctx);
+  const answer = async body => where(await codeAnswer(pc, body)), wrong = () => code() === '111111' ? '222222' : '111111';
+  await browser(ctx).signIn(pwd); await pc.finish(await pc.start(), pwd);
+  for (let i = 0; i < 4; i++) assert.equal(await answer({ code: wrong() }), '/user/code?s=wrong');
+  assert.equal(await answer({ code: wrong() }), '/user/code?s=spent'); assert.equal(await answer({ code: code() }), '/user/code?s=spent');
+  const old = code(); assert.equal(await answer({ send: '1' }), '/user/code?s=sent'); if (old !== code()) assert.equal(await answer({ code: old }), '/user/code?s=wrong');
+  // 断られた分は数えず、前のコードはそのまま使える
+  const kept = code(); ctx.auth0.mailStatus = 500; for (let i = 0; i < 12; i++) assert.equal(await answer({ send: '1' }), '/user/code?s=unsent'); ctx.auth0.mailStatus = 0;
+  ctx.auth0.emailStatus = 500; assert.equal(await answer({ send: '1' }), '/user/code?s=unsent'); ctx.auth0.emailStatus = 0;
+  for (let i = 0; i < 3; i++) assert.equal(await answer({ send: '1' }), '/user/code?s=sent');
+  assert.equal(await answer({ send: '1' }), '/user/code?s=many'); // 1日5通まで
+  assert.equal(await answer({ code: code() }), '/#account=signed-in');
+  const next = browser(ctx); assert.equal(await next.finish(await next.start(), pwd), '/user/code?s=many'); assert.equal((await next.session()).user, null);
+  // 期限が切れたら、始めからやり直す
+  ctx.env.DB.db.exec("DELETE FROM counters"); await answer({ send: '1' }); const late = browser(ctx); await late.finish(await late.start(), pwd);
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1'); assert.equal(where(await codeAnswer(late, { code: code() })), '/user/code?s=expired');
+  assert.ok(kept);
+});
+
 test('同期: 2台の会話と設定が合わさり、続き・名前の変更・削除が伝わる', async () => {
   const { a, b } = await pair();
   a.chats = [chat('a1', ['A'])]; b.chats = [chat('b1', ['B'])]; a.settings = { mode: 'fast', memory: 'x,y' }; b.settings = { memory: 'y,z' };
@@ -1322,6 +1466,21 @@ test('MAGI の Web アプリから始めたサインインは、MAGI の画面�
   assert.equal(await finish({ intent: 'login', method: 'google' }, state => state + '.app.' + 'x'.repeat(43)), ORIGIN + '/user/app#account=expired');
   assert.equal(await finish({ intent: 'login', method: 'google' }, state => state + '.toString'), ORIGIN + '/#account=expired');
   assert.equal((await me.start({ intent: 'login', page: 'toString' })).status, 400);
+});
+
+test('アプリとWebアプリ: メールのコードのあとは、始めた画面へ戻す', async () => {
+  const ctx = setup({ ...CODE, ...APP }), pwd = { ...passkey, [VIA]: 'pwd' }, code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  await browser(ctx).signIn(pwd);
+  const { web, back } = await appSignIn(ctx, pwd, { method: 'passkey' });
+  assert.equal(back.pathname + back.search, '/user/code?s=sent&p=app');
+  assert.match(await (await web.send('GET', '/user/code?s=sent&p=app')).text(), /action="\/user\/code\?p=app"[\s\S]*href="\/user\/app#account=denied"/);
+  assert.equal(where(await codeAnswer(web, { code: 'x' }, { query: '?p=app' })), '/user/code?s=wrong&p=app');
+  const [, ticket] = /^\/user\/app#account=signed-in&code=([A-Za-z0-9_-]{43})$/.exec(where(await codeAnswer(web, { code: code() }, { query: '?p=app' })));
+  assert.equal((await web.session()).user, null); // ブラウザはサインインさせない
+  const response = await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: ticket, verifier: VERIFIER } }); assert.equal(response.status, 200); assert.ok((await response.json()).token);
+  assert.equal((await appSignIn(ctx, pwd, { method: 'passkey' })).back.pathname, '/user/code'); // ほかのブラウザ
+  const magi = browser(ctx); await magi.finish(await magi.start({ intent: 'login', page: 'magi' }), pwd);
+  assert.equal(where(await codeAnswer(magi, { code: code() })), '/magi-app/www/#account=signed-in');
 });
 
 test('アプリへ戻るページは、外の資産を読まず、アプリを名指しで開く', async () => {
