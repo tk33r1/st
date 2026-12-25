@@ -59,7 +59,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
    1. Auth0 の Actions > Library で Post Login の Action を作り、`auth0-action.js` の中身を貼って Deploy する。Actions > Triggers > post-login に置いて Apply を押す
    2. 新しい画面が公開されたあとで、`wrangler.toml` の `PASSWORD_GUARD` を `"true"` にしてデプロイする（古い画面は、知らせの付いた結果を失敗と出す）
 10. パスワードの有無を画面に出す（使うときだけ）: Auth0 の Applications > APIs で My Account API を有効にし（戻せるかは資料に無い）、**Application Access** で手順1のアプリの User-Delegated Access に `read:me:authentication_methods` だけを許可する。Settings の Access Settings で、同意の画面を飛ばす設定（Allow Skipping User Consent）を確かめる。そのあとで `wrangler.toml` の `AUTH0_ACCOUNT_API` を `"true"` にしてデプロイする。許可が無いと Auth0 はすぐに断るが、Worker がこのトークン無しでやり直すので、サインインは止まらない（ログに `account_api_refused` が出続ける）
-11. パスワードで入る人へのメールのコード（使うときだけ）: 手順7・8・9の1がそろってから、`wrangler.toml` の `PASSWORD_CODE` を `"true"` にしてデプロイする。`RESEND_API_KEY` が無い間は、聞かずに通す。Action（手順9の1）が無いと、パスキーの人にも聞く
+11. パスワードで入る人へのメールのコード（使うときだけ）: 手順7・8・9の1がそろってから、`wrangler.toml` の `PASSWORD_CODE` に、公開する日時（`"2026-12-26T00:00:00+09:00"` の形）を入れてデプロイする。それより前に作ってあったパスキーは、確かめたものとして扱う。`RESEND_API_KEY` が無い間は、聞かずに通す。Action（手順9の1）が無いと、パスキーの人にも聞く
 12. `https://tk.st/#account=preview` で確かめる
 
 利用者ができたあとに `auth.tk.st` を変えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。
@@ -73,8 +73,8 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 ## パスワードで入る人へのメールのコード
 
 - パスワードで、初めてのブラウザから入る人に、登録したアドレスに届くコードを聞く。画面は Worker が出す `/user/code` の1つだけで、サイト、MAGI の Web アプリ、Android アプリ（端末のブラウザ）が同じものを通る。
-- 送れるのは1人1日10通、同じ回線から20通、全員で70通まで（`CODE_DAILY`）。Resend の無料プランは1日100通・月3,000通までで、Auth0 のメールも同じ枠を使う（https://resend.com/pricing 、2026-12-25 に確認）。残りの30通は、登録と決め直しのために空けておく。使い切ると、その日は初めてのブラウザからパスワードで入れない。会員が増えて Resend を有料にしたら、70を上げる。ログの `code_asked` の後ろに `sent`・`unsent`・`many`・`unsure` が出る。
-- 送れない障害が続くときは、`PASSWORD_CODE` を `"false"` にしてデプロイすると、聞かずに通す。
+- 送れるのは1人1日5通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで（`CODE_DAILY`。止めたのは、ログの `code_limit` で分かる）。Resend の無料プランは1日100通・月3,000通までで、Auth0 のメールも同じ枠を使う（https://resend.com/pricing 、2026-12-25 に確認）。残りの30通は、登録と決め直しのために空けておく。使い切ると、その日は初めてのブラウザからパスワードで入れない。会員が増えて Resend を有料にしたら、70を上げる。ログの `code_asked` の後ろに `sent`・`unsent`・`many`・`unsure`・`late` が出る。
+- 送れない障害が続くときは、`PASSWORD_CODE` を空にしてデプロイすると、聞かずに通す。戻すときは、前と同じ日時を入れる（新しくすると、その間に他人が作ったパスキーも、確かめたことになる）。
 - メールを見られない人は、入ったことのあるブラウザか、ほかの方法で入ってもらう。どれも無い人は、本人かを確かめられないので開けない（パスワードを忘れてメールも見られない人と同じ）。
 
 ## パスキーを失くして入れない人
