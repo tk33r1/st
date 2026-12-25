@@ -309,6 +309,7 @@ async function callback(request, env, log) {
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known, log);
     if (result !== 'linked' && !known) await dropStranger(env, identity, log);
+    if (result === 'linked' && !known) await firstPassword(env, transaction.user_id, identity);
     return back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
   }
 
@@ -336,9 +337,7 @@ async function callback(request, env, log) {
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
   if (!userId) return back('limited', done);
-  // パスキーで登録した人にはパスワードが無いので、知らせずに閉じておく
-  if (!known && identity.via === 'passkey' && guarded(env)) await setGate(env, userId, 'shut');
-  if (!known && identity.via === 'password') await sawPassword(env, userId);
+  if (!known) await firstPassword(env, userId, identity);
   const user = await env.DB.prepare('SELECT status, name FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
@@ -547,6 +546,11 @@ async function noteGate(env, userId, { list }, hash, code) {
 const sawPassword = (env, userId) => env.DB.prepare(
   "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ?2 FROM users WHERE id = ?1 AND status = 'active' ON CONFLICT DO NOTHING"
 ).bind(userId, Date.now()).run();
+// メールアドレスを登録したとき。パスキーで登録した人にはパスワードが無いので、知らせずに閉じておく
+const firstPassword = async (env, userId, { via }) => {
+  if (via === 'password') await sawPassword(env, userId);
+  else if (via === 'passkey' && guarded(env)) await setGate(env, userId, 'shut');
+};
 // パスワードがあると分かれば true。false は、分からない
 const hasPassword = async (env, userId, found) => found.password || !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'set'").bind(userId).first() || await found.changed().catch(() => false);
 async function shutsNow(env, userId, hash, log, code) {
