@@ -19789,7 +19789,8 @@ function accountReadSettings() {
     async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash), retried = false) {
       const shut = /-shut$/.test(hash?.[1]), result = hash?.[1].replace(/-shut$/, ''); // -shut は、この操作でパスワードの入口が閉じた印
       const transfer = pendingMeditationTransfer(retried ? undefined : result);
-      if (result && !retried) history.replaceState(history.state, '', location.pathname + location.search);
+      // sign-in は、Auth0 が利用者を tk.st に返すときの入口（Auth0 の Login URI）。iss を付けて来るので、一緒に消す
+      if (result && !retried) history.replaceState(history.state, '', location.pathname + (result === 'sign-in' ? '' : location.search));
       try { await refreshAccount(transfer); }
       catch (_) {
         restoreMeditation();
@@ -19831,7 +19832,7 @@ function accountReadSettings() {
       const managed = good && !['signed-in', 'created'].includes(result), confirm = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove|email|password-open)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
       const told = shut ? ' ' + shutNote() : '';
       if (good && !managed) showToast(good + told, 'info');
-      if (manage || result && (!good || managed)) {
+      if (manage || result && (!good || managed) && !(result === 'sign-in' && account.user)) {
         accountNote = managed ? good + told : good || confirm ? '' : own({
           'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
@@ -19839,7 +19840,7 @@ function accountReadSettings() {
           expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
           limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
           blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
-          'confirm-delete': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
+          'confirm-delete': '', 'sign-in': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
           mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
           ...keptNotes(),
           'too-new-email': tr('A method added within the last 7 days can’t be used here. Use an older one.', '足して7日以内の方法では、メールアドレスを変えられません。前からある方法で確かめてください。'),
