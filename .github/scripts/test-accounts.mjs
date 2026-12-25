@@ -713,9 +713,13 @@ test('パスワードの有無: 本人のトークンで聞いて「無い」と
   has({ type: 'password', id: 'p' }); assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]);
   // 聞けないときと、知らない形のときは、前に分かったことを残して入れる
   for (const own of [[500, {}], [403, {}], [429, {}], [200, {}], [200, { authentication_methods: null }]]) { ctx.auth0.own = own; assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]); }
-  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'set'").run(); assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [null, false]);
+  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id IN ('set', 'none')").run(); assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [null, false]);
   has({ type: 'passkey' }); await me.signIn(by('passkey'), email); assert.deepEqual(await state(), [false, false]); // 絞り込みが効かなくても、取り違えない
   assert.equal(await browser(ctx).signIn(by('pwd'), email), 'password-off'); assert.deepEqual(await state(), [true, true]);
+  // 無いと分かっている人は、閉じるだけで、「パスワードをオフにした」とは知らせず、ほかの端末もそのまま
+  const phone = browser(ctx); await phone.signIn(by('passkey')); db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); has();
+  assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.equal(gateRow(ctx), 'shut'); assert.ok((await phone.session()).user);
+  assert.deepEqual(db.prepare("SELECT id FROM sync_items WHERE app = 'password' ORDER BY id").all().map(row => row.id), ['gate', 'none']);
   // トークンは残さない
   assert.ok(!JSON.stringify(['login_transactions', 'sync_items', 'web_sessions', 'identities'].map(table => db.prepare(`SELECT * FROM ${table}`).all())).includes('own"'));
 });
@@ -727,6 +731,8 @@ test('パスワードの有無: Auth0 がトークンごと断ったら、頼ま
   assert.deepEqual([again.origin, again.searchParams.has('audience'), again.searchParams.get('scope'), again.searchParams.get('screen_hint'), again.searchParams.get('connection')], [`https://${DOMAIN}`, false, 'openid profile', 'signup', 'db']);
   assert.match(again.searchParams.get('state'), /\.magi$/); assert.match(await me.finish(again, by('passkey')), /#account=created$/); assert.equal(ctx.auth0.owned, undefined); await me.session();
   again = new URL(await refuse(await me.start({ intent: 'login', method: 'passkey' }))); assert.equal(again.searchParams.has('screen_hint'), false); assert.equal(await refuse(again), ORIGIN + '/#account=denied');
+  // 本人が画面で進んだあとの断りは、やり直さずに知らせる
+  const late = await me.start({ intent: 'login', method: 'passkey' }); ctx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = expires_at - 11000 WHERE used = 0').run(); assert.equal(await refuse(late), ORIGIN + '/#account=denied');
   // ほかの方法を足す途中でも、だれの操作かは引き継ぐ
   const more = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), her = browser(more); await her.signIn(google); more.auth0.scope += ' read:users'; more.auth0.emails = { 'google-oauth2|1': 'g@example.com', 'auth0|1': 'g@example.com' }; more.auth0.methods = [200, [KEY()]];
   const url = await her.start({ intent: 'link', method: 'passkey' }), retry = new URL((await her.send('GET', `/user/api/callback?error=unauthorized_client&state=${url.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location'));

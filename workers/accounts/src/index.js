@@ -289,6 +289,7 @@ async function openSession(env, userId, old = null) {
   return secret;
 }
 
+const REFUSED_AT_ONCE = 10_000;
 async function callback(request, env, log) {
   const params = new URL(request.url).searchParams;
   const done = [cookie(BROWSER, '', 0)];
@@ -301,11 +302,11 @@ async function callback(request, env, log) {
      RETURNING intent, user_id, method, nonce, verifier, expires_at`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
-  // パスワードの有無を聞くトークンも頼んだ1回分が断られたら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、本人がそのトークンだけを断っても、サインインは止めない。
-  // どちらなのかは、始めてからの秒数で分かる（許可が無いときは、画面を出さずにすぐ断られる）
-  const asked = params.get('error') && ASKED.exec(transaction.nonce);
+  // パスワードの有無を聞くトークンも頼んだ1回分が、始めてすぐに断られたら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
+  // 許可が無いときは、画面を出さずにすぐ断られる（2026-12-25 に本物で確認）。本人が画面で進んだあとの断りは、やり直しても同じなので、下でそのまま知らせる
+  const refusal = params.get('error'), asked = refusal && Date.now() - transaction.expires_at + TRANSACTION < REFUSED_AT_ONCE && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
-    log('account_api_refused', String(params.get('error')).slice(0, 80), Math.round((Date.now() - transaction.expires_at + TRANSACTION) / 1000));
+    log('account_api_refused', ['access_denied', 'unauthorized_client', 'invalid_request', 'invalid_scope', 'server_error'].includes(refusal) ? refusal : 'other');
     const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id) },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
@@ -557,19 +558,23 @@ const signOutOthers = (env, userId, hash, code) => env.DB.batch([
   env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND state_hash != ?2').bind(userId, code || ''),
 ]);
 // 本人が見ている画面で、パスキーの有無が分かったとき。新しく閉じたら、パスワードを知った他人が残らないように、ほかのサインインを終わらせて true（画面で知らせる）。
-// パスワードが無い人かどうかは分からないので、だれにでも知らせる（パスキーで登録した人は、登録のときに閉じてある）
+// 無いと分かっている人は、閉じるだけで知らせない。分からない人には知らせる（パスキーで登録した人は、登録のときに閉じてある）
 async function noteGate(env, userId, { list }, hash, code) {
   if (!list.length) { await forgetGate(env, userId); return false; }
-  if (!await setGate(env, userId, 'shut')) return false;
+  if (!await setGate(env, userId, 'shut') || (await passwordMark(env, userId))?.id === 'none') return false;
   await signOutOthers(env, userId, hash, code);
   return true;
 }
-// パスワードの有無（id = 'set'。body は 1 ある、0 updated_at のときには無かった。rev は、gate の 1 と重ねられない）。
-// 本人が入ってきたときにしか確かめられないので、ここで覚える
-const sawPassword = (env, userId, has = true, at = Date.now()) => env.DB.prepare(
-  `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, ?2, 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
-   ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`
-).bind(userId, has ? '1' : '0', at).run();
+// パスワードの有無。id = 'set' はある、'none' は updated_at のときには無かった（どちらか1行。rev は、ほかの行と重ねられない）。
+// 本人が入ってきたときにしか確かめられないので、ここで覚える。'none' を分けておくと、この版より前に戻しても、「ある」と取り違えない
+const sawPassword = (env, userId, has = true, at = Date.now()) => env.DB.batch([
+  env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = ?2").bind(userId, has ? 'none' : 'set'),
+  env.DB.prepare(
+    `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', ?2, ?3, '1', 1, ?4 FROM users WHERE id = ?1 AND status = 'active'
+     ON CONFLICT (user_id, app, id) DO UPDATE SET updated_at = excluded.updated_at`
+  ).bind(userId, has ? 'set' : 'none', has ? 2 : 4, at),
+]);
+const passwordMark = (env, userId) => env.DB.prepare("SELECT id, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id IN ('set', 'none')").bind(userId).first();
 // 聞けなくても、サインインは止めず、前に分かったことを残す
 async function learnPassword(env, userId, { via, token }, log) {
   if (via === 'password') return sawPassword(env, userId);
@@ -585,8 +590,8 @@ const firstPassword = async (env, userId, identity, log) => {
 };
 // あれば true、無ければ false、分からなければ null。無かった人も、そのあとで決めれば、決め直した記録が付く
 const hasPassword = async (env, userId, found) => {
-  const mark = await env.DB.prepare("SELECT body, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'set'").bind(userId).first();
-  if (found.password || mark?.body === '1') return true;
+  const mark = await passwordMark(env, userId);
+  if (found.password || mark?.id === 'set') return true;
   const at = await found.changed().catch(() => null);
   if (at === null) return null;
   return mark ? at > mark.updated_at : at ? true : null;
