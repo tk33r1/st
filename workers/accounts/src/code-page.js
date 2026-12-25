@@ -5,18 +5,18 @@ import { randomToken } from './util.js';
 
 // 知らせ。[英語, 日本語, 色]
 const NOTES = {
-  sent: ['We sent a code to your email address. It works for {m} minutes.', '登録したメールアドレスに、コードを送りました。{m}分以内に入れてください。', 'ok'],
-  unsure: ['We could not check whether the code was sent. If it does not arrive, send it again.', 'コードを送れたかを確かめられませんでした。届かなければ、送り直してください。', 'bad'],
+  sent: ['We sent a code to your email. It works for {m} minutes.', '登録したメールアドレスにコードを送りました。{m}分以内に入れてください。', 'ok'],
+  unsure: ['The code may not have been sent. If it does not arrive, send it again.', 'コードを送れなかったかもしれません。届かなければ、送り直してください。', 'bad'],
   unsent: ['The code could not be sent. Wait a moment and send it again.', 'コードを送れませんでした。少し待って、送り直してください。', 'bad'],
-  many: ['No more codes can be sent today. The newest code you received still works for {m} minutes.', '今日はもうコードを送れません。前に届いた、いちばん新しいコードは、あと{m}分使えます。', 'bad'],
-  late: ['There is not enough time left to send a new code. Go back and sign in again.', '残り時間が少ないので、新しいコードは送れません。戻って、もう一度サインインしてください。', 'bad'],
-  none: ['No codes can be sent today. Use another sign-in method, or try again tomorrow.', '今日はもうコードを送れません。ほかの方法で入るか、明日お試しください。', 'bad'],
-  wrong: ['That code is not right. Use the newest email.', 'コードが違います。いちばん新しいメールのコードを入れてください。', 'bad'],
-  spent: ['Too many wrong codes. Send a new one.', 'まちがいが続いたので、このコードは使えなくなりました。新しいコードを送ってください。', 'bad'],
-  badapp: ['That code is wrong or already used. Enter the one your app shows now, or wait for the next one.', 'コードが違うか、もう使ったものです。いまアプリに出ているコードか、次に変わったコードを入れてください。', 'bad'],
-  badrecovery: ['That recovery code is wrong or already used. Enter another one.', '回復コードが違うか、もう使ったものです。別の回復コードを入れてください。', 'bad'],
+  many: ['No more codes today. The last one works for {m} more minutes.', '今日はもう送れません。最後に届いたコードは、あと{m}分使えます。', 'bad'],
+  late: ['Time is almost up. Go back and sign in again.', '時間切れが近いので、送れません。もう一度サインインしてください。', 'bad'],
+  none: ['No more codes today. Use another method, or try again tomorrow.', '今日はもう送れません。ほかの方法で入るか、明日お試しください。', 'bad'],
+  wrong: ['That code is not right. Use the newest email.', 'コードが違います。最後に届いたメールのコードを入れてください。', 'bad'],
+  spent: ['Too many wrong codes. Send a new one.', 'まちがいが続きました。新しいコードを送ってください。', 'bad'],
+  badapp: ['That code is wrong or already used. Enter the next one.', 'コードが違うか、使用済みです。次のコードを入れてください。', 'bad'],
+  badrecovery: ['That recovery code is wrong or already used. Enter another one.', 'コードが違うか、使用済みです。別のコードを入れてください。', 'bad'],
   limit: ['Too many codes were tried today. Use another sign-in method, or try again tomorrow.', '今日はもう試せません。ほかの方法で入るか、明日お試しください。', 'bad'],
-  applimit: ['Too many app codes were tried today. Use a recovery code, or try again tomorrow.', '認証アプリのコードは、今日はもう試せません。回復コードを使うか、明日お試しください。', 'bad'],
+  applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。回復コードを使うか、明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
 };
 
@@ -53,11 +53,11 @@ addEventListener('pageshow', function () { busy = false; document.querySelectorA
 // notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
 export function codePage(headers, { ja, path, app, recovery, spent, waiting, coded, minutes, notice, broken, back, status = 200 }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && Object.hasOwn(NOTES, notice) ? NOTES[notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice] : null;
-  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : tr('Enter the code from your email', 'メールのコードを入れてください') : tr('This page is no longer valid', 'この画面は使えなくなりました');
+  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : tr('Enter the code from your email', 'メールのコードを入力') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄と回復コードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
   const body = waiting && app ? appBody({ tr, path, other, recovery, spent, note, back }) : waiting ? `
-<p class="lead">${tr('This is your first time signing in from this browser, so we need to check it is you.', 'このブラウザからは初めてのサインインなので、ご本人かを確かめます。')}</p>
+<p class="lead">${tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1]).replace('{m}', minutes)}</p>` : ''}
 ${coded ? `<form method="post" action="${path}">
 <label for="code">${tr('6-digit code', '6桁のコード')}</label>
@@ -65,10 +65,10 @@ ${coded ? `<form method="post" action="${path}">
 <button>${tr('Continue', '続ける')}</button>
 </form>` : ''}
 <form method="post" action="${path}"><input type="hidden" name="send" value="1"><button class="plain">${coded ? tr('Send a new code', 'コードを送り直す') : tr('Send a code', 'コードを送る')}</button></form>
-<p class="foot">${tr('If it does not arrive, check your spam folder. If you cannot open that mailbox, go back and use another sign-in method, or <a href="/contact/">contact us</a>.',
-    '届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。')}</p>
+<p class="foot">${tr('Not there? Check your spam folder. Can’t open your email? <a href="/contact/">Contact us</a>.',
+    '届かないときは、迷惑メールを見てください。メールを開けないときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
-<p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Too much time passed, your password was changed, or another sign-in was started. Sign in again.', '時間がたったか、パスワードを変えたか、別のサインインを始めたためです。もう一度サインインしてください。')}</p>
+<p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
   return new Response(`<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - tk.st</title>
@@ -83,8 +83,8 @@ ${coded ? `<form method="post" action="${path}">
 const appBody = ({ tr, path, other, recovery, spent, note, back }) => spent ? `
 <p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : `
-<p class="lead">${recovery ? tr('Use one of the codes you saved when you added your authenticator app. Each code works once.', '認証アプリを登録したときに保存したコードの1つです。1つのコードは、1回だけ使えます。')
-    : tr('This is your first time signing in from this browser, so we need to check it is you.', 'このブラウザからは初めてのサインインなので、ご本人かを確かめます。')}</p>
+<p class="lead">${recovery ? tr('Use one of the codes you saved when you added your app.', '認証アプリの登録時に保存したコードを、1つ入れてください。')
+    : tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
 <form method="post" action="${path}">
 ${recovery ? `<label for="code">${tr('Recovery code', '回復コード')}</label>
@@ -92,8 +92,7 @@ ${recovery ? `<label for="code">${tr('Recovery code', '回復コード')}</label
 <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>`}
 <button>${tr('Continue', '続ける')}</button>
 </form>
-<p class="more"><a href="${other}">${recovery ? tr('Use your authenticator app', '認証アプリのコードを入れる') : tr('Can’t use your app? Enter a recovery code', 'アプリを使えないときは、回復コードを入れる')}</a></p>
-<p class="foot">${recovery ? tr('If you lost your phone, switch to a new app from Manage account after you sign in (this uses one more recovery code). Without a recovery code, go back and use another sign-in method, or <a href="/contact/">contact us</a>.',
-    'スマートフォンをなくしたときは、サインインしたあとに「アカウントの管理」で、新しいアプリに替えてください（回復コードを、もう1つ使います）。回復コードも無いときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。')
-    : tr('Open the app you added to your tk.st account. If the code keeps failing, check that your phone sets its time automatically.', 'tk.st を登録したアプリを開いてください。何度入れても違うと出るときは、端末の時刻が自動になっているかを確かめてください。')}</p>
+<p class="more"><a href="${other}">${recovery ? tr('Use your authenticator app', '認証アプリを使う') : tr('Use a recovery code', '回復コードを使う')}</a></p>
+${recovery ? `<p class="foot">${tr('No recovery code? <a href="/contact/">Contact us</a>.', '回復コードも無いときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>`
+    : note ? `<p class="foot">${tr('Still not working? Check that your phone sets its time automatically.', '続くときは、スマートフォンの時刻が自動設定かを確かめてください。')}</p>` : ''}
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>`;

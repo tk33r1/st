@@ -1004,7 +1004,7 @@ test('メールのコード: パスワードで、初めてのブラウザから
   assert.deepEqual([ctx.auth0.mails.length, ctx.auth0.mails[0].to, ctx.auth0.mails[0].from], [1, ['me@example.com'], 'tk.st <no-reply@tk.st>']);
   assert.equal((await pc.session()).user, null); assert.ok(!pc.jar.has('__Host-st_known'));
   const page = await pc.send('GET', '/user/code?s=sent', { headers: { 'Accept-Language': 'ja,en;q=0.5' } }), html = await page.text();
-  assert.equal(page.status, 200); assert.match(html, /メールのコードを入れてください/); assert.match(html, /コードを送りました/); assert.doesNotMatch(html, /src=|https?:|me@example/);
+  assert.equal(page.status, 200); assert.match(html, /メールのコードを入力/); assert.match(html, /コードを送りました/); assert.doesNotMatch(html, /src=|https?:|me@example/);
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin'); assert.match(page.headers.get('Content-Security-Policy'), /default-src 'none'.*form-action 'self'/);
   assert.match(await (await pc.send('GET', '/user/code?s=__proto__&p="><script>', {})).text(), /action="\/user\/code"/);
   const stored = JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM login_transactions').all()); assert.ok(!stored.includes(code())); assert.ok(!stored.includes('me@example.com'));
@@ -1179,7 +1179,7 @@ test('認証アプリ: 本人確認のあとに登録し、メールの代わり
 
   assert.equal(await me.signIn(PWD), 'signed-in'); // 入ったことのあるブラウザ
   const pc = await stuck(ctx), page = await (await pc.send('GET', '/user/code?s=app', { headers: { 'Accept-Language': 'ja' } })).text();
-  assert.match(page, /認証アプリのコードを入力/); assert.match(page, /回復コードを入れる/); assert.doesNotMatch(page, /name="send"|メールのコード/);
+  assert.match(page, /認証アプリのコードを入力/); assert.match(page, /回復コードを使う/); assert.doesNotMatch(page, /name="send"|メールのコード/);
   assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=app'); assert.equal(ctx.auth0.mails.length, 1); // メールには切り替えられない
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret, -1) })), '/user/code?s=badapp'); // 登録に使ったコード
   const code = appCode(secret); assert.equal(where(await codeAnswer(pc, { code })), '/#account=signed-in'); assert.ok((await pc.session()).user);
@@ -1192,7 +1192,7 @@ test('認証アプリ: 回復コードは1つ1回だけ使え、使うと知ら�
   const ctx = setup(TOTP), me = browser(ctx), { secret, codes } = await withApp(ctx, me), pc = await stuck(ctx), mails = () => ctx.auth0.mails.length, before = mails();
   assert.equal(where(await codeAnswer(pc, { code: codes[0] })), '/user/code?s=badapp'); assert.equal(where(await codeAnswer(pc, { recovery: appCode(secret) })), '/user/code?s=badrecovery&r=1');
   assert.equal(where(await codeAnswer(pc, { recovery: 'aaaa-aaaa-aaaa-aaaa' }, { query: '?r=1' })), '/user/code?s=badrecovery&r=1');
-  const page = await (await pc.send('GET', '/user/code?s=badrecovery&r=1', { headers: { 'Accept-Language': 'ja' } })).text(); assert.match(page, /name="recovery"/); assert.match(page, /回復コードが違うか/);
+  const page = await (await pc.send('GET', '/user/code?s=badrecovery&r=1', { headers: { 'Accept-Language': 'ja' } })).text(); assert.match(page, /name="recovery"/); assert.match(page, /別のコードを入れてください/);
   assert.equal(where(await codeAnswer(pc, { recovery: ' ' + codes[0].toUpperCase().replaceAll('-', ' ') })), '/#account=signed-in');
   assert.equal(mails(), before + 1); assert.match(ctx.auth0.mails.at(-1).text, /残りは9個/); await pc.session(); assert.equal((await appOf(pc)).left, 9);
   const next = await stuck(ctx); assert.equal(where(await codeAnswer(next, { recovery: codes[0] })), '/user/code?s=badrecovery&r=1');
