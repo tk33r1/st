@@ -4399,45 +4399,41 @@
 .agent-setting [role="switch"][aria-checked="true"]::before { background: var(--primary-color); }
 .agent-setting [role="switch"][aria-checked="true"] span { transform: translateX(20px); }
 .agent-setting [role="switch"]:disabled { opacity: .45; cursor: default; }
-    /* アプリ管理：短い説明と操作をカードに集め、詳細と編集欄は必要なときだけ開く。 */
+    /* アプリ管理：短い説明と操作をカードに集め、編集欄は必要なときだけ開く。 */
     #agent-settings-panel .agent-settings-section { margin-top: 26px; }
     #agent-settings-panel .agent-settings-content > .agent-settings-section:first-child { margin-top: 0; }
     #agent-settings-panel h3 { margin: 0 0 12px; color: var(--text-color); font-size: 14px; font-weight: 650; letter-spacing: .02em; }
     #agent-settings-panel .agent-settings-card { --card-inset: 14px; background: transparent; }
     /* 操作行はタップ領域の内側に余白がある。カードの端ではその分を重ねない。 */
     #agent-settings-panel .agent-settings-card > .native-settings-actions:only-child { margin-block: calc(-1 * var(--card-inset)); }
+    #agent-settings-panel #history-actions { margin-bottom: calc(-1 * var(--card-inset)); }
     #agent-settings-panel .agent-settings-card > .agent-settings-meta:first-child { margin-top: 0; }
     #agent-settings-panel .agent-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; }
     #agent-settings-panel .agent-setting-copy { flex: 1; min-width: 0; }
     #agent-settings-panel p { margin: 5px 0 0; color: var(--secondary-color); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
     #agent-settings-panel [role="status"]:empty { display: none; }
     #agent-settings-panel [role="status"]:not(:empty) { margin-top: 10px; }
-    #agent-settings-panel .agent-setting-details { margin-top: 4px; }
     #agent-settings-panel summary { cursor: pointer; }
     #agent-settings-panel summary:focus-visible { outline-offset: 3px; border-radius: 4px; }
-    #agent-settings-panel .agent-setting-details > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: var(--primary-color); font-size: 12px; }
-    #agent-settings-panel .agent-setting-details:not([open]):last-child,
-    #agent-settings-panel .agent-setting-details:not([open]):has(+ [role="status"]:empty) { margin-bottom: -6px; }
-    #agent-settings-panel .agent-setting-details > p { margin: 0; padding-bottom: 4px; }
-    /* 開閉の印（FAQ・詳細を見る）: 字形ではなく 1em 四方の枠の中心で回すので、上下にずれない。
+    /* 開閉の印（FAQ・言語）: 字形ではなく 1em 四方の枠の中心で回すので、上下にずれない。
        開くと 0.25 秒で上向きへ回り、中身は高さを伸ばして開く（対応ブラウザだけ。動きを減らす設定では一瞬で切り替える） */
-    .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after {
+    .agent-about-faq summary::after, #agent-settings-panel #btn-lang-value::after {
       --chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
       content: ''; flex-shrink: 0; width: 1.15em; height: 1.15em; margin: 0; background-color: currentColor;
       -webkit-mask: var(--chevron-mask); mask: var(--chevron-mask); }
-    .agent-about-faq details[open] > summary::after, #agent-settings-panel .agent-setting-details[open] > summary::after { transform: rotate(180deg); }
+    .agent-about-faq details[open] > summary::after { transform: rotate(180deg); }
     /* 「言語」の行は閉じていると右向き、開くと下向き */
     #agent-settings-panel #btn-lang-value::after { width: 18px; height: 18px; transform: rotate(-90deg); }
     #agent-settings-panel #btn-lang[aria-expanded="true"] #btn-lang-value::after { transform: none; }
     @media (forced-colors: active) {
-      .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after { forced-color-adjust: none; background-color: CanvasText; }
+      .agent-about-faq summary::after, #agent-settings-panel #btn-lang-value::after { forced-color-adjust: none; background-color: CanvasText; }
     }
     @media (prefers-reduced-motion: no-preference) {
-      .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+      .agent-about-faq summary::after, #agent-settings-panel #btn-lang-value::after { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
       /* 開閉の間だけ高さで切り取る。中の項目のフォーカス枠は切らないよう、はみ出しを少し許す */
-      .agent-about-faq details::details-content, #agent-settings-panel .agent-setting-details::details-content {
+      .agent-about-faq details::details-content {
         overflow: clip; overflow-clip-margin: 4px; interpolate-size: allow-keywords; transition: block-size .25s cubic-bezier(.2, 0, 0, 1), content-visibility .25s allow-discrete; }
-      .agent-about-faq details:not([open])::details-content, #agent-settings-panel .agent-setting-details:not([open])::details-content { block-size: 0; }
+      .agent-about-faq details:not([open])::details-content { block-size: 0; }
     }
     #agent-settings-panel .agent-personalization-form { display: block; margin: 0; font-size: 14px; }
     #agent-settings-panel .agent-personalization-form > .agent-settings-fields { padding-top: 0; }
@@ -10931,15 +10927,13 @@ function cleanAgentAlternativesItem(item) {
 function agentSettingsSection(title, content) {
   return '<section class="agent-settings-section"><h3>' + title + '</h3>' + content + '</section>';
 }
-function agentSettingDetails(text) {
-  return '<details class="agent-setting-details"><summary>' + tr('Learn more', '詳細を見る') + '</summary><p>' + text + '</p></details>';
-}
-function agentSettingCard(id, title, hint, detail, options) {
+// 説明は表に出す1〜2文だけにする。細かい扱いは「MAGIについて」の FAQ とプライバシーポリシーに書く
+function agentSettingCard(id, title, hint, options) {
   options = options || {};
   return '<div class="agent-settings-card"' + (options.id ? ' id="' + options.id + '"' : '') + (options.hidden ? ' hidden' : '') + '>'
     + '<div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="' + id + '-label">' + title + '</span><p id="' + id + '-note">' + hint + '</p></div>'
     + '<button type="button" role="switch" id="' + id + '-toggle" aria-labelledby="' + id + '-label" aria-describedby="' + id + '-note" aria-checked="false"' + (options.disabled ? ' disabled' : '') + '><span></span></button></div>'
-    + agentSettingDetails(detail) + '<p id="' + id + '-status" role="status"></p></div>';
+    + (options.more || '') + '<p id="' + id + '-status" role="status"></p></div>';
 }
 // 外観: カラーモードは Claude と同じく絵の3択（ライト・ダーク・システム。既定はシステム）、言語は行を押して English／Japanese から選ぶ。
 // 反映は画面ごとの agentColorMode()・setAgentColorMode()・setLanguage() に任せる。絵は自前の簡単な画面の図。
@@ -11016,7 +11010,6 @@ function bindAgentAppearance(panel, chooseLanguage) {
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
     + '<label for="personal-instructions" id="personal-instructions-label">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name you save under Manage account in your tk.st account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st の「アカウントの管理」で決めた名前で呼びます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -11025,8 +11018,7 @@ function agentHistorySettingHTML(native) {
     + '<button type="button" id="history-import">' + tr('Import chats', '会話を読み込む') + '<small>' + tr('From an exported JSON file', '書き出したJSONファイルから') + '</small></button>'
     + (native ? '' : '<button type="button" id="history-persist" hidden>' + tr('Protect saved chats', '会話を保護する') + '<small>' + tr('Ask the browser to keep them', 'ブラウザに保持を求める') + '</small></button>')
     + '<button type="button" id="history-clear" class="agent-setting-danger">' + tr('Delete all chats', '全会話を削除') + '<small>' + tr('Clear history on this device', 'この端末の履歴を削除') + '</small></button></div>'
-    + '<input type="file" id="history-import-file" hidden' + (native ? '' : ' accept=".json,application/json"') + '>'
-    + agentSettingDetails(native ? tr('History is saved on this device. Unless it is synced with your tk.st account, it does not transfer automatically to a new device. Export your chats and import the file on the new device to move them. Exports include text and settings only, without images.', '履歴はこの端末内に保存します。tk.st のアカウントと同期していなければ、機種変更では自動で引き継がれません。書き出したファイルを新しい端末で読み込むと移せます。書き出しには文字と設定だけを含め、画像は含めません。') : tr('Export chats and settings saved in this browser as JSON, without images, and import the file in another browser or the app. Temporary chats are excluded. Importing keeps the newer version of the same chat and asks before replacing. Deleting chats keeps your personalization and other settings.', 'このブラウザに保存された会話と設定を、画像を除くJSONで書き出し、別のブラウザやアプリで読み込めます。一時チャットは対象外です。読み込みは同じ会話の新しい方を残し、置き換える前に確認します。会話を削除してもパーソナライズなどの設定は残します。')) + '</div>';
+    + '<input type="file" id="history-import-file" hidden' + (native ? '' : ' accept=".json,application/json"') + '></div>';
 }
 // 端末に保存するオン・オフの設定。onByDefault なら明示的にオフ（'0'）にしない限りオン、違えば '1' のときだけオン。
 // 設定を読めなければオフに倒す
@@ -11063,8 +11055,8 @@ function conversationStorageFields(conversationId) {
   return conversationStorageEnabled() && !agentTemporary() ? { conversation_storage: true, conversation_id: conversationId } : {};
 }
 function conversationStorageSettingHTML() {
-  return agentSettingCard('conversation-storage', tr('Save chats on the site', '会話をサイトに保存'), tr('Questions, replies and IP · up to one year', '質問・回答・IPを最長1年保存'),
-    tr('Save your questions and MAGI’s final answers with your IP address in the site database for up to one year, to review and improve MAGI. Images are saved only as a count and attachments by name. Temporary chats are never saved. Turning this off stops saving from your next message; chats already saved are not deleted.', '質問とMAGIの最終回答を、MAGIの確認と改善のため、IPアドレスと一緒にサイトのDBへ最長1年保存します。画像は枚数、添付ファイルは名前だけを保存します。一時チャットは保存しません。オフにすると次の送信から保存しません。保存済みの会話は消えません。'));
+  return agentSettingCard('conversation-storage', tr('Save chats on the site', '会話をサイトに保存'),
+    tr('To improve MAGI, your questions and its replies are saved with your IP address for up to one year. Turning this off does not delete what is already saved.', 'MAGIの改善のため、質問と回答をIPアドレスと一緒に最長1年保存します。オフにしても、保存済みの分は消えません。'));
 }
 function bindConversationStorageSetting(panel) { bindAgentFlagSetting(panel, 'conversation-storage', 'magi_conversation_storage', true); }
 function agentManagementNative() { return typeof nativeAndroid !== 'undefined' && nativeAndroid; }
@@ -11389,10 +11381,10 @@ async function agentWebHistoryReady() {
 async function initAgentManagement(panel) {
   if (agentManagementNative()) { await initNativeSettings(panel); return; }
   panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device settings', '端末の設定'),
-    agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Find places near you, based on your IP address.', 'IPアドレスから近くの場所を検索'),
-      tr('Use the city and region estimated from your IP address for location-based searches. This does not request GPS permission. Changes apply to your next message.', '場所に応じた検索に、IPアドレスから推定した市・地域を使います。GPSの許可は求めません。変更は次の送信から反映します。'))
-    + agentSettingCard('native-notification', tr('Notifications', '通知'), tr('Notify when a reply is ready.', '回答の完了をお知らせ'),
-      tr('Notify when a reply finishes while this page is open in the background. Browser permission is required. This does not keep receiving replies after the page is closed. Temporary chats are not notified.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を通知します。ブラウザの許可が必要です。画面を閉じた後の受信には対応しません。一時チャットは通知しません。'), { disabled: true }));
+    agentSettingCard('native-location', tr('Location services', '位置情報サービス'),
+      tr('Searches use the city and region estimated from your IP address, not GPS.', 'IPアドレスから推定した市・地域を検索に使います。GPSは使いません。'))
+    + agentSettingCard('native-notification', tr('Notifications', '通知'),
+      tr('Notify when a reply is ready while this page is open in the background.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を知らせます。'), { disabled: true }));
   bindConversationStorageSetting(panel);
   bindAgentFlagSetting(panel, 'native-location', 'magi_location_enabled', true);
   var status = panel.querySelector('#history-storage-status');
@@ -11518,8 +11510,7 @@ function agentLearnMemory(data) {
   return result.added;
 }
 function agentMemoryFormHTML() {
-  return '<div class="agent-memory-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="memory-enabled-label">' + tr('Memory', '記憶') + '</span><p id="memory-note">' + tr('Remember things from your chats for later ones.', '会話から覚えたことを次の会話に生かす') + '</p></div><button id="memory-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="memory-enabled-label" aria-describedby="memory-note"><span></span></button></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. While on, MAGI picks a few lines from your normal-chat messages after each reply and sends your notes with each normal message. Temporary chats neither use nor add notes. Up to 30 notes; the oldest go first.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。オンの間は、通常チャットの回答のあとにあなたの発言から覚えることを数行だけ選び、覚えたことを送信のたびに一緒に送ります。一時チャットでは使わず、覚えません。最大30件で、超えると古いものから消えます。'))
+  return '<div class="agent-memory-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="memory-enabled-label">' + tr('Memory', '記憶') + '</span><p id="memory-note">' + tr('MAGI uses what it learns from your chats in later ones. Past 30 notes, the oldest go first.', '会話から覚えたことを、次の会話に生かします。30件を超えると古いものから消えます。') + '</p></div><button id="memory-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="memory-enabled-label" aria-describedby="memory-note"><span></span></button></div>'
     + '<details id="memory-editor" class="agent-settings-editor"><summary>' + tr('What MAGI remembers', '覚えていること') + '<span id="memory-count"></span></summary><div class="agent-settings-fields">'
     + '<p id="memory-empty" class="agent-settings-meta"></p><ul id="memory-list" class="agent-memory-list"></ul>'
     + '<label for="memory-new">' + tr('Add a note', '自分で追加') + '<small id="memory-new-count"></small></label><textarea id="memory-new" rows="2" autocomplete="off" placeholder="' + tr('e.g. I have two cats', '例：猫を2匹飼っている') + '"></textarea>'
@@ -11699,7 +11690,7 @@ function saveAgentPersonalization(value) {
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
     '<div class="agent-settings-content">' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
-    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
+    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします')))
     + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
