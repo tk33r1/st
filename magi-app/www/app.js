@@ -3167,7 +3167,7 @@ function saveAgentPersonalization(value) {
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
     '<div class="agent-settings-content"><button type="button" id="settings-account" class="account-entry" hidden></button>' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
-    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします')))
+    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply.', '回答後も3人格の意見を開いたままにします。')))
     + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
