@@ -84,14 +84,16 @@ export const offered = env => Object.keys(CONNECTIONS).filter(method => connecti
 
 // Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
 // 無料プランで呼べるのは、全員分を合わせて1秒に2回まで（続けて2回まで。Auth0 の Rate Limit Configurations）。断られた（429）ら、間を空けてやり直す。
-// wait は、1つの用事でやり直しに使ってよい合計の時間。人が待っている所では短くする
+// wait は、1つの用事の中で、やり直しを待ってよい時間の合計（ミリ秒）。通信そのものの時間は数えない
 export async function management(env, { wait = 2000 } = {}) {
-  const origin = `https://${env.AUTH0_TENANT_DOMAIN}`, until = Date.now() + wait;
-  let tries = 0;
+  const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
+  let left = wait;
   const patient = async (url, options) => {
-    for (;;) {
-      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) }), pause = ++tries * 400 + Math.random() * 200;
-      if (response.status !== 429 || Date.now() + pause > until) return response;
+    for (let tries = 1; ; tries++) {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
+      const pause = tries * 500 + Math.random() * 200;
+      if (response.status !== 429 || pause > left) return response;
+      left -= pause;
       await response.body?.cancel();
       await new Promise(done => setTimeout(done, pause));
     }
@@ -186,9 +188,8 @@ export async function passkeysOf(env, sub, call) {
   const response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
-  console.log('methods', [...new Set(rows.map(row => String(row.type).slice(0, 30)))].sort().join(',') || 'none'); // 種類の名前だけ。password が載るかを、本物で確かめるため
   return {
-    list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
+    list, kinds: [...new Set(rows.map(row => String(row.type).slice(0, 30)))].sort().join(','), password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     // パスワードを決め直したことがあるか（登録のときに決めただけなら、記録は付かない）
     changed: async () => !!await resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う

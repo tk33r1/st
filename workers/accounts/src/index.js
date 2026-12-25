@@ -455,7 +455,7 @@ async function removePasskeys(env, user, only, identity, log) {
   if (!target) return 'passkey-removed';
   if (tooNew(target, proof)) return 'too-new';
   try {
-    const found = await passkeysOf(env, target.sub), { list, deletable: can, remove } = found;
+    const found = await passkeysOf(env, target.sub, await management(env, { wait: 8000 })), { list, deletable: can, remove } = found; // 20個まであり、1つずつ消す
     const count = list.filter(({ id }) => !only || id === only).length;
     if (count && !can) return 'passkey-kept';
     // パスワードがあると分からない人の、ただ1つの入り方は外さない
@@ -703,10 +703,11 @@ async function passkeyState(request, env, log) {
   if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json(off);
   const failed = (event, value) => error => { log(event, String(error?.message).slice(0, 80)); return value; };
   let call;
-  try { call = await management(env, { wait: 5000 }); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
+  try { call = await management(env, { wait: 5000 }); /* 一度に多くて7回呼ぶ */ } catch (error) { return json(failed('passkey_unknown', off)(error)); }
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async found => {
       const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
+      log('methods', found.kinds || 'none'); // 種類の名前だけ。パスワードの有無が一覧に載るかを、本物で確かめるため（設計書の 7）。分かったら消す
       const password = await hasPassword(env, user.id, found) || null; // null は、分からない
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const closed = gate !== null && await noteGate(env, user.id, found, user.hash);
