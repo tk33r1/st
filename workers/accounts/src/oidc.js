@@ -131,6 +131,16 @@ export async function changeEmail(env, call, sub, email) {
   throw new Error('mgmt_change_' + response.status);
 }
 
+// パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにログインできませんか？」と同じもの）
+export async function mailReset(env, email) {
+  if (!email) throw new Error('reset_no_email');
+  const response = await fetch(new URL('dbconnections/change_password', issuerOf(env)), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({ client_id: env.AUTH0_CLIENT_ID, email, connection: env.AUTH0_PASSKEY_CONNECTION }),
+  });
+  if (!response.ok) throw new Error('reset_' + response.status);
+}
+
 // パスキーの保存先の名前。番号（AAGUID）から確かに分かるものだけ（passkeydeveloper/passkey-authenticator-aaguids で確かめた、2026-12-25）。
 // 知らない番号と、空の番号（iPhone と Mac で多い）は、名前を出さない。番号は本人が偽れるので、見分ける助けにだけ使う
 const STORES = {

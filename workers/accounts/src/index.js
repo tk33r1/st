@@ -11,6 +11,7 @@
 //   GET  /user/api/passkey        Auth0 だけが持つこと。パスキーの一覧（分からなければ passkey が null）、外せるか、パスワードを決めてあるか、登録したメールアドレス（同じく null）と方法ごとのアドレス
 //   POST /user/api/passkey/name   パスキーに、本人が見分けるための名前を付ける
 //   POST /user/api/password       パスキーがある人の、パスワードの入口を開ける（直前の本人確認が要る）か、閉じる
+//   POST /user/api/password/mail  パスワードを決め直すためのメールを、登録したメールアドレスに送る（Auth0 が送る）
 //   POST /user/api/email          新しいメールアドレスに確認のコードを送る（直前の本人確認が要る）
 //   POST /user/api/email/verify   届いたコードを確かめ、メールアドレスを替える
 //   POST /user/api/remove         方法かパスキーを1つ外す（直前の本人確認が要る）
@@ -24,7 +25,7 @@
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
 import { sendChanged, sendCode } from './mail.js';
-import { CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, emailOf, emailsOf, firstEmail, management, offered, passkeysOf, redeemCode } from './oidc.js';
+import { CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, emailOf, emailsOf, firstEmail, mailReset, management, offered, passkeysOf, redeemCode } from './oidc.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
@@ -600,6 +601,18 @@ async function setPassword(request, env) {
   return json({ gate: 'shut' });
 }
 
+// パスワードを変えるのも、忘れたときも、本人のアドレスに届くリンクから決める。サインインの画面からだれでも頼めるのと同じメールなので、本人確認は求めない
+async function mailPassword(request, env, log) {
+  const user = await requireSyncUser(request, env, { write: true });
+  if (!configured(env) || !deletable(env)) throw new HttpError(503, 'login_disabled');
+  const [own] = await methodsOf(env, user.id);
+  if (own?.method !== 'passkey') throw new HttpError(409, 'no_password');
+  if (!await counter(env)('password-mail:' + user.id, 5)) throw new HttpError(429, 'too_many_mails');
+  try { await mailReset(env, await emailOf(await management(env), [own.sub])); }
+  catch (error) { log('mail_failed', String(error?.message).slice(0, 80)); throw new HttpError(502, 'mail_failed'); }
+  return json({ sent: true });
+}
+
 // パスキーの有無とメールアドレスは Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にするか、出さない）
 // メールアドレスで登録した方法を先に見る
 const methodsOf = async (env, userId) => (await env.DB.prepare("SELECT sub, method FROM identities WHERE user_id = ?1 ORDER BY method <> 'passkey', created_at").bind(userId).all()).results;
@@ -614,8 +627,9 @@ async function passkeyState(request, env, log) {
   try { call = await management(env); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async found => {
-      const { list, deletable: can } = found, password = await hasPassword(env, user.id, found) || null; // null は、分からない
-      const other = await spare(env, user, 'passkey'), { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
+      const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
+      // null は、分からない。パスキーもほかの方法も無い人は、パスワードで入っている
+      const password = await hasPassword(env, user.id, found) || !list.length && !other || null, { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const closed = gate !== null && await noteGate(env, user.id, found, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
       return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
@@ -740,6 +754,7 @@ const ROUTES = {
   'GET /user/api/passkey': passkeyState,
   'POST /user/api/passkey/name': namePasskey,
   'POST /user/api/password': setPassword,
+  'POST /user/api/password/mail': mailPassword,
   'POST /user/api/email': mailCode,
   'POST /user/api/email/verify': mailVerify,
   'POST /user/api/profile': saveProfile,
