@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS counters (
   PRIMARY KEY (key, day)
 );
 
--- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）、password（id は gate。body は open:時刻 その時刻（ミリ秒）まではパスキーがあってもパスワードで入れると本人が決めた、shut 閉じて知らせた、seen 断っただけでまだ知らせていない。id が set の行は、パスワードの有無（1 ある、0 updated_at のときには無かった）。id が reset の行は、パスワードを変えるメールを頼んだ時刻か、変えたかを聞けなかった時刻。遅くとも約8日で消す）
+-- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）、password（id は gate。body は open:時刻 その時刻（ミリ秒）まではパスキーがあってもパスワードで入れると本人が決めた、shut 閉じて知らせた、seen 断っただけでまだ知らせていない。id が set の行はパスワードがある印、none の行は updated_at のときには無かった印（どちらか1行）。id が reset の行は、パスワードを変えるメールを頼んだ時刻か、変えたかを聞けなかった時刻。遅くとも約8日で消す）
 CREATE TABLE IF NOT EXISTS sync_items (
   user_id    TEXT NOT NULL,
   app        TEXT NOT NULL,

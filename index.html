@@ -19405,7 +19405,7 @@ function accountReadSettings() {
       if (accountDialog.open) accountView = done ? 'password-settings' : 'manage';
       accountGateTurn++;
       if (done) setGate(gate, left); else forgetAuth0();
-      accountNote = done ? open ? tr('Your password is on for 1 hour.', '1時間だけ、パスワードでも入れます。') : tr('Your password is off, and your other devices were signed out.', 'パスワードをオフにし、ほかの端末をサインアウトしました。')
+      accountNote = done ? open ? passwordless() ? tr('It is on for 1 hour. Choose Set to set your password.', '1時間だけオンにしました。「決める」を押して、パスワードを決めてください。') : tr('Your password is on for 1 hour.', '1時間だけ、パスワードでも入れます。') : tr('Your password is off, and your other devices were signed out.', 'パスワードをオフにし、ほかの端末をサインアウトしました。')
         : gate === 'again' ? tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。') : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
     }
     async function accountMailPassword() {
@@ -19613,7 +19613,7 @@ function accountReadSettings() {
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
       } else if (accountView === 'password-open' || accountView === 'confirm-password-open') {
         confirmView(passwordless() ? tr('Set a password?', 'パスワードを決めますか？') : tr('Turn on your password for 1 hour?', 'パスワードを1時間だけオンにしますか？'),
-          (passwordless() ? tr('Your password will be on for 1 hour. In that time, choose Set and use the link we email you. Devices you signed in to stay signed in.', '1時間だけパスワードをオンにします。その間に「決める」を押すと、パスワードを決めるリンクをメールで送ります。オフに戻ったあとも、入った端末はそのまま使えます。')
+          (passwordless() ? tr('Your password will be on for 1 hour. In that time, choose Set and use the link we email you.', '1時間だけパスワードをオンにします。その間に「決める」を押すと、パスワードを決めるリンクをメールで送ります。')
             : tr('Use this only to sign in on a device that can’t use passkeys. Your account is less protected while it is on. It turns off by itself after 1 hour, and devices you signed in to stay signed in.', 'パスキーを使えない端末で入るときだけ使ってください。オンの間は、守りが弱くなります。1時間で自動でオフに戻ります。その間に入った端末は、そのまま使えます。'))
             + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
