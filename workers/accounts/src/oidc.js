@@ -133,7 +133,8 @@ export async function changeEmail(env, call, sub, email) {
 
 // パスワードを決め直した時刻（無ければ 0、もう居ない人は null）。登録のときに決めただけなら、記録は付かない
 export async function resetAt(call, sub) {
-  const response = await call('GET', sub, '?fields=last_password_reset&include_fields=true');
+  // 欲しいのは1項目だけでも、fields では絞らない。last_password_reset は、絞ると何も返らず、利用者をまるごと聞いたときだけ返る（2026-12-25 に本物でサインアウトせず、分かった。Auth0 の掲示板 58236）。ほかの項目は使わず、保存も記録もしない
+  const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
   return Date.parse((await response.json()).last_password_reset) || 0;

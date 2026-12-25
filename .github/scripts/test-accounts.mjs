@@ -93,8 +93,12 @@ function setup(overrides = {}) {
       if (auth0.mailStatus) return Response.json({}, { status: auth0.mailStatus });
       auth0.mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' });
     }
-    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) {
-      assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 }); return auth0.changed === undefined ? Response.json({}) : Response.json({ last_password_reset: auth0.changed }, { status: auth0.changed ? 200 : 500 });
+    // 本物は、last_password_reset だけに絞ると何も返さない
+    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) return Response.json({});
+    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}`) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 });
+      const whole = { user_id: 'auth0|1', email: 'me@example.com', created_at: '2026-01-01T00:00:00.000Z', updated_at: new Date().toISOString(), last_login: new Date().toISOString(), logins_count: 3 };
+      return Response.json(auth0.changed ? { ...whole, last_password_reset: auth0.changed } : whole, { status: auth0.changed === '' ? 500 : 200 });
     }
     const email = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email&include_fields=true$`));
     if (email) {
