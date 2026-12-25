@@ -1230,7 +1230,7 @@ test('認証アプリ: 替える・作り直す・外すには、いまのコー
   assert.equal(where(await codeAnswer(pc, { code: appCode(next.secret) })), '/#account=signed-in');
   const fresh = await post(me, '/codes', { code: codes[0] }); assert.equal(fresh.codes.length, 10); assert.equal(rows(), 11); assert.equal(await post(me, '/remove', { code: codes[1] }), '400 wrong_code');
   assert.deepEqual(await post(me, '/remove', { code: fresh.codes[0] }), { removed: true }); assert.equal(rows(), 0); assert.deepEqual(await appOf(me), { on: false, ready: true });
-  assert.deepEqual(ctx.auth0.mails.map(mail => mail.subject.replace('tk.st の', '')), ['認証アプリを登録しました', '回復コードでサインインしました', '認証アプリを替えました', '回復コードを作り直しました', '認証アプリを外しました']);
+  assert.deepEqual(ctx.auth0.mails.map(mail => mail.subject.replace('tk.st の', '')), ['認証アプリを登録しました', '回復コードでサインインしました', '認証アプリを登録し直しました', '回復コードを作り直しました', '認証アプリを外しました']);
   const plain = browser(ctx); assert.equal(await plain.finish(await plain.start(), PWD), '/user/code?s=sent'); // メールのコードに戻る
   // 知らせは、サインインのコードの枠を減らさない
   const used = Object.fromEntries(ctx.env.DB.db.prepare("SELECT key, count FROM counters WHERE key IN ('code-all', 'notice-all', 'notice-young')").all().map(row => [row.key, row.count])); assert.deepEqual(used, { 'code-all': 1, 'notice-all': 5, 'notice-young': 1 });

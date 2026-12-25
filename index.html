@@ -19753,7 +19753,7 @@ function accountReadSettings() {
       } else if (proving) {
         // 登録を変えるときは、いまの認証アプリか回復コードで確かめる
         const [heading, lead, label, run] = {
-          'totp-change': [tr('Switch to another app', '別のアプリに替える'), tr('Your current app and recovery codes stop working once you add the new app, and your other devices are signed out.', '新しいアプリを登録すると、いまのアプリと回復コードは使えなくなり、ほかの端末はサインアウトします。'), tr('Continue', '進む'), accountPair],
+          'totp-change': [tr('Set up your authenticator app again', '認証アプリを登録し直す'), tr('Once you finish, your old codes and recovery codes stop working, and your other devices are signed out.', '登録し直すと、前の登録と回復コードは使えなくなり、ほかの端末はサインアウトします。'), tr('Continue', '進む'), accountPair],
           'totp-codes': [tr('Make new recovery codes', '回復コードを作り直す'), tr('Your current codes will stop working.', 'いまのコードは使えなくなります。'), tr('Make new codes', '作り直す'), accountNewCodes],
           'totp-remove': [tr('Remove your authenticator app', '認証アプリを外す'), tr('You go back to codes by email. Your recovery codes are deleted too.', 'メールのコードに戻ります。回復コードも消えます。'), tr('Remove', '外す'), accountRemoveApp]
         }[accountView];
@@ -19790,7 +19790,8 @@ function accountReadSettings() {
         const card = section(''); accountOptions.querySelector('h3').remove();
         if (!accountTotp?.on) card(accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : tr('Could not check your app', '登録の状態を確かめられませんでした'), accountPasskey === 'asking' ? '' : tr('Close this and try again later.', '時間をおいて、開き直してください。'));
         else {
-          card(tr('Switch to another app', '別のアプリに替える'), '', '', ['totp-change', tr('Switch', '替える'), tr('Switch to another app', '別のアプリに替える'), () => showAccountView('totp-change', 'totp-proof')]);
+          // どのアプリに登録したかは、サイトからは分からない（otpauth の決まりに、アプリの名前を返す仕組みが無い）。同じアプリでも、機種を変えたときに使う
+          card(tr('New phone or app', '機種やアプリの変更'), '', '', ['totp-change', tr('Set up again', '登録し直す'), tr('Set up your authenticator app again', '認証アプリを登録し直す'), () => showAccountView('totp-change', 'totp-proof')]);
           card(tr('Recovery codes', '回復コード'), appCodes(), '', ['totp-codes', tr('Renew', '作り直す'), tr('Make new recovery codes', '回復コードを作り直す'), () => showAccountView('totp-codes', 'totp-proof')]).classList.toggle('account-warn', accountTotp.left < 3);
           card(tr('Remove', '認証アプリを外す'), '', '', ['totp-remove', tr('Remove', '外す'), tr('Remove your authenticator app', '認証アプリを外す'), () => showAccountView('totp-remove', 'totp-proof'), true]);
         }
