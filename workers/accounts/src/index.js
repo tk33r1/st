@@ -289,7 +289,8 @@ async function openSession(env, userId, old = null) {
   return secret;
 }
 
-const REFUSED_AT_ONCE = 10_000;
+// パスワードの有無を聞くトークンのせいで断られたときの名前。本人の操作では出ない。許可が無いとき（access_denied のことがある）は、画面を出さずにすぐ断られる（2026-12-25 に本物で確認）
+const API_REFUSALS = ['unauthorized_client', 'invalid_request', 'invalid_scope', 'invalid_target', 'consent_required', 'interaction_required'], REFUSED_AT_ONCE = 30_000;
 async function callback(request, env, log) {
   const params = new URL(request.url).searchParams;
   const done = [cookie(BROWSER, '', 0)];
@@ -302,11 +303,12 @@ async function callback(request, env, log) {
      RETURNING intent, user_id, method, nonce, verifier, expires_at`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
-  // パスワードの有無を聞くトークンも頼んだ1回分が、始めてすぐに断られたら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
-  // 許可が無いときは、画面を出さずにすぐ断られる（2026-12-25 に本物で確認）。本人が画面で進んだあとの断りは、やり直しても同じなので、下でそのまま知らせる
-  const refusal = params.get('error'), asked = refusal && Date.now() - transaction.expires_at + TRANSACTION < REFUSED_AT_ONCE && ASKED.exec(transaction.nonce);
+  // そのトークンも頼んだ1回分なら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
+  // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる
+  const refusal = params.get('error'), took = Date.now() - transaction.expires_at + TRANSACTION;
+  const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
-    log('account_api_refused', ['access_denied', 'unauthorized_client', 'invalid_request', 'invalid_scope', 'server_error'].includes(refusal) ? refusal : 'other');
+    log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
     const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id) },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
@@ -559,22 +561,24 @@ const signOutOthers = (env, userId, hash, code) => env.DB.batch([
 ]);
 // 本人が見ている画面で、パスキーの有無が分かったとき。新しく閉じたら、パスワードを知った他人が残らないように、ほかのサインインを終わらせて true（画面で知らせる）。
 // 無いと分かっている人は、閉じるだけで知らせない。分からない人には知らせる（パスキーで登録した人は、登録のときに閉じてある）
-async function noteGate(env, userId, { list }, hash, code) {
+async function noteGate(env, userId, { list }, password, hash, code) {
   if (!list.length) { await forgetGate(env, userId); return false; }
-  if (!await setGate(env, userId, 'shut') || (await passwordMark(env, userId))?.id === 'none') return false;
+  if (!await setGate(env, userId, 'shut') || password === false) return false;
   await signOutOthers(env, userId, hash, code);
   return true;
 }
 // パスワードの有無。id = 'set' はある、'none' は updated_at のときには無かった（どちらか1行。rev は、ほかの行と重ねられない）。
 // 本人が入ってきたときにしか確かめられないので、ここで覚える。'none' を分けておくと、この版より前に戻しても、「ある」と取り違えない
 const sawPassword = (env, userId, has = true, at = Date.now()) => env.DB.batch([
-  env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = ?2").bind(userId, has ? 'none' : 'set'),
+  // 聞いている間に「ある」と分かったら、そちらを残す
+  env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = ?2 AND (id = 'none' OR updated_at <= ?3)").bind(userId, has ? 'none' : 'set', at),
   env.DB.prepare(
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', ?2, ?3, '1', 1, ?4 FROM users WHERE id = ?1 AND status = 'active'
+       AND (?2 = 'set' OR NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'set'))
      ON CONFLICT (user_id, app, id) DO UPDATE SET updated_at = excluded.updated_at`
   ).bind(userId, has ? 'set' : 'none', has ? 2 : 4, at),
 ]);
-const passwordMark = (env, userId) => env.DB.prepare("SELECT id, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id IN ('set', 'none')").bind(userId).first();
+const passwordMark = (env, userId) => env.DB.prepare("SELECT id, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id IN ('set', 'none') ORDER BY id DESC").bind(userId).first(); // 両方あれば（前の版に戻していた間）、「ある」
 // 聞けなくても、サインインは止めず、前に分かったことを残す
 async function learnPassword(env, userId, { via, token }, log) {
   if (via === 'password') return sawPassword(env, userId);
@@ -602,7 +606,7 @@ async function shutsNow(env, userId, hash, log, code) {
     const [own] = await methodsOf(env, userId);
     if (own?.method !== 'passkey' || ['open', 'shut'].includes(await gateOf(env, userId))) return false;
     const found = await passkeysOf(env, own.sub);
-    return !!found.list.length && await noteGate(env, userId, found, hash, code);
+    return !!found.list.length && await noteGate(env, userId, found, await hasPassword(env, userId, found), hash, code);
   } catch (error) { log('gate_unknown', String(error?.message).slice(0, 80)); return false; }
 }
 // パスワードで入った人を断るか。まだ閉じていなければ、いまの1回の途中で作ったパスキーは数えない（作った本人を、その場で断らない）
@@ -740,7 +744,7 @@ async function passkeyState(request, env, log) {
       const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
       const password = await hasPassword(env, user.id, found);
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
-      const closed = gate !== null && await noteGate(env, user.id, found, user.hash);
+      const closed = gate !== null && await noteGate(env, user.id, found, password, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
       return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない

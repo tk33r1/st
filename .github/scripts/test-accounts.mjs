@@ -720,6 +720,11 @@ test('パスワードの有無: 本人のトークンで聞いて「無い」と
   const phone = browser(ctx); await phone.signIn(by('passkey')); db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); has();
   assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.equal(gateRow(ctx), 'shut'); assert.ok((await phone.session()).user);
   assert.deepEqual(db.prepare("SELECT id FROM sync_items WHERE app = 'password' ORDER BY id").all().map(row => row.id), ['gate', 'none']);
+  // 無かった人があとで決めていたら、記録を読んで気付き、いつもどおり知らせてサインアウトする
+  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'gate'").run(); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString(); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).closed, true); assert.equal((await phone.session()).user, null); ctx.auth0.changed = undefined;
+  // 聞いている間に「ある」と分かったら、そちらを残す
+  db.prepare("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ? FROM users").run(Date.now() + 60000); assert.deepEqual(await state(), [true, true]);
+  assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]);
   // トークンは残さない
   assert.ok(!JSON.stringify(['login_transactions', 'sync_items', 'web_sessions', 'identities'].map(table => db.prepare(`SELECT * FROM ${table}`).all())).includes('own"'));
 });
@@ -732,7 +737,9 @@ test('パスワードの有無: Auth0 がトークンごと断ったら、頼ま
   assert.match(again.searchParams.get('state'), /\.magi$/); assert.match(await me.finish(again, by('passkey')), /#account=created$/); assert.equal(ctx.auth0.owned, undefined); await me.session();
   again = new URL(await refuse(await me.start({ intent: 'login', method: 'passkey' }))); assert.equal(again.searchParams.has('screen_hint'), false); assert.equal(await refuse(again), ORIGIN + '/#account=denied');
   // 本人が画面で進んだあとの断りは、やり直さずに知らせる
-  const late = await me.start({ intent: 'login', method: 'passkey' }); ctx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = expires_at - 11000 WHERE used = 0').run(); assert.equal(await refuse(late), ORIGIN + '/#account=denied');
+  const late = await me.start({ intent: 'login', method: 'passkey' }); ctx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = expires_at - 31000 WHERE used = 0').run(); assert.equal(await refuse(late), ORIGIN + '/#account=denied');
+  const slow = await me.start({ intent: 'login', method: 'passkey' }); ctx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = expires_at - 31000 WHERE used = 0').run();
+  assert.equal(new URL((await me.send('GET', `/user/api/callback?error=unauthorized_client&state=${slow.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location')).searchParams.has('audience'), false);
   // ほかの方法を足す途中でも、だれの操作かは引き継ぐ
   const more = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), her = browser(more); await her.signIn(google); more.auth0.scope += ' read:users'; more.auth0.emails = { 'google-oauth2|1': 'g@example.com', 'auth0|1': 'g@example.com' }; more.auth0.methods = [200, [KEY()]];
   const url = await her.start({ intent: 'link', method: 'passkey' }), retry = new URL((await her.send('GET', `/user/api/callback?error=unauthorized_client&state=${url.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location'));
