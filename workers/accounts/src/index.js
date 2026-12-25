@@ -34,6 +34,8 @@ import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin', KNOWN = '__Host-st_known';
 const DAY = 86_400_000;
 const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000, MAIL_CODE = 10 * 60_000;
+// メールのコードを待つ間は、送り直しても、サインインを始めてからここまで。アプリは、始めて15分を過ぎた戻りを受け取らない（magi-app/www/account.js）
+const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
 const KNOWN_FOR = 180 * DAY; // 最後にサインインしてから、入ったことのあるブラウザとして覚えておく間。セッションの最長（90日）より長くする
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -386,8 +388,8 @@ async function callback(request, env, log) {
   // 登録したばかりの人は、いまメールのコードを入れて登録したところなので聞かない。何で入ったか分からない（Action が外れている）ときは、聞くほうにする
   if (known && asksCode(env) && identity.method === 'passkey' && identity.via !== 'passkey' && !await knownBrowser(request, env, userId)) {
     await env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
-      .bind(userId, JSON.stringify({ ...entry, sub: identity.sub, mail: null, tries: 0 }), Date.now() + MAIL_CODE, key).run();
-    const notice = await mailSignIn(env, key, log); log('code_asked', notice);
+      .bind(userId, JSON.stringify({ ...entry, sub: identity.sub, at: Date.now(), until: started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web), mail: null, tries: 0 }), Date.now() + MAIL_CODE, key).run();
+    const notice = await mailSignIn(request, env, key, log); log('code_asked', notice);
     return toCode(env, notice, page, browser);
   }
   return enter(request, env, userId, key, entry, log);
@@ -395,7 +397,7 @@ async function callback(request, env, log) {
 
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵
 async function enter(request, env, userId, key, { page, challenge, result, told }, log) {
-  const done = [cookie(BROWSER, '', 0), ...asksCode(env) ? [await rememberBrowser(request, env, userId)] : []], back = '.' + page;
+  const done = [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, userId, log)], back = '.' + page;
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
     const code = randomToken();
@@ -415,14 +417,17 @@ const knownBrowser = async (request, env, userId) => {
   const token = readCookie(request, KNOWN);
   return !!token && !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'browser' AND id = ?2 AND updated_at > ?3").bind(userId, await sha256(token), Date.now() - KNOWN_FOR).first();
 };
-async function rememberBrowser(request, env, userId) {
+// 覚えられなくても、サインインは止めない（次のパスワードのときに、もう一度聞くだけ）
+async function rememberBrowser(request, env, userId, log) {
+  if (!asksCode(env)) return [];
   const token = readCookie(request, KNOWN) || randomToken();
-  await env.DB.prepare(
+  try { await env.DB.prepare(
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
      SELECT id, 'browser', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'browser'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
      ON CONFLICT (user_id, app, id) DO UPDATE SET updated_at = excluded.updated_at`
-  ).bind(userId, await sha256(token), Date.now()).run();
-  return cookie(KNOWN, token, KNOWN_FOR / 1000);
+  ).bind(userId, await sha256(token), Date.now()).run(); }
+  catch (error) { log('browser_unknown', String(error?.message).slice(0, 80)); return []; }
+  return [cookie(KNOWN, token, KNOWN_FOR / 1000)];
 }
 
 // パスワードは合ったが、初めてのブラウザの人。login_transactions の used = 5 で待ち、メールのコードが合うまでサインインさせない。
@@ -438,36 +443,40 @@ const pageIn = request => { const page = new URL(request.url).searchParams.get('
 const signInHash = (env, key, code) => hmac(env.IP_SALT, `signin:${key}:${code}`);
 const WAITING = 'browser_hash = ?1 AND used = 5 AND expires_at > ?2';
 const waitingKeys = async request => { const browser = readCookie(request, BROWSER); return [browser ? await sha256(browser) : '', Date.now()]; };
+// 送れるのは、1人1日10通、同じ回線から20通、全員で70通まで。Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
+const CODE_DAILY = { person: 10, line: 20, all: 70 };
 // コードを送り、画面に出す知らせの名前を返す
-async function mailSignIn(env, key, log) {
+async function mailSignIn(request, env, key, log) {
   const before = await env.DB.prepare('SELECT user_id, verifier, expires_at FROM login_transactions WHERE state_hash = ?1 AND used = 5').bind(key).first();
   if (!before) return 'failed';
   const id = before.user_id, day = new Date().toISOString().slice(0, 10);
-  // 送れたのは1日10通まで。はっきり断られた分は数えないので、試す回数にも別の上限を置く
+  // はっきり断られた分は数えないので、試す回数にも別の上限を置く
   if (!await counter(env)('code-try:' + id, 30)) return 'many';
+  const { sub, until, told } = JSON.parse(before.verifier), used = [['code:' + id, CODE_DAILY.person], [await ipKey(env, request, 'code-line'), CODE_DAILY.line], ['code-all', CODE_DAILY.all]];
   let email = '';
-  try { email = await emailOf(await management(env), [JSON.parse(before.verifier).sub]); } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
+  try { email = await emailOf(await management(env), [sub]); } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
   if (!email) return 'unsent';
-  if (!await counter(env)('code:' + id, 10)) return 'many';
+  const forget = names => env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
+  for (const [at, [name, limit]] of used.entries()) if (!await counter(env)(name, limit)) { if (at) { log('code_limit', at === 1 ? 'line' : 'all'); await forget(used.slice(0, at)); } return 'many'; }
   // 送る前に置く。前のコードは、ここで使えなくなる
   const code = sixDigits(), hash = await signInHash(env, key, code);
-  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, Date.now() + MAIL_CODE, hash).run();
-  try { await sendSignInCode(env, email, code); return 'sent'; }
+  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, Math.min(until, Date.now() + MAIL_CODE), hash).run();
+  try { await sendSignInCode(env, email, code, told); return 'sent'; }
   catch (error) {
     log('mail_failed', String(error?.message).slice(0, 80));
     if (!/^mail_\d+$/.test(error?.message)) return 'unsure'; // 返事だけが届かず、メールは届いていることがある
     // はっきり断られたら、送る前に戻す（前のコード、試した回数、期限も）
-    await env.DB.batch([
-      env.DB.prepare("UPDATE login_transactions SET verifier = ?2, expires_at = ?3 WHERE state_hash = ?1 AND used = 5 AND json_extract(verifier, '$.mail') = ?4").bind(key, before.verifier, before.expires_at, hash),
-      env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind('code:' + id, day),
-    ]);
+    await env.DB.prepare("UPDATE login_transactions SET verifier = ?2, expires_at = ?3 WHERE state_hash = ?1 AND used = 5 AND json_extract(verifier, '$.mail') = ?4").bind(key, before.verifier, before.expires_at, hash).run();
+    await forget(used);
     return 'unsent';
   }
 }
 async function codeView(request, env) {
   const page = pageIn(request);
-  const waiting = !!await env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
-  return codePage(HEADERS, { ja: /^ja\b/i.test(request.headers.get('Accept-Language') || ''), path: CODE_PATH + (page && '?p=' + page), waiting, notice: new URL(request.url).searchParams.get('s'), back: pageOf('.' + page), status: waiting ? 200 : 410 });
+  const waiting = await env.DB.prepare(`SELECT json_extract(verifier, '$.mail') AS mail FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
+  return codePage(HEADERS, { ja: /^ja\b/i.test(request.headers.get('Accept-Language') || ''), path: CODE_PATH + (page && '?p=' + page), waiting: !!waiting, coded: !!waiting?.mail, notice: new URL(request.url).searchParams.get('s'),
+    // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面に戻して、ほかの方法を選べるようにする
+    back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : '#account=sign-in'), status: waiting ? 200 : 410 });
 }
 async function codeAnswer(request, env, log) {
   requireSameOrigin(request, env);
@@ -475,7 +484,7 @@ async function codeAnswer(request, env, log) {
   const row = await env.DB.prepare(`SELECT state_hash, verifier FROM login_transactions WHERE ${WAITING}`).bind(...keys).first();
   if (!row) return toCode(env, 'expired', pageIn(request));
   const key = row.state_hash, { page } = JSON.parse(row.verifier), browser = readCookie(request, BROWSER);
-  if (form.has('send')) return toCode(env, await mailSignIn(env, key, log), page, browser);
+  if (form.has('send')) return toCode(env, await mailSignIn(request, env, key, log), page, browser);
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
   const tried = await env.DB.prepare(
     `UPDATE login_transactions SET verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') + 1) WHERE ${WAITING} AND state_hash = ?3 AND json_extract(verifier, '$.tries') < 5 RETURNING verifier`
@@ -486,7 +495,17 @@ async function codeAnswer(request, env, log) {
   // 同時に2つ届いても、進むのは1つだけ
   const mine = await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5 RETURNING user_id, verifier').bind(key).first();
   if (!mine) return toCode(env, 'expired', page);
-  return enter(request, env, mine.user_id, key, JSON.parse(mine.verifier), log);
+  const entry = JSON.parse(mine.verifier);
+  // 待っている間に、パスワードが決め直された（知らせのメールを見た本人など）。前のパスワードで始めた分は、ここで終わらせる。聞けないときは、メールを開けた人なので通す
+  try {
+    const at = await resetAt(await management(env), entry.sub);
+    if (at === null || at > entry.at) return toCode(env, 'expired', page);
+  } catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); }
+  try { return await enter(request, env, mine.user_id, key, entry, log); }
+  catch (error) {
+    await env.DB.prepare('UPDATE login_transactions SET used = 5 WHERE state_hash = ?1 AND used = 1').bind(key).run(); // 同じコードで、もう一度試せるように戻す
+    throw error;
+  }
 }
 
 async function createUser(request, env, identity) {
@@ -602,7 +621,8 @@ async function logout(request, env) {
   const { all } = await readJson(request, 1000);
   // すべての端末のときは、入ったことのあるブラウザも忘れる（失くした端末に、パスワードが残っていることがある）
   await env.DB.batch(all === true
-    ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id), env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser'").bind(user.id)]
+    ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id), env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser'").bind(user.id),
+      env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id)]
     : [env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(user.hash)]);
   return json({ user: null }, 200, [cookie(SESSION, '', 0)]);
 }

@@ -1043,6 +1043,33 @@ test('メールのコード: パスキーと Google の人、動かしていな�
   await worker.scheduled({}, ctx.env); assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'browser'").get().n, 0);
 });
 
+test('メールのコード: 待つ間にパスワードが決め直されたか、全端末をサインアウトしたら、合っていても通さない', async () => {
+  const ctx = setup(CODE), me = browser(ctx), pwd = { ...passkey, [VIA]: 'pwd' }, code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  const wait = async () => { const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), pwd), '/user/code?s=sent'); return pc; };
+  await me.signIn(pwd);
+  let pc = await wait(); assert.match(ctx.auth0.mails.at(-1).text, /パスワードを知っています/); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString();
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired'); assert.equal((await pc.session()).user, null);
+  ctx.auth0.changed = new Date(Date.now() - 60000).toISOString(); pc = await wait(); assert.equal(where(await codeAnswer(pc, { code: code() })), '/#account=signed-in');
+  await me.signIn(pwd); pc = await wait(); await me.send('POST', '/user/api/logout', { body: { all: true } }); assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired');
+  // 途中で失敗したら、同じコードでもう一度試せる
+  pc = await wait(); const db = ctx.env.DB, prepare = db.prepare; db.prepare = sql => { if (sql.startsWith('INSERT INTO web_sessions') || sql.startsWith('DELETE FROM web_sessions')) throw new Error('d1'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=failed'); db.prepare = sql => { if (sql.includes("'browser', ?2")) throw new Error('d1'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/#account=signed-in'); assert.ok((await pc.session()).user); db.prepare = prepare; // 覚えられなくても入れる
+  const unknown = browser(ctx); await unknown.finish(await unknown.start(), passkey); assert.doesNotMatch(ctx.auth0.mails.at(-1).text, /知っています/);
+});
+
+test('メールのコード: 同じ回線と全員の上限で止め、延ばせる時間にも終わりがある', async () => {
+  const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, used = key => ctx.env.DB.db.prepare('SELECT count FROM counters WHERE key LIKE ?').get(key)?.count; await browser(ctx).signIn(pwd);
+  const pc = browser(ctx); await pc.finish(await pc.start(), pwd); assert.deepEqual([used('code:%'), used('code-line:%'), used('code-all')], [1, 1, 1]);
+  ctx.env.DB.db.exec("UPDATE counters SET count = 70 WHERE key = 'code-all'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many'); assert.deepEqual([used('code:%'), used('code-line:%')], [1, 1]);
+  const late = browser(ctx); assert.equal(await late.finish(await late.start(), pwd), '/user/code?s=many');
+  const html = await (await late.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(); assert.doesNotMatch(html, /id="code"/); assert.match(html, /明日お試しください/);
+  assert.match(await (await pc.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(), /id="code"/);
+  ctx.env.DB.db.exec("UPDATE counters SET count = 20 WHERE key LIKE 'code-line:%'; UPDATE counters SET count = 1 WHERE key = 'code-all'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many');
+  ctx.env.DB.db.exec("UPDATE counters SET count = 1; UPDATE login_transactions SET verifier = json_set(verifier, '$.until', " + (Date.now() + 5000) + ') WHERE used = 5'); await codeAnswer(pc, { send: '1' });
+  assert.ok(ctx.env.DB.db.prepare('SELECT MAX(expires_at) AS at FROM login_transactions WHERE used = 5').get().at <= Date.now() + 600000); assert.ok(ctx.env.DB.db.prepare('SELECT MIN(expires_at) AS at FROM login_transactions WHERE used = 5').get().at <= Date.now() + 5000);
+});
+
 test('メールのコード: 5回まちがえると使えず、送り直すと新しいものだけが使え、送れないときは入れない', async () => {
   const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1], pc = browser(ctx);
   const answer = async body => where(await codeAnswer(pc, body)), wrong = () => code() === '111111' ? '222222' : '111111';
@@ -1406,7 +1433,7 @@ test('アプリとWebアプリ: メールのコードのあとは、始めた画
   await browser(ctx).signIn(pwd);
   const { web, back } = await appSignIn(ctx, pwd, { method: 'passkey' });
   assert.equal(back.pathname + back.search, '/user/code?s=sent&p=app');
-  assert.match(await (await web.send('GET', '/user/code?s=sent&p=app')).text(), /action="\/user\/code\?p=app"[\s\S]*href="\/user\/app"/);
+  assert.match(await (await web.send('GET', '/user/code?s=sent&p=app')).text(), /action="\/user\/code\?p=app"[\s\S]*href="\/user\/app#account=denied"/);
   assert.equal(where(await codeAnswer(web, { code: 'x' }, { query: '?p=app' })), '/user/code?s=wrong&p=app');
   const [, ticket] = /^\/user\/app#account=signed-in&code=([A-Za-z0-9_-]{43})$/.exec(where(await codeAnswer(web, { code: code() }, { query: '?p=app' })));
   assert.equal((await web.session()).user, null); // ブラウザはサインインさせない

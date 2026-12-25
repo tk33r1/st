@@ -9,6 +9,7 @@ const NOTES = {
   unsure: ['We could not check whether the code was sent. If it does not arrive, send it again.', 'コードを送れたかを確かめられませんでした。届かなければ、送り直してください。', 'bad'],
   unsent: ['The code could not be sent. Wait a moment and send it again.', 'コードを送れませんでした。少し待って、送り直してください。', 'bad'],
   many: ['No more codes can be sent today. A code you received within the last 10 minutes still works.', '今日はもうコードを送れません。10分以内に届いたコードがあれば、使えます。', 'bad'],
+  none: ['No codes can be sent today. Use another sign-in method, or try again tomorrow.', '今日はもうコードを送れません。ほかの方法で入るか、明日お試しください。', 'bad'],
   wrong: ['That code is not right. Use the newest email.', 'コードが違います。いちばん新しいメールのコードを入れてください。', 'bad'],
   spent: ['Too many wrong codes. Send a new one.', 'まちがいが続いたので、このコードは使えなくなりました。新しいコードを送ってください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
@@ -40,19 +41,19 @@ var busy = false;
 addEventListener('submit', function (event) { if (busy) { event.preventDefault(); return; } busy = true; document.querySelectorAll('button').forEach(function (el) { el.setAttribute('aria-disabled', 'true'); }); });
 addEventListener('pageshow', function () { busy = false; document.querySelectorAll('button').forEach(function (el) { el.removeAttribute('aria-disabled'); }); });`;
 
-// notice は NOTES の名前。waiting は、待っているコードがあるか（無ければ、期限切れの案内だけを出す）。back は、やめたときに戻る先
-export function codePage(headers, { ja, path, waiting, notice, back, status = 200 }) {
-  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && Object.hasOwn(NOTES, notice) ? NOTES[notice] : null;
+// notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか。back は、やめたときに戻る先
+export function codePage(headers, { ja, path, waiting, coded, notice, back, status = 200 }) {
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && Object.hasOwn(NOTES, notice) ? NOTES[notice === 'many' && !coded ? 'none' : notice] : null;
   const title = waiting ? tr('Enter the code from your email', 'メールのコードを入れてください') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   const body = waiting ? `
 <p class="lead">${tr('This is your first time signing in from this browser, so we need to check it is you.', 'このブラウザからは初めてのサインインなので、ご本人かを確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
-<form method="post" action="${path}">
+${coded ? `<form method="post" action="${path}">
 <label for="code">${tr('6-digit code', '6桁のコード')}</label>
 <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>
 <button>${tr('Continue', '続ける')}</button>
-</form>
-<form method="post" action="${path}"><input type="hidden" name="send" value="1"><button class="plain">${tr('Send a new code', 'コードを送り直す')}</button></form>
+</form>` : ''}
+<form method="post" action="${path}"><input type="hidden" name="send" value="1"><button class="plain">${coded ? tr('Send a new code', 'コードを送り直す') : tr('Send a code', 'コードを送る')}</button></form>
 <p class="foot">${tr('If it does not arrive, check your spam folder. If you cannot open that mailbox, go back and use another sign-in method, or <a href="/contact/">contact us</a>.',
     '届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。')}</p>
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
