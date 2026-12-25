@@ -83,10 +83,21 @@ export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) 
 export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
 // Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
-export async function management(env) {
-  const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
-  const response = await fetch(`${origin}/oauth/token`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+// 無料プランで呼べるのは、全員分を合わせて1秒に2回まで（続けて2回まで。Auth0 の Rate Limit Configurations）。断られた（429）ら、間を空けてやり直す。
+// wait は、1つの用事でやり直しに使ってよい合計の時間。人が待っている所では短くする
+export async function management(env, { wait = 2000 } = {}) {
+  const origin = `https://${env.AUTH0_TENANT_DOMAIN}`, until = Date.now() + wait;
+  let tries = 0;
+  const patient = async (url, options) => {
+    for (;;) {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) }), pause = ++tries * 400 + Math.random() * 200;
+      if (response.status !== 429 || Date.now() + pause > until) return response;
+      await response.body?.cancel();
+      await new Promise(done => setTimeout(done, pause));
+    }
+  };
+  const response = await patient(`${origin}/oauth/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       grant_type: 'client_credentials', client_id: env.AUTH0_MGMT_CLIENT_ID, client_secret: env.AUTH0_MGMT_CLIENT_SECRET,
       audience: `${origin}/api/v2/`,
@@ -94,18 +105,9 @@ export async function management(env) {
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
   const { access_token: token, scope = '' } = await response.json();
-  // 無料プランで呼べるのは、全員分を合わせて1秒に2回まで（続けて2回まで。Auth0 の Rate Limit Configurations、2026-12-25 に確認）。
-  // 断られた（429）ときは何も起きていないので、間を空けて4回までやり直す
-  const call = async (method, sub, path = '', body) => {
-    for (let tries = 1; ; tries++) {
-      const response = await fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
-        method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, signal: AbortSignal.timeout(8000), ...(body ? { body: JSON.stringify(body) } : {}),
-      });
-      if (response.status !== 429 || tries > 4) return response;
-      await response.body?.cancel();
-      await new Promise(done => setTimeout(done, tries * 500 + Math.random() * 300));
-    }
-  };
+  const call = (method, sub, path = '', body) => patient(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
+  });
   return Object.assign(call, { can: name => scope.split(' ').includes(name) });
 }
 // Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
@@ -142,7 +144,8 @@ export async function changeEmail(env, call, sub, email) {
 
 // パスワードを決め直した時刻（無ければ 0、もう居ない人は null）。登録のときに決めただけなら、記録は付かない
 export async function resetAt(call, sub) {
-  // 欲しいのは1項目だけでも、fields では絞らない。last_password_reset は、絞ると何も返らず、利用者をまるごと聞いたときだけ返る（2026-12-25 に本物でサインアウトせず、分かった。Auth0 の掲示板 58236）。ほかの項目は使わず、保存も記録もしない
+  // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けなかった（2026-12-25。理由は未確認）。
+  // ほかの項目は使わず、保存も記録もしない
   const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
@@ -176,12 +179,14 @@ const passkeyRow = row => ({
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
 });
 // 作ってあるパスキー。権限（read:authentication_methods）が無いと 403 になる。
-// password は、あると分かったときだけ true。Auth0 はパスワードを一覧に載せるのを取りやめていて（2025年8月の回答。2026-12-25 に本物でも載らなかった）、載っていなくても、無いとは言えない
+// password は、あると分かったときだけ true。資料（Get authentication methods）には password という種類があるが、2026-12-25 の本物では、決めてある人の一覧に無かった（理由は未確認）。
+// 確かめ終わるまで、載っていなくても、無いとは言わない
 export async function passkeysOf(env, sub, call) {
   call ||= await management(env);
   const response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
+  console.log('methods', [...new Set(rows.map(row => String(row.type).slice(0, 30)))].sort().join(',') || 'none'); // 種類の名前だけ。password が載るかを、本物で確かめるため
   return {
     list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     // パスワードを決め直したことがあるか（登録のときに決めただけなら、記録は付かない）

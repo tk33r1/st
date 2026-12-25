@@ -703,7 +703,7 @@ async function passkeyState(request, env, log) {
   if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json(off);
   const failed = (event, value) => error => { log(event, String(error?.message).slice(0, 80)); return value; };
   let call;
-  try { call = await management(env); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
+  try { call = await management(env, { wait: 5000 }); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async found => {
       const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
@@ -876,8 +876,8 @@ export default {
       // 消した会話の印は半年で片付ける
       env.DB.prepare('DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1').bind(now - 180 * DAY),
     ]);
-    // 1回の実行で呼べる数に上限がある。いつも失敗する人で詰まらないように、順番は毎回変える
-    const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 10").all();
+    // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
+    const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();
     for (const { id } of results) await finishDeletion(env, id, (...words) => console.error('scheduled', ...words));
   },
 };

@@ -58,6 +58,7 @@ function setup(overrides = {}) {
       assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
       return Response.json({ access_token: 'mgmt', scope: auth0.scope });
     }
+    if (auth0.full && url.startsWith(`https://${TENANT}/api/v2/`)) { auth0.refused = (auth0.refused || 0) + 1; return Response.json({ message: 'Global limit has been reached' }, { status: 429 }); }
     if (init?.method === 'DELETE' && url.startsWith(`https://${TENANT}/api/v2/users/`) && !url.includes('/authentication-methods/')) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       if (auth0.status < 300) removed.push(decodeURIComponent(url.split('/users/')[1]));
@@ -785,6 +786,7 @@ test('パスキーの一覧: 確かに分かる保存先だけに名前を出し
   assert.deepEqual((await list()).map(({ device }) => device), ['Mac', 'Chromebook', 'Android', 'iOS', '']); ctx.auth0.methods = known;
   // 呼びすぎと断られたら、間を空けてやり直す
   ctx.auth0.busy = 2; assert.equal((await list()).length, 3); assert.ok(ctx.auth0.busy <= 0);
+  ctx.auth0.full = true; assert.equal((await me.send('POST', '/user/api/passkey/name', { body: { id: 'passkey|a', name: 'x' } })).status, 500); assert.ok(ctx.auth0.refused > 1 && ctx.auth0.refused < 6); ctx.auth0.full = false; // 断られ続けたら、あきらめる
   // 名前は、本人のパスキーにだけ付けられ、空にすると消える
   const name = async (id, value) => { const response = await me.send('POST', '/user/api/passkey/name', { body: { id, name: value } }); return response.ok ? (await response.json()).name : response.status; };
   assert.equal(await name('passkey|b', '  仕事の\niPhone '), '仕事の iPhone'); assert.equal(await name('passkey|a', 'PC'), 'PC');
@@ -856,6 +858,7 @@ test('メールアドレスの変更: 返事が届かなくても、届いたコ
   for (let i = 0; i < 2; i++) { assert.equal(await verify('new@example.com', wrong), 'wrong_code'); assert.equal(await send('new@example.com'), 'mail_failed'); } ctx.auth0.mailStatus = 0;
   assert.equal(JSON.parse(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'email'").get().verifier).tries, 2);
   ctx.auth0.patchStatus = 400; assert.equal(await verify('new@example.com', right), 'internal'); assert.equal(ctx.auth0.mails.length, 1); // 断られた変更は、知らせない
+  ctx.auth0.patchStatus = 429; assert.equal(await verify('new@example.com', right), 'internal'); assert.equal(ctx.auth0.mails.length, 1); // やり直しても断られた
   ctx.auth0.patchStatus = 0; ctx.auth0.mailLost = true; assert.deepEqual(await send('new@example.com'), { sent: true, unsure: true }); ctx.auth0.mailLost = false;
   assert.ok(right === code(-1) || await verify('new@example.com', right) === 'wrong_code');
   const sent = code(-1); // 変わったかを確かめられなければ、そう書いて知らせる
