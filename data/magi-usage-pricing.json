@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "checked": "2026-12-21",
-  "fxDate": "2026-12-18",
-  "jpyPerUsd": 161.500374,
+  "checked": "2026-12-25",
+  "fxDate": "2026-12-24",
+  "jpyPerUsd": 161.954184,
   "models": {
     "openai": {
       "id": "gpt-6-luna",
