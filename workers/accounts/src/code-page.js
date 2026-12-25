@@ -25,7 +25,7 @@ const STYLE = `
 * { box-sizing: border-box }
 body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; margin: 0; padding: 24px 16px; background: #f5f7f8; color: #172331; font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif }
 main { width: 100%; max-width: 400px; padding: 36px 32px 28px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(23, 35, 49, .1) }
-h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center }
+h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center; text-wrap: balance }
 p { margin: 0 0 16px }
 .lead { color: #505f70; text-align: center }
 .note { padding: 10px 14px; border-radius: 8px; background: #dcf4e8; font-size: 14px }
@@ -53,7 +53,7 @@ addEventListener('pageshow', function () { busy = false; document.querySelectorA
 // notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
 export function codePage(headers, { ja, path, app, recovery, spent, waiting, coded, minutes, notice, broken, back, status = 200 }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && Object.hasOwn(NOTES, notice) ? NOTES[notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice] : null;
-  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入れてください') : tr('Enter the code from your authenticator app', '認証アプリのコードを入れてください') : tr('Enter the code from your email', 'メールのコードを入れてください') : tr('This page is no longer valid', 'この画面は使えなくなりました');
+  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : tr('Enter the code from your email', 'メールのコードを入れてください') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄と回復コードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
   const body = waiting && app ? appBody({ tr, path, other, recovery, spent, note, back }) : waiting ? `
@@ -93,7 +93,7 @@ ${recovery ? `<label for="code">${tr('Recovery code', '回復コード')}</label
 <button>${tr('Continue', '続ける')}</button>
 </form>
 <p class="more"><a href="${other}">${recovery ? tr('Use your authenticator app', '認証アプリのコードを入れる') : tr('Can’t use your app? Enter a recovery code', 'アプリを使えないときは、回復コードを入れる')}</a></p>
-<p class="foot">${recovery ? tr('If you lost your phone, add a new app from Manage account after you sign in. Without a recovery code, go back and use another sign-in method, or <a href="/contact/">contact us</a>.',
-    'スマートフォンをなくしたときは、サインインしたあとに「アカウントの管理」で、新しいアプリを登録してください。回復コードも無いときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。')
+<p class="foot">${recovery ? tr('If you lost your phone, switch to a new app from Manage account after you sign in (this uses one more recovery code). Without a recovery code, go back and use another sign-in method, or <a href="/contact/">contact us</a>.',
+    'スマートフォンをなくしたときは、サインインしたあとに「アカウントの管理」で、新しいアプリに替えてください（回復コードを、もう1つ使います）。回復コードも無いときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。')
     : tr('Open the app you added to your tk.st account. If the code keeps failing, check that your phone sets its time automatically.', 'tk.st を登録したアプリを開いてください。何度入れても違うと出るときは、端末の時刻が自動になっているかを確かめてください。')}</p>
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>`;
