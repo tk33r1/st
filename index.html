@@ -3414,6 +3414,7 @@
     #site-account.managing #account-options .account-alert + .account-card { margin-top: 14px }
     #site-account.managing #account-options .account-alert:first-child { margin-top: 0 }
     #site-account.managing #account-options h3 { margin: 22px 0 8px; color: var(--secondary-color); font-size: 13px }
+    #site-account.managing #account-options .account-when { margin: -4px 0 10px; padding: 0 }
     #site-account.managing #account-options:focus { outline: 0 }
     #account-options .account-item .setting-name { text-align: center }
     .account-card { border: 1px solid var(--border-color); border-radius: 10px }
@@ -19586,7 +19587,7 @@ function accountReadSettings() {
           ...verified(['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))], 'password-open-start', () => accountStart('password-open')));
       } else if (accountView === 'totp-add') {
         confirmView(tr('Add an authenticator app?', '認証アプリを登録しますか？'),
-          tr('Use an app such as Google Authenticator for your sign-in codes instead of email. Your other devices are signed out when you add it.', 'サインインのコードを、メールの代わりに Google Authenticator などのアプリで出します。登録すると、ほかの端末はサインアウトします。'),
+          tr('Use an app such as Google Authenticator for your sign-in codes instead of email. You are asked only when you sign in with your password on a new browser. Your other devices are signed out when you add it.', 'サインインのコードを、メールの代わりに Google Authenticator などのアプリで出します。聞くのは、初めてのブラウザから、パスワードでサインインするときだけです。登録すると、ほかの端末はサインアウトします。'),
           () => showAccountView('manage'), 'totp-start', tr('Continue', '本人確認に進む'), () => accountStart('totp-add'), false);
       } else if (accountView === 'password-reset') {
         // パスワードを変えるのも、忘れたときも、まだ無いときも、Auth0 から届くメールで決める
@@ -20016,8 +20017,10 @@ function accountReadSettings() {
         // 単独では入れない、2つ目の確認。サインインの方法とは分ける（GitHub や Microsoft と同じ）。使えないときも隠さず、理由を書く（Microsoft の設定画面の指針と同じ）
         if (accountTotp) {
           const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on, bare = !user.methods.includes('passkey') || accountPassword === false;
+          // 毎回は聞かない。書いておかないと、登録したのに聞かれない人が、動いていないと思ってしまう
+          accountOptions.lastChild.before(text(tr('Asked only when you sign in with your password on a new browser.', '初めてのブラウザから、パスワードでサインインするときだけ聞きます。'), 'account-when'));
           // メールのコードは、変えるところが無い。使っているときだけ出す
-          if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('For password sign-ins from a new browser', '初めてのブラウザにパスワードで入るとき'));
+          if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('In use', '使用中'));
           second(tr('Authenticator app', '認証アプリ'), on ? accountTotp.ready === false ? tr('Only recovery codes work · ', '回復コードだけ使えます・') + appCodes() : tr('Added', '登録済み') + (accountTotp.left < 3 ? tr(' · ', '・回復コードは') + appCodes() : '') : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
             : bare ? tr('Needs a password', 'パスワードを決めると使えます') : '', '',
             accountTotp.ready === false ? false : on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : !bare && ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', on && accountTotp.left < 3);
