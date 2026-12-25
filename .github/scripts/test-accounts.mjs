@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, busy: 0, methods: [200, []], emails: {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { own: [200, { authentication_methods: [] }], status: 204, busy: 0, methods: [200, []], emails: {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -52,7 +52,11 @@ function setup(overrides = {}) {
       const claims = codes.get(body.code); codes.delete(body.code);
       if (!claims) return Response.json({ error: 'invalid_grant' }, { status: 403 });
       const { key = privateKey, iss = `https://${DOMAIN}/`, aud = CLIENT, exp = '5m', ...rest } = claims;
-      return Response.json({ id_token: await new SignJWT(rest).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key) });
+      return Response.json({ access_token: 'own', id_token: await new SignJWT(rest).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key) });
+    }
+    if (url === `https://${DOMAIN}/me/v1/authentication-methods?type=password`) {
+      assert.equal(init.headers.Authorization, 'Bearer own'); auth0.owned = (auth0.owned || 0) + 1;
+      return Response.json(auth0.own[1], { status: auth0.own[0] });
     }
     if (url === `https://${TENANT}/oauth/token`) {
       assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
@@ -95,7 +99,7 @@ function setup(overrides = {}) {
       if (auth0.mailStatus) return Response.json({}, { status: auth0.mailStatus });
       auth0.mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' });
     }
-    // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（理由は未確認。設計書の 7）
+    // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（設計書の 7）
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) return Response.json({});
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}`) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 });
@@ -689,6 +693,59 @@ test('パスワードの入口: 作ったその場では断らずに知らせ、
   // アカウントを消すと、選択も消える
   assert.equal(await me.finish(await me.start({ intent: 'delete' }), { ...by('passkey'), auth_time: nowSeconds() }), 'confirm-delete');
   assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 200); assert.equal(gateRow(ctx), undefined);
+});
+
+test('パスワードの有無: 本人のトークンで聞いて「無い」と言い、あとで決めたことにも気付く。聞けなくても入れる', async () => {
+  const OWN = { ...GUARD, AUTH0_ACCOUNT_API: 'true' }, ctx = setup(OWN), me = browser(ctx), db = ctx.env.DB.db, email = { intent: 'login', method: 'passkey' };
+  const state = async () => { const { password, removable } = await (await me.send('GET', '/user/api/passkey')).json(); return [password, removable]; }, has = (...rows) => { ctx.auth0.own = [200, { authentication_methods: rows }]; };
+  ctx.auth0.methods = [200, [KEY()]];
+  // メールアドレスかパスキーの画面へ進むときだけ頼む
+  const ask = (await me.start(email)).searchParams; assert.deepEqual([ask.get('audience'), ask.get('scope')], [`https://${DOMAIN}/me/`, 'openid profile read:me:authentication_methods']);
+  for (const body of [{ intent: 'login', method: 'google' }, { intent: 'login' }]) { const query = (await me.start(body)).searchParams; assert.deepEqual([query.has('audience'), query.get('scope')], [false, 'openid profile']); }
+  assert.equal(await me.signIn(google), 'created'); assert.equal(await me.finish(await me.start({ intent: 'delete' }), { ...google, auth_time: nowSeconds() }), 'confirm-delete'); assert.equal(ctx.auth0.owned, undefined);
+  assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 200);
+  // パスキーだけで登録した人
+  assert.equal(await me.signIn(by('passkey'), { intent: 'signup', method: 'passkey' }), 'created'); assert.equal(ctx.auth0.owned, 1); assert.deepEqual(await state(), [false, false]);
+  ctx.auth0.changed = '2020-01-01T00:00:00.000Z'; assert.deepEqual(await state(), [false, false]); // 聞く前の記録は、聞いた答えのほうが新しい
+  ctx.auth0.changed = ''; assert.deepEqual(await state(), [null, false]);
+  ctx.auth0.changed = new Date(Date.now() + 1000).toISOString(); assert.deepEqual(await state(), [true, true]);
+  ctx.auth0.changed = undefined; assert.deepEqual(await state(), [false, false]);
+  has({ type: 'password', id: 'p' }); assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]);
+  // 聞けないときと、知らない形のときは、前に分かったことを残して入れる
+  for (const own of [[500, {}], [403, {}], [429, {}], [200, {}], [200, { authentication_methods: null }]]) { ctx.auth0.own = own; assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]); }
+  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id IN ('set', 'none')").run(); assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [null, false]);
+  has({ type: 'passkey' }); await me.signIn(by('passkey'), email); assert.deepEqual(await state(), [false, false]); // 絞り込みが効かなくても、取り違えない
+  assert.equal(await browser(ctx).signIn(by('pwd'), email), 'password-off'); assert.deepEqual(await state(), [true, true]);
+  // 無いと分かっている人は、閉じるだけで、「パスワードをオフにした」とは知らせず、ほかの端末もそのまま
+  const phone = browser(ctx); await phone.signIn(by('passkey')); db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); has();
+  assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.equal(gateRow(ctx), 'shut'); assert.ok((await phone.session()).user);
+  assert.deepEqual(db.prepare("SELECT id FROM sync_items WHERE app = 'password' ORDER BY id").all().map(row => row.id), ['gate', 'none']);
+  // 無かった人があとで決めていたら、記録を読んで気付き、いつもどおり知らせてサインアウトする
+  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'gate'").run(); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString(); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).closed, true); assert.equal((await phone.session()).user, null); ctx.auth0.changed = undefined;
+  // 聞いている間に「ある」と分かったら、そちらを残す
+  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'none'").run(); db.prepare("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ? FROM users").run(Date.now() + 60000); assert.deepEqual(await state(), [true, true]);
+  assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]);
+  assert.deepEqual(db.prepare("SELECT id FROM sync_items WHERE app = 'password' AND id IN ('set', 'none')").all().map(row => row.id), ['set']);
+  // トークンは残さない
+  assert.ok(!JSON.stringify(['login_transactions', 'sync_items', 'web_sessions', 'identities'].map(table => db.prepare(`SELECT * FROM ${table}`).all())).includes('own"'));
+});
+
+test('パスワードの有無: Auth0 がトークンごと断ったら、頼まずに1回だけやり直す', async () => {
+  const ctx = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), me = browser(ctx); ctx.auth0.methods = [200, [KEY()]];
+  const refuse = async url => { const response = await me.send('GET', `/user/api/callback?error=access_denied&state=${url.searchParams.get('state')}`, { site: 'cross-site' }); assert.equal(response.status, 303); return response.headers.get('Location'); };
+  let again = new URL(await refuse(await me.start({ intent: 'signup', method: 'passkey', page: 'magi' })));
+  assert.deepEqual([again.origin, again.searchParams.has('audience'), again.searchParams.get('scope'), again.searchParams.get('screen_hint'), again.searchParams.get('connection')], [`https://${DOMAIN}`, false, 'openid profile', 'signup', 'db']);
+  assert.match(again.searchParams.get('state'), /\.magi$/); assert.match(await me.finish(again, by('passkey')), /#account=created$/); assert.equal(ctx.auth0.owned, undefined); await me.session();
+  again = new URL(await refuse(await me.start({ intent: 'login', method: 'passkey' }))); assert.equal(again.searchParams.has('screen_hint'), false); assert.equal(await refuse(again), ORIGIN + '/#account=denied');
+  // 本人が画面で進んだあとの断りは、やり直さずに知らせる
+  const late = await me.start({ intent: 'login', method: 'passkey' }); ctx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = expires_at - 31000 WHERE used = 0').run(); assert.equal(await refuse(late), ORIGIN + '/#account=denied');
+  const slow = await me.start({ intent: 'login', method: 'passkey' }); ctx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = expires_at - 31000 WHERE used = 0').run();
+  assert.equal(new URL((await me.send('GET', `/user/api/callback?error=unauthorized_client&state=${slow.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location')).searchParams.has('audience'), false);
+  // ほかの方法を足す途中でも、だれの操作かは引き継ぐ
+  const more = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), her = browser(more); await her.signIn(google); more.auth0.scope += ' read:users'; more.auth0.emails = { 'google-oauth2|1': 'g@example.com', 'auth0|1': 'g@example.com' }; more.auth0.methods = [200, [KEY()]];
+  const url = await her.start({ intent: 'link', method: 'passkey' }), retry = new URL((await her.send('GET', `/user/api/callback?error=unauthorized_client&state=${url.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location'));
+  assert.deepEqual([url.searchParams.get('login_hint'), retry.searchParams.get('login_hint')], ['g@example.com', 'g@example.com']);
+  assert.equal(await her.finish(retry, { ...by('passkey'), name: 'g@example.com' }), 'linked');
 });
 
 test('パスワードの有無: Auth0 の一覧に載らなくても、入った印か決め直した記録で分かり、無いとは言わない', async () => {

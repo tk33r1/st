@@ -17,15 +17,21 @@ function keySet(issuer) {
   return keySets.get(issuer);
 }
 
-export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '', hint = '' } = {}) {
+// パスワードの有無を、本人のトークンで聞く先（My Account API）。Management API の一覧には、決めてある人でも載らなかった（設計書の 7）。
+// メールアドレスかパスキーの画面へ直接進むときだけ、このトークンも頼む
+const accountApi = env => env.AUTH0_ACCOUNT_API === 'true' ? issuerOf(env) + 'me/' : null;
+export const ASKED = /^me(-signup)?\./; // このトークンも頼んだ1回分の nonce の印。断られたら、頼まずにやり直す（index.js の callback）
+export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '', hint = '', ask = true } = {}) {
   // mark は、戻るページの印（index.js の pageOf）
-  const state = randomToken() + mark, nonce = randomToken(), verifier = randomToken();
+  const audience = ask && connection && connection === env.AUTH0_PASSKEY_CONNECTION ? accountApi(env) : null;
+  const state = randomToken() + mark, nonce = (audience ? signup ? 'me-signup.' : 'me.' : '') + randomToken(), verifier = randomToken();
   const url = new URL('authorize', issuerOf(env));
   url.search = new URLSearchParams({
     response_type: 'code',
     client_id: env.AUTH0_CLIENT_ID,
     redirect_uri: env.PUBLIC_ORIGIN + CALLBACK_PATH,
-    scope: 'openid profile',
+    scope: 'openid profile' + (audience ? ' read:me:authentication_methods' : ''),
+    ...(audience ? { audience } : {}),
     state, nonce,
     code_challenge: await sha256(verifier),
     code_challenge_method: 'S256',
@@ -41,7 +47,7 @@ export async function authorizeRequest(env, { signup = false, connection = null,
   return { url: url.toString(), state, nonce, verifier };
 }
 
-// 認可コードを ID トークンに替えて検証する。トークンは確かめたら捨て、どこにも保存しない
+// 認可コードを ID トークンに替えて検証する。トークンは確かめたら捨て、どこにも保存しない。token は、パスワードの有無を1回聞くためだけに返す
 export async function redeemCode(env, { code, nonce, verifier, fresh = false }) {
   const issuer = issuerOf(env);
   const response = await fetch(new URL('oauth/token', issuer), {
@@ -54,7 +60,7 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
     }),
   });
   if (!response.ok) throw new Error('token_' + response.status);
-  const { id_token: idToken } = await response.json();
+  const { id_token: idToken, access_token: token } = await response.json();
   const { payload } = await jwtVerify(idToken, keySet(issuer), {
     issuer, audience: env.AUTH0_CLIENT_ID, algorithms: ['RS256'], clockTolerance: 60, maxTokenAge: '10m',
     requiredClaims: ['sub', 'nonce', 'exp'],
@@ -70,7 +76,16 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
   // 何で入ったか。Auth0 の標準の印には無いので、Action が足す（README）。パスワードの人とパスキーの人は、sub では見分けられない
   // 知らない名前は、分からないものとして扱う（Auth0 が呼び方を変えても、パスキーの人を断らない）。データベース接続に別の入り方を足したら、ここにも足す
   const via = method === 'passkey' && { passkey: 'passkey', pwd: 'password' }[payload[VIA]] || null;
-  return { issuer, sub: payload.sub, method, via, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
+  return { issuer, sub: payload.sub, method, via, token: ASKED.test(nonce) && method === 'passkey' ? token : null, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
+}
+
+// パスワードがあれば true、無ければ false。どちらとも言えない答えなら例外にする
+export async function passwordOf(env, token) {
+  const response = await fetch(accountApi(env) + 'v1/authentication-methods?type=password', { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) });
+  if (!response.ok) throw new Error('me_' + response.status);
+  const { authentication_methods: rows } = await response.json();
+  if (!Array.isArray(rows)) throw new Error('me_shape');
+  return rows.some(row => row.type === 'password');
 }
 
 // sub の先頭は接続の種類。passkey は Auth0 のデータベース接続で、パスワードの人も含む。ほかの接続を Auth0 で消し忘れても、ここで断る
@@ -146,7 +161,7 @@ export async function changeEmail(env, call, sub, email) {
 
 // パスワードを決め直した時刻（無ければ 0、もう居ない人は null）。登録のときに決めただけなら、記録は付かない
 export async function resetAt(call, sub) {
-  // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けなかった（2026-12-25。理由は未確認）。
+  // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けず、付けずに聞くと気付けた（2026-12-25）。絞ると返らないことは、資料には無い。
   // ほかの項目は使わず、保存も記録もしない
   const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
@@ -181,17 +196,16 @@ const passkeyRow = row => ({
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
 });
 // 作ってあるパスキー。権限（read:authentication_methods）が無いと 403 になる。
-// password は、あると分かったときだけ true。資料（Get authentication methods）には password という種類があるが、2026-12-25 の本物では、決めてある人の一覧に無かった（理由は未確認）。
-// 確かめ終わるまで、載っていなくても、無いとは言わない
+// password は、あると分かったときだけ true。資料（Get authentication methods）には password という種類があるが、2026-12-25 に本物で確かめると、決めてある人の一覧にも無かった。
+// 載っていなくても、無いとは言わない。載るようになれば、そのまま使える
 export async function passkeysOf(env, sub, call) {
   call ||= await management(env);
   const response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
   return {
-    list, kinds: [...new Set(rows.map(row => String(row.type).slice(0, 30)))].sort().join(','), password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
-    // パスワードを決め直したことがあるか（登録のときに決めただけなら、記録は付かない）
-    changed: async () => !!await resetAt(call, sub),
+    list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
+    changed: () => resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
     async remove(only) {
       for (const { id } of list) if (!only || id === only) {

@@ -58,7 +58,8 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 9. パスキーがある人のパスワードを閉じる（使うときだけ）: 次の順に行う。先に 2 をすると、画面には「オフ」と出るのに、パスワードで入れてしまう
    1. Auth0 の Actions > Library で Post Login の Action を作り、`auth0-action.js` の中身を貼って Deploy する。Actions > Triggers > post-login に置いて Apply を押す
    2. 新しい画面が公開されたあとで、`wrangler.toml` の `PASSWORD_GUARD` を `"true"` にしてデプロイする（古い画面は、知らせの付いた結果を失敗と出す）
-10. `https://tk.st/#account=preview` で確かめる
+10. パスワードの有無を画面に出す（使うときだけ）: Auth0 の Applications > APIs で My Account API を有効にし（戻せるかは資料に無い）、**Application Access** で手順1のアプリの User-Delegated Access に `read:me:authentication_methods` だけを許可する。Settings の Access Settings で、同意の画面を飛ばす設定（Allow Skipping User Consent）を確かめる。そのあとで `wrangler.toml` の `AUTH0_ACCOUNT_API` を `"true"` にしてデプロイする。許可が無いと Auth0 はすぐに断るが、Worker がこのトークン無しでやり直すので、サインインは止まらない（ログに `account_api_refused` が出続ける）
+11. `https://tk.st/#account=preview` で確かめる
 
 利用者ができたあとに `auth.tk.st` を変えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。
 
