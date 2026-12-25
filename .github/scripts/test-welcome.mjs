@@ -285,6 +285,25 @@ test('歯車は設定を開くだけ。言語・明暗・アクセントは独�
   assert.ok(await page.locator(gear).evaluate(el => document.activeElement === el));
 });
 
+test('歯車の最初の一覧は見出しと×を見せず、名前と閉じ方は残す', async t => {
+  const page = await start(t, 1280, 800, '', 'ja-JP');
+  const head = page.locator('#site-settings .layout-head');
+  await page.click(gear);
+  await page.getByRole('dialog', { name: '設定', exact: true }).waitFor();
+  assert.equal((await head.boundingBox()).height, 1);
+  await page.focus('#settings-close');
+  assert.ok((await head.boundingBox()).height > 28);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(gear + ':focus');
+  await page.click(gear);
+  await page.click(setting('mode'));
+  assert.ok((await head.boundingBox()).height > 28);
+  await page.click('#settings-back');
+  assert.equal((await head.boundingBox()).height, 1);
+  await page.mouse.click(900, 300);
+  await page.waitForSelector('#site-settings', { state: 'hidden' });
+});
+
 test('歯車からレイアウトとショートカットを開け、閉じると操作元に戻る', async t => {
   const page = await start(t, 1280, 800);
   await page.click(gear);
@@ -339,11 +358,16 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   await page.reload();
   await page.click('[data-act="account"]');
   assert.ok(await page.locator('#account-options').evaluate(el => el.contains(document.activeElement)));
+  await page.getByRole('dialog', { name: 'Account', exact: true }).waitFor();
+  assert.equal((await page.locator('#site-account .layout-head').boundingBox()).height, 1);
   await page.focus('#account-close');
+  assert.ok((await page.locator('#site-account .layout-head').boundingBox()).height > 28);
   await page.evaluate(() => renderAccount());
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
   // 同期の説明は「アカウントの管理」にある
   await page.click('#account-options [data-value="manage"]');
+  await page.getByRole('dialog', { name: 'Manage account', exact: true }).waitFor();
+  assert.equal((await page.locator('#account-title').boundingBox()).height, 1);
   assert.match(await page.textContent('#account-options'), /MAGI sync.*Your MAGI chats and settings are saved to your account/);
   await page.click('#account-close');
   await page.click('[data-act="account"]');

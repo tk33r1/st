@@ -334,7 +334,7 @@
       padding-bottom: 0.25rem;
     }
 
-    .sr-only, .magi-acr-sr, #site-account.guest .layout-head:not(:focus-within), .agent-privacy-dialog legend, #agent-camera-panel .agent-camera-status {
+    .sr-only, .magi-acr-sr, #site-account:not(.centered) .layout-head:not(:focus-within), #site-settings.top .layout-head:not(:focus-within), #site-account.overview h2, .agent-privacy-dialog legend, #agent-camera-panel .agent-camera-status {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -3335,10 +3335,14 @@
     #site-account.centered:not(.sign-in, .managing) .layout-head { align-items: flex-start; padding-right: 52px; text-align: left }
     #site-account.centered:not(.sign-in, .managing) #account-options .account-lead { margin-top: 10px; text-align: left; text-wrap: pretty }
     #site-account.managing { width: min(560px, 100vw - 24px) }
-    #site-account.managing .layout-head { flex-direction: row; padding: 18px 56px 14px 24px; border-bottom: 1px solid var(--border-color); text-align: left }
+    #site-account.managing .layout-head { flex-direction: row; padding: 16px 56px 0 24px; text-align: left }
     #site-account.managing .layout-head h2 { font-size: 17px }
     #site-account.managing #account-close { top: 14px; right: 14px }
-    #site-account.managing #account-options { padding: 18px 24px 24px }
+    #site-account.managing #account-options { padding: 14px 24px 24px }
+    /* 「アカウントの管理」は、名前の行で分かるので見出しを見せず（読み上げには残す）、×の高さだけ空ける */
+    #site-account.overview .layout-head { min-height: 38px; padding: 0 }
+    #site-account.overview #account-close { top: 10px }
+    #site-account.overview #account-options { padding-top: 12px }
     #site-account.managing #account-options .account-name { display: flex; align-items: center; gap: 12px; font-size: 15px }
     #site-account.managing .account-name .account-avatar { display: grid; flex: none; width: 40px; height: 40px; font-size: 17px }
     #site-account.managing .account-head .account-name { flex: 1; min-width: 0 }
@@ -3502,6 +3506,8 @@
       :is(#customize-layout, #site-settings, #site-account) button { min-height: 44px; min-width: 44px }
       #site-account.centered #account-options .account-switch { margin: 8px 0 6px }
       #site-account.managing #account-close { top: 6px; right: 8px }
+      #site-account.overview .layout-head { min-height: 46px }
+      #site-account.overview #account-close { top: 2px }
       #site-account.centered #account-options .account-switch button, #account-options .account-item button, #site-account.editing #account-options .account-actions .account-button:nth-child(n) { min-height: 44px }
     }
 
@@ -18435,6 +18441,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const group = groups.find(g => g.key === key);
       settingsOptions.dataset.group = key || '';
       settingsBack.hidden = !group;
+      settingsDialog.classList.toggle('top', !group); // 最初の一覧では見出しと×を見せない（アカウントのメニューも同じ。読み上げには残し、×は Tab で選ぶと出る）
       document.getElementById('settings-title').textContent = group ? group.title : tr('Settings', '設定');
       settingsOptions.replaceChildren();
       function row(value, html, run) {
@@ -19398,9 +19405,9 @@ function accountReadSettings() {
       const pairing = !!user && !confirming && accountView === 'confirm-totp-add', proving = !!user && !confirming && ['totp-change', 'totp-codes', 'totp-remove'].includes(accountView), saving = !!user && !confirming && accountView === 'totp-saved' && !!accountCodes;
       const editing = adjusting || mailing || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
       const guest = !user && !accountView; // 未サインインのメニュー
-      accountDialog.classList.toggle('guest', guest);
       accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing || editing));
       accountDialog.classList.toggle('managing', managing);
+      accountDialog.classList.toggle('overview', managing && accountView === 'manage');
       accountDialog.classList.toggle('saving', accountBusy); // 保存を待つ間は「キャンセル」も押せないので、×を出す
       accountDialog.classList.toggle('editing', editing);
       accountDialog.classList.toggle('sign-in', !user && !guest);
