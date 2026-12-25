@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], emails: {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, busy: 0, methods: [200, []], emails: {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -58,6 +58,7 @@ function setup(overrides = {}) {
       assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
       return Response.json({ access_token: 'mgmt', scope: auth0.scope });
     }
+    if (auth0.full && url.startsWith(`https://${TENANT}/api/v2/`)) { auth0.refused = (auth0.refused || 0) + 1; return Response.json({ message: 'Global limit has been reached' }, { status: 429 }); }
     if (init?.method === 'DELETE' && url.startsWith(`https://${TENANT}/api/v2/users/`) && !url.includes('/authentication-methods/')) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
       if (auth0.status < 300) removed.push(decodeURIComponent(url.split('/users/')[1]));
@@ -71,6 +72,7 @@ function setup(overrides = {}) {
     }
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}/authentication-methods`) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
+      if (auth0.busy-- > 0) return Response.json({ message: 'Global limit has been reached' }, { status: 429 }); // 無料プランは1秒に2回まで
       return Response.json(auth0.methods[1], { status: auth0.methods[0] });
     }
     if (init?.method === 'PATCH' && url.startsWith(`https://${TENANT}/api/v2/users/`)) {
@@ -93,8 +95,12 @@ function setup(overrides = {}) {
       if (auth0.mailStatus) return Response.json({}, { status: auth0.mailStatus });
       auth0.mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' });
     }
-    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) {
-      assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 }); return auth0.changed === undefined ? Response.json({}) : Response.json({ last_password_reset: auth0.changed }, { status: auth0.changed ? 200 : 500 });
+    // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（理由は未確認。設計書の 7）
+    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) return Response.json({});
+    if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}`) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 });
+      const whole = { user_id: 'auth0|1', email: 'me@example.com', created_at: '2026-01-01T00:00:00.000Z', updated_at: new Date().toISOString(), last_login: new Date().toISOString(), logins_count: 3 };
+      return Response.json(auth0.changed ? { ...whole, last_password_reset: auth0.changed } : whole, { status: auth0.changed === '' ? 500 : 200 });
     }
     const email = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email&include_fields=true$`));
     if (email) {
@@ -767,14 +773,20 @@ test('パスキーの一覧: 確かに分かる保存先だけに名前を出し
   await me.signIn(passkey);
   const at = '2026-12-24T01:02:03.000Z', row = more => ({ type: 'passkey', created_at: at, ...more });
   ctx.auth0.methods = [200, [
-    row({ id: 'passkey|a', aaguid: 'EA9B8D66-4d01-1d21-3ce4-b6b48cb575d4', user_agent: 'Mozilla/5.0 (Windows NT 10.0)', last_auth_at: at, credential_device_type: 'multi_device', public_key: 'x' }),
-    row({ id: 'passkey|b', aaguid: '00000000-0000-0000-0000-000000000000', user_agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', credential_device_type: 'single_device' }),
+    row({ id: 'passkey|a', aaguid: 'EA9B8D66-4d01-1d21-3ce4-b6b48cb575d4', user_agent: 'Chrome 159.0.0 / Windows 10.0.0', last_auth_at: at, credential_device_type: 'multi_device', public_key: 'x' }),
+    row({ id: 'passkey|b', aaguid: '00000000-0000-0000-0000-000000000000', user_agent: 'Mobile Safari 26.0.0 / iOS 18.6.0', credential_device_type: 'single_device' }),
     { type: 'passkey', id: 'passkey|c' }, { type: 'password', id: 'p' }]];
   const time = Date.parse(at);
   assert.deepEqual(await list(), [
     { id: 'passkey|a', store: 'Google Password Manager', device: 'Windows', created: time, used: time, synced: true, name: '' },
-    { id: 'passkey|b', store: '', device: 'iPhone', created: time, used: null, synced: false, name: '' },
+    { id: 'passkey|b', store: '', device: 'iOS', created: time, used: null, synced: false, name: '' },
     { id: 'passkey|c', store: '', device: '', created: null, used: null, synced: null, name: '' }]);
+  // Auth0 の短い名乗りから分かる端末。iPhone と iPad は見分けられない
+  const known = ctx.auth0.methods; ctx.auth0.methods = [200, ['Safari 26.0.0 / Mac OS X 10.15.7', 'Chrome 159.0.0 / Chrome OS 14541.0.0', 'Chrome Mobile 159.0.0 / Android 10.0.0', 'Chrome Mobile iOS 159.0.0 / iOS 18.6.0', 'Other 0.0.0 / Other 0.0.0'].map((user_agent, at) => row({ id: 'passkey|' + at, user_agent }))];
+  assert.deepEqual((await list()).map(({ device }) => device), ['Mac', 'Chromebook', 'Android', 'iOS', '']); ctx.auth0.methods = known;
+  // 呼びすぎと断られたら、間を空けてやり直す
+  ctx.auth0.busy = 2; assert.equal((await list()).length, 3); assert.ok(ctx.auth0.busy <= 0);
+  ctx.auth0.full = true; assert.equal((await me.send('POST', '/user/api/passkey/name', { body: { id: 'passkey|a', name: 'x' } })).status, 500); assert.ok(ctx.auth0.refused > 1 && ctx.auth0.refused < 6); ctx.auth0.full = false; // 断られ続けたら、あきらめる
   // 名前は、本人のパスキーにだけ付けられ、空にすると消える
   const name = async (id, value) => { const response = await me.send('POST', '/user/api/passkey/name', { body: { id, name: value } }); return response.ok ? (await response.json()).name : response.status; };
   assert.equal(await name('passkey|b', '  仕事の\niPhone '), '仕事の iPhone'); assert.equal(await name('passkey|a', 'PC'), 'PC');
@@ -845,7 +857,8 @@ test('メールアドレスの変更: 返事が届かなくても、届いたコ
   const right = code(-1), wrong = right === '111111' ? '222222' : '111111'; ctx.auth0.mailStatus = 500;
   for (let i = 0; i < 2; i++) { assert.equal(await verify('new@example.com', wrong), 'wrong_code'); assert.equal(await send('new@example.com'), 'mail_failed'); } ctx.auth0.mailStatus = 0;
   assert.equal(JSON.parse(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'email'").get().verifier).tries, 2);
-  ctx.auth0.patchStatus = 429; assert.equal(await verify('new@example.com', right), 'internal'); assert.equal(ctx.auth0.mails.length, 1); // 断られた変更は、知らせない
+  ctx.auth0.patchStatus = 400; assert.equal(await verify('new@example.com', right), 'internal'); assert.equal(ctx.auth0.mails.length, 1); // 断られた変更は、知らせない
+  ctx.auth0.patchStatus = 429; assert.equal(await verify('new@example.com', right), 'internal'); assert.equal(ctx.auth0.mails.length, 1); // やり直しても断られた
   ctx.auth0.patchStatus = 0; ctx.auth0.mailLost = true; assert.deepEqual(await send('new@example.com'), { sent: true, unsure: true }); ctx.auth0.mailLost = false;
   assert.ok(right === code(-1) || await verify('new@example.com', right) === 'wrong_code');
   const sent = code(-1); // 変わったかを確かめられなければ、そう書いて知らせる
