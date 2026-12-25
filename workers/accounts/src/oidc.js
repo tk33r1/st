@@ -94,9 +94,18 @@ export async function management(env) {
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
   const { access_token: token, scope = '' } = await response.json();
-  const call = (method, sub, path = '', body) => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
-    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, signal: AbortSignal.timeout(8000), ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  // 無料プランで呼べるのは、全員分を合わせて1秒に2回まで（続けて2回まで。Auth0 の Rate Limit Configurations、2026-12-25 に確認）。
+  // 断られた（429）ときは何も起きていないので、間を空けて4回までやり直す
+  const call = async (method, sub, path = '', body) => {
+    for (let tries = 1; ; tries++) {
+      const response = await fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+        method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, signal: AbortSignal.timeout(8000), ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      if (response.status !== 429 || tries > 4) return response;
+      await response.body?.cancel();
+      await new Promise(done => setTimeout(done, tries * 500 + Math.random() * 300));
+    }
+  };
   return Object.assign(call, { can: name => scope.split(' ').includes(name) });
 }
 // Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
@@ -157,8 +166,9 @@ const STORES = {
   'bada5566-a7aa-401f-bd96-45619a55120d': '1Password', 'd548826e-79b4-db40-a3d8-11116f7e8349': 'Bitwarden', '531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
   'b84e4048-15dc-4dd0-8640-f4f60813c8af': 'NordPass', '0ea242b4-43c4-4a1b-8b17-dd6d0b6baec6': 'Keeper',
 };
-// 足したときに開いていたブラウザの端末。iPad は Mac と名乗ることがある
-const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS/, 'Chromebook'], [/Macintosh/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
+// 足したときに開いていたブラウザの端末。Auth0 は、ブラウザの名乗りを「Chrome Mobile 159.0.0 / Android 10.0.0」のように短くして返す（2026-12-25 に本物で確認）。
+// iPhone と iPad は、どちらも iOS になる。iPad は Mac と名乗ることもある
+const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/\/ iOS\b/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS|Chrome OS/, 'Chromebook'], [/Macintosh|Mac OS X/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
 const passkeyRow = row => ({
   id: String(row.id), store: STORES[String(row.aaguid).toLowerCase()] || '', device: deviceOf(String(row.user_agent || '')),
   created: Date.parse(row.created_at) || null, used: Date.parse(row.last_auth_at) || null,
