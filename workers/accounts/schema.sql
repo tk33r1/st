@@ -64,3 +64,4 @@ CREATE TABLE IF NOT EXISTS sync_items (
   PRIMARY KEY (user_id, app, id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sync_items_rev ON sync_items (user_id, app, rev);
+CREATE INDEX IF NOT EXISTS idx_sync_items_reset ON sync_items (updated_at) WHERE app = 'password' AND id = 'reset';

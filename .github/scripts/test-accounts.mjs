@@ -94,7 +94,7 @@ function setup(overrides = {}) {
       auth0.mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' });
     }
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) {
-      assert.equal(init.headers.Authorization, 'Bearer mgmt'); return auth0.changed === undefined ? Response.json({}) : Response.json({ last_password_reset: auth0.changed }, { status: auth0.changed ? 200 : 500 });
+      assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 }); return auth0.changed === undefined ? Response.json({}) : Response.json({ last_password_reset: auth0.changed }, { status: auth0.changed ? 200 : 500 });
     }
     const email = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email&include_fields=true$`));
     if (email) {
@@ -755,9 +755,11 @@ test('パスワードを変えたら、変える前からのサインインを�
   // 「忘れたとき」から決め直した人は、新しいパスワードで入ったときに
   await soon(); assert.equal(await late.signIn(by('pwd')), 'signed-in'); assert.ok((await late.session()).user); assert.equal((await me.session()).user, null);
   // 聞けなければ、印を付けてあとで。頼んだ印があれば、付け直さない
-  await soon(); const at = ctx.auth0.changed; ctx.auth0.changed = ''; assert.equal(await me.signIn(by('pwd')), 'signed-in'); assert.ok(row()); assert.ok((await late.session()).user);
-  ctx.auth0.changed = at; later(); assert.ok((await me.session()).user); assert.equal((await late.session()).user, null);
+  await soon(); const at = ctx.auth0.changed; ctx.auth0.changed = ''; assert.equal(await me.signIn(by('pwd')), 'signed-in'); assert.match(row().body, /^\d{13}:once$/); assert.ok((await late.session()).user);
+  ctx.auth0.changed = at; set(60_000, 30_000); db.prepare(`UPDATE sync_items SET body = body || ':once' WHERE ${ID}`).run(); assert.ok((await me.session()).user); assert.equal((await late.session()).user, null); assert.equal(row(), undefined);
   await ask(me); set(3600_000, 0); ctx.auth0.changed = ''; const old = row().body; assert.equal(await late.signIn(by('pwd')), 'signed-in'); assert.equal(row().body, old);
+  // Auth0 にもう居ない人の印は、すぐ消す
+  ctx.auth0.changed = null; await hourly(); assert.equal(row(), undefined);
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {
