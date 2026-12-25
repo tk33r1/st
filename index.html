@@ -10079,7 +10079,7 @@ function cleanAgentAlternativesItem(item) {
       historyIndex = -1; currentVersion = 2;
       // Tear down any active extension/full-screen effects so their timers, overlays, or
       // flown elements don't leak across the reload.
-      ['meltdown', 'matrix', 'meditation', 'rampage', 'choreomania'].forEach(stopExtensionEffect);
+      ['matrix', 'meditation', 'rampage', 'choreomania', 'meltdown'].forEach(stopExtensionEffect);
       problems.length = 0; recountProblems();
       installedExtensions.clear();
       meditationInstalls.clear();
