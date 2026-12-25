@@ -19277,9 +19277,11 @@ function accountReadSettings() {
     }
     // 回復コードを受け取る。待つ間は閉じさせない。それでも閉じていたら、作り直すように知らせる
     async function accountReceive(path, body) {
+      const owner = account.user.ref;
       accountHold = true;
       let codes;
       try { ({ codes } = await accountRequest('POST', path, body)); } finally { accountHold = false; }
+      if (account.user?.ref !== owner) return; // 別のタブで人が替わった。前の人のコードを見せない
       forgetAuth0(); keepApp(null); accountAppCode = '';
       if (!accountDialog.open) { showToast(tr('Your recovery codes could not be shown. Make new ones from Manage account.', '回復コードを出せませんでした。「アカウントの管理」で作り直してください。'), 'warn'); return; }
       accountCodes = codes; accountView = 'totp-saved'; accountNote = '';
@@ -19287,10 +19289,13 @@ function accountReadSettings() {
     const accountVerifyApp = app => accountAction(async () => {
       try { await accountReceive('totp/verify', { code: app.code }); }
       catch (error) {
-        if (error.status) return accountAppFailed(error, 'totp-code');
+        // 前の返事が届かなかったあとの期限切れは、もう登録が済んでいたためかもしれない
+        if (!error.status) app.lost = true;
+        else if (!app.lost || error.code !== 'confirm_required') return accountAppFailed(error, 'totp-code');
         // 返事だけが届かなかったときは、サーバーではもう登録が済んでいることがある。まだなら、同じ鍵でもう一度試せる
         const now = (await accountRequest('GET', 'passkey').catch(() => ({}))).totp;
         if (accountApp !== app) return;
+        if (error.status && !now?.on) return accountAppFailed(error, 'totp-code');
         if (now?.on && now.at !== app.at) { forgetAuth0(); keepApp(null); accountView = 'totp'; accountNote = tr('Your app was added, but we could not show your recovery codes. Make new ones here.', '認証アプリは登録できましたが、回復コードを出せませんでした。ここで作り直してください。'); return; }
         accountNote = tr('The connection was lost. Enter the code again.', '通信が切れました。もう一度コードを入れてください。'); accountBusy = false; renderAccount(true, 'totp-code');
       }
@@ -19562,7 +19567,7 @@ function accountReadSettings() {
           ...verified(['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))], 'password-open-start', () => accountStart('password-open')));
       } else if (accountView === 'totp-add') {
         confirmView(tr('Add an authenticator app?', '認証アプリを登録しますか？'),
-          tr('When you sign in with your password from a new browser, you enter a code from an app such as Google Authenticator or Apple Passwords instead of one from your email. You also get recovery codes in case you lose your phone.', '初めてのブラウザからパスワードで入るとき、メールのコードの代わりに、Google Authenticator や Apple のパスワードなどのアプリに出るコードを入れます。スマートフォンをなくしたときのための、回復コードも作ります。')
+          tr('When you sign in with your password from a new browser, you enter a code from an app such as Google Authenticator or Apple Passwords instead of one from your email. You also get recovery codes in case you lose your phone. Your other devices are signed out when you add it.', '初めてのブラウザからパスワードで入るとき、メールのコードの代わりに、Google Authenticator や Apple のパスワードなどのアプリに出るコードを入れます。スマートフォンをなくしたときのための、回復コードも作ります。登録すると、ほかの端末はサインアウトします。')
             + (accountGate === 'shut' ? tr(' Your password is off now, so this matters only when you turn it on.', 'いまはパスワードがオフなので、使うのはオンにしたときだけです。') : '') + verifyFirst(),
           () => showAccountView('manage'), 'totp-start', tr('Continue', '本人確認に進む'), () => accountStart('totp-add'), false);
       } else if (accountView === 'password-reset') {
@@ -19811,7 +19816,7 @@ function accountReadSettings() {
       } else if (proving) {
         // 登録を変えるときは、いまの認証アプリか回復コードで確かめる
         const [heading, lead, label, run] = {
-          'totp-change': [tr('Switch to another app', '別のアプリに替える'), tr('Next, you add the new app. The current one works until then.', 'このあと、新しいアプリを登録します。それまでは、いまのアプリが使えます。'), tr('Continue', '進む'), accountPair],
+          'totp-change': [tr('Switch to another app', '別のアプリに替える'), tr('Next, you add the new app. The current one works until then. Your other devices are signed out when you add the new one.', 'このあと、新しいアプリを登録します。それまでは、いまのアプリが使えます。登録すると、ほかの端末はサインアウトします。'), tr('Continue', '進む'), accountPair],
           'totp-codes': [tr('Make new recovery codes', '回復コードを作り直す'), tr('Your current recovery codes will stop working.', 'いまの回復コードは、使えなくなります。'), tr('Make new codes', '作り直す'), accountNewCodes],
           'totp-remove': [tr('Remove your authenticator app', '認証アプリを外す'), tr('Your recovery codes are deleted too. When you sign in with your password from a new browser, you enter a code from your email again.', '回復コードも消します。初めてのブラウザからパスワードで入るときは、またメールのコードを聞くようになります。'), tr('Remove', '外す'), accountRemoveApp]
         }[accountView];
