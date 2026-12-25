@@ -83,6 +83,7 @@ function setup(overrides = {}) {
       auth0.emails[decodeURIComponent(url.split('/users/')[1])] = body.email; return Response.json({});
     }
     if (String(url) === `https://${DOMAIN}/dbconnections/change_password`) {
+      if (auth0.resetLost) throw new DOMException('timed out', 'TimeoutError');
       if (auth0.resetStatus) return new Response('x', { status: auth0.resetStatus });
       auth0.resets.push(JSON.parse(init.body)); return new Response('ok');
     }
@@ -707,21 +708,51 @@ test('パスワードの有無: Auth0 の一覧に載らなくても、入った
   }
 });
 
-test('パスワードを決め直すメール: 本人の登録したアドレスにだけ、1日5通まで送る', async () => {
-  const ctx = setup(GUARD), me = browser(ctx), mail = async (options = {}) => { const response = await me.send('POST', '/user/api/password/mail', { body: { email: 'evil@example.com' }, ...options }); return [response.status, (await response.json()).error]; };
-  ctx.auth0.methods = [200, []]; await me.signIn(by('pwd')); await me.session();
-  ctx.auth0.emails['auth0|1'] = 'me@example.com';
-  assert.deepEqual(await mail({ origin: 'https://evil.example' }), [403, 'forbidden_origin']); assert.deepEqual(ctx.auth0.resets, []);
-  assert.deepEqual(await mail(), [200, undefined]); assert.deepEqual(ctx.auth0.resets, [{ client_id: ctx.env.AUTH0_CLIENT_ID, email: 'me@example.com', connection: 'db' }]);
-  ctx.auth0.resetStatus = 429; assert.deepEqual(await mail(), [502, 'mail_failed']); ctx.auth0.resetStatus = 0;
-  ctx.auth0.emails = {}; assert.deepEqual(await mail(), [502, 'mail_failed']); ctx.auth0.emails['auth0|1'] = 'me@example.com';
-  assert.equal((await mail())[0], 200); assert.equal((await mail())[0], 200); assert.deepEqual(await mail(), [429, 'too_many_mails']); assert.equal(ctx.auth0.resets.length, 3);
-  // パスキーも、ほかの方法も無い人は、パスワードがあると分かる。ほかの方法があれば、分からない
-  ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).password, true);
-  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).password, null);
+test('パスワードを決め直すメール: 本人の登録したアドレスにだけ送り、送れなかった分は数えない', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), count = kind => ctx.env.DB.db.prepare('SELECT SUM(count) AS n FROM counters WHERE key LIKE ?').get(kind + ':%').n;
+  const mail = async (options = {}) => { const response = await me.send('POST', '/user/api/password/mail', { body: { email: 'evil@example.com' }, ...options }), { error, sent, unsure } = await response.json(); return error || (unsure ? 'unsure' : sent && 'sent'); };
+  await me.signIn(by('pwd')); await me.session(); ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  assert.equal(await mail({ origin: 'https://evil.example' }), 'forbidden_origin'); assert.deepEqual(ctx.auth0.resets, []);
+  assert.equal(await mail(), 'sent'); assert.deepEqual(ctx.auth0.resets, [{ client_id: ctx.env.AUTH0_CLIENT_ID, email: 'me@example.com', connection: 'db' }]);
+  ctx.auth0.resetStatus = 429; for (let i = 0; i < 6; i++) assert.equal(await mail(), 'mail_failed'); ctx.auth0.resetStatus = 0;
+  ctx.auth0.emails = {}; assert.equal(await mail(), 'mail_failed'); ctx.auth0.emails['auth0|1'] = 'me@example.com'; assert.equal(count('password-mail'), 1);
+  ctx.auth0.resetLost = true; assert.equal(await mail(), 'unsure'); ctx.auth0.resetLost = false; assert.equal(count('password-mail'), 2); // 届いているかもしれない分は数える
+  for (let i = 0; i < 3; i++) assert.equal(await mail(), 'sent'); assert.equal(await mail(), 'too_many_mails'); assert.equal(count('password-mail'), 5);
+  ctx.env.DB.db.prepare("UPDATE counters SET count = 20 WHERE key LIKE 'password-try:%'").run(); assert.equal(await mail(), 'too_many_mails'); assert.equal(count('password-try'), 20);
+  // パスワードがオフの間は、決めても入れないので送らない
+  ctx.env.DB.db.prepare('DELETE FROM counters').run(); ctx.auth0.methods = [200, [KEY()]]; await me.send('GET', '/user/api/passkey'); assert.equal(gateRow(ctx), 'shut');
+  assert.equal(await mail(), 'password_off'); assert.equal(count('password-mail'), null);
+  // アカウントを消すと、数えた分も消える
+  ctx.env.DB.db.prepare("INSERT INTO counters SELECT 'password-mail:' || id, '2026-12-25', 1 FROM users UNION SELECT 'password-try:' || id, '2026-12-25', 1 FROM users").run();
+  assert.equal(await me.finish(await me.start({ intent: 'delete' }), { ...by('passkey'), auth_time: nowSeconds() }), 'confirm-delete'); assert.equal((await me.send('POST', '/user/api/delete', { body: {} })).status, 200);
+  assert.equal(count('password'), null); assert.equal(count('password-mail'), null); assert.equal(count('password-try'), null);
   // メールアドレスの登録が無い人
   const other = setup(GUARD), her = browser(other); await her.signIn(google); await her.session();
-  const response = await her.send('POST', '/user/api/password/mail', { body: {} }); assert.equal(response.status, 409); assert.deepEqual(other.auth0.resets, []);
+  assert.equal((await her.send('POST', '/user/api/password/mail', { body: {} })).status, 409); assert.deepEqual(other.auth0.resets, []);
+});
+
+test('パスワードを変えたら、変える前からのサインインを終わらせる', async () => {
+  const ctx = setup(GUARD), [me, thief, late] = [browser(ctx), browser(ctx), browser(ctx)], db = ctx.env.DB.db;
+  const later = () => db.prepare("UPDATE sync_items SET updated_at = updated_at - 30000 WHERE app = 'password' AND id = 'reset'").run(), row = () => db.prepare("SELECT body FROM sync_items WHERE app = 'password' AND id = 'reset'").get();
+  ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  for (const who of [me, thief]) { await who.signIn(by('pwd')); await who.session(); }
+  db.prepare('UPDATE web_sessions SET created_at = created_at - 60000').run();
+  assert.equal((await me.send('POST', '/user/api/password/mail', { body: {} })).status, 200);
+  // まだ変えていない。聞くのは20秒に1回まで
+  assert.equal((await me.session()).changed, undefined); later(); assert.equal((await me.session()).changed, undefined); assert.ok(row()); assert.ok((await thief.session()).user);
+  ctx.auth0.changed = new Date(Date.now() + 1000).toISOString(); assert.ok((await thief.session()).user); // 20秒たつまで
+  later(); assert.equal((await thief.session()).user, null); // だれの画面が開いても、頼んだ画面だけが残る
+  const now = await me.session(); assert.ok(now.user); assert.equal(row(), undefined); assert.equal(now.changed, undefined);
+  // 頼んだ画面が先に開けば、変わったと知らせる
+  await me.send('POST', '/user/api/password/mail', { body: {} }); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString(); later(); assert.equal((await me.session()).changed, true); assert.equal((await me.session()).changed, undefined);
+  // 聞けないときは、だれも終わらせずに待つ。7日たったら忘れる
+  await me.send('POST', '/user/api/password/mail', { body: {} }); ctx.auth0.changed = ''; later(); assert.ok((await me.session()).user); assert.ok(row());
+  db.prepare("UPDATE sync_items SET body = '1:x' WHERE app = 'password' AND id = 'reset'").run(); assert.ok((await me.session()).user); assert.equal(row(), undefined);
+  // 「忘れたとき」から決め直した人は、新しいパスワードで入ったときに
+  ctx.auth0.changed = new Date(Date.now() - 1000).toISOString(); db.prepare('UPDATE web_sessions SET created_at = created_at - 60000').run();
+  assert.equal(await late.signIn(by('pwd')), 'signed-in'); assert.ok((await late.session()).user); assert.equal((await me.session()).user, null);
+  // 聞けなくても、サインインはできる
+  ctx.auth0.changed = ''; assert.equal(await browser(ctx).signIn(by('pwd')), 'signed-in'); assert.ok((await late.session()).user);
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {

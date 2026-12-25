@@ -131,9 +131,14 @@ export async function changeEmail(env, call, sub, email) {
   throw new Error('mgmt_change_' + response.status);
 }
 
+// パスワードを決め直した時刻（無ければ 0）。登録のときに決めただけなら、記録は付かない
+export async function resetAt(call, sub) {
+  const response = await call('GET', sub, '?fields=last_password_reset&include_fields=true');
+  if (!response.ok) throw new Error('mgmt_reset_' + response.status);
+  return Date.parse((await response.json()).last_password_reset) || 0;
+}
 // パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにログインできませんか？」と同じもの）
 export async function mailReset(env, email) {
-  if (!email) throw new Error('reset_no_email');
   const response = await fetch(new URL('dbconnections/change_password', issuerOf(env)), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
     body: JSON.stringify({ client_id: env.AUTH0_CLIENT_ID, email, connection: env.AUTH0_PASSKEY_CONNECTION }),
@@ -168,7 +173,7 @@ export async function passkeysOf(env, sub, call) {
   return {
     list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     // パスワードを決め直したことがあるか（登録のときに決めただけなら、記録は付かない）
-    changed: async () => { const user = await call('GET', sub, '?fields=last_password_reset&include_fields=true'); return user.ok && !!(await user.json()).last_password_reset; },
+    changed: async () => !!await resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
     async remove(only) {
       for (const { id } of list) if (!only || id === only) {
