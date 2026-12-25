@@ -19174,14 +19174,8 @@ function accountReadSettings() {
         accountDialog.close();
       } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
       account = current;
-      if (current.changed) { // メールのリンクからパスワードを変えたあと、初めて開いた画面
-        const changed = tr('Your password was changed, and your other devices were signed out.', 'パスワードを変更し、ほかの端末をサインアウトしました。');
-        forgetAuth0();
-        if (accountDialog.open && !accountBusy && ['manage', 'password-settings', 'password-reset'].includes(accountView)) {
-          if (accountView === 'password-reset') accountView = 'password-settings';
-          accountNote = changed; renderAccount();
-        } else showToast(changed, 'info');
-      }
+      // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる
+      if (current.ended) showToast(tr('Your password was changed, so you were signed out. Sign in again.', 'パスワードを変更したので、サインアウトしました。もう一度サインインしてください。'), 'info');
       if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
@@ -19448,12 +19442,12 @@ function accountReadSettings() {
         : gate === 'again' ? tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。') : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
     }
     async function accountMailPassword() {
-      const owner = account.user.ref, email = accountEmail.ref === owner && accountEmail.value;
+      const owner = account.user.ref, email = accountEmails.passkey;
       let failed = '';
       try { if ((await accountRequest('POST', 'password/mail', {})).unsure) failed = 'unsure'; }
       catch (error) {
         if (error.status === 401) throw error;
-        failed = error.status ? error.code : 'unsure';
+        failed = error.status ? error.code || 'failed' : 'unsure';
         if (error.status === 409 && failed !== 'password_off') { // ほかの画面で方法が変わっていた
           await refreshAccount().catch(() => {});
           if (account.user?.ref === owner) { forgetAuth0(); accountView = 'manage'; accountNote = tr('Your account had changed, so this screen was refreshed.', 'アカウントの内容が変わっていたので、表示を新しくしました。'); }
@@ -19568,7 +19562,7 @@ function accountReadSettings() {
       }
       const gateFact = () => accountGate === 'open' ? (until => tr(`On until ${until}`, `${until} までオン`))(new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' })) : tr('Off', 'オフ');
       const passwordTitle = () => accountPassword ? tr('Change password', 'パスワードを変更') : tr('Set a new password', '新しいパスワードを決める');
-      const mailTo = () => accountEmail.ref === owner && accountEmail.value;
+      const mailTo = () => accountEmail.ref === owner && accountEmails.passkey; // Google などのアドレスには送らない
       // 最後の1つは外せない（入れなくなる）
       const removableMethod = method => user.methods.includes(method) && account.enabled && account.deletable && user.methods.some(other => other !== method && accountOffered().includes(other));
       const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
@@ -19658,13 +19652,13 @@ function accountReadSettings() {
       } else if (accountView === 'password-reset') {
         // パスワードを変えるのも、忘れたときも、まだ無いときも、Auth0 から届くメールで決める
         confirmView(passwordTitle(),
-          mailTo() ? tr(`We will email a link to ${mailTo()}. Open it to set a new password.`, `${mailTo()} にメールを送ります。届いたリンクを開いて、新しいパスワードを決めてください。`)
-            : tr('We will email a link to your registered address. Open it to set a new password.', '登録したメールアドレスにメールを送ります。届いたリンクを開いて、新しいパスワードを決めてください。'),
+          mailTo() ? tr(`We will email a link to ${mailTo()}. Open it to set a new password. Changing it signs you out everywhere.`, `${mailTo()} にメールを送ります。届いたリンクを開いて、新しいパスワードを決めてください。変えると、すべての端末でサインアウトします。`)
+            : tr('We will email a link to your registered address. Open it to set a new password. Changing it signs you out everywhere.', '登録したメールアドレスにメールを送ります。届いたリンクを開いて、新しいパスワードを決めてください。変えると、すべての端末でサインアウトします。'),
           tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
           'password-mail', tr('Send email', 'メールを送る'), () => accountAction(accountMailPassword), false);
       } else if (accountView === 'password' || accountView === 'passkey' && !user.methods.includes('passkey')) {
         // どちらも、メールアドレスの登録から始まる
-        const passkey = accountView === 'passkey', email = mailTo();
+        const passkey = accountView === 'passkey', email = accountEmail.ref === owner && accountEmail.value;
         confirmView(passkey ? tr('Add a passkey', 'パスキーを追加') : tr('Add a password', 'パスワードを追加'),
           (email ? tr(`On the next page, continue with ${email} as entered. Other email addresses are not accepted.`, `次の画面は、メールアドレスの欄を ${email} のまま進んでください。ほかのメールアドレスでは追加できません。`)
             : tr('On the next page, enter your email address.', '次の画面で、メールアドレスを入れて進んでください。'))
@@ -19958,7 +19952,7 @@ function accountReadSettings() {
         // オフの間に決めても入れないので、オンのときだけ出す。有無が分からない人には、「無い」とも「変える」とも言わない
         if (!asking && !unknown && (on || !gated)) card(passwordTitle(), tr('Set it from a link we email you. This also works if you forgot it.', '届いたメールのリンクから決めます。忘れたときも同じです。'), '',
           ['password-reset', accountPassword ? tr('Change', '変更') : tr('Set', '決める'), passwordTitle(), () => showAccountView('password-reset')]);
-        if (!asking && !unknown && !gated && removableMethod('passkey')) card(tr('Remove password', 'パスワードを外す'), tr('You will no longer be able to sign in with your email.', 'メールアドレスでは入れなくなります。'), '',
+        if (!asking && !gated && removableMethod('passkey')) card(tr('Remove password', 'パスワードを外す'), tr('You will no longer be able to sign in with your email.', 'メールアドレスでは入れなくなります。'), '',
           ['unlink-passkey', tr('Remove', '外す'), tr('Remove password', 'パスワードを外す'), () => showAccountView('unlink-passkey')]);
         big('back', tr('Back', '戻る'), () => showAccountView('manage'));
       } else if (accountView === 'manage') {
