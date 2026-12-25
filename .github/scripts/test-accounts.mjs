@@ -1164,7 +1164,7 @@ test('認証アプリ: コードの計算は RFC 6238 の見本と合い、ず�
 
 test('認証アプリ: 本人確認のあとに登録し、メールの代わりに聞き、同じコードは1回しか通さない', async () => {
   const ctx = setup(TOTP), me = browser(ctx), rows = () => ctx.env.DB.db.prepare("SELECT * FROM sync_items WHERE app = 'totp'").all();
-  await me.signIn(PWD); assert.deepEqual(await appOf(me), { on: false });
+  await me.signIn(PWD); assert.deepEqual(await appOf(me), { on: false, ready: true });
   assert.equal(await post(me, ''), '403 confirm_required'); assert.equal(await post(me, '/verify', { code: '123456' }), '403 confirm_required');
   for (const path of ['/codes', '/remove']) assert.equal(await post(me, path, { code: '123456' }), '409 totp_off');
   assert.equal(await me.finish(await me.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-totp-add'); await me.session();
@@ -1229,7 +1229,7 @@ test('認証アプリ: 替える・作り直す・外すには、いまのコー
   const pc = await stuck(ctx); assert.equal(where(await codeAnswer(pc, { recovery: first.codes[2] })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(pc, { code: appCode(first.secret, 1) })), '/user/code?s=badapp');
   assert.equal(where(await codeAnswer(pc, { code: appCode(next.secret) })), '/#account=signed-in');
   const fresh = await post(me, '/codes', { code: codes[0] }); assert.equal(fresh.codes.length, 10); assert.equal(rows(), 11); assert.equal(await post(me, '/remove', { code: codes[1] }), '400 wrong_code');
-  assert.deepEqual(await post(me, '/remove', { code: fresh.codes[0] }), { removed: true }); assert.equal(rows(), 0); assert.deepEqual(await appOf(me), { on: false });
+  assert.deepEqual(await post(me, '/remove', { code: fresh.codes[0] }), { removed: true }); assert.equal(rows(), 0); assert.deepEqual(await appOf(me), { on: false, ready: true });
   assert.deepEqual(ctx.auth0.mails.map(mail => mail.subject.replace('tk.st の', '')), ['認証アプリを登録しました', '回復コードでサインインしました', '認証アプリを替えました', '回復コードを作り直しました', '認証アプリを外しました']);
   const plain = browser(ctx); assert.equal(await plain.finish(await plain.start(), PWD), '/user/code?s=sent'); // メールのコードに戻る
   // 知らせは、サインインのコードの枠を減らさない
@@ -1259,13 +1259,13 @@ test('認証アプリ: 登録はどれか1つだけが済み、途中で失敗�
   assert.equal(where(await codeAnswer(await stuck(both), { recovery: results[0].codes[0] })), '/#account=signed-in'); assert.ok(b);
 });
 
-test('認証アプリ: 足したばかりの方法・別の人では登録できず、鍵の secret が無ければ出さず、消えても回復コードで入れる', async () => {
-  for (const off of [{ TOTP_KEY: '' }, { TOTP_KEY: 'short' }, { PASSWORD_CODE: '' }]) { const ctx = setup({ ...TOTP, ...off }), me = browser(ctx); await me.signIn(PWD); assert.equal(await appOf(me), null); assert.equal((await me.start({ intent: 'totp-add' })).status, 503); assert.equal(await post(me, ''), '503 login_disabled'); }
+test('認証アプリ: 足したばかりの方法・別の人では登録できず、鍵の secret が無ければ使えないと伝え、消えても回復コードで入れる', async () => {
+  for (const off of [{ TOTP_KEY: '' }, { TOTP_KEY: 'short' }, { PASSWORD_CODE: '' }]) { const ctx = setup({ ...TOTP, ...off }), me = browser(ctx); await me.signIn(PWD); assert.deepEqual(await appOf(me), 'PASSWORD_CODE' in off ? null : { on: false, ready: false }); assert.equal((await me.start({ intent: 'totp-add' })).status, 503); assert.equal(await post(me, ''), '503 login_disabled'); }
   const ctx = setup(TOTP), me = browser(ctx); await me.signIn(PWD);
   assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal(await me.finish(await me.start({ intent: 'totp-add' }), { ...google, auth_time: nowSeconds() }), 'too-new-totp');
   assert.equal(await me.finish(await me.start({ intent: 'totp-add' }), { sub: 'google-oauth2|2', auth_time: nowSeconds() }), 'mismatch');
-  const only = setup(TOTP), other = browser(only); await other.signIn(google); assert.equal(await appOf(other), null); assert.equal((await other.start({ intent: 'totp-add' })).status, 409); assert.equal(await post(other, ''), '409 no_password');
-  const lost = setup(TOTP), him = browser(lost), { secret, codes } = await withApp(lost, him); lost.env.TOTP_KEY = ''; const pc = await stuck(lost);
+  const only = setup(TOTP), other = browser(only); await other.signIn(google); assert.deepEqual(await appOf(other), { on: false, ready: true }); assert.equal((await other.start({ intent: 'totp-add' })).status, 409); assert.equal(await post(other, ''), '409 no_password');
+  const lost = setup(TOTP), him = browser(lost), { secret, codes } = await withApp(lost, him); lost.env.TOTP_KEY = ''; { const { on, ready, left } = await appOf(him); assert.deepEqual([on, ready, left], [true, false, 10]); } const pc = await stuck(lost);
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/user/code?s=badapp'); assert.equal(where(await codeAnswer(pc, { recovery: codes[0] })), '/#account=signed-in');
   // メールアドレスの登録ごと外すか、アカウントを消すと、鍵も回復コードも残さない
   lost.env.TOTP_KEY = TOTP.TOTP_KEY; assert.equal(await him.finish(await him.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal(await him.through(await him.start({ intent: 'unlink', method: 'passkey' }), { ...PWD, auth_time: nowSeconds() }), 'unlinked');

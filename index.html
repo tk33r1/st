@@ -19925,12 +19925,17 @@ function accountReadSettings() {
           if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This passkey is your only way in', '入る方法が、このパスキーだけです'), tr('If you lose it, you can’t sign in. Add another passkey or method.', 'なくすと入れなくなります。もう1つ、入る方法を足してください。')).classList.add('account-warn');
           keys(tr('Add a passkey', 'パスキーを追加'), tr('For a device that can’t use the ones above', '上のパスキーを使えない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
-        // 単独では入れない、2つ目の確認。サインインの方法とは分ける（GitHub や Microsoft と同じ）。パスワードを決めていない人には、聞くことが無いので出さない
-        if (accountTotp && (accountTotp.on || accountPassword !== false)) {
-          const second = section(tr('Two-step verification', '2段階認証'));
-          second(tr('Email code', 'メールのコード'), accountTotp.on ? tr('Not used while you have an authenticator app', '認証アプリを登録しているので、使いません') : tr('On · Asked when you sign in with your password from a new browser', 'オン・パスワードで、初めてのブラウザから入るときに聞きます'), '');
-          second(tr('Authenticator app', '認証アプリ'), accountTotp.on ? tr('On · ', 'オン・回復コードは') + appCodes() : tr('Asks for a code from an app instead of your email', 'メールの代わりに、アプリに出るコードを聞きます'), '',
-            accountTotp.on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', accountTotp.on && accountTotp.left < 3);
+        // 単独では入れない、2つ目の確認。サインインの方法とは分ける（GitHub や Microsoft と同じ）。使えないときも隠さず、理由を書く（Microsoft の設定画面の指針と同じ）
+        if (accountTotp) {
+          const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on, bare = !user.methods.includes('passkey') || accountPassword === false;
+          // パスキーがある人は、パスワードを閉じてある。1時間だけ開けたときの話だと分かるようにする
+          second(tr('Email code', 'メールのコード'), on ? tr('Not used while you have an authenticator app', '認証アプリを登録しているので、使いません')
+            : bare ? tr('Asked when you sign in with a password from a new browser. You have no password now', 'パスワードで、初めてのブラウザから入るときに聞きます。いまはパスワードが未設定です')
+            : accountGate === 'shut' ? tr('On · Your password is off now. Asked when you turn it on and sign in with it', 'オン・いまはパスワードがオフです。オンにして、それで入るときに聞きます')
+            : tr('On · Asked when you sign in with your password from a new browser', 'オン・パスワードで、初めてのブラウザから入るときに聞きます'), '');
+          second(tr('Authenticator app', '認証アプリ'), on ? (accountTotp.ready === false ? tr('Only recovery codes work right now · ', 'いまは回復コードだけ使えます・') : tr('On · ', 'オン・回復コードは')) + appCodes() : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
+            : bare ? tr('Available once you set a password', 'パスワードを決めると使えます') : tr('Asks for a code from an app instead of your email', 'メールの代わりに、アプリに出るコードを聞きます'), '',
+            accountTotp.ready === false ? false : on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : !bare && ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', on && accountTotp.left < 3);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(...accountSyncing()
           ? [tr('Automatic', '自動'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')

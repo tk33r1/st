@@ -60,7 +60,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
    2. 新しい画面が公開されたあとで、`wrangler.toml` の `PASSWORD_GUARD` を `"true"` にしてデプロイする（古い画面は、知らせの付いた結果を失敗と出す）
 10. パスワードの有無を画面に出す（使うときだけ）: Auth0 の Applications > APIs で My Account API を有効にし（戻せるかは資料に無い）、**Application Access** で手順1のアプリの User-Delegated Access に `read:me:authentication_methods` だけを許可する。Settings の Access Settings で、同意の画面を飛ばす設定（Allow Skipping User Consent）を確かめる。そのあとで `wrangler.toml` の `AUTH0_ACCOUNT_API` を `"true"` にしてデプロイする。許可が無いと Auth0 はすぐに断るが、Worker がこのトークン無しでやり直すので、サインインは止まらない（ログに `account_api_refused` が出続ける）
 11. パスワードで入る人へのメールのコード（使うときだけ）: 手順7・8・9の1がそろってから、`wrangler.toml` の `PASSWORD_CODE` に、公開する日時（`"2026-12-26T00:00:00+09:00"` の形）を入れてデプロイする。それより前に作ってあったパスキーは、確かめたものとして扱う。`RESEND_API_KEY` が無い間は、聞かずに通す。Action（手順9の1）が無いと、パスキーの人にも聞く
-12. 認証アプリと回復コード（使うときだけ）: 手順11のあとに、鍵を暗号にする値を secret として入れる。入れるまで、画面に「認証アプリ」は出ない。32文字以上のランダムな値（`openssl rand -hex 32`、またはパスワードマネージャーで作った64文字）にし、控えをパスワードマネージャーに残す
+12. 認証アプリと回復コード（使うときだけ）: 手順11のあとに、鍵を暗号にする値を secret として入れる。入れるまで、画面の「認証アプリ」には「いまは使えません」と出る（32文字より短いときも同じ）。32文字以上のランダムな値（`openssl rand -hex 32`、またはパスワードマネージャーで作った64文字）にし、控えをパスワードマネージャーに残す
     ```bash
     npx wrangler secret put TOTP_KEY --config accounts/wrangler.toml
     ```
