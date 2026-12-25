@@ -19138,7 +19138,7 @@ function accountReadSettings() {
       } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
       account = current;
       // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる
-      if (current.ended) showToast(tr('Sign in again. For safety, changing your password signs you out everywhere.', 'パスワードの変更後は、安全のため、もう一度サインインしてください。'), 'info');
+      if (current.ended) showToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
       if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
