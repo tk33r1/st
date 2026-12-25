@@ -19458,15 +19458,8 @@ function accountReadSettings() {
       const accountGo = '<svg class="account-go" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>';
       if (guest) {
         title(tr('Account', 'アカウント'));
-        row('signin', tr('Sign in to sync MAGI…', 'サインインして MAGI を同期…'), () => showAccountView('signin'));
-        row('signup', tr('Create an account…', 'アカウントを作成…'), () => showAccountView('signup'));
-        line();
-        row('magi', tr('MAGI settings…', 'MAGI の設定…'), () => {
-          accountDialog.close(); openAgentDock();
-          const page = document.querySelector('.agent-info-page:not([hidden])');
-          if (page?.id === 'agent-settings-panel') { page.querySelector('.agent-page-back').focus({ preventScroll: true }); return; } // もう一度開くと閉じてしまう
-          if (!page?.agentUnsaved?.() || confirm(tr('Discard what you entered and close?', '入力した内容を破棄して閉じますか？'))) showAgentSettings();
-        });
+        row('signin', tr('Sign in', 'サインイン'), () => showAccountView('signin'));
+        row('signup', tr('Create account', 'アカウントを作成'), () => showAccountView('signup'));
         line();
         for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', '個人情報保護方針')]])
           row(value, label, () => { accountDialog.close(); window.open(`/${value}/`, '_blank', 'noopener'); });
