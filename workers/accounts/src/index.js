@@ -391,7 +391,7 @@ async function callback(request, env, log) {
   // 名前の出どころだった方法を外すと空になる。次に入った方法の名前を使う
   if (!user.name && identity.name) await env.DB.prepare("UPDATE users SET name = ?1 WHERE id = ?2 AND name = '' AND status = 'active'").bind(identity.name, userId).run();
   const [, page = '', challenge = ''] = markOf(state), key = await sha256(state), entry = { page, challenge, result: known ? 'signed-in' : 'created', told: !!identity.via, started, at: Date.now(), ...identity.method === 'passkey' && { sub: identity.sub, via: identity.via } };
-  if (own) entry.keys = keysIn(own.list, entry); // コードを待つ間に他人が作ったものを混ぜないように、いま決めておく
+  if (own) entry.keys = keysIn(own.list, entry, await trustedKeys(env, userId, own.list)); // コードを待つ間に他人が作ったものを混ぜないように、いま決めておく
   // 登録したばかりの人は、いまメールのコードを入れて登録したところなので聞かない。何で入ったか分からない（Action が外れている）ときは、聞くほうにする
   // パスワードを知った他人は、Auth0 の画面で、コードを聞かれる前に自分のパスキーを作れる。確かめていないパスキーが1つでもあれば（聞けないときも）、パスキーで入った人にも聞く
   if (known && asksCode(env) && identity.method === 'passkey' && !await knownBrowser(request, env, userId)
@@ -449,15 +449,17 @@ async function trustedKeys(env, userId, list) {
   return list.filter(({ id, created }) => created && created < askedFrom(env) || results.some(row => row.id === id));
 }
 const trustedOf = async (env, userId, sub, found) => { found ||= await passkeysOf(env, sub); return { ...found, all: found.list, list: await trustedKeys(env, userId, found.list) }; };
-// started から at までの間に作ったものと、パスキーで入ったのなら、その間に使ったもの。2つあれば、どちらが本人のものか分からないので、確かめたことにしない
-function keysIn(list, { started, at, via }) {
+// started から at までの間に作ったものと、パスキーで入ったのなら、その間に使ったもの。2つあれば、どちらが本人のものか分からないので、確かめたことにしない。
+// 作ったものは、だれが作ったかまでは分からない。確かめていないものがほかに残っているとき（他人が何度も試しているかもしれない）も、確かめたことにしない
+function keysIn(list, { started, at, via }, sure) {
   const only = name => { const rows = list.filter(row => row[name] >= started && row[name] <= at + 5000); return rows.length === 1 ? [rows[0].id] : []; };
-  return [...new Set([...only('created'), ...via === 'passkey' ? only('used') : []])];
+  return [...new Set([...only('created').filter(id => list.every(row => row.id === id || sure.includes(row))), ...via === 'passkey' ? only('used') : []])];
 }
 async function trustKeys(env, userId, { sub, started, at = Date.now(), via, keys }, log) {
   if (!asksCode(env)) return;
   try {
-    for (const id of keys || keysIn((await passkeysOf(env, sub)).list, { started, at, via })) await env.DB.prepare(
+    if (!keys) { const { all, list } = await trustedOf(env, userId, sub); keys = keysIn(all, { started, at, via }, list); }
+    for (const id of keys) await env.DB.prepare(
       `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
        SELECT id, 'passkey-ok', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'passkey-ok'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
        ON CONFLICT (user_id, app, id) DO NOTHING`
@@ -509,10 +511,11 @@ async function mailSignIn(request, env, key, log) {
     return 'unsent';
   }
 }
+const inJapanese = request => /^ja\b/i.test(request.headers.get('Accept-Language') || '');
 async function codeView(request, env) {
   const page = pageIn(request);
   const waiting = await env.DB.prepare(`SELECT expires_at, json_extract(verifier, '$.mail') AS mail, json_extract(verifier, '$.tries') AS tries FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
-  return codePage(HEADERS, { ja: /^ja\b/i.test(request.headers.get('Accept-Language') || ''), path: CODE_PATH + (page && '?p=' + page), waiting: !!waiting, coded: !!waiting?.mail && waiting.tries < 5, minutes: waiting && Math.max(1, Math.floor((waiting.expires_at - Date.now() + 30_000) / 60_000)), notice: new URL(request.url).searchParams.get('s'),
+  return codePage(HEADERS, { ja: inJapanese(request), path: CODE_PATH + (page && '?p=' + page), waiting: !!waiting, coded: !!waiting?.mail && waiting.tries < 5, minutes: waiting && Math.max(1, Math.floor((waiting.expires_at - Date.now() + 30_000) / 60_000)), notice: new URL(request.url).searchParams.get('s'),
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面に戻して、ほかの方法を選べるようにする
     back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : '#account=sign-in'), status: waiting ? 200 : 410 });
 }
@@ -534,7 +537,10 @@ async function codeAnswer(request, env, log) {
   // 待っている間に、パスワードが決め直された（知らせのメールを見た本人など）。前のパスワードで始めた分は、ここで終わらせる。聞けないときは、メールを開けた人なので通す
   try {
     const at = await resetAt(await management(env), entry.sub);
-    if (at === null || at > entry.at) return toCode(env, 'expired', page);
+    if (at === null || at > entry.at) {
+      await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5').bind(key).run();
+      return toCode(env, 'expired', page);
+    }
   } catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); }
   // 同時に2つ届いても、進むのは1つだけ。待つ間にサインアウトされていたら、もう行が無い
   const mine = await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5 RETURNING user_id').bind(key).first();
@@ -799,7 +805,7 @@ async function setPassword(request, env) {
   if (!await counter(env)('profile:' + user.id, 50)) throw new HttpError(429, 'too_many_writes');
   // パスキーがまだ無いうちに開けておくと、あとで作っても閉じない
   const [own] = await methodsOf(env, user.id);
-  if (own?.method !== 'passkey' || !(await trustedOf(env, user.id, own.sub)).list.length) throw new HttpError(409, 'no_passkey');
+  if (own?.method !== 'passkey' || !(await passkeysOf(env, own.sub)).list.length) throw new HttpError(409, 'no_passkey');
   if (open) {
     const browser = readCookie(request, BROWSER);
     const confirmed = browser && await env.DB.prepare(
@@ -1064,6 +1070,7 @@ async function handle(request, env, pathname, ctx) {
   catch (error) {
     if (error instanceof HttpError) return route === codeAnswer ? toCode(env, 'failed', pageIn(request)) : json({ error: error.code }, error.status);
     console.error(requestId, pathname, String(error?.message).slice(0, 200));
+    if (route === codeView) return codePage(HEADERS, { ja: inJapanese(request), broken: true, back: '', status: 500 });
     if (route === codeAnswer) return toCode(env, 'failed', pageIn(request));
     return route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)]) : json({ error: 'internal' }, 500);
   }
@@ -1078,9 +1085,8 @@ export default {
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
       env.DB.prepare('DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2').bind(now, now - SESSION_IDLE),
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
-      env.DB.prepare("DELETE FROM sync_items WHERE app = 'browser' AND updated_at < ?1").bind(now - KNOWN_FOR),
-      // 消した会話の印は半年で片付ける
-      env.DB.prepare('DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1').bind(now - 180 * DAY),
+      // 消した会話の印と、入ったことのあるブラウザは、半年で片付ける（表を読むのは1回で済ませる）
+      env.DB.prepare("DELETE FROM sync_items WHERE (body IS NULL OR app = 'browser') AND updated_at < ?1").bind(now - KNOWN_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();

@@ -1047,7 +1047,7 @@ test('メールのコード: 待つ間にパスワードが決め直されたか
   const wait = async () => { const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), pwd), '/user/code?s=sent'); return pc; };
   await me.signIn(pwd);
   let pc = await wait(); assert.match(ctx.auth0.mails.at(-1).text, /パスワードを知っています/); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString();
-  assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired'); assert.equal((await pc.session()).user, null);
+  assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired'); assert.equal((await pc.session()).user, null); assert.equal((await pc.send('GET', '/user/code?s=expired')).status, 410);
   ctx.auth0.changed = new Date(Date.now() - 60000).toISOString(); pc = await wait(); assert.equal(where(await codeAnswer(pc, { code: code() })), '/#account=signed-in');
   await me.signIn(pwd); pc = await wait(); await me.send('POST', '/user/api/logout', { body: { all: true } }); assert.equal(where(await codeAnswer(pc, { code: code() })), '/user/code?s=expired');
   // 途中で失敗したら、同じコードでもう一度試せる
@@ -1067,11 +1067,13 @@ test('メールのコード: コードを入れずに作ったパスキーでは
   assert.equal(await enter(browser(ctx), 'passkey'), '/user/code?s=sent'); assert.doesNotMatch(ctx.auth0.mails.at(-1).text, /知っています/);
   // 本人は、いつものブラウザにパスワードで入れて、知らないパスキーは確かめたことにならない
   await new Promise(done => setTimeout(done, 5)); assert.equal(await enter(me, 'pwd'), 'signed-in'); assert.deepEqual(ok(), []);
+  // 確かめていないものが残っていれば、途中で作ったものも確かめない（他人が何度も試しているかもしれない）
+  assert.equal(await enter(me, 'pwd', () => keys().push(key('unsure'))), 'signed-in'); assert.deepEqual(ok(), []); keys().length = 0;
   // 本人がサインインの途中で作ったものは確かめたことになり、パスワードを閉じる
   assert.equal(await enter(me, 'pwd', () => keys().push(key('good'))), 'signed-in-shut'); assert.deepEqual(ok(), ['good']);
-  assert.equal(await enter(browser(ctx), 'pwd'), 'password-off'); // 閉じたあとは、コードも聞かずに断る
+  keys().push(key('bad2')); assert.equal(await enter(browser(ctx), 'pwd'), 'password-off'); // 閉じたあとは、コードも聞かずに断る
   assert.equal(await enter(browser(ctx), 'passkey'), '/user/code?s=sent'); // 知らないパスキーが残っている間は聞く
-  ctx.auth0.methods = [200, keys().filter(({ id }) => id !== 'bad')]; const phone = browser(ctx); assert.equal(await enter(phone, 'passkey'), 'signed-in');
+  ctx.auth0.methods = [200, keys().filter(({ id }) => id !== 'bad2')]; const phone = browser(ctx); assert.equal(await enter(phone, 'passkey'), 'signed-in');
   ctx.auth0.methods[0] = 500; assert.match(await enter(browser(ctx), 'passkey'), /^\/user\/code/); ctx.auth0.methods[0] = 200; // 聞けないときは、確かめる
   // コードを入れたら、そのとき使ったパスキーを確かめたことにする。2つ使われていたら、どちらも確かめない
   ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app IN ('passkey-ok', 'browser'); DELETE FROM counters"); const pc = browser(ctx);
