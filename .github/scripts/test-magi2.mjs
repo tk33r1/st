@@ -9832,7 +9832,7 @@ test('7.4.2以降レビュー修正: コードブロック方針・フェンス�
       assert.match(src, /const active = !agentTemporary\(\) && currentSessionId && session\.id === currentSessionId;/);
       assert.match(src, /aria-current="true"/);
       assert.match(src, /if \(!agentBusy\) \{\s*\n\s*if \(agentHistory\.length\) renderHistoryToLog\(agentHistory\);/);
-      assert.match(src, /function showPromptTextSheet\(text, setup\)[\s\S]*?prefers-reduced-motion: reduce/);
+      assert.match(src, /function showPromptTextSheet\(text, setup, opener\)[\s\S]*?prefers-reduced-motion: reduce/);
     } else {
       assert.match(src, /var touchEnded = function \(e, id\)/);
     }

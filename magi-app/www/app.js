@@ -1927,11 +1927,13 @@ function agentToast(text) {
   document.getElementById('app').appendChild(t);
   setTimeout(function () { t.remove(); }, 2200);
 }
-function showPromptTextSheet(text, setup) {
+// 選択のシート。閉じたらフォーカスを吹き出し opener（無ければ直前の場所）へ戻す
+function showPromptTextSheet(text, setup, opener) {
   closeAgentPanels();
+  var back = agentSheetReturn(opener);
   var panel = document.createElement('div');
   panel.id = 'agent-prompt-text-panel'; panel.className = 'agent-panel agent-sheet fade-in';
-  panel.innerHTML = '<div class="agent-sheet-body" role="dialog" aria-modal="true" aria-label="' + tr('Select', '選択') + '">'
+  panel.innerHTML = '<div class="agent-sheet-body" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + tr('Select', '選択') + '">'
     + '<div class="agent-panel-head"><span class="t">' + tr('Select', '選択') + '</span><button type="button" class="agent-panel-close" aria-label="' + tr('Close', '閉じる') + '">✕</button></div>'
     + '<div class="prompt-select-text" tabindex="0"></div></div>';
   var box = panel.querySelector('.prompt-select-text'); box.textContent = text;
@@ -1939,10 +1941,15 @@ function showPromptTextSheet(text, setup) {
   addQuoteButton(box, done);
   if (typeof setup === 'function') setup(box, done);
   panel.addEventListener('click', function (e) { if (e.target === panel) done(); });
-  panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); done(); } });
+  panel.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); done(); }
+    else if (e.key === 'Tab') trapPanelTab(panel.querySelector('.agent-sheet-body'), e);
+  });
+  panel.onAgentClose = back;
   bindSheetSwipe(panel, panel.querySelector('.agent-sheet-body'), null, true);
   panel.querySelector('.agent-panel-close').addEventListener('click', done);
   document.getElementById('app').appendChild(panel);
+  panel.querySelector('.agent-panel-close').focus({ preventScroll: true });
   try { window.getSelection().selectAllChildren(box); } catch (_) {}
 }
 // AGENT_CLOUD_BEGIN
@@ -2057,6 +2064,28 @@ function agentBarButton(bar, act) {
   var btn = bar && bar.querySelector('[data-act="' + act + '"]');
   return btn && !btn.hidden ? btn : null;
 }
+// AI の回答をコピーし、結果が出てから知らせる（操作列のボタンとメニューで共通）。成功の文はメニュー（toast）のときだけ出し、ボタンは ✓ に替える
+function copyAgentReply(bar, toast) {
+  var text = getReactionContext(bar).response, btn = agentBarButton(bar, 'copy');
+  return (text && navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('copy_unavailable'))).then(function () {
+    if (btn) flashReactBtn(btn, '✓');
+    if (toast) agentToast(tr('Copied.', 'コピーしました'));
+  }, function () { agentToast(tr('Could not copy.', 'コピーできませんでした')); });
+}
+// 「選択」のシートを閉じた後にフォーカスを戻す関数を返す。開いたメニューは先に消えているので、吹き出し el の操作のボタンへ、
+// 見えなければ（指の端末など）吹き出しそのものへ戻す。メニューを通らないとき（el なし）は、開く直前にフォーカスのあった場所へ
+function agentSheetReturn(el) {
+  var before = el ? null : document.activeElement;
+  return function () {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    var back = before;
+    if (el) {
+      back = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? null : el.querySelector(':scope > .prompt-more, :scope > .reply-bar [data-act="more"]');
+      if (!back || !back.getClientRects().length) { back = el; if (!el.hasAttribute('tabindex')) el.tabIndex = -1; }
+    }
+    if (back && back.isConnected) back.focus({ preventScroll: true });
+  };
+}
 // 項目：{ act, icon, label, run } と、評価の行 { rate: bar }
 function agentMenuItems(el, compact, replyMore) {
   var ja = agentMenuJa(), items = [];
@@ -2081,14 +2110,14 @@ function agentMenuItems(el, compact, replyMore) {
       items.push({ act: 'edit', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12 4 4-12 12H4zM14 6l4 4"/></svg>', label: label('Edit in new chat', '別の会話で編集'), run: function () { agentEditPrompt(el); } });
     }
     if (!text) return items;
-    if (compact) items.push({ act: 'quote', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6h5v6H5zM10 12q0 5-5 6M14 6h5v6h-5zM19 12q0 5-5 6"/></svg>', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text); } });
+    if (compact) items.push({ act: 'quote', icon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6h5v6H5zM10 12q0 5-5 6M14 6h5v6h-5zM19 12q0 5-5 6"/></svg>', label: label('Quote a passage', '一部を引用'), run: function () { showPromptTextSheet(text, null, el); } });
     if (replyMore) return items;
     items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () {
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { agentToast(label('Copied.', 'コピーしました')); }, function () { agentToast(label('Could not copy.', 'コピーできませんでした')); });
     } });
     items.push({ act: 'select', icon: ICON_MENU_SELECT, label: label('Select', '選択'), run: function () {
       // 指の端末は長押しをメニューに使うので、選べる文を下からのシートに出す。PC はその場の吹き出しを選ぶ
-      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) showPromptTextSheet(text);
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) showPromptTextSheet(text, null, el);
       else { var span = el.querySelector(user ? ':scope > span' : '.agent-reply-body') || el, sel = window.getSelection(); if (sel) sel.selectAllChildren(span); }
     } });
     if (!agentTemporary()) items.push({ act: 'share', icon: ICON_MENU_SHARE, label: label('Share', '共有'), run: function () {
@@ -2108,10 +2137,10 @@ function agentMenuItems(el, compact, replyMore) {
   var bar = el.querySelector(el.classList.contains('agent-reply') ? ':scope > .reaction-bar' : '.reaction-bar');
   if (!bar) return items;
   var press = function (act) { return function () { var b = agentBarButton(bar, act); if (b) b.click(); }; };
-  if (agentBarButton(bar, 'copy')) items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () { press('copy')(); agentToast(label('Copied.', 'コピーしました')); } });
+  if (agentBarButton(bar, 'copy')) items.push({ act: 'copy', icon: ICON_MENU_COPY, label: label('Copy', 'コピー'), run: function () { copyAgentReply(bar, true); } });
   items.push({ act: 'select', icon: ICON_MENU_SELECT, label: label('Select', '選択'), run: function () {
     var ctx = getReactionContext(bar);
-    showPromptTextSheet(el.classList.contains('agent-reply') ? agentRichPlain(ctx.response) : ctx.response);
+    showPromptTextSheet(el.classList.contains('agent-reply') ? agentRichPlain(ctx.response) : ctx.response, null, el);
   } });
   if (agentBarButton(bar, 'share')) items.push({ act: 'share', icon: ICON_MENU_SHARE, label: label('Share', '共有'), run: press('share') });
   var speak = agentBarButton(bar, 'speak');
@@ -2975,20 +3004,24 @@ function bindAgentMemorySettings(panel) {
   if (!box) return;
   var toggle = box.querySelector('#memory-enabled'), list = box.querySelector('#memory-list'), empty = box.querySelector('#memory-empty');
   var input = box.querySelector('#memory-new'), status = box.querySelector('#memory-status'), current = readAgentMemory();
+  var editing = []; // 直している途中の行 { item, li }。一覧を描き直しても、書きかけの文を消さずに残す
   if (!current) {
     status.textContent = tr('Could not read memory. Check storage and try again.', '記憶を読み込めませんでした。保存先を確認して再試行してください。');
     box.querySelectorAll('button, textarea').forEach(function (control) { control.disabled = true; });
     return;
   }
   function fail() { status.textContent = tr('Could not save. Your notes were kept as they were.', '保存できませんでした。覚えていることはそのままです。'); }
-  function update(change) {
+  // done は、保存できたときに、描き直す前に呼ぶ
+  function update(change, done) {
     var latest = readAgentMemory();
     if (!latest) { fail(); return false; }
     var next = change(latest);
     if (!next) return false;
     try { current = saveAgentMemory(next); } catch (_) { fail(); return false; }
+    if (done) done();
     status.textContent = ''; render(); return true;
   }
+  function stopEditing(li) { editing = editing.filter(function (row) { return row.li !== li; }); }
   function button(name, text, aria) {
     var b = document.createElement('button'); b.type = 'button'; b.dataset.memory = name; b.textContent = text;
     if (aria) b.setAttribute('aria-label', aria);
@@ -3005,14 +3038,14 @@ function bindAgentMemorySettings(panel) {
       if (!agentMemoryValid(text)) { status.textContent = tr('Notes need 1–200 characters.', '1〜200文字で入力してください。'); return; }
       if (update(function (latest) {
         var found = false, items = latest.items.map(function (it) { if (!found && same(it, item)) { found = true; return { text: text, at: it.at }; } return it; });
-        if (!found) { status.textContent = tr('This note changed elsewhere. Check the list again.', '別の画面で変わっていました。一覧を確かめてください。'); render(); return null; }
+        if (!found) { status.textContent = tr('This note changed elsewhere. Check the list again.', '別の画面で変わっていました。一覧を確かめてください。'); stopEditing(li); render(); return null; }
         if (agentMemoryLength(items) > AGENT_MEMORY_TOTAL_MAX) { status.textContent = tr('Notes can total 4,000 characters. Shorten or delete some first.', '覚えていることは合計4,000文字までです。ほかを短くするか消してください。'); return null; }
         return { version: 1, enabled: latest.enabled, items: items };
-      })) announceAgent(tr('Note saved.', '保存しました。'));
+      }, function () { stopEditing(li); })) announceAgent(tr('Note saved.', '保存しました。'));
     });
-    cancel.addEventListener('click', render);
+    cancel.addEventListener('click', function () { stopEditing(li); render(); });
     tools.appendChild(save); tools.appendChild(cancel);
-    li.replaceChildren(area, tools); area.focus();
+    li.replaceChildren(area, tools); editing.push({ item: item, li: li }); area.focus();
   }
   function row(item) {
     var li = document.createElement('li'), text = document.createElement('span'), tools = document.createElement('div');
@@ -3036,10 +3069,15 @@ function bindAgentMemorySettings(panel) {
   function render() {
     renderToggle();
     var n = current.items.length;
-    empty.textContent = tr('Nothing yet.', 'まだ何も覚えていません。'); empty.hidden = n > 0;
-    list.replaceChildren();
-    // 新しく覚えたものを上に出す
-    current.items.slice().reverse().forEach(function (item) { list.appendChild(row(item)); });
+    empty.textContent = tr('Nothing yet.', 'まだ何も覚えていません。'); empty.hidden = n > 0 || editing.length > 0;
+    var drafts = editing.slice();
+    // 新しく覚えたものを上に出す。直している途中の行は、書きかけの文ごとそのまま使う
+    var rows = current.items.slice().reverse().map(function (item) {
+      var at = drafts.findIndex(function (draft) { return same(draft.item, item); });
+      return at < 0 ? row(item) : drafts.splice(at, 1)[0].li;
+    });
+    // 直している間に別の画面で消えた・変わった項目の書きかけも、黙って消さずに一番上に残す
+    list.replaceChildren.apply(list, drafts.map(function (draft) { return draft.li; }).concat(rows));
     box.querySelector('[data-memory="clear"]').disabled = !n;
     count();
   }
@@ -3058,7 +3096,7 @@ function bindAgentMemorySettings(panel) {
   });
   box.querySelector('[data-memory="clear"]').addEventListener('click', function () {
     if (!confirm(tr('Delete everything MAGI remembers on this device?', 'この端末で覚えていることをすべて削除しますか？'))) return;
-    if (update(function (latest) { return { version: 1, enabled: latest.enabled, items: [] }; })) announceAgent(tr('All notes deleted.', 'すべて削除しました。'));
+    if (update(function (latest) { return { version: 1, enabled: latest.enabled, items: [] }; }, function () { editing = []; })) announceAgent(tr('All notes deleted.', 'すべて削除しました。'));
   });
   input.addEventListener('input', count);
   // 会話の読み込みで記憶を置き換えたら、一覧を読み直す
@@ -6435,9 +6473,7 @@ agentLog.addEventListener('click', function (e) {
     return;
   }
   if (act === 'copy') {
-    var ctx2 = getReactionContext(bar2);
-    if (ctx2.response && navigator.clipboard) navigator.clipboard.writeText(ctx2.response).catch(function () { });
-    flashReactBtn(btn, '✓');
+    copyAgentReply(bar2);
   }
 });
 // 評価のメニューは、外を押したら閉じる。Esc でも閉じて評価のボタンへ戻る
@@ -6489,23 +6525,25 @@ function agentPageHeader(title) {
     + '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m12 8-4 4 4 4m-4-4h9"/></svg></button>'
     + '<h2 class="t agent-page-title">' + title + '</h2><span aria-hidden="true"></span></div>';
 }
+function trapPanelTab(panel, event) {
+  // 無効・非表示の項目と、隠して保持している親画面はTabの対象にしない。
+  var items = Array.from(panel.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]')).filter(function (el) {
+    return el.tabIndex >= 0 && !el.disabled && !el.closest('[hidden], [inert]') && el.getClientRects().length;
+  });
+  var first = items[0], last = items[items.length - 1];
+  if (!first) { event.preventDefault(); return; }
+  // 本文の余白を押した後など、項目の外にフォーカスがあるときも画面の中へ戻す
+  var at = items.indexOf(document.activeElement);
+  var target = at < 0 ? (event.shiftKey ? last : first) : event.shiftKey ? at === 0 && last : at === items.length - 1 && first;
+  if (target) { event.preventDefault(); target.focus({ preventScroll: true }); }
+}
 function bindAgentPage(panel, opener) {
   panel.agentReturnFocus = opener;
   panel.querySelector('.agent-page-back').addEventListener('click', function () { backAgentPage(true); });
   panel.addEventListener('keydown', function (event) {
     if (event.isComposing || event.keyCode === 229) return; // 変換の取り消しの Esc で画面を閉じない
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); backAgentPage(true); return; }
-    if (event.key !== 'Tab') return;
-    // 無効・非表示の項目と、隠して保持している親画面はTabの対象にしない。
-    var items = Array.from(panel.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]')).filter(function (el) {
-      return el.tabIndex >= 0 && !el.disabled && !el.closest('[hidden], [inert]') && el.getClientRects().length;
-    });
-    var first = items[0], last = items[items.length - 1];
-    if (!first) { event.preventDefault(); return; }
-    // 本文の余白を押した後など、項目の外にフォーカスがあるときも画面の中へ戻す
-    var at = items.indexOf(document.activeElement);
-    var target = at < 0 ? (event.shiftKey ? last : first) : event.shiftKey ? at === 0 && last : at === items.length - 1 && first;
-    if (target) { event.preventDefault(); target.focus({ preventScroll: true }); }
+    if (event.key === 'Tab') trapPanelTab(panel, event);
   });
   panel.querySelector('.agent-page-back').focus({ preventScroll: true });
 }

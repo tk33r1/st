@@ -591,6 +591,78 @@ try {
     assert.equal(await page.evaluate(() => agentReplyLanguage), null, name + ' edit first turn resets reply_language');
     await input.fill('');
 
+    // AI の回答のコピーは結果を待って知らせる（失敗を「コピーしました」と出さない）。操作列のボタンも失敗を知らせる
+    for (const ok of [true, false]) for (const via of ['menu', 'bar']) {
+      const shown = await page.evaluate(async ({ ok, via }) => {
+        document.querySelectorAll('.agent-toast').forEach(el => el.remove());
+        agentHistory = [{ role: 'user', content: '選択の質問' }, { role: 'assistant', content: '選択の回答', mid: 'sheet-1' }];
+        renderHistoryToLog(agentHistory);
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.copiedText = text; if (!ok) throw new Error('denied'); } } });
+        const reply = [...document.querySelectorAll('.agent-reply')].at(-1);
+        if (via === 'menu') agentMenuItems(reply).find(it => it.act === 'copy').run(); else reply.querySelector('[data-act="copy"]').click();
+        await new Promise(r => setTimeout(r, 30));
+        return [window.copiedText, document.querySelector('.agent-toast')?.textContent || '', reply.querySelector('[data-act="copy"]').textContent.trim() === '✓'];
+      }, { ok, via });
+      assert.deepEqual(shown, ['選択の回答', ok ? (via === 'menu' ? 'コピーしました' : '') : 'コピーできませんでした', ok], `${name} copy ${via} ${ok}`);
+    }
+
+    // 「選択」のシートは、Tab を中で循環させ（余白を押した後も）、閉じたら吹き出しへフォーカスを戻す
+    for (const close of ['Escape', 'button']) for (const target of ['.agent-user', '.agent-reply']) {
+      await page.evaluate(target => { document.activeElement?.blur(); showPromptTextSheet('選ぶ文', null, [...document.querySelectorAll(target)].at(-1)); }, target);
+      const inSheet = () => page.evaluate(() => !!document.activeElement.closest('.prompt-sheet, #agent-prompt-text-panel'));
+      assert.equal(await inSheet(), true, name + ' sheet takes focus');
+      for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) { await page.keyboard.press(key); assert.equal(await inSheet(), true, `${name} ${key} stays in sheet`); }
+      await sheet.locator('.prompt-sheet-head span, .agent-panel-head .t').click();
+      await page.keyboard.press('Tab'); assert.equal(await inSheet(), true, name + ' Tab after blank click');
+      if (close === 'Escape') await page.keyboard.press('Escape'); else await sheet.locator('.agent-panel-close, .prompt-sheet-head button').click();
+      assert.equal(await sheet.count(), 0);
+      assert.equal(await page.evaluate(target => !!document.activeElement.closest(target), target), true, `${name} ${close} returns focus to ${target}`);
+    }
+    // メニューを通らずに開いたときは、直前のボタンへ戻す
+    await page.evaluate(() => { document.querySelector('#agent-send').focus(); showPromptTextSheet('選ぶ文'); });
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'agent-send', name + ' sheet returns focus to opener');
+    assert.equal(await sheet.count(), 0);
+
+    // 「覚えていること」を直している途中に、ほかの操作・取り込み・同期で一覧を描き直しても、書きかけの文が残る
+    const items = [{ text: '猫を飼っている', at: 1 }, { text: 'コーヒーが好き', at: 2 }, { text: '朝が苦手', at: 3 }];
+    for (const op of ['delete', 'add', 'toggle', 'save-other', 'import', 'import-gone', 'clear', 'clear-failed']) {
+      const got = await page.evaluate(({ op, items }) => {
+        const store = list => localStorage.setItem('magi_memory_v1', JSON.stringify({ version: 1, enabled: true, items: list }));
+        window.confirm = () => true; closeAgentPanels(); store(items); showAgentSettings();
+        const panel = document.getElementById('agent-settings-panel'), list = panel.querySelector('#memory-list');
+        const row = text => [...list.children].find(li => li.textContent.includes(text)), press = (el, what) => el.querySelector(`[data-memory="${what}"]`).click();
+        const mine = row('コーヒー'); press(mine, 'edit'); mine.querySelector('textarea').value = '書きかけ';
+        if (op === 'delete') press(row('猫'), 'delete');
+        if (op === 'add') { panel.querySelector('#memory-new').value = '新しいこと'; press(panel, 'add'); }
+        if (op === 'toggle') panel.querySelector('#memory-enabled').click();
+        if (op === 'save-other') { const other = row('猫'); press(other, 'edit'); other.querySelector('textarea').value = '猫が2匹'; press(other, 'save'); }
+        if (op.startsWith('import')) { store(op === 'import' ? items.concat({ text: '同期で届いた', at: 4 }) : items.slice(0, 1)); panel.dispatchEvent(new CustomEvent('agent-memory-imported')); }
+        const setItem = Storage.prototype.setItem;
+        if (op === 'clear-failed') Storage.prototype.setItem = () => { throw new Error('quota'); };
+        if (op.startsWith('clear')) press(panel, 'clear');
+        Storage.prototype.setItem = setItem;
+        if (op === 'clear-failed') panel.querySelector('#memory-enabled').click();
+        const drafts = [...list.querySelectorAll('textarea')].map(t => t.value), rows = list.children.length, unsaved = panel.agentUnsaved();
+        // 残った書きかけは、そのまま保存・キャンセルできる
+        if (op === 'delete') press(mine, 'save'); else if (op === 'add') press(mine, 'cancel'); else if (op === 'import-gone') press(mine, 'save');
+        const saved = JSON.parse(localStorage.getItem('magi_memory_v1')).items.map(it => it.text), left = list.querySelectorAll('textarea').length;
+        closeAgentPanels(); localStorage.removeItem('magi_memory_v1');
+        return { drafts, rows, unsaved, saved, left };
+      }, { op, items });
+      const kept = { drafts: ['書きかけ'], unsaved: true };
+      assert.deepEqual(got, {
+        delete: { ...kept, rows: 2, saved: ['書きかけ', '朝が苦手'], left: 0 },
+        add: { ...kept, rows: 4, saved: ['猫を飼っている', 'コーヒーが好き', '朝が苦手', '新しいこと'], left: 0 },
+        toggle: { ...kept, rows: 3, saved: ['猫を飼っている', 'コーヒーが好き', '朝が苦手'], left: 1 },
+        'save-other': { ...kept, rows: 3, saved: ['猫が2匹', 'コーヒーが好き', '朝が苦手'], left: 1 },
+        import: { ...kept, rows: 4, saved: ['猫を飼っている', 'コーヒーが好き', '朝が苦手', '同期で届いた'], left: 1 },
+        'import-gone': { ...kept, rows: 2, saved: ['猫を飼っている'], left: 0 },
+        clear: { drafts: [], unsaved: false, rows: 0, saved: [], left: 0 },
+        'clear-failed': { ...kept, rows: 3, saved: ['猫を飼っている', 'コーヒーが好き', '朝が苦手'], left: 1 },
+      }[op], `${name} memory draft: ${op}`);
+    }
+
     // 旧Workerが @人格名 の質問に通常回答を返した履歴では、送れない「モードを選んで再生成」を出さない。［もう一度］は残す
     for (const [question, offered] of [['@MELCHIOR-1 旧版の質問', false], ['旧版の通常の質問', true]]) {
       const menu = await page.evaluate(question => {
