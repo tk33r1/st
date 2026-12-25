@@ -18702,13 +18702,13 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     if (location.hostname.endsWith('.pages.dev')) {
       if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', called: true, methods: ['passkey'], meditation: 0 })); }
       const now = Date.now(), day = 86400000;
-      const keysNow = () => box('keys2') || [{ id: 'k4', store: '', device: 'Windows', created: now - day, used: now - day, synced: false, name: 'YubiKey' }];
+      const keysNow = () => /[?&]plain/.test(location.search) ? [] : box('keys2') || [{ id: 'k4', store: '', device: 'Windows', created: now - day, used: now - day, synced: false, name: 'YubiKey' }];
       const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
       window.fetch = async (url, init) => {
         if (!String(url).startsWith('/user/api/')) return real(url, init);
         const path = String(url).slice(10).split('?')[0], body = init.body ? JSON.parse(init.body) : {}, reply = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
         await new Promise(r => setTimeout(r, 350));
-        const user = box('user');
+        const user = box('user'); if (user && /[?&]google/.test(location.search) && !user.methods.includes('google')) user.methods.push('google');
         if (path === 'session') return reply({ enabled: true, deletable: true, csrf: 'c', methods: ['google', 'github', 'line', 'passkey'], user });
         if (path === 'login') {
           if (['unlink', 'passkey-remove'].includes(body.intent)) put('what', body.passkey ? 'key:' + body.passkey : body.method || body.intent);
@@ -18720,6 +18720,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
         if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: /[?&]unknown/.test(location.search) ? null : true, passkeys: keys, email: box('email') || 'taro@example.com', emails: { google: 'taro@example.com', github: 'taro-dev@example.com' }, mail: on, gate: !keys.length ? 'none' : box('gate') > Date.now() ? 'open' : 'shut', left: Math.max(0, (box('gate') || 0) - Date.now()) }); }
         if (path === 'passkey/name') { put('keys2', keysNow().map(k => k.id === body.id ? { ...k, name: body.name } : k)); return reply({}); }
+        if (path === 'password/mail') return reply({ sent: true });
         if (path === 'password') { put('gate', body.open ? Date.now() + 3600000 : 0); return reply({ gate: body.open ? 'open' : 'shut', left: body.open ? 3600000 : 0 }); }
         if (path === 'email') { if (body.email === (box('email') || 'taro@example.com')) return new Response('{"error":"same_email"}', { status: 400 }); put('to', body.email); return reply({}); }
         if (path === 'email/verify') { if (body.code === '000000') return new Response('{"error":"wrong_code"}', { status: 400 }); put('email', box('to')); return reply({}); }
