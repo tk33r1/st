@@ -334,7 +334,7 @@
       padding-bottom: 0.25rem;
     }
 
-    .sr-only, .magi-acr-sr, #site-account.guest .layout-head:not(:focus-within), .agent-privacy-dialog legend, #agent-camera-panel .agent-camera-status {
+    .sr-only, .magi-acr-sr, #site-account.guest .layout-head:not(:focus-within), #site-settings.top .layout-head:not(:focus-within), .agent-privacy-dialog legend, #agent-camera-panel .agent-camera-status {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -18435,6 +18435,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const group = groups.find(g => g.key === key);
       settingsOptions.dataset.group = key || '';
       settingsBack.hidden = !group;
+      settingsDialog.classList.toggle('top', !group); // 最初の一覧では見出しと×を見せない（読み上げには残し、×は Tab で選ぶと出る）
       document.getElementById('settings-title').textContent = group ? group.title : tr('Settings', '設定');
       settingsOptions.replaceChildren();
       function row(value, html, run) {
