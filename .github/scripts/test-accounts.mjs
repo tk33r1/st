@@ -43,7 +43,7 @@ function d1() {
 function setup(overrides = {}) {
   const env = { DB: d1(), LOGIN_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, AUTH0_DOMAIN: DOMAIN, AUTH0_CLIENT_ID: CLIENT, AUTH0_CLIENT_SECRET: 's', IP_SALT: 'salt',
     AUTH0_PASSKEY_CONNECTION: 'db', AUTH0_GOOGLE_CONNECTION: 'google-oauth2', ...overrides };
-  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], emails: {}, asked: [], mails: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
+  const codes = new Map(), exchanges = [], removed = [], auth0 = { status: 204, methods: [200, []], emails: {}, asked: [], mails: [], resets: [], scope: 'delete:users read:authentication_methods delete:authentication_methods' };
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === `https://${DOMAIN}/.well-known/jwks.json`) return Response.json(jwks);
@@ -81,6 +81,10 @@ function setup(overrides = {}) {
       if (auth0.patchApplied) auth0.emails[decodeURIComponent(url.split('/users/')[1])] = body.email;
       if (auth0.patchStatus) return Response.json({ message: 'x' }, { status: auth0.patchStatus });
       auth0.emails[decodeURIComponent(url.split('/users/')[1])] = body.email; return Response.json({});
+    }
+    if (String(url) === `https://${DOMAIN}/dbconnections/change_password`) {
+      if (auth0.resetStatus) return new Response('x', { status: auth0.resetStatus });
+      auth0.resets.push(JSON.parse(init.body)); return new Response('ok');
     }
     if (url === 'https://api.resend.com/emails') {
       assert.equal(init.headers.Authorization, 'Bearer re_test');
@@ -701,6 +705,23 @@ test('パスワードの有無: Auth0 の一覧に載らなくても、入った
     assert.equal(await pc.finish(await pc.start({ intent: 'link', method: 'passkey' }), by(name)), result);
     assert.equal(!!(await phone.session()).user, name === 'passkey'); await pc.session(); assert.equal((await state(pc)).password, name === 'pwd' ? true : null); assert.equal(gateRow(more), 'shut');
   }
+});
+
+test('パスワードを決め直すメール: 本人の登録したアドレスにだけ、1日5通まで送る', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), mail = async (options = {}) => { const response = await me.send('POST', '/user/api/password/mail', { body: { email: 'evil@example.com' }, ...options }); return [response.status, (await response.json()).error]; };
+  ctx.auth0.methods = [200, []]; await me.signIn(by('pwd')); await me.session();
+  ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  assert.deepEqual(await mail({ origin: 'https://evil.example' }), [403, 'forbidden_origin']); assert.deepEqual(ctx.auth0.resets, []);
+  assert.deepEqual(await mail(), [200, undefined]); assert.deepEqual(ctx.auth0.resets, [{ client_id: ctx.env.AUTH0_CLIENT_ID, email: 'me@example.com', connection: 'db' }]);
+  ctx.auth0.resetStatus = 429; assert.deepEqual(await mail(), [502, 'mail_failed']); ctx.auth0.resetStatus = 0;
+  ctx.auth0.emails = {}; assert.deepEqual(await mail(), [502, 'mail_failed']); ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  assert.equal((await mail())[0], 200); assert.equal((await mail())[0], 200); assert.deepEqual(await mail(), [429, 'too_many_mails']); assert.equal(ctx.auth0.resets.length, 3);
+  // メールアドレスの登録が無い人
+  const other = setup(GUARD), her = browser(other); await her.signIn(google); await her.session();
+  const response = await her.send('POST', '/user/api/password/mail', { body: {} }); assert.equal(response.status, 409); assert.deepEqual(other.auth0.resets, []);
+  // パスキーも、ほかの方法も無い人は、パスワードがあると分かる。ほかの方法があれば、分からない
+  ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).password, true);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).password, null);
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {
