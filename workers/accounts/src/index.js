@@ -589,7 +589,7 @@ const TOTP_DAILY = { app: 30, recovery: 100 };
 async function useCode(env, userId, text, kind, log) {
   const code = cleanCode(text), recovery = RECOVERY.test(code), wrong = { ok: false, why: 'wrong' };
   if (kind === 'app' && recovery || kind === 'recovery' && !recovery || !recovery && !/^\d{6}$/.test(code)) return wrong;
-  if (!await counter(env)(`totp-${recovery ? 'recovery' : 'app'}:${userId}`, TOTP_DAILY[recovery ? 'recovery' : 'app'])) { log('code_limit', 'totp'); return { ok: false, why: 'limit' }; }
+  if (!await counter(env)(`totp-${recovery ? 'recovery' : 'app'}:${userId}`, TOTP_DAILY[recovery ? 'recovery' : 'app'])) { log('code_limit', 'totp'); return { ok: false, why: 'limit', recovery }; }
   if (recovery) {
     // 消せた1回だけが通る
     const row = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, updated_at").bind(userId, 'code:' + await recoveryHash(env, userId, code)).first();
@@ -603,7 +603,8 @@ async function useCode(env, userId, text, kind, log) {
   if (step === null) return wrong;
   // 同じコードは、1回しか受け付けない（RFC 6238 の 5.2）。前より新しい番号に進められた1回だけが通る
   const mine = await env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.key') = ?3 AND json_extract(body, '$.step') < ?2 RETURNING 1").bind(userId, step, JSON.parse(row.body).key).first();
-  return mine ? { ok: true, recovery, undo: async () => {} } : wrong;
+  // 使わなかったことに戻すのは、まだこのコードが最後のときだけ
+  return mine ? { ok: true, recovery, undo: () => env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.step') = ?3").bind(userId, JSON.parse(row.body).step, step).run() } : wrong;
 }
 const putRow = (env, userId, id, rev, body, at = Date.now()) => env.DB.prepare(
   "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND status = 'active' ON CONFLICT DO NOTHING"
@@ -613,10 +614,14 @@ async function recoveryRows(env, userId) {
   const codes = newRecoveryCodes(), hashes = await Promise.all(codes.map(code => recoveryHash(env, userId, cleanCode(code))));
   return { codes, rows: [env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(userId), ...hashes.map((hash, at) => putRow(env, userId, 'code:' + hash, at + 2, '1'))] };
 }
-// 本人への知らせ。だれかが本人になりすまして変えたときに、気付けるように送る。送れなくても、操作は止めない
-async function notify(env, userId, sub, kind, log, limit = 5) {
+// 本人への知らせ。だれかが本人になりすまして変えたときに、気付けるように送る。送れなくても、操作は止めない。
+// メールの枠はサインインのコードと分ける（一緒にすると、登録と解除を繰り返すだけで、みんなのコードが止まる）。作って7日たたないアカウントは、合わせて4通まで
+const NOTICE_DAILY = { all: 10, young: 4 };
+async function notify(env, userId, sub, kind, log, limit = 3) {
   try {
-    if (!await counter(env)(`totp-mail-${kind}:${userId}`, limit) || !await counter(env)('code-all', CODE_DAILY.all)) { log('code_limit', 'notice'); return; }
+    const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
+    const used = [[`totp-mail-${kind}:${userId}`, limit], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
+    for (const [name, most] of used) if (!await counter(env)(name, most)) { log('code_limit', name.split(':')[0]); return; }
     const email = await emailOf(await management(env), [sub]);
     if (email) await sendNotice(env, email, kind, kind === 'recovery' ? await recoveryLeft(env, userId) : 0);
   } catch (error) { log('notice_failed', String(error?.message).slice(0, 80)); }
@@ -640,7 +645,7 @@ async function totpUser(request, env) {
 async function proven(env, it, log) {
   if (!await hasTotp(env, it.user.id)) throw new HttpError(409, 'totp_off');
   const used = await useCode(env, it.user.id, it.code, null, log);
-  if (!used.ok) throw new HttpError(used.why === 'limit' ? 429 : 400, used.why === 'limit' ? 'too_many_codes' : 'wrong_code');
+  if (!used.ok) throw new HttpError(used.why === 'limit' ? 429 : 400, used.why === 'limit' ? used.recovery ? 'too_many_recovery' : 'too_many_codes' : 'wrong_code');
   return { ...it, used };
 }
 // 鍵を作って画面に渡す。アプリに出たコードが合うまで（totpVerify）、前の登録のまま何も変えない。鍵は暗号にして、本人確認の印に最長10分置く

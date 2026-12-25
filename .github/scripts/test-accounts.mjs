@@ -1199,6 +1199,8 @@ test('認証アプリ: 回復コードは1つ1回だけ使え、使うと知ら�
   // 途中で失敗したら、使わなかったことに戻す
   const db = ctx.env.DB, prepare = db.prepare; db.prepare = sql => { if (sql.startsWith('DELETE FROM web_sessions')) throw new Error('d1'); return prepare(sql); };
   assert.equal(where(await codeAnswer(next, { recovery: codes[1] })), '/user/code?s=failed'); db.prepare = prepare; assert.equal(where(await codeAnswer(next, { recovery: codes[1] })), '/#account=signed-in');
+  const third = await stuck(ctx), now = appCode(secret); db.prepare = sql => { if (sql.startsWith('DELETE FROM web_sessions')) throw new Error('d1'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(third, { code: now })), '/user/code?s=failed'); db.prepare = prepare; assert.equal(where(await codeAnswer(third, { code: now })), '/#account=signed-in');
   // 同時に2か所で使っても、通るのは1つだけ
   const [a, b] = [await stuck(ctx), await stuck(ctx)], both = (await Promise.all([a, b].map(who => codeAnswer(who, { recovery: codes[2] })))).map(where).sort(); assert.deepEqual(both, ['/#account=signed-in', '/user/code?s=badrecovery&r=1']);
 });
@@ -1216,6 +1218,7 @@ test('認証アプリ: 5回まちがえると始めからで、本人に知ら�
 
 test('認証アプリ: 替える・作り直す・外すには、いまのコードか回復コードが要り、前のものは使えなくなる', async () => {
   const ctx = setup(TOTP), me = browser(ctx), first = await withApp(ctx, me), rows = () => ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'totp'").get().n;
+  ctx.env.DB.db.exec('UPDATE users SET created_at = 1'); // 作ったばかりのアカウントは、知らせの数が少ない
   for (const path of ['', '/codes', '/remove']) assert.equal(await post(me, path, { code: '000000' === appCode(first.secret) ? '000001' : '000000' }), '400 wrong_code');
   assert.equal(await post(me, ''), '403 confirm_required'); assert.equal(await post(browser(ctx), '/remove', { code: first.codes[0] }), '401 signed_out');
   // 替えるときは、新しいアプリのコードが合うまで、前のものが使える
@@ -1229,6 +1232,8 @@ test('認証アプリ: 替える・作り直す・外すには、いまのコー
   assert.deepEqual(await post(me, '/remove', { code: fresh.codes[0] }), { removed: true }); assert.equal(rows(), 0); assert.deepEqual(await appOf(me), { on: false });
   assert.deepEqual(ctx.auth0.mails.map(mail => mail.subject.replace('tk.st の', '')), ['認証アプリを登録しました', '回復コードでサインインしました', '認証アプリを替えました', '回復コードを作り直しました', '認証アプリを外しました']);
   const plain = browser(ctx); assert.equal(await plain.finish(await plain.start(), PWD), '/user/code?s=sent'); // メールのコードに戻る
+  // 知らせは、サインインのコードの枠を減らさない
+  const used = Object.fromEntries(ctx.env.DB.db.prepare("SELECT key, count FROM counters WHERE key IN ('code-all', 'notice-all', 'notice-young')").all().map(row => [row.key, row.count])); assert.deepEqual(used, { 'code-all': 1, 'notice-all': 5, 'notice-young': 1 });
 });
 
 test('認証アプリ: 足したばかりの方法・別の人では登録できず、鍵の secret が無ければ出さず、消えても回復コードで入れる', async () => {
