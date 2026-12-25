@@ -1,5 +1,228 @@
 [
   {
+    "date": "20261226",
+    "title": "2026年12月26日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリは着る毛布、キャラクターソファ、全自動コーヒーメーカー、焼肉グリルプレートなど、冬の生活シーンに寄り添う新商品を相次いで投入し、商品開発の幅を広げています。 島忠が一般向けエアコン施工講習を関西へ拡大するなど、グループ内で施工や専門性を顧客接点に変える動きが進んでいます。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリは着る毛布、キャラクターソファ、全自動コーヒーメーカー、焼肉グリルプレートなど、冬の生活シーンに寄り添う新商品を相次いで投入し、商品開発の幅を広げています。",
+      "島忠が一般向けエアコン施工講習を関西へ拡大するなど、グループ内で施工や専門性を顧客接点に変える動きが進んでいます。",
+      "SNSでは室内干しの悩みに応える大型物干しが共感を集めており、生活者の不便を起点にした商品提案が反響につながっています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ「ネコ着る毛布」に袖なしジレタイプ登場、2790円に値下げ",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-02",
+        "summary": "ニトリの「ネコポケット付き着る毛布」に、袖なしの「ジレタイプ」が登場し、2790円で販売されています。昨年即完売した人気シリーズの派生モデルで、腕回りがもこもこしないため家事がしやすいという声が紹介されています。袖が邪魔にならない点が、既存商品の支持層をさらに広げる要素になっています。",
+        "why_it_matters": "既存の人気アイテムを「袖なし」という使用場面の違いで展開し、同じ世界観で新たな購入動機を生み出す手法です。SPAとして企画から価格まで自社で調整できるため、値下げと組み合わせて手に取りやすい価格帯を維持できます。家事中の動きやすさという具体的な不満に寄り添うことで、冬の定番品としての訴求力を高められます。",
+        "tags": [
+          "ニトリ",
+          "着る毛布",
+          "商品開発",
+          "冬物"
+        ],
+        "search_terms": [
+          "着る毛布 ジレタイプ",
+          "ネコ 着る毛布 ニトリ",
+          "ニトリ 袖なし 毛布",
+          "sleeveless blanket Nitori"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTFA0LUpVSkp3SDR2OE1JS25MZjJZaW5PYURVMFZ4VnpReWRFcXBFd3JYYk45OXZoS3NfcjJ2ZEZvVVVDOFVzX2ptbWdyV1A?oc=5",
+        "source_pub_ts": 1798206300
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ポケモン「カビゴン」の1人掛けソファ、2万8400円で登場",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-04",
+        "summary": "ポケモンのカビゴンをモチーフにした1人掛けソファ「カビゴンビーズソファ」が2万8400円で登場しました。ビーズ中材によりもっちりとした座り心地を実現し、へたりにくい点が特徴です。カバーは洗える仕様で、キャラクター好きの部屋に取り入れやすい1人掛けの家具として紹介されています。",
+        "why_it_matters": "キャラクターを家具の形状そのものに落とし込むことで、インテリアとしての存在感と話題性を同時に狙う企画です。中材や洗えるカバーといった実用機能を備えることで、見た目だけで選ばない層にも訴求しています。ファンの購買意欲を起点にしつつ機能面で納得感を補うことが、ニッチな人気商品の継続販売につながります。",
+        "tags": [
+          "ニトリ",
+          "ポケモン",
+          "ソファ",
+          "商品開発"
+        ],
+        "search_terms": [
+          "カビゴン ビーズソファ",
+          "ポケモン 1人掛けソファ",
+          "Pokemon Snorlax bean bag sofa",
+          "キャラクター家具 ニトリ"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9OU3VZb1hQZ3JtT1FabEVURU0xZFNYZ2hFc1lsRHNDOEFuakU4R29vYXNtQVpUY1JEMWVYTzkwVjA0VmNsc09zZUFXd1I?oc=5",
+        "source_pub_ts": 1798199100
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "臼式で豆の旨みを引き出す「全自動コーヒーメーカー」発売",
+        "original_title": "",
+        "source": "流通スーパーニュース",
+        "source_id": "JP-09",
+        "summary": "ニトリが臼式で豆の旨みを引き出すとする「全自動コーヒーメーカー」を発売しました。臼式の挽き方により、豆の風味を生かしたコーヒーを手軽に淹れられる点を打ち出しています。全自動で抽出できる仕様により、家庭でのコーヒー時間を簡単にする商品として位置づけられています。コーヒーを毎日楽しむ層に向けた提案です。",
+        "why_it_matters": "挽き方や豆の旨みという専門性の高い価値を、全自動という手軽さで包み込む商品設計です。家電を自社で企画・販売するニトリにとって、生活提案を広げる戦略的なカテゴリーになります。価格とのバランスや使い勝手の評価が、リピート購入や他の家電への波及効果を左右すると考えられます。",
+        "tags": [
+          "ニトリ",
+          "家電",
+          "コーヒー",
+          "商品開発"
+        ],
+        "search_terms": [
+          "全自動コーヒーメーカー",
+          "臼式 コーヒーメーカー",
+          "automatic coffee maker burr grinder",
+          "Nitori coffee machine"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9ndktuOFV3eWZaS3RwRklYOFJpSnRfS3k3Y0RwNTh5alVpRl9qQXh5Y3RXMDRtYVhCMXpnTzd3MnJjQWFYOUZ3OHRhamdHcFE3TmJ2Skdnb1hNTTN1VHc?oc=5",
+        "source_pub_ts": 1798175091
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "煙を約75％削減した焼肉グリルプレートを発売",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-12",
+        "summary": "ニトリが煙を約75％削減したとする焼肉グリルプレートを発売しました。室内での焼肉で気になりやすい煙を抑える設計が特徴で、家庭での焼肉需要に応える商品です。煙の少なさは後片付けや換気への負担感の軽減につながるため、室内調理の提案として注目されます。",
+        "why_it_matters": "「煙約75％削減」という明確な数値を訴求軸にすることで、比較検討時の分かりやすさを高めています。キッチン用品や調理器具を生活動線に組み込んできたニトリの強みを生かし、外食に代わる家庭の楽しみ需要も取り込める企画です。数値の根拠や使用条件の開示が、信頼形成の鍵となります。",
+        "tags": [
+          "ニトリ",
+          "焼肉",
+          "調理器具",
+          "商品開発"
+        ],
+        "search_terms": [
+          "焼肉グリルプレート",
+          "煙 削減 グリル",
+          "smokeless grill plate",
+          "Nitori yakiniku grill"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTE5aME9VUmRpTVQyNWRVZndtV200cWEzTFVNTmw2TGF4amtvTlBvN1VsRGFZQ25TMXFmZW1HblpBd0JhMVltRkQ4?oc=5",
+        "source_pub_ts": 1798171202
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコネコがハートを抱く「Heart Hug」シリーズ、デコホームで販売開始",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-14",
+        "summary": "デコホームで、デコネコがハートを抱くデザインの「Heart Hug」シリーズの販売が始まりました。バレンタイン向けの食器と雑貨で、季節のテーマを既存のデコネコの世界観に重ねた商品です。ハートを抱く姿のかわいらしさを前面に出し、食卓や室内の季節感を演出する提案となっています。",
+        "why_it_matters": "既存キャラクターに季節イベントを掛け合わせることで、定番商品を買い足す動機を生み出しています。デコホームは雑貨や食器を中心とした専門業態で、限定感のある季節品が来店頻度を高める役割を担います。イベントに先立つ販売開始は、季節需要を計画的に取り込む動きとして読み取れます。",
+        "tags": [
+          "ニトリ",
+          "デコホーム",
+          "バレンタイン",
+          "雑貨"
+        ],
+        "search_terms": [
+          "Heart Hug デコネコ",
+          "バレンタイン 食器 雑貨",
+          "Valentine tableware cat decor",
+          "デコホーム 季節商品"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTE55akpFSU9aNEM1aUpOcjVQaFVZbHVnZTMteW5ia3R2ODFUa0NTU3B4NFNyR05jZGdoMGg0MWFKbUdxTUxuOHlKX2xYcmw3R29XSkJzUHVkckZZd3VpczM2Z0NscnNIY1RreDlGNnZSdG1IWDY1NXFzLQ?oc=5",
+        "source_pub_ts": 1798160620
+      },
+      {
+        "region": "JP",
+        "category": "店舗展開・海外戦略",
+        "title": "島忠、一般向けエアコン施工講習を関西へ拡大　大阪で初開催",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-08",
+        "summary": "島忠が一般向けの「エアコン施工講習」を関西エリアへ拡大し、2027年1月と3月に大阪で初めて開催すると発表しました。施工技術の習得機会を一般の人にも広げる取り組みで、エアコン取り付けに関心を持つ人々が対象となります。店舗で扱う家電の設置に関する知見を提供する点が特徴です。",
+        "why_it_matters": "島忠はニトリグループでホームセンター機能を担う業態で、施工を伴う商品の専門性を顧客接点に変える取り組みとして注目されます。エアコン設置はホームセンターの強みである工事や相談の領域にあたり、講習を通じて地域での認知と信頼を広げられます。グループ内でのノウハウ共有と、関西での展開をどう進めるかが注目点です。",
+        "tags": [
+          "島忠",
+          "エアコン",
+          "施工",
+          "店舗展開"
+        ],
+        "search_terms": [
+          "島忠 エアコン施工講習",
+          "エアコン 取り付け 講習 大阪",
+          "Shimachu air conditioner installation course",
+          "ホームセンター 施工 講座"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTFBmcl80Q3l3Zk1ZUTRtZ1FvZUswTVZ4LVhsd0hOSDFoTjdXOXdBODNDYXNsNWl5NHpIbWpCSXlnQW5WWG5yaTZFSmtySzRHVVRfbnM4?oc=5",
+        "source_pub_ts": 1798178550
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "室内干し難民の声集まる、ニトリの大型室内物干し5,990円に高評価",
+        "original_title": "",
+        "source": "TikTok（投稿）",
+        "source_id": "SNS-02",
+        "summary": "TikTokで室内干しに悩む人の投稿が3.8万回再生を集めました。投稿者は、外に干せない季節にカーテンラックなどで代用していた状況から、ニトリの大型室内物干し（5,990円）に乗り換えた体験を紹介しています。大容量を干せる一方で、収納時はコンパクトになる点が評価されています。",
+        "why_it_matters": "室内干しは冬場や雨の日に生活者が抱える具体的な不便で、大容量と収納性の両立という形で解決策を示した点が共感を呼んでいます。カーテンラックで代用する「工夫の限界」を感じている層に、専用品の価値が伝わりやすい構図です。生活空間の悩みを起点にした商品訴求が、SNS経由の自然な拡散につながることを示しています。",
+        "tags": [
+          "ニトリ",
+          "室内干し",
+          "TikTok",
+          "SNS話題"
+        ],
+        "search_terms": [
+          "室内物干し 大型",
+          "室内干し 収納 コンパクト",
+          "indoor clothes drying rack",
+          "TikTok laundry rack review"
+        ],
+        "url": "https://www.tiktok.com/@haru_room100/video/7722105014738488583",
+        "source_pub_ts": 1797942700.0
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "ヤバい、ニトリの小さいコンロが可愛すぎる… pic.x.com/B4M17OUeFZ",
+        "platform": "x",
+        "author": "@kakko_kari_10",
+        "url": "https://x.com/kakko_kari_10/status/2136397777508925615",
+        "likes": 340,
+        "retweets": 15,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 18:44",
+        "captured_at": "",
+        "text": "ヤバい、ニトリの小さいコンロが可愛すぎる… pic.x.com/B4M17OUeFZ",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "室内干し難民の方集合～い これからの季節、外には干せないしカーテンラックとかに干してたから... ニトリの大型室内物干し ¥5,990が最高...",
+        "platform": "tiktok",
+        "author": "@はる| ド田舎で叶える都会的な暮らし",
+        "url": "https://www.tiktok.com/@haru_room100/video/7722105014738488583",
+        "likes": 572,
+        "retweets": 41,
+        "views": 37600,
+        "comments": 4,
+        "posted_on": "2026-12-22 21:31",
+        "captured_at": "2026-12-25T20:56:02.071002+09:00",
+        "text": "室内干し難民の方集合～い これからの季節、外には干せないしカーテンラックとかに干してたから... ニトリの大型室内物干し ¥5,990が最高だった！！ 大容量干せるのに こんなにコンパクトに収納できるなんて🙂‍↕️ 楽天ルームにも載せてるよ〜✌️",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261225",
     "title": "2026年12月25日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリ初のドラム式洗濯機（9万9900円）は、社内で売れるか懸念があったにもかかわらず注文が殺到して品切れになった。SPAの企画・設計力が家電でも通用するかを示す事例となった。 年始の初売りは2027年1月1日から12日間の開催で、家具・家電約500アイテムが期間限定価格になる。N+のハローキティ第2弾や半固体電池のモバイルバッテリーなど、商品開発の話題も続いた。",
