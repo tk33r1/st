@@ -134,6 +134,7 @@ export async function changeEmail(env, call, sub, email) {
 // パスワードを決め直した時刻（無ければ 0）。登録のときに決めただけなら、記録は付かない
 export async function resetAt(call, sub) {
   const response = await call('GET', sub, '?fields=last_password_reset&include_fields=true');
+  if (response.status === 404) return 0; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
   return Date.parse((await response.json()).last_password_reset) || 0;
 }

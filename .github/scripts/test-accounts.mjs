@@ -734,7 +734,7 @@ test('パスワードを決め直すメール: 本人の登録したアドレス
 test('パスワードを変えたら、変える前からのサインインを、頼んだ画面も含めて終わらせる', async () => {
   const ctx = setup(GUARD), [me, thief, late] = [browser(ctx), browser(ctx), browser(ctx)], db = ctx.env.DB.db, ID = "app = 'password' AND id = 'reset'";
   const later = (by = 30000) => db.prepare(`UPDATE sync_items SET updated_at = updated_at - ? WHERE ${ID}`).run(by), row = () => db.prepare(`SELECT body, updated_at FROM sync_items WHERE ${ID}`).get();
-  const ask = async who => assert.equal((await who.send('POST', '/user/api/password/mail', { body: {} })).status, 200), soon = () => { ctx.auth0.changed = new Date(Date.now() + 5).toISOString(); return new Promise(done => setTimeout(done, 10)); };
+  const ask = async who => { db.prepare('DELETE FROM counters').run(); assert.equal((await who.send('POST', '/user/api/password/mail', { body: {} })).status, 200); }, soon = () => { ctx.auth0.changed = new Date(Date.now() + 5).toISOString(); return new Promise(done => setTimeout(done, 10)); };
   ctx.auth0.emails['auth0|1'] = 'me@example.com';
   for (const who of [me, thief]) { await who.signIn(by('pwd')); await who.session(); }
   await ask(me); await ask(thief); // あとから頼んだ人も残さない
@@ -742,19 +742,22 @@ test('パスワードを変えたら、変える前からのサインインを�
   assert.ok((await me.session()).user); later(); assert.ok((await me.session()).user); assert.ok(row());
   await soon(); assert.ok((await thief.session()).user); later();
   const now = await me.session(); assert.deepEqual([now.user, now.ended], [null, true]); assert.equal(row(), undefined); assert.deepEqual([(await thief.session()).user, (await thief.session()).ended], [null, undefined]);
-  // 変えたあとに入った画面は残る。時間がたつほど、聞く間を空ける
+  // 変えたあとに入った画面は残る。時間がたつほど、聞く間を空ける（長くて5分）
+  const set = (asked, checked) => db.prepare(`UPDATE sync_items SET body = ?, updated_at = ? WHERE ${ID}`).run(String(Date.now() - asked), Date.now() - checked), hourly = () => worker.scheduled({ cron: '7 * * * *' }, ctx.env);
   await me.signIn(by('pwd')); await me.session(); await ask(me); assert.ok((await me.session()).user);
-  db.prepare(`UPDATE sync_items SET body = ?, updated_at = ? WHERE ${ID}`).run(String(Date.now() - 7200_000), Date.now() - 1800_000); const asked = row(); await me.session(); assert.deepEqual(row(), asked);
-  db.prepare(`UPDATE sync_items SET updated_at = ? WHERE ${ID}`).run(Date.now() - 5000_000); await me.session(); assert.equal(row(), undefined); assert.ok((await me.session()).user);
-  // 聞けないときは、だれも終わらせずに待つ。7日たった印も、最後に一度聞いてから消す
-  await ask(me); ctx.auth0.changed = ''; later(); assert.ok((await me.session()).user); assert.ok(row());
-  db.prepare(`UPDATE sync_items SET body = ? WHERE ${ID}`).run(String(Date.now() - 8 * 86400000)); await worker.scheduled({}, ctx.env); assert.ok(row());
-  await soon(); await worker.scheduled({}, ctx.env); assert.equal(row(), undefined); assert.equal((await me.session()).user, null);
-  await me.signIn(by('pwd')); await me.session(); await ask(me); ctx.auth0.changed = undefined; db.prepare(`UPDATE sync_items SET body = ? WHERE ${ID}`).run(String(Date.now() - 8 * 86400000)); await worker.scheduled({}, ctx.env); assert.equal(row(), undefined); assert.ok((await me.session()).user);
-  // 「忘れたとき」から決め直した人は、新しいパスワードで入ったときに。聞けなければ、印を付けてあとで
+  set(7200_000, 240_000); const kept = row(); await me.session(); assert.deepEqual(row(), kept); set(7200_000, 301_000); await me.session(); assert.equal(row(), undefined); assert.ok((await me.session()).user);
+  // 聞けないときは、だれも終わらせずに待つ。7日たった印も、最後に一度聞いてから消す。聞けないままでも8日で消す
+  await ask(me); ctx.auth0.changed = ''; later(); assert.ok((await me.session()).user); set(7.5 * 86400000, 0); await hourly(); assert.ok(row());
+  await worker.scheduled({ cron: '27 15 * * *' }, ctx.env); assert.ok(row()); // 毎日の片付けでは聞かない
+  await soon(); await hourly(); assert.equal(row(), undefined); assert.equal((await me.session()).user, null);
+  await me.signIn(by('pwd')); await me.session(); await ask(me); ctx.auth0.changed = undefined; set(7.5 * 86400000, 0); await hourly(); assert.equal(row(), undefined); assert.ok((await me.session()).user);
+  await ask(me); ctx.auth0.changed = ''; set(8.5 * 86400000, 0); await hourly(); assert.equal(row(), undefined); assert.ok((await me.session()).user);
+  // 「忘れたとき」から決め直した人は、新しいパスワードで入ったときに
   await soon(); assert.equal(await late.signIn(by('pwd')), 'signed-in'); assert.ok((await late.session()).user); assert.equal((await me.session()).user, null);
-  await soon(); const at = ctx.auth0.changed; ctx.auth0.changed = ''; assert.equal(await me.signIn(by('pwd')), 'signed-in'); assert.equal(row().body, '0'); assert.ok((await late.session()).user);
-  ctx.auth0.changed = at; later(); assert.ok((await me.session()).user); assert.equal(row(), undefined); assert.equal((await late.session()).user, null);
+  // 聞けなければ、印を付けてあとで。頼んだ印があれば、付け直さない
+  await soon(); const at = ctx.auth0.changed; ctx.auth0.changed = ''; assert.equal(await me.signIn(by('pwd')), 'signed-in'); assert.ok(row()); assert.ok((await late.session()).user);
+  ctx.auth0.changed = at; later(); assert.ok((await me.session()).user); assert.equal((await late.session()).user, null);
+  await ask(me); set(3600_000, 0); ctx.auth0.changed = ''; const old = row().body; assert.equal(await late.signIn(by('pwd')), 'signed-in'); assert.equal(row().body, old);
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {

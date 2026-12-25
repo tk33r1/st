@@ -40,6 +40,6 @@ binding       = "DB"
 database_name = "tk-st-accounts-db"
 database_id   = "a029ff8f-7e59-4d80-b37c-1a3da4c28fcd"
 
-# 期限切れのセッションなどを毎日00:27 JSTに消す
+# 期限切れのセッションなどを毎日00:27 JSTに消す。毎時7分は、パスワードを変えた人の、前からのサインインを終わらせる（src/index.js の RESET_CRON と同じ文字にする）
 [triggers]
-crons = ["27 15 * * *"]
+crons = ["27 15 * * *", "7 * * * *"]

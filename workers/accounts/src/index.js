@@ -635,29 +635,29 @@ async function mailPassword(request, env, log) {
     }
     failed(error); unsure = true; // 返事だけが届かず、メールは届いていることがある
   }
-  await markReset(env, user.id, Date.now());
+  await markReset(env, user.id, true);
   return json({ sent: true, ...unsure && { unsure } });
 }
 // パスワードを変えても、それまでのサインインは Auth0 からは切れない。盗んだパスワードで入った人が残らないように、変える前からのサインインを、ここで全部終わらせる
-// （メールを頼んだ画面も残さない。頼んだのが本人とは限らない）。変わったことは Auth0 から知らされないので、印（id = 'reset'）がある間、本人の画面が開いたときと、毎日の片付けで聞く。
-// 印の body は、メールを頼んだ時刻。0 は、もう変えたことは分かっていて、あとは終わらせるだけのもの
-const RESET_FOR = 7 * DAY, RESET_EVERY = 20_000;
-const markReset = (env, userId, asked) => env.DB.prepare(
+// （メールを頼んだ画面も残さない。頼んだのが本人とは限らない）。変わったことは Auth0 から知らされないので、印（id = 'reset'、body は付けた時刻）がある間、本人の画面が開いたときと、1時間ごとの片付けで聞く。
+// 印は、付けたあとに変わったと分かるか、7日たつまで残す。fresh は、メールを頼んだとき。前の印を、いまの時刻に付け直す
+const RESET_FOR = 7 * DAY, RESET_EVERY = 20_000, RESET_LATEST = 5 * 60_000;
+const markReset = (env, userId, fresh = false) => env.DB.prepare(
   `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'reset', 3, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
-   ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at`
-).bind(userId, String(asked), String(asked).length, Date.now()).run();
-// 終わらせたら true。Auth0 に聞くのは、頼んだ直後は20秒に1回まで、時間がたつほど間を空ける
+   ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at WHERE ?5`
+).bind(userId, String(Date.now()), 13, Date.now(), fresh ? 1 : 0).run();
+// 終わらせたら true。Auth0 に聞くのは、付けた直後は20秒に1回まで、時間がたつほど間を空ける（長くて5分）
 async function settleReset(env, userId, log, now = false) {
   const row = await env.DB.prepare("SELECT body, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'reset'").bind(userId).first();
   if (!row) return false;
-  const asked = Number(row.body), time = Date.now(), wait = Math.max(RESET_EVERY, asked && (row.updated_at - asked) / 2);
+  const asked = Number(row.body), time = Date.now(), wait = Math.min(RESET_LATEST, Math.max(RESET_EVERY, (row.updated_at - asked) / 2));
   if (!now && time - row.updated_at < wait) return false;
   // 同時に開いた画面のうち、1つだけが聞く
   if (!await env.DB.prepare("UPDATE sync_items SET updated_at = ?2 WHERE user_id = ?1 AND app = 'password' AND id = 'reset' AND updated_at = ?3 RETURNING 1").bind(userId, time, row.updated_at).first()) return false;
   try {
     const [own] = await methodsOf(env, userId), at = own?.method === 'passkey' ? await resetAt(await management(env), own.sub) : 0;
     const ended = !!at && await endBefore(env, userId, at), changed = at >= asked - 5000;
-    if (changed && at) await sawPassword(env, userId);
+    if (changed) await sawPassword(env, userId);
     if (changed || time - asked > RESET_FOR || own?.method !== 'passkey') await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'reset' AND body = ?2").bind(userId, row.body).run();
     return ended;
   } catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); return false; }
@@ -674,7 +674,18 @@ const endBefore = async (env, userId, at) => {
 async function dropBeforeReset(env, userId, sub, log) {
   if (!deletable(env) || !await env.DB.prepare('SELECT 1 FROM web_sessions WHERE user_id = ?1').bind(userId).first()) return;
   try { const at = await resetAt(await management(env), sub); if (at) await endBefore(env, userId, at); }
-  catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); await markReset(env, userId, 0); }
+  catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); await markReset(env, userId); }
+}
+
+// 1時間ごと。画面を開かないままの人にも、変える前からのサインインを残さない。1回の実行で呼べる数に上限があるので、長く聞いていない順に5人ずつ
+const RESET_CRON = '7 * * * *';
+async function settleResets(env, now) {
+  if (deletable(env)) {
+    const { results } = await env.DB.prepare("SELECT user_id FROM sync_items WHERE app = 'password' AND id = 'reset' ORDER BY updated_at LIMIT 5").all();
+    for (const { user_id: id } of results) await settleReset(env, id, (...words) => console.error('scheduled', ...words), true).catch(error => console.error('scheduled', String(error?.message).slice(0, 80)));
+  }
+  // 聞けないままでも、8日で必ず消す
+  await env.DB.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'reset' AND CAST(body AS INTEGER) < ?1").bind(now - RESET_FOR - DAY).run();
 }
 
 // パスキーの有無とメールアドレスは Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にするか、出さない）
@@ -851,8 +862,9 @@ async function handle(request, env, pathname, ctx) {
 
 export default {
   fetch: (request, env, ctx) => handle(request, env, new URL(request.url).pathname, ctx),
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
     const now = Date.now();
+    if (event.cron === RESET_CRON) return settleResets(env, now);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
       env.DB.prepare('DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2').bind(now, now - SESSION_IDLE),
@@ -863,8 +875,5 @@ export default {
     // 1回の実行で呼べる数に上限がある。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 10").all();
     for (const { id } of results) await finishDeletion(env, id, (...words) => console.error('scheduled', ...words));
-    // パスワードを変えたかもしれない人。画面を開かないままでも、変える前からのサインインを残さない
-    const pending = await env.DB.prepare("SELECT user_id FROM sync_items WHERE app = 'password' AND id = 'reset' ORDER BY updated_at LIMIT 10").all();
-    if (deletable(env)) for (const { user_id: id } of pending.results) await settleReset(env, id, (...words) => console.error('scheduled', ...words), true);
   },
 };
