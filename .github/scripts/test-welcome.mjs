@@ -366,6 +366,8 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
   // 同期の説明は「アカウントの管理」にある
   await page.click('#account-options [data-value="manage"]');
+  await page.getByRole('dialog', { name: 'Manage account', exact: true }).waitFor();
+  assert.equal((await page.locator('#account-title').boundingBox()).height, 1);
   assert.match(await page.textContent('#account-options'), /MAGI sync.*Your MAGI chats and settings are saved to your account/);
   await page.click('#account-close');
   await page.click('[data-act="account"]');
