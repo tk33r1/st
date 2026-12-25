@@ -304,7 +304,7 @@ async function callback(request, env, log) {
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
   // そのトークンも頼んだ1回分なら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
-  // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる
+  // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる（短い間に本人が断られたときは、もう1回だけ画面が出る）
   const refusal = params.get('error'), took = Date.now() - transaction.expires_at + TRANSACTION;
   const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
@@ -564,7 +564,9 @@ const signOutOthers = (env, userId, hash, code) => env.DB.batch([
 async function noteGate(env, userId, { list }, password, hash, code) {
   if (!list.length) { await forgetGate(env, userId); return false; }
   if (!await setGate(env, userId, 'shut') || password === false) return false;
-  await signOutOthers(env, userId, hash, code);
+  // サインアウトできなければ、閉じた印も戻す。残すと、次に来たときに、もう済んだと思ってしまう
+  try { await signOutOthers(env, userId, hash, code); }
+  catch (error) { await forgetGate(env, userId); throw error; }
   return true;
 }
 // パスワードの有無。id = 'set' はある、'none' は updated_at のときには無かった（どちらか1行。rev は、ほかの行と重ねられない）。

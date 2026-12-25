@@ -723,8 +723,9 @@ test('パスワードの有無: 本人のトークンで聞いて「無い」と
   // 無かった人があとで決めていたら、記録を読んで気付き、いつもどおり知らせてサインアウトする
   db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'gate'").run(); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString(); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).closed, true); assert.equal((await phone.session()).user, null); ctx.auth0.changed = undefined;
   // 聞いている間に「ある」と分かったら、そちらを残す
-  db.prepare("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ? FROM users").run(Date.now() + 60000); assert.deepEqual(await state(), [true, true]);
+  db.prepare("DELETE FROM sync_items WHERE app = 'password' AND id = 'none'").run(); db.prepare("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ? FROM users").run(Date.now() + 60000); assert.deepEqual(await state(), [true, true]);
   assert.equal(await me.signIn(by('passkey'), email), 'signed-in'); assert.deepEqual(await state(), [true, true]);
+  assert.deepEqual(db.prepare("SELECT id FROM sync_items WHERE app = 'password' AND id IN ('set', 'none')").all().map(row => row.id), ['set']);
   // トークンは残さない
   assert.ok(!JSON.stringify(['login_transactions', 'sync_items', 'web_sessions', 'identities'].map(table => db.prepare(`SELECT * FROM ${table}`).all())).includes('own"'));
 });
