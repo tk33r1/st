@@ -716,12 +716,12 @@ test('パスワードを決め直すメール: 本人の登録したアドレス
   ctx.auth0.resetStatus = 429; assert.deepEqual(await mail(), [502, 'mail_failed']); ctx.auth0.resetStatus = 0;
   ctx.auth0.emails = {}; assert.deepEqual(await mail(), [502, 'mail_failed']); ctx.auth0.emails['auth0|1'] = 'me@example.com';
   assert.equal((await mail())[0], 200); assert.equal((await mail())[0], 200); assert.deepEqual(await mail(), [429, 'too_many_mails']); assert.equal(ctx.auth0.resets.length, 3);
-  // メールアドレスの登録が無い人
-  const other = setup(GUARD), her = browser(other); await her.signIn(google); await her.session();
-  const response = await her.send('POST', '/user/api/password/mail', { body: {} }); assert.equal(response.status, 409); assert.deepEqual(other.auth0.resets, []);
   // パスキーも、ほかの方法も無い人は、パスワードがあると分かる。ほかの方法があれば、分からない
   ctx.env.DB.db.prepare("DELETE FROM sync_items WHERE app = 'password'").run(); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).password, true);
   assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).password, null);
+  // メールアドレスの登録が無い人
+  const other = setup(GUARD), her = browser(other); await her.signIn(google); await her.session();
+  const response = await her.send('POST', '/user/api/password/mail', { body: {} }); assert.equal(response.status, 409); assert.deepEqual(other.auth0.resets, []);
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {
