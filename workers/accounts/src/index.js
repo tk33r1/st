@@ -302,6 +302,7 @@ async function callback(request, env, log) {
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
+  if (known && identity.via === 'password') await sawPassword(env, known.user_id);
   const started = transaction.expires_at - TRANSACTION;
   // この操作で、パスワードの入口が新しく閉じたら、画面で知らせる
   const told = async (userId, result, hash) => await shutsNow(env, userId, hash, log) ? result + '-shut' : result;
@@ -335,6 +336,9 @@ async function callback(request, env, log) {
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
   if (!userId) return back('limited', done);
+  // パスキーで登録した人にはパスワードが無いので、知らせずに閉じておく
+  if (!known && identity.via === 'passkey' && guarded(env)) await setGate(env, userId, 'shut');
+  if (!known && identity.via === 'password') await sawPassword(env, userId);
   const user = await env.DB.prepare('SELECT status, name FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
@@ -440,11 +444,11 @@ async function removePasskeys(env, user, only, identity, log) {
   if (!target) return 'passkey-removed';
   if (tooNew(target, proof)) return 'too-new';
   try {
-    const { list, password, deletable: can, remove } = await passkeysOf(env, target.sub);
+    const found = await passkeysOf(env, target.sub), { list, deletable: can, remove } = found;
     const count = list.filter(({ id }) => !only || id === only).length;
     if (count && !can) return 'passkey-kept';
-    // パスワードを決めていない人の、ただ1つの入り方は外さない
-    if (count && count === list.length && !password && !await spare(env, user, 'passkey')) return 'last-method';
+    // パスワードがあると分からない人の、ただ1つの入り方は外さない
+    if (count && count === list.length && !await hasPassword(env, user.id, found) && !await spare(env, user, 'passkey')) return 'last-method';
     // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする。消している間に入り直した端末もあるので、後でもう一度
     await signOutOthers(env, user.id, user.hash);
     try { await remove(only); } finally { await signOutOthers(env, user.id, user.hash); }
@@ -525,20 +529,26 @@ const setGate = async (env, userId, value, own = false) => !!await env.DB.prepar
    ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at
      WHERE sync_items.body != excluded.body AND (?5 OR sync_items.body = 'seen') RETURNING 1`
 ).bind(userId, value, value.length, Date.now(), own ? 1 : 0).first();
-const forgetGate = (env, userId) => env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password'").bind(userId).run();
+const forgetGate = (env, userId) => env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate'").bind(userId).run();
 // ほかのサインインと、アプリへ渡す途中の合図を終わらせる。hash はこの画面、code はいま合い鍵に替えた合図（返事が届かなかったアプリが、送り直せるように残す）
 const signOutOthers = (env, userId, hash, code) => env.DB.batch([
   env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(userId, hash || ''),
   env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND state_hash != ?2').bind(userId, code || ''),
 ]);
 // 本人が見ている画面で、パスキーの有無が分かったとき。新しく閉じたら、パスワードを知った他人が残らないように、ほかのサインインを終わらせて true（画面で知らせる）。
-// パスワードを決めていない人には、変わったことが無いので、覚えるだけ
-async function noteGate(env, userId, { list, password }, hash, code) {
+// パスワードが無い人かどうかは分からないので、だれにでも知らせる（パスキーで登録した人は、登録のときに閉じてある）
+async function noteGate(env, userId, { list }, hash, code) {
   if (!list.length) { await forgetGate(env, userId); return false; }
-  if (!await setGate(env, userId, 'shut') || !password) return false;
+  if (!await setGate(env, userId, 'shut')) return false;
   await signOutOthers(env, userId, hash, code);
   return true;
 }
+// パスワードで入ってきたことがある印（id = 'set'。rev は、gate の 1 と重ねられない）。Auth0 はパスワードの有無を答えないので、ここで覚える
+const sawPassword = (env, userId) => env.DB.prepare(
+  "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ?2 FROM users WHERE id = ?1 AND status = 'active' ON CONFLICT DO NOTHING"
+).bind(userId, Date.now()).run();
+// パスワードがあると分かれば true。false は、分からない
+const hasPassword = async (env, userId, found) => found.password || !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'set'").bind(userId).first() || await found.changed().catch(() => false);
 async function shutsNow(env, userId, hash, log, code) {
   if (!guarded(env)) return false;
   try {
@@ -599,11 +609,12 @@ async function passkeyState(request, env, log) {
   let call;
   try { call = await management(env); } catch (error) { return json(failed('passkey_unknown', off)(error)); }
   const [passkey, { email, emails }] = await Promise.all([
-    own ? passkeysOf(env, own, call).then(async ({ list, password, deletable: can }) => {
+    own ? passkeysOf(env, own, call).then(async found => {
+      const { list, deletable: can } = found, password = await hasPassword(env, user.id, found) || null; // null は、分からない
       const other = await spare(env, user, 'passkey'), { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
-      const closed = gate !== null && await noteGate(env, user.id, { list, password }, user.hash);
+      const closed = gate !== null && await noteGate(env, user.id, found, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
-      return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || password || other),
+      return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない
         gate: gate === null ? null : !list.length ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
         passkeys: list.map(row => ({ ...row, name: names.find(({ id }) => id === row.id)?.body || '' })) };

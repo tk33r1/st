@@ -148,7 +148,8 @@ const passkeyRow = row => ({
   // 同期できるかは、パスキー自身が作られたときに出す印。印が無いときは、分からない
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
 });
-// 作ってあるパスキーと、パスワードの有無。権限（read:authentication_methods）が無いと 403 になる
+// 作ってあるパスキー。権限（read:authentication_methods）が無いと 403 になる。
+// password は、あると分かったときだけ true。Auth0 はパスワードを一覧に載せるのを取りやめていて（2025年8月の回答。2026-12-25 に本物でも載らなかった）、載っていなくても、無いとは言えない
 export async function passkeysOf(env, sub, call) {
   call ||= await management(env);
   const response = await call('GET', sub, '/authentication-methods');
@@ -156,6 +157,8 @@ export async function passkeysOf(env, sub, call) {
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
   return {
     list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
+    // パスワードを決め直したことがあるか（登録のときに決めただけなら、記録は付かない）
+    changed: async () => { const user = await call('GET', sub, '?fields=last_password_reset&include_fields=true'); return user.ok && !!(await user.json()).last_password_reset; },
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
     async remove(only) {
       for (const { id } of list) if (!only || id === only) {

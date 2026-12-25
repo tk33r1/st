@@ -19081,7 +19081,7 @@ function accountReadSettings() {
     function setGate(gate, left = 0) {
       clearTimeout(accountGateTimer);
       accountGate = gate; accountGateEnds = Date.now() + left;
-      if (gate === 'open') accountGateTimer = setTimeout(() => { accountGate = 'shut'; if (accountDialog.open && accountView === 'manage') renderAccount(); }, left);
+      if (gate === 'open') accountGateTimer = setTimeout(() => { accountGate = 'shut'; if (accountDialog.open && ['manage', 'password-settings'].includes(accountView)) renderAccount(); }, left);
     }
     // 「アカウントの管理」を開いたときに1回だけ聞く
     async function askPasskey() {
@@ -19384,18 +19384,19 @@ function accountReadSettings() {
     });
     async function accountSetPassword(open) {
       const owner = account.user.ref;
-      let gate;
-      try { ({ gate } = await accountRequest('POST', 'password', { open })); }
+      let gate, left;
+      try { ({ gate, left } = await accountRequest('POST', 'password', { open })); }
       catch (error) {
         if (error.status === 401) throw error;
         // 返事だけが届かなかったときは、サーバーではもう変わっていることがある
-        if (!error.status) ({ gate } = await accountRequest('GET', 'passkey').catch(() => ({})));
+        if (!error.status) ({ gate, left } = await accountRequest('GET', 'passkey').catch(() => ({})));
         else if (error.code === 'confirm_required') gate = 'again';
       }
       if (account.user?.ref !== owner) return;
-      if (accountDialog.open) accountView = 'manage';
-      forgetAuth0();
-      accountNote = gate === (open ? 'open' : 'shut') ? open ? tr('Your password is on for 1 hour.', '1時間だけ、パスワードでも入れます。') : tr('Your password is off, and your other devices were signed out.', 'パスワードをオフにし、ほかの端末をサインアウトしました。')
+      const done = gate === (open ? 'open' : 'shut');
+      if (accountDialog.open) accountView = done ? 'password-settings' : 'manage';
+      if (done) setGate(gate, left); else forgetAuth0();
+      accountNote = done ? open ? tr('Your password is on for 1 hour.', '1時間だけ、パスワードでも入れます。') : tr('Your password is off, and your other devices were signed out.', 'パスワードをオフにし、ほかの端末をサインアウトしました。')
         : gate === 'again' ? tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。') : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
     }
     async function accountRemove() {
@@ -19458,12 +19459,13 @@ function accountReadSettings() {
       paintAccountButton();
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
+      if (accountView === 'password-settings' && !['shut', 'open'].includes(accountGate)) accountView = 'manage';
       // 名前を入力している間に、同期の知らせなどで描き直さない（変換中の文字が消える）
       if (['profile', 'photo', 'confirm-email', 'passkey-edit'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
       const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open'].includes(accountView));
-      const managing = !!user && !confirming && accountView === 'manage';
+      const managing = !!user && !confirming && ['manage', 'password-settings'].includes(accountView);
       const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
       const mailing = !!user && !confirming && accountView === 'confirm-email';
       const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey()?.id;
@@ -19493,11 +19495,31 @@ function accountReadSettings() {
         accountOptions.append(button);
         return button;
       }
+      const gateFact = () => accountGate === 'open' ? (until => tr(`On until ${until}`, `${until} までオン`))(new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' })) : tr('Off. Sign in with your passkey', 'オフ。パスキーで入ります');
       const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
       const big = (...args) => { const button = row(...args); button.className = 'account-button'; return button; };
       const confirmView = (heading, body, cancel, back, value, label, run, danger = true) => {
         title(heading); text(accountName()); text(body, 'account-lead'); note('account-alert');
         big('cancel', cancel, back); big(value, label, run).classList.toggle('danger', danger);
+      };
+      // 見出しの下に、左に名前と説明、右にボタンの行を並べる
+      const section = heading => {
+        accountOptions.insertAdjacentHTML('beforeend', '<h3></h3><div class="account-card"></div>');
+        const card = accountOptions.lastChild;
+        card.previousSibling.textContent = heading;
+        return (name, detail, icon, action) => {
+          const item = document.createElement('div'); item.className = 'account-item';
+          item.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<div><strong></strong><span></span></div>';
+          if (icon) item.dataset.icon = icon;
+          item.querySelector('strong').textContent = name; item.querySelector('span').textContent = detail;
+          if (action) {
+            const [value, label, spoken, run, danger] = action, button = row(value, label, run);
+            button.setAttribute('aria-label', spoken); button.classList.toggle('danger', !!danger);
+            item.append(button);
+          }
+          card.append(item);
+          return item;
+        };
       };
       if (guest) {
         title(tr('Account', 'アカウント'));
@@ -19556,14 +19578,14 @@ function accountReadSettings() {
         confirmView(tr('Turn on your password for 1 hour?', 'パスワードを1時間だけオンにしますか？'),
           tr('Use this only to sign in on a device that can’t use passkeys. Your account is less protected while it is on. It turns off by itself after 1 hour, and devices you signed in to stay signed in.', 'パスキーを使えない端末で入るときだけ使ってください。オンの間は、守りが弱くなります。1時間で自動でオフに戻ります。その間に入った端末は、そのまま使えます。')
             + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
           ...confirmed ? ['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))] : ['password-open-start', tr('Continue', '本人確認に進む'), () => accountStart('password-open')]);
       } else if (accountView === 'password-reset') {
         // パスキーだけで登録した人。Auth0 では、再設定のメールからパスワードを決める
         confirmView(tr('Set a password', 'パスワードを設定'),
           tr('On the next page, continue with your email, choose “Can’t log in to your account?”, and set a password from the email you receive.',
             '次の画面で、メールアドレスのまま進み、「アカウントにログインできませんか？」を選ぶと、パスワードを決めるためのメールが届きます。'),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
           'password-reset-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
       } else if (accountView === 'password' || accountView === 'passkey' && !user.methods.includes('passkey')) {
         // どちらも、メールアドレスの登録から始まる
@@ -19672,7 +19694,7 @@ function accountReadSettings() {
         input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
         input.addEventListener('input', () => { draft.name = input.value; });
         text([key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
-        if (!accountPasskeyRemovable && accountPassword === false && user.methods.length === 1) text(tr('This is your only way to sign in, so it cannot be removed. Add another method first.', 'ただ1つの入り方なので、外せません。先に、ほかの方法を追加してください。'));
+        if (!accountPasskeyRemovable && accountPasskey === true && !accountPassword && user.methods.length === 1) text(tr('This is your only way to sign in, so it cannot be removed. Add another method first.', 'ただ1つの入り方なので、外せません。先に、ほかの方法を追加してください。'));
         if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
         actions.className = 'account-actions';
         const leave = () => { accountKeyDraft = null; showAccountView('manage'); };
@@ -19844,6 +19866,16 @@ function accountReadSettings() {
           paintPhoto();
         });
         paintPhoto();
+      } else if (accountView === 'password-settings') {
+        title(tr('Password', 'パスワード'));
+        note('account-alert');
+        const card = section(''), on = accountGate === 'open'; accountOptions.querySelector('h3').remove();
+        const toggle = row('password-gate', '', () => accountGate === 'open' ? accountAction(() => accountSetPassword(false)) : showAccountView('password-open'));
+        toggle.className = 'account-toggle'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(on)); toggle.setAttribute('aria-label', tr('Turn on for 1 hour', '1時間だけオンにする'));
+        card(tr('Turn on for 1 hour', '1時間だけオンにする'), gateFact()).append(toggle);
+        // オフの間に決めても入れないので、オンのときだけ出す
+        if (on) card(tr('Set a password', 'パスワードを決める'), tr('If you have none or forgot it', 'まだ無いときや、忘れたとき'), '', ['password-reset', tr('Set', '決める'), tr('Set a password', 'パスワードを決める'), () => showAccountView('password-reset')]);
+        big('back', tr('Back', '戻る'), () => showAccountView('manage'));
       } else if (accountView === 'manage') {
         if (accountPasskey === undefined) askPasskey();
         title(tr('Manage account', 'アカウントの管理'));
@@ -19857,36 +19889,12 @@ function accountReadSettings() {
         note('account-alert');
         if (accountAppRef && accountAppRef !== user.ref) text(tr('This is not the account you use in the MAGI app. To manage that one, close this, sign out, and sign in with it.',
           'MAGI のアプリで使っているアカウントとは別のアカウントです。アプリの方を管理するには、この画面を閉じてサインアウトし、そのアカウントで入り直してください。'), 'account-alert');
-        // 見出しの下に、左に名前と説明、右にボタンの行を並べる
-        const section = heading => {
-          accountOptions.insertAdjacentHTML('beforeend', '<h3></h3><div class="account-card"></div>');
-          const card = accountOptions.lastChild;
-          card.previousSibling.textContent = heading;
-          return (name, detail, icon, action) => {
-            const item = document.createElement('div'); item.className = 'account-item';
-            item.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<div><strong></strong><span></span></div>';
-            if (icon) item.dataset.icon = icon;
-            item.querySelector('strong').textContent = name; item.querySelector('span').textContent = detail;
-            if (action) {
-              const [value, label, spoken, run, danger] = action, button = row(value, label, run);
-              button.setAttribute('aria-label', spoken); button.classList.toggle('danger', !!danger);
-              item.append(button);
-            }
-            card.append(item);
-            return item;
-          };
-        };
         const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
         for (const method of [...new Set([...offered, ...user.methods])]) {
           const own = user.methods.includes(method), email = method === 'passkey', name = rowName(method), ja = name + (email ? '' : ' ');
-          // パスキーがある人のパスワードは、閉じておき、スイッチで開けられる（メールアドレスごと外すのは、パスキーを外してから）
+          // パスキーがある人のパスワードは、閉じておき、「設定」のスイッチで開けられる（メールアドレスごと外すのは、パスキーを外してから）
           if (email && ['shut', 'open'].includes(accountGate)) {
-            const on = accountGate === 'open', unset = on && !accountPassword, until = new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' });
-            const item = methods(name, on ? unset ? tr(`On until ${until}. Not set yet`, `${until} までオン。まだ決めていません`) : tr(`On until ${until}`, `${until} までオン`) : tr('Off. Sign in with your passkey', 'オフ。パスキーで入ります'), 'lock',
-              unset && ['password-reset', tr('Set', '設定'), tr('Set a password', 'パスワードを設定'), () => showAccountView('password-reset')]);
-            const toggle = row('password-gate', '', () => accountGate === 'open' ? accountAction(() => accountSetPassword(false)) : showAccountView('password-open'));
-            toggle.className = 'account-toggle'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(on)); toggle.setAttribute('aria-label', tr('Turn on your password for 1 hour', 'パスワードを1時間だけオンにする'));
-            item.append(toggle);
+            methods(name, gateFact(), 'lock', ['password-settings', tr('Settings', '設定'), tr('Password settings', 'パスワードの設定'), () => showAccountView('password-settings')]);
             continue;
           }
           // 最後の1つは外せない（入れなくなる）
