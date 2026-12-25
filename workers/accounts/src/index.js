@@ -297,14 +297,14 @@ async function appExchange(request, env, log) {
   return json({ token, shut: await shutsNow(env, user.id, user.hash, log, keys[0]), ...await sessionOf(env, user) });
 }
 // 使っている人のセッションを1つ足し、合い鍵を返す。old は、同じブラウザの前の合い鍵（残さない）
-async function openSession(env, userId, old = null) {
+async function openSession(env, userId, old = null, key = null) {
   const secret = randomToken(), now = Date.now();
-  await env.DB.batch([
+  const [, opened] = await env.DB.batch([
     env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(old ? await sha256(old) : ''),
-    env.DB.prepare("INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at) SELECT ?1, id, ?3, ?3, ?4 FROM users WHERE id = ?2 AND status = 'active'")
-      .bind(await sha256(secret), userId, now, now + SESSION_MAX),
+    env.DB.prepare("INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at) SELECT ?1, id, ?3, ?3, ?4 FROM users WHERE id = ?2 AND status = 'active' AND (?5 IS NULL OR EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?5)) RETURNING 1")
+      .bind(await sha256(secret), userId, now, now + SESSION_MAX, key),
   ]);
-  return secret;
+  return key && !opened.results.length ? null : secret;
 }
 
 // パスワードの有無を聞くトークンのせいで断られたときの名前。本人の操作では出ない。許可が無いとき（access_denied のことがある）は、画面を出さずにすぐ断られる（2026-12-25 に本物で確認）
@@ -418,7 +418,7 @@ async function callback(request, env, log) {
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵
 async function enter(request, env, userId, key, { page, challenge, result, told, ...entry }, log, own) {
   if (entry.sub) await trustKeys(env, userId, entry, log);
-  const done = [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, userId, log)], back = '.' + page;
+  const done = [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, userId, log, key)], back = '.' + page;
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
     const code = randomToken();
@@ -426,7 +426,8 @@ async function enter(request, env, userId, key, { page, challenge, result, told,
       .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, key).run();
     return backToPage(env, back, result, done, code);
   }
-  const secret = await openSession(env, userId, readCookie(request, SESSION));
+  const secret = await openSession(env, userId, readCookie(request, SESSION), key);
+  if (!secret) return toCode(env, 'expired', page); // 待つ間に、本人が認証アプリを登録して、途中のサインインを止めた
   // パスワードで入った直後に、Auth0 の画面でパスキーを作ったときや、前からパスキーがある人が初めて来たとき
   const shut = told && await shutsNow(env, userId, await sha256(secret), log, undefined, own);
   return backToPage(env, back, shut ? result + '-shut' : result, [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
@@ -439,14 +440,14 @@ const knownBrowser = async (request, env, userId) => {
   return !!token && !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'browser' AND id = ?2 AND updated_at > ?3").bind(userId, await sha256(token), Date.now() - KNOWN_FOR).first();
 };
 // 覚えられなくても、サインインは止めない（次のパスワードのときに、もう一度聞くだけ）
-async function rememberBrowser(request, env, userId, log) {
+async function rememberBrowser(request, env, userId, log, key = null) {
   if (!asksCode(env)) return [];
   const token = readCookie(request, KNOWN) || randomToken();
   try { await env.DB.prepare(
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
-     SELECT id, 'browser', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'browser'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
+     SELECT id, 'browser', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'browser'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active' AND (?4 IS NULL OR EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?4))
      ON CONFLICT (user_id, app, id) DO UPDATE SET updated_at = excluded.updated_at`
-  ).bind(userId, await sha256(token), Date.now()).run(); }
+  ).bind(userId, await sha256(token), Date.now(), key).run(); }
   catch (error) { log('browser_unknown', String(error?.message).slice(0, 80)); return []; }
   return [cookie(KNOWN, token, KNOWN_FOR / 1000)];
 }
@@ -626,8 +627,9 @@ async function recoveryRows(env, userId, mark) {
 const NOTICE_DAILY = { person: 5, all: 15, young: 5 };
 async function notify(env, userId, sub, kind, log, limit = NOTICE_DAILY.person) {
   const counted = [], day = new Date().toISOString().slice(0, 10);
+  let sending = false;
   // 送らなかった分は数えない
-  const forget = () => env.DB.batch(counted.map(name => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
+  const forget = async () => counted.length && env.DB.batch(counted.map(name => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
   try {
     const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
     const used = [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
@@ -637,10 +639,12 @@ async function notify(env, userId, sub, kind, log, limit = NOTICE_DAILY.person) 
     }
     const email = await emailOf(await management(env), [sub]);
     if (!email) return await forget();
-    await sendNotice(env, email, kind, kind === 'recovery' ? await recoveryLeft(env, userId) : 0);
+    const left = kind === 'recovery' ? await recoveryLeft(env, userId) : 0;
+    sending = true;
+    await sendNotice(env, email, kind, left);
   } catch (error) {
     log('notice_failed', String(error?.message).slice(0, 80));
-    if (error?.name !== 'TimeoutError') await forget().catch(() => {}); // 返事だけが届かなかったときは、届いていることがある
+    if (!sending || /^mail_\d+$/.test(error?.message)) await forget().catch(() => {}); // 返事だけが届かなかったときは、届いていることがある
   }
 }
 const recoveryLeft = async (env, userId) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(userId).first()).n;
@@ -697,7 +701,7 @@ async function totpVerify(request, env, log, ctx) {
     putRow(env, user.id, 'key', 1, JSON.stringify({ key, step }), undefined, mark), ...rows, // 登録に使ったコードも、もう使えない
     // 前に入った他人が残らないように、ほかの端末はサインアウトし、入ったことのあるブラウザも忘れる
     env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?4 AND ${marked}`).bind(user.id, mark.state, mark.token, user.hash),
-    env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND ${marked}`).bind(user.id, mark.state, mark.token),
+    env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?1 AND state_hash != ?2 AND used NOT IN (0, 2) AND ${marked}`).bind(user.id, mark.state, mark.token),
     env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser' AND ${marked}`).bind(user.id, mark.state, mark.token),
   ]);
   if (!mine.results.length) throw await hasTotp(env, user.id) && !over ? new HttpError(409, 'totp_on') : new HttpError(403, 'confirm_required'); // ほかの画面で、先に登録した
