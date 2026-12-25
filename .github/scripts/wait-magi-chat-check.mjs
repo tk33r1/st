@@ -29,10 +29,12 @@ const latestRun = (data, sha) => gateRuns(data, r => checkedSha(r) === sha)[0];
 // 古い検査をやり直すと、後から始まった検査より後に終わる。どちらの順で見ても合格のときだけ使う。
 // dispatchのhead_commitは検査対象ではなく起動時のmainを指すので使わない。
 // やり直し中の検査（run_attemptが2以上）は、前の回が不合格だったとみなし、終わるまで古い合格に戻らない。
+// mainの合格は数えない。同じ中身の合格を使って検査を省いただけの実行（--merged）もあり、数えると24時間の期限が延び続ける。mainの不合格は数える。
 const TREE_MAX_AGE = 24 * 60 * 60 * 1000;
 export function sameTreePassed(data, tree, now = Date.now()) {
   if (!/^[a-f0-9]{40}$/.test(tree || '')) return false;
-  const runs = gateRuns(data, r => r.event === 'push' && r.head_commit?.tree_id === tree && (r.status === 'completed' || r.run_attempt > 1));
+  const runs = gateRuns(data, r => r.event === 'push' && r.head_commit?.tree_id === tree && (r.status === 'completed' || r.run_attempt > 1)
+    && !(r.head_branch === 'main' && r.status === 'completed' && r.conclusion === 'success'));
   if (!runs.length || runs.some(r => r.status !== 'completed')) return false;
   const ended = r => Date.parse(r.updated_at);
   const last = runs.reduce((a, b) => ended(b) > ended(a) ? b : a);
@@ -88,8 +90,21 @@ async function poll(sha, reuse, {tree, fetcher = fetch, pause = ms => new Promis
 }
 export const reuseCheck = (sha, options) => poll(sha, true, options);
 export const waitForCheck = (sha, options) => poll(sha, false, options);
+// mainのGateが、マージ前のブランチの合格で検査を省けるかを1回だけ読む。読めない・確かめられないときは省かない。
+// 自分の実行をやり直したとき（run_attemptが2以上）は、sameTreePassedが「やり直し中」とみなすので、全部検査する。
+export async function mergedCheckPassed(tree, {fetcher = fetch} = {}) {
+  try {
+    const {data} = await readRuns(fetcher);
+    return Boolean(data) && sameTreePassed(data, tree);
+  } catch { return false; }
+}
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const task = process.argv.includes('--reuse')
+  const task = process.argv.includes('--merged')
+    ? mergedCheckPassed(treeOf(process.env.CHECK_SHA)).then(passed => {
+      console.error(passed ? '同じ中身のブランチが検査に合格済みなので、ここでは検査を省きます' : '同じ中身の合格を確かめられないので、検査します');
+      console.log('passed=' + passed);
+    })
+    : process.argv.includes('--reuse')
     ? reuseCheck(process.env.CHECK_SHA, {tree: treeOf(process.env.CHECK_SHA)}).then(passed => {
       console.error(passed ? '同じコミットか同じ中身の検査が合格済みなので、その結果を使います' : '使える合格の結果が無いので、公開の前に検査します');
       console.log('passed=' + passed);

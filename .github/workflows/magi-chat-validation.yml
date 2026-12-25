@@ -1,7 +1,8 @@
 name: MAGI Chat Gate
 run-name: MAGI Chat Gate ${{ inputs.sha || github.sha }}
 
-# skip-ciコミットはPagesも公開されない。本番に公開されるpush（main）では同じSHAを必ず検査する。
+# skip-ciコミットはPagesも公開されない。本番に公開されるpush（main）では、同じSHAを検査するか、同じ中身のブランチの合格を確かめる。
+# 後のほうの実行は合格で終わるが、検査の成果物は無い。Androidの配布には、SHAを指定して手動で起動した実行を使う（手動の起動では省かない）。
 on:
   push:
     # タグの push では走らせない。同じコミットは main で検査済みで、2回目が始まると、それを待つ Pages の公開が時間切れになる
@@ -46,10 +47,41 @@ jobs:
             [[ "$CHECK_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo '::error::A full commit SHA is required'; exit 1; }
           fi
 
+  # PRをマージした直後のmainは、マージ前のブランチと中身（Gitのtree）が同じことが多い。24時間以内にそのブランチが合格していれば、
+  # 下の検査を繰り返さない。Pages（build.sh）が検査の終わりを待たずに公開する条件と同じ。
+  # 判定できなかったとき（この job が落ちたときも）は省かず、下で全部検査する。continue-on-error はこの job だけに付ける。
+  # permissions に actions: read を足さない。deploy-worker-core.yml から呼ぶときに権限が足りず、公開が始まらなくなる。公開リポジトリの実行の一覧は、足さなくても読める
+  merged:
+    needs: target
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !inputs.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .node-version
+            .github/scripts/wait-magi-chat-check.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Look for the check that passed before the merge
+        id: result
+        env:
+          CHECK_SHA: ${{ github.sha }}
+          MAGI_CHECK_GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/wait-magi-chat-check.mjs --merged >> "$GITHUB_OUTPUT"
+
   # 画面の試験は互いに独立なので、別々のマシンで同時に流す。各組が Android（約3分20秒）より短くなるように分けてある（秒は2026-12の実測）。
   # tests は test-magi-<名前>.mjs。Playwright を使う試験を足したら、短い組に足す（漏れと重複は test-magi-chat-publication.mjs が見る）
   browser:
-    needs: target
+    needs: [target, merged]
+    if: ${{ !cancelled() && needs.target.result == 'success' && needs.merged.outputs.passed != 'true' }}
     name: browser (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -128,7 +160,8 @@ jobs:
           path: workers/.wrangler/magi-chat-gate/
 
   android:
-    needs: target
+    needs: [target, merged]
+    if: ${{ !cancelled() && needs.target.result == 'success' && needs.merged.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -193,10 +226,12 @@ jobs:
 
   release-readiness:
     if: always() && needs.target.result != 'skipped'
-    needs: [target, browser, android]
+    needs: [target, merged, browser, android]
     runs-on: ubuntu-latest
     steps:
       - name: Missing or unsuccessful jobs block publication
+        # 省いてよいのは、同じ中身のブランチの合格を上で確かめたときだけ
+        if: needs.target.result != 'success' || needs.merged.outputs.passed != 'true'
         env:
           BROWSER_RESULT: ${{ needs.browser.result }}
           ANDROID_RESULT: ${{ needs.android.result }}

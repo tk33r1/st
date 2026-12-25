@@ -53,10 +53,15 @@ test('配布のCI照合: 起動時のmainと検査対象が異なるときも、
   const options = {stage, reports: stage, commit, runId: '123'};
   const run = {id: 123, head_sha: 'b'.repeat(40), event: 'workflow_dispatch', display_title: 'MAGI Chat Gate ' + commit,
     path: '.github/workflows/magi-chat-validation.yml', repository: {full_name: 'tk33r1/st'}, status: 'completed', conclusion: 'success'};
-  const lookup = (...args) => {
-    assert.deepEqual(args, ['api', 'repos/tk33r1/st/actions/runs/123']);
-    return JSON.stringify(run);
+  const ran = [{name: 'target', conclusion: 'success'}, {name: 'browser (a)', conclusion: 'success'}, {name: 'browser (b)', conclusion: 'success'},
+    {name: 'android', conclusion: 'success'}, {name: 'release-readiness', conclusion: 'success'}];
+  const answer = (value, jobs = ran) => (...args) => {
+    assert.equal(args.length, 2); assert.equal(args[0], 'api');
+    if (args[1] === 'repos/tk33r1/st/actions/runs/123/jobs?per_page=100') return JSON.stringify({jobs});
+    assert.equal(args[1], 'repos/tk33r1/st/actions/runs/123');
+    return JSON.stringify(value);
   };
+  const lookup = answer(run);
   const dir = join(stage, 'ci'), browser = 'magi-chat-browser-' + commit, android = 'magi-chat-android-' + commit;
   const download = (...args) => {
     if (args[0] === 'api') return lookup(...args);
@@ -69,7 +74,7 @@ test('配布のCI照合: 起動時のmainと検査対象が異なるときも、
   save(stage, 'browser'); save(stage, 'android');
   assert.throws(() => syntheticReports({...options, commit: run.head_sha, local: true}, lookup), /合格/);
   for (const display_title of [undefined, 'MAGI Chat Gate', 'unexpected']) {
-    assert.throws(() => syntheticReports({...options, local: true}, () => JSON.stringify({...run, head_sha: commit, display_title})), /合格/);
+    assert.throws(() => syntheticReports({...options, local: true}, answer({...run, head_sha: commit, display_title})), /合格/);
   }
   assert.deepEqual(syntheticReports({...options, local: true}, lookup), {browser: f.browser, android: f.android});
   save(join(dir, browser), 'browser');
@@ -81,7 +86,12 @@ test('配布のCI照合: 起動時のmainと検査対象が異なるときも、
   assert.deepEqual(Object.keys(reports), ['browser', 'android']);
   for (const change of [{id: 124}, {status: 'queued'}, {event: 'pull_request'}, {conclusion: 'cancelled'},
     {display_title: 'MAGI Chat Gate main'}, {path: 'wrong.yml'}, {repository: {full_name: 'fork/st'}}]) {
-    assert.throws(() => syntheticReports(options, () => JSON.stringify({...run, ...change})));
+    assert.throws(() => syntheticReports(options, answer({...run, ...change})));
+  }
+  // マージ前の合格を使って検査を省いた実行は、合格で終わっていても配布に使わない。手元の結果を使うときも同じ
+  const skip = (...names) => ran.map(job => names.some(name => job.name.startsWith(name)) ? {...job, conclusion: 'skipped'} : job);
+  for (const jobs of [skip('browser', 'android'), skip('android'), skip('browser (b)'), ran.filter(job => job.name !== 'android'), [], null]) {
+    for (const local of [false, true]) assert.throws(() => syntheticReports({...options, local}, answer(run, jobs)), /検査を省いている/);
   }
 });
 for (const [name, mutate] of [

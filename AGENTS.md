@@ -246,7 +246,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 
 - 正本は `magi-app/公開前検査.md`。バグ修正・見た目だけの変更も含め、検査の欠落・失敗を合格と扱わない。
 - `magi-chat-validation.yml` がWeb/PWAの通常・一時×パーソナライズ有効・無効×初回・継続、保存復元と、別ID Android APKの実Java受信・保存・再起動復元を合成応答で検査する。前の回答を今回の成功に数えない。
-- Pagesの `build.sh` は会話イベントの契約を検査し、Cloudflare上の本番（`main`）では同じSHAの上記workflow成功（pushの実行か、botのpush後に `push-with-retry.sh` が起動したworkflow_dispatchの実行）を待つ。同じ中身（Gitのtree）のpushの検査が24時間以内に合格していれば、それを使って待たない（PRをsquashした直後など）。`main` 以外の見本は待たずに出す。通信エラー・未完了・取消・結果不在では公開しない。magi2のActions公開は、同じSHAか同じ中身の合格した結果があれば（進行中なら待って）それを使い、無ければ同じ検査を先に通す。
+- Pagesの `build.sh` は会話イベントの契約を検査し、Cloudflare上の本番（`main`）では同じSHAの上記workflow成功（pushの実行か、botのpush後に `push-with-retry.sh` が起動したworkflow_dispatchの実行）を待つ。同じ中身（Gitのtree）のpushの検査が24時間以内に合格していれば、それを使って待たない（PRをマージした直後など）。このとき `main` の検査そのものも省く。Androidを配布するコミットは、SHAを指定して検査を手動で起動する。`main` 以外の見本は待たずに出す。通信エラー・未完了・取消・結果不在では公開しない。magi2のActions公開は、同じSHAか同じ中身の合格した結果があれば（進行中なら待って）それを使い、無ければ同じ検査を先に通す。
   - 画面の試験は `browser` のmatrixで組に分けて同時に流す。**Playwright を使う `test-magi-*.mjs` を作ったら、matrixの短い組に足す**（どの組にも無いと `test-magi-chat-publication.mjs` が止める）。サインインと同期の `test-accounts.mjs` もここで流す。
   - **見本だけのブランチは、名前に `preview` を入れる**（例: `profile-preview-2`）。pushの検査をせず、見本がすぐ出る。`main` に入れる変更は、`preview` を含まない名前のブランチに置く。
   - リポジトリ内のブランチはpushで検査するので、PRでは繰り返さない（フォーク・Dependabot・`preview` のブランチのPRだけPRで検査する。Dependabotは `dependency-automerge.yml` がPRの検査の合格を条件にしているため）。

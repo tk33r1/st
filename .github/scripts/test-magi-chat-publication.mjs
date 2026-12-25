@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {checkRun, reuseCheck, sameTreePassed, waitForCheck} from './wait-magi-chat-check.mjs';
+import {checkRun, mergedCheckPassed, reuseCheck, sameTreePassed, waitForCheck} from './wait-magi-chat-check.mjs';
 import {readdirSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {root} from './magi-chat-contract.mjs';
@@ -71,7 +71,7 @@ test('Pages: dispatchの起動SHAで絞らず、固定した検査SHAの結果�
   assert.match(workflow,/workflow_dispatch:\n    inputs:\n      sha:/);
   assert.match(workflow,/CHECK_SHA: \$\{\{ inputs.sha \}\}/);
   assert.match(workflow,/\^\[a-f0-9\]\{40\}\$/);
-  for(const job of ['browser','android'])assert.ok(workflow.includes(job+':\n    needs: target'));
+  for(const job of ['browser','android'])assert.ok(workflow.includes(job+':\n    needs: [target, merged]\n'));
 });
 for (const overrides of [{head_sha: 'b'.repeat(40)}, {path: '.github/workflows/ai-models.yml'}, {event: 'pull_request'}, {status: 'queued'}, {repository: {full_name: 'fork/st'}}]) {
   test('Pages: 別の結果や未完了を合格にしない ' + JSON.stringify(overrides), () => assert.equal(checkRun({workflow_runs: [run(overrides)]}, sha), false));
@@ -134,6 +134,42 @@ test('同じ中身: 古い検査をやり直して後から不合格になった
   // 先に終わった不合格は、後から始まって合格した検査を妨げない。後から始まった不合格は、終わった順によらず止める
   assert.equal(sameTreePassed({workflow_runs: [newer, rerun({conclusion: 'failure', updated_at: at(120)})]}, tree), true);
   assert.equal(sameTreePassed({workflow_runs: [branchRun({id: 6, conclusion: 'failure', updated_at: at(60)}), rerun()]}, tree), false);
+});
+test('同じ中身: mainの合格は、検査を省いただけのことがあるので元にしない。mainの不合格は数える', () => {
+  const main = overrides => branchRun({id: 7, head_branch: 'main', ...overrides}), old = branchRun({updated_at: new Date(Date.now() - 25 * HOUR).toISOString()});
+  assert.equal(sameTreePassed({workflow_runs: [main()]}, tree), false);
+  assert.equal(sameTreePassed({workflow_runs: [main(), old]}, tree), false, '省いた合格で期限を延ばさない');
+  assert.equal(sameTreePassed({workflow_runs: [main(), branchRun()]}, tree), true);
+  assert.equal(sameTreePassed({workflow_runs: [main({conclusion: 'failure', updated_at: new Date().toISOString()}), branchRun()]}, tree), false);
+});
+test('mainの検査: マージ前のブランチの合格を確かめたときだけ省く', async () => {
+  const own = run({id: 9, head_branch: 'main', status: 'in_progress', conclusion: null, run_attempt: 1, head_commit: {tree_id: tree}});
+  const ask = (...runs) => mergedCheckPassed(tree, replyWith(...runs));
+  assert.equal(await ask(own, branchRun()), true);
+  assert.equal(await ask(own), false);
+  assert.equal(await ask(own, branchRun({status: 'in_progress', conclusion: null, run_attempt: 1})), false, 'ブランチの検査が終わっていない');
+  assert.equal(await ask(own, branchRun({conclusion: 'failure'})), false);
+  assert.equal(await ask({...own, run_attempt: 2}, branchRun()), false, 'やり直しでは全部検査する');
+  assert.equal(await mergedCheckPassed(undefined, replyWith(own, branchRun())), false);
+  // 読めない・形が違うときも、落とさずに検査へ進む
+  assert.equal(await mergedCheckPassed(tree, {fetcher: async () => ({status: 403})}), false);
+  assert.equal(await mergedCheckPassed(tree, {fetcher: async () => { throw new TypeError('network'); }}), false);
+  assert.equal(await mergedCheckPassed(tree, {fetcher: async () => ({status: 200, json: async () => ({})})}), false);
+});
+test('mainの検査: 省く判定はmainのpushだけで行い、手動の起動と、ほかのworkflowからの呼び出しでは省かない', () => {
+  const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8').replace(/\r\n/g, '\n');
+  const merged = text.slice(text.indexOf('\n  merged:\n'), text.indexOf('\n  browser:\n'));
+  assert.ok(merged.includes("    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !inputs.sha\n"));
+  assert.match(merged, /    outputs:\n      passed: \$\{\{ steps.result.outputs.passed \}\}\n/);
+  assert.match(merged, /        id: result\n/);
+  assert.match(merged, /run: node .github\/scripts\/wait-magi-chat-check.mjs --merged >> "\$GITHUB_OUTPUT"\n/);
+  // 判定の job が落ちても、Gate を不合格にせずに全部検査する。検査の job には付けない
+  assert.ok(merged.includes('    continue-on-error: true\n'));
+  assert.equal(text.match(/continue-on-error:/g).length, 1);
+  for (const job of ['browser', 'android']) assert.ok(text.includes(`  ${job}:\n    needs: [target, merged]\n    if: \${{ !cancelled() && needs.target.result == 'success' && needs.merged.outputs.passed != 'true' }}\n`));
+  assert.match(text, /      - name: Missing or unsuccessful jobs block publication\n(?: +#.*\n)* +if: needs.target.result != 'success' \|\| needs.merged.outputs.passed != 'true'\n/);
+  // 呼び出し元（deploy-worker-core.yml）は contents: read だけを渡す。ここで足りない権限を求めると、magi2 の公開が始まらない
+  assert.doesNotMatch(text, /^ +actions: (?:read|write)/m);
 });
 test('公開経路: Pagesは出力開始より前にゲートを実行する', () => {
   const text = readFileSync(resolve(root, 'build.sh'), 'utf8').replaceAll('\r\n', '\n');
@@ -207,9 +243,8 @@ test('検査の分担: サインインと同期の試験と、履歴を見る試
 });
 test('公開経路: Webと実Javaの両方が成功しなければCIを合格にしない', () => {
   const text = readFileSync(resolve(root, '.github/workflows/magi-chat-validation.yml'), 'utf8');
-  assert.match(text, /if: always\(\) && needs.target.result != 'skipped'\n    needs: \[target, browser, android\]/);
+  assert.match(text, /if: always\(\) && needs.target.result != 'skipped'\n    needs: \[target, merged, browser, android\]/);
   assert.match(text, /test "\$BROWSER_RESULT" = success && test "\$ANDROID_RESULT" = success/);
-  assert.doesNotMatch(text, /continue-on-error/);
   // タグの push で同じコミットを検査し直すと、Pages がその終了を待って時間切れになる（7.7.5 で発生）
   // PR で省くのは、push で同じコミットを検査しているリポジトリ内のブランチだけ
   assert.match(text, /if: github.event_name != 'pull_request' \|\| github.event.pull_request.head.repo.full_name != github.repository \|\| github.event.pull_request.user.login == 'dependabot\[bot\]' \|\| contains\(github.head_ref, 'preview'\)\n/);
