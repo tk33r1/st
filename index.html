@@ -18480,7 +18480,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     if (location.hostname.endsWith('.pages.dev')) {
       if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', called: true, methods: ['passkey'], meditation: 0 })); }
       // 見本の登録は、このブラウザの中だけに置く（コードを聞く画面の見本でも使う）
-      const app = () => JSON.parse(localStorage.getItem('demo.app') || 'null'), setApp = value => localStorage.setItem('demo.app', JSON.stringify(value));
+      const app = () => /[?&](nopass|nokey)/.test(location.search) ? null : JSON.parse(localStorage.getItem('demo.app') || 'null'), setApp = value => localStorage.setItem('demo.app', JSON.stringify(value));
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', STEP = 30_000, encoder = new TextEncoder();
 const SECRET_BYTES = 20, RECOVERY_BYTES = 10; // 鍵は160ビット（RFC 4226 の勧め）、回復コードは80ビット（NIST SP 800-63B-4 は64ビット以上）
 const RECOVERY_CODES = 10;
