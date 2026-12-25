@@ -95,7 +95,7 @@ function setup(overrides = {}) {
       if (auth0.mailStatus) return Response.json({}, { status: auth0.mailStatus });
       auth0.mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' });
     }
-    // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（理由は未確認。設計書の 7）
+    // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（設計書の 7）
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) return Response.json({});
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}`) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt'); if (auth0.changed === null) return Response.json({}, { status: 404 });

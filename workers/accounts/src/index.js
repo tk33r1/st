@@ -707,7 +707,6 @@ async function passkeyState(request, env, log) {
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async found => {
       const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
-      log('methods', found.kinds || 'none'); // 種類の名前だけ。パスワードの有無が一覧に載るかを、本物で確かめるため（設計書の 7）。分かったら消す
       const password = await hasPassword(env, user.id, found) || null; // null は、分からない
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const closed = gate !== null && await noteGate(env, user.id, found, user.hash);

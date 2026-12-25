@@ -146,7 +146,7 @@ export async function changeEmail(env, call, sub, email) {
 
 // パスワードを決め直した時刻（無ければ 0、もう居ない人は null）。登録のときに決めただけなら、記録は付かない
 export async function resetAt(call, sub) {
-  // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けなかった（2026-12-25。理由は未確認）。
+  // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けず、付けずに聞くと気付けた（2026-12-25）。絞ると返らないことは、資料には無い。
   // ほかの項目は使わず、保存も記録もしない
   const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
@@ -181,15 +181,15 @@ const passkeyRow = row => ({
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
 });
 // 作ってあるパスキー。権限（read:authentication_methods）が無いと 403 になる。
-// password は、あると分かったときだけ true。資料（Get authentication methods）には password という種類があるが、2026-12-25 の本物では、決めてある人の一覧に無かった（理由は未確認）。
-// 確かめ終わるまで、載っていなくても、無いとは言わない
+// password は、あると分かったときだけ true。資料（Get authentication methods）には password という種類があるが、2026-12-25 に本物で確かめると、決めてある人の一覧にも無かった。
+// 載っていなくても、無いとは言わない。載るようになれば、そのまま使える
 export async function passkeysOf(env, sub, call) {
   call ||= await management(env);
   const response = await call('GET', sub, '/authentication-methods');
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
   return {
-    list, kinds: [...new Set(rows.map(row => String(row.type).slice(0, 30)))].sort().join(','), password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
+    list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     // パスワードを決め直したことがあるか（登録のときに決めただけなら、記録は付かない）
     changed: async () => !!await resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
