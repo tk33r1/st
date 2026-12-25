@@ -104,7 +104,7 @@
     <footer>
       <p id="updated"></p>
       <p>残り時間は、最近かかった時間から出した目安です。公開を省く印（[skip ci]）の付いた自動更新は出ません。</p>
-      <p>GitHub の公開情報を鍵なしで読めるのは1時間に60回までです。1回の更新で1〜2回分を使うため、進行中は1分ごと、それ以外は5分ごとに更新します。</p>
+      <p>GitHub の公開情報を鍵なしで読めるのは1時間に60回までです。1回の更新で1〜2回分を使うため、進行中は1分ごと（始まった直後は30秒）、それ以外は5分ごとに更新します。</p>
     </footer>
     <noscript>このページの表示には JavaScript が必要です。</noscript>
   </main>
@@ -158,8 +158,9 @@
         return [...seen.values()].sort((a, b) => b.created - a.created);
       }
 
+      // 検査を省いた実行（数十秒）は、目安に入れない
       function gateEstimate() {
-        const took = runs.filter(r => r.conclusion === 'success').slice(0, 5).map(r => r.ended - r.started).filter(s => s > 60 && s < 1800).sort((a, b) => a - b);
+        const took = runs.filter(r => r.conclusion === 'success').map(r => r.ended - r.started).filter(s => s > 120 && s < 1800).slice(0, 5).sort((a, b) => a - b);
         return took.length ? took[Math.floor(took.length / 2)] : EST.gate;
       }
 
@@ -210,8 +211,8 @@
         return watch(next || runs[0]);
       }
 
-      function step(label, job, estimate, passed) {
-        if (!job && passed) return { label, kind: 'done', fill: 1, time: '' }; // 時間をまだ読んでいない
+      function step(label, job, estimate, passed, merged) {
+        if (!job && passed) return { label, kind: 'done', fill: 1, time: merged ? '取り込み前に合格' : '' }; // 空は、時間をまだ読んでいない
         if (!job || job.status !== 'completed' && !job.started) return { label, kind: 'wait', fill: 0, time: '待っています' };
         if (job.status === 'completed') {
           const good = job.conclusion === 'success', took = job.ended && job.started ? span(job.ended - job.started) : '';
@@ -225,8 +226,8 @@
         const p = phase(run), c = checks.get(run.sha) || {};
         const published = p === 'live' || p === 'included';
         const steps = [
-          step('Android の検査', c.android, EST.android, run.conclusion === 'success'),
-          step('画面の検査', c.browser, EST.browser, run.conclusion === 'success'),
+          step('Android の検査', c.android, EST.android, run.conclusion === 'success', c.merged),
+          step('画面の検査', c.browser, EST.browser, run.conclusion === 'success', c.merged),
         ];
         const behind = runs.some(r => r.created < run.created && active(phase(r)));
         const spent = now() - run.ended;
@@ -248,7 +249,8 @@
         }[p];
         const hint = p === 'failed' ? 'この版は公開されません。本番は前の版のままです。'
           : p === 'stopped' ? 'この版は出ていません。次の版が公開されると、一緒に反映されます。'
-            : published ? '' : left < 5 ? 'いつもより時間がかかっています。'
+            : p === 'live' && run.status !== 'completed' ? '合格を確かめてから公開しました。いまの検査は、念のための確認か、アプリの配布のためのものです。'
+              : published ? '' : left < 5 ? 'いつもより時間がかかっています。'
               : `あと約${left < 90 ? Math.ceil(left / 10) * 10 + '秒' : Math.round(left / 60) + '分'}（${clock(end)} 頃）`;
         const whole = published ? 1 : !active(p) ? 1 : Math.min(.99, (now() - run.created) / Math.max(1, end - run.created));
         return { p, steps, state, hint, whole, bad: late || p === 'failed' || p === 'stopped' };
@@ -337,7 +339,10 @@
         try {
           const res = await fetch(`/data/deploy.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
           const data = res.ok ? await res.json() : null;
-          if (data && /^[a-f0-9]{40}$/.test(data.commit)) deploy = { commit: data.commit, built: sec(data.built_at) || 0 };
+          if (data && /^[a-f0-9]{40}$/.test(data.commit)) {
+            if (deploy && deploy.commit !== data.commit && quota.left >= 10) nextAt = Math.max(now(), blockedUntil); // 公開が終わったら、検査の結果もすぐ読む
+            deploy = { commit: data.commit, built: sec(data.built_at) || 0 };
+          }
           else if (deploy === undefined) deploy = null;
         } catch (_) { if (deploy === undefined) deploy = null; }
       }
@@ -359,15 +364,20 @@
             started: starts.length ? Math.min(...starts) : 0, ended: done ? Math.max(...all.map(x => x.completed_at ? sec(x.completed_at) : 0)) : 0
           };
         };
-        checks.set(run.sha, { android: newest('android', 'github-actions'), browser: newest('browser', 'github-actions'), pages: newest('Cloudflare Pages', 'cloudflare-workers-and-pages') });
+        const android = newest('android', 'github-actions'), browser = newest('browser', 'github-actions');
+        // main の検査は、同じ中身のブランチが合格済みなら省く（magi-chat-validation.yml）。そのとき両方が skipped になる
+        const skipped = name => list.some(x => (x.name === name || x.name.startsWith(name + ' (')) && x.app?.slug === 'github-actions' && x.conclusion === 'skipped');
+        checks.set(run.sha, { android, browser, merged: !android && !browser && skipped('android') && skipped('browser'), pages: newest('Cloudflare Pages', 'cloudflare-workers-and-pages') });
         if (run.status === 'completed' && !active(phase(run))) settled.add(run.sha); // 同じ中身の合格で、検査の途中に公開されることがある
       }
 
       // 残りの回数を、回復する時刻まで持たせる間隔にする（1回の更新で最大2回読む）
       function schedule() {
-        const busyNow = runs.some(r => active(phase(r)));
+        const busyNow = runs.some(r => active(phase(r)) || r.status !== 'completed');
+        // 検査を省く版は、始まって30秒ほどで検査が終わる。取り込んだ直後だけ早く読み直す
+        const fresh = runs.some(r => phase(r) === 'checking' && now() - r.created < 45);
         const spread = quota.reset > now() ? (quota.reset - now()) / Math.max(1, Math.floor(quota.left / 2)) : 0;
-        nextAt = Math.max(now() + Math.max(busyNow ? 60 : 300, quota.left < 30 ? spread : 0), blockedUntil);
+        nextAt = Math.max(now() + Math.max(fresh ? 30 : busyNow ? 60 : 300, quota.left < 30 ? spread : 0), blockedUntil);
       }
 
       async function refresh() {
@@ -376,7 +386,7 @@
         try {
           const [data] = await Promise.all([github(`/actions/workflows/${GATE}/runs?branch=main&per_page=15`), readDeploy()]);
           runs = readRuns(data);
-          for (const sha of settled) { const r = runs.find(x => x.sha === sha); if (r && active(phase(r))) settled.delete(sha); } // 検査のやり直し
+          for (const sha of settled) { const r = runs.find(x => x.sha === sha); if (r && (active(phase(r)) || r.status !== 'completed')) settled.delete(sha); } // 検査のやり直し
           await readChecks(selected());
           error = '';
         } catch (e) {

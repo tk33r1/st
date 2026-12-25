@@ -42,6 +42,13 @@ export function syntheticReports({commit, runId, reports, stage, local = false},
     const run = JSON.parse(github('api', 'repos/tk33r1/st/actions/runs/' + runId));
     assert.equal(String(run.id), runId);
     assert(checkRun({workflow_runs: [run]}, commit), '指定したMAGI Chat Gateで対象コミットの合格を確認できない');
+    // マージ前のブランチの合格を使って検査を省いた実行も「合格」で終わる。配布には、このコミットで実際に検査した実行だけを使う。
+    const {jobs} = JSON.parse(github('api', 'repos/tk33r1/st/actions/runs/' + runId + '/jobs?per_page=100'));
+    const ran = kind => {
+      const group = Array.isArray(jobs) ? jobs.filter(job => job.name === kind || job.name.startsWith(kind + ' (')) : [];
+      return group.length > 0 && group.every(job => job.conclusion === 'success');
+    };
+    assert(ran('browser') && ran('android'), '指定したMAGI Chat Gateは検査を省いている。対象コミットのSHAを指定して検査を起動し、その実行IDを使う');
   }
   if (local || runId === undefined) {
     return {browser: readJson(join(reports, 'browser.json')), android: readJson(join(reports, 'android.json'))};
