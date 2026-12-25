@@ -19138,7 +19138,7 @@ function accountReadSettings() {
       } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0(); // 別のタブで方法が変わった
       account = current;
       // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる
-      if (current.ended) showToast(tr('Your password was changed, so you were signed out. Sign in again.', 'パスワードを変更したので、サインアウトしました。もう一度サインインしてください。'), 'info');
+      if (current.ended) showToast(tr('Sign in again. For safety, changing your password signs you out everywhere.', 'パスワードの変更後は、安全のため、もう一度サインインしてください。'), 'info');
       if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
@@ -19915,7 +19915,7 @@ function accountReadSettings() {
         // オフの間に決めても入れないので、オンのときだけ出す。有無が分からない人には、「無い」とも「変える」とも言わない
         if (!asking && !unknown && (on || !gated)) card(passwordTitle(), tr('Set it from a link we email you. This also works if you forgot it.', '届いたメールのリンクから決めます。忘れたときも同じです。'), '',
           ['password-reset', accountPassword ? tr('Change', '変更') : tr('Set', '決める'), passwordTitle(), () => showAccountView('password-reset')]);
-        if (!asking && !gated && removableMethod('passkey')) card(tr('Remove password', 'パスワードを外す'), tr('You will no longer be able to sign in with your email.', 'メールアドレスでは入れなくなります。'), '',
+        if (!asking && !unknown && !gated && removableMethod('passkey')) card(tr('Remove password', 'パスワードを外す'), tr('You will no longer be able to sign in with your email.', 'メールアドレスでは入れなくなります。'), '',
           ['unlink-passkey', tr('Remove', '外す'), tr('Remove password', 'パスワードを外す'), () => showAccountView('unlink-passkey')]);
         big('back', tr('Back', '戻る'), () => showAccountView('manage'));
       } else if (accountView === 'manage') {
