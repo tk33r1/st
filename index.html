@@ -5412,7 +5412,7 @@
     // 手動で選んだ言語だけを保存し、未設定なら読み込みごとにブラウザの優先言語に合わせる。
     const savedLanguage = safeGet(languageKey);
     const browserLanguage = /^ja(?:-|$)/i.test(navigator.language) ? 'ja' : 'en';
-    let currentLang = savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
+    let currentLang = location.hostname.endsWith('.pages.dev') && /[?&]ja/.test(location.search) ? 'ja' : savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
     // Inline translator: tr('English', '日本語'). Falls back to English when the
     // Japanese argument is omitted, so partially-translated strings stay safe.
     const tr = (en, ja) => (currentLang === 'ja' && ja != null) ? ja : en;
