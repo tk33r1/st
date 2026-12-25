@@ -1265,7 +1265,7 @@ test('認証アプリ: 足したばかりの方法・別の人では登録でき
   assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal(await me.finish(await me.start({ intent: 'totp-add' }), { ...google, auth_time: nowSeconds() }), 'too-new-totp');
   assert.equal(await me.finish(await me.start({ intent: 'totp-add' }), { sub: 'google-oauth2|2', auth_time: nowSeconds() }), 'mismatch');
   const only = setup(TOTP), other = browser(only); await other.signIn(google); assert.deepEqual(await appOf(other), { on: false, ready: true }); assert.equal((await other.start({ intent: 'totp-add' })).status, 409); assert.equal(await post(other, ''), '409 no_password');
-  const lost = setup(TOTP), him = browser(lost), { secret, codes } = await withApp(lost, him); lost.env.TOTP_KEY = ''; const pc = await stuck(lost);
+  const lost = setup(TOTP), him = browser(lost), { secret, codes } = await withApp(lost, him); lost.env.TOTP_KEY = ''; { const { on, ready, left } = await appOf(him); assert.deepEqual([on, ready, left], [true, false, 10]); } const pc = await stuck(lost);
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/user/code?s=badapp'); assert.equal(where(await codeAnswer(pc, { recovery: codes[0] })), '/#account=signed-in');
   // メールアドレスの登録ごと外すか、アカウントを消すと、鍵も回復コードも残さない
   lost.env.TOTP_KEY = TOTP.TOTP_KEY; assert.equal(await him.finish(await him.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.equal(await him.through(await him.start({ intent: 'unlink', method: 'passkey' }), { ...PWD, auth_time: nowSeconds() }), 'unlinked');

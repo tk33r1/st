@@ -19933,9 +19933,9 @@ function accountReadSettings() {
             : bare ? tr('Asked when you sign in with a password from a new browser. You have no password now', 'パスワードで、初めてのブラウザから入るときに聞きます。いまはパスワードが未設定です')
             : accountGate === 'shut' ? tr('On · Your password is off now. Asked when you turn it on and sign in with it', 'オン・いまはパスワードがオフです。オンにして、それで入るときに聞きます')
             : tr('On · Asked when you sign in with your password from a new browser', 'オン・パスワードで、初めてのブラウザから入るときに聞きます'), '');
-          second(tr('Authenticator app', '認証アプリ'), on ? tr('On · ', 'オン・回復コードは') + appCodes() : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
+          second(tr('Authenticator app', '認証アプリ'), on ? (accountTotp.ready === false ? tr('Only recovery codes work right now · ', 'いまは回復コードだけ使えます・') : tr('On · ', 'オン・回復コードは')) + appCodes() : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
             : bare ? tr('Available once you set a password', 'パスワードを決めると使えます') : tr('Asks for a code from an app instead of your email', 'メールの代わりに、アプリに出るコードを聞きます'), '',
-            on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : !bare && accountTotp.ready !== false && ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', on && accountTotp.left < 3);
+            accountTotp.ready === false ? false : on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : !bare && ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', on && accountTotp.left < 3);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(...accountSyncing()
           ? [tr('Automatic', '自動'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
