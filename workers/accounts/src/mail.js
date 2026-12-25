@@ -37,3 +37,24 @@ export const sendChanged = (env, to, maybe = false) => send(env, to, maybe ? 'tk
 心当たりが無い場合は、https://tk.st/contact/ からすぐにご連絡ください。
 
 ${maybe ? 'Someone asked to change the email address on your tk.st account from this one. It may not have changed.' : 'The email address on your tk.st account was changed from this one.'} If this was not you, contact us at https://tk.st/contact/ right away.`);
+// 認証アプリと回復コードの知らせ。だれかが本人になりすましたときに気付けるように、変えたときと使ったときに送る。
+// [件名, 本文, 心当たりが無いとき, 英語]
+const reset = 'https://tk.st/ のサインインの画面にある「アカウントにログインできませんか？」から、パスワードを決め直してください。', contact = 'https://tk.st/contact/ からすぐにご連絡ください。';
+const NOTICES = {
+  added: ['認証アプリを登録しました', 'tk.st のアカウントに、認証アプリを登録しました。初めてのブラウザからパスワードで入るときは、メールのコードの代わりに、アプリに出るコードを入れてください。', reset + 'そのうえで、' + contact, 'An authenticator app was added to your tk.st account. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
+  replaced: ['認証アプリを替えました', 'tk.st のアカウントの認証アプリを、新しいものに替えました。前のアプリのコードと、前の回復コードは、もう使えません。', reset + 'そのうえで、' + contact, 'The authenticator app on your tk.st account was replaced. The old recovery codes no longer work. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
+  removed: ['認証アプリを外しました', 'tk.st のアカウントから、認証アプリと回復コードを外しました。初めてのブラウザからパスワードで入るときは、メールのコードを入れてください。', reset + 'そのうえで、' + contact, 'The authenticator app and recovery codes were removed from your tk.st account. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
+  codes: ['回復コードを作り直しました', 'tk.st のアカウントの回復コードを、新しく作り直しました。前の回復コードは、もう使えません。', reset + 'そのうえで、' + contact, 'New recovery codes were made for your tk.st account. The old ones no longer work. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
+  recovery: ['回復コードでサインインしました', 'tk.st のアカウントに、回復コードを使ってサインインしました。使ったコードは、もう使えません。残りは{n}個です。\n認証アプリを使えなくなったときは、「アカウントの管理」で、新しいアプリを登録してください。', reset + 'そのうえで、' + contact, 'Someone signed in to your tk.st account with a recovery code. {n} codes are left. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
+  tries: ['サインインのコードが続けて違いました', 'あなたのパスワードで、初めてのブラウザから tk.st にサインインしようとして、認証アプリか回復コードのまちがいが続きました。サインインはしていません。', 'だれかがあなたのパスワードを知っています。' + reset, 'Someone entered your password but then several wrong codes. They did not get in. If this was not you, someone knows your password. Choose a new one from the sign-in screen at https://tk.st/.'],
+  'tries-passkey': ['サインインのコードが続けて違いました', '初めてのブラウザから tk.st にサインインしようとして、認証アプリか回復コードのまちがいが続きました。サインインはしていません。', 'パスワードを使っている方は、' + reset + '「アカウントの管理」で、覚えのないパスキーがあれば外してください。', 'Someone tried to sign in to your tk.st account and entered several wrong codes. They did not get in. If this was not you, choose a new password and remove any passkey you do not recognize.'],
+};
+export const sendNotice = (env, to, kind, left) => {
+  const [subject, body, stranger, english] = NOTICES[kind], fill = value => value.replace('{n}', left);
+  return send(env, to, 'tk.st の' + subject, `${fill(body)}
+
+ご本人なら、何もしなくて大丈夫です。
+心当たりが無い場合は、${stranger}
+
+${fill(english)}`);
+};
