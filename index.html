@@ -19534,7 +19534,7 @@ function accountReadSettings() {
         return button;
       }
       const gateFact = () => accountGate === 'open' ? (until => tr(`On until ${until}`, `${until} までオン`))(new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' })) : tr('Off. Sign in with your passkey', 'オフ。パスキーで入ります');
-      const passwordTitle = () => accountPassword ? tr('Change your password', 'パスワードを変える') : tr('Set a password', 'パスワードを決める');
+      const passwordTitle = () => accountPassword ? tr('Change your password', 'パスワードを変える') : tr('Set a new password', '新しいパスワードを決める');
       const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
       const big = (...args) => { const button = row(...args); button.className = 'account-button'; return button; };
       const confirmView = (heading, body, cancel, back, value, label, run, danger = true) => {
@@ -19622,8 +19622,8 @@ function accountReadSettings() {
       } else if (accountView === 'password-reset') {
         // パスキーだけで登録した人。Auth0 では、再設定のメールからパスワードを決める
         confirmView(passwordTitle(),
-          tr('On the next page, continue with your email, choose “Can’t log in to your account?”, and set a password from the email you receive.',
-            '次の画面で、メールアドレスのまま進み、「アカウントにログインできませんか？」を選ぶと、パスワードを決めるためのメールが届きます。'),
+          tr('On the next page, continue with your email, choose “Can’t log in to your account?”, and set a new password from the email you receive.',
+            '次の画面で、メールアドレスのまま進み、「アカウントにログインできませんか？」を選ぶと、新しいパスワードを決めるためのメールが届きます。'),
           tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
           'password-reset-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
       } else if (accountView === 'password' || accountView === 'passkey' && !user.methods.includes('passkey')) {
@@ -19913,9 +19913,9 @@ function accountReadSettings() {
         const toggle = row('password-gate', '', () => accountGate === 'open' ? accountAction(() => accountSetPassword(false)) : showAccountView('password-open'));
         toggle.className = 'account-toggle'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(on)); toggle.setAttribute('aria-label', tr('Turn on for 1 hour', '1時間だけオンにする'));
         card(tr('Turn on for 1 hour', '1時間だけオンにする'), gateFact()).append(toggle);
-        // オフの間に決めても入れないので、オンのときだけ出す。「まだ無いとき」と言うのは、有無が分からない人にだけ（聞いている間は出さない）
+        // オフの間に決めても入れないので、オンのときだけ出す。有無が分からない人には、「無い」とも「変える」とも言わない（聞いている間は出さない）
         const reset = passwordTitle();
-        if (on && accountPassword !== undefined) card(reset, accountPassword ? tr('Also if you forgot it', '忘れたときも、ここから変えられます') : tr('If you have none or forgot it', 'まだ無いときや、忘れたとき'), '',
+        if (on && accountPasskey !== 'asking') card(reset, accountPassword ? tr('Also if you forgot it', '忘れたときも、ここから変えられます') : tr('You set it from an email', '届いたメールから決められます'), '',
           ['password-reset', accountPassword ? tr('Change', '変える') : tr('Set', '決める'), reset, () => showAccountView('password-reset')]);
         big('back', tr('Back', '戻る'), () => showAccountView('manage'));
       } else if (accountView === 'manage') {
