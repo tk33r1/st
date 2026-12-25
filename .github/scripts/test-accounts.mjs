@@ -695,6 +695,12 @@ test('パスワードの有無: Auth0 の一覧に載らなくても、入った
   ctx.auth0.methods = [200, [KEY('passkey|b')]]; assert.equal((await state()).closed, true);
   // パスワードで登録した人
   const other = setup(GUARD), her = browser(other); assert.equal(await her.signIn(by('pwd')), 'created'); assert.deepEqual([(await state(her)).password, (await state(her)).gate], [true, 'none']);
+  // ほかの方法で登録した人が、あとから足したとき。パスキーで足した人には「オフにした」と知らせず、ほかの端末もそのまま
+  for (const [name, result] of [['passkey', 'linked'], ['pwd', 'linked-shut']]) {
+    const more = setup(GUARD), pc = browser(more), phone = browser(more); await pc.signIn(google); await phone.signIn(google); more.auth0.methods = [200, [KEY()]];
+    assert.equal(await pc.finish(await pc.start({ intent: 'link', method: 'passkey' }), by(name)), result);
+    assert.equal(!!(await phone.session()).user, name === 'passkey'); await pc.session(); assert.equal((await state(pc)).password, name === 'pwd' ? true : null); assert.equal(gateRow(more), 'shut');
+  }
 });
 
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {
