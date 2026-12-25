@@ -5877,6 +5877,9 @@ function cleanAgentAlternativesItem(item) {
     // Every ←/→/↑↓ list in here — both tab bars, IntelliSense, the command palette — wraps
     // the same way, and each used to re-derive the `+ len) % len` trick on its own.
     const wrapIndex = (i, dir, len) => (i + dir + len) % len;
+    // Where Home, End or an arrow key moves to in such a list. Callers filter the keys they accept.
+    const stepIndex = (key, i, len) => key === 'Home' ? 0 : key === 'End' ? len - 1
+      : wrapIndex(i, key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1, len);
     // 変換中（または変換を確定した直後）のキーは IME のもの。Safari は確定の Enter を
     // compositionend の後に isComposing=false・keyCode 229 で送るので、両方を見る。
     const isImeKey = e => e.isComposing || e.keyCode === 229;
@@ -6321,11 +6324,11 @@ function cleanAgentAlternativesItem(item) {
       const color = iconColor(cmd);
       const desc = cmd === 'meditation' && meditationStage ? 'meditation status' : cdesc(cmd);
       const pending = extPending.has(cmd);
-      // The install and uninstall buttons differ only in class, label and title.
+      // The install and uninstall buttons differ only in class, label and title (the busy wording is EXT_ACTIONS').
       const act = isInstalled
-        ? { kind: 'uninstall', label: tr('Uninstall', 'アンインストール'), busy: tr('Uninstalling', 'アンインストール中'),
+        ? { kind: 'uninstall', label: tr('Uninstall', 'アンインストール'),
           title: ` title="${tr(`Uninstall ${esc(cmd)}`, `${esc(cmd)} をアンインストール`)}"` }
-        : { kind: 'install', label: tr('Install', 'インストール'), busy: tr('Installing', 'インストール中'), title: '' };
+        : { kind: 'install', label: tr('Install', 'インストール'), title: '' };
       return `
         <div class="ext-card p-2 border border-color rounded bg-surface-alt">
           <div class="ext-icon" style="background:linear-gradient(135deg,${color},${color}b3)">${esc(tm.icon)}</div>
@@ -6337,7 +6340,7 @@ function cleanAgentAlternativesItem(item) {
             <div class="text-[10px] text-secondary truncate" title="${esc(desc)}">${esc(desc)}</div>
           </div>
           <div class="ext-author text-[10px] text-secondary truncate">ST</div>
-          <button class="ext-${act.kind}-btn ext-btn ext-btn-block ext-btn-${act.kind}" data-ext="${cmd}" ${pending ? 'disabled' : ''}${act.title}>${pending ? `<span class="ext-spinner"></span> ${act.busy}` : act.label}</button>
+          <button class="ext-${act.kind}-btn ext-btn ext-btn-block ext-btn-${act.kind}" data-ext="${cmd}" ${pending ? 'disabled' : ''}${act.title}>${pending ? `<span class="ext-spinner"></span> ${EXT_ACTIONS[act.kind].spinner()}` : act.label}</button>
         </div>
       `;
     }
@@ -6694,14 +6697,9 @@ function cleanAgentAlternativesItem(item) {
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         closeTab(cmd); focusTab(activeTab);
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      } else if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
         e.preventDefault();
-        const i = tabOrder.indexOf(cmd);
-        if (i >= 0 && tabOrder.length) focusTab(tabOrder[wrapIndex(i, e.key === 'ArrowRight' ? 1 : -1, tabOrder.length)]);
-      } else if (e.key === 'Home' || e.key === 'End') {
-        // #panel-tabs と同じく両端へ移る（矢印と同じで、選ぶのは Enter/Space）
-        e.preventDefault();
-        if (tabOrder.length) focusTab(tabOrder[e.key === 'Home' ? 0 : tabOrder.length - 1]);
+        focusTab(tabOrder[stepIndex(e.key, tabOrder.indexOf(cmd), tabOrder.length)]);
       }
     });
 
@@ -10491,14 +10489,10 @@ function cleanAgentAlternativesItem(item) {
     DOM.panelTabs.addEventListener('keydown', (e) => {
       const t = e.target.closest('.panel-tab'); if (!t) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPanel(t.dataset.panel); return; }
-      const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
-      if (!keys.includes(e.key)) return;
+      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
       e.preventDefault();
       const tabs = [...DOM.panelTabs.querySelectorAll('.panel-tab')];
-      const i = tabs.indexOf(t);
-      const next = e.key === 'Home' ? 0
-        : e.key === 'End' ? tabs.length - 1
-          : wrapIndex(i, e.key === 'ArrowRight' ? 1 : -1, tabs.length);
+      const next = stepIndex(e.key, tabs.indexOf(t), tabs.length);
       // Follow the focus, like VS Code and the APG's automatic-activation pattern: showPanel
       // rewrites the tabindexes, so focus() has to come after it.
       showPanel(tabs[next].dataset.panel);
@@ -18157,10 +18151,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         const rows = [...options.querySelectorAll('button')];
         if (!rows.length || e.target.matches('input')) return;
         e.preventDefault();
-        const index = rows.indexOf(e.target);
-        const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1
-          : wrapIndex(index, e.key === 'ArrowUp' ? -1 : 1, rows.length);
-        rows[next].focus();
+        rows[stepIndex(e.key, rows.indexOf(e.target), rows.length)].focus();
       });
       if (closeBtn) closeBtn.addEventListener('click', close);
       if (anchor) window.addEventListener('resize', () => { if (dialog.open) positionAnchoredDialog(dialog, anchor); });
@@ -19276,7 +19267,12 @@ function accountReadSettings() {
       const removableMethod = method => user.methods.includes(method) && account.enabled && account.deletable && user.methods.some(other => other !== method && accountOffered().includes(other));
       const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
       const big = (...args) => { const button = row(...args); button.className = 'account-button'; return button; };
-      const confirmView = (heading, body, cancel, back, value, label, run, danger = true) => {
+      const enterPresses = (input, button) => input.addEventListener('keydown', event => { if (event.key === 'Enter' && !isImeKey(event)) { event.preventDefault(); button.click(); } });
+      // 本人確認が済んでいれば実行するボタン、まだなら確認に進むボタン（confirmView の value・label・run）
+      const verified = (done, value, start) => confirmed ? done : [value, tr('Continue', '本人確認に進む'), start];
+      const verifiedRemove = (value, start) => verified(['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)], value, start);
+      const verifyFirst = () => confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。');
+      const confirmView = (heading, body, back, value, label, run, danger = true, cancel = tr('Cancel', 'キャンセル')) => {
         title(heading); text(accountName()); text(body, 'account-lead'); note('account-alert');
         big('cancel', cancel, back); big(value, label, run).classList.toggle('danger', danger);
       };
@@ -19337,35 +19333,35 @@ function accountReadSettings() {
         confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
           tr('Your sign-in methods and all data saved in your account will be deleted. This cannot be undone. Chats on your devices are kept.',
             'サインインの方法と、アカウントに保存したデータをすべて削除します。元に戻せません。各端末の会話は残ります。'),
-          tr('Keep account', '削除しない'), () => { accountDeleting = false; accountNote = ''; renderAccount(true); },
-          'delete-confirm', tr('Delete account', 'アカウントを削除する'), () => accountAction(accountDelete));
+          () => { accountDeleting = false; accountNote = ''; renderAccount(true); },
+          'delete-confirm', tr('Delete account', 'アカウントを削除する'), () => accountAction(accountDelete), true, tr('Keep account', '削除しない'));
       } else if (accountView === 'delete') {
         confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
           tr('To confirm it is you, sign in once more. Nothing is deleted until you confirm on the next screen.',
             '本人確認のため、もう一度サインインします。そのあとの画面で確認するまで、何も削除しません。'),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          () => showAccountView('manage'),
           'delete-start', tr('Continue', '本人確認に進む'), () => accountStart('delete'));
       } else if (removing) {
         const name = removing === 'passkey' && passwordless() ? methodName(removing) : rowName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
         confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
           tr(`You will no longer be able to sign in to this account with ${name}.${removing === 'passkey' ? ' Your passkey, if you have one, is deleted with it.' : ''} Your other sign-in methods and saved data are kept, and your other devices are signed out.${confirmed ? '' : ` To confirm it is you, sign in once more with ${name} or a method you have used for a while. Nothing is removed until you confirm on the screen after that.`}`,
             `${ja}では入れなくなります。${removing === 'passkey' ? 'パスキーがあれば、一緒に削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。${confirmed ? '' : `本人確認のため、${ja}か、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。`}`),
-          tr('Cancel', 'キャンセル'), () => showAccountView(removing === 'passkey' ? 'password-settings' : 'manage', 'unlink-' + removing),
-          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
+          () => showAccountView(removing === 'passkey' ? 'password-settings' : 'manage', 'unlink-' + removing),
+          ...verifiedRemove('unlink-start', () => accountStart('unlink', removing)));
       } else if (accountView === 'password-open' || accountView === 'confirm-password-open') {
         confirmView(passwordless() ? tr('Set a password?', 'パスワードを決めますか？') : tr('Turn on your password for 1 hour?', 'パスワードを1時間だけオンにしますか？'),
           (passwordless() ? tr('Your password will be on for 1 hour. In that time, choose Set and use the link we email you.', '1時間だけパスワードをオンにします。その間に「決める」を押すと、パスワードを決めるリンクをメールで送ります。')
             : tr('Use this only to sign in on a device that can’t use passkeys. Your account is less protected while it is on. It turns off by itself after 1 hour, and devices you signed in to stay signed in.', 'パスキーを使えない端末で入るときだけ使ってください。オンの間は、守りが弱くなります。1時間で自動でオフに戻ります。その間に入った端末は、そのまま使えます。'))
-            + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
-          tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
-          ...confirmed ? ['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))] : ['password-open-start', tr('Continue', '本人確認に進む'), () => accountStart('password-open')]);
+            + verifyFirst(),
+          () => showAccountView('password-settings'),
+          ...verified(['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))], 'password-open-start', () => accountStart('password-open')));
       } else if (accountView === 'password-reset') {
         // パスワードを変えるのも、忘れたときも、まだ無いときも、Auth0 から届くメールで決める
         const after = passwordless() ? tr('Setting it signs you out everywhere.', '決めると、すべての端末でサインアウトします。') : tr('Changing it signs you out everywhere.', '変えると、すべての端末でサインアウトします。');
         confirmView(passwordTitle(),
           mailTo() ? tr(`We will email a link to ${mailTo()}. Open it to set a new password. ${after}`, `${mailTo()} にメールを送ります。届いたリンクを開いて、新しいパスワードを決めてください。${after}`)
             : tr('We will email a link to your registered address. Open it to set a new password. ' + after, '登録したメールアドレスにメールを送ります。届いたリンクを開いて、新しいパスワードを決めてください。' + after),
-          tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
+          () => showAccountView('password-settings'),
           'password-mail', tr('Send email', 'メールを送る'), () => accountAction(accountMailPassword), false);
       } else if (accountView === 'password' || accountView === 'passkey' && !user.methods.includes('passkey')) {
         // どちらも、メールアドレスの登録から始まる
@@ -19374,7 +19370,7 @@ function accountReadSettings() {
           (email ? tr(`On the next page, continue with ${email} as entered. Other email addresses are not accepted.`, `次の画面は、メールアドレスの欄を ${email} のまま進んでください。ほかのメールアドレスでは追加できません。`)
             : tr('On the next page, enter your email address.', '次の画面で、メールアドレスを入れて進んでください。'))
             + (passkey ? tr(' You can then create a passkey.', 'そのあと、パスキーを作る画面が出ます。') : tr(' If you are offered a passkey, continue without one to set a password.', 'パスキーを作る画面が出たら、作らずに進むと、パスワードを決められます。')),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          () => showAccountView('manage'),
           accountView + '-start', tr('Continue', '進む'), () => accountStart('link', 'passkey'), false);
       } else if (accountView === 'passkey' && accountPasskeys.length) {
         // 2つ目から。その端末で、手元のパスキー（QR コード）を使って入ると、Auth0 が、その端末用のパスキーを作る画面を出す（Local enrollment）
@@ -19391,7 +19387,7 @@ function accountReadSettings() {
         confirmView(tr('Change your email address', 'メールアドレスを変更'),
           tr('First, sign in once more to confirm it is you. Then enter the new address and the code sent to it.', '先に、本人確認のためもう一度サインインします。次に、新しいアドレスと、届いたコードを入れます。')
             + (user.methods.includes('passkey') && accountPassword ? tr(' Your password stays the same.', 'パスワードはそのままです。') : ''),
-          tr('Cancel', 'キャンセル'), () => showAccountView('profile'),
+          () => showAccountView('profile'),
           'email-start', tr('Continue', '本人確認に進む'), () => accountStart('email'), false);
       } else if (accountView === 'passkey') {
         confirmView(tr('Add a passkey', 'パスキーを追加'),
@@ -19399,21 +19395,21 @@ function accountReadSettings() {
             + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t log in to your account?”.', 'パスワードが無いときは、「アカウントにログインできませんか？」から決めてください。'))
             + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '')
             + (accountPasskey === false ? '' : tr(' If you signed up with a passkey, you already have one.', 'パスキーで登録した方は、もうあるので追加は要りません。')),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          () => showAccountView('manage'),
           'passkey-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
       } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
         const key = savedPasskey();
         if (key?.id) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
           tr(`You will no longer be able to sign in with this one: ${passkeyName(key)} (${passkeyFacts(key)}).`, `「${passkeyName(key)}」（${passkeyFacts(key)}）では入れなくなります。`)
             + (key.others ? tr(' Your other passkeys are kept.', 'ほかのパスキーは残ります。') : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。')
-            + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
-          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove', undefined, { passkey: key.id })]);
+            + verifyFirst(),
+          () => showAccountView('manage'),
+          ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, { passkey: key.id })));
         else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
           tr('You will no longer be able to sign in with a passkey. Use your email and password instead. No password yet? Set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out.', 'パスキーでは入れなくなり、メールアドレスとパスワードで入ります。パスワードが無いときは、サインインの画面の「アカウントにログインできませんか？」から決めてください。ほかの端末はサインアウトします。')
             + (confirmed ? '' : tr(' First, sign in once more with your email or an older method to confirm it is you.', '先に、本人確認のため、メールアドレスか前からある方法でもう一度サインインします。')),
-          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
-          ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove')]);
+          () => showAccountView('manage'),
+          ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove')));
       } else if (adjusting) {
         const draft = accountDraft, crop = draft.crop, { image } = crop, MAX = 4;
         title(tr('Adjust image', '画像を調整'));
@@ -19496,7 +19492,7 @@ function accountReadSettings() {
           });
         });
         save.classList.add('primary');
-        input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); save.click(); } });
+        enterPresses(input, save);
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), leave), save); accountOptions.append(actions);
       } else if (mailing) {
         // 本人確認から戻ったところ。新しいアドレスにコードを送り、入れてもらってから切り替える
@@ -19565,7 +19561,7 @@ function accountReadSettings() {
         }
         const next = mail.sent ? big('email-verify', tr('Change', '変更する'), change) : big('email-send', tr('Send code', 'コードを送る'), send);
         next.classList.add('primary');
-        for (const input of [to, code]) input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); next.click(); } });
+        for (const input of [to, code]) enterPresses(input, next);
         actions.prepend(big('cancel', tr('Cancel', 'キャンセル'), () => { keepMail(null); showAccountView('manage'); }));
         actions.append(next); accountOptions.append(actions);
       } else if (editing) {
@@ -19624,7 +19620,7 @@ function accountReadSettings() {
         const pick = row('photo', '', () => file.click());
         pick.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h3.2L9 5.5h6L16.8 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg>';
         photo.prepend(pick);
-        name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); save.click(); } });
+        enterPresses(name, save);
         // 写真のところだけを描き直す（入力中の名前はそのまま）。写真を読み終わるまでは保存できない
         const paintPhoto = () => {
           pick.setAttribute('aria-label', draft.icon ? tr('Change photo', '写真を変える') : tr('Choose photo', '写真を選ぶ'));
