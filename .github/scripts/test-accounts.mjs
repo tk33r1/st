@@ -728,9 +728,10 @@ test('パスワードの有無: Auth0 がトークンごと断ったら、頼ま
   assert.match(again.searchParams.get('state'), /\.magi$/); assert.match(await me.finish(again, by('passkey')), /#account=created$/); assert.equal(ctx.auth0.owned, undefined); await me.session();
   again = new URL(await refuse(await me.start({ intent: 'login', method: 'passkey' }))); assert.equal(again.searchParams.has('screen_hint'), false); assert.equal(await refuse(again), ORIGIN + '/#account=denied');
   // ほかの方法を足す途中でも、だれの操作かは引き継ぐ
-  const more = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), her = browser(more); await her.signIn(google); more.auth0.methods = [200, [KEY()]];
+  const more = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), her = browser(more); await her.signIn(google); more.auth0.scope += ' read:users'; more.auth0.emails = { 'google-oauth2|1': 'g@example.com', 'auth0|1': 'g@example.com' }; more.auth0.methods = [200, [KEY()]];
   const url = await her.start({ intent: 'link', method: 'passkey' }), retry = new URL((await her.send('GET', `/user/api/callback?error=unauthorized_client&state=${url.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location'));
-  assert.equal(await her.finish(retry, by('passkey')), 'linked');
+  assert.deepEqual([url.searchParams.get('login_hint'), retry.searchParams.get('login_hint')], ['g@example.com', 'g@example.com']);
+  assert.equal(await her.finish(retry, { ...by('passkey'), name: 'g@example.com' }), 'linked');
 });
 
 test('パスワードの有無: Auth0 の一覧に載らなくても、入った印か決め直した記録で分かり、無いとは言わない', async () => {

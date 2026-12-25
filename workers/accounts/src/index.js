@@ -203,6 +203,7 @@ async function meditation(request, env) {
 }
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
+const hintOf = async (env, userId) => userId && deletable(env) ? management(env).then(call => emailOfUser(env, call, userId)).catch(() => '') : '';
 async function login(request, env) {
   requireSameOrigin(request, env);
   const body = await readJson(request, 1000);
@@ -227,7 +228,7 @@ async function login(request, env) {
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
-  const hint = connection && own && (passkey || body.method === 'passkey') && deletable(env) ? await management(env).then(call => emailOfUser(env, call, user.id)).catch(() => '') : '';
+  const hint = connection && own && (passkey || body.method === 'passkey') ? await hintOf(env, user.id) : '';
   const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page, hint },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink ? body.method : one });
   return json({ url }, 200, [browser]);
@@ -300,11 +301,12 @@ async function callback(request, env, log) {
      RETURNING intent, user_id, method, nonce, verifier, expires_at`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
-  // パスワードの有無を聞くトークンも頼んだ1回分が断られたら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない
+  // パスワードの有無を聞くトークンも頼んだ1回分が断られたら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、本人がそのトークンだけを断っても、サインインは止めない。
+  // どちらなのかは、始めてからの秒数で分かる（許可が無いときは、画面を出さずにすぐ断られる）
   const asked = params.get('error') && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
-    log('account_api_refused', String(params.get('error')).slice(0, 80));
-    const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false },
+    log('account_api_refused', String(params.get('error')).slice(0, 80), Math.round((Date.now() - transaction.expires_at + TRANSACTION) / 1000));
+    const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id) },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
   }
