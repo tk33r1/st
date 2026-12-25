@@ -1198,7 +1198,7 @@ test('認証アプリ: 回復コードは1つ1回だけ使え、使うと知ら�
   const next = await stuck(ctx); assert.equal(where(await codeAnswer(next, { recovery: codes[0] })), '/user/code?s=badrecovery&r=1');
   // 途中で失敗したら、使わなかったことに戻す
   const db = ctx.env.DB, prepare = db.prepare; db.prepare = sql => { if (sql.startsWith('DELETE FROM web_sessions')) throw new Error('d1'); return prepare(sql); };
-  assert.equal(where(await codeAnswer(next, { recovery: codes[1] })), '/user/code?s=failed'); db.prepare = prepare; assert.equal(where(await codeAnswer(next, { recovery: codes[1] })), '/#account=signed-in');
+  assert.equal(where(await codeAnswer(next, { recovery: codes[1] })), '/user/code?s=failed&r=1'); db.prepare = prepare; assert.equal(where(await codeAnswer(next, { recovery: codes[1] })), '/#account=signed-in');
   const third = await stuck(ctx), now = appCode(secret); db.prepare = sql => { if (sql.startsWith('DELETE FROM web_sessions')) throw new Error('d1'); return prepare(sql); };
   assert.equal(where(await codeAnswer(third, { code: now })), '/user/code?s=failed'); db.prepare = prepare; assert.equal(where(await codeAnswer(third, { code: now })), '/#account=signed-in');
   // 同時に2か所で使っても、通るのは1つだけ
@@ -1234,6 +1234,25 @@ test('認証アプリ: 替える・作り直す・外すには、いまのコー
   const plain = browser(ctx); assert.equal(await plain.finish(await plain.start(), PWD), '/user/code?s=sent'); // メールのコードに戻る
   // 知らせは、サインインのコードの枠を減らさない
   const used = Object.fromEntries(ctx.env.DB.db.prepare("SELECT key, count FROM counters WHERE key IN ('code-all', 'notice-all', 'notice-young')").all().map(row => [row.key, row.count])); assert.deepEqual(used, { 'code-all': 1, 'notice-all': 5, 'notice-young': 1 });
+});
+
+test('認証アプリ: 登録はどれか1つだけが済み、途中で失敗しても同じ鍵でやり直せ、ほかの端末と待っているサインインを残さない', async () => {
+  const ctx = setup(TOTP), one = browser(ctx), db = ctx.env.DB, batch = db.batch; await one.signIn(PWD); const old = browser(ctx); await old.finish(await old.start(), PWD);
+  const code = /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1]; assert.equal(where(await codeAnswer(old, { code })), '/#account=signed-in'); await old.session();
+  const ready = async who => { assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session(); return (await post(who, '')).secret; };
+  const [a, b] = [await ready(one), await ready(old)], late = browser(ctx); assert.equal(await late.finish(await late.start(), PWD), '/user/code?s=sent'); const mailed = /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  db.batch = async () => { throw new Error('d1'); }; assert.equal(await post(one, '/verify', { code: appCode(a, -1) }), '500 internal'); db.batch = batch;
+  const kept = db.db.prepare('SELECT * FROM login_transactions WHERE used = 5').get();
+  const { codes } = await post(one, '/verify', { code: appCode(a, -1) }); assert.equal(codes.length, 10);
+  assert.equal((await old.session()).user, null); assert.ok((await one.session()).user); assert.equal(await one.signIn(PWD), 'signed-in'); // この画面のブラウザには、続けて聞かない
+  assert.equal(await old.finish(await old.start(), PWD), '/user/code?s=app'); // 前に入ったことのあるブラウザにも聞く
+  // 登録と入れ違いに残った、メールのコードの行
+  db.db.prepare(`INSERT INTO login_transactions (${Object.keys(kept)}) VALUES (${Object.keys(kept).map(() => '?')})`).run(...Object.values(kept)); assert.equal(where(await codeAnswer(late, { code: mailed })), '/user/code?s=expired'); assert.equal((await late.session()).user, null);
+  // 2つの画面で同時に登録しても、済むのは1つ
+  const both = setup(TOTP), x = browser(both), y = browser(both); await x.signIn(PWD); for (const [name, value] of x.jar) y.jar.set(name, value); await y.session();
+  const make = async who => { assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session(); return (await post(who, '')).secret; };
+  const p = await make(x), q = await make(y), results = [await post(x, '/verify', { code: appCode(p, -1) }), await post(y, '/verify', { code: appCode(q, -1) })]; assert.equal(results[0].codes.length, 10); assert.equal(results[1], '409 totp_on');
+  assert.equal(where(await codeAnswer(await stuck(both), { recovery: results[0].codes[0] })), '/#account=signed-in'); assert.ok(b);
 });
 
 test('認証アプリ: 足したばかりの方法・別の人では登録できず、鍵の secret が無ければ出さず、消えても回復コードで入れる', async () => {

@@ -542,10 +542,12 @@ async function codeAnswer(request, env, log, ctx) {
     `UPDATE login_transactions SET verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') + 1) WHERE ${WAITING} AND state_hash = ?3 AND json_extract(verifier, '$.tries') < 5 RETURNING verifier`
   ).bind(...keys, key).first();
   if (!tried) return toCode(env, 'spent', page);
+  // 待っている間に、本人が認証アプリを登録した。メールのコードだけでは入れない
+  if (!totp && await hasTotp(env, row.user_id)) { await env.DB.prepare('DELETE FROM login_transactions WHERE state_hash = ?1').bind(key).run(); return toCode(env, 'expired', page); }
   const entry = JSON.parse(tried.verifier), { mail, tries } = entry;
   let used = null;
   if (totp) {
-    used = await useCode(env, row.user_id, form.get(recovery ? 'recovery' : 'code'), recovery ? 'recovery' : 'app', log);
+    used = await useCode(request, env, row.user_id, form.get(recovery ? 'recovery' : 'code'), recovery ? 'recovery' : 'app', log);
     if (!used.ok) {
       // パスワードは合っているのに、コードが続けて違う。本人でなければ、パスワードを知られている
       if (tries === 5 || used.why === 'limit') await later(ctx, notify(env, row.user_id, entry.sub, entry.via === 'password' ? 'tries' : 'tries-passkey', log, 1));
@@ -572,7 +574,8 @@ async function codeAnswer(request, env, log, ctx) {
   catch (error) {
     await env.DB.prepare("UPDATE login_transactions SET used = 5, verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') - 1) WHERE state_hash = ?1 AND used = 1").bind(key).run(); // 同じコードで、もう一度試せるように戻す
     await used?.undo();
-    throw error;
+    log('sign_in_failed', String(error?.message).slice(0, 80));
+    return toCode(env, 'failed', page, null, recovery);
   }
   if (recovery) await later(ctx, notify(env, mine.user_id, entry.sub, 'recovery', log));
   return response;
@@ -583,13 +586,14 @@ async function codeAnswer(request, env, log, ctx) {
 const hasTotp = async (env, userId) => !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
 const recoveryHash = (env, userId, code) => hmac(env.IP_SALT, `recovery:${userId}:${code}`);
 const later = async (ctx, work) => ctx ? ctx.waitUntil(work) : work;
-// 1日に試せるのは、認証アプリのコードが30回まで（1回に合うのは100万通りのうち3つ）。回復コードは別に数え、だれかがアプリの分を使い切っても、本人が入れるようにする
+// 1日に試せるのは、認証アプリのコードが1人30回まで（1回に合うのは100万通りのうち3つ）。回復コードは80ビットで当てられないので、1人の合計では数えない。
+// 数えると、パスワードを知った他人が使い切って、本人を締め出せる。同じ回線から100回で止める
 const TOTP_DAILY = { app: 30, recovery: 100 };
 // コードを1回分使う。合えば ok と、使わなかったことに戻す undo を返す。kind は、受け付ける種類（無ければ、どちらでも）
-async function useCode(env, userId, text, kind, log) {
+async function useCode(request, env, userId, text, kind, log) {
   const code = cleanCode(text), recovery = RECOVERY.test(code), wrong = { ok: false, why: 'wrong' };
   if (kind === 'app' && recovery || kind === 'recovery' && !recovery || !recovery && !/^\d{6}$/.test(code)) return wrong;
-  if (!await counter(env)(`totp-${recovery ? 'recovery' : 'app'}:${userId}`, TOTP_DAILY[recovery ? 'recovery' : 'app'])) { log('code_limit', 'totp'); return { ok: false, why: 'limit', recovery }; }
+  if (!await counter(env)(recovery ? `${await ipKey(env, request, 'totp-recovery')}:${userId}` : `totp-app:${userId}`, TOTP_DAILY[recovery ? 'recovery' : 'app'])) { log('code_limit', 'totp'); return { ok: false, why: 'limit', recovery }; }
   if (recovery) {
     // 消せた1回だけが通る
     const row = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, updated_at").bind(userId, 'code:' + await recoveryHash(env, userId, code)).first();
@@ -601,30 +605,43 @@ async function useCode(env, userId, text, kind, log) {
   try { step = await matchStep(await unseal(env, userId, JSON.parse(row.body).key), code); }
   catch (error) { log('totp_key', String(error?.message).slice(0, 80)); return wrong; } // TOTP_KEY が無いか、変わっている。回復コードでは入れる
   if (step === null) return wrong;
-  // 同じコードは、1回しか受け付けない（RFC 6238 の 5.2）。前より新しい番号に進められた1回だけが通る
-  const mine = await env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.key') = ?3 AND json_extract(body, '$.step') < ?2 RETURNING 1").bind(userId, step, JSON.parse(row.body).key).first();
+  // 同じコードは、1回しか受け付けない（RFC 6238 の 5.2）。読んだときの番号のまま、新しい番号に進められた1回だけが通る
+  const { key: sealed, step: last } = JSON.parse(row.body);
+  if (step <= last) return wrong;
+  const mine = await env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.key') = ?3 AND json_extract(body, '$.step') = ?4 RETURNING 1").bind(userId, step, sealed, last).first();
   // 使わなかったことに戻すのは、まだこのコードが最後のときだけ
-  return mine ? { ok: true, recovery, undo: () => env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.step') = ?3").bind(userId, JSON.parse(row.body).step, step).run() } : wrong;
+  return mine ? { ok: true, recovery, undo: () => env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.step') = ?3").bind(userId, last, step).run() } : wrong;
 }
-const putRow = (env, userId, id, rev, body, at = Date.now()) => env.DB.prepare(
-  "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND status = 'active' ON CONFLICT DO NOTHING"
-).bind(userId, id, rev, body, body.length, at);
+const putRow = (env, userId, id, rev, body, at = Date.now(), mark = null) => env.DB.prepare(
+  `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND status = 'active'
+   AND (?7 IS NULL OR EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?7 AND verifier = ?8)) ON CONFLICT DO NOTHING`
+).bind(userId, id, rev, body, body.length, at, mark?.state ?? null, mark?.token ?? null);
 // 新しい回復コード（rev は 2 から）。前のものは全部消す
-async function recoveryRows(env, userId) {
+async function recoveryRows(env, userId, mark) {
   const codes = newRecoveryCodes(), hashes = await Promise.all(codes.map(code => recoveryHash(env, userId, cleanCode(code))));
-  return { codes, rows: [env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(userId), ...hashes.map((hash, at) => putRow(env, userId, 'code:' + hash, at + 2, '1'))] };
+  return { codes, rows: hashes.map((hash, at) => putRow(env, userId, 'code:' + hash, at + 2, '1', undefined, mark)) };
 }
 // 本人への知らせ。だれかが本人になりすまして変えたときに、気付けるように送る。送れなくても、操作は止めない。
-// メールの枠はサインインのコードと分ける（一緒にすると、登録と解除を繰り返すだけで、みんなのコードが止まる）。作って7日たたないアカウントは、合わせて4通まで
-const NOTICE_DAILY = { all: 10, young: 4 };
-async function notify(env, userId, sub, kind, log, limit = 3) {
+// メールの枠はサインインのコードと分ける（一緒にすると、登録と解除を繰り返すだけで、みんなのコードが止まる）。1人は合わせて5通、作って7日たたないアカウントは全部で5通まで
+const NOTICE_DAILY = { person: 5, all: 15, young: 5 };
+async function notify(env, userId, sub, kind, log, limit = NOTICE_DAILY.person) {
+  const counted = [], day = new Date().toISOString().slice(0, 10);
+  // 送らなかった分は数えない
+  const forget = () => env.DB.batch(counted.map(name => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
   try {
     const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
-    const used = [[`totp-mail-${kind}:${userId}`, limit], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
-    for (const [name, most] of used) if (!await counter(env)(name, most)) { log('code_limit', name.split(':')[0]); return; }
+    const used = [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
+    for (const [name, most] of used) {
+      if (!await counter(env)(name, most)) { log('code_limit', name.split(':')[0]); return await forget(); }
+      counted.push(name);
+    }
     const email = await emailOf(await management(env), [sub]);
-    if (email) await sendNotice(env, email, kind, kind === 'recovery' ? await recoveryLeft(env, userId) : 0);
-  } catch (error) { log('notice_failed', String(error?.message).slice(0, 80)); }
+    if (!email) return await forget();
+    await sendNotice(env, email, kind, kind === 'recovery' ? await recoveryLeft(env, userId) : 0);
+  } catch (error) {
+    log('notice_failed', String(error?.message).slice(0, 80));
+    if (error?.name !== 'TimeoutError') await forget().catch(() => {}); // 返事だけが届かなかったときは、届いていることがある
+  }
 }
 const recoveryLeft = async (env, userId) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(userId).first()).n;
 // 画面に出す状態。null は、この仕組みを動かしていないか、メールアドレスの登録が無い人
@@ -642,15 +659,15 @@ async function totpUser(request, env) {
   return { user, code, sub: own.sub, browser, keys: [browser ? await sha256(browser) : '', user.id, Date.now()] };
 }
 // 登録を外すか替えるときと、回復コードを作り直すときは、いまの認証アプリか回復コードで確かめる。パスワードだけで外せると、2つ目の確認の意味が無くなる
-async function proven(env, it, log) {
+async function proven(request, env, it, log) {
   if (!await hasTotp(env, it.user.id)) throw new HttpError(409, 'totp_off');
-  const used = await useCode(env, it.user.id, it.code, null, log);
+  const used = await useCode(request, env, it.user.id, it.code, null, log);
   if (!used.ok) throw new HttpError(used.why === 'limit' ? 429 : 400, used.why === 'limit' ? used.recovery ? 'too_many_recovery' : 'too_many_codes' : 'wrong_code');
   return { ...it, used };
 }
 // 鍵を作って画面に渡す。アプリに出たコードが合うまで（totpVerify）、前の登録のまま何も変えない。鍵は暗号にして、本人確認の印に最長10分置く
 async function totpStart(request, env, log) {
-  const it = await totpUser(request, env), { user, keys } = it, change = it.code !== undefined, used = change && (await proven(env, it, log)).used;
+  const it = await totpUser(request, env), { user, keys } = it, change = it.code !== undefined, used = change && (await proven(request, env, it, log)).used;
   let { browser } = it, secret = newSecret();
   const key = await seal(env, user.id, secret), expires = Date.now() + TRANSACTION;
   if (change) {
@@ -672,27 +689,32 @@ async function totpVerify(request, env, log, ctx) {
   if (!row) throw new HttpError(403, 'confirm_required');
   const { key, over } = JSON.parse(row.verifier), step = await matchStep(await unseal(env, user.id, key), cleanCode(code));
   if (step === null) throw new HttpError(400, 'wrong_code'); // 鍵は本人の画面に出してあるので、試す回数は数えない
-  const mine = await env.DB.prepare('DELETE FROM login_transactions WHERE state_hash = ?1 AND used = 2 RETURNING 1').bind(row.state_hash).first();
-  if (!mine) throw new HttpError(403, 'confirm_required');
-  if (!over && await hasTotp(env, user.id)) throw new HttpError(409, 'totp_on'); // ほかの画面で、先に登録した
-  const { codes, rows } = await recoveryRows(env, user.id);
-  // 登録に使ったコードも、もう使えない
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), putRow(env, user.id, 'key', 1, JSON.stringify({ key, step })), ...rows, dropWaiting(env, user.id)]);
+  // 全部を1回で行う。印（token）を付けられた1つだけが、残りの行を書ける。途中で失敗すれば、何も変わらず、同じ鍵でもう一度試せる
+  const mark = { state: row.state_hash, token: randomToken() }, marked = 'EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?2 AND verifier = ?3)', { codes, rows } = await recoveryRows(env, user.id, mark);
+  const [mine] = await env.DB.batch([
+    env.DB.prepare("UPDATE login_transactions SET used = 1, verifier = ?2 WHERE state_hash = ?1 AND used = 2 AND (?3 OR NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?4 AND app = 'totp' AND id = 'key')) RETURNING 1").bind(mark.state, mark.token, over ? 1 : 0, user.id),
+    env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND ${marked}`).bind(user.id, mark.state, mark.token),
+    putRow(env, user.id, 'key', 1, JSON.stringify({ key, step }), undefined, mark), ...rows, // 登録に使ったコードも、もう使えない
+    // 前に入った他人が残らないように、ほかの端末はサインアウトし、入ったことのあるブラウザも忘れる
+    env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?4 AND ${marked}`).bind(user.id, mark.state, mark.token, user.hash),
+    env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND ${marked}`).bind(user.id, mark.state, mark.token),
+    env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser' AND ${marked}`).bind(user.id, mark.state, mark.token),
+  ]);
+  if (!mine.results.length) throw await hasTotp(env, user.id) && !over ? new HttpError(409, 'totp_on') : new HttpError(403, 'confirm_required'); // ほかの画面で、先に登録した
   await later(ctx, notify(env, user.id, sub, over ? 'replaced' : 'added', log));
-  return json({ codes }, 200, [cookie(BROWSER, '', 0)]);
+  return json({ codes }, 200, [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, user.id, log)]); // このブラウザは、いま確かめたところ
 }
 // メールか、前の認証アプリのコードを待っているサインインは、始めからやり直してもらう
 const dropWaiting = (env, userId) => env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used = 5').bind(userId);
 async function totpCodes(request, env, log, ctx) {
-  const { user, sub, used } = await proven(env, await totpUser(request, env), log);
+  const { user, sub, used } = await proven(request, env, await totpUser(request, env), log);
   const { codes, rows } = await recoveryRows(env, user.id);
-  try { await env.DB.batch(rows); } catch (error) { await used.undo(); throw error; }
+  try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(user.id), ...rows]); } catch (error) { await used.undo(); throw error; }
   await later(ctx, notify(env, user.id, sub, 'codes', log));
   return json({ codes });
 }
 async function totpRemove(request, env, log, ctx) {
-  const { user, sub, used } = await proven(env, await totpUser(request, env), log);
+  const { user, sub, used } = await proven(request, env, await totpUser(request, env), log);
   try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), dropWaiting(env, user.id)]); }
   catch (error) { await used.undo(); throw error; }
   await later(ctx, notify(env, user.id, sub, 'removed', log));
