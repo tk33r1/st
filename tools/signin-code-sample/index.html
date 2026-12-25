@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>メールのコードを入れてください - tk.st</title>
+<style>
+:root { color-scheme: light }
+* { box-sizing: border-box }
+body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; margin: 0; padding: 24px 16px; background: #f5f7f8; color: #172331; font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif }
+main { width: 100%; max-width: 400px; padding: 36px 32px 28px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(23, 35, 49, .1) }
+h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center }
+p { margin: 0 0 16px }
+.lead { color: #505f70; text-align: center }
+.note { padding: 10px 14px; border-radius: 8px; background: #dcf4e8; font-size: 14px }
+.note.bad { background: #fdecec; color: #991b1b }
+label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600 }
+input { display: block; width: 100%; height: 52px; margin-bottom: 14px; border: 1px solid #7d8995; border-radius: 8px; background: #fff; color: inherit; font: 600 24px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .3em; text-align: center }
+button, .button { display: block; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #08734f; color: #fff; font: inherit; font-size: 16px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer }
+button.plain { margin-top: 10px; border: 1px solid #dfe4e8; background: #fff; color: #172331 }
+button[aria-disabled="true"] { opacity: .6; cursor: default }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #08734f; outline-offset: 2px }
+.foot { margin: 20px 0 0; color: #505f70; font-size: 13px }
+.foot a { color: #08734f }
+.quit { margin: 14px 0 0; text-align: center; font-size: 14px }
+.quit a { color: #505f70 }</style></head><body><p style="position:fixed;inset:0 0 auto;margin:0;padding:8px 12px;background:#172331;color:#fff;font-size:13px;text-align:center">見本です。メールは届きません。正しいコードは 123456 です。</p><main>
+<h1>メールのコードを入れてください</h1>
+<p class="lead">このブラウザからは初めてのサインインなので、ご本人かを確かめます。</p>
+<p class="note ok" role="status">登録したメールアドレスに、コードを送りました。10分以内に入れてください。</p>
+<form method="post" action="#">
+<label for="code">6桁のコード</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>
+<button>続ける</button>
+</form>
+<form method="post" action="#"><input type="hidden" name="send" value="1"><button class="plain">コードを送り直す</button></form>
+<p class="foot">届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、<a href="/contact/">お問い合わせ</a>ください。</p>
+<p class="quit"><a href="#">サインインをやめる</a></p>
+</main><script>
+var views = {"sent":"\n\u003ch1>メールのコードを入れてください\u003c/h1>\n\u003cp class=\"lead\">このブラウザからは初めてのサインインなので、ご本人かを確かめます。\u003c/p>\n\u003cp class=\"note ok\" role=\"status\">登録したメールアドレスに、コードを送りました。10分以内に入れてください。\u003c/p>\n\u003cform method=\"post\" action=\"#\">\n\u003clabel for=\"code\">6桁のコード\u003c/label>\n\u003cinput id=\"code\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"20\" required autofocus>\n\u003cbutton>続ける\u003c/button>\n\u003c/form>\n\u003cform method=\"post\" action=\"#\">\u003cinput type=\"hidden\" name=\"send\" value=\"1\">\u003cbutton class=\"plain\">コードを送り直す\u003c/button>\u003c/form>\n\u003cp class=\"foot\">届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、\u003ca href=\"/contact/\">お問い合わせ\u003c/a>ください。\u003c/p>\n\u003cp class=\"quit\">\u003ca href=\"#\">サインインをやめる\u003c/a>\u003c/p>\n","wrong":"\n\u003ch1>メールのコードを入れてください\u003c/h1>\n\u003cp class=\"lead\">このブラウザからは初めてのサインインなので、ご本人かを確かめます。\u003c/p>\n\u003cp class=\"note bad\" role=\"alert\">コードが違います。いちばん新しいメールのコードを入れてください。\u003c/p>\n\u003cform method=\"post\" action=\"#\">\n\u003clabel for=\"code\">6桁のコード\u003c/label>\n\u003cinput id=\"code\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"20\" required autofocus>\n\u003cbutton>続ける\u003c/button>\n\u003c/form>\n\u003cform method=\"post\" action=\"#\">\u003cinput type=\"hidden\" name=\"send\" value=\"1\">\u003cbutton class=\"plain\">コードを送り直す\u003c/button>\u003c/form>\n\u003cp class=\"foot\">届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、\u003ca href=\"/contact/\">お問い合わせ\u003c/a>ください。\u003c/p>\n\u003cp class=\"quit\">\u003ca href=\"#\">サインインをやめる\u003c/a>\u003c/p>\n","spent":"\n\u003ch1>メールのコードを入れてください\u003c/h1>\n\u003cp class=\"lead\">このブラウザからは初めてのサインインなので、ご本人かを確かめます。\u003c/p>\n\u003cp class=\"note bad\" role=\"alert\">まちがいが続いたので、このコードは使えなくなりました。新しいコードを送ってください。\u003c/p>\n\n\u003cform method=\"post\" action=\"#\">\u003cinput type=\"hidden\" name=\"send\" value=\"1\">\u003cbutton class=\"plain\">コードを送る\u003c/button>\u003c/form>\n\u003cp class=\"foot\">届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、\u003ca href=\"/contact/\">お問い合わせ\u003c/a>ください。\u003c/p>\n\u003cp class=\"quit\">\u003ca href=\"#\">サインインをやめる\u003c/a>\u003c/p>\n","unsent":"\n\u003ch1>メールのコードを入れてください\u003c/h1>\n\u003cp class=\"lead\">このブラウザからは初めてのサインインなので、ご本人かを確かめます。\u003c/p>\n\u003cp class=\"note bad\" role=\"alert\">コードを送れませんでした。少し待って、送り直してください。\u003c/p>\n\n\u003cform method=\"post\" action=\"#\">\u003cinput type=\"hidden\" name=\"send\" value=\"1\">\u003cbutton class=\"plain\">コードを送る\u003c/button>\u003c/form>\n\u003cp class=\"foot\">届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、\u003ca href=\"/contact/\">お問い合わせ\u003c/a>ください。\u003c/p>\n\u003cp class=\"quit\">\u003ca href=\"#\">サインインをやめる\u003c/a>\u003c/p>\n","many":"\n\u003ch1>メールのコードを入れてください\u003c/h1>\n\u003cp class=\"lead\">このブラウザからは初めてのサインインなので、ご本人かを確かめます。\u003c/p>\n\u003cp class=\"note bad\" role=\"alert\">今日はもうコードを送れません。ほかの方法で入るか、明日お試しください。\u003c/p>\n\n\u003cform method=\"post\" action=\"#\">\u003cinput type=\"hidden\" name=\"send\" value=\"1\">\u003cbutton class=\"plain\">コードを送る\u003c/button>\u003c/form>\n\u003cp class=\"foot\">届かないときは、迷惑メールも確かめてください。メールを見られないときは、戻ってほかの方法で入るか、\u003ca href=\"/contact/\">お問い合わせ\u003c/a>ください。\u003c/p>\n\u003cp class=\"quit\">\u003ca href=\"#\">サインインをやめる\u003c/a>\u003c/p>\n","expired":"\n\u003ch1>この画面は使えなくなりました\u003c/h1>\n\u003cp class=\"lead\">時間がたったか、別のサインインを始めたためです。もう一度サインインしてください。\u003c/p>\n\u003ca class=\"button\" href=\"#\">戻る\u003c/a>\n"}, wrong = 0;
+function show(name) { document.querySelector('main').innerHTML = views[name] || name; var box = document.getElementById('code'); if (box) box.focus(); }
+addEventListener('submit', function (event) { event.preventDefault(); var box = event.target.querySelector('#code');
+  if (!box) { wrong = 0; show('sent'); return; }
+  var code = box.value.normalize('NFKC').replace(/\D/g, '');
+  if (code === '123456') show('<h1>サインインしました</h1><p class="lead">本物では、ここで tk.st か MAGI に戻ります。次からは、このブラウザではコードを聞きません。</p><a class="button" href="">見本をはじめから見る</a>');
+  else show(++wrong < 5 ? 'wrong' : 'spent'); });
+addEventListener('click', function (event) { var link = event.target.closest('a'); if (link && link.getAttribute('href') === '#') { event.preventDefault(); show('expired'); } });</script></html>
