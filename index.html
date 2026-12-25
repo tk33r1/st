@@ -19613,7 +19613,7 @@ function accountReadSettings() {
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
       } else if (accountView === 'password-open' || accountView === 'confirm-password-open') {
         confirmView(passwordless() ? tr('Set a password?', 'パスワードを決めますか？') : tr('Turn on your password for 1 hour?', 'パスワードを1時間だけオンにしますか？'),
-          (passwordless() ? tr('Your password will be on for 1 hour. Then choose Set and use the link we email you. It turns off by itself after 1 hour, and devices you signed in to stay signed in.', 'パスワードを1時間だけオンにします。オンになったら「決める」を押し、届くメールのリンクから決めてください。1時間で自動でオフに戻ります。その間に入った端末は、そのまま使えます。')
+          (passwordless() ? tr('Your password will be on for 1 hour. In that time, choose Set and use the link we email you. Devices you signed in to stay signed in.', '1時間だけパスワードをオンにします。その間に「決める」を押すと、パスワードを決めるリンクをメールで送ります。オフに戻ったあとも、入った端末はそのまま使えます。')
             : tr('Use this only to sign in on a device that can’t use passkeys. Your account is less protected while it is on. It turns off by itself after 1 hour, and devices you signed in to stay signed in.', 'パスキーを使えない端末で入るときだけ使ってください。オンの間は、守りが弱くなります。1時間で自動でオフに戻ります。その間に入った端末は、そのまま使えます。'))
             + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('password-settings'),
