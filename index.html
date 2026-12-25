@@ -3478,6 +3478,16 @@
     #account-options .account-field:focus-within { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) }
     #account-name, .account-input { display: block; width: 100%; min-height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-color); font: 16px/1.4 var(--font-sans) }
     #account-options .account-field + .account-field { margin-top: 10px }
+    /* 入・切のスイッチ。押せる広さは44px、見た目は40×24 */
+    #account-options .account-item .account-toggle { position: relative; flex: none; width: 44px; min-width: 44px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none }
+    #account-options .account-item .account-toggle:not(.danger):hover { background: none }
+    #account-options .account-item .account-toggle:not(:disabled):hover::before { filter: brightness(1.1) }
+    .account-warn strong { color: var(--error-color) }
+    .account-toggle::before { content: ''; position: absolute; inset: 10px 2px; border-radius: 12px; background: var(--secondary-color); transition: background .15s }
+    .account-toggle::after { content: ''; position: absolute; top: 13px; left: 5px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s }
+    .account-toggle[aria-checked="true"]::before { background: var(--primary-color) }
+    .account-toggle[aria-checked="true"]::after { transform: translateX(16px) }
+    @media (prefers-reduced-motion: reduce) { .account-toggle::before, .account-toggle::after { transition: none } }
     #account-options .account-first { margin-top: 20px }
     #account-options .account-field.fixed:not([hidden]):has(button:not([hidden])) { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px }
     #account-options .account-field.fixed button[hidden] { display: none }
@@ -18976,7 +18986,7 @@ function accountReadSettings() {
     // accountAppRef: そのアプリのアカウント。ブラウザが別のアカウントなら、管理の画面で知らせる
     let account = null, accountBusy = false, accountNote = '', accountTimer = 0, accountDeleting = false, accountView = '', accountManaging = false, accountAppRef = '', accountAsked = false, accountSyncNote = '', accountTold = '';
     // パスキーを作ってあるか。undefined: まだ聞いていない、'asking': 聞いている、true・false、null: 分からない
-    let accountPasskey, accountPasskeyRemovable = false, accountPassword, accountEmail = { ref: '', value: '' };
+    let accountPasskey, accountPasskeyRemovable = false, accountGate = null, accountGateEnds = 0, accountGateTimer, accountPassword, accountEmail = { ref: '', value: '' };
     // 作ってあるパスキー（保存先の名前、作成日、最後に使った日）と、方法ごとのメールアドレス。どちらも Auth0 から届く
     let accountPasskeys = [], accountEmails = {}, accountMailable = false;
     // 外そうとしているパスキー。本人確認から戻ったときに名前を出せるよう、タブに置く
@@ -19064,14 +19074,24 @@ function accountReadSettings() {
       if (owner && stage > saved) saveMeditation();
     }
     // サインインの方法が変わったら、Auth0 に聞き直す
-    function forgetAuth0() { accountPasskey = accountPassword = undefined; accountPasskeys = []; accountEmails = {}; accountMailable = false; accountEmail = { ref: '', value: '' }; }
+    function forgetAuth0() { accountPasskey = accountPassword = undefined; setGate(null); accountPasskeys = []; accountEmails = {}; accountMailable = false; accountEmail = { ref: '', value: '' }; }
+    // パスワードの入口が新しく閉じたときの知らせ
+    const shutNote = () => tr('You now sign in with your passkey. Your password is off, and your other devices were signed out.', 'これからはパスキーで入ります。パスワードはオフにし、ほかの端末はサインアウトしました。');
+    // 開けている時間が過ぎたら、サーバーではもう閉じている。開いたままの画面も合わせる
+    function setGate(gate, left = 0) {
+      clearTimeout(accountGateTimer);
+      accountGate = gate; accountGateEnds = Date.now() + left;
+      if (gate === 'open') accountGateTimer = setTimeout(() => { accountGate = 'shut'; if (accountDialog.open && accountView === 'manage') renderAccount(); }, left);
+    }
     // 「アカウントの管理」を開いたときに1回だけ聞く
     async function askPasskey() {
       const owner = account.user.ref;
       accountPasskey = 'asking';
-      const { passkey, removable, password, email, passkeys, emails, mail } = await accountRequest('GET', 'passkey').catch(() => ({}));
+      const { passkey, removable, password, email, passkeys, emails, mail, gate, left, closed } = await accountRequest('GET', 'passkey').catch(() => ({}));
       if (account?.user?.ref !== owner) return;
       if (typeof email === 'string') accountEmail = { ref: owner, value: email };
+      if (closed) accountNote = [accountNote, shutNote()].filter(Boolean).join(' ');
+      setGate(gate || null, left); // パスワードの入口: shut 閉じている、open 本人が開けた（1時間で閉じる）、none パスキーがまだ無い、null この仕組みを使っていない
       accountPasskeys = Array.isArray(passkeys) ? passkeys : []; accountEmails = emails || {}; accountMailable = !!mail;
       accountPasskey = accountDialog.open ? passkey ?? null : undefined; accountPasskeyRemovable = !!removable; accountPassword = password; // 待つ間に閉じていたら、次に開いたときに聞き直す
       renderAccount(); paintEmail();
@@ -19362,6 +19382,22 @@ function accountReadSettings() {
         'passkey-kept': tr('Could not remove your passkey. Try again later. Your other devices may have been signed out.', 'パスキーを外せませんでした。時間をおいてもう一度お試しください。ほかの端末は、サインアウトしていることがあります。'),
         'last-method': tr('This is the only way left to sign in, so it was not removed.', 'サインインの方法がほかに残っていないので、外していません。')
     });
+    async function accountSetPassword(open) {
+      const owner = account.user.ref;
+      let gate;
+      try { ({ gate } = await accountRequest('POST', 'password', { open })); }
+      catch (error) {
+        if (error.status === 401) throw error;
+        // 返事だけが届かなかったときは、サーバーではもう変わっていることがある
+        if (!error.status) ({ gate } = await accountRequest('GET', 'passkey').catch(() => ({})));
+        else if (error.code === 'confirm_required') gate = 'again';
+      }
+      if (account.user?.ref !== owner) return;
+      if (accountDialog.open) accountView = 'manage';
+      forgetAuth0();
+      accountNote = gate === (open ? 'open' : 'shut') ? open ? tr('Your password is on for 1 hour.', '1時間だけ、パスワードでも入れます。') : tr('Your password is off, and your other devices were signed out.', 'パスワードをオフにし、ほかの端末をサインアウトしました。')
+        : gate === 'again' ? tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。') : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
+    }
     async function accountRemove() {
       const owner = account.user.ref, what = accountView.slice('confirm-'.length), key = accountView === 'confirm-passkey-remove' ? savedPasskey() : null, again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
       let result = '';
@@ -19426,7 +19462,7 @@ function accountReadSettings() {
       if (['profile', 'photo', 'confirm-email', 'passkey-edit'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
-      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email'].includes(accountView));
+      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open'].includes(accountView));
       const managing = !!user && !confirming && accountView === 'manage';
       const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
       const mailing = !!user && !confirming && accountView === 'confirm-email';
@@ -19516,6 +19552,12 @@ function accountReadSettings() {
             `${ja}では入れなくなります。${removing === 'passkey' ? 'パスキーがあれば、一緒に削除します。' : ''}ほかの方法と保存したデータは残り、ほかの端末はサインアウトします。${confirmed ? '' : `本人確認のため、${ja}か、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。`}`),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['unlink-start', tr('Continue', '本人確認に進む'), () => accountStart('unlink', removing)]);
+      } else if (accountView === 'password-open' || accountView === 'confirm-password-open') {
+        confirmView(tr('Turn on your password for 1 hour?', 'パスワードを1時間だけオンにしますか？'),
+          tr('Use this only to sign in on a device that can’t use passkeys. Your account is less protected while it is on. It turns off by itself after 1 hour, and devices you signed in to stay signed in.', 'パスキーを使えない端末で入るときだけ使ってください。オンの間は、守りが弱くなります。1時間で自動でオフに戻ります。その間に入った端末は、そのまま使えます。')
+            + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
+          tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
+          ...confirmed ? ['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))] : ['password-open-start', tr('Continue', '本人確認に進む'), () => accountStart('password-open')]);
       } else if (accountView === 'password-reset') {
         // パスキーだけで登録した人。Auth0 では、再設定のメールからパスワードを決める
         confirmView(tr('Set a password', 'パスワードを設定'),
@@ -19545,29 +19587,28 @@ function accountReadSettings() {
         big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
       } else if (accountView === 'email') {
         confirmView(tr('Change your email address', 'メールアドレスを変更'),
-          tr('To confirm it is you, sign in once more. You then enter the new address and the code sent to it. Nothing changes until you enter the code.', '本人確認のため、もう一度サインインします。そのあと、新しいアドレスと、そこに届くコードを入れます。コードを入れるまで、何も変わりません。')
-            + (user.methods.includes('passkey') && accountPassword !== false ? tr(' After that, sign in with the new address and the same password.', '変えたあとは、新しいアドレスと、いまのパスワードでサインインします。') : ''),
+          tr('First, sign in once more to confirm it is you. Then enter the new address and the code sent to it.', '先に、本人確認のためもう一度サインインします。次に、新しいアドレスと、届いたコードを入れます。')
+            + (user.methods.includes('passkey') && accountPassword !== false && accountGate !== 'shut' ? tr(' Your password stays the same.', 'パスワードはそのままです。') : ''),
           tr('Cancel', 'キャンセル'), () => showAccountView('profile'),
           'email-start', tr('Continue', '本人確認に進む'), () => accountStart('email'), false);
       } else if (accountView === 'passkey') {
         confirmView(tr('Add a passkey', 'パスキーを追加'),
-          tr('On the next page, enter the email registered to this account, then its password. You will then be asked to create a passkey (not for about 30 days after you turn it down). If you have not set a password, set one first from “Can’t log in to your account?” on that page. “Continue with a passkey” on that page is for signing in with a passkey you already have.',
-            '次の画面で、このアカウントに登録したメールアドレスとパスワードを順に入れると、パスキーを作る画面が出ます（前に作成を断っていると、30日ほど出ません）。パスワードを決めていないときは、次の画面の「アカウントにログインできませんか？」から先に決めてください。「パスキーを使用して続行する」は、もう作ってあるパスキーで入るためのボタンなので、ここでは使いません。')
-            + (accountPasskey === false ? '' : tr(' If you registered this email with a passkey, you already have one and do not need to add it.', 'メールアドレスをパスキーで登録した方は、もうパスキーがあるので、追加は要りません。')),
+          tr('On the next page, enter your registered email and password to create a passkey. No password yet? Set one from “Can’t log in to your account?”. If you turned down a passkey before, you may not be asked for about 30 days. Don’t use “Continue with a passkey”.', '次の画面で、登録したメールアドレスとパスワードを入れると、パスキーを作れます。パスワードが無いときは、「アカウントにログインできませんか？」から決めてください。前に作成を断っていると、30日ほど作る画面が出ません。「パスキーを使用して続行する」は使いません。')
+            + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '')
+            + (accountPasskey === false ? '' : tr(' If you signed up with a passkey, you already have one.', 'パスキーで登録した方は、もうあるので追加は要りません。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           'passkey-start', tr('Continue', '進む'), () => accountStart('passkey'), false);
       } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
         const key = savedPasskey();
         if (key?.id) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
           tr(`You will no longer be able to sign in with this one: ${passkeyName(key)} (${passkeyFacts(key)}).`, `「${passkeyName(key)}」（${passkeyFacts(key)}）では入れなくなります。`)
-            + (key.others ? tr(' Your other passkeys are kept.', 'ほかのパスキーは残ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。')
-            + (confirmed ? '' : tr(' To confirm it is you, sign in once more. Nothing is removed until you confirm on the screen after that.', '本人確認のため、もう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
+            + (key.others ? tr(' Your other passkeys are kept.', 'ほかのパスキーは残ります。') : key.reopens ? tr(' Your password turns back on.', 'パスワードはオンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。')
+            + (confirmed ? '' : tr(' First, sign in once more to confirm it is you.', '先に、本人確認のためもう一度サインインします。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove', undefined, { passkey: key.id })]);
         else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
-          tr('You will no longer be able to sign in to this account with a passkey. You can still sign in with your email and password. If you have not set a password, you can set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out.',
-            'このアカウントに、パスキーでは入れなくなります。メールアドレスとパスワードでは入れます。パスワードを決めていないときは、サインインの画面の「アカウントにログインできませんか？」から決められます。ほかの端末はサインアウトします。')
-            + (confirmed ? '' : tr(' To confirm it is you, sign in once more with your email or a method you have used for a while. Nothing is removed until you confirm on the screen after that.', '本人確認のため、メールアドレスか、前から使っている方法でもう一度サインインします。そのあとの画面で確認するまで、何も外しません。')),
+          tr('You will no longer be able to sign in with a passkey. Use your email and password instead. No password yet? Set one from “Can’t log in to your account?” on the sign-in page. Your other devices are signed out.', 'パスキーでは入れなくなり、メールアドレスとパスワードで入ります。パスワードが無いときは、サインインの画面の「アカウントにログインできませんか？」から決めてください。ほかの端末はサインアウトします。')
+            + (confirmed ? '' : tr(' First, sign in once more with your email or an older method to confirm it is you.', '先に、本人確認のため、メールアドレスか前からある方法でもう一度サインインします。')),
           tr('Cancel', 'キャンセル'), () => showAccountView('manage'),
           ...confirmed ? ['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)] : ['passkey-remove-start', tr('Continue', '本人確認に進む'), () => accountStart('passkey-remove')]);
       } else if (adjusting) {
@@ -19832,11 +19873,22 @@ function accountReadSettings() {
               item.append(button);
             }
             card.append(item);
+            return item;
           };
         };
         const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
         for (const method of [...new Set([...offered, ...user.methods])]) {
           const own = user.methods.includes(method), email = method === 'passkey', name = rowName(method), ja = name + (email ? '' : ' ');
+          // パスキーがある人のパスワードは、閉じておき、スイッチで開けられる（メールアドレスごと外すのは、パスキーを外してから）
+          if (email && ['shut', 'open'].includes(accountGate)) {
+            const on = accountGate === 'open', unset = on && !accountPassword, until = new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' });
+            const item = methods(name, on ? unset ? tr(`On until ${until}. Not set yet`, `${until} までオン。まだ決めていません`) : tr(`On until ${until}`, `${until} までオン`) : tr('Off. Sign in with your passkey', 'オフ。パスキーで入ります'), 'lock',
+              unset && ['password-reset', tr('Set', '設定'), tr('Set a password', 'パスワードを設定'), () => showAccountView('password-reset')]);
+            const toggle = row('password-gate', '', () => accountGate === 'open' ? accountAction(() => accountSetPassword(false)) : showAccountView('password-open'));
+            toggle.className = 'account-toggle'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(on)); toggle.setAttribute('aria-label', tr('Turn on your password for 1 hour', 'パスワードを1時間だけオンにする'));
+            item.append(toggle);
+            continue;
+          }
           // 最後の1つは外せない（入れなくなる）
           const removable = own && account.enabled && account.deletable && user.methods.some(other => other !== method && offered.includes(other));
           methods(name, email ? !own ? tr('Not set', '未設定') : accountPassword === false ? tr('Not set. You sign in with a passkey.', '未設定。パスキーで入れます') : accountPassword ? tr('Set', '設定済み') : accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : tr('Email registered', 'メールアドレスを登録済み') : own ? tr('Connected', '接続済み') + (accountEmails[method] && accountEmails[method].toLowerCase() !== accountEmail.value.toLowerCase() ? ' · ' + accountEmails[method] : '') : tr('Not connected', '未接続'), email ? 'lock' : method,
@@ -19855,8 +19907,10 @@ function accountReadSettings() {
           for (const key of accountPasskeys) {
             const name = passkeyName(key);
             keys(name, passkeyDetail(key), 'key',
-              account.enabled && account.deletable && ['passkey-edit-' + key.id, tr('Edit', '編集'), tr('Edit ' + name, name + 'を編集'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1 }); accountKeyDraft = { first: name, name }; showAccountView('passkey-edit', 'passkey-name'); }]);
+              account.enabled && account.deletable && ['passkey-edit-' + key.id, tr('Edit', '編集'), tr('Edit ' + name, name + 'を編集'), () => { savePasskey({ ...key, others: accountPasskeys.length > 1, reopens: accountGate === 'shut' && !!accountPassword }); accountKeyDraft = { first: name, name }; showAccountView('passkey-edit', 'passkey-name'); }]);
           }
+          // 1つしか無い人は、失くすと入れなくなる
+          if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This passkey is your only way in', '入る方法が、このパスキーだけです'), tr('If you lose it, you can’t sign in. Add another passkey or method.', 'なくすと入れなくなります。もう1つ、入る方法を足してください。')).classList.add('account-warn');
           keys(tr('Add another', '別の保存先に追加'), tr('For a device that does not use the places above', '上の保存先を使っていない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(...accountSyncing()
@@ -19938,14 +19992,14 @@ function accountReadSettings() {
       if (accountDialog.open) return;
       if (!accountBusy) accountDeleting = false; // 閉じたら、削除の確認はやめたとみなす
       accountView = ''; accountDraft = accountKeyDraft = null; keepMail(null);
-      if (accountPasskey !== 'asking') { accountPasskey = accountPassword = undefined; accountPasskeys = []; accountEmails = {}; accountMailable = false; } // ほかの画面で変わることがあるので、次に開いたときに聞き直す
+      if (accountPasskey !== 'asking') { accountPasskey = accountPassword = undefined; setGate(null); accountPasskeys = []; accountEmails = {}; accountMailable = false; } // ほかの画面で変わることがあるので、次に開いたときに聞き直す
       if (!accountBusy) accountManaging = false;
       if (!accountBusy || !account?.user) accountNote = ''; // 一度見せた結果は、次に開いたメニューへ残さない
       accountButton.setAttribute('aria-expanded', 'false');
       if (document.activeElement === document.body && accountButton.offsetWidth) accountButton.focus({ preventScroll: true });
     });
     async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash), retried = false) {
-      const result = hash?.[1];
+      const shut = /-shut$/.test(hash?.[1]), result = hash?.[1].replace(/-shut$/, ''); // -shut は、この操作でパスワードの入口が閉じた印
       const transfer = pendingMeditationTransfer(retried ? undefined : result);
       if (result && !retried) history.replaceState(history.state, '', location.pathname + location.search);
       try { await refreshAccount(transfer); }
@@ -19985,10 +20039,11 @@ function accountReadSettings() {
         'passkey-done': tr('Done. If you created a passkey, you can use it the next time you sign in.', '完了しました。パスキーを作った場合は、次のサインインから使えます。')
       }, result);
       // 「アカウントの管理」から始めたことは、終わったらそこに戻る
-      const managed = good && !['signed-in', 'created'].includes(result), confirm = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove|email)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
-      if (good && !managed) showToast(good, 'info');
+      const managed = good && !['signed-in', 'created'].includes(result), confirm = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove|email|password-open)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
+      const told = shut ? ' ' + shutNote() : '';
+      if (good && !managed) showToast(good + told, 'info');
       if (manage || result && (!good || managed)) {
-        accountNote = managed ? good : good || confirm ? '' : pick({
+        accountNote = managed ? good + told : good || confirm ? '' : pick({
           'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
           'confirm-passkey-remove': tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。'),
@@ -19998,7 +20053,9 @@ function accountReadSettings() {
           'confirm-delete': '', manage: '', // manage は、MAGI のアプリの「アカウントの管理」から
           mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
           ...keptNotes(),
-          'too-new-email': tr('A method added within the last 7 days cannot be used to change your email address. Confirm with your password, your passkey, or an older method.', '足してから7日たっていない方法では、メールアドレスを変えられません。パスワードかパスキー、または前からある方法で確かめてください。'),
+          'too-new-email': tr('A method added within the last 7 days can’t be used here. Use an older one.', '足して7日以内の方法では、メールアドレスを変えられません。前からある方法で確かめてください。'),
+          'too-new-password': tr('A method added within the last 7 days can’t be used here. Use your passkey or an older method.', '足して7日以内の方法では、パスワードをオンにできません。パスキーか、前からある方法で確かめてください。'),
+          'password-off': tr('Your password is off. Use your passkey or another connected method. If none works, contact us from the Contact page on tk.st.', 'パスワードはオフです。パスキーか、つないであるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
           'other-email': tr('That email address differs from the one on your profile, so it was not added. Try again with the same address.', 'プロフィールのメールアドレスと違うので、追加していません。同じメールアドレスで、もう一度お試しください。'),
           'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
           'link-again': tr('The previous registration of that method has now been cleaned up. Add it once more.', 'その方法の前の登録が残っていたので、いま片付けました。もう一度追加してください。'),

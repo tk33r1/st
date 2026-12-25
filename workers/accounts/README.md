@@ -55,7 +55,10 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
      ```bash
      npx wrangler secret put RESEND_API_KEY --config accounts/wrangler.toml
      ```
-9. `https://tk.st/#account=preview` で確かめる
+9. パスキーがある人のパスワードを閉じる（使うときだけ）: 次の順に行う。先に 2 をすると、画面には「オフ」と出るのに、パスワードで入れてしまう
+   1. Auth0 の Actions > Library で Post Login の Action を作り、`auth0-action.js` の中身を貼って Deploy する。Actions > Triggers > post-login に置いて Apply を押す
+   2. 新しい画面が公開されたあとで、`wrangler.toml` の `PASSWORD_GUARD` を `"true"` にしてデプロイする（古い画面は、知らせの付いた結果を失敗と出す）
+10. `https://tk.st/#account=preview` で確かめる
 
 利用者ができたあとに `auth.tk.st` を変えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。
 
@@ -64,6 +67,21 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - 直前にもう一度サインインした本人だけが消せる。tk.st のデータはその場で消し、続けて Auth0 の利用者を消す。サインインの方法を1つ外したときも同じで、外した方法だけを `removing` の利用者に付け替えてから消す。
 - Auth0 側が失敗すると `users.status` が `deleting` か `removing` のまま残り、毎日の片付けか、本人の次のサインインでもう一度試す。残っているかは `SELECT COUNT(*) FROM users WHERE status IN ('deleting', 'removing')` で分かる。
 - D1 を Time Travel で戻すと、その後に削除した人と、外した方法も戻る。戻す前に `SELECT id, status FROM users WHERE status NOT IN ('deleting', 'removing')` と `SELECT issuer, sub, user_id FROM identities` を控える。戻した後、そこに無い人を消し、`blocked` を付け直す（その間に作られた人は、もともと戻らない）。`identities` も、控えに無い行と `user_id` が違う行を消す（外した方法で、また入れてしまう）。
+
+## パスキーを失くして入れない人
+
+パスキーを作るとパスワードでは入れなくなるので、パスキーも、ほかの方法も使えない人は、お問い合わせページから連絡してもらう。メールだけですぐに開けると、パスキーで守る意味が無くなる。
+
+1. 登録してあるメールアドレスに、こちらから知らせる（問い合わせに書かれたアドレスには返さない）。「パスワードで入れるようにします。心当たりが無ければ止めるので、返信してください」と書く。
+2. 本人の返信があり、3日待っても「止めてほしい」という連絡が無ければ開ける。Auth0 の User Management で本人を探して `user_id`（`auth0|…`）を控え、次を実行する。
+
+   ```bash
+   npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --command "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT user_id, 'password', 'gate', 1, 'open:' || ((unixepoch() + 86400) * 1000), 18, unixepoch() * 1000 FROM identities WHERE sub = 'auth0|…' ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at"
+   ```
+   開いているのは24時間。過ぎると自動で閉じるので、開けたことをすぐに知らせる。
+3. パスワードを決め直して入れたら、失くしたパスキーを外し、新しいパスキーを作ってもらう。
+
+全員のパスワードをすぐに開けるときは、`PASSWORD_GUARD` を `"false"` にしてデプロイする。
 
 ## MAGI のアプリ
 
@@ -82,6 +100,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - サインインの方法を1つ外すこと（Auth0 の利用者の一覧からも消える）、「パスキーを追加」でパスワードのあとにパスキーを作る画面が出ること
 - パスキーの一覧: 端末とブラウザの組み合わせごとに、保存先の名前、端末、「同期なし」が実際と合うこと。1つだけ外せること
 - メールアドレスの変更: コードが届き、替えた後に新しいアドレスとパスワードで入れて、作ってあるパスキーでも入れること。前のアドレスに知らせが届くこと
+- パスワードの入口: パスキーを作ると知らせが出ること、パスワードでは断られ、パスキーでは入れること、「アカウントの管理」のスイッチで1時間だけ開けられること
 - アカウントの削除: 本人確認の戻りに `auth_time` が入ること、Auth0 の利用者の一覧から消えること、Google を選んだときに Google が確かめ直すか（Google にサインインしたままのブラウザでは、選ぶだけで通るかもしれない）
 
 ## まだ確かめていないこと

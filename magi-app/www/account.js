@@ -482,12 +482,15 @@ function accountAutoSync(arrived = false) {
 // サインインの結果を知らせる
 // started は、この画面からサインインに進んだとき。止めた同期を始め直すのは、そのときだけ（だれでも作れる URL の #account=signed-in だけでは始めない）
 function accountArrived(result, started = true) {
+  const shut = /-shut$/.test(result); // このサインインで、パスワードの入口が閉じた印
+  result = String(result).replace(/-shut$/, '');
   const signedIn = ['signed-in', 'created'].includes(result) && !!account?.user;
   accountAutoSync(signedIn && started);
   accountTouch(500);
   accountNote = '';
   if (signedIn) {
-    agentToast(result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました'));
+    agentToast((result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました'))
+      + (shut ? tr(' You now sign in with your passkey. Your password is off, and your other devices were signed out.', '。これからはパスキーで入ります。パスワードはオフにし、ほかの端末はサインアウトしました') : ''));
     renderAccount(); return;
   }
   const notes = {
@@ -496,6 +499,7 @@ function accountArrived(result, started = true) {
     limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
     busy: tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。'),
     blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
+    'password-off': tr('Your password is off. Use your passkey or another connected method. If none works, contact us from the Contact page on tk.st.', 'パスワードはオフです。パスキーか、つないであるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
     'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
     deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
     'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
@@ -557,6 +561,7 @@ async function accountExchange(result, code, verifier) {
     }
     accountStore(accountPendingKey, null);
     account = data;
+    if (data.shut) result += '-shut';
   } catch (_) {
     result = 'failed'; accountCode = null;
   }

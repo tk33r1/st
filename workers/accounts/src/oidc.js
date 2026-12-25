@@ -2,6 +2,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { randomToken, sha256 } from './util.js';
 
+const VIA = 'https://tk.st/via';
 export const CALLBACK_PATH = '/user/api/callback';
 export const issuerOf = env => `https://${env.AUTH0_DOMAIN}/`;
 const ready = env => !!env.AUTH0_DOMAIN && !!env.AUTH0_CLIENT_ID && !!env.AUTH0_CLIENT_SECRET && !!env.IP_SALT;
@@ -66,7 +67,10 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
   // データベース接続の name はメールアドレスなので使わない（nickname は @ の前だけ）
   // GitHub などで名前を決めていない人の name も、メールアドレスになることがある（LINE の名前に入る @ はそのまま使う）
   const label = method === 'passkey' || !payload.name || /^\S+@\S+\.\S+$/.test(payload.name) ? payload.nickname : payload.name;
-  return { issuer, sub: payload.sub, method, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
+  // 何で入ったか。Auth0 の標準の印には無いので、Action が足す（README）。パスワードの人とパスキーの人は、sub では見分けられない
+  // 知らない名前は、分からないものとして扱う（Auth0 が呼び方を変えても、パスキーの人を断らない）。データベース接続に別の入り方を足したら、ここにも足す
+  const via = method === 'passkey' && { passkey: 'passkey', pwd: 'password' }[payload[VIA]] || null;
+  return { issuer, sub: payload.sub, method, via, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
 }
 
 // sub の先頭は接続の種類。passkey は Auth0 のデータベース接続で、パスワードの人も含む。ほかの接続を Auth0 で消し忘れても、ここで断る

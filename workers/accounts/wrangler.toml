@@ -26,6 +26,8 @@ AUTH0_GOOGLE_CONNECTION  = "google-oauth2"
 # 次の2行は、消すとその方法が画面から消え、その方法で来た人も断る（サインイン中の人が自分で消すことだけはできる）
 AUTH0_GITHUB_CONNECTION  = "github"
 AUTH0_LINE_CONNECTION    = "line"
+# "true" で、パスキーがある人をパスワードでは入れなくする。先に Auth0 の Action を置く（README「初回の準備」の9）
+PASSWORD_GUARD = "true"
 
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret
