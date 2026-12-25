@@ -4690,7 +4690,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-25T09:38:08+09:00",
+          "dateModified": "2026-12-25T11:32:09+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -19031,12 +19031,12 @@ function accountReadSettings() {
     // 外そうとしているパスキー。本人確認から戻ったときに名前を出せるよう、タブに置く
     const accountKeyKey = 'tk.account.key';
     // 確かに分かることだけを出す（Google と Android のパスキー管理の手引きに合わせた）。名前は、本人が付けたもの、番号で分かった保存先、どちらも無ければ「パスキー」。
-    // 端末は、足したときに開いていたブラウザのもの（iPad は Mac と名乗ることがある）
+    // 端末は、足したときに開いていたブラウザのもの（iPhone と iPad は見分けられず、iPad は Mac と名乗ることがある）
     const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome' };
     const passkeyStore = key => key.store ? tr(key.store, PASSKEY_STORES[key.store] || key.store) : tr('Passkey', 'パスキー');
     const passkeyName = key => key.name || passkeyStore(key);
     const passkeyFacts = key => {
-      const day = key.created && accountDay(key.created), device = key.device === 'Mac' ? tr('a Mac or iPad', 'Mac か iPad') : key.device;
+      const day = key.created && accountDay(key.created), device = key.device === 'Mac' ? tr('a Mac or iPad', 'Mac か iPad') : key.device === 'iOS' ? tr('an iPhone or iPad', 'iPhone か iPad') : key.device;
       return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? ' ' + device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : '',
         key.synced === false ? tr('Not synced', '同期なし') : ''].filter(Boolean).join(tr(' · ', '・'));
     };
@@ -19614,7 +19614,7 @@ function accountReadSettings() {
         for (const method of accountOffered().filter(method => method !== 'passkey')) {
           big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart(intent, method), undefined, method);
         }
-        if (accountOffered().includes('passkey')) big('email', signup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
+        if (accountOffered().includes('passkey')) big('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
         if (!accountManaging) {
           text(signup ? tr('Already have an account? ', 'アカウントをお持ちの方は') : tr('Don’t have an account? ', 'アカウントをお持ちでない方は'), 'account-switch')
             .append(row('switch', signup ? tr('Sign in', 'サインイン') : tr('Sign up', '新規登録'), () => showAccountView(signup ? 'signin' : 'signup', 'switch')));

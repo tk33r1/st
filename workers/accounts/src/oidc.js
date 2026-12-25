@@ -83,10 +83,23 @@ export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) 
 export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
 // Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
-export async function management(env) {
+// 無料プランで呼べるのは、全員分を合わせて1秒に2回まで（続けて2回まで。Auth0 の Rate Limit Configurations）。断られた（429）ら、間を空けてやり直す。
+// wait は、1つの用事の中で、やり直しを待ってよい時間の合計（ミリ秒）。通信そのものの時間は数えない
+export async function management(env, { wait = 2000 } = {}) {
   const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
-  const response = await fetch(`${origin}/oauth/token`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+  let left = wait;
+  const patient = async (url, options) => {
+    for (let tries = 1; ; tries++) {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
+      const pause = tries * 500 + Math.random() * 200;
+      if (response.status !== 429 || pause > left) return response;
+      left -= pause;
+      await response.body?.cancel();
+      await new Promise(done => setTimeout(done, pause));
+    }
+  };
+  const response = await patient(`${origin}/oauth/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       grant_type: 'client_credentials', client_id: env.AUTH0_MGMT_CLIENT_ID, client_secret: env.AUTH0_MGMT_CLIENT_SECRET,
       audience: `${origin}/api/v2/`,
@@ -94,8 +107,8 @@ export async function management(env) {
   });
   if (!response.ok) throw new Error('mgmt_token_' + response.status);
   const { access_token: token, scope = '' } = await response.json();
-  const call = (method, sub, path = '', body) => fetch(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
-    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, signal: AbortSignal.timeout(8000), ...(body ? { body: JSON.stringify(body) } : {}),
+  const call = (method, sub, path = '', body) => patient(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
   });
   return Object.assign(call, { can: name => scope.split(' ').includes(name) });
 }
@@ -133,7 +146,9 @@ export async function changeEmail(env, call, sub, email) {
 
 // パスワードを決め直した時刻（無ければ 0、もう居ない人は null）。登録のときに決めただけなら、記録は付かない
 export async function resetAt(call, sub) {
-  const response = await call('GET', sub, '?fields=last_password_reset&include_fields=true');
+  // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けず、付けずに聞くと気付けた（2026-12-25）。絞ると返らないことは、資料には無い。
+  // ほかの項目は使わず、保存も記録もしない
+  const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
   return Date.parse((await response.json()).last_password_reset) || 0;
@@ -156,8 +171,9 @@ const STORES = {
   'bada5566-a7aa-401f-bd96-45619a55120d': '1Password', 'd548826e-79b4-db40-a3d8-11116f7e8349': 'Bitwarden', '531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
   'b84e4048-15dc-4dd0-8640-f4f60813c8af': 'NordPass', '0ea242b4-43c4-4a1b-8b17-dd6d0b6baec6': 'Keeper',
 };
-// 足したときに開いていたブラウザの端末。iPad は Mac と名乗ることがある
-const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS/, 'Chromebook'], [/Macintosh/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
+// 足したときに開いていたブラウザの端末。Auth0 は、ブラウザの名乗りを「Chrome Mobile 159.0.0 / Android 10.0.0」のように短くして返す（2026-12-25 に本物で確認）。
+// iPhone と iPad は、どちらも iOS になる。iPad は Mac と名乗ることもある
+const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/\/ iOS\b/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS|Chrome OS/, 'Chromebook'], [/Macintosh|Mac OS X/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
 const passkeyRow = row => ({
   id: String(row.id), store: STORES[String(row.aaguid).toLowerCase()] || '', device: deviceOf(String(row.user_agent || '')),
   created: Date.parse(row.created_at) || null, used: Date.parse(row.last_auth_at) || null,
@@ -165,7 +181,8 @@ const passkeyRow = row => ({
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
 });
 // 作ってあるパスキー。権限（read:authentication_methods）が無いと 403 になる。
-// password は、あると分かったときだけ true。Auth0 はパスワードを一覧に載せるのを取りやめていて（2025年8月の回答。2026-12-25 に本物でも載らなかった）、載っていなくても、無いとは言えない
+// password は、あると分かったときだけ true。資料（Get authentication methods）には password という種類があるが、2026-12-25 に本物で確かめると、決めてある人の一覧にも無かった。
+// 載っていなくても、無いとは言わない。載るようになれば、そのまま使える
 export async function passkeysOf(env, sub, call) {
   call ||= await management(env);
   const response = await call('GET', sub, '/authentication-methods');
