@@ -91,7 +91,7 @@ const guarded = env => env.PASSWORD_GUARD === 'true' && deletable(env);
 // パスワードで入った人に、初めてのブラウザのときだけ、メールのコードを聞くか。メールアドレスを読めて、送れるときだけ。
 // PASSWORD_CODE は始めた日時。それより前に作ってあったパスキーは、確かめたものとして扱う（trustedKeys）
 const askedFrom = env => Date.parse(env.PASSWORD_CODE);
-const asksCode = env => askedFrom(env) > 0 && deletable(env) && !!env.RESEND_API_KEY;
+const asksCode = env => Date.now() >= askedFrom(env) && deletable(env) && !!env.RESEND_API_KEY;
 const appOpen = env => env.APP_SIGN_IN === 'true';
 
 async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
@@ -355,7 +355,7 @@ async function callback(request, env, log) {
       if (!known) await dropStranger(env, identity, log);
       return back('mismatch', done);
     }
-    if (transaction.intent === 'passkey') await trustKeys(env, user.id, { sub: identity.sub, started, via: identity.via }, log);
+    if (transaction.intent !== 'delete' && identity.method === 'passkey') await trustKeys(env, user.id, { sub: identity.sub, started, via: identity.via }, log);
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
     if (transaction.intent === 'passkey') return back(await told(user.id, 'passkey-done', user.hash), done);
     if (await refused(env, user.id, identity, started, log)) return back('password-off', done);
@@ -385,19 +385,20 @@ async function callback(request, env, log) {
   }
   if (user?.status !== 'active') return back('blocked', done);
   // パスワードとパスキーの人だけ、作ってあるパスキーを先に聞いておく（下の3か所で使う）
-  const own = identity.method === 'passkey' && asksCode(env) ? await passkeysOf(env, identity.sub).catch(error => { log('passkey_unknown', String(error?.message).slice(0, 80)); return null; }) : undefined;
+  const own = identity.method === 'passkey' && asksCode(env) ? await management(env, { wait: 5000 }).then(call => passkeysOf(env, identity.sub, call)).catch(error => { log('passkey_unknown', String(error?.message).slice(0, 80)); return null; }) : undefined;
   if (known && await refused(env, userId, identity, started, log, own)) return back('password-off', done);
   if (known && identity.via === 'password') await dropBeforeReset(env, userId, identity.sub, log);
   // 名前の出どころだった方法を外すと空になる。次に入った方法の名前を使う
   if (!user.name && identity.name) await env.DB.prepare("UPDATE users SET name = ?1 WHERE id = ?2 AND name = '' AND status = 'active'").bind(identity.name, userId).run();
-  const [, page = '', challenge = ''] = markOf(state), key = await sha256(state), entry = { page, challenge, result: known ? 'signed-in' : 'created', told: !!identity.via, started, ...identity.method === 'passkey' && { sub: identity.sub, via: identity.via } };
+  const [, page = '', challenge = ''] = markOf(state), key = await sha256(state), entry = { page, challenge, result: known ? 'signed-in' : 'created', told: !!identity.via, started, at: Date.now(), ...identity.method === 'passkey' && { sub: identity.sub, via: identity.via } };
+  if (own) entry.keys = keysIn(own.list, entry); // コードを待つ間に他人が作ったものを混ぜないように、いま決めておく
   // 登録したばかりの人は、いまメールのコードを入れて登録したところなので聞かない。何で入ったか分からない（Action が外れている）ときは、聞くほうにする
   // パスワードを知った他人は、Auth0 の画面で、コードを聞かれる前に自分のパスキーを作れる。確かめていないパスキーが1つでもあれば（聞けないときも）、パスキーで入った人にも聞く
   if (known && asksCode(env) && identity.method === 'passkey' && !await knownBrowser(request, env, userId)
     && (identity.via !== 'passkey' || !own || (await trustedKeys(env, userId, own.list)).length < own.list.length)) {
     const until = started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web);
     await env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
-      .bind(userId, JSON.stringify({ ...entry, at: Date.now(), until, mail: null, tries: 0 }), Math.min(until, Date.now() + MAIL_CODE), key).run();
+      .bind(userId, JSON.stringify({ ...entry, until, mail: null, tries: 0 }), Math.min(until, Date.now() + MAIL_CODE), key).run();
     const notice = await mailSignIn(request, env, key, log); log('code_asked', notice);
     return toCode(env, notice, page, browser);
   }
@@ -406,7 +407,7 @@ async function callback(request, env, log) {
 
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵
 async function enter(request, env, userId, key, { page, challenge, result, told, ...entry }, log, own) {
-  if (entry.sub) await trustKeys(env, userId, entry, log, own);
+  if (entry.sub) await trustKeys(env, userId, entry, log);
   const done = [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, userId, log)], back = '.' + page;
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
@@ -447,14 +448,16 @@ async function trustedKeys(env, userId, list) {
   const { results } = await env.DB.prepare("SELECT id FROM sync_items WHERE user_id = ?1 AND app = 'passkey-ok'").bind(userId).all();
   return list.filter(({ id, created }) => created && created < askedFrom(env) || results.some(row => row.id === id));
 }
-const trustedOf = async (env, userId, sub, found) => { found ||= await passkeysOf(env, sub); return { ...found, list: await trustedKeys(env, userId, found.list) }; };
-async function trustKeys(env, userId, { sub, started, via }, log, found) {
+const trustedOf = async (env, userId, sub, found) => { found ||= await passkeysOf(env, sub); return { ...found, all: found.list, list: await trustedKeys(env, userId, found.list) }; };
+// started から at までの間に作ったものと、パスキーで入ったのなら、その間に使ったもの。2つあれば、どちらが本人のものか分からないので、確かめたことにしない
+function keysIn(list, { started, at, via }) {
+  const only = name => { const rows = list.filter(row => row[name] >= started && row[name] <= at + 5000); return rows.length === 1 ? [rows[0].id] : []; };
+  return [...new Set([...only('created'), ...via === 'passkey' ? only('used') : []])];
+}
+async function trustKeys(env, userId, { sub, started, at = Date.now(), via, keys }, log) {
   if (!asksCode(env)) return;
   try {
-    const { list } = found || await passkeysOf(env, sub);
-    // 同じ間に2つあれば、どちらが本人のものか分からないので、確かめたことにしない
-    const only = rows => rows.length === 1 ? rows : [], fresh = only(list.filter(({ created }) => created >= started)), used = via === 'passkey' ? only(list.filter(row => row.used >= started)) : [];
-    for (const { id } of new Set([...fresh, ...used])) await env.DB.prepare(
+    for (const id of keys || keysIn((await passkeysOf(env, sub)).list, { started, at, via })) await env.DB.prepare(
       `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
        SELECT id, 'passkey-ok', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'passkey-ok'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
        ON CONFLICT (user_id, app, id) DO NOTHING`
@@ -720,8 +723,9 @@ const signOutOthers = (env, userId, hash, code) => env.DB.batch([
 ]);
 // 本人が見ている画面で、パスキーの有無が分かったとき。新しく閉じたら、パスワードを知った他人が残らないように、ほかのサインインを終わらせて true（画面で知らせる）。
 // 無いと分かっている人は、閉じるだけで知らせない。分からない人には知らせる（パスキーで登録した人は、登録のときに閉じてある）
-async function noteGate(env, userId, { list }, password, hash, code) {
-  if (!list.length) { await forgetGate(env, userId); return false; }
+async function noteGate(env, userId, { list, all }, password, hash, code) {
+  if (!all.length) await forgetGate(env, userId);
+  if (!list.length) return false; // 確かめていないものしか無ければ、いまの選択のまま
   if (!await setGate(env, userId, 'shut') || password === false) return false;
   // サインアウトできなければ、閉じた印も戻す。残すと、次に来たときに、もう済んだと思ってしまう
   try { await signOutOthers(env, userId, hash, code); }
@@ -778,8 +782,9 @@ async function refused(env, userId, identity, started, log, own) {
   if (gate === 'open') return false;
   try {
     if (own === null) throw new Error('passkey_unknown');
-    const { list } = await trustedOf(env, userId, identity.sub, own); // 他人が作ったかもしれないパスキーで、本人のパスワードを閉じない
-    if (!list.length) { await forgetGate(env, userId); return false; }
+    const { list, all } = await trustedOf(env, userId, identity.sub, own); // 他人が作ったかもしれないパスキーで、本人のパスワードを閉じない
+    if (!all.length) { await forgetGate(env, userId); return false; }
+    if (!list.length) return gate === 'shut';
     if (gate !== 'shut' && list.every(({ created }) => created >= started)) return false;
     if (!gate) await setGate(env, userId, 'seen');
     return true;
@@ -906,11 +911,11 @@ async function passkeyState(request, env, log) {
       const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
       const password = await hasPassword(env, user.id, found);
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
-      const sure = await trustedKeys(env, user.id, list), closed = gate !== null && await noteGate(env, user.id, { list: sure }, password, user.hash);
+      const sure = await trustedKeys(env, user.id, list), closed = gate !== null && await noteGate(env, user.id, { list: sure, all: list }, password, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
       return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない
-        gate: gate === null ? null : !sure.length ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
+        gate: gate === null ? null : !list.length || !sure.length && gate !== 'open' && gate !== 'shut' ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
         passkeys: list.map(row => ({ ...row, name: names.find(({ id }) => id === row.id)?.body || '' })) };
     }).catch(failed('passkey_unknown', unknown)) : unknown,
     emailsOf(call, results.map(row => row.sub)).then(found => ({ email: firstEmail(found), emails: Object.fromEntries(results.flatMap(({ method }, at) => found[at].value ? [[method, found[at].value]] : [])) }))
@@ -1057,7 +1062,7 @@ async function handle(request, env, pathname, ctx) {
     return await route(request, env, log, ctx);
   }
   catch (error) {
-    if (error instanceof HttpError) return json({ error: error.code }, error.status);
+    if (error instanceof HttpError) return route === codeAnswer ? toCode(env, 'failed', pageIn(request)) : json({ error: error.code }, error.status);
     console.error(requestId, pathname, String(error?.message).slice(0, 200));
     if (route === codeAnswer) return toCode(env, 'failed', pageIn(request));
     return route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)]) : json({ error: 'internal' }, 500);

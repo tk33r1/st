@@ -1009,8 +1009,7 @@ test('メールのコード: パスワードで、初めてのブラウザから
   const stored = JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM login_transactions').all()); assert.ok(!stored.includes(code())); assert.ok(!stored.includes('me@example.com'));
 
   // よそのページ・ほかのブラウザからは進めない
-  assert.equal((await answer(pc, { code: code() }, { origin: 'https://evil.test' })).status, 403); assert.equal((await answer(pc, { code: code() }, { origin: 'null' })).status, 403);
-  assert.equal((await answer(pc, { code: code() }, { site: 'cross-site' })).status, 403);
+  for (const outside of [{ origin: 'https://evil.test' }, { origin: 'null' }, { site: 'cross-site' }]) assert.equal(await answer(pc, { code: code() }, outside).then(where), '/user/code?s=failed');
   assert.equal(await answer(browser(ctx), { code: code() }).then(where), '/user/code?s=expired');
   const wrong = code() === '111111' ? '222222' : '111111';
   for (const bad of [wrong, '', '1', code() + '1']) assert.equal(await answer(pc, { code: bad }).then(where), '/user/code?s=wrong');
@@ -1080,8 +1079,15 @@ test('メールのコード: コードを入れずに作ったパスキーでは
   assert.match(where(await codeAnswer(pc, { code: code() })), /^\/#account=signed-in/); assert.deepEqual(ok(), []);
   const last = browser(ctx); assert.equal(await enter(last, 'passkey', () => { keys().pop(); keys()[0].last_auth_at = new Date(Date.now() + 1).toISOString(); }), '/user/code?s=sent');
   await codeAnswer(last, { code: code() }); assert.deepEqual(ok(), ['good']);
+  // コードを待つ間に他人が作ったパスキーは、本人のものと取り違えない
+  ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app IN ('passkey-ok', 'browser', 'password')"); ctx.auth0.methods = [200, []]; const slow = browser(ctx); assert.equal(await enter(slow, 'pwd'), '/user/code?s=sent');
+  const mine = code(); ctx.auth0.methods = [200, [key('late')]]; assert.equal(where(await codeAnswer(slow, { code: mine })), '/#account=signed-in'); assert.deepEqual(ok(), []);
+  // 確かめていないものだけになっても、閉じてある入口は開けない
+  ctx.env.DB.db.exec("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'gate', 1, 'shut', 4, 1 FROM users"); keys()[0].created_at = '2026-03-01T00:00:00Z'; assert.equal(await enter(browser(ctx), 'pwd'), 'password-off');
   // 始める前からあるパスキーは、確かめたものとして扱う
   ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'passkey-ok'"); keys()[0].created_at = '2025-12-01T00:00:00Z'; assert.equal(await enter(browser(ctx), 'passkey'), 'signed-in');
+  // 日時が来るまでは、動かさない
+  const soon = setup({ ...CODE, PASSWORD_CODE: new Date(Date.now() + 60000).toISOString() }); await browser(soon).signIn(by('pwd')); assert.equal(await browser(soon).signIn(by('pwd')), 'signed-in');
 });
 
 test('メールのコード: 同じ回線と全員の上限で止め、延ばせる時間にも終わりがある', async () => {
