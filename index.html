@@ -19577,7 +19577,7 @@ function accountReadSettings() {
         for (const method of accountOffered().filter(method => method !== 'passkey')) {
           big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart(intent, method), undefined, method);
         }
-        if (accountOffered().includes('passkey')) big('email', signup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
+        if (accountOffered().includes('passkey')) big('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), undefined, 'key');
         if (!accountManaging) {
           text(signup ? tr('Already have an account? ', 'アカウントをお持ちの方は') : tr('Don’t have an account? ', 'アカウントをお持ちでない方は'), 'account-switch')
             .append(row('switch', signup ? tr('Sign in', 'サインイン') : tr('Sign up', '新規登録'), () => showAccountView(signup ? 'signin' : 'signup', 'switch')));

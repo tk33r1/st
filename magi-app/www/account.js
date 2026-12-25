@@ -656,7 +656,7 @@ function renderAccount() {
     if (accountNote) add('p', 'account-alert', accountNote, view).setAttribute('role', 'status');
     for (const method of account.methods || []) if (method !== 'passkey' && Object.hasOwn(ACCOUNT_METHODS, method))
       button(method, tr('Continue with ' + accountMethodName(method), accountMethodName(method) + ' で続ける'), () => accountStart(intent, method), view, method);
-    button('email', accountSignup ? tr('Continue with email', 'メールアドレスで続ける') : tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), view, 'key');
+    button('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), view, 'key');
     const other = add('p', 'account-switch', accountSignup ? tr('Already have an account? ', 'アカウントをお持ちの方は ') : tr('New to tk.st? ', 'はじめての方は '), view);
     button('switch', accountSignup ? tr('Sign in', 'サインイン') : tr('Create an account', 'アカウントを作成'), () => { accountSignup = !accountSignup; accountNote = ''; renderAccount(); }, other);
     add('p', 'account-small', tr('Your chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images or shared articles and temporary chats are not.',
