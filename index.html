@@ -19510,7 +19510,7 @@ function accountReadSettings() {
         return button;
       }
       const gateFact = () => accountGate === 'open' ? (until => tr(`On until ${until}`, `${until} までオン`))(new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' })) : tr('Off', 'オフ');
-      const passwordTitle = () => accountPassword ? tr('Change your password', 'パスワードを変える') : tr('Set a new password', '新しいパスワードを決める');
+      const passwordTitle = () => accountPassword ? tr('Change password', 'パスワードを変更') : tr('Set a new password', '新しいパスワードを決める');
       const mailTo = () => accountEmail.ref === owner && accountEmail.value;
       // 最後の1つは外せない（入れなくなる）
       const removableMethod = method => user.methods.includes(method) && account.enabled && account.deletable && user.methods.some(other => other !== method && accountOffered().includes(other));
