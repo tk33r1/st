@@ -24,6 +24,7 @@
   もう1つ、サイドバーの Search を開いたときに、**tk.st の上でだけ**共通検索（`/assets/` の search-ui などと `/data/` の索引）を遅れて読み、
   コマンドとサイトのページを一緒に探す（読む資産と版は `index.html` の `SHARED_SEARCH_ASSETS`。共通検索の版を上げたらここも上げる）。
   tk.st 以外（インスクリプション版など）や読めなかったときは、インラインのコマンド検索のまま動くので、インスクリプション版から落とす行は無い。
+  「アカウントの管理」で認証アプリを登録するときも、tk.st の上でだけ QR Palette の `qr-core.js` を遅れて読む。読めなければ、QR コードの代わりにキーを入れてもらう。
   MAGI の＋で PDF を添付したときも、tk.st の上でだけ同梱の pdf.js（`/assets/vendor/pdfjs-dist@6.4.299/`）を遅れて読む（`index.html` の `AGENT_PDFJS_BASE`）。ほかの場所では PDF だけを断り、画像・テキストの添付はそのまま動く。
   MAGI2の絵文字一覧は、本人了承（2026-11-03）により「＋」を開いたときに`/data/magi-emoji-*.json`を取得してよい。`generate-magi-emoji.mjs`の生成物で、画面が版・SHA-256を検査して端末にキャッシュする。アプリは同じJSONを`magi-app/www/data/`に同梱する。検索語は端末から送らない。
 - **SAFE TOOLS（`tools/` 配下）**: 外部とやりとりするのはアクセス解析だけ（後述「SAFE TOOLS の通信制限」）。
@@ -61,7 +62,7 @@
 1. 1ページでしか使わない JS・CSS は、そのページの横に置く（例: `dj/request/catalog.js`）
 2. 1つの区画（`tools/`・`dj/`・`glitch/`・`job/` など）の複数のページで使うものは、その区画の `assets/` に置く
 3. 区画をまたいで使うものは、ルートの `assets/` に置く。
-   例外は QR Palette の部品（`tools/qr-palette/` の `qr-core.js`・`qr-style.js`・`qr-assets.js`・`qr-export.js`）。持ち主は QR Palette で、`dj/request/` と `.github/scripts/ogp/generate-qr-artwork.js` はそれを借りて読んでいる。直したら借りている側も確かめる
+   例外は QR Palette の部品（`tools/qr-palette/` の `qr-core.js`・`qr-style.js`・`qr-assets.js`・`qr-export.js`）。持ち主は QR Palette で、`dj/request/` と `.github/scripts/ogp/generate-qr-artwork.js`、トップページの認証アプリの登録（`qr-core.js` だけ）はそれを借りて読んでいる。直したら借りている側も確かめる
 4. 外部から取り込んだライブラリ・フォントは `assets/vendor/`・`assets/fonts/`。取り込みスクリプトを通し、手で置かない
 5. データ（JSON）は `data/` に置く。GitHub Actions が作るものは、上の表に「手で編集しない」と書く
 6. ダウンロード用の資料は `files/` に置く
