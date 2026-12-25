@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 25 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 25 Dec 2026 06:47:16 +0900</lastBuildDate>
+    <pubDate>Sat, 26 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 26 Dec 2026 06:48:35 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月26日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261226/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261226/</guid>
+      <pubDate>Sat, 26 Dec 2026 08:00:00 +0900</pubDate>
+      <description>AI需要予測が物流費削減や自動納品の実証へと広がり、需要予測を起点とした発注・物流の自動化が国内小売・食品流通で具体化しつつある。 サプライチェーンの問題分析から施策提示、実行計画までを支援するAIエージェント技術が登場し、計画業務の高度化が進んでいる。</description>
+    </item>
     <item>
       <title>2026年12月25日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261225/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261212/</guid>
       <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
       <description>12月11日の国内リテールテック関連は、ローソンのモバイルオーダー実証（茨城・新潟27店舗）、岡山市役所新庁舎の無人コンビニ、ニシムタのAI人員計画といった既報テーマの後追い報道が中心で、新規の大型発表は限定的だった。 候補内で新規に確認できた材料は、需要予測システム「UMWELT」の料金・デモ・精度検証・システム連携といった導入検討の実務論点を整理した解説コンテンツのみ。大型の店舗イノベーション発表は本日は該当なし。</description>
-    </item>
-    <item>
-      <title>2026年12月11日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261211/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261211/</guid>
-      <pubDate>Fri, 11 Dec 2026 08:00:00 +0900</pubDate>
-      <description>店舗の自動化は、バックヤードや配送から施設警備などの周辺業務へ広がっている。アイリスオーヤマの警備ロボット「SQ-2」が三井不動産の8施設に本格導入された。 決済体験では非接触化が次の段階に入り、インフィニオンはUWBを使ったウォークスルー決済を提案した。店舗体験を「購買の場」から「顧客接点」へ再設計する動きも進んでいる。</description>
     </item>
   </channel>
 </rss>

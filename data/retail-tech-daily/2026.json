@@ -1,5 +1,136 @@
 [
   {
+    "date": "20261226",
+    "title": "2026年12月26日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "AI需要予測が物流費削減や自動納品の実証へと広がり、需要予測を起点とした発注・物流の自動化が国内小売・食品流通で具体化しつつある。 サプライチェーンの問題分析から施策提示、実行計画までを支援するAIエージェント技術が登場し、計画業務の高度化が進んでいる。",
+    "count": 5,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "AI需要予測が物流費削減や自動納品の実証へと広がり、需要予測を起点とした発注・物流の自動化が国内小売・食品流通で具体化しつつある。",
+      "サプライチェーンの問題分析から施策提示、実行計画までを支援するAIエージェント技術が登場し、計画業務の高度化が進んでいる。",
+      "セルフレジは効率化の一方で、店員との接点が減ることへの戸惑いや緊張といった生活者の心理面が改めて注目を集めている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "全日本食品、AI需要予測で物流費7.2億円削減を試算",
+        "original_title": "",
+        "source": "LOGISTICS TODAY",
+        "source_id": "JP-04",
+        "summary": "全日本食品は、AI需要予測を活用した物流DXにより、物流費を7.2億円削減できるとの試算を示した。需要予測の精度を高めることで在庫や配送の最適化を図る取り組みで、食品流通の物流コスト構造を見直す事例として注目される。物流DXは、DATAFLUCTとの共同での取り組みとして進められている。",
+        "why_it_matters": "需要予測の精度向上は、在庫の適正化と配送の効率化を同時に進める起点になる。物流費という具体的な金額で効果が示された点は、経営層への投資判断材料として有効である。予測モデルを現場の発注や配車にどう結びつけるかが、今後の成果を左右する。",
+        "tags": [
+          "AI需要予測",
+          "物流DX",
+          "サプライチェーン"
+        ],
+        "search_terms": [
+          "需要予測 物流費削減",
+          "AI demand forecasting logistics",
+          "全日本食品 物流DX",
+          "food logistics cost reduction AI"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE13ekprWEFHWWMxcjlRQzBJWGhYckpPUFM0QlFFNVFBcFZOeVVQYlJfU0FfMURFZDQ5ZWl3TXhIQ1NlTFpWUDRISk9B?oc=5",
+        "source_pub_ts": 1798197460
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "シノプス、オークワで「AI需要予測×自動納品」の実証実験を開始",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-13",
+        "summary": "シノプスは、スーパーマーケットのオークワで、AI需要予測と自動納品を組み合わせた実証実験を開始した。需要予測に基づいて商品の必要数量を算出し、納品までの流れを自動化する仕組みを検証する。店舗の発注業務の負荷軽減と、欠品や過剰在庫の抑制につながるかが確かめられる見通しだ。",
+        "why_it_matters": "発注業務は店舗の人手を大きく取る領域であり、需要予測と自動納品の連携は店舗オペレーションの省力化に直結する。実証で得られる欠品率や廃棄率の変化は、他チェーンへの横展開を判断する重要な指標になる。需要予測の精度と現場の受け入れのどちらが課題かを見極める必要がある。",
+        "tags": [
+          "AI需要予測",
+          "自動発注",
+          "スーパー"
+        ],
+        "search_terms": [
+          "AI需要予測 自動納品",
+          "automated replenishment supermarket",
+          "シノプス オークワ 実証",
+          "AI demand forecasting auto-ordering"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE5lclpCakhTMmE0dXVjOFNoSjBfYWhhdFZva1FmeVdSdWpxWTBjaUVQdy1wZV9vcVJfVzRrSWwxVzBFM2JuWVVoOE9FMEo5SV82TmRv?oc=5",
+        "source_pub_ts": 1798160547
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "サプライチェーンの問題分析から施策提示、計画策定まで支援するAIエージェント",
+        "original_title": "",
+        "source": "株式会社インプレス",
+        "source_id": "JP-06",
+        "summary": "サプライチェーンで発生する問題を分析し、対応策の提示から実行計画の策定までを支援するAIエージェント技術が開発された。複数の工程をまたぐ判断を一貫して支える点が特徴で、従来は担当者の経験に頼っていた計画立案を効率化する狙いがある。流通や製造の現場での活用が期待される。",
+        "why_it_matters": "問題の検知から施策立案、計画化までを一気通貫で支援できれば、計画担当者の作業時間と判断のばらつきを減らせる。生成AIを業務判断に組み込む具体例として、社内データとの接続や説明可能性がどこまで担保されるかが導入の分かれ目になる。",
+        "tags": [
+          "AIエージェント",
+          "サプライチェーン",
+          "計画立案"
+        ],
+        "search_terms": [
+          "AIエージェント サプライチェーン",
+          "supply chain AI agent planning",
+          "実行計画 AI支援",
+          "AI agent supply chain optimization"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE1qcEpRYVc0RHU2eFlheFEtampTa0dkSFNRV0RYWGN6alZuUnIwT2wzUEVZbVoyT015bEw4MU41VUh5MFU0NmVudWRZa2otdDQwSk45MHJ0MEFzcUQtOWgwbkV4QQ?oc=5",
+        "source_pub_ts": 1798189704
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジの盲点、店員と関わらなくていいのに緊張してしまう理由",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-02",
+        "summary": "店員と会話せずに会計できるセルフレジは、気軽に使える一方で緊張してしまうという買い物客の声が取り上げられた。操作に不慣れな場合や周囲の視線を気にする場面など、接客がないことで生まれる心理的な負担が注目されている。セルフレジの使い勝手を生活者目線で捉え直す話題となっている。",
+        "why_it_matters": "セルフレジの普及では、機械の操作性だけでなく利用者の心理的ハードルの解消が重要になる。案内表示の工夫や、困ったときにすぐ相談できる導線を設けるなど、無人化と安心感の両立が店舗の満足度を左右する。",
+        "tags": [
+          "セルフレジ",
+          "顧客体験",
+          "SNS話題"
+        ],
+        "search_terms": [
+          "セルフレジ 緊張",
+          "self-checkout customer anxiety",
+          "セルフレジ 使い勝手",
+          "self-checkout user experience"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9Vek5GY19NQWV1aXg2VnVjeE9lYVFoUVB4T2szSUZFUm1DeVFXNi1XZEhsSjcwcTI3bVliNFZIQWl4SU91NUQtMlc0M2VlbWpxQWY4R1FObkZVMmxxQWtR?oc=5",
+        "source_pub_ts": 1798209300
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "沖縄の陸上自衛隊分屯地の売店、セルフレジと24時間営業で充実へ",
+        "original_title": "",
+        "source": "CAMPFIRE (キャンプファイヤー)",
+        "source_id": "JP-05",
+        "summary": "沖縄の陸上自衛隊分屯地の売店を、セルフレジの導入と24時間営業によって充実させる取り組みがクラウドファンディングで進められている。限られた人員でも営業時間を広げられる仕組みとして、隊員の利便性向上を目指す。無人化技術を施設の売店運営に応用する事例として注目される。",
+        "why_it_matters": "人員が限られる施設では、セルフレジによる無人化が営業時間の延長と品ぞろえ改善を両立させる現実的な手段になる。小規模店舗やオフィス内売店への展開可能性を示す事例であり、運営の省人化モデルとして参考になる。",
+        "tags": [
+          "セルフレジ",
+          "24時間営業",
+          "無人化"
+        ],
+        "search_terms": [
+          "セルフレジ 24時間営業",
+          "unmanned store self-checkout",
+          "自衛隊 売店 無人化",
+          "24-hour self-service shop Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1qeGxsc0ZmNGxWNXJuVnhRNmxfcEZPLWUtZGhYckZEN01Ga3BvR1ZJeUVBcDR3c012OWlmbnFHcXc1cXZybzJFUEt1SUZiRklPc2dkdA?oc=5",
+        "source_pub_ts": 1798196797
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261225",
     "title": "2026年12月25日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "AIによる発注自動化が、小売・外食の省人化と営業体制の見直しを同時に進める段階に入っている（キューブシステムのAI自動発注提供開始、人手不足を背景とした店舗改革の動き）。 サイネージ視聴者の心理推定技術の特許取得など、リテールメディアが「見られた回数」から「反応」を評価する方向へ進みつつある。",
