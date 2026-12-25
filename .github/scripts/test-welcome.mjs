@@ -358,7 +358,10 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   await page.reload();
   await page.click('[data-act="account"]');
   assert.ok(await page.locator('#account-options').evaluate(el => el.contains(document.activeElement)));
+  await page.getByRole('dialog', { name: 'Account', exact: true }).waitFor();
+  assert.equal((await page.locator('#site-account .layout-head').boundingBox()).height, 1);
   await page.focus('#account-close');
+  assert.ok((await page.locator('#site-account .layout-head').boundingBox()).height > 28);
   await page.evaluate(() => renderAccount());
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
   // 同期の説明は「アカウントの管理」にある

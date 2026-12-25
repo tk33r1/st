@@ -334,7 +334,7 @@
       padding-bottom: 0.25rem;
     }
 
-    .sr-only, .magi-acr-sr, #site-account.guest .layout-head:not(:focus-within), #site-settings.top .layout-head:not(:focus-within), .agent-privacy-dialog legend, #agent-camera-panel .agent-camera-status {
+    .sr-only, .magi-acr-sr, #site-account:not(.centered) .layout-head:not(:focus-within), #site-settings.top .layout-head:not(:focus-within), .agent-privacy-dialog legend, #agent-camera-panel .agent-camera-status {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -18435,7 +18435,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const group = groups.find(g => g.key === key);
       settingsOptions.dataset.group = key || '';
       settingsBack.hidden = !group;
-      settingsDialog.classList.toggle('top', !group); // 最初の一覧では見出しと×を見せない（読み上げには残し、×は Tab で選ぶと出る）
+      settingsDialog.classList.toggle('top', !group); // 最初の一覧では見出しと×を見せない（アカウントのメニューも同じ。読み上げには残し、×は Tab で選ぶと出る）
       document.getElementById('settings-title').textContent = group ? group.title : tr('Settings', '設定');
       settingsOptions.replaceChildren();
       function row(value, html, run) {
@@ -19399,7 +19399,6 @@ function accountReadSettings() {
       const pairing = !!user && !confirming && accountView === 'confirm-totp-add', proving = !!user && !confirming && ['totp-change', 'totp-codes', 'totp-remove'].includes(accountView), saving = !!user && !confirming && accountView === 'totp-saved' && !!accountCodes;
       const editing = adjusting || mailing || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
       const guest = !user && !accountView; // 未サインインのメニュー
-      accountDialog.classList.toggle('guest', guest);
       accountDialog.classList.toggle('centered', !guest && (!user || !!confirming || managing || editing));
       accountDialog.classList.toggle('managing', managing);
       accountDialog.classList.toggle('saving', accountBusy); // 保存を待つ間は「キャンセル」も押せないので、×を出す
