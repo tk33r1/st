@@ -650,9 +650,11 @@ async function notify(env, userId, sub, kind, log, limit = NOTICE_DAILY.person) 
 const recoveryLeft = async (env, userId) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(userId).first()).n;
 // 画面に出す状態。null は、この仕組みを動かしていないか、メールアドレスの登録が無い人
 async function totpState(env, userId, own) {
-  if (!own || !totpOpen(env)) return null;
+  if (!asksCode(env)) return null;
+  // 使えない人にも、画面で理由を出す。ready が false なのは、TOTP_KEY がまだ無いとき
+  if (!own || !totpOpen(env)) return { on: false, ready: totpOpen(env) };
   const row = await env.DB.prepare("SELECT updated_at FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
-  return row ? { on: true, at: row.updated_at, left: await recoveryLeft(env, userId) } : { on: false };
+  return row ? { on: true, at: row.updated_at, left: await recoveryLeft(env, userId), ready: true } : { on: false, ready: true };
 }
 const ADDING = "browser_hash = ?1 AND user_id = ?2 AND intent = 'totp-add' AND used = 2 AND expires_at > ?3";
 async function totpUser(request, env) {

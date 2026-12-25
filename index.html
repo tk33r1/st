@@ -4508,7 +4508,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-25T20:03:39+09:00",
+          "dateModified": "2026-12-25T23:26:38+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -18526,7 +18526,7 @@ const RECOVERY = /^[a-z2-7]{16}$/;
           return reply({ url: '/?' + ['ja', 'nopass', 'unknown'].filter(k => new RegExp('[?&]' + k).test(location.search)).map(k => k + '&').join('') + 'sample=' + Date.now() + '#account=' + ({ link: 'linked', unlink: 'confirm-unlink-' + body.method, passkey: 'passkey-done', 'passkey-remove': 'confirm-passkey-remove', delete: 'confirm-delete', email: 'confirm-email', 'password-open': 'confirm-password-open', 'totp-add': 'confirm-totp-add', signup: 'created' }[body.intent] || 'signed-in') });
         }
         if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
-        if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: /[?&]unknown/.test(location.search) ? null : !/[?&]nopass/.test(location.search), passkeys: keys, email: box('email') || 'taro@example.com', emails: { passkey: box('email') || 'taro@example.com', google: 'taro@example.com', github: 'taro-dev@example.com' }, mail: on, totp: on ? app() ? { on: true, at: app().at, left: app().codes.length } : { on: false } : null, gate: !keys.length ? 'none' : box('gate') > Date.now() ? 'open' : 'shut', left: Math.max(0, (box('gate') || 0) - Date.now()) }); }
+        if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: /[?&]unknown/.test(location.search) ? null : !/[?&]nopass/.test(location.search), passkeys: keys, email: box('email') || 'taro@example.com', emails: { passkey: box('email') || 'taro@example.com', google: 'taro@example.com', github: 'taro-dev@example.com' }, mail: on, totp: on ? app() ? { on: true, at: app().at, left: app().codes.length } : { on: false, ready: !/[?&]nokey/.test(location.search) } : null, gate: !keys.length ? 'none' : box('gate') > Date.now() ? 'open' : 'shut', left: Math.max(0, (box('gate') || 0) - Date.now()) }); }
         if (path.startsWith('totp')) {
           const no = (error, status = 400) => new Response(JSON.stringify({ error }), { status }), prove = async () => { const it = app(), code = cleanCode(body.code); if (it.codes.includes(code)) { it.codes = it.codes.filter(x => x !== code); setApp(it); return true; } const step = await matchStep(it.secret, code); if (step === null || step <= it.step) return false; it.step = step; setApp(it); return true; };
           const fresh = () => { const codes = newRecoveryCodes(); return [codes, codes.map(cleanCode)]; };
@@ -20001,12 +20001,17 @@ function accountReadSettings() {
           if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This passkey is your only way in', '入る方法が、このパスキーだけです'), tr('If you lose it, you can’t sign in. Add another passkey or method.', 'なくすと入れなくなります。もう1つ、入る方法を足してください。')).classList.add('account-warn');
           keys(tr('Add a passkey', 'パスキーを追加'), tr('For a device that can’t use the ones above', '上のパスキーを使えない端末のためのものです'), '', ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
-        // 単独では入れない、2つ目の確認。サインインの方法とは分ける（GitHub や Microsoft と同じ）。パスワードを決めていない人には、聞くことが無いので出さない
-        if (accountTotp && (accountTotp.on || accountPassword !== false)) {
-          const second = section(tr('Two-step verification', '2段階認証'));
-          second(tr('Email code', 'メールのコード'), accountTotp.on ? tr('Not used while you have an authenticator app', '認証アプリを登録しているので、使いません') : tr('On · Asked when you sign in with your password from a new browser', 'オン・パスワードで、初めてのブラウザから入るときに聞きます'), '');
-          second(tr('Authenticator app', '認証アプリ'), accountTotp.on ? tr('On · ', 'オン・回復コードは') + appCodes() : tr('Asks for a code from an app instead of your email', 'メールの代わりに、アプリに出るコードを聞きます'), '',
-            accountTotp.on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', accountTotp.on && accountTotp.left < 3);
+        // 単独では入れない、2つ目の確認。サインインの方法とは分ける（GitHub や Microsoft と同じ）。使えないときも隠さず、理由を書く（Microsoft の設定画面の指針と同じ）
+        if (accountTotp) {
+          const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on, bare = !user.methods.includes('passkey') || accountPassword === false;
+          // パスキーがある人は、パスワードを閉じてある。1時間だけ開けたときの話だと分かるようにする
+          second(tr('Email code', 'メールのコード'), on ? tr('Not used while you have an authenticator app', '認証アプリを登録しているので、使いません')
+            : bare ? tr('Asked when you sign in with a password from a new browser. You have no password now', 'パスワードで、初めてのブラウザから入るときに聞きます。いまはパスワードが未設定です')
+            : accountGate === 'shut' ? tr('On · Your password is off now. Asked when you turn it on and sign in with it', 'オン・いまはパスワードがオフです。オンにして、それで入るときに聞きます')
+            : tr('On · Asked when you sign in with your password from a new browser', 'オン・パスワードで、初めてのブラウザから入るときに聞きます'), '');
+          second(tr('Authenticator app', '認証アプリ'), on ? tr('On · ', 'オン・回復コードは') + appCodes() : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
+            : bare ? tr('Available once you set a password', 'パスワードを決めると使えます') : tr('Asks for a code from an app instead of your email', 'メールの代わりに、アプリに出るコードを聞きます'), '',
+            on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : !bare && accountTotp.ready !== false && ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]).classList.toggle('account-warn', on && accountTotp.left < 3);
         }
         section(tr('MAGI sync', 'MAGI の同期'))(...accountSyncing()
           ? [tr('Automatic', '自動'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
