@@ -1248,6 +1248,10 @@ test('認証アプリ: 登録はどれか1つだけが済み、途中で失敗�
   assert.equal(await old.finish(await old.start(), PWD), '/user/code?s=app'); // 前に入ったことのあるブラウザにも聞く
   // 登録と入れ違いに残った、メールのコードの行
   db.db.prepare(`INSERT INTO login_transactions (${Object.keys(kept)}) VALUES (${Object.keys(kept).map(() => '?')})`).run(...Object.values(kept)); assert.equal(where(await codeAnswer(late, { code: mailed })), '/user/code?s=expired'); assert.equal((await late.session()).user, null);
+  // コードが合ったあと、サインインを書く直前に登録が済んだとき
+  const race = setup(TOTP), owner = browser(race); await owner.signIn(PWD); const thief = browser(race); assert.equal(await thief.finish(await thief.start(), PWD), '/user/code?s=sent'); const digits = /\n(\d{6})\n/.exec(race.auth0.mails.at(-1).text)[1], secret = await ready(owner), send = race.env.DB.batch;
+  race.env.DB.batch = async list => { if (list.length !== 2) return send(list); race.env.DB.batch = send; assert.equal((await post(owner, '/verify', { code: appCode(secret, -1) })).codes.length, 10); return send(list); };
+  assert.equal(where(await codeAnswer(thief, { code: digits })), '/user/code?s=expired'); assert.equal(race.env.DB.batch, send); assert.equal((await thief.session()).user, null);
   // 2つの画面で同時に登録しても、済むのは1つ
   const both = setup(TOTP), x = browser(both), y = browser(both); await x.signIn(PWD); for (const [name, value] of x.jar) y.jar.set(name, value); await y.session();
   const make = async who => { assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session(); return (await post(who, '')).secret; };

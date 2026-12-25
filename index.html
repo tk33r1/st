@@ -19205,23 +19205,25 @@ function accountReadSettings() {
       accountHold = true;
       let codes;
       try { ({ codes } = await accountRequest('POST', path, body)); } finally { accountHold = false; }
-      if (account.user?.ref !== owner) return; // 別のタブで人が替わった。前の人のコードを見せない
+      if (account.user && account.user.ref !== owner) return; // 別のタブで人が替わった。前の人のコードを見せない
       forgetAuth0(); keepApp(null); accountAppCode = '';
-      if (!accountDialog.open) { showToast(tr('Your recovery codes could not be shown. Make new ones from Manage account.', '回復コードを出せませんでした。「アカウントの管理」で作り直してください。'), 'warn'); return; }
+      if (!account.user || !accountDialog.open) { showToast(tr('Your recovery codes could not be shown. Make new ones from Manage account.', '回復コードを出せませんでした。「アカウントの管理」で作り直してください。'), 'warn'); return; }
       accountCodes = codes; accountView = 'totp-saved'; accountNote = '';
     }
     const accountVerifyApp = app => accountAction(async () => {
       try { await accountReceive('totp/verify', { code: app.code }); }
       catch (error) {
         // 前の返事が届かなかったあとの期限切れは、もう登録が済んでいたためかもしれない
-        if (!error.status) app.lost = true;
+        const lost = !error.status || error.status >= 500;
+        if (lost) app.lost = true;
         else if (!app.lost || error.code !== 'confirm_required') return accountAppFailed(error, 'totp-code');
         // 返事だけが届かなかったときは、サーバーではもう登録が済んでいることがある。まだなら、同じ鍵でもう一度試せる
         const now = (await accountRequest('GET', 'passkey').catch(() => ({}))).totp;
         if (accountApp !== app) return;
-        if (error.status && !now?.on) return accountAppFailed(error, 'totp-code');
-        if (now?.on && now.at !== app.at) { forgetAuth0(); keepApp(null); accountView = 'totp'; accountNote = tr('Your app was added, but we could not show your recovery codes. Make new ones here.', '認証アプリは登録できましたが、回復コードを出せませんでした。ここで作り直してください。'); return; }
-        accountNote = tr('The connection was lost. Enter the code again.', '通信が切れました。もう一度コードを入れてください。'); accountBusy = false; renderAccount(true, 'totp-code');
+        const added = now?.on && now.at !== app.at;
+        if (!lost && !added) return accountAppFailed(error, 'totp-code');
+        if (added) { forgetAuth0(); keepApp(null); accountView = 'totp'; accountNote = tr('Your app was added, but we could not show your recovery codes. Make new ones here.', '認証アプリは登録できましたが、回復コードを出せませんでした。ここで作り直してください。'); return; }
+        accountNote = tr('That did not finish. Enter the code again.', '完了しませんでした。もう一度コードを入れてください。'); accountBusy = false; renderAccount(true, 'totp-code');
       }
     });
     const accountNewCodes = code => accountAction(async () => {
