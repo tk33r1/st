@@ -3391,7 +3391,7 @@
     .account-steps { margin: 6px 0 18px; padding-left: 1.6em; color: var(--secondary-color); font-size: 13px; line-height: 1.7 }
     .account-steps li + li { margin-top: 6px }
     /* 認証アプリの登録。QR コードは、ダークでも白地に黒（読み取れないアプリがある） */
-    .account-qr { display: block; width: 200px; height: 200px; margin: 0 auto 14px; border-radius: 10px; background: #fff; image-rendering: pixelated }
+    .account-qr { display: block; width: 200px; height: 200px; margin: 0 auto 14px; border-radius: 10px; background: #fff }
     .account-qr[hidden] { display: none }
     #account-options .account-key { margin: 0 0 10px; color: var(--text-color); font: 600 14px/1.8 var(--font-mono, ui-monospace, monospace); text-align: center; overflow-wrap: anywhere; user-select: all }
     .account-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 16px; margin: 0 0 14px; padding: 14px; border: 1px solid var(--border-color); border-radius: 10px; list-style: none; color: var(--text-color); font: 600 14px/1.9 var(--font-mono, ui-monospace, monospace); text-align: center; user-select: text }
@@ -19780,7 +19780,7 @@ function accountReadSettings() {
           qr.setAttribute('aria-label', tr('QR code for your authenticator app', '認証アプリに読み取らせる QR コード'));
           // 鍵を、要素の属性（SVG の形やリンクの先）には書かない。Microsoft Clarity が隠すのは文字だけで、属性はそのまま記録する（clarity-js の scrub.ts）
           if (app.qr) {
-            const size = qr.width = qr.height = app.qr.size + 8, ink = qr.getContext('2d');
+            const size = app.qr.size + 8, ink = (qr.width = qr.height = size * 8, qr.getContext('2d')); ink.scale(8, 8);
             ink.fillStyle = '#fff'; ink.fillRect(0, 0, size, size); ink.fillStyle = '#000';
             for (let y = 0; y < app.qr.size; y++) for (let x = 0; x < app.qr.size; x++) if (app.qr.at(x, y)) ink.fillRect(x + 4, y + 4, 1, 1);
             qr.hidden = false;
