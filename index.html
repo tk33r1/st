@@ -3512,6 +3512,7 @@
     #site-account.centered #account-options .account-button.primary:hover { filter: brightness(1.1) }
     #site-account.managing #account-options .account-alert { margin: 14px 0 0 }
     #site-account.managing #account-options .account-alert + .account-card { margin-top: 14px }
+    #site-account.managing #account-options .account-alert:first-child { margin-top: 0 }
     #site-account.managing #account-options h3 { margin: 22px 0 8px; color: var(--secondary-color); font-size: 13px }
     #site-account.managing #account-options:focus { outline: 0 }
     #account-options .account-item .setting-name { text-align: center }
@@ -19890,7 +19891,7 @@ function accountReadSettings() {
         title(tr('Password', 'パスワード'));
         note('account-alert');
         const card = section(''), on = accountGate === 'open', gated = on || accountGate === 'shut', asking = accountPasskey === 'asking'; accountOptions.querySelector('h3').remove();
-        if (asking) card(tr('Checking…', '確認しています…'), '');
+        if (asking && !gated) card(tr('Checking…', '確認しています…'), '');
         if (gated) {
           const toggle = row('password-gate', '', () => accountGate === 'open' ? accountAction(() => accountSetPassword(false)) : showAccountView('password-open'));
           toggle.className = 'account-toggle'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(on)); toggle.setAttribute('aria-label', tr('Sign in with password', 'パスワードでのサインイン'));
@@ -19944,7 +19945,7 @@ function accountReadSettings() {
         }
         section(tr('MAGI sync', 'MAGI の同期'))(...accountSyncing()
           ? [tr('Automatic', '自動'), tr('Your MAGI chats and settings are saved to your account, so you can pick up on any device.', 'MAGI の会話と設定をアカウントに保存し、どの端末でも続きから使えます。')
-            + (accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')]
+            + (accountSync.state().at ? tr(' Last synced ', '最後の同期: ') + new Date(accountSync.state().at).toLocaleString(currentLang, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')]
           : [tr('Stopped on this device', 'この端末では停止中'), tr('New chats are saved on this device only.', '新しい会話は、この端末だけに保存します。'), '',
             ['sync', tr('Resume', '再開'), tr('Resume sync', '同期を再開'), () => accountAction(accountTurnOn)]]);
         if (account.deletable) section(tr('Account', 'アカウント'))(tr('Delete account', 'アカウントの削除'), tr('Deletes your sign-in methods and all data saved in your account.', 'サインインの方法と、アカウントに保存したデータをすべて削除します。'), '',
