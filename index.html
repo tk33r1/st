@@ -1134,7 +1134,7 @@
       z-index: 60;
     }
 
-    body.choreomania-active:not(.matrix-running) #app span:not(.hidden) { display: inline-block }
+    body.choreomania-active:not(.matrix-running) #app span:not(.hidden, .bpm-caret) { display: inline-block }
 
     body.choreomania-active:not(.matrix-running) #app :is(span, a, pre, [class*="text-"], .glow) {
       color: hsl(calc((var(--mouse-x) + var(--mouse-y)) * 180), 80%, 60%) !important;
@@ -10411,7 +10411,8 @@ function cleanAgentAlternativesItem(item) {
     // アンインストールした拡張の、動いている演出を止める。止めないと、メルトダウン中は rebuild も他のコマンドも
     // 使えなくなり、リロードまで戻れない（softReload と同じ後片付け）
     function stopExtensionEffect(cmd) {
-      if (cmd === 'meltdown') {
+      // RAMPAGE の壊れた区画も同じクラスを使うので、その最中は、メルトダウンしているときだけ戻す
+      if (cmd === 'meltdown' && (isMeltdown || !rampageTeardown)) {
         isMeltdown = false; meltdownElements = [];
         if (meltdownInterval) { clearInterval(meltdownInterval); meltdownInterval = null; }
         if (rebuildInterval) { clearInterval(rebuildInterval); rebuildInterval = null; }
