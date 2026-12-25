@@ -1179,7 +1179,7 @@ test('認証アプリ: 本人確認のあとに登録し、メールの代わり
 
   assert.equal(await me.signIn(PWD), 'signed-in'); // 入ったことのあるブラウザ
   const pc = await stuck(ctx), page = await (await pc.send('GET', '/user/code?s=app', { headers: { 'Accept-Language': 'ja' } })).text();
-  assert.match(page, /認証アプリのコードを入れてください/); assert.match(page, /回復コードを入れる/); assert.doesNotMatch(page, /name="send"|メールのコード/);
+  assert.match(page, /認証アプリのコードを入力/); assert.match(page, /回復コードを入れる/); assert.doesNotMatch(page, /name="send"|メールのコード/);
   assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=app'); assert.equal(ctx.auth0.mails.length, 1); // メールには切り替えられない
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret, -1) })), '/user/code?s=badapp'); // 登録に使ったコード
   const code = appCode(secret); assert.equal(where(await codeAnswer(pc, { code })), '/#account=signed-in'); assert.ok((await pc.session()).user);
