@@ -3390,6 +3390,7 @@
     #account-options .account-steps-title { margin: 14px 0 0; font-size: 13px; font-weight: 600 }
     .account-steps { margin: 6px 0 18px; padding-left: 1.6em; color: var(--secondary-color); font-size: 13px; line-height: 1.7 }
     .account-steps li + li { margin-top: 6px }
+    #account-options .account-guide { margin: 8px 0 14px }
     /* 認証アプリの登録。QR コードは、ダークでも白地に黒（読み取れないアプリがある） */
     .account-qr { display: block; width: 200px; height: 200px; margin: 0 auto 14px; border-radius: 10px; background: #fff }
     .account-qr[hidden] { display: none }
@@ -19395,7 +19396,7 @@ function accountReadSettings() {
         title(heading); text(accountName()); text(body, 'account-lead'); note('account-alert');
         big('cancel', cancel, back); big(value, label, run).classList.toggle('danger', danger);
       };
-      const appCodes = () => accountTotp.left ? tr(`${accountTotp.left} recovery ${accountTotp.left === 1 ? 'code' : 'codes'} left`, `残り ${accountTotp.left}個`) : tr('No recovery codes left', '残っていません');
+      const appCodes = () => accountTotp.left ? tr(`${accountTotp.left} recovery ${accountTotp.left === 1 ? 'code' : 'codes'} left`, `残り${accountTotp.left}個`) : tr('No recovery codes left', '残っていません');
       // 見出しの下に、左に名前と説明、右にボタンの行を並べる
       const section = heading => {
         accountOptions.insertAdjacentHTML('beforeend', '<h3></h3><div class="account-card"></div>');
@@ -19695,10 +19696,10 @@ function accountReadSettings() {
         note('account-alert');
         const app = accountApp;
         if (!app?.secret) {
-          text(tr('Getting ready…', '準備しています…'));
+          text(tr('Getting ready…', '準備しています…'), 'account-guide');
           if (!app) accountPair();
         } else {
-          text(tr('Scan this QR code with your authenticator app.', '認証アプリで、この QR コードを読み取ってください。'));
+          text(tr('Scan this QR code with your authenticator app.', '認証アプリで、この QR コードを読み取ってください。'), 'account-guide');
           accountOptions.insertAdjacentHTML('beforeend', '<canvas class="account-qr" role="img" hidden></canvas><div class="account-tools" hidden></div><p></p><p class="account-key" translate="no"></p><div class="account-tools"></div><label class="account-field account-first"><span></span><input type="text" class="account-input" data-value="totp-code" inputmode="numeric" maxlength="7" autocomplete="off" /></label>');
           const [qr, open, , key, tools, field] = [...accountOptions.children].slice(-6), code = field.lastChild;
           qr.setAttribute('aria-label', tr('QR code for your authenticator app', '認証アプリに読み取らせる QR コード'));
@@ -19730,7 +19731,7 @@ function accountReadSettings() {
           'totp-codes': [tr('Make new recovery codes', '回復コードを作り直す'), tr('Your current recovery codes will stop working.', 'いまの回復コードは、使えなくなります。'), tr('Make new codes', '作り直す'), accountNewCodes],
           'totp-remove': [tr('Remove your authenticator app', '認証アプリを外す'), tr('Your recovery codes are deleted too. When you sign in with your password from a new browser, you enter a code from your email again.', '回復コードも消します。初めてのブラウザからパスワードで入るときは、またメールのコードを聞くようになります。'), tr('Remove', '外す'), accountRemoveApp]
         }[accountView];
-        title(heading); note('account-alert'); text(lead);
+        title(heading); note('account-alert'); text(lead, 'account-guide');
         accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="text" class="account-input" data-value="totp-proof" maxlength="40" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" /></label>');
         const field = accountOptions.lastChild, code = field.lastChild, actions = document.createElement('div');
         field.firstChild.textContent = tr('Code from your current app, or a recovery code', 'いまのアプリのコードか、回復コード'); code.value = accountAppCode; code.disabled = accountBusy;
@@ -19744,7 +19745,7 @@ function accountReadSettings() {
       } else if (saving) {
         title(tr('Save your recovery codes', '回復コードを保存してください'));
         note('account-alert');
-        text(tr('Use one of these if you can’t use your authenticator app. Each code works once. They are shown only now, so keep them somewhere other than your phone.', '認証アプリを使えないときに、どれか1つを入れます。1つのコードは、1回だけ使えます。出すのは今だけなので、スマートフォンとは別のところに保存してください。'));
+        text(tr('Use one of these if you can’t use your authenticator app. Each code works once. They are shown only now, so keep them somewhere other than your phone.', '認証アプリを使えないときに、どれか1つを入れます。1つのコードは、1回だけ使えます。出すのは今だけなので、スマートフォンとは別のところに保存してください。'), 'account-guide');
         const list = document.createElement('ul'), tools = document.createElement('div'), actions = document.createElement('div');
         list.className = 'account-codes'; list.translate = false; tools.className = 'account-tools'; actions.className = 'account-actions';
         for (const code of accountCodes) list.append(Object.assign(document.createElement('li'), { textContent: code }));
@@ -19898,7 +19899,7 @@ function accountReadSettings() {
             !own ? ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')] : accountPasskey === true ? accountPasskeyRemovable && account.enabled && ['passkey-remove', tr('Remove', '外す'), tr('Remove your passkey', 'パスキーを外す'), () => { savePasskey({ all: true }); showAccountView('passkey-remove'); }] : !accountPasskey && ['passkey', tr('Add', '追加'), tr('Add a passkey', 'パスキーを追加'), () => showAccountView('passkey')]);
         }
         // パスワードを決めていない人には、聞くことが無いので出さない
-        if (accountTotp && (accountTotp.on || accountPassword !== false)) methods(tr('Authenticator app', '認証アプリ'), accountTotp.on ? tr('Added · ', '登録済み・回復コード ') + appCodes() : tr('Use it instead of email codes when you sign in with your password', 'パスワードで入るとき、メールのコードの代わりに使えます'), 'lock',
+        if (accountTotp && (accountTotp.on || accountPassword !== false)) methods(tr('Authenticator app', '認証アプリ'), accountTotp.on ? tr('Added · ', '登録済み・回復コードは') + appCodes() : tr('Use it instead of email codes when you sign in with your password', 'パスワードで入るとき、メールのコードの代わりに使えます'), 'lock',
           accountTotp.on ? ['totp', tr('Settings', '設定'), tr('Authenticator app settings', '認証アプリの設定'), () => showAccountView('totp')] : ['totp', tr('Add', '追加'), tr('Add an authenticator app', '認証アプリを追加'), () => showAccountView('totp-add')]);
         if (accountPasskeys.length) {
           // 1行が1つの保存先。同じ保存先を使う端末には同期されるので、端末ごとには出さない
