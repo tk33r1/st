@@ -19942,7 +19942,7 @@ function accountReadSettings() {
         if (accountTotp) {
           const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on, bare = !user.methods.includes('passkey') || accountPassword === false;
           // 毎回は聞かない。書いておかないと、登録したのに聞かれない人が、動いていないと思ってしまう
-          accountOptions.lastChild.before(text(tr('Asked only when you sign in with your password on a new browser.', '初めてのブラウザから、パスワードでサインインするときだけ聞きます。'), 'account-when'));
+          accountOptions.lastChild.before(text(tr('We ask for a code only when you sign in with your password on a new browser.', '初めてのブラウザから、パスワードでサインインするときだけ、コードを聞きます。'), 'account-when'));
           // メールのコードは、変えるところが無い。使っているときだけ出す
           if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('In use', '使用中'));
           second(tr('Authenticator app', '認証アプリ'), on ? accountTotp.ready === false ? tr('Only recovery codes work · ', '回復コードだけ使えます・') + appCodes() : tr('Added', '登録済み') + (accountTotp.left < 3 ? tr(' · ', '・回復コードは') + appCodes() : '') : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
