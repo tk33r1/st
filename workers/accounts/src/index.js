@@ -25,7 +25,7 @@
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readJson, sha256 } from './util.js';
 import { appPage } from './app-page.js';
 import { sendChanged, sendCode } from './mail.js';
-import { CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, emailOf, emailsOf, firstEmail, mailReset, management, offered, passkeysOf, redeemCode, resetAt } from './oidc.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, emailOf, emailsOf, firstEmail, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt } from './oidc.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin';
@@ -300,6 +300,14 @@ async function callback(request, env, log) {
      RETURNING intent, user_id, method, nonce, verifier, expires_at`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
+  // パスワードの有無を聞くトークンも頼んだ1回分が断られたら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない
+  const asked = params.get('error') && ASKED.exec(transaction.nonce);
+  if (asked && allowed(env, transaction.intent)) {
+    log('account_api_refused', String(params.get('error')).slice(0, 80));
+    const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false },
+      { intent: transaction.intent, userId: transaction.user_id, method: transaction.method });
+    return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
+  }
   if (params.get('error') || !params.get('code')) {
     log('denied', params.get('error') === 'access_denied' ? 'access_denied' : 'other');
     // access_denied は、本人が取り消したか、Auth0 が断ったとき
@@ -313,14 +321,14 @@ async function callback(request, env, log) {
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
-  if (known && identity.via === 'password') await sawPassword(env, known.user_id);
+  if (known) await learnPassword(env, known.user_id, identity, log);
   const started = transaction.expires_at - TRANSACTION;
   // この操作で、パスワードの入口が新しく閉じたら、画面で知らせる
   const told = async (userId, result, hash) => await shutsNow(env, userId, hash, log) ? result + '-shut' : result;
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known, log);
     if (result !== 'linked' && !known) await dropStranger(env, identity, log);
-    if (result === 'linked' && !known) await firstPassword(env, transaction.user_id, identity);
+    if (result === 'linked' && !known) await firstPassword(env, transaction.user_id, identity, log);
     return back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
   }
 
@@ -348,7 +356,7 @@ async function callback(request, env, log) {
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
   if (!userId) return back('limited', done);
-  if (!known) await firstPassword(env, userId, identity);
+  if (!known) await firstPassword(env, userId, identity, log);
   const user = await env.DB.prepare('SELECT status, name FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
@@ -554,17 +562,33 @@ async function noteGate(env, userId, { list }, hash, code) {
   await signOutOthers(env, userId, hash, code);
   return true;
 }
-// パスワードで入ってきたことがある印（id = 'set'。rev は、gate の 1 と重ねられない）。Auth0 はパスワードの有無を答えないので、ここで覚える
-const sawPassword = (env, userId) => env.DB.prepare(
-  "INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, '1', 1, ?2 FROM users WHERE id = ?1 AND status = 'active' ON CONFLICT DO NOTHING"
-).bind(userId, Date.now()).run();
+// パスワードの有無（id = 'set'。body は 1 ある、0 updated_at のときには無かった。rev は、gate の 1 と重ねられない）。
+// 本人が入ってきたときにしか確かめられないので、ここで覚える
+const sawPassword = (env, userId, has = true, at = Date.now()) => env.DB.prepare(
+  `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'set', 2, ?2, 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
+   ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`
+).bind(userId, has ? '1' : '0', at).run();
+// 聞けなくても、サインインは止めず、前に分かったことを残す
+async function learnPassword(env, userId, { via, token }, log) {
+  if (via === 'password') return sawPassword(env, userId);
+  if (!token) return;
+  const asked = Date.now();
+  try { await sawPassword(env, userId, await passwordOf(env, token), asked); }
+  catch (error) { log('password_unknown', String(error?.message).slice(0, 80)); }
+}
 // メールアドレスを登録したとき。パスキーで登録した人にはパスワードが無いので、知らせずに閉じておく
-const firstPassword = async (env, userId, { via }) => {
-  if (via === 'password') await sawPassword(env, userId);
-  else if (via === 'passkey' && guarded(env)) await setGate(env, userId, 'shut');
+const firstPassword = async (env, userId, identity, log) => {
+  await learnPassword(env, userId, identity, log);
+  if (identity.via === 'passkey' && guarded(env)) await setGate(env, userId, 'shut');
 };
-// パスワードがあると分かれば true。false は、分からない
-const hasPassword = async (env, userId, found) => found.password || !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'set'").bind(userId).first() || await found.changed().catch(() => false);
+// あれば true、無ければ false、分からなければ null。無かった人も、そのあとで決めれば、決め直した記録が付く
+const hasPassword = async (env, userId, found) => {
+  const mark = await env.DB.prepare("SELECT body, updated_at FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'set'").bind(userId).first();
+  if (found.password || mark?.body === '1') return true;
+  const at = await found.changed().catch(() => null);
+  if (at === null) return null;
+  return mark ? at > mark.updated_at : at ? true : null;
+};
 async function shutsNow(env, userId, hash, log, code) {
   if (!guarded(env)) return false;
   try {
@@ -707,7 +731,7 @@ async function passkeyState(request, env, log) {
   const [passkey, { email, emails }] = await Promise.all([
     own ? passkeysOf(env, own, call).then(async found => {
       const { list, deletable: can } = found, other = await spare(env, user, 'passkey');
-      const password = await hasPassword(env, user.id, found) || null; // null は、分からない
+      const password = await hasPassword(env, user.id, found);
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const closed = gate !== null && await noteGate(env, user.id, found, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
