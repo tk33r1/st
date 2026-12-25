@@ -30,6 +30,8 @@ AUTH0_LINE_CONNECTION    = "line"
 PASSWORD_GUARD = "true"
 # "true" で、メールアドレスかパスキーで入った人のパスワードの有無を、Auth0 の My Account API に聞く。先に Auth0 で許可を渡す（README「初回の準備」の10）
 AUTH0_ACCOUNT_API = "true"
+# "true" で、パスワードで入った人に、初めてのブラウザのときだけメールのコードを聞く（RESEND_API_KEY と read:users が要る。README「パスワードで入る人へのメールのコード」）
+PASSWORD_CODE = "true"
 
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret

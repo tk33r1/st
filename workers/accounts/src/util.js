@@ -37,10 +37,9 @@ export function ipGroup(ip) {
   return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
-export async function readJson(request, limit) {
-  if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) throw new HttpError(415, 'json_required');
+// 本文を、上限まで読む。Content-Length が無い・嘘の要求も、読みながら上限で止める
+async function readText(request, limit) {
   if (Number(request.headers.get('Content-Length')) > limit) throw new HttpError(413, 'too_large');
-  // Content-Length が無い・嘘の要求も、読みながら上限で止める
   const reader = request.body?.getReader(), chunks = [];
   let size = 0;
   while (reader) {
@@ -50,8 +49,17 @@ export async function readJson(request, limit) {
     if (size > limit) { await reader.cancel(); throw new HttpError(413, 'too_large'); }
     chunks.push(value);
   }
+  return new Blob(chunks).text();
+}
+export async function readForm(request, limit) {
+  if (!/^application\/x-www-form-urlencoded\b/i.test(request.headers.get('Content-Type') || '')) throw new HttpError(415, 'form_required');
+  return new URLSearchParams(await readText(request, limit));
+}
+export async function readJson(request, limit) {
+  if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) throw new HttpError(415, 'json_required');
+  const text = await readText(request, limit);
   let data;
-  try { data = JSON.parse(await new Blob(chunks).text()); } catch { throw new HttpError(400, 'invalid_json'); }
+  try { data = JSON.parse(text); } catch { throw new HttpError(400, 'invalid_json'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'invalid_json');
   return data;
 }
