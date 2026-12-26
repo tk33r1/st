@@ -7003,7 +7003,6 @@ function cleanAgentAlternativesItem(item) {
       div.className = 'fade-in';
       div.innerHTML = g.active ? ownPatternIds(tabState[g.active], g) : msgHTML('my-3 text-xs text-secondary', `No file open. Type a command in the terminal below, or open the <span class="text-normal font-bold">Explorer</span>.`,
         `開いているファイルはありません。下のターミナルにコマンドを入力するか、<span class="text-normal font-bold">エクスプローラー</span> から開いてください。`);
-      div.querySelectorAll('.bpm-value').forEach(el => { el.textContent = getBpm(); }); // 裏にある間に心拍が変わっていることがある
       g.output.replaceChildren(div);
       g.editor.scrollTop = g.top = 0;
       requestAnimationFrame(() => updateGutter(g));
@@ -7585,7 +7584,7 @@ function cleanAgentAlternativesItem(item) {
     // 取れない間、点滅などの速さは CSS の --bpm-normal のまま動く。
     const HEART_URL = location.protocol === 'https:' && location.hostname === 'tk.st' ? '/heart/api/latest' : '';
     const HEART_POLL = 5 * 60000, HEART_RETRY = 20000;
-    let heartReadAt = 0, heartTimer = 0, heartMissed = false;
+    let heartRead = 0, heartReadAt = 0, heartGoodAt = 0, heartTimer = 0, heartMissed = false, heartDue = false;
     function setLiveBpm(value) {
       const bpm = Number.isInteger(value) && value >= 1 && value <= 300 ? value : 0;
       if (bpm === liveBpm) return;
@@ -7597,23 +7596,27 @@ function cleanAgentAlternativesItem(item) {
     }
     async function readHeart() {
       clearTimeout(heartTimer);
-      if (document.hidden) return; // 表に戻ったときに読む
+      heartDue = document.hidden; // 裏にある間は読まず、表に戻ったときに読む
+      if (heartDue) return;
+      const read = ++heartRead;
       heartReadAt = Date.now();
       let bpm;
       try {
         const res = await fetch(HEART_URL, { signal: AbortSignal.timeout(10000) });
         if (res.ok) bpm = (await res.json()).bpm;
       } catch { /* 下でもう一度だけ試す */ }
-      // 通信の失敗は、一度だけ少し待って読み直す。続けて失敗したら、取れないときの表示にする
+      if (read !== heartRead) return; // あとから始めた読み込みに任せる
+      const now = Date.now();
+      // 通信や Google の失敗は、一度だけ少し待って読み直す。その間は、読んだばかりの値だけを残す
       heartMissed = bpm === undefined && !heartMissed;
-      if (!heartMissed) setLiveBpm(bpm);
-      clearTimeout(heartTimer);
+      if (bpm !== undefined) heartGoodAt = now;
+      if (!heartMissed || Math.abs(now - heartGoodAt) > 2 * HEART_POLL) setLiveBpm(bpm);
       heartTimer = setTimeout(readHeart, heartMissed ? HEART_RETRY : HEART_POLL);
     }
     if (HEART_URL) {
       readHeart();
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && Date.now() - heartReadAt >= (heartMissed ? HEART_RETRY : HEART_POLL) - 1000) readHeart();
+        if (!document.hidden && (heartDue || Math.abs(Date.now() - heartReadAt) >= HEART_POLL)) readHeart();
       });
     }
     const bpmTapHTML = () => `<div class="bpm-tap" role="group" aria-live="off" aria-label="${tr('Tap tempo', 'タップテンポ')}">
@@ -8036,9 +8039,11 @@ function cleanAgentAlternativesItem(item) {
         last = now;
         if (dirty) {
           scene.resize(bar);
-          heartbeat = DOM.statusBpm.firstElementChild?.getAnimations?.().find(a => a.animationName === 'heartbeat');
           dirty = false;
         }
+        // 心拍が取れたり取れなくなったりすると、ハートの動きは作り直される
+        if (heartbeat?.effect?.getComputedTiming().progress == null)
+          heartbeat = DOM.statusBpm.firstElementChild?.getAnimations?.().find(a => a.animationName === 'heartbeat');
         const still = reducedMotion.matches;
         const held = space || (pressed !== null && now - pressed.start >= 260);
         const reveal = closing || held;
@@ -8047,7 +8052,7 @@ function cleanAgentAlternativesItem(item) {
         if (closing && !progress) { finish(true); return; }
         if (!reveal) elapsed += dt;
         // heartbeat の最初の山は 15%。ステータスを隠したレイアウトではブラウザの時計から求める。
-        const phase = heartbeat?.effect?.getComputedTiming().progress ?? (now * bpm / 60000) % 1;
+        const phase = heartbeat?.effect?.getComputedTiming().progress ?? (now * getBpm() / 60000) % 1;
         const beat = (phase - .15) * Math.PI * 2;
         scene.paint(still ? 3 : elapsed, still ? 0 : elapsed * rainSpeed, still ? 0 : beat, progress, still);
         bar.style.setProperty('--reveal', String(held ? 1 - progress : 0));

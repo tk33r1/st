@@ -75,13 +75,14 @@ test('返すのは数字1つだけで、1分は控えを返す', async t => {
 });
 
 test('取れないときは null。鍵が無い・止めたときは Google に聞かず、記録に鍵も心拍数も残さない', async t => {
-  for (const [name, settings, data, asked] of [
-    ['鍵が無い', { ...env, HEALTH_REFRESH_TOKEN: '' }, [], 0], ['止めた', { ...env, HEART_ENABLED: 'false' }, [], 0],
-    ['Google の障害', env, [{ status: 503 }], 2], ['通信の失敗', env, [new Error('network')], 2],
+  for (const [name, settings, data, asked, status = 200] of [
+    ['鍵が無い', { ...env, HEALTH_REFRESH_TOKEN: '' }, [], 0], ['止めた', { ...env, HEART_ENABLED: 'false' }, [], 0], ['新しい値が無い', env, [{}], 2],
+    ['Google の障害', env, [{ status: 503 }], 2, 503], ['通信の失敗', env, [new Error('network')], 2, 503],
   ]) {
     const { default: worker } = await load(), { ctx, logs } = edge(t), calls = google(t, { data });
     const res = await worker.fetch(get(), settings, ctx);
-    assert.equal(res.status, 200, name);
+    assert.equal(res.status, status, name);
+    assert.equal(res.headers.get('Cache-Control'), `public, max-age=${status === 200 ? 60 : 15}`, name);
     assert.deepEqual(await res.json(), { bpm: null }, name);
     assert.equal(calls.length, asked, name);
     assert.doesNotMatch(logs.join('\n'), /refresh|secret|Bearer/, name);
@@ -123,7 +124,7 @@ function page({ host = 'tk.st', answers = [] } = {}) {
 }
 
 test('画面: 取れた数字をそのまま出し、取れなくなったらグレーのハートと「-」に戻る', async () => {
-  const off = new Error('offline'), p = page({ answers: [72, 131, null, 80, off, 81, off, off, 82] });
+  const off = new Error('offline'), p = page({ answers: [72, 131, null, 80, off, 81, off, off, 82, off] });
   await p.settle();
   assert.deepEqual(p.shown(), ['♥ 72', false]);
   await p.tick(); assert.deepEqual(p.shown(), ['♥ 131', false]);
@@ -135,6 +136,9 @@ test('画面: 取れた数字をそのまま出し、取れなくなったらグ
   await p.tick(); assert.deepEqual(p.shown(), ['♥ 81', false]); assert.equal(p.on.wait, 300000);
   await p.tick(); await p.tick(); assert.deepEqual(p.shown(), ['♥ -', true]); assert.equal(p.on.wait, 300000);
   await p.tick(); assert.deepEqual(p.shown(), ['♥ 82', false]);
+  // 長く読めていなかった後の失敗では、古い数字を残さない
+  p.clock.now += 8 * 3600000; p.on.visibilitychange(); await p.settle();
+  assert.deepEqual(p.shown(), ['♥ -', true]); assert.equal(p.on.wait, 20000);
 });
 
 test('画面: bpm で決めた値と演出が優先で、終わったら本物の心拍に戻る', async () => {

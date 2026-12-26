@@ -1,7 +1,7 @@
 # tk-st-heart
 
 トップページの下の帯のハートに、本人の Pixel Watch の最新の心拍数を出すための Worker。
-`GET https://tk.st/heart/api/latest` が `{ "bpm": 72 }` を返す。取れないときは `{ "bpm": null }` で、画面はグレーのハートと「-」になる。
+`GET https://tk.st/heart/api/latest` が `{ "bpm": 72 }` を返す。取れないときは `{ "bpm": null }` で（Google の失敗のときだけ HTTP 503）、画面はグレーのハートと「-」になる。
 
 - 時計 → スマホの Google Health アプリ → Google の順に同期された値を、Google Health API で読む。同期はおよそ15分ごとなので、今この瞬間の値ではない。
 - `HEART_MAX_AGE_MINUTES`（60分）より前に測った値は「取れない」とみなす。

@@ -1,5 +1,6 @@
 // tk.st の下の帯のハートに出す、本人の最新の心拍数（Pixel Watch → Google Health API）。
 //   GET /heart/api/latest → { "bpm": 72 } ／ 取れないときは { "bpm": null }
+// Google とのやりとりに失敗したときだけ、同じ中身を 503 で返す。
 // 健康の情報なので、返すのは最新の数字1つだけ。測った時刻は返さず、値を DB にもログにも残さない。
 // API の仕様: https://developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints/list
 
@@ -7,6 +8,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const DATA_URL = 'https://health.googleapis.com/v4/users/me/dataTypes/heart-rate/dataPoints';
 const CACHE_KEY = 'https://tk.st/heart/api/latest';
 const CACHE_SECONDS = 60; // 見る人が増えても、Google に聞くのは Cloudflare の拠点ごとに1分1回ほどにする
+const FAILED_SECONDS = 15; // Google の失敗は 503 で返す。画面は20秒後に一度だけ読み直すので、それより短く控える
 const TIMEOUT = 8000; // Google とのやりとり全部で。画面が待つ10秒より短くする
 const CLOCK_SKEW = 5 * 60000;
 
@@ -69,11 +71,11 @@ export default {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405, { Allow: 'GET' });
     const cache = caches.default, hit = await cache.match(CACHE_KEY);
     if (hit) return hit;
-    let bpm = null;
+    let bpm = null, failed = false;
     if (env.HEART_ENABLED === 'true' && env.HEALTH_CLIENT_ID && env.HEALTH_CLIENT_SECRET && env.HEALTH_REFRESH_TOKEN) {
-      try { bpm = await latest(env); } catch (error) { console.error('heart:', error?.message || 'failed'); }
+      try { bpm = await latest(env); } catch (error) { failed = true; console.error('heart:', error?.message || 'failed'); }
     }
-    const res = json({ bpm }, 200, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
+    const res = json({ bpm }, failed ? 503 : 200, { 'Cache-Control': `public, max-age=${failed ? FAILED_SECONDS : CACHE_SECONDS}` });
     ctx.waitUntil(cache.put(CACHE_KEY, res.clone()));
     return res;
   },
