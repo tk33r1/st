@@ -106,7 +106,7 @@ const appOpen = env => env.APP_SIGN_IN === 'true';
 const noted = new WeakMap();
 const note = (request, facts) => noted.set(request, { ...noted.get(request), ...facts });
 // 残せなくても、操作は止めない
-const event = facts => { try { console.log(JSON.stringify({ event: 'account', ...facts })); } catch (_) {} };
+const emit = facts => { try { console.log(JSON.stringify({ event: 'account', ...facts })); } catch (_) {} };
 
 async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
   if (!secret) return null;
@@ -1021,7 +1021,7 @@ async function noteGate(env, userId, { list, all }, password, hash, code) {
   // サインアウトできなければ、閉じた印も戻す。残すと、次に来たときに、もう済んだと思ってしまう
   try { await signOutOthers(env, userId, hash, code); }
   catch (error) { await forgetGate(env, userId); throw error; }
-  event({ action: 'auto', result: 'password-shut', user: userId }); // ほかの端末もサインアウトした
+  emit({ action: 'auto', result: 'password-shut', user: userId }); // ほかの端末もサインアウトした
   return true;
 }
 // パスワードの有無。id = 'set' はある、'none' は updated_at のときには無かった（どちらか1行。rev は、ほかの行と重ねられない）。
@@ -1166,7 +1166,7 @@ const endBefore = async (env, userId, at) => {
     env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND created_at < ?2 RETURNING 1').bind(userId, at),
     env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND expires_at < ?2').bind(userId, at + APP_CODE),
   ]);
-  if (results.length) event({ action: 'auto', result: 'password-changed-out', user: userId });
+  if (results.length) emit({ action: 'auto', result: 'password-changed-out', user: userId });
   return results.length > 0;
 };
 // 新しいパスワードが決まったことを、1回だけ本人に知らせる（id = 'told'、body は知らせた分の時刻）。気付いたのが7日より後なら、もう知らせない
@@ -1376,7 +1376,7 @@ async function record(request, env, requestId, action, response, code) {
   // 画面へ戻すときは、結果の語だけを読む（同じ URL に、アプリへの合図の code も載る）
   const back = /(?:#account=|\/user\/code\?s=)([a-z-]+)/.exec(response.headers.get('Location') || '')?.[1];
   const from = await ipKey(env, request, 'log').then(key => key.slice(4)).catch(() => null);
-  event({ id: requestId, action, intent, result: code || result || back || (response.status < 400 ? 'ok' : 'failed'), status: response.status, user, from, app: fromApp(request) || action === 'POST /user/api/app/token' });
+  emit({ id: requestId, action, intent, result: code || result || back || (response.status < 400 ? 'ok' : 'failed'), status: response.status, user, from, app: fromApp(request) || action === 'POST /user/api/app/token' });
 }
 
 async function handle(request, env, pathname, ctx) {
@@ -1421,6 +1421,6 @@ export default {
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();
-    for (const { id } of results) if (await finishDeletion(env, id, (...words) => console.error('scheduled', ...words))) event({ action: 'auto', result: 'delete-finished', user: id });
+    for (const { id } of results) if (await finishDeletion(env, id, (...words) => console.error('scheduled', ...words))) emit({ action: 'auto', result: 'delete-finished', user: id });
   },
 };
