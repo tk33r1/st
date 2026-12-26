@@ -44,6 +44,7 @@ SAFE TOOLS の棚に載らないページは、`cards.js` を通さず1ページ
 
 ```bash
 node .github/scripts/ogp/generate-motovlog.js   # /motovlog/ の OGP
+node .github/scripts/ogp/generate-root.js       # トップページの OGP（今の画面を撮る）
 ```
 
 カードの色・書体・グラデーションは `motovlog/index.html` のヒーローと同じ値を
