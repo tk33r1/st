@@ -16,7 +16,8 @@
 2. **API**: 同じプロジェクトの API Library で「Google Health API」を有効にする。
 3. **許可**: https://developers.google.com/oauthplayground/ の右上の歯車で「Use your own OAuth credentials」に1の ID と secret を入れる。
    Step 1 の入力欄に `https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly` を入れて許可し、Step 2 で refresh token を受け取る。
-   Step 3 で `https://health.googleapis.com/v4/users/me/dataTypes/heart-rate/dataPoints?pageSize=1` を GET すると、心拍数が読めるかをその場で確かめられる。
+   Step 3 で次の URI を GET すると、この Worker と同じ聞き方で、心拍数（`beatsPerMinute`）と測った時刻（`physicalTime`。UTC）が読めるかをその場で確かめられる。日付は前日ごろにする。
+   `https://health.googleapis.com/v4/users/me/dataTypes/heart-rate/dataPoints?pageSize=1&dataSourceFamily=users/me/dataSourceFamilies/google-wearables&filter=heart_rate.sample_time.physical_time >= "2026-12-25T00:00:00Z"`
 4. **Worker**: `deploy-worker.yml` で `heart` を出し、Cloudflare の Workers & Pages → tk-st-heart → Settings → Variables and Secrets に、
    種類 Secret で `HEALTH_CLIENT_ID`・`HEALTH_CLIENT_SECRET`・`HEALTH_REFRESH_TOKEN` を入れる。
 
