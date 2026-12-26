@@ -17,7 +17,7 @@ from production_smoke_state import SmokeObservation
 
 
 def rows(*, text='', send='Send', question='', reply='', temporary=False, mode_label=None,
-         checked=None, label=None, checkable=True, instructions=None):
+         checked=None, label=None, checkable=True, instructions=None, title=None, personas=()):
     root = ET.Element('hierarchy')
     if instructions is not None:
         ET.SubElement(root, 'node', {'resource-id': 'personal-instructions', 'text': instructions})
@@ -25,6 +25,8 @@ def rows(*, text='', send='Send', question='', reply='', temporary=False, mode_l
         ET.SubElement(root, 'node', {'resource-id': 'personal-enabled', 'checked': str(checked).lower(), 'checkable': str(checkable).lower()})
     if label is not None:
         ET.SubElement(root, 'node', {'resource-id': 'personal-enabled-label', 'text': label})
+    if title is not None:
+        ET.SubElement(root, 'node', {'resource-id': 'bar-title', 'text': title})
     if mode_label is None:
         mode_label = 'Return to normal chat' if temporary else 'Temporary chat'
     ET.SubElement(root, 'node', {'resource-id': 'btn-temporary-agent', 'checked': str(temporary).lower(),
@@ -34,6 +36,8 @@ def rows(*, text='', send='Send', question='', reply='', temporary=False, mode_l
     log = ET.SubElement(root, 'node', {'resource-id': 'agent-log'})
     if question:
         ET.SubElement(log, 'node', {'text': question})
+    for text in personas:
+        ET.SubElement(log, 'node', {'text': text})
     if reply:
         ET.SubElement(log, 'node', {'text': '✦ Shinya Takeda'})
         ET.SubElement(log, 'node', {'text': '3秒考えました' if send == '送信' else 'Thought for 3s'})
@@ -166,6 +170,40 @@ class ObservationTest(unittest.TestCase):
             o.observe(rows(text=o.question))
             o.observe(rows(question=o.question, send='Stop', mode_label=label))
             self.assertFalse(o.observe(rows(question=o.question, reply=o.marker)))
+
+    def test_unnamed_button_uses_screen_title(self):
+        # S25 の WebView 159：ボタンの名前が空で、checked も常に false
+        def screen(title, **kwargs):
+            return rows(mode_label='', title=title, **kwargs)
+        for titles in [('MAGI', 'MAGI', 'MAGI'), ('MAGI', 'MAGI', 'Marker check')]:
+            o = self.ready()
+            o.observe(screen(titles[0], text=o.question))
+            o.observe(screen(titles[1], question=o.question, send='停止'))
+            self.assertTrue(o.observe(screen(titles[2], question=o.question, reply=o.marker, send='送信')))
+        for title in ['一時チャット', 'Temporary chat', '', None]:
+            o = self.ready()
+            o.observe(screen(title, text=o.question))
+            o.observe(screen(title, question=o.question, send='停止'))
+            self.assertFalse(o.observe(screen(title, question=o.question, reply=o.marker, send='送信')), title)
+            # 途中で一時チャットへ移った・題を読めなくなったときも、準備をやり直す
+            o = self.ready()
+            o.observe(screen('MAGI', text=o.question))
+            o.observe(screen(title, question=o.question, send='停止'))
+            self.assertFalse(o.observe(screen('MAGI', question=o.question, reply=o.marker, send='送信')), title)
+
+    def test_named_temporary_button_wins_over_screen_title(self):
+        o = self.ready()
+        o.observe(rows(text=o.question, mode_label='通常チャットに戻る', title='MAGI'))
+        o.observe(rows(question=o.question, send='Stop', mode_label='通常チャットに戻る', title='MAGI'))
+        self.assertFalse(o.observe(rows(question=o.question, reply=o.marker, mode_label='通常チャットに戻る', title='MAGI')))
+
+    def test_marker_in_persona_cards_is_neither_success_nor_failure(self):
+        cards = ['MELCHIOR·1', 'UNIQUE', 'BALTHASAR·2', 'UNIQUE', 'CASPER·3', 'opinion']
+        for reply, expected in [('UNIQUE', True), ('another answer', False), ('', False)]:
+            o = self.ready()
+            o.observe(rows(text=o.question))
+            o.observe(rows(question=o.question, personas=cards, send='Stop'))
+            self.assertEqual(o.observe(rows(question=o.question, personas=cards, reply=reply)), expected, reply)
 
     def test_previous_answer_is_not_success(self):
         o = self.ready()

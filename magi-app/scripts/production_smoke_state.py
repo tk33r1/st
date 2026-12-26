@@ -13,14 +13,29 @@ REPLY_HEADING = '✦ Shinya Takeda'
 THINKING_TIME = re.compile(r'Thought for [0-9]+s|[0-9]+秒考えました')
 
 
+def is_normal_chat(rows, button):
+    # WebView が一時チャットでも checked=false を返す場合に備え、切替先の名前も照合する。
+    if button is None or button.get('checked') != 'false':
+        return False
+    label = button.get('content-desc')
+    if label:
+        return label in ['Temporary chat', '一時チャット']
+    # ボタンの名前を空で返す端末がある（2026-12-26、S25 の WebView 159）。画面上部の題で見分ける。
+    # app.js の setAgentTitle は、一時チャットの題を必ず「一時チャット」にする。題も読めなければ通常とみなさない。
+    title = find(rows, 'bar-title')
+    text = (title.get('text') or '').strip() if title is not None else ''
+    return bool(text) and text not in ['Temporary chat', '一時チャット']
+
+
 def matches_reply(texts, question, marker):
+    # 質問と回答者名の間には、3人格のカードが開いたまま残る。人格が印をそのまま書いても、統合の回答には数えない。
+    if texts.count(REPLY_HEADING) != 1:
+        return False
+    heading = texts.index(REPLY_HEADING)
     # 回答者名と本文の間には、app.js の計時表示だけが入る。
     # 別の回答の後で利用者が印を送っても、今回の回答には数えない。
-    if texts.count(REPLY_HEADING) != 1 or texts.count(marker) != 1:
-        return False
-    heading, answer = texts.index(REPLY_HEADING), texts.index(marker)
-    return (texts.index(question) < heading < answer
-            and all(THINKING_TIME.fullmatch(t) for t in texts[heading + 1:answer] if t))
+    answer = [t for t in texts[heading + 1:] if t and not THINKING_TIME.fullmatch(t)]
+    return texts.index(question) < heading and answer[:1] == [marker] and marker not in answer[1:]
 
 
 class SmokeObservation:
@@ -56,10 +71,7 @@ class SmokeObservation:
         if not self.settings_on:
             return False
         temporary, field, send = (find(rows, id) for id in ['btn-temporary-agent', 'agent-input', 'agent-send'])
-        # WebView が一時チャットでも checked=false を返す場合に備え、切替先も照合する。
-        if (temporary is None or temporary.get('checked') != 'false'
-                or temporary.get('content-desc') not in ['Temporary chat', '一時チャット']
-                or field is None or send is None):
+        if not is_normal_chat(rows, temporary) or field is None or send is None:
             self.prepared = self.sending = False
             return False
         log = find(rows, 'agent-log')
