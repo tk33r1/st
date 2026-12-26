@@ -18,10 +18,17 @@
   <script>
     // トップページと同じ設定（magi_color_mode）に合わせる。描く前に決めて、色がちらつかないようにする
     (function () {
-      var mode = 'system';
-      try { mode = localStorage.getItem('magi_color_mode') || mode; } catch (_) {}
-      var dark = mode === 'dark' || mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      var device = matchMedia('(prefers-color-scheme: dark)');
+      function follow() {
+        var mode = 'system';
+        try { mode = localStorage.getItem('magi_color_mode') || mode; } catch (_) {}
+        document.documentElement.dataset.theme = mode === 'dark' || mode !== 'light' && device.matches ? 'dark' : 'light';
+        dispatchEvent(new Event('themechange'));
+      }
+      follow();
+      // 開いている間に、端末の設定か、トップページのカラーモードが変わった時も合わせる
+      device.addEventListener('change', follow);
+      addEventListener('storage', function (e) { if (e.key === 'magi_color_mode' || e.key === null) follow(); });
     })();
   </script>
   <!-- 値と部品の CSS。build.sh が、トップページ（/index.html）の DS_TOKENS・DS_BASE・DS_COMPONENTS の区画から作る -->
@@ -99,7 +106,7 @@
     .hero .line { font: 600 clamp(var(--fs-lg), 6vw, 3.5rem)/var(--leading-tight) var(--font-sans); letter-spacing: 0; text-wrap: balance; word-break: auto-phrase }
     .hero .sub { max-width: 36em; margin-top: var(--space-20); color: var(--secondary-color); font: var(--fs-lg)/var(--leading-body) var(--font-sans); word-break: auto-phrase }
     .caret { display: inline-block; width: 0.5em; height: 1em; margin-left: 0.1em; background: var(--primary-color); vertical-align: -0.12em; animation: blink calc(60s / var(--bpm)) steps(1) infinite }
-    .hero-bar { display: flex; gap: var(--space-16); align-items: center; min-height: var(--control-xs); padding: 0 var(--space-12); border-top: 1px solid var(--border-color); background: var(--surface-color); color: var(--secondary-color); font-size: var(--fs-xs) }
+    .hero-bar { display: flex; gap: var(--space-16); align-items: center; min-height: var(--control-xs); padding: 0 var(--space-12); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); background: var(--surface-color); color: var(--secondary-color); font-size: var(--fs-xs) }
     .hero-bar :last-child { margin-left: auto }
     .beat { display: inline-block; color: var(--heart-color); animation: beat calc(60s / var(--bpm)) ease-in-out infinite }
     @keyframes blink { 50% { opacity: 0 } }
@@ -178,7 +185,7 @@
     </nav>
   </aside>
   <div class="page">
-  <div class="hero scene" data-theme="dark" id="world">
+  <div class="hero scene" id="world">
     <div class="hero-tabs" aria-hidden="true"><span>README.md</span></div>
     <div class="hero-body">
       <div class="gutter" aria-hidden="true" id="gutter"></div>
@@ -534,6 +541,7 @@
       // --- 見本の操作
       function paint() { theme.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')); document.querySelector('meta[name="theme-color"]').content = value('--surface-color'); draw(); }
       theme.addEventListener('click', function () { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; paint(); });
+      addEventListener('themechange', paint);
       paint();
       document.querySelectorAll('[role="switch"], .sample .ds-chip').forEach(function (b) {
         var key = b.getAttribute('role') === 'switch' ? 'aria-checked' : 'aria-pressed';
