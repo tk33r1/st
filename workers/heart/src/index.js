@@ -7,7 +7,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const DATA_URL = 'https://health.googleapis.com/v4/users/me/dataTypes/heart-rate/dataPoints';
 const CACHE_KEY = 'https://tk.st/heart/api/latest';
 const CACHE_SECONDS = 60; // 見る人が増えても、Google に聞くのは Cloudflare の拠点ごとに1分1回ほどにする
-const TIMEOUT = 8000;
+const TIMEOUT = 8000; // Google とのやりとり全部で。画面が待つ10秒より短くする
 const CLOCK_SKEW = 5 * 60000;
 
 let access = { token: '', until: 0, from: '' }; // アクセストークン（約1時間）。この Worker のメモリーにだけ置く
@@ -16,10 +16,10 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...headers },
 });
 
-async function accessToken(env, now) {
+async function accessToken(env, now, signal) {
   if (access.token && access.from === env.HEALTH_REFRESH_TOKEN && now < access.until) return access.token;
   const res = await fetch(TOKEN_URL, {
-    method: 'POST', signal: AbortSignal.timeout(TIMEOUT),
+    method: 'POST', signal,
     body: new URLSearchParams({
       grant_type: 'refresh_token', refresh_token: env.HEALTH_REFRESH_TOKEN,
       client_id: env.HEALTH_CLIENT_ID, client_secret: env.HEALTH_CLIENT_SECRET,
@@ -50,10 +50,11 @@ export async function latest(env, now = Date.now()) {
     dataSourceFamily: 'users/me/dataSourceFamilies/google-wearables',
     pageSize: '50', // 新しい順に返る
   });
+  const signal = AbortSignal.timeout(TIMEOUT);
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(TIMEOUT),
-      headers: { Authorization: 'Bearer ' + await accessToken(env, now), Accept: 'application/json' },
+      signal,
+      headers: { Authorization: 'Bearer ' + await accessToken(env, now, signal), Accept: 'application/json' },
     });
     if (res.ok) return newest((await res.json()).dataPoints, now, maxAge);
     await res.body?.cancel();

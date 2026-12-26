@@ -7003,6 +7003,7 @@ function cleanAgentAlternativesItem(item) {
       div.className = 'fade-in';
       div.innerHTML = g.active ? ownPatternIds(tabState[g.active], g) : msgHTML('my-3 text-xs text-secondary', `No file open. Type a command in the terminal below, or open the <span class="text-normal font-bold">Explorer</span>.`,
         `開いているファイルはありません。下のターミナルにコマンドを入力するか、<span class="text-normal font-bold">エクスプローラー</span> から開いてください。`);
+      div.querySelectorAll('.bpm-value').forEach(el => { el.textContent = getBpm(); }); // 裏にある間に心拍が変わっていることがある
       g.output.replaceChildren(div);
       g.editor.scrollTop = g.top = 0;
       requestAnimationFrame(() => updateGutter(g));
@@ -7551,7 +7552,9 @@ function cleanAgentAlternativesItem(item) {
       const root = document.documentElement;
       const off = !liveBpm && !root.dataset.pulse && !root.style.getPropertyValue('--bpm');
       DOM.statusBpm.classList.toggle('is-off', off);
-      DOM.statusBpm.innerHTML = `<span>${bpmMark()}</span> <span>${off ? '-' : bpm}</span>`;
+      // 要素は作り直さない（matrix.bin がハートの動きを読んでいる）
+      DOM.statusBpm.firstElementChild.textContent = bpmMark();
+      DOM.statusBpm.lastElementChild.textContent = off ? '-' : bpm;
       document.querySelectorAll('.bpm-value').forEach(el => { el.textContent = bpm; });
     }
     function setBpm(value) {
@@ -7581,8 +7584,8 @@ function cleanAgentAlternativesItem(item) {
     // 平常の値を、本人の Pixel Watch の最新の心拍数にする（workers/heart）。読むのは tk.st の上だけ。
     // 取れない間、点滅などの速さは CSS の --bpm-normal のまま動く。
     const HEART_URL = location.protocol === 'https:' && location.hostname === 'tk.st' ? '/heart/api/latest' : '';
-    const HEART_POLL = 5 * 60000;
-    let heartReadAt = -Infinity;
+    const HEART_POLL = 5 * 60000, HEART_RETRY = 20000;
+    let heartReadAt = 0, heartTimer = 0, heartMissed = false;
     function setLiveBpm(value) {
       const bpm = Number.isInteger(value) && value >= 1 && value <= 300 ? value : 0;
       if (bpm === liveBpm) return;
@@ -7593,19 +7596,25 @@ function cleanAgentAlternativesItem(item) {
       syncBpmUI(getBpm());
     }
     async function readHeart() {
-      if (document.hidden || performance.now() - heartReadAt < HEART_POLL - 1000) return;
-      heartReadAt = performance.now();
-      let bpm = 0;
+      clearTimeout(heartTimer);
+      if (document.hidden) return; // 表に戻ったときに読む
+      heartReadAt = Date.now();
+      let bpm;
       try {
         const res = await fetch(HEART_URL, { signal: AbortSignal.timeout(10000) });
         if (res.ok) bpm = (await res.json()).bpm;
-      } catch { /* 取れないときの表示になる */ }
-      setLiveBpm(bpm);
+      } catch { /* 下でもう一度だけ試す */ }
+      // 通信の失敗は、一度だけ少し待って読み直す。続けて失敗したら、取れないときの表示にする
+      heartMissed = bpm === undefined && !heartMissed;
+      if (!heartMissed) setLiveBpm(bpm);
+      clearTimeout(heartTimer);
+      heartTimer = setTimeout(readHeart, heartMissed ? HEART_RETRY : HEART_POLL);
     }
     if (HEART_URL) {
       readHeart();
-      setInterval(readHeart, HEART_POLL);
-      document.addEventListener('visibilitychange', readHeart);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - heartReadAt >= (heartMissed ? HEART_RETRY : HEART_POLL) - 1000) readHeart();
+      });
     }
     const bpmTapHTML = () => `<div class="bpm-tap" role="group" aria-live="off" aria-label="${tr('Tap tempo', 'タップテンポ')}">
         <button type="button" class="bpm-pad" data-bpm-tap aria-label="${tr('Tap to set the BPM', 'タップしてBPMを設定')}">

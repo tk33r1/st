@@ -106,31 +106,35 @@ function page({ host = 'tk.st', answers = [] } = {}) {
   const own = {}, classes = new Set(['is-off']), body = new Set(), on = {}, asked = [];
   const root = { dataset: {}, style: {
     setProperty: (k, v) => { own[k] = v; }, removeProperty: k => { delete own[k]; }, getPropertyValue: k => own[k] || '' } };
-  const clock = { now: 0 };
+  const clock = { now: 1e12 };
   const context = vm.createContext({
-    DOM: { statusBpm: { classList: { toggle: (k, v) => v ? classes.add(k) : classes.delete(k) }, innerHTML: '' } },
+    DOM: { statusBpm: { classList: { toggle: (k, v) => v ? classes.add(k) : classes.delete(k) }, firstElementChild: { textContent: '♥' }, lastElementChild: { textContent: '-' } } },
     document: { documentElement: root, hidden: false, body: { classList: { contains: k => body.has(k) } }, querySelectorAll: () => [],
       addEventListener: (k, f) => { on[k] = f; } },
-    location: { protocol: 'https:', hostname: host }, performance: { now: () => clock.now }, AbortSignal, meditationTeardown: null,
-    bpmMark: () => '♥', setInterval: f => { on.tick = f; },
+    location: { protocol: 'https:', hostname: host }, Date: { now: () => clock.now }, AbortSignal, meditationTeardown: null,
+    bpmMark: () => '♥', setTimeout: (f, ms) => { on.tick = f; on.wait = ms; }, clearTimeout: () => { on.tick = null; },
     getBpm: () => Number(own['--bpm'] || { calm: 48, floor: 128 }[root.dataset.pulse] || own['--bpm-normal'] || 64),
     fetch: async url => { asked.push(url); const a = answers.shift(); if (a instanceof Error) throw a; return Response.json({ bpm: a }); },
   });
   vm.runInContext(html.slice(from, to) + '\nObject.assign(globalThis, { setBpm, resetBpm, syncPulse });', context);
   const settle = () => new Promise(r => setTimeout(r, 5));
-  return { context, body, on, asked, own, clock, settle, tick: async () => { clock.now += 300000; on.tick(); await settle(); },
-    shown: () => [context.DOM.statusBpm.innerHTML.replace(/<[^>]*>/g, ''), classes.has('is-off')] };
+  return { context, body, on, asked, own, clock, settle, tick: async () => { clock.now += on.wait; on.tick(); await settle(); },
+    shown: () => [`${context.DOM.statusBpm.firstElementChild.textContent} ${context.DOM.statusBpm.lastElementChild.textContent}`, classes.has('is-off')] };
 }
 
 test('画面: 取れた数字をそのまま出し、取れなくなったらグレーのハートと「-」に戻る', async () => {
-  const p = page({ answers: [72, 131, null, 80, new Error('offline')] });
+  const off = new Error('offline'), p = page({ answers: [72, 131, null, 80, off, 81, off, off, 82] });
   await p.settle();
   assert.deepEqual(p.shown(), ['♥ 72', false]);
   await p.tick(); assert.deepEqual(p.shown(), ['♥ 131', false]);
   await p.tick(); assert.deepEqual(p.shown(), ['♥ -', true]);
   assert.equal(p.own['--bpm-normal'], undefined);
   await p.tick(); assert.deepEqual(p.shown(), ['♥ 80', false]);
-  await p.tick(); assert.deepEqual(p.shown(), ['♥ -', true]);
+  // 通信の失敗は、一度だけ20秒後に読み直す。続けて失敗したら「-」にする
+  await p.tick(); assert.deepEqual(p.shown(), ['♥ 80', false]); assert.equal(p.on.wait, 20000);
+  await p.tick(); assert.deepEqual(p.shown(), ['♥ 81', false]); assert.equal(p.on.wait, 300000);
+  await p.tick(); await p.tick(); assert.deepEqual(p.shown(), ['♥ -', true]); assert.equal(p.on.wait, 300000);
+  await p.tick(); assert.deepEqual(p.shown(), ['♥ 82', false]);
 });
 
 test('画面: bpm で決めた値と演出が優先で、終わったら本物の心拍に戻る', async () => {
