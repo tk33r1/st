@@ -19594,8 +19594,8 @@ function accountReadSettings() {
     const accountSignOutDevices = id => accountAction(async () => {
       const owner = account.user.ref;
       try { await accountRequest('POST', 'devices/sign-out', id ? { id } : { others: true }); }
-      finally { if (account.user?.ref === owner) { accountDevices = undefined; accountView = 'devices'; } }
-      if (account.user?.ref === owner) accountNote = tr('Signed out.', 'サインアウトしました。');
+      finally { accountDevices = undefined; if (account.user?.ref === owner && accountDialog.open) accountView = 'devices'; }
+      if (account.user?.ref === owner && accountDialog.open) accountNote = tr('Signed out.', 'サインアウトしました。');
     });
     // 名前を変えている途中のパスキー（first は、開いたときの名前）
     let accountKeyDraft = null;
