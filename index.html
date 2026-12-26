@@ -1282,14 +1282,67 @@
       #titlebar > div:last-child { gap: 8px }
     }
     #palette-keys { margin-left: auto; font-size: 11px }
-    #breadcrumb { font-size: 11px; border-color: var(--border-subtle) }
+    :is(#breadcrumb, .ed-crumb) { font-size: 11px; border-color: var(--border-subtle) }
 
+    /* エディターは左右に並ぶグループ（.ed-group）でできていて、最初の1つだけが id も持つ。
+       幅が足りなくなったら縮めきらずに横へスクロールする（スマホの縦向きに回したときなど）。 */
     #editor-group {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto hidden;
+    }
+    .ed-group {
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
       min-width: 0;
       min-height: 0;
     }
+    #editor-group.split .ed-group { min-width: 220px }
+    .ed-sash + .ed-group { border-left: 1px solid var(--border-color) }
+    #editor-group.maximized :is(.ed-sash, .ed-group:not(.active)) { display: none }
+    #editor-group.maximized .ed-group { border-left: 0 }
+    .ed-head { display: flex; flex-shrink: 0; height: 35px }
+    .ed-actions { display: flex; flex-shrink: 0; align-items: center; padding-inline: 4px }
+    .ed-act {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 26px;
+      color: var(--secondary-color);
+      border-radius: 6px;
+      transition: color var(--duration-fast), background-color var(--duration-fast);
+    }
+    .ed-act:is(:hover, [aria-expanded="true"]) { color: var(--text-color); background: var(--surface-hover) }
+    .ed-act[aria-disabled="true"] { color: var(--secondary-color); background: none; opacity: .38; cursor: default }
+    /* VS Code と同じく、操作していないグループには「…」だけを出し、選択中のタブも控えめにする */
+    #editor-group.narrow:not(.split) [data-ed="split"] { display: none }
+    .ed-group:not(.active) .ed-act:not([data-ed="more"]) { visibility: hidden } /* 場所は空けておく。押した瞬間に現れて、タブが指の下からずれないように */
+    .ed-group:not(.active) .ed-tab.active { box-shadow: inset 0 2px var(--border-color); color: var(--secondary-color) }
+    #editor-menu {
+      position: fixed;
+      z-index: 50;
+      width: 200px;
+      padding: 6px 0;
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md), var(--glass-highlight);
+    }
+    #editor-menu .dock-menu-item { min-height: 34px; padding-block: 6px; font-size: 13px; line-height: 20px }
+    #editor-menu .dock-menu-item:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px }
+    #editor-menu:focus { outline: none }
+    #editor-menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border-color) }
+    #editor-menu .ed-menu-key { margin-left: auto; color: var(--secondary-color); font-size: 11px }
+    @media (pointer: coarse) {
+      .ed-act { width: 36px; height: 34px }
+      #editor-menu .dock-menu-item { min-height: 44px }
+    }
 
-    #editor {
+    :is(#editor, .ed-pane) {
       overflow: auto;
       min-height: 0;
     }
@@ -1368,8 +1421,8 @@
       overflow-y: auto;
     }
 
-    /* All three split-pane drag handles share the same base; vertical vs horizontal differs by axis only. */
-    #sidebar-resizer, #agentdock-resizer, #panel-resizer {
+    /* All split-pane drag handles share the same base; vertical vs horizontal differs by axis only. */
+    #sidebar-resizer, #agentdock-resizer, #panel-resizer, .ed-sash {
       flex-shrink: 0;
       background: transparent;
       transition: background var(--duration-fast);
@@ -1377,7 +1430,7 @@
       touch-action: none;
     }
 
-    #sidebar-resizer, #agentdock-resizer {
+    #sidebar-resizer, #agentdock-resizer, .ed-sash {
       width: 5px;
       margin: 0 -2px;
       cursor: col-resize;
@@ -1391,7 +1444,7 @@
 
     /* .resizer-active is set by bindResizer() on whichever handle is being dragged,
        so it covers all three without needing per-id variants. */
-    #sidebar-resizer:hover, #panel-resizer:hover, #agentdock-resizer:hover, .resizer-active { background: var(--primary-color) }
+    #sidebar-resizer:hover, #panel-resizer:hover, #agentdock-resizer:hover, .ed-sash:hover, .resizer-active { background: var(--primary-color) }
     body.resizing-x, body.resizing-x * { cursor: col-resize !important }
     body.resizing-y, body.resizing-y * { cursor: row-resize !important }
 
@@ -1677,7 +1730,7 @@
     }
 
     @media (max-width: 580px) {
-        #editor-content .faq-wrap {
+        :is(#editor-content, .ed-body) .faq-wrap {
           width: calc(100vw - 4.5rem) !important;
           max-width: calc(100vw - 4.5rem);
         }
@@ -1863,7 +1916,9 @@
     /* Publisher — bottom-left under the icon, visually subtle. */
     .ext-author { color: var(--dim-color); } /* 薄くするのは色で（opacity は 4.5:1 を割る。:root の --dim-color の注記） */
 
-    #tabbar { height: 35px }
+    /* 横のスクロールバーはタブの高さを奪うので出さない。はみ出した分はホイールと「…」の一覧で選べる */
+    .ed-tabs { flex: 1; min-width: 0; height: 100%; scrollbar-width: none }
+    .ed-tabs::-webkit-scrollbar { display: none }
 
     .ed-tab {
       height: 100%;
@@ -2052,14 +2107,14 @@
         }
 
         .tl-track { padding-left: 0.8rem }
-        #editor-gutter { display: none }
+        :is(#editor-gutter, .ed-gutter) { display: none }
 
-        #editor-content {
+        :is(#editor-content, .ed-body) {
           padding-left: 0.75rem;
           padding-right: 0.75rem;
         }
 
-        #editor-content .w-\[90\%\] { width: 100% }
+        :is(#editor-content, .ed-body) .w-\[90\%\] { width: 100% }
     }
 
     @media (min-width: 768px) {
@@ -2087,7 +2142,7 @@
         }
         #sidebar.collapsed+#sidebar-resizer { display: none }
 
-        #editor-content .w-\[90\%\] {
+        :is(#editor-content, .ed-body) .w-\[90\%\] {
           width: 482px;
           max-width: 100%;
         }
@@ -3641,13 +3696,13 @@
     .sg-icon { width: 1rem }
     .sg-desc { font-size: 10px }
 
-    #editor-scroll {
+    :is(#editor-scroll, .ed-scroll) {
       display: flex;
       align-items: stretch;
       min-height: 100%;
     }
     /* 中央寄せは本文と行番号だけ。狭い画面では左右の余白をなくす。 */
-    #editor.centered #editor-scroll, #app.zen-mode #editor-scroll {
+    :is(#editor, .ed-pane).centered .ed-scroll, #app.zen-mode :is(#editor-scroll, .ed-scroll) {
       width: clamp(min(36rem, 100%), 80%, 60rem);
       margin-inline: auto;
     }
@@ -3663,9 +3718,9 @@
     /* ZEN は配置の保存値や各パネルの開閉状態を変えず、本文だけを表示する。 */
     #app.zen-mode > :is(#titlebar, #terminal-footer),
     #app.zen-mode #ide > :not(#editor-group),
-    #app.zen-mode :is(#tabbar, #breadcrumb, #editor-gutter) { display: none }
+    #app.zen-mode :is(#breadcrumb, .ed-head, .ed-crumb, .ed-gutter, .ed-sash, .ed-group:not(.active)) { display: none }
     #app.zen-mode #ide { display: flex }
-    #app.zen-mode #editor-scroll { padding-block: clamp(1rem, 5vh, 4rem) }
+    #app.zen-mode :is(#editor-scroll, .ed-scroll) { padding-block: clamp(1rem, 5vh, 4rem) }
     #app.zen-mode .gs-wrap { margin-inline: auto }
     #app.zen-mode .gs-body { margin-inline: 0 }
     #zen-exit { display: none }
@@ -3679,10 +3734,10 @@
     #zen-exit:focus-visible { outline: 1px solid var(--primary-color) }
     @media (max-width: 720px) {
       #app.zen-mode #editor-group { padding-top: calc(44px + max(.5rem, env(safe-area-inset-top))) }
-      #app.zen-mode #editor-scroll { padding-top: 0 }
+      #app.zen-mode :is(#editor-scroll, .ed-scroll) { padding-top: 0 }
     }
 
-    #editor-gutter {
+    :is(#editor-gutter, .ed-gutter) {
       flex-shrink: 0;
       width: 3rem;
       padding-top: 1rem;
@@ -3695,7 +3750,7 @@
     }
 
     @media (min-width: 768px) {
-        #editor-gutter { padding-top: 1.3125rem }
+        :is(#editor-gutter, .ed-gutter) { padding-top: 1.3125rem }
     }
 
     .ed-ln {
@@ -3709,11 +3764,11 @@
       opacity: 1;
     }
 
-    #editor-content { min-width: 0 }
+    :is(#editor-content, .ed-body) { min-width: 0 }
     /* 本文の倍率は各領域だけで継承する。長い英単語も狭い列で折り返す。 */
-    #editor, #terminal { font-size: calc(1rem * var(--type-scale)); overflow-wrap: anywhere; scroll-behavior: smooth }
+    :is(#editor, .ed-pane), #terminal { font-size: calc(1rem * var(--type-scale)); overflow-wrap: anywhere; scroll-behavior: smooth }
     /* 中の先頭・末尾の余白を箱の内側に収める（親に padding があるので見た目は変わらない）。行番号の数はこの高さで決める */
-    #output-area { display: flow-root }
+    .ed-out { display: flow-root }
 
     #toast-container {
       position: fixed;
@@ -4950,29 +5005,43 @@
       </aside>
       <div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize side bar"
         title="Drag to resize"></div>
-      <main id="editor-group" class="flex flex-col flex-1">
-        <div id="tabbar" role="tablist" aria-label="Open editors" data-ja-aria="開いているエディター"
-          class="flex bg-surface border-b border-color text-xs overflow-x-auto"></div>
-        <div id="breadcrumb" class="px-4 py-1 text-[10px] text-secondary border-b border-color truncate">
-          <span>tk.st</span>
-        </div>
+      <main id="editor-group" class="flex flex-1">
         <!-- Announces just which file opened, instead of re-reading the whole document. -->
         <div id="editor-status" class="sr-only" aria-live="polite"></div>
-        <div id="editor" class="flex-1 relative">
-          <div id="editor-scroll">
-            <div id="editor-gutter" aria-hidden="true"></div>
-            <div id="editor-content" class="flex-1 p-4 md:p-6 space-y-1">
-              <!-- No aria-live here: an opened document (e.g. `timeline`) can be thousands of
-                   words, and announcing the whole editor pane on every tab switch buries the
-                   terminal's own live region. The TERMINAL log stays the live region. -->
-              <!-- The single panel every .ed-tab controls: only the active tab's document is
-                   ever rendered here, so one tabpanel serves the whole tablist. renderEditor()
-                   points aria-labelledby at whichever tab is currently selected. -->
-              <div id="output-area" role="tabpanel" tabindex="-1"></div>
+        <!-- One editor group. Split Editor Right clones it (splitEditor() swaps the ids), so every
+             part is looked up by class; the ids belong to whichever group came first. -->
+        <section class="ed-group active">
+          <div class="ed-head bg-surface border-b border-color">
+            <div id="tabbar" role="tablist" aria-label="Open editors"
+              class="ed-tabs flex text-xs overflow-x-auto"></div>
+            <!-- Labels, shortcuts and aria-disabled are written by paintActions(). -->
+            <div class="ed-actions" role="toolbar">
+              <button type="button" class="ed-act" data-ed="split"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="2.1" width="12.8" height="11.8" rx="1.2"/><path d="M8 2.1v11.8"/></svg></button>
+              <button type="button" class="ed-act" data-ed="back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8h-11M7 3.5 2.5 8 7 12.5"/></svg></button>
+              <button type="button" class="ed-act" data-ed="forward"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></button>
+              <button type="button" class="ed-act" data-ed="more" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.2"/></svg></button>
             </div>
           </div>
-        </div>
+          <div id="breadcrumb" class="ed-crumb px-4 py-1 text-[10px] text-secondary border-b border-color truncate">
+            <span>tk.st</span>
+          </div>
+          <div id="editor" class="ed-pane flex-1 relative">
+            <div id="editor-scroll" class="ed-scroll">
+              <div id="editor-gutter" class="ed-gutter" aria-hidden="true"></div>
+              <div id="editor-content" class="ed-body flex-1 p-4 md:p-6 space-y-1">
+                <!-- No aria-live here: an opened document (e.g. `timeline`) can be thousands of
+                     words, and announcing the whole editor pane on every tab switch buries the
+                     terminal's own live region. The TERMINAL log stays the live region. -->
+                <!-- The single panel every .ed-tab of this group controls: only the active tab's
+                     document is ever rendered here, so one tabpanel serves the whole tablist.
+                     paintGroup() points aria-labelledby at whichever tab is currently selected. -->
+                <div id="output-area" class="ed-out" role="tabpanel" tabindex="-1"></div>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
+        <div id="editor-menu" role="menu" tabindex="-1" hidden></div>
         <div id="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize panel"
           title="Drag to resize"></div>
         <div id="panel" class="flex flex-col border-t border-color bg-surface-alt">
@@ -5266,6 +5335,8 @@
     const config = { display_name: 'Shinya Takeda', display_name_ja: '武田 伸也', job_title: jobTitleFor(isDarkNow()) };
     // The name in the active language. Every on-screen use goes through here.
     const displayName = () => tr(config.display_name, config.display_name_ja);
+    const editorRoot = document.getElementById('editor-group');
+    // output / editor / tabbar / breadcrumb / gutter / editorContent は、いま操作しているエディターグループのもの（activateGroup が差し替える）
     const DOM = {
       app: document.getElementById('app'),
       output: document.getElementById('output-area'),
@@ -6082,6 +6153,7 @@ function cleanAgentAlternativesItem(item) {
     //            `rebuild`, which bumps the version badge). identify and akutagawa stay out:
     //            their tabs hold a result (the picked profile, the unlocked letter) that a
     //            re-render would throw away.
+    //   locked   opens only with sudo and a password, so ?cmd= cannot reach it (no Copy Link)
     //   ext      a hidden command, delivered by a marketplace extension. A string names the
     //            extension it rides on instead: `rebuild` ships with meltdown, unlisted.
     const CMD_META = {
@@ -6093,7 +6165,7 @@ function cleanAgentAlternativesItem(item) {
       contact: { desc: ['Contact me', '連絡先'], file: 'contact.txt', icon: '@', sidebar: true, faq: true },
       clear: { desc: ['Clear terminal', 'ターミナルをクリア'], file: 'clear.sh', icon: '⌧', sidebar: true },
       help: { desc: ['Open FAQ and usage guide', 'FAQと使い方を開く'], file: 'help.md', icon: '?', sidebar: true, doc: true, pure: true, reopen: true, lang: true },
-      akutagawa: { desc: ['A message from the past', '過去からのメッセージ'], file: 'letter.txt', icon: '✉', doc: true, reopen: true, ext: true },
+      akutagawa: { desc: ['A message from the past', '過去からのメッセージ'], file: 'letter.txt', icon: '✉', doc: true, locked: true, reopen: true, ext: true },
       bpm: { desc: ['Tap out the system heartbeat', 'システムの鼓動をタップで設定'], file: 'bpm.css', icon: '♥', color: '#e0556b', reopen: true, ext: true },
       choreomania: { desc: ['Merging souls in ecstasy', '心の壁を溶かすエクスタシー'], file: 'choreomania.py', icon: '∿', ext: true },
       meltdown: { desc: ['And rebuild', 'そしてrebuild'], file: 'meltdown.sh', icon: '⚠', color: '#e0a93e', ext: true },
@@ -6569,13 +6641,13 @@ function cleanAgentAlternativesItem(item) {
       showToast(next === 'ja' ? '表示言語を日本語に切り替えました' : 'Language switched to English');
     }
 
-    DOM.output.addEventListener('click', async (e) => {
+    editorRoot.addEventListener('click', async (e) => {
       const file = e.target.closest('.gs-file');
       if (file) {
         clearCmdParam();
         await handleCommand(file.dataset.cmd);
         // タッチ操作でソフトキーボードを出さず、開いた文書にフォーカスを移す。
-        if (file.dataset.cmd === activeTab) DOM.output.focus({ preventScroll: true });
+        if (file.dataset.cmd === group.active) DOM.output.focus({ preventScroll: true });
         return;
       }
       const launcher = e.target.closest('.palette-launch');
@@ -6649,68 +6721,328 @@ function cleanAgentAlternativesItem(item) {
     // The file's own extension decides the mode — no per-command cases. A name without a
     // known extension (welcome) reads as plain Shell.
     const getLangMode = (cmd) => (FILETYPE[extOf(cmdMeta(cmd).file)] || {}).lang || 'Shell';
-    let tabState = {}, tabOrder = [], activeTab = null;
+    // Every document opened in this session, by command. A closed one stays, so Go Back can
+    // reopen it; regenTabs() keeps them all in step with the language and the theme.
+    let tabState = {};
+    let identifyVersion = ''; // identify.yaml で開いているバージョン（リンクのコピーに使う）
+    // --- エディターのグループ（VS Code の Split Editor Right） ---
+    // グループごとに、タブの並び・選択中のタブ・開いた順の履歴を持つ。文書の中身（tabState）は共通。
+    // 戻る・進むのボタンはグループの見出しに置くので、履歴もそのグループの中だけでたどる
+    // （VS Code の workbench.editor.navigationScope: editorGroup）。
+    const GROUP_MIN = 220; // CSS の #editor-group.split .ed-group と同じ値
+    const TRAIL_MAX = 50;
+    const GROUP_PARTS = { tabbar: '.ed-tabs', breadcrumb: '.ed-crumb', editor: '.ed-pane', gutter: '.ed-gutter', editorContent: '.ed-body', output: '.ed-out' };
+    function makeGroup(el, suffix) {
+      const g = { el, suffix, tabs: [], active: null, trail: [], at: -1 };
+      for (const [key, sel] of Object.entries(GROUP_PARTS)) g[key] = el.querySelector(sel);
+      return g;
+    }
+    const groups = [makeGroup(editorRoot.querySelector('.ed-group'), '')];
+    let group = groups[0], groupSeq = 1;
+    const groupOf = node => groups.find(g => g.el.contains(node));
     // File name + icon for anything surfaced as a "file" (Explorer, tabs, IntelliSense,
     // palette). A command without a `file` in CMD_META shows under its own name.
     const treeMeta = c => { const m = cmdMeta(c); return { name: m.file || c, icon: m.icon || '•' }; };
     const fileLabel = c => treeMeta(c).name;
 
-    function renderEditor() {
-      const activeCmd = document.querySelector('.tree-item.active')?.dataset.cmd;
-      DOM.statusLang.textContent = getLangMode(activeTab || activeCmd);
-      DOM.tabbar.innerHTML = tabOrder.map(c => {
+    // 同じ文書を左右で開くと、図の模様（<pattern id="str-1-grid">）の id が重なる。先に見つかった方が隠れていると
+    // 塗りが消えるので、グループごとに分ける。
+    const ownPatternIds = (html, g) => html.replace(/\bstr-(\d+)(?:g\d+)?-/g, `str-$1${g.suffix ? 'g' + g.suffix : '-'}`);
+    const announceEditor = text => { document.getElementById('editor-status').textContent = text; };
+    // 右端のボタンの分だけ狭いので、選んだタブが隠れていたら見えるところまで送る
+    function revealTab(g) {
+      const tab = g.tabbar.querySelector('.ed-tab.active');
+      if (!tab) return;
+      const left = tab.offsetLeft - g.tabbar.offsetLeft;
+      g.tabbar.scrollLeft = Math.min(left, Math.max(g.tabbar.scrollLeft, left + tab.offsetWidth - g.tabbar.clientWidth));
+    }
+    // 見出し（タブ・ボタン・パンくず）だけを描く。本文の開き具合と読んでいる位置は変えない。
+    function paintTabs(g) {
+      closeEditorMenu();
+      const { active } = g;
+      const held = g === group && g.tabbar.contains(document.activeElement);
+      const panelId = g.output.id;
+      const n = groups.indexOf(g) + 1;
+      g.tabbar.setAttribute('aria-label', groups.length > 1 ? tr(`Open editors, group ${n}`, `開いているエディター（グループ ${n}）`) : tr('Open editors', '開いているエディター'));
+      g.tabbar.innerHTML = g.tabs.map(c => {
         const m = treeMeta(c);
         // role/tabindex/aria-selected mirror the bottom panel's tabs; the ✕ stays a plain
         // span (a focusable child inside a role="tab" is invalid) and is reachable from the
         // keyboard through the Delete handler below instead.
         // Roving tabindex, as on #panel-tabs: only the active tab is a Tab stop, the rest are
-        // reached with ←/→ (the keydown handler below). Every tab points at #output-area,
-        // which is the one panel they share.
-        const sel = c === activeTab;
-        return `<div class="ed-tab ${sel ? 'active' : ''}" data-tab="${c}" id="edtab-${c}" role="tab" aria-controls="output-area" tabindex="${sel ? 0 : -1}" aria-selected="${sel ? 'true' : 'false'}"><span class="text-primary" aria-hidden="true">${m.icon}</span><span>${esc(m.name)}</span><span class="tab-close" data-close="${c}" title="${tr('Close', '閉じる')}" aria-hidden="true">✕</span></div>`;
+        // reached with ←/→ (the keydown handler below). Every tab of a group points at the one
+        // panel they share.
+        const sel = c === active;
+        return `<div class="ed-tab ${sel ? 'active' : ''}" data-tab="${c}" id="edtab-${g.suffix}${c}" role="tab" aria-controls="${panelId}" tabindex="${sel ? 0 : -1}" aria-selected="${sel ? 'true' : 'false'}"><span class="text-primary" aria-hidden="true">${m.icon}</span><span>${esc(m.name)}</span><span class="tab-close" data-close="${c}" title="${tr('Close', '閉じる')}" aria-hidden="true">✕</span></div>`;
       }).join('');
+      revealTab(g);
+      // タブに焦点があったなら、作り直した後もタブに残す（全部閉じたときは「…」へ）
+      if (held) { if (active) focusTab(active); else g.el.querySelector('[data-ed="more"]').focus({ preventScroll: true }); }
       // Name the panel after the tab that filled it (and drop the stale label when nothing is open).
-      if (activeTab) DOM.output.setAttribute('aria-labelledby', 'edtab-' + activeTab);
-      else DOM.output.removeAttribute('aria-labelledby');
-      DOM.breadcrumb.innerHTML = activeTab ? `<span>tk.st</span> <span class="opacity-50">›</span> <span>${esc(fileLabel(activeTab))}</span>` : '<span>tk.st</span>';
+      if (active) g.output.setAttribute('aria-labelledby', `edtab-${g.suffix}${active}`);
+      else g.output.removeAttribute('aria-labelledby');
+      g.breadcrumb.innerHTML = active ? `<span>tk.st</span> <span class="opacity-50">›</span> <span>${esc(fileLabel(active))}</span>` : '<span>tk.st</span>';
+      const sash = g.el.previousElementSibling;
+      if (sash.matches('.ed-sash')) sash.setAttribute('aria-label', tr('Resize editor groups', 'エディターの幅を変える'));
+      paintActions(g);
+    }
+    function paintGroup(g) {
+      paintTabs(g);
       const div = document.createElement('div');
       div.className = 'fade-in';
-      div.innerHTML = activeTab ? tabState[activeTab] : msgHTML('my-3 text-xs text-secondary', `No file open. Type a command in the terminal below, or open the <span class="text-normal font-bold">Explorer</span>.`,
+      div.innerHTML = g.active ? ownPatternIds(tabState[g.active], g) : msgHTML('my-3 text-xs text-secondary', `No file open. Type a command in the terminal below, or open the <span class="text-normal font-bold">Explorer</span>.`,
         `開いているファイルはありません。下のターミナルにコマンドを入力するか、<span class="text-normal font-bold">エクスプローラー</span> から開いてください。`);
-      DOM.output.innerHTML = '';
-      DOM.output.appendChild(div);
-      document.getElementById('editor-status').textContent = activeTab ? tr(`Opened ${fileLabel(activeTab)}`, `${fileLabel(activeTab)} を開きました`) : '';
-      DOM.editor.scrollTop = 0;
-      requestAnimationFrame(updateGutter);
+      g.output.replaceChildren(div);
+      g.editor.scrollTop = g.top = 0;
+      requestAnimationFrame(() => updateGutter(g));
+    }
+    function renderEditor() {
+      const activeCmd = document.querySelector('.tree-item.active')?.dataset.cmd;
+      DOM.statusLang.textContent = getLangMode(group.active || activeCmd);
+      groups.forEach(paintGroup);
+      announceEditor(group.active ? tr(`Opened ${fileLabel(group.active)}`, `${fileLabel(group.active)} を開きました`) : '');
+    }
+
+    // 右端のボタン（分割・戻る・進む・…）。押せないときも焦点を失わないよう、disabled ではなく aria-disabled にする。
+    const EDITOR_KEYS = {
+      get split() { return [modKey, '\\']; },
+      get back() { return macKeys ? ['⌃', '-'] : []; },
+      get forward() { return macKeys ? ['⌃', '⇧', '-'] : []; },
+      get closeAll() { return [modKey, 'K', '→', 'W']; }
+    };
+    const keyLabel = keys => keys.join(macKeys ? '' : '+').replace(/\+?→\+?/, ' ');
+    const canSplit = () => editorRoot.clientWidth / (groups.length + 1) >= GROUP_MIN;
+    // 何も開いていないときの「戻る」は、最後に見ていた文書を開き直す。
+    const trailStep = (g, dir) => g.at + (dir < 0 && !g.active ? 0 : dir);
+    function paintActions(g) {
+      const set = (key, label, on = true, keys = []) => {
+        const b = g.el.querySelector(`[data-ed="${key}"]`);
+        b.title = label + (keys.length ? ` (${keyLabel(keys)})` : '');
+        b.setAttribute('aria-label', label);
+        if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+      };
+      const room = canSplit();
+      set('split', room ? tr('Split Editor Right', 'エディターを右に分割') : tr('Not enough width to split', '幅が足りないため分割できません'), room && !!g.active, room ? EDITOR_KEYS.split : []);
+      set('back', tr('Go Back', '前に戻る'), !!g.trail[trailStep(g, -1)], EDITOR_KEYS.back);
+      set('forward', tr('Go Forward', '次に進む'), !!g.trail[trailStep(g, 1)], EDITOR_KEYS.forward);
+      set('more', tr('More Actions...', 'その他の操作…'));
+      g.el.querySelector('.ed-actions').setAttribute('aria-label', tr('Editor actions', 'エディターの操作'));
+    }
+
+    // cmd を選ぶ。履歴をたどるとき以外は、いまの位置より先を捨てて足す。
+    function showTab(g, cmd, travel = false) {
+      const here = g.trail[g.at];
+      if (g.active && here && here.cmd === g.active && !travel) here.top = g.editor.scrollTop;
+      g.active = cmd;
+      if (cmd && !travel && (!here || here.cmd !== cmd)) {
+        g.trail.splice(g.at + 1, Infinity, { cmd, top: 0 });
+        if (g.trail.length > TRAIL_MAX) g.trail.shift();
+        g.at = g.trail.length - 1;
+      }
+      paintGroup(g);
+      if (g !== group) return;
+      setActiveTree(cmd);
+      DOM.statusLang.textContent = getLangMode(cmd);
+      announceEditor(cmd ? tr(`Opened ${fileLabel(cmd)}`, `${fileLabel(cmd)} を開きました`) : '');
+      revealGroup(g);
     }
     function openDoc(cmd, html) {
+      const changed = tabState[cmd] !== html;
       tabState[cmd] = html;
-      if (!tabOrder.includes(cmd)) tabOrder.push(cmd);
-      activeTab = cmd;
-      renderEditor();
+      if (cmd === 'identify') identifyVersion = '';
+      if (!group.tabs.includes(cmd)) group.tabs.push(cmd);
+      showTab(group, cmd);
+      if (changed) repaintElsewhere(cmd);
     }
-    function closeTab(cmd) {
-      const idx = tabOrder.indexOf(cmd);
-      tabOrder = tabOrder.filter(c => c !== cmd);
-      delete tabState[cmd];
+    // 同じ文書を開いているほかのグループにも、新しい中身を映す（読んでいる位置は保つ）。
+    function repaintElsewhere(cmd) {
+      for (const g of groups) {
+        if (g === group || g.active !== cmd) continue;
+        const top = g.el.offsetWidth ? g.editor.scrollTop : g.top;
+        paintGroup(g);
+        g.top = top;
+        g.editor.scrollTo({ top, behavior: 'instant' });
+      }
+    }
+    function navigateEditor(g, dir) {
+      const to = trailStep(g, dir), entry = g.trail[to];
+      if (!entry) return;
+      if (g.active) g.trail[g.at].top = g.editor.scrollTop;
+      g.at = to;
+      if (!g.tabs.includes(entry.cmd)) g.tabs.push(entry.cmd);
+      showTab(g, entry.cmd, true);
+      g.editor.scrollTo({ top: entry.top, behavior: 'instant' });
+    }
+    function closeTab(cmd, g = group) {
+      const idx = g.tabs.indexOf(cmd);
+      if (idx < 0) return;
+      g.tabs.splice(idx, 1);
+      if (!g.tabs.length && groups.length > 1) { removeGroup(g); return; }
       // Focus the neighbour, like VS Code: the tab that slid into the closed slot, or
       // the one before it when the last tab went. Jumping to whichever tab happens to
       // be last throws the visitor across the tab bar.
-      if (activeTab === cmd) activeTab = tabOrder[Math.min(idx, tabOrder.length - 1)] || null;
-      renderEditor();
+      if (g.active === cmd) showTab(g, g.tabs[Math.min(idx, g.tabs.length - 1)] || null);
+      else paintTabs(g);
     }
-    function selectTab(cmd) {
-      activeTab = cmd;
-      setActiveTree(cmd);
-      renderEditor();
+    function closeAllTabs(g) {
+      if (groups.length > 1) { removeGroup(g); return; }
+      g.tabs = [];
+      showTab(g, null);
     }
-    DOM.tabbar.addEventListener('click', (e) => {
+    // 文書を履歴ごと消す（拡張機能のアンインストール）。
+    function forgetDoc(cmd) {
+      for (const g of [...groups]) {
+        closeTab(cmd, g);
+        const kept = [];
+        let at = -1;
+        g.trail.forEach((entry, i) => {
+          if (entry.cmd !== cmd && kept.at(-1)?.cmd !== entry.cmd) kept.push(entry);
+          if (i === g.at) at = kept.length - 1;
+        });
+        g.trail = kept; g.at = at;
+        paintActions(g);
+      }
+      delete tabState[cmd];
+    }
+
+    function activateGroup(g) {
+      if (!g || g === group) return;
+      const hidden = !g.el.offsetWidth;
+      setMaximized(false);
+      group.el.classList.remove('active');
+      group = g;
+      g.el.classList.add('active');
+      for (const key of Object.keys(GROUP_PARTS)) DOM[key] = g[key];
+      if (hidden) g.editor.scrollTo({ top: g.top, behavior: 'instant' });
+      setActiveTree(g.active);
+      DOM.statusLang.textContent = getLangMode(g.active);
+    }
+    // 幅が足りず横にスクロールしているときだけ動く。
+    function revealGroup(g) {
+      const left = g.el.offsetLeft, right = left + g.el.offsetWidth;
+      if (left < editorRoot.scrollLeft) editorRoot.scrollLeft = left;
+      else if (right > editorRoot.scrollLeft + editorRoot.clientWidth) editorRoot.scrollLeft = right - editorRoot.clientWidth;
+    }
+    // 分割中に、選んでいるグループだけを全幅で見せる（VS Code の Maximize Group）。隠したグループはそのまま残し、
+    // 別のグループへ移る・分割する・閉じると元の並びに戻す。
+    // 隠すとスクロール位置が消えることがあるので、隠す前に控えて、戻すときに合わせ直す（ZEN も同じ）。
+    const holdScroll = () => groups.forEach(g => { if (g.el.offsetWidth) g.top = g.editor.scrollTop; });
+    function restoreScroll() {
+      for (const g of groups) {
+        revealTab(g);
+        if (g !== group) g.editor.scrollTo({ top: g.top, behavior: 'instant' });
+      }
+    }
+    const maximized = () => editorRoot.classList.contains('maximized');
+    function setMaximized(on) {
+      if (on === maximized()) return;
+      if (on) holdScroll();
+      editorRoot.classList.toggle('maximized', on);
+      if (!on) restoreScroll();
+    }
+    // いまの幅をそのまま伸びる比率にする。この後に1つを変えても、ほかの幅は変わらない。
+    function freezeGroupSizes() {
+      const widths = groups.map(g => g.el.offsetWidth);
+      groups.forEach((g, i) => { g.el.style.flexGrow = widths[i]; });
+      return widths;
+    }
+    const evenGroupSizes = () => groups.forEach(g => { g.el.style.flexGrow = ''; });
+    function groupsChanged() {
+      setMaximized(false);
+      editorRoot.classList.toggle('split', groups.length > 1);
+      groups.forEach(paintTabs);
+    }
+    function setGroupIds(g, suffix) {
+      g.suffix = suffix ? suffix + '-' : '';
+      for (const el of [g.tabbar, g.breadcrumb, g.editor, g.gutter, g.editorContent, g.output, g.el.querySelector('.ed-scroll')]) {
+        el.id = el.id.replace(/-\d+$/, '') + (suffix ? '-' + suffix : '');
+      }
+    }
+    // 右に新しいグループを作り、同じ文書を同じ位置・同じ開き具合で映して、そちらに移る。
+    function splitEditor(from = group) {
+      // 画面が崩れている間は、散った部品まで複製してしまうので分けない
+      if (!from.active || isMeltdown || rampageTeardown) return;
+      closeEditorMenu();
+      if (zenMode) setZenMode(false);
+      setMaximized(false);
+      if (!canSplit()) { showToast(tr('Not enough width to split the editor', '幅が足りないため、エディターを分割できません'), 'warn'); return; }
+      const widths = groups.map(g => g.el.offsetWidth);
+      const even = groups.every(g => !g.el.style.flexGrow) || Math.max(...widths) - Math.min(...widths) <= 1;
+      const g = makeGroup(from.el.cloneNode(true), '');
+      setGroupIds(g, ++groupSeq);
+      const html = g.output.innerHTML, own = ownPatternIds(html, g);
+      if (own !== html) g.output.innerHTML = own;
+      g.el.style.flexGrow = '';
+      g.tabs = [from.active];
+      g.active = from.active;
+      g.trail = [{ cmd: from.active, top: 0 }];
+      g.at = 0;
+      const sash = document.createElement('div');
+      sash.className = 'ed-sash';
+      sash.setAttribute('role', 'separator');
+      sash.setAttribute('aria-orientation', 'vertical');
+      sash.addEventListener('dblclick', evenGroupSizes);
+      bindEditorSash(sash);
+      // VS Code の workbench.editor.splitSizing: auto。均等に並んでいるときは全体を均等に、そうでなければ元の幅を半分ずつにする。
+      if (even) evenGroupSizes();
+      else {
+        const width = from.el.offsetWidth / 2;
+        freezeGroupSizes();
+        from.el.style.flexGrow = g.el.style.flexGrow = width;
+      }
+      const top = from.editor.scrollTop;
+      from.el.after(sash, g.el);
+      groups.splice(groups.indexOf(from) + 1, 0, g);
+      activateGroup(g);
+      g.editor.scrollTo({ top, behavior: 'instant' });
+      bindGroup(g);
+      groupsChanged();
+      revealGroup(g);
+      announceEditor(tr(`Split right: ${fileLabel(g.active)}`, `${fileLabel(g.active)} を右に分割しました`));
+      g.output.focus({ preventScroll: true });
+    }
+    // 空になったグループは閉じる（VS Code の workbench.editor.closeEmptyGroups の既定）。履歴も一緒に消える。
+    function removeGroup(g) {
+      closeEditorMenu();
+      const i = groups.indexOf(g), focused = g.el.contains(document.activeElement);
+      groups.splice(i, 1);
+      const next = groups[Math.min(i, groups.length - 1)];
+      (i ? g.el.previousElementSibling : g.el.nextElementSibling).remove();
+      g.sizes?.disconnect();
+      g.el.remove();
+      if (g === group) activateGroup(next);
+      if (!i) setGroupIds(next, 0);
+      groupsChanged();
+      if (focused) focusTab(group.active);
+    }
+    function resetEditor() {
+      while (groups.length > 1) removeGroup(groups.at(-1));
+      evenGroupSizes();
+      tabState = {};
+      Object.assign(group, { tabs: [], active: null, trail: [], at: -1 });
+      paintGroup(group);
+    }
+    // 押す・焦点が入る・読み上げソフトで選ぶ、のどれでも、先にそのグループへ移ってから中の操作を動かす。
+    for (const type of ['pointerdown', 'focusin', 'click']) {
+      editorRoot.addEventListener(type, e => activateGroup(groupOf(e.target)), true);
+    }
+
+    // 選択中のタブを押したときも、エクスプローラーの選択はそのファイルに合わせる。
+    const pickTab = cmd => { if (cmd !== group.active) showTab(group, cmd); else setActiveTree(cmd); };
+    editorRoot.addEventListener('click', (e) => {
+      const act = e.target.closest('.ed-act');
+      if (act) {
+        if (act.getAttribute('aria-disabled') === 'true') return;
+        const run = { split: () => splitEditor(), back: () => navigateEditor(group, -1), forward: () => navigateEditor(group, 1), more: () => setEditorMenu(editorMenuButton === act ? null : act) };
+        run[act.dataset.ed]();
+        return;
+      }
       const close = e.target.closest('[data-close]');
       if (close) { closeTab(close.dataset.close); return; }
       const tab = e.target.closest('[data-tab]');
-      if (tab) selectTab(tab.dataset.tab);
+      if (tab) pickTab(tab.dataset.tab);
     });
-    // Keyboard parity with the mouse. renderEditor()/closeTab() rebuild the whole bar, so
+    // Keyboard parity with the mouse. paintGroup() rebuilds the whole bar, so
     // every branch hands focus back to the row it should now be on — otherwise the next
     // Tab restarts from the top of the document.
     // Manual activation (arrowing moves focus, Enter/Space opens), because activating a tab
@@ -6722,20 +7054,94 @@ function cleanAgentAlternativesItem(item) {
       if (el) DOM.tabbar.querySelectorAll('[data-tab]').forEach(t => { t.tabIndex = t === el ? 0 : -1; });
       (el || DOM.input).focus({ preventScroll: true });
     };
-    DOM.tabbar.addEventListener('keydown', (e) => {
+    editorRoot.addEventListener('keydown', (e) => {
       const tab = e.target.closest('[data-tab]'); if (!tab) return;
       const cmd = tab.dataset.tab;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        selectTab(cmd); focusTab(cmd);
+        pickTab(cmd);
+        focusTab(cmd);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        closeTab(cmd); focusTab(activeTab);
+        closeTab(cmd);
       } else if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
         e.preventDefault();
-        focusTab(tabOrder[stepIndex(e.key, tabOrder.indexOf(cmd), tabOrder.length)]);
+        focusTab(group.tabs[stepIndex(e.key, group.tabs.indexOf(cmd), group.tabs.length)]);
       }
     });
+
+    // 「…」のメニュー。
+    async function copyDocLink(cmd) {
+      const url = location.origin + location.pathname + (cmd === 'welcome' ? '' : '?cmd=' + encodeURIComponent(cmd))
+        + (cmd === 'identify' && identifyVersion ? '&v=' + identifyVersion : '');
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast(tr('Link copied', 'リンクをコピーしました'), 'info');
+      } catch (err) { showToast(tr('Could not copy the link', 'リンクをコピーできませんでした'), 'warn'); }
+    }
+    const EDITOR_MENU = {
+      link: () => copyDocLink(group.active),
+      maximize: () => {
+        if (isMeltdown || rampageTeardown) return;
+        setMaximized(!maximized());
+        announceEditor(maximized() ? tr(`Maximized ${fileLabel(group.active)}`, `${fileLabel(group.active)} を広げました`) : tr('Split restored', '分割に戻しました'));
+      },
+      closeAll: () => closeAllTabs(group)
+    };
+    const editorMenuItems = () => [...editorMenu.querySelectorAll('button:not(:disabled)')];
+    const editorMenu = document.getElementById('editor-menu');
+    let editorMenuButton = null;
+    function setEditorMenu(button, refocus = false) {
+      const from = editorMenuButton;
+      if (from) from.setAttribute('aria-expanded', 'false');
+      editorMenuButton = button;
+      editorMenu.hidden = !button;
+      if (!button) { if (refocus && from?.isConnected) from.focus({ preventScroll: true }); return; }
+      // パスワードで開く文書は、リンクからは開けない
+      const usable = { link: group.active && !cmdMeta(group.active).locked, maximize: true, closeAll: group.active };
+      const item = (act, label, keys) => `<button type="button" role="menuitem" class="dock-menu-item${usable[act] ? '' : ' disabled'}" data-act="${act}"${usable[act] ? '' : ' disabled'}><span>${label}</span>${keys ? `<span class="ed-menu-key" aria-hidden="true">${keyLabel(keys)}</span>` : ''}</button>`;
+      editorMenu.setAttribute('aria-label', tr('More Actions', 'その他の操作'));
+      editorMenu.innerHTML = item('link', tr('Copy Link', 'リンクをコピー'))
+        + (groups.length > 1 ? item('maximize', maximized() ? tr('Restore Split', '分割に戻す') : tr('Maximize This File', 'このファイルを広げる')) : '')
+        + '<hr>' + item('closeAll', tr('Close All', 'すべて閉じる'), EDITOR_KEYS.closeAll);
+      button.setAttribute('aria-expanded', 'true');
+      const at = button.getBoundingClientRect();
+      editorMenu.style.top = at.bottom + 6 + 'px';
+      editorMenu.style.left = Math.max(8, Math.min(at.right, innerWidth - 8) - editorMenu.offsetWidth) + 'px';
+      (editorMenuItems()[0] || editorMenu).focus({ preventScroll: true });
+    }
+    // タブや列が変わったら、開いたままにしない（メニューを開いたままショートカットを押したときなど）。
+    function closeEditorMenu() {
+      if (editorMenuButton) setEditorMenu(null, editorMenu.contains(document.activeElement));
+    }
+    editorMenu.addEventListener('click', (e) => {
+      const item = e.target.closest('button');
+      if (!item) return;
+      setEditorMenu(null, true);
+      EDITOR_MENU[item.dataset.act]();
+    });
+    editorMenu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditorMenu(null, true); return; }
+      if (e.key === 'Tab') { setEditorMenu(null, true); return; }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const items = editorMenuItems();
+      if (items.length) items[stepIndex(e.key, items.indexOf(document.activeElement), items.length)].focus();
+    });
+    // ショートカットで別の場所へ移ったときも、開いたまま残さない。
+    editorMenu.addEventListener('focusout', (e) => {
+      const to = e.relatedTarget;
+      if (editorMenuButton && to && !editorMenu.contains(to) && !editorMenuButton.contains(to)) setEditorMenu(null);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (editorMenuButton && !editorMenu.contains(e.target) && !editorMenuButton.contains(e.target)) setEditorMenu(null);
+    });
+    window.addEventListener('resize', () => setEditorMenu(null));
+    // 幅が変わったら、分割できるかどうかを見直す。分割しても入らない狭さ（スマホの縦など）では、ボタンごと隠す。
+    if (window.ResizeObserver) new ResizeObserver(() => {
+      editorRoot.classList.toggle('narrow', editorRoot.clientWidth < GROUP_MIN * 2);
+      groups.forEach(paintActions);
+    }).observe(editorRoot);
 
     // Standard Japanese renderings of the 16Personalities traits and the
     // CliftonStrengths domains / theme names used in PROFILE_DATA. term() returns
@@ -6908,12 +7314,14 @@ function cleanAgentAlternativesItem(item) {
           </div>
         </div>`;
 
-      const container = document.getElementById(`identify-result-${targetId}`);
+      const container = DOM.output.querySelector(`#identify-result-${targetId}`); // 同じ文書を左右で開いていても、押した側に出す
       if (container) {
-        container.innerHTML = result;
-        // renderEditor rebuilds the tab from tabState, so persist the live result back or it's lost on tab switch.
-        if (activeTab === 'identify' && tabState.identify !== undefined && DOM.output.firstElementChild) {
+        container.innerHTML = ownPatternIds(result, group);
+        // paintGroup rebuilds the tab from tabState, so persist the live result back or it's lost on tab switch.
+        if (group.active === 'identify' && tabState.identify !== undefined && DOM.output.firstElementChild) {
           tabState.identify = DOM.output.firstElementChild.innerHTML;
+          identifyVersion = version;
+          repaintElsewhere('identify');
         }
       } else { const d = document.createElement('div'); d.className = 'fade-in my-4 w-[90%] max-w-[809px]'; d.innerHTML = result; DOM.output.appendChild(d); }
     };
@@ -7162,6 +7570,13 @@ function cleanAgentAlternativesItem(item) {
           } else zones.push(zone(r, id, 18));
         }
         zones.push(zone(box, 'editor', box.width < 500 ? 12 : 14));
+        for (const g of groups) { // 分割したほかのグループにも降らせる
+          if (g === group) continue;
+          const body = rect(g.editorContent), view = rect(editorRoot), top = rect(g.editor).top;
+          const x = Math.max(view.left, rect(g.editor).left, body.left), right = Math.min(view.right, body.right);
+          const bottom = docked ? view.bottom : Math.min(view.bottom, host.bottom - 40); // 案内には重ねない
+          if (right > x && bottom > top) zones.push(zone(new DOMRect(x, top, right - x, bottom - top), 'editor', 12));
+        }
       }
 
       function rain(zone, travel, beat, pulse, mix) {
@@ -7298,7 +7713,7 @@ function cleanAgentAlternativesItem(item) {
     }
 
     function runMatrix(resolve) {
-      const file = activeTab ? fileLabel(activeTab) : 'tk.st';
+      const file = group.active ? fileLabel(group.active) : 'tk.st';
       const touch = coarsePointer.matches;
       const overlay = document.createElement('dialog');
       overlay.className = 'matrix-overlay';
@@ -7310,7 +7725,7 @@ function cleanAgentAlternativesItem(item) {
       const canvas = overlay.querySelector('canvas'), bar = overlay.querySelector('.matrix-bar');
       if (!canvas.getContext('2d')) return resolve(msgHTML('text-xs text-secondary', 'Canvas unavailable.', 'Canvas を利用できません。'));
       const dancing = document.body.classList.contains('choreomania-active');
-      const scene = matrixScene(canvas, activeTab, dancing);
+      const scene = matrixScene(canvas, group.active, dancing);
       const events = new AbortController(), options = { signal: events.signal };
       const bpm = getBpm();
       // 落下速度だけに上限・下限を設ける。脈動は長押しやタブ復帰の後もステータスのハートに合わせる。
@@ -8701,12 +9116,13 @@ function cleanAgentAlternativesItem(item) {
 
         // --- Per-section HP. Shots damage the section under the pointer; when its HP
         //     hits 0 the section collapses using the SAME fly-off effect as `meltdown`. ---
-        // Extra selectors collapse with their host section (e.g. the editor's tab bar + breadcrumb).
+        // Extra selectors collapse with their host section.
+        setMaximized(false); // 隠れたグループも撃てるように
         const SECTION_DEFS = [
           ['#titlebar', 'TITLEBAR', 'タイトルバー'],
           ['#activitybar', 'ACTIVITYBAR', 'アクティビティバー'],
           ['#sidebar', 'SIDEBAR', 'サイドバー'],
-          ['#editor', 'EDITOR', 'エディター', ['#tabbar', '#breadcrumb']],
+          ['#editor-group', 'EDITOR', 'エディター'],
           ['#panel', 'PANEL', 'パネル'],
           ['#agentdock', 'AGENTDOCK', 'エージェントドック'],
           ['#terminal-footer', 'TERMINAL-FOOTER', 'ターミナルフッター']
@@ -10130,7 +10546,7 @@ function cleanAgentAlternativesItem(item) {
       applyTheme(TK.resolvedTheme() === 'dark');
       window.dispatchEvent(new Event('agent-color-mode'));
 
-      tabState = {}; tabOrder = []; activeTab = null;
+      resetEditor();
       showSidebarView('explorer'); searchInput.value = ''; closeSidebarDrawer();
       // 共通検索は確定した結果と×ボタンを自分で持つので、欄を空にするだけでは残る
       if (sharedSearchHandle) sharedSearchHandle.setQuery('');
@@ -10138,7 +10554,7 @@ function cleanAgentAlternativesItem(item) {
       showPanel('terminal');
       applyLayout();
       resetAgent();
-      DOM.terminalLog.innerHTML = ''; DOM.output.innerHTML = ''; DOM.tabbar.innerHTML = ''; DOM.breadcrumb.innerHTML = '<span>tk.st</span>';
+      DOM.terminalLog.innerHTML = ''; DOM.output.innerHTML = '';
       DOM.input.value = ''; updateCaret(); DOM.inputLine.classList.add('hidden'); DOM.inputLine.classList.remove('flex', 'fade-in');
       clearCmdParam();
       DOM.app.style.opacity = '1';
@@ -10229,7 +10645,7 @@ function cleanAgentAlternativesItem(item) {
     renderExplorerTree();
     function setActiveTree(cmd) {
       sidebarTree.querySelectorAll('.tree-item').forEach(el => el.classList.toggle('active', el.dataset.cmd === cmd));
-      if (!activeTab) DOM.statusLang.textContent = getLangMode(cmd);
+      if (!group.active) DOM.statusLang.textContent = getLangMode(cmd);
     }
     // Explorer and Search results behave identically once a [data-cmd] entry is picked:
     // close the mobile drawer (a no-op on desktop, where .open is never set), drop the
@@ -10474,7 +10890,7 @@ function cleanAgentAlternativesItem(item) {
           installedExtensions.delete(cmd);
           meditationInstalls.delete(cmd);
           stopExtensionEffect(cmd);
-          if (tabOrder.includes(cmd)) closeTab(cmd);
+          forgetDoc(cmd);
         },
         history: cmd => tr(`[SYS] Extension '${cmd}' uninstalled`, `[SYS] 拡張機能 '${cmd}' をアンインストールしました`),
         toast: cmd => tr(`Extension '${cmd}' was uninstalled`, `拡張機能 '${cmd}' をアンインストールしました`),
@@ -10607,7 +11023,7 @@ function cleanAgentAlternativesItem(item) {
       document.documentElement.dataset.side = layout.side;
       syncPanelSpace();
       document.documentElement.dataset.quick = layout.quick;
-      DOM.editor.classList.toggle('centered', layout.centered);
+      groups.forEach(g => g.editor.classList.toggle('centered', layout.centered));
       activityBarEl.classList.toggle('hidden', !layout.activity);
       document.getElementById('terminal-footer').classList.toggle('hidden', !layout.status);
       syncSidebar();
@@ -10619,7 +11035,7 @@ function cleanAgentAlternativesItem(item) {
     requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('layout-restoring')));
 
     // --- Drag-to-resize: sidebar width (X) & bottom panel height (Y) ---
-    (function setupResizers() {
+    const bindEditorSash = (function setupResizers() {
       const phiGrid = document.getElementById('phi-grid');
       // Generic drag: `start()` measures once at pointerdown and returns the onMove(ev) that
       // sizes the target. Per-drag, not per-move: pointermove fires at pointer rate and
@@ -10685,6 +11101,18 @@ function cleanAgentAlternativesItem(item) {
           const height = clamp(rect.bottom - ev.clientY, layoutMinimum.panelHeight, rect.height - panelReserve);
           setLayoutSize('panelHeight', height);
           return rect.bottom - height;
+        };
+      });
+      // エディターの分割線。左右の2つだけで幅を分け合い、ほかのグループは動かさない。
+      return sash => bindResizer(sash, 'resizing-x', () => {
+        const a = sash.previousElementSibling, b = sash.nextElementSibling;
+        const left = a.getBoundingClientRect().left, total = a.offsetWidth + b.offsetWidth;
+        freezeGroupSizes();
+        return (ev) => {
+          const width = clamp(ev.clientX - left, GROUP_MIN, Math.max(GROUP_MIN, total - GROUP_MIN));
+          a.style.flexGrow = width;
+          b.style.flexGrow = total - width;
+          return left + width;
         };
       });
     })();
@@ -17928,19 +18356,19 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     // --- Editor gutter (line numbers + hover active line) ---
     // ガターの行高は文字サイズの変更時に CSS とマウスの判定を一緒に更新する。
     let editorLineHeight = 20;
-    function updateGutter() {
-      // #editor-content はガターと同じ行で引き伸ばされるので、その高さはガターより低くならない（ガターを伸ばすと
+    function updateGutter(g = group) {
+      // 本文（.ed-body）はガターと同じ行で引き伸ばされるので、その高さはガターより低くならない（ガターを伸ばすと
       // 本文も伸び、行数が増え続ける）。本文は切り上げ、空きは上の余白を除いて収まる行だけを描く。
-      const cs = getComputedStyle(DOM.editorContent);
-      const room = DOM.editor.clientHeight - parseFloat(cs.paddingTop);
-      const n = Math.max(1, Math.ceil(DOM.output.offsetHeight / editorLineHeight), Math.floor(room / editorLineHeight));
-      if (DOM.gutter.childElementCount === n) return; // 行数が同じなら作り直さない
+      const cs = getComputedStyle(g.editorContent);
+      const room = g.editor.clientHeight - parseFloat(cs.paddingTop);
+      const n = Math.max(1, Math.ceil(g.output.offsetHeight / editorLineHeight), Math.floor(room / editorLineHeight));
+      if (g.gutter.childElementCount === n) return; // 行数が同じなら作り直さない
       let html = '';
       for (let i = 1; i <= n; i++) html += `<div class="ed-ln">${i}</div>`;
-      DOM.gutter.innerHTML = html;
+      g.gutter.innerHTML = html;
     }
-    (function setupGutterHover() {
-      const { editor: ed, gutter, editorContent: content } = DOM;
+    function bindGroup(g) {
+      const { editor: ed, gutter, editorContent: content } = g;
       // getComputedStyle() and getBoundingClientRect() force layout, and this fires on every
       // mousemove across the reading pane. Neither value changes as the cursor moves, so both
       // are measured once and refreshed only on scroll/resize.
@@ -17966,10 +18394,17 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       ed.addEventListener('scroll', measure, { passive: true });
       // 本文の高さは <details> の開閉・絞り込み・ドラッグでの幅の変更でも変わる。どれも1フレームにまとめて追う
       let frame = 0;
-      const refresh = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); updateGutter(); }); };
-      if (window.ResizeObserver) { const ro = new ResizeObserver(refresh); ro.observe(ed); ro.observe(DOM.output); }
-      window.addEventListener('resize', refresh);
-    })();
+      const refresh = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (!g.el.isConnected) return; measure(); updateGutter(g); }); };
+      g.refreshGutter = refresh;
+      if (window.ResizeObserver) { g.sizes = new ResizeObserver(refresh); g.sizes.observe(ed); g.sizes.observe(g.output); }
+      g.tabbar.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.deltaX || g.tabbar.scrollWidth <= g.tabbar.clientWidth) return;
+        e.preventDefault();
+        g.tabbar.scrollLeft += e.deltaY;
+      }, { passive: false });
+    }
+    groups.forEach(bindGroup);
+    window.addEventListener('resize', () => groups.forEach(g => g.refreshGutter()));
 
     // --- Inline IntelliSense suggestions on the terminal input ---
     const suggestBox = document.getElementById('cmd-suggest');
@@ -18067,6 +18502,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         closeSuggest();
         closeNotifCenter(false);
         document.getElementById('toast-container').replaceChildren();
+        holdScroll();
         DOM.app.classList.add('zen-mode');
         DOM.output.focus({ preventScroll: true });
         try { sessionStorage.setItem(key, '1'); } catch (_) {}
@@ -18080,10 +18516,11 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         const mode = zenMode;
         zenMode = null;
         DOM.app.classList.remove('zen-mode');
+        restoreScroll();
         try { sessionStorage.removeItem(key); } catch (_) {}
         if (mode.fullscreen && document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {});
         if (!document.querySelector('dialog[open]')) (mode.focus?.offsetWidth ? mode.focus : layoutButton).focus({ preventScroll: true });
-        requestAnimationFrame(updateGutter);
+        groups.forEach(g => g.refreshGutter());
       }
     }
     function toggleZenMode() { setZenMode(!zenMode); }
@@ -18320,12 +18757,15 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       const atEnd = area === 'terminal' && term.scrollHeight - term.scrollTop - term.clientHeight <= 1;
       fontSizes[area] = percent;
       const scale = percent / 100;
-      DOM[area].style.setProperty('--type-scale', scale);
       if (area === 'editor') {
         editorLineHeight = Math.round(20 * scale);
-        DOM.gutter.style.setProperty('--line-height', editorLineHeight + 'px');
-        updateGutter();
+        for (const g of groups) {
+          g.editor.style.setProperty('--type-scale', scale);
+          g.gutter.style.setProperty('--line-height', editorLineHeight + 'px');
+          updateGutter(g);
+        }
       } else {
+        term.style.setProperty('--type-scale', scale);
         // 動きを減らす設定でも、文字の幅と折り返しが確定するのは次の描画時。
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (atEnd) term.scrollTo({ top: term.scrollHeight, behavior: 'instant' });
@@ -18409,7 +18849,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         ]],
         [tr('Editor tabs', 'エディターのタブ'), [
           [['←', '→'], 'Move focus', 'タブ間を移動'], [['Home', 'End'], 'First or last tab', '先頭・末尾のタブ'],
-          [['Enter'], 'Open focused tab', 'タブを開く'], [['Delete'], 'Close focused tab', 'タブを閉じる']
+          [['Enter'], 'Open focused tab', 'タブを開く'], [['Delete'], 'Close focused tab', 'タブを閉じる'],
+          [EDITOR_KEYS.split, 'Split Editor Right', 'エディターを右に分割'],
+          ...(macKeys ? [[EDITOR_KEYS.back, 'Go Back', '前に戻る'], [EDITOR_KEYS.forward, 'Go Forward', '次に進む']] : []),
+          [EDITOR_KEYS.closeAll, 'Close All', 'すべて閉じる']
         ]]
       ];
       settingsOptions.innerHTML = sections.map(([title, tips]) => `<h3>${title}</h3>${tips.map(tip => tipRow(tip)).join('')}`).join('');
@@ -20154,6 +20597,10 @@ function accountReadSettings() {
           { icon: '▥', label: tr('View: Toggle Primary Side Bar', '表示: プライマリサイドバーの切替'), run: toggleSidebar },
           { icon: '▭', label: tr('View: Toggle Panel', '表示: パネルの切替'), run: togglePanel },
           { icon: '✦', label: tr('View: Toggle MAGI', '表示: MAGIの切替'), run: toggleAgentDock },
+          { icon: '◫', label: tr('View: Split Editor Right', '表示: エディターを右に分割'), run: () => splitEditor() },
+          { icon: '←', label: tr('Go: Back', '移動: 前に戻る'), run: () => { navigateEditor(group, -1); DOM.output.focus({ preventScroll: true }); } },
+          { icon: '→', label: tr('Go: Forward', '移動: 次に進む'), run: () => { navigateEditor(group, 1); DOM.output.focus({ preventScroll: true }); } },
+          { icon: '✕', label: tr('View: Close All Editors in Group', '表示: グループ内のエディターをすべて閉じる'), run: () => { closeAllTabs(group); DOM.output.focus({ preventScroll: true }); } },
           { icon: '❯', label: tr('Terminal: Focus', 'ターミナル: フォーカス'), run: focusTerminal },
         ];
         const cmds = availableCmdKeys().sort().map(c =>
@@ -20350,16 +20797,20 @@ function accountReadSettings() {
       const key = e.key.toLowerCase(); // Shift (and Caps Lock) turn 'p' into 'P'
       // Ctrl+K の後で Ctrl を押し直しても、次の文字まで待つ。
       if (key === 'control' || key === 'meta') return;
-      if (!mod && !chordK) return;
+      // Mac の「戻る・進む」（⌃-・⌃⇧-）。Windows の Alt+← はブラウザ自身の「戻る」なので横取りしない
+      const travel = macKeys && e.ctrlKey && !e.metaKey && e.code === 'Minus';
+      if (!mod && !chordK && !travel) return;
       // an open dialog owns the keyboard: the APK dialog, the palette, a modal <dialog> (emoji picker,
       // temporary-chat settings), MAGI's camera and prompt sheet, and the "connection closed" overlay.
       // Alt（欧州配列の AltGr は Ctrl+Alt として届く）と、Shift の組み合わせ（Ctrl+Shift+P だけを使う）はブラウザ・入力に任せる
       if (e.altKey || isImeKey(e) || modalOpen() || document.querySelector('dialog[open], #close-overlay, #agent-camera-panel, .prompt-sheet')) { chordK = false; return; }
+      if (travel) { e.preventDefault(); navigateEditor(group, e.shiftKey ? 1 : -1); return; }
       // 2打目は Ctrl/⌘ なしで受ける。Ctrl/⌘+T はブラウザが新しいタブを開き、ページには届かない
       if (chordK) {
         chordK = false; if (chordTimer) clearTimeout(chordTimer);
         if (key === 't' && !e.shiftKey) { e.preventDefault(); openSettings('accent'); return; }
         if (key === 's' && !e.shiftKey) { e.preventDefault(); openSettings('shortcuts'); return; }
+        if (key === 'w' && !mod && !e.shiftKey) { e.preventDefault(); closeAllTabs(group); return; }
         if (key === 'z' && !mod && !e.shiftKey && meditationStage) { e.preventDefault(); toggleZenMode(); return; }
       }
       if (!mod || (e.shiftKey && key !== 'p')) return;
@@ -20369,6 +20820,8 @@ function accountReadSettings() {
         j: togglePanel,
         '`': focusTerminal,
         ',': () => openSettings(),
+        '\\': () => splitEditor(),
+        '¥': () => splitEditor(), // 日本語配列の Mac は、\ のキーが ¥ を送る
         k: () => { chordK = true; chordTimer = setTimeout(() => { chordK = false; }, 1500); }
       };
       if (!hasOwn(SHORTCUTS, key)) return;
