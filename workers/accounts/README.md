@@ -31,9 +31,10 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 不正アクセスや障害のあとで調べるために、サインインと、アカウントを変える操作の結果を、Cloudflare の Workers Logs に1行ずつ残す（`src/index.js` の `record`）。見る場所は、Cloudflare の Workers & Pages > tk-st-accounts > Observability。最長7日で消える（2026-12-26 時点で、延ばせない）。
 
 ```json
-{"event":"account","id":"…","action":"GET /user/api/callback","result":"signed-in","status":303,"user":"users.id","from":"IP アドレスを変えた値","app":false}
+{"event":"account","id":"…","action":"GET /user/api/callback","intent":"login","result":"signed-in","status":303,"user":"users.id","from":"IP アドレスを変えた値","app":false}
 ```
 
+- `action` が `auto` の行は、サーバーが自分で終わらせたもの（`password-changed-out` はパスワードが変わったとき、`password-shut` はパスワードの入口を閉じたとき）。
 - `user` で1人の操作を、`from` で同じ接続元の操作をまとめて見る。`from` は `IP_SALT` を替えると、前とつながらない。
 - 開くだけの操作と同期は書かない。IP アドレス、URL の中身、Cookie、コード、メールアドレス、名前、会話も書かない。
 - 通信ごとの記録（`invocation_logs`）は、URL とヘッダーをまとめて残し、接続元の IP アドレスと、サインインの途中の値が入る。`wrangler.toml` で切ってあり、戻さない。

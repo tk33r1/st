@@ -102,8 +102,11 @@ const asksCode = env => Date.now() >= askedFrom(env) && deletable(env) && !!env.
 // 認証アプリを登録できるか。メールのコードと同じところで聞くので、そちらが動いていて、鍵を暗号にする secret があるときだけ
 const totpOpen = env => asksCode(env) && (env.TOTP_KEY || '').length >= 32;
 const appOpen = env => env.APP_SIGN_IN === 'true';
-// この通信が誰のものか。事故のあとで調べるための記録（record）にだけ使う
-const who = new WeakMap();
+// 事故のあとで調べるための記録（record）に足すこと。user は誰のものか、result は結果の名前、intent は本人確認の目的。入れてよいのは、決まった語と内部の ID だけ
+const noted = new WeakMap();
+const note = (request, facts) => noted.set(request, { ...noted.get(request), ...facts });
+// 残せなくても、操作は止めない
+const event = facts => { try { console.log(JSON.stringify({ event: 'account', ...facts })); } catch (_) {} };
 
 async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
   if (!secret) return null;
@@ -113,7 +116,7 @@ async function currentUser(request, env, secret = fromApp(request) ? appToken(re
      WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND s.used_at > ?3 AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
-  who.set(request, row.id);
+  note(request, { user: row.id });
   // 使った時刻は1時間に1回だけ書く（開くたびに書き込まない）
   if (now - row.used_at > 3600_000) await env.DB.batch([env.DB.prepare('UPDATE web_sessions SET used_at = ?1 WHERE secret_hash = ?2').bind(now, hash), putDevice(env, row.id, hash, request)]);
   return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash };
@@ -154,8 +157,10 @@ async function signOutDevices(request, env) {
   if (others !== true) {
     for (const { hash } of await sessionsOf(env, user.id)) if (await deviceId(hash) === id) one = hash;
     if (one === user.hash) throw new HttpError(400, 'this_device');
+    note(request, { result: one ? 'one-out' : 'already-out' });
     if (!one) return json({ done: true }); // もうサインアウトしていた
   }
+  else note(request, { result: 'others-out' });
   const known = readCookie(request, KNOWN);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2 AND (?3 IS NULL OR secret_hash = ?3)').bind(user.id, user.hash, one),
@@ -282,6 +287,7 @@ async function login(request, env) {
   // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
   const connection = passkey ? connectionOf(env, 'passkey') : !verify && body.method !== undefined ? connectionOf(env, String(body.method)) : null;
   if (!['login', 'signup', 'link', 'passkey', ...VERIFY].includes(body.intent) || !verify && !connection && (link || passkey || body.method !== undefined)) throw new HttpError(400, 'invalid_intent');
+  note(request, { intent: body.intent });
   // 外すパスキー。無ければ全部（画面の更新前のページ）
   const one = body.intent === 'passkey-remove' && body.passkey !== undefined ? body.passkey : null;
   if (one !== null && (typeof one !== 'string' || !PASSKEY_ID.test(one))) throw new HttpError(400, 'invalid_passkey');
@@ -374,6 +380,7 @@ async function callback(request, env, log, ctx) {
      RETURNING intent, user_id, method, nonce, verifier, expires_at`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
+  note(request, { intent: transaction.intent, ...transaction.user_id && { user: transaction.user_id } });
   // そのトークンも頼んだ1回分なら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
   // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる（短い間に本人が断られたときは、もう1回だけ画面が出る）
   const refusal = params.get('error'), took = Date.now() - transaction.expires_at + TRANSACTION;
@@ -382,6 +389,7 @@ async function callback(request, env, log, ctx) {
     log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
     const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id) },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method });
+    note(request, { result: 'retry' });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
   }
   if (params.get('error') || !params.get('code')) {
@@ -438,7 +446,7 @@ async function callback(request, env, log, ctx) {
   const userId = known?.user_id ?? await createUser(request, env, identity);
   if (!userId) return back('limited', done);
   if (!known) await firstPassword(env, userId, identity, log);
-  who.set(request, userId);
+  note(request, { user: userId });
   const user = await env.DB.prepare('SELECT status, name FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
@@ -598,7 +606,7 @@ async function codeAnswer(request, env, log, ctx) {
   const form = await readForm(request, 1000), keys = await waitingKeys(request);
   const row = await env.DB.prepare(`SELECT state_hash, user_id, verifier FROM login_transactions WHERE ${WAITING}`).bind(...keys).first();
   if (!row) return toCode(env, 'expired', pageIn(request));
-  who.set(request, row.user_id);
+  note(request, { user: row.user_id });
   const key = row.state_hash, { page, totp } = JSON.parse(row.verifier), browser = readCookie(request, BROWSER), recovery = !!totp && form.has('recovery');
   if (form.has('send')) return totp ? toCode(env, 'app', page) : toCode(env, await mailSignIn(request, env, key, log), page, browser);
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
@@ -929,6 +937,7 @@ async function removeMethod(request, env, log, ctx) {
   // 先に聞けなかったときは、残った方法のアドレスに
   if (unlinking && had && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, email ? { email } : subs.slice(1), 'method-removed', log, { method: confirmed.method }));
   if (gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log));
+  note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${result}` });
   return json({ result }, 200, [cookie(BROWSER, '', 0)]);
 }
 
@@ -940,6 +949,7 @@ async function logout(request, env) {
     ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id), env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser'").bind(user.id),
       env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id)]
     : [env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(user.hash)]);
+  note(request, { result: all === true ? 'all-out' : 'signed-out' });
   return json({ user: null }, 200, [cookie(SESSION, '', 0)]);
 }
 
@@ -958,7 +968,9 @@ async function removeAccount(request, env, log) {
     ...['sync_items', 'web_sessions', 'login_transactions'].map(table => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?1`).bind(user.id)),
     env.DB.prepare("DELETE FROM counters WHERE key LIKE '%:' || ?1").bind(user.id),
   ]);
-  return json({ deleted: true, pending: !await finishDeletion(env, user.id, log) }, 200, [cookie(SESSION, '', 0), cookie(BROWSER, '', 0)]);
+  const finished = await finishDeletion(env, user.id, log);
+  note(request, { result: finished ? 'deleted' : 'delete-pending' });
+  return json({ deleted: true, pending: !finished }, 200, [cookie(SESSION, '', 0), cookie(BROWSER, '', 0)]);
 }
 // Auth0 側の利用者を消し、済んだら残りの行も消す。失敗したら、毎日の片付けがもう一度試す
 async function finishDeletion(env, userId, log) {
@@ -1007,6 +1019,7 @@ async function noteGate(env, userId, { list, all }, password, hash, code) {
   // サインアウトできなければ、閉じた印も戻す。残すと、次に来たときに、もう済んだと思ってしまう
   try { await signOutOthers(env, userId, hash, code); }
   catch (error) { await forgetGate(env, userId); throw error; }
+  event({ action: 'auto', result: 'password-shut', user: userId }); // ほかの端末もサインアウトした
   return true;
 }
 // パスワードの有無。id = 'set' はある、'none' は updated_at のときには無かった（どちらか1行。rev は、ほかの行と重ねられない）。
@@ -1084,10 +1097,12 @@ async function setPassword(request, env) {
     ).bind(await sha256(browser), user.id, Date.now()).first();
     if (!confirmed) throw new HttpError(403, 'confirm_required');
     await setGate(env, user.id, 'open:' + (Date.now() + OPEN_FOR), true);
+    note(request, { result: 'password-open' });
     return json({ gate: 'open', left: OPEN_FOR }, 200, [cookie(BROWSER, '', 0)]);
   }
   await setGate(env, user.id, 'shut', true);
   await signOutOthers(env, user.id, user.hash);
+  note(request, { result: 'password-shut' });
   return json({ gate: 'shut' });
 }
 
@@ -1149,6 +1164,7 @@ const endBefore = async (env, userId, at) => {
     env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND created_at < ?2 RETURNING 1').bind(userId, at),
     env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND expires_at < ?2').bind(userId, at + APP_CODE),
   ]);
+  if (results.length) event({ action: 'auto', result: 'password-changed-out', user: userId });
   return results.length > 0;
 };
 // 新しいパスワードが決まったことを、1回だけ本人に知らせる（id = 'told'、body は知らせた分の時刻）。気付いたのが7日より後なら、もう知らせない
@@ -1351,15 +1367,14 @@ const APP_ROUTES = ['GET /user/api/session', 'POST /user/api/logout', 'GET /user
 
 // 事故のあとで調べるための記録。サインインと、アカウントを変える操作の結果を1行ずつ残す（Workers Logs、最長7日）。
 // 残すのは、操作と結果の名前、アカウントの内部の ID、接続元の IP アドレスを変えた値だけ。Cookie・URL の中身・コード・メールアドレス・名前・会話は書かない。
-// 開くだけの操作と同期は、数が多いので書かない
+// 開くだけの操作と同期は、数が多いので書かない。そのついでに終わらせたサインインは、終わらせた所で書く（action は auto）
 const QUIET = ['GET /user/api/session', 'GET /user/api/devices', 'GET /user/api/passkey', `GET ${APP_PATH}`, `GET ${CODE_PATH}`, 'POST /user/api/meditation', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
-// 画面へ戻すときは、結果の語だけを読む（同じ URL に、アプリへの合図の code も載る）
-const resultOf = (response, code) => code || /(?:#account=|\/user\/code\?s=)([a-z-]+)/.exec(response.headers.get('Location') || '')?.[1] || (response.status < 400 ? 'ok' : 'failed');
 async function record(request, env, requestId, action, response, code) {
-  try {
-    console.log(JSON.stringify({ event: 'account', id: requestId, action, result: resultOf(response, code), status: response.status, user: who.get(request) || null,
-      from: (await ipKey(env, request, 'log')).slice(4), app: fromApp(request) || action === 'POST /user/api/app/token' }));
-  } catch (_) {} // 残せなくても、操作は止めない
+  const { user = null, intent, result } = noted.get(request) || {};
+  // 画面へ戻すときは、結果の語だけを読む（同じ URL に、アプリへの合図の code も載る）
+  const back = /(?:#account=|\/user\/code\?s=)([a-z-]+)/.exec(response.headers.get('Location') || '')?.[1];
+  const from = await ipKey(env, request, 'log').then(key => key.slice(4)).catch(() => null);
+  event({ id: requestId, action, intent, result: code || result || back || (response.status < 400 ? 'ok' : 'failed'), status: response.status, user, from, app: fromApp(request) || action === 'POST /user/api/app/token' });
 }
 
 async function handle(request, env, pathname, ctx) {

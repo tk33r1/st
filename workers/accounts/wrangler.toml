@@ -44,6 +44,7 @@ PASSWORD_CODE = "2026-12-25T22:30:00+09:00"
 # invocation_logs は、通信ごとに URL とヘッダー（接続元の IP アドレス、サインインの途中の code と state）まで残すので、必ず切る
 [observability]
 enabled = true
+redact_query_string = true # 記録に URL が付くときも、? から後ろを消す
 
 [observability.logs]
 enabled = true
