@@ -24,6 +24,7 @@
   もう1つ、サイドバーの Search を開いたときに、**tk.st の上でだけ**共通検索（`/assets/` の search-ui などと `/data/` の索引）を遅れて読み、
   コマンドとサイトのページを一緒に探す（読む資産と版は `index.html` の `SHARED_SEARCH_ASSETS`。共通検索の版を上げたらここも上げる）。
   tk.st 以外（インスクリプション版など）や読めなかったときは、インラインのコマンド検索のまま動くので、インスクリプション版から落とす行は無い。
+  下の帯のハートは、tk.st の上でだけ `workers/heart` から本人の心拍数を読む。ほかの場所や取れないときは、グレーのハートと「-」になる（点滅などの速さは `--bpm-normal` のまま）。
   「アカウントの管理」で認証アプリを登録するときも、tk.st の上でだけ QR Palette の `qr-core.js` を遅れて読む。読めなければ、QR コードの代わりにキーを入れてもらう。
   MAGI の＋で PDF を添付したときも、tk.st の上でだけ同梱の pdf.js（`/assets/vendor/pdfjs-dist@6.4.299/`）を遅れて読む（`index.html` の `AGENT_PDFJS_BASE`）。ほかの場所では PDF だけを断り、画像・テキストの添付はそのまま動く。
   MAGI2の絵文字一覧は、本人了承（2026-11-03）により「＋」を開いたときに`/data/magi-emoji-*.json`を取得してよい。`generate-magi-emoji.mjs`の生成物で、画面が版・SHA-256を検査して端末にキャッシュする。アプリは同じJSONを`magi-app/www/data/`に同梱する。検索語は端末から送らない。
@@ -106,6 +107,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 | `workers/magi2` | tk-st-magi2-api | `workers.tk.st/magi2*`、`tk.st/search/api/*` | MAGI 現行（3人格＋統合、SSE ストリーミング（トップページと PWA は同じイベントを WebSocket の `/magi2/ws` で受け、開けなければ SSE。止めるのは `WS_ENABLED`）、画像対応。後述「magi2 の人格設定」）。D1: `tk-st-magi2-db`。secret: `MAGI_OPENAI_API_KEY`・`MAGI_DEEPSEEK_API_KEY`・`MAGI_ANTHROPIC_API_KEY`、`CLIENT_API_KEY`。任意で `MAGI_TYPESAFE_API_KEY`（発言の分類と会話の初回の言語判定、404 のサイト内検索の②。無ければ手元の規則、②は使えない）、`SEARCH_CLICK_SALT`（共通検索の候補クリックの記録で IP をハッシュにする塩。無ければ記録しない）、`RESEND_API_KEY`・`ALERT_TO`・`ALERT_FROM`（各社の残高切れ・キーの失効をメールで知らせる。同 README.md）、`MAGI_FISH_AUDIO_API_KEY`・`SPEECH_SIGN_KEY`（統合人格の回答の読み上げ。`SPEECH_ENABLED` と3つそろったときだけ開く。同 README.md「読み上げ」） |
 | `workers/magi2`（env.eval） | tk-st-magi2-eval | `magi2-eval.tk.st/magi2*` | 評価専用（DB未作成）。専用DB `tk-st-magi2-eval-db` とAccessを先に設定し、手動で `--env eval` を付けて公開する。通常のdeploy-worker.ymlには入れず、評価後の片付けはmagi2/README.mdに従う |
 | `workers/accounts` | tk-st-accounts | `tk.st/user/*` | tk.st のアカウント（Auth0 でのサインイン）と、MAGI の会話・設定の端末間の同期。D1: `tk-st-accounts-db`。secret: `AUTH0_CLIENT_SECRET`、`IP_SALT`、アカウントの削除用の `AUTH0_MGMT_CLIENT_ID`・`AUTH0_MGMT_CLIENT_SECRET`（そろうまで削除の項目を出さない）。画面はトップページの歯車の上のボタンで、`ACCOUNT_PUBLIC` を `false` にすると隠れる。**準備と残りは同ディレクトリの README.md** |
+| `workers/heart` | tk-st-heart | `tk.st/heart/api/*` | トップページの下の帯のハートに出す、本人の最新の心拍数（Pixel Watch → Google Health API）。返すのは数字1つだけで、D1 なし。secret: `HEALTH_CLIENT_ID`・`HEALTH_CLIENT_SECRET`・`HEALTH_REFRESH_TOKEN`。**準備は同ディレクトリの README.md** |
 | `workers/games` | st-games-api | ルートなし（`*.workers.dev` 直叩き） | ゲーム共通 API（ランキング、AI 呼び出し）。2026-10-17、代表7場面の確認後にHaikuを採用。D1: `st-games-ranking-db`。secret: `GAME_ANTHROPIC_API_KEY`（現行）、`GAME_OPENAI_API_KEY`（旧OpenAI設定用）。モデルはWorkerの`GAME_AI_PROVIDER`で選び、クライアントから変更させない |
 
 ## ビルドとテスト
@@ -118,6 +120,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   手元で `node --test --test-force-exit .github/scripts/test-magi2.mjs` を流す。push すると MAGI Chat Gate（`magi-chat-validation.yml`）が
   ブラウザと Android で検査し、Pages の本番と magi2 の公開はその成功を待つ（後述「MAGI の公開前必須検査」）。
   アカウントと同期（`workers/accounts`・トップページの `ACCOUNT_SYNC` の区画）を変えたら `node --test .github/scripts/test-accounts.mjs` を流す（先に `cd workers && npm ci`）。
+  下の帯のハート（`workers/heart`・`index.html` の `liveBpm`〜`readHeart`）を変えたら `node --test .github/scripts/test-heart.mjs` を流す。
   それ以外の区画は構文チェックと手動確認で行う。ルートの `index.html` を変えたら、
   下の script 抽出＋`node --check` で構文を確かめるのがこのリポジトリの習慣:
   ```bash

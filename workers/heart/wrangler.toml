@@ -1,0 +1,21 @@
+name               = "tk-st-heart"
+main               = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev        = false
+preview_urls       = false
+
+[[routes]]
+pattern   = "tk.st/heart/api/*"
+zone_name = "tk.st"
+
+[vars]
+# "false" で、Google に聞かずに「取れない」（bpm: null）を返す。画面はグレーのハートと「-」になる
+HEART_ENABLED = "true"
+# この分数より前に測った値は「取れない」とみなす（時計→スマホ→Google の同期が、およそ15分ごとのため余裕を持たせる）
+HEART_MAX_AGE_MINUTES = "60"
+
+# secret は本人が Cloudflare の画面か wrangler secret put で直接入れる（コミットしない。取り方は README.md）:
+#   HEALTH_CLIENT_ID     … Google Cloud の OAuth クライアントの ID
+#   HEALTH_CLIENT_SECRET … 同じクライアントのシークレット
+#   HEALTH_REFRESH_TOKEN … 心拍数を読む許可（refresh token）
+# 3つそろうまでは「取れない」を返す

@@ -545,6 +545,11 @@
       animation: heartbeat calc(60s / var(--bpm)) infinite ease-in-out;
       will-change: transform, filter;
     }
+    /* 心拍が取れないとき。html を付けて、ZEN の色より優先する */
+    html #status-bpm.is-off>span:first-child {
+      color: var(--dim-color);
+      animation: none;
+    }
 
     .glow { text-shadow: 0 0 8px color-mix(in srgb, currentColor 24%, transparent) }
 
@@ -5402,7 +5407,7 @@
           <span id="status-left"><span>⊘</span> <span>0</span> <span>⚠</span> <span>0</span></span>
         </div>
         <div class="flex items-center gap-3 whitespace-nowrap">
-          <span id="status-bpm" title="System BPM" data-ja-title="システムBPM"><span>♥</span> <span>64</span></span>
+          <span id="status-bpm" class="is-off" title="System BPM" data-ja-title="システムBPM"><span>♥</span> <span>-</span></span>
           <span id="status-pos"><span data-ja="行 1,">Ln 1,</span> <span data-ja="列 1">Col 1</span></span>
           <span id="status-lang" class="text-primary"><span>Shell</span></span>
           <button id="notif-bell" title="No new notifications" data-ja-title="新しい通知はありません" data-ja-aria="通知"
@@ -7540,8 +7545,13 @@ function cleanAgentAlternativesItem(item) {
     const BPM_TAP_RESET = 2500; // ms of silence that starts a fresh measurement
     // Repaint of everything showing the tempo. Split out of setBpm() so `rebuild`,
     // which clears the inline property rather than writing one, can reuse it.
+    // 本物の心拍が取れず、演出も bpm で決めた値も無いときは、グレーのハートと「-」にする。
+    let liveBpm = 0;
     function syncBpmUI(bpm) {
-      DOM.statusBpm.innerHTML = `<span>${bpmMark()}</span> <span>${bpm}</span>`;
+      const root = document.documentElement;
+      const off = !liveBpm && !root.dataset.pulse && !root.style.getPropertyValue('--bpm');
+      DOM.statusBpm.classList.toggle('is-off', off);
+      DOM.statusBpm.innerHTML = `<span>${bpmMark()}</span> <span>${off ? '-' : bpm}</span>`;
       document.querySelectorAll('.bpm-value').forEach(el => { el.textContent = bpm; });
     }
     function setBpm(value) {
@@ -7567,6 +7577,35 @@ function cleanAgentAlternativesItem(item) {
         else root.style.removeProperty('--bpm');
       }
       syncBpmUI(getBpm());
+    }
+    // 平常の値を、本人の Pixel Watch の最新の心拍数にする（workers/heart）。読むのは tk.st の上だけ。
+    // 取れない間、点滅などの速さは CSS の --bpm-normal のまま動く。
+    const HEART_URL = location.protocol === 'https:' && location.hostname === 'tk.st' ? '/heart/api/latest' : '';
+    const HEART_POLL = 5 * 60000;
+    let heartReadAt = -Infinity;
+    function setLiveBpm(value) {
+      const bpm = Number.isInteger(value) && value >= 1 && value <= 300 ? value : 0;
+      if (bpm === liveBpm) return;
+      liveBpm = bpm;
+      const style = document.documentElement.style;
+      if (bpm) style.setProperty('--bpm-normal', String(bpm));
+      else style.removeProperty('--bpm-normal');
+      syncBpmUI(getBpm());
+    }
+    async function readHeart() {
+      if (document.hidden || performance.now() - heartReadAt < HEART_POLL - 1000) return;
+      heartReadAt = performance.now();
+      let bpm = 0;
+      try {
+        const res = await fetch(HEART_URL, { signal: AbortSignal.timeout(10000) });
+        if (res.ok) bpm = (await res.json()).bpm;
+      } catch { /* 取れないときの表示になる */ }
+      setLiveBpm(bpm);
+    }
+    if (HEART_URL) {
+      readHeart();
+      setInterval(readHeart, HEART_POLL);
+      document.addEventListener('visibilitychange', readHeart);
     }
     const bpmTapHTML = () => `<div class="bpm-tap" role="group" aria-live="off" aria-label="${tr('Tap tempo', 'タップテンポ')}">
         <button type="button" class="bpm-pad" data-bpm-tap aria-label="${tr('Tap to set the BPM', 'タップしてBPMを設定')}">

@@ -143,6 +143,10 @@ jobs:
       if: ${{ inputs.worker == 'accounts' }}
       run: node --test .github/scripts/test-accounts.mjs
 
+    - name: Test heart
+      if: ${{ inputs.worker == 'heart' }}
+      run: node --test .github/scripts/test-heart.mjs
+
     - name: Validate Cloudflare credentials
       if: ${{ !inputs.dry-run }}
       env:
