@@ -188,7 +188,7 @@ const STORES = {
 };
 // 足したときに開いていたブラウザの端末。Auth0 は、ブラウザの名乗りを「Chrome Mobile 159.0.0 / Android 10.0.0」のように短くして返す（2026-12-25 に本物で確認）。
 // iPhone と iPad は、どちらも iOS になる。iPad は Mac と名乗ることもある
-const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/\/ iOS\b/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS|Chrome OS/, 'Chromebook'], [/Macintosh|Mac OS X/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
+export const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/\/ iOS\b/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS|Chrome OS/, 'Chromebook'], [/Macintosh|Mac OS X/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
 const passkeyRow = row => ({
   id: String(row.id), store: STORES[String(row.aaguid).toLowerCase()] || '', device: deviceOf(String(row.user_agent || '')),
   created: Date.parse(row.created_at) || null, used: Date.parse(row.last_auth_at) || null,
@@ -207,10 +207,12 @@ export async function passkeysOf(env, sub, call) {
     list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     changed: () => resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
-    async remove(only) {
+    async remove(only, gone = () => {}) {
       for (const { id } of list) if (!only || id === only) {
-        const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id));
+        // 返事だけが届かなかったときは、消えていることがあるので、消えたほうに数える
+        const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id)).catch(error => { gone(); throw error; });
         if (!ok && status !== 404) throw new Error('mgmt_passkey_' + status);
+        if (ok) gone();
       }
     },
   };
