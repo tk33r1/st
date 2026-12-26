@@ -4329,6 +4329,7 @@
       color: var(--secondary-color);
       text-align: center;
       text-wrap: balance;
+      word-break: auto-phrase; /* 日本語を文節の切れ目で折り返す（使えないブラウザでは、ふつうの折り返し） */
       overflow: hidden;
     }
     .ach-card.on { border-color: color-mix(in srgb, var(--tier) 55%, transparent); background: linear-gradient(color-mix(in srgb, var(--tier) 20%, var(--surface-color)), var(--surface-color) 72%) }
