@@ -26,6 +26,20 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 
 `ACCOUNT_PUBLIC` が `false` の間も、`https://tk.st/#account=preview` を開いたブラウザにだけボタンが出る（サーバーの準備が済んでいるとき。やめるときは `#account=preview-off`）。
 
+## 記録
+
+不正アクセスや障害のあとで調べるために、サインインと、アカウントを変える操作の結果を、Cloudflare の Workers Logs に1行ずつ残す（`src/index.js` の `record`）。見る場所は、Cloudflare の Workers & Pages > tk-st-accounts > Observability。最長7日で消える（2026-12-26 時点で、延ばせない）。
+
+```json
+{"event":"account","id":"…","action":"GET /user/api/callback","result":"signed-in","status":303,"user":"users.id","from":"IP アドレスを変えた値","app":false}
+```
+
+- `user` で1人の操作を、`from` で同じ接続元の操作をまとめて見る。`from` は `IP_SALT` を替えると、前とつながらない。
+- 開くだけの操作と同期は書かない。IP アドレス、URL の中身、Cookie、コード、メールアドレス、名前、会話も書かない。
+- 通信ごとの記録（`invocation_logs`）は、URL とヘッダーをまとめて残し、接続元の IP アドレスと、サインインの途中の値が入る。`wrangler.toml` で切ってあり、戻さない。
+- 料金: 無料プランは、アカウント全体で1日0.5GBまで。超えると、その日（UTC）は記録が止まる。有料プランは、月50GBと、保存10GB月までが込み（[Cloudflare Observability の料金](https://developers.cloudflare.com/observability/pricing/)、2026-12-26 確認）。
+- 書く項目か期間を変えたら、`/privacy/` の1と5と6も直す。
+
 ## 初回の準備
 
 鍵はすべて本人が入れる。コマンドは `workers/` で実行する。

@@ -40,6 +40,16 @@ PASSWORD_CODE = "2026-12-25T22:30:00+09:00"
 #                         そろうまで、画面に「アカウントを削除」を出さない
 #   TOTP_KEY            … 認証アプリの鍵を暗号にする値（openssl rand -hex 32）。無い間は、画面に「認証アプリ」を出さない。入れたあとに替えるか消すと、登録した人のアプリのコードが使えなくなる（回復コードは使える）
 #   RESEND_API_KEY      … メールアドレスを変えるときの確認コードを送る Resend の鍵（tk.st 限定・送信専用）。無い間は、変更のボタンを出さず、受け付けない
+# 事故のあとで調べるための記録（Workers Logs）。最長7日で消える（README「記録」）。
+# invocation_logs は、通信ごとに URL とヘッダー（接続元の IP アドレス、サインインの途中の code と state）まで残すので、必ず切る
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
+
 [[d1_databases]]
 binding       = "DB"
 database_name = "tk-st-accounts-db"

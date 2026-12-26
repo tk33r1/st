@@ -1709,6 +1709,32 @@ test('アプリへ戻るページは、外の資産を読まず、アプリを�
   assert.equal(run('#account=signed-in;package=evil'), 'old');
 });
 
+test('記録: サインインと変える操作だけを、個人情報を書かずに残す', async () => {
+  const config = read('workers/accounts/wrangler.toml');
+  assert.match(config, /\[observability\.logs\]\nenabled = true\nhead_sampling_rate = 1\ninvocation_logs = false\n/); // 通信ごとの記録には、IP アドレスと code が入る
+  const lines = [], before = console.log; console.log = (...words) => lines.push(words.join(' '));
+  const events = () => lines.splice(0).filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+  try {
+    const ctx = setup(), me = browser(ctx, '192.0.2.77'), other = browser(ctx, '192.0.2.78');
+    assert.equal(await me.finish(await me.start({ intent: 'signup' }), google), 'created'); await me.session();
+    const id = ctx.env.DB.db.prepare('SELECT id FROM users').get().id, all = lines.join('\n');
+    const list = events(), last = list.at(-1);
+    assert.deepEqual(list.map(row => row.action), ['POST /user/api/login', 'GET /user/api/callback']);
+    assert.deepEqual([last.event, last.result, last.status, last.user, last.app], ['account', 'created', 303, id, false]);
+    assert.match(last.from, /^[A-Za-z0-9_-]{43}$/); assert.equal(list[0].from, last.from); assert.equal(list[0].user, null);
+    for (const secret of ['192.0.2.77', 'code=', 'state=', google.name, me.jar.get('__Host-st_session')]) assert.ok(!all.includes(secret), secret);
+    // 開くだけの操作は書かない
+    await me.send('GET', '/user/api/session'); assert.deepEqual(events(), []);
+    // 断ったときは、理由の名前が残る
+    await me.send('POST', '/user/api/logout', { body: {}, headers: { 'X-ST-CSRF': 'x' } }); assert.deepEqual(events().map(row => [row.result, row.status, row.user]), [['invalid_csrf', 403, id]]);
+    await other.send('POST', '/user/api/logout', { body: {} }); const [stranger] = events(); assert.deepEqual([stranger.result, stranger.user], ['signed_out', null]); assert.notEqual(stranger.from, last.from);
+    await me.send('POST', '/user/api/logout', { body: {} }); assert.deepEqual(events().map(row => [row.result, row.user]), [['ok', id]]);
+    // 残せなくても、操作は止めない
+    console.log = () => { throw new Error('full'); };
+    assert.equal((await other.send('POST', '/user/api/logout', { body: {} })).status, 401);
+  } finally { console.log = before; }
+});
+
 test('トップページ: 認証アプリ操作の 401・未保存確認・回復コード画面の再描画抑止を守る', () => {
   const pair = home.slice(home.indexOf('async function accountPair('), home.indexOf('async function accountReceive('));
   const codes = home.slice(home.indexOf('const accountNewCodes ='), home.indexOf('const accountRemoveApp ='));

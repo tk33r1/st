@@ -102,6 +102,8 @@ const asksCode = env => Date.now() >= askedFrom(env) && deletable(env) && !!env.
 // 認証アプリを登録できるか。メールのコードと同じところで聞くので、そちらが動いていて、鍵を暗号にする secret があるときだけ
 const totpOpen = env => asksCode(env) && (env.TOTP_KEY || '').length >= 32;
 const appOpen = env => env.APP_SIGN_IN === 'true';
+// この通信が誰のものか。事故のあとで調べるための記録（record）にだけ使う
+const who = new WeakMap();
 
 async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
   if (!secret) return null;
@@ -111,6 +113,7 @@ async function currentUser(request, env, secret = fromApp(request) ? appToken(re
      WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND s.used_at > ?3 AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
+  who.set(request, row.id);
   // 使った時刻は1時間に1回だけ書く（開くたびに書き込まない）
   if (now - row.used_at > 3600_000) await env.DB.batch([env.DB.prepare('UPDATE web_sessions SET used_at = ?1 WHERE secret_hash = ?2').bind(now, hash), putDevice(env, row.id, hash, request)]);
   return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash };
@@ -435,6 +438,7 @@ async function callback(request, env, log, ctx) {
   const userId = known?.user_id ?? await createUser(request, env, identity);
   if (!userId) return back('limited', done);
   if (!known) await firstPassword(env, userId, identity, log);
+  who.set(request, userId);
   const user = await env.DB.prepare('SELECT status, name FROM users WHERE id = ?1').bind(userId).first();
   if (user?.status === 'deleting') {
     // 前の削除が Auth0 側で残っていた。ここでもう一度進める
@@ -594,6 +598,7 @@ async function codeAnswer(request, env, log, ctx) {
   const form = await readForm(request, 1000), keys = await waitingKeys(request);
   const row = await env.DB.prepare(`SELECT state_hash, user_id, verifier FROM login_transactions WHERE ${WAITING}`).bind(...keys).first();
   if (!row) return toCode(env, 'expired', pageIn(request));
+  who.set(request, row.user_id);
   const key = row.state_hash, { page, totp } = JSON.parse(row.verifier), browser = readCookie(request, BROWSER), recovery = !!totp && form.has('recovery');
   if (form.has('send')) return totp ? toCode(env, 'app', page) : toCode(env, await mailSignIn(request, env, key, log), page, browser);
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
@@ -1344,25 +1349,44 @@ const ROUTES = {
 // アプリの合い鍵で呼べるもの。アカウントの削除などは、ブラウザで本人確認をしてから行う
 const APP_ROUTES = ['GET /user/api/session', 'POST /user/api/logout', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
 
+// 事故のあとで調べるための記録。サインインと、アカウントを変える操作の結果を1行ずつ残す（Workers Logs、最長7日）。
+// 残すのは、操作と結果の名前、アカウントの内部の ID、接続元の IP アドレスを変えた値だけ。Cookie・URL の中身・コード・メールアドレス・名前・会話は書かない。
+// 開くだけの操作と同期は、数が多いので書かない
+const QUIET = ['GET /user/api/session', 'GET /user/api/devices', 'GET /user/api/passkey', `GET ${APP_PATH}`, `GET ${CODE_PATH}`, 'POST /user/api/meditation', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
+// 画面へ戻すときは、結果の語だけを読む（同じ URL に、アプリへの合図の code も載る）
+const resultOf = (response, code) => code || /(?:#account=|\/user\/code\?s=)([a-z-]+)/.exec(response.headers.get('Location') || '')?.[1] || (response.status < 400 ? 'ok' : 'failed');
+async function record(request, env, requestId, action, response, code) {
+  try {
+    console.log(JSON.stringify({ event: 'account', id: requestId, action, result: resultOf(response, code), status: response.status, user: who.get(request) || null,
+      from: (await ipKey(env, request, 'log')).slice(4), app: fromApp(request) || action === 'POST /user/api/app/token' }));
+  } catch (_) {} // 残せなくても、操作は止めない
+}
+
 async function handle(request, env, pathname, ctx) {
   const requestId = base64url(crypto.getRandomValues(new Uint8Array(9)));
   // 記録するのは段階の名前だけ。Cookie・URL・本文・名前は書かない
-  const log = (...words) => console.log(requestId, ...words);
-  const route = Object.hasOwn(ROUTES, `${request.method} ${pathname}`) ? ROUTES[`${request.method} ${pathname}`] : null;
+  const log = (...words) => console.log(requestId, ...words), action = `${request.method} ${pathname}`;
+  const route = Object.hasOwn(ROUTES, action) ? ROUTES[action] : null;
   if (!route) return json({ error: 'not_found' }, 404);
+  let response, code = '';
   try {
     // 止めている間は、サインアウト（401）ではなく 503 を返す。アプリは合い鍵を捨てずに待つ
     if (fromApp(request) && !appOpen(env)) throw new HttpError(503, 'login_disabled');
-    if (fromApp(request) && !APP_ROUTES.includes(`${request.method} ${pathname}`)) throw new HttpError(403, 'forbidden_origin');
-    return await route(request, env, log, ctx);
+    if (fromApp(request) && !APP_ROUTES.includes(action)) throw new HttpError(403, 'forbidden_origin');
+    response = await route(request, env, log, ctx);
   }
   catch (error) {
-    if (error instanceof HttpError) return route === codeAnswer ? toCode(env, 'failed', pageIn(request)) : json({ error: error.code }, error.status);
-    console.error(requestId, pathname, String(error?.message).slice(0, 200));
-    if (route === codeView) return codePage(HEADERS, { ja: inJapanese(request), broken: true, back: '', status: 500 });
-    if (route === codeAnswer) return toCode(env, 'failed', pageIn(request));
-    return route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)]) : json({ error: 'internal' }, 500);
+    const known = error instanceof HttpError;
+    code = known ? error.code : 'internal';
+    if (!known) console.error(requestId, pathname, String(error?.message).slice(0, 200));
+    response = route === codeAnswer ? toCode(env, 'failed', pageIn(request))
+      : known ? json({ error: code }, error.status)
+      : route === codeView ? codePage(HEADERS, { ja: inJapanese(request), broken: true, back: '', status: 500 })
+      : route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)])
+      : json({ error: code }, 500);
   }
+  if (!QUIET.includes(action)) await record(request, env, requestId, action, response, code);
+  return response;
 }
 
 export default {
