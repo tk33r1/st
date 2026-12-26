@@ -313,7 +313,7 @@ async function refreshAccount() {
   // 戻ってきたときの読み込みが、直後に行ったサインアウトを巻き戻さないようにする
   const before = account, current = await accountRequest('GET', 'session');
   if (account !== before) return account;
-  if (before && before.user?.ref !== current.user?.ref) { clearTimeout(accountTimer); accountNote = accountSyncNote = accountTold = ''; }
+  if (before && before.user?.ref !== current.user?.ref) { clearTimeout(accountTimer); accountTimer = 0; accountNote = accountSyncNote = accountTold = ''; }
   account = current;
   if (before) accountAutoSync(); // 開いたときは initAccount が始める
   renderAccount();
@@ -402,7 +402,7 @@ function accountTouch(wait = 2000) {
 // 本人が消した会話だけを、ほかの端末からも消す
 function accountDeleted(id) { if (accountSync) accountSync.deleted(id); }
 function accountSignedOut(note) {
-  clearTimeout(accountTimer);
+  clearTimeout(accountTimer); accountTimer = 0;
   account = { ...account, user: null }; accountSyncNote = accountTold = '';
   accountNote = note;
   renderAccount();
@@ -713,7 +713,7 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
   accountTouch(1500);
   // 開いたままで何もしていない間は、通信しない。ほかの端末の変更は、画面を触ったときに受け取る（続けて使っている間は、多くても1分に1回）
   for (const type of ['pointerdown', 'keydown', 'focusin']) document.addEventListener(type, () => {
-    if (!accountTimer && Date.now() - accountRanAt > 60000) accountTouch(0);
+    if (!accountTimer && Date.now() - accountRanAt > 60000) accountTouch(); // すぐに始めると、押している途中のボタンを描き直してしまう
   }, { capture: true, passive: true });
   window.addEventListener('online', () => accountTouch(500));
   document.addEventListener('visibilitychange', () => {
