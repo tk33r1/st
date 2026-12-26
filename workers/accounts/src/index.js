@@ -116,7 +116,7 @@ async function currentUser(request, env, secret = fromApp(request) ? appToken(re
      WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND s.used_at > ?3 AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
-  note(request, { user: row.id });
+  if (!noted.get(request)?.user) note(request, { user: row.id }); // 途中の操作を始めた人のほうを残す（別のタブで人が替わっていることがある）
   // 使った時刻は1時間に1回だけ書く（開くたびに書き込まない）
   if (now - row.used_at > 3600_000) await env.DB.batch([env.DB.prepare('UPDATE web_sessions SET used_at = ?1 WHERE secret_hash = ?2').bind(now, hash), putDevice(env, row.id, hash, request)]);
   return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash };
@@ -329,6 +329,7 @@ async function appStart(request, env) {
   const [mode, dest] = ['Sec-Fetch-Mode', 'Sec-Fetch-Dest'].map(name => request.headers.get(name));
   if (mode && mode !== 'navigate' || dest && dest !== 'document') throw new HttpError(403, 'forbidden_origin');
   if (!appOpen(env) || !configured(env) || !['login', 'signup'].includes(intent) || !connection || !TOKEN.test(challenge || '')) return fail('failed');
+  note(request, { intent });
   if (!await counter(env)(await ipKey(env, request, 'app-login'), DAILY.login)) return fail('busy');
   const { url, browser } = await begin(env, { signup: intent === 'signup', connection, mark: '.app.' + challenge }, { intent: 'login' });
   return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': browser } });
@@ -629,6 +630,7 @@ async function codeAnswer(request, env, log, ctx) {
     const code = String(form.get('code')).normalize('NFKC').replace(/\D/g, '');
     if (!mail || code.length !== 6 || mail !== await signInHash(env, key, code)) return toCode(env, tries < 5 ? 'wrong' : 'spent', page);
   }
+  note(request, { intent: !totp ? 'mail' : recovery ? 'recovery' : 'app' }); // 何のコードで通ったか
   // 待っている間に、パスワードが決め直された（知らせのメールを見た本人など）。前のパスワードで始めた分は、ここで終わらせる。聞けないときは、メールを開けた人か、認証アプリを持っている人なので通す
   try {
     const at = await resetAt(await management(env), entry.sub);
@@ -937,7 +939,7 @@ async function removeMethod(request, env, log, ctx) {
   // 先に聞けなかったときは、残った方法のアドレスに
   if (unlinking && had && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, email ? { email } : subs.slice(1), 'method-removed', log, { method: confirmed.method }));
   if (gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log));
-  note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${result}` });
+  note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${gone && result === 'passkey-kept' ? 'partly' : result}` });
   return json({ result }, 200, [cookie(BROWSER, '', 0)]);
 }
 
@@ -949,7 +951,7 @@ async function logout(request, env) {
     ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id), env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser'").bind(user.id),
       env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id)]
     : [env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(user.hash)]);
-  note(request, { result: all === true ? 'all-out' : 'signed-out' });
+  note(request, { result: all === true ? 'all-out' : 'this-out' });
   return json({ user: null }, 200, [cookie(SESSION, '', 0)]);
 }
 
@@ -1419,6 +1421,6 @@ export default {
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();
-    for (const { id } of results) await finishDeletion(env, id, (...words) => console.error('scheduled', ...words));
+    for (const { id } of results) if (await finishDeletion(env, id, (...words) => console.error('scheduled', ...words))) event({ action: 'auto', result: 'delete-finished', user: id });
   },
 };

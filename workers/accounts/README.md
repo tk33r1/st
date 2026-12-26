@@ -34,7 +34,8 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 {"event":"account","id":"…","action":"GET /user/api/callback","intent":"login","result":"signed-in","status":303,"user":"users.id","from":"IP アドレスを変えた値","app":false}
 ```
 
-- `action` が `auto` の行は、サーバーが自分で終わらせたもの（`password-changed-out` はパスワードが変わったとき、`password-shut` はパスワードの入口を閉じたとき）。
+- `action` が `auto` の行は、サーバーが自分で終わらせたもの（`password-changed-out` はパスワードが変わったとき、`password-shut` はパスワードの入口を閉じて、ほかの端末をサインアウトしたとき、`delete-finished` は残っていた Auth0 側の削除が済んだとき）。同じ通信の行は、Cloudflare が付ける `$metadata.requestId` でまとまる。
+- `intent` は、始めた目的（`login`・`link`・`delete` など）。`POST /user/code` では、通ったコードの種類（`mail`・`app`・`recovery`）。
 - `user` で1人の操作を、`from` で同じ接続元の操作をまとめて見る。`from` は `IP_SALT` を替えると、前とつながらない。
 - 開くだけの操作と同期は書かない。IP アドレス、URL の中身、Cookie、コード、メールアドレス、名前、会話も書かない。
 - 通信ごとの記録（`invocation_logs`）は、URL とヘッダーをまとめて残し、接続元の IP アドレスと、サインインの途中の値が入る。`wrangler.toml` で切ってあり、戻さない。

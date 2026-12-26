@@ -1729,7 +1729,7 @@ test('記録: サインインと変える操作だけを、個人情報を書か
     // 断ったときは、理由の名前が残る
     await me.send('POST', '/user/api/logout', { body: {}, headers: { 'X-ST-CSRF': 'x' } }); assert.deepEqual(events().map(row => [row.result, row.status, row.user]), [['invalid_csrf', 403, id]]);
     await other.send('POST', '/user/api/logout', { body: {} }); const [stranger] = events(); assert.deepEqual([stranger.result, stranger.user], ['signed_out', null]); assert.notEqual(stranger.from, last.from);
-    await me.send('POST', '/user/api/logout', { body: {} }); assert.deepEqual(events().map(row => [row.result, row.user]), [['signed-out', id]]);
+    await me.send('POST', '/user/api/logout', { body: {} }); assert.deepEqual(events().map(row => [row.result, row.user]), [['this-out', id]]);
     // 結果を本文だけで返す操作も、したことが分かる語で残す
     await me.finish(await me.start({ intent: 'login' }), google); await me.session(); lines.length = 0;
     await me.send('POST', '/user/api/devices/sign-out', { body: { others: true } }); await me.send('POST', '/user/api/devices/sign-out', { body: { id: 'none' } });
