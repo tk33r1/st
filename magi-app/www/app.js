@@ -2403,15 +2403,13 @@ var WEB_INSTALL = !(window.Capacitor && window.Capacitor.isNativePlatform())
 function agentSettingsSection(title, content) {
   return '<section class="agent-settings-section"><h3>' + title + '</h3>' + content + '</section>';
 }
-function agentSettingDetails(text) {
-  return '<details class="agent-setting-details"><summary>' + tr('Learn more', '詳細を見る') + '</summary><p>' + text + '</p></details>';
-}
-function agentSettingCard(id, title, hint, detail, options) {
+// 説明は表に出す1〜2文だけにする。細かい扱いは「MAGIについて」の FAQ かプライバシーポリシーに書く
+function agentSettingCard(id, title, hint, options) {
   options = options || {};
   return '<div class="agent-settings-card"' + (options.id ? ' id="' + options.id + '"' : '') + (options.hidden ? ' hidden' : '') + '>'
     + '<div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="' + id + '-label">' + title + '</span><p id="' + id + '-note">' + hint + '</p></div>'
     + '<button type="button" role="switch" id="' + id + '-toggle" aria-labelledby="' + id + '-label" aria-describedby="' + id + '-note" aria-checked="false"' + (options.disabled ? ' disabled' : '') + '><span></span></button></div>'
-    + agentSettingDetails(detail) + '<p id="' + id + '-status" role="status"></p></div>';
+    + (options.more || '') + '<p id="' + id + '-status" role="status"></p></div>';
 }
 // 外観: カラーモードは Claude と同じく絵の3択（ライト・ダーク・システム。既定はシステム）、言語は行を押して English／Japanese から選ぶ。
 // 反映は画面ごとの agentColorMode()・setAgentColorMode()・setLanguage() に任せる。絵は自前の簡単な画面の図。
@@ -2488,7 +2486,6 @@ function bindAgentAppearance(panel, chooseLanguage) {
 function agentPersonalizationFormHTML() {
   return '<form class="agent-personalization-form agent-settings-card"><div class="agent-settings-fields">'
     + '<label for="personal-instructions" id="personal-instructions-label">' + tr('Custom instructions', 'カスタム指示') + '<small id="personal-instructions-count"></small></label><textarea id="personal-instructions" rows="3" autocomplete="off" placeholder="' + tr('How would you like MAGI to respond?', '例：簡潔に、結論から回答') + '"></textarea></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. Used from your next normal message only when filled in; leave them empty to stop. Temporary chats have their own personalization choice. MAGI calls you by the name you save under Manage account in your tk.st account.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。入力したときだけ通常チャットの次の送信から使います。空にすると使いません。一時チャットでは、そのチャットの設定で切り替えます。MAGI は、tk.st の「アカウントの管理」で決めた名前で呼びます。'))
     + '<div class="personal-actions" hidden><button type="submit">' + tr('Save', '保存') + '</button><button type="button" data-personal="cancel">' + tr('Cancel', 'キャンセル') + '</button></div><p id="personal-status" role="status"></p></form>';
 }
 function agentHistorySettingHTML(native) {
@@ -2497,8 +2494,7 @@ function agentHistorySettingHTML(native) {
     + '<button type="button" id="history-import">' + tr('Import chats', '会話を読み込む') + '<small>' + tr('From an exported JSON file', '書き出したJSONファイルから') + '</small></button>'
     + (native ? '' : '<button type="button" id="history-persist" hidden>' + tr('Protect saved chats', '会話を保護する') + '<small>' + tr('Ask the browser to keep them', 'ブラウザに保持を求める') + '</small></button>')
     + '<button type="button" id="history-clear" class="agent-setting-danger">' + tr('Delete all chats', '全会話を削除') + '<small>' + tr('Clear history on this device', 'この端末の履歴を削除') + '</small></button></div>'
-    + '<input type="file" id="history-import-file" hidden' + (native ? '' : ' accept=".json,application/json"') + '>'
-    + agentSettingDetails(native ? tr('History is saved on this device. Unless it is synced with your tk.st account, it does not transfer automatically to a new device. Export your chats and import the file on the new device to move them. Exports include text and settings only, without images.', '履歴はこの端末内に保存します。tk.st のアカウントと同期していなければ、機種変更では自動で引き継がれません。書き出したファイルを新しい端末で読み込むと移せます。書き出しには文字と設定だけを含め、画像は含めません。') : tr('Export chats and settings saved in this browser as JSON, without images, and import the file in another browser or the app. Temporary chats are excluded. Importing keeps the newer version of the same chat and asks before replacing. Deleting chats keeps your personalization and other settings.', 'このブラウザに保存された会話と設定を、画像を除くJSONで書き出し、別のブラウザやアプリで読み込めます。一時チャットは対象外です。読み込みは同じ会話の新しい方を残し、置き換える前に確認します。会話を削除してもパーソナライズなどの設定は残します。')) + '</div>';
+    + '<input type="file" id="history-import-file" hidden' + (native ? '' : ' accept=".json,application/json"') + '></div>';
 }
 // 端末に保存するオン・オフの設定。onByDefault なら明示的にオフ（'0'）にしない限りオン、違えば '1' のときだけオン。
 // 設定を読めなければオフに倒す
@@ -2535,8 +2531,8 @@ function conversationStorageFields(conversationId) {
   return conversationStorageEnabled() && !agentTemporary() ? { conversation_storage: true, conversation_id: conversationId } : {};
 }
 function conversationStorageSettingHTML() {
-  return agentSettingCard('conversation-storage', tr('Save chats on the site', '会話をサイトに保存'), tr('Questions, replies and IP · up to one year', '質問・回答・IPを最長1年保存'),
-    tr('Save your questions and MAGI’s final answers with your IP address in the site database for up to one year, to review and improve MAGI. Images are saved only as a count and attachments by name. Temporary chats are never saved. Turning this off stops saving from your next message; chats already saved are not deleted.', '質問とMAGIの最終回答を、MAGIの確認と改善のため、IPアドレスと一緒にサイトのDBへ最長1年保存します。画像は枚数、添付ファイルは名前だけを保存します。一時チャットは保存しません。オフにすると次の送信から保存しません。保存済みの会話は消えません。'));
+  return agentSettingCard('conversation-storage', tr('Save chats on the site', '会話をサイトに保存'),
+    tr('To improve MAGI, your questions and its replies are saved with your IP address for up to one year. Turning this off keeps what is already saved, and exchanges you react to are still saved.', 'MAGIの改善のため、質問と回答をIPアドレスと一緒に最長1年保存します。オフにしても保存済みの分は残り、リアクションを付けたやり取りは保存します。'));
 }
 function bindConversationStorageSetting(panel) { bindAgentFlagSetting(panel, 'conversation-storage', 'magi_conversation_storage', true); }
 function agentManagementNative() { return typeof nativeAndroid !== 'undefined' && nativeAndroid; }
@@ -2861,10 +2857,10 @@ async function agentWebHistoryReady() {
 async function initAgentManagement(panel) {
   if (agentManagementNative()) { await initNativeSettings(panel); return; }
   panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device settings', '端末の設定'),
-    agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Find places near you, based on your IP address.', 'IPアドレスから近くの場所を検索'),
-      tr('Use the city and region estimated from your IP address for location-based searches. This does not request GPS permission. Changes apply to your next message.', '場所に応じた検索に、IPアドレスから推定した市・地域を使います。GPSの許可は求めません。変更は次の送信から反映します。'))
-    + agentSettingCard('native-notification', tr('Notifications', '通知'), tr('Notify when a reply is ready.', '回答の完了をお知らせ'),
-      tr('Notify when a reply finishes while this page is open in the background. Browser permission is required. This does not keep receiving replies after the page is closed. Temporary chats are not notified.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を通知します。ブラウザの許可が必要です。画面を閉じた後の受信には対応しません。一時チャットは通知しません。'), { disabled: true }));
+    agentSettingCard('native-location', tr('Location services', '位置情報サービス'),
+      tr('Searches use the city and region estimated from your IP address, not GPS.', 'IPアドレスから推定した市・地域を検索に使います。GPSは使いません。'))
+    + agentSettingCard('native-notification', tr('Notifications', '通知'),
+      tr('Notify when a reply is ready while this page is open in the background.', 'この画面を開いたまま別のタブやアプリを見ているとき、回答の完了を知らせます。'), { disabled: true }));
   bindConversationStorageSetting(panel);
   bindAgentFlagSetting(panel, 'native-location', 'magi_location_enabled', true);
   var status = panel.querySelector('#history-storage-status');
@@ -2990,8 +2986,7 @@ function agentLearnMemory(data) {
   return result.added;
 }
 function agentMemoryFormHTML() {
-  return '<div class="agent-memory-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="memory-enabled-label">' + tr('Memory', '記憶') + '</span><p id="memory-note">' + tr('Remember things from your chats for later ones.', '会話から覚えたことを次の会話に生かす') + '</p></div><button id="memory-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="memory-enabled-label" aria-describedby="memory-note"><span></span></button></div>'
-    + agentSettingDetails(tr('Saved on this device. While sync is running with your tk.st account, they are also saved in the account. While on, MAGI picks a few lines from your normal-chat messages after each reply and sends your notes with each normal message. Temporary chats neither use nor add notes. Up to 30 notes; the oldest go first.', 'この端末に保存します。tk.st のアカウントにサインインし、同期している間は、アカウントにも保存します。オンの間は、通常チャットの回答のあとにあなたの発言から覚えることを数行だけ選び、覚えたことを送信のたびに一緒に送ります。一時チャットでは使わず、覚えません。最大30件で、超えると古いものから消えます。'))
+  return '<div class="agent-memory-form agent-settings-card"><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title" id="memory-enabled-label">' + tr('Memory', '記憶') + '</span><p id="memory-note">' + tr('What MAGI learns from your chats is sent to the AI in later ones. When it is full, the oldest notes go first.', '会話から覚えたことを、次からの会話でAIに伝えます。いっぱいになると、古いものから消えます。') + '</p></div><button id="memory-enabled" type="button" role="switch" aria-checked="false" aria-labelledby="memory-enabled-label" aria-describedby="memory-note"><span></span></button></div>'
     + '<details id="memory-editor" class="agent-settings-editor"><summary>' + tr('What MAGI remembers', '覚えていること') + '<span id="memory-count"></span></summary><div class="agent-settings-fields">'
     + '<p id="memory-empty" class="agent-settings-meta"></p><ul id="memory-list" class="agent-memory-list"></ul>'
     + '<label for="memory-new">' + tr('Add a note', '自分で追加') + '<small id="memory-new-count"></small></label><textarea id="memory-new" rows="2" autocomplete="off" placeholder="' + tr('e.g. I have two cats', '例：猫を2匹飼っている') + '"></textarea>'
@@ -3172,7 +3167,7 @@ function saveAgentPersonalization(value) {
 function showAgentSettings() {
   var panel = makeAgentPanel('agent-settings-panel', tr('Settings', '設定'),
     '<div class="agent-settings-content"><button type="button" id="settings-account" class="account-entry" hidden></button>' + agentSettingsSection(tr('Appearance', '外観'), agentAppearanceHTML())
-    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply', '回答後も3人格の意見を開いたままにします'), tr('You can also open or close each debate separately.', '会話の中でも個別に開閉できます。')))
+    + agentSettingsSection(tr('Replies', '回答'), agentSettingCard('debate-open', tr('Keep debates open', '討議を常に表示'), tr('Show all three opinions after each reply.', '回答後も3人格の意見を開いたままにします。')))
     + agentSettingsSection(tr('Personalization', 'パーソナライズ'), agentPersonalizationFormHTML() + agentMemoryFormHTML())
     + agentSettingsSection(tr('Data management', 'データ管理'), conversationStorageSettingHTML() + agentHistorySettingHTML(agentManagementNative()))
     + '<div id="agent-native-settings"></div></div>');
@@ -7031,7 +7026,7 @@ function showFAQPanel() {
     [tr('Can I use MAGI offline?', 'オフラインでも使える？'), tr('You need an internet connection to send a question and receive an answer. Previously saved conversations may still be available on the same device.', '質問の送信と回答の受信にはインターネット接続が必要です。同じ端末に保存済みの会話は、オフラインでも確認できる場合があります。')],
     [tr('Does history transfer to another device?', '別の端末でも履歴を使える？'), tr('History is saved on the device. Sign in to your tk.st account, and chats without images sync with the browsers and apps on your other devices. Uninstalling the app or clearing browser data can erase it. Export important conversations before changing devices. Web, PWA and Android can export all saved chats from Settings; exports do not include images or temporary chats.', '履歴は端末ごとに保存されます。tk.st のアカウントにサインインすると、画像のない会話をほかの端末のブラウザやアプリでも使えます。アプリの削除やブラウザのデータ消去で失われることがあります。機種変更の前に大切な会話を書き出してください。Web・PWA・Androidの「設定」から保存された全会話を書き出せます。画像と一時チャットは含みません。')],
     [tr('What does Location services do?', '位置情報サービスは何に使う？'), tr('Android can use your device location when you send a message, with permission. Web and PWA use a city or region estimated from your connection. The location may be inaccurate, so specify a place when needed. Use Settings to turn location use off. Web/PWA can also disable IP-based estimates there; changes apply to your next message.', 'Androidは許可を得て、送信時にGPSを優先して端末の現在地を使います。Web・PWAは通信元から推定した市・地域を使います。場所がずれることもあるので、必要なら地名を指定してください。Androidは「設定」で両方をオフにできます。Web・PWAも同じ画面でIP推定の利用を切り替えられ、次の送信から反映します。')],
-    [tr('How do I turn notifications on or off?', '通知をオン・オフにするには？'), tr('On Android, open Settings in the more menu and use the Notifications toggle. Android may also ask for permission. Turning alerts off does not stop receiving replies. The ongoing background task indicator is managed by Android. Web/PWA also offer a notification toggle for replies received while the page stays open in the background, subject to browser support and permission.', 'Androidは︙の「設定」にある「通知」で切り替えます。Android側の許可が必要な場合もあります。通知をオフにしても回答の受信は続きます。バックグラウンド受信中の表示はAndroidが管理します。Web・PWAも対応ブラウザでは通知を切り替えられますが、画面を開いて受信している間に限ります。')],
+    [tr('How do I turn notifications on or off?', '通知をオン・オフにするには？'), tr('On Android, open Settings in the more menu and use the Notifications toggle. Android may also ask for permission. Turning alerts off does not stop receiving replies. The ongoing background task indicator is managed by Android. Web/PWA also offer a notification toggle for replies received while the page stays open in the background, subject to browser support and permission. Temporary chats are not notified.', 'Androidは︙の「設定」にある「通知」で切り替えます。Android側の許可が必要な場合もあります。通知をオフにしても回答の受信は続きます。バックグラウンド受信中の表示はAndroidが管理します。Web・PWAも対応ブラウザでは通知を切り替えられますが、画面を開いて受信している間に限ります。一時チャットは通知しません。')],
     [tr('How do I report a problem?', '不具合を見つけたら？'), tr('Choose Report a bug in About MAGI and describe what you did, what happened and what you expected, in up to 2,000 characters. You can attach up to three PNG, JPEG or WebP images (5 MB each, 10 MB total). Do not include passwords or other sensitive information.', '「MAGIについて」の「バグを報告」から、行った操作・起きたこと・期待していた動作を2000文字以内で教えてください。PNG・JPEG・WebPの画像を3枚まで（1枚5MB・合計10MB）添付できます。パスワードなどの機密情報は入力しないでください。')],
     [tr('Where can I check for updates?', '更新はどこで確認する？'), tr('Open “Version information” under “About MAGI”. Android checks for app updates there; the Web and PWA versions show the current version and release history.', '「MAGIについて」の「バージョン情報」を開いてください。Androidではアプリの更新を確認でき、Web・PWAでは現在の版と更新履歴を確認できます。')]
   ];
@@ -7097,15 +7092,18 @@ async function locationForMessage(signal, turn) {
   }
   return value;
 }
+function agentSettingDetails(text) {
+  return '<details class="agent-setting-details"><summary>' + tr('Learn more', '詳細を見る') + '</summary><p>' + text + '</p></details>';
+}
 // 共通のアプリ管理にAndroid専用の設定と履歴操作を追加する。
 async function initNativeSettings(panel) {
   if (!nativeAndroid) return;
   var ja = isJa();
   panel.querySelector('#agent-native-settings').innerHTML = agentSettingsSection(tr('Device settings', '端末の設定'),
     agentSettingCard('native-location', tr('Location services', '位置情報サービス'), tr('Search near your current location.', '現在地の近くを検索'),
-      tr('Get your device location, preferring GPS, when sending a message. Android permission is required. Coordinates and city/region go to MAGI and the search provider for location-based searches. If unavailable, use your IP-estimated city/region and show a notice. Turning this off disables both. Changes apply to your next message.', '送信時にGPSを優先して端末の現在地を取得します。Androidの許可が必要です。場所に応じた検索のため、座標と市・地域をMAGIと検索する会社へ送ります。取得できなければIP由来の市・地域を使い、その旨を表示します。オフでは両方を使いません。変更は次の送信から反映します。'))
+      { more: agentSettingDetails(tr('Get your device location, preferring GPS, when sending a message. Android permission is required. Coordinates and city/region go to MAGI and the search provider for location-based searches. If unavailable, use your IP-estimated city/region and show a notice. Turning this off disables both. Changes apply to your next message.', '送信時にGPSを優先して端末の現在地を取得します。Androidの許可が必要です。場所に応じた検索のため、座標と市・地域をMAGIと検索する会社へ送ります。取得できなければIP由来の市・地域を使い、その旨を表示します。オフでは両方を使いません。変更は次の送信から反映します。')) })
     + agentSettingCard('native-notification', tr('Notifications', '通知'), tr('Notify when a reply is ready.', '回答の完了をお知らせ'),
-      tr('Reply arrival alerts may require Android permission. The ongoing background task notification is managed by Android.', '回答の到着通知にはAndroidの許可が必要な場合があります。バックグラウンド受信中の表示はAndroidが管理します。'), { id: 'native-notification-setting', hidden: true, disabled: true })
+      { more: agentSettingDetails(tr('Reply arrival alerts may require Android permission. The ongoing background task notification is managed by Android.', '回答の到着通知にはAndroidの許可が必要な場合があります。バックグラウンド受信中の表示はAndroidが管理します。')), id: 'native-notification-setting', hidden: true, disabled: true })
     + '<div id="native-widget-settings" class="agent-settings-card" hidden><div class="agent-setting"><div class="agent-setting-copy"><span class="agent-setting-title">' + tr('Home screen widget', 'ホーム画面ウィジェット') + '</span><p>' + tr('Open chat, camera or voice input.', 'チャットやカメラをすぐに起動') + '</p></div><button type="button" id="widget-pin" class="agent-setting-action" hidden>' + tr('Add', '追加') + '</button></div>'
     + agentSettingDetails(tr('Add “Ask MAGI” from your home screen’s widget picker to open chat, the camera, your album or voice input.', 'ホーム画面のウィジェット一覧から「MAGIに聞く」を追加できます。チャット・カメラ・アルバム・音声入力をすぐ開けます。')) + '<p id="widget-status" role="status"></p></div>');
   bindConversationStorageSetting(panel);
