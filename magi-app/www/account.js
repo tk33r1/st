@@ -279,7 +279,7 @@ const accountMethodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(
 const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return !!window.MagiWebHistory; } catch (_) { return false; } })();
 const accountAllowed = accountStorage && (nativeAndroid || location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost');
 // accountTold は、画面を閉じていても1回だけ知らせた、同期が続けられない理由。直るまで印を付ける
-let account = null, accountBusy = false, accountSignup = false, accountNote = '', accountSyncNote = '', accountTold = '', accountSyncShown = false, accountTimer = 0, accountCode = null;
+let account = null, accountBusy = false, accountSignup = false, accountNote = '', accountSyncNote = '', accountTold = '', accountTimer = 0, accountRanAt = 0, accountCode = null;
 
 const accountStored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
 const accountStore = (key, value) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (_) {} };
@@ -313,7 +313,7 @@ async function refreshAccount() {
   // 戻ってきたときの読み込みが、直後に行ったサインアウトを巻き戻さないようにする
   const before = account, current = await accountRequest('GET', 'session');
   if (account !== before) return account;
-  if (before && before.user?.ref !== current.user?.ref) { clearTimeout(accountTimer); accountNote = accountSyncNote = accountTold = ''; accountSyncShown = false; }
+  if (before && before.user?.ref !== current.user?.ref) { clearTimeout(accountTimer); accountNote = accountSyncNote = accountTold = ''; }
   account = current;
   if (before) accountAutoSync(); // 開いたときは initAccount が始める
   renderAccount();
@@ -394,7 +394,7 @@ var accountSync = !accountAllowed ? null : createAccountSync({
 const accountSyncing = () => !!(account?.user && accountSync.state().on && accountSync.state().owner === account.user.ref);
 const accountChoice = () => accountSyncing() && accountSync.choices().includes('magi_personalization_v1');
 const accountAttention = () => !!account?.user && (!accountSyncing() || !!accountTold || accountChoice());
-// 同期のきっかけは、会話や設定の変化（app.js の agentSyncSoon）、画面に戻ったとき、開いている間の1分ごと。手で始める操作は置かない
+// 同期のきっかけは、会話や設定の変化（app.js の agentSyncSoon）、画面に戻ったとき、画面を触ったとき。手で始める操作は置かない
 function accountTouch(wait = 2000) {
   clearTimeout(accountTimer); accountTimer = 0;
   if (accountSync && accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
@@ -426,15 +426,13 @@ function accountRename() {
   else if (name === '' && account.user.called) { account = { ...account, user: { ...account.user, called: false } }; refreshAccount().catch(() => {}); } // 空にした。出す名前を取り直す
 }
 async function runAccountSync() {
-  accountTimer = 0;
+  accountTimer = 0; accountRanAt = Date.now();
   if (!accountSyncing()) return;
   const owner = account.user.ref;
   if (!nativeAndroid && webHistory && !webHistory.loaded) { // 保存した会話を開いている途中
     await webHistory.ready;
     if (!accountSyncing() || account.user.ref !== owner) return;
   }
-  if (!accountSync.state().at) accountSyncShown = true;
-  if (accountSyncShown) renderAccount();
   const tell = (message, short) => {
     accountSyncNote = message;
     if (accountTold !== message && !document.getElementById('agent-account-panel')) accountNotice(short);
@@ -448,7 +446,7 @@ async function runAccountSync() {
     if (report && !report.full) accountTold = '';
     if (report && !accountChoice()) accountRename();
     if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'), tr('Your account storage is full.', 'アカウントの保存量が上限です'));
-    else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images, shared articles or too much text stay on this device.`, `画像や共有した記事のある会話、長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
+    else if (report) accountSyncNote = ''; // 同期しない会話（画像つきなど）があることは、サインインの画面、FAQ、プライバシーポリシーに書いてある
   } catch (error) {
     if (account.user?.ref !== owner) return;
     if (error.code === 'busy') {
@@ -460,9 +458,11 @@ async function runAccountSync() {
     else if (['account_changed', 'sync_cleared'].includes(error.code)) await refreshAccount().catch(() => {}); // 人が替わったか、アカウントの世代が進んだ。読み直して合わせ直す
     else if (error.code === 'storage') tell(tr('Saved chats could not be opened on this device, so they cannot sync.', 'この端末に保存した会話を開けないので、同期できません。'), stopped);
     else if (error.code === 'cleared') tell(tr('Sync stopped because you deleted all chats on this device. Chats in your account are kept.', 'この端末の履歴をすべて削除したので、同期を止めました。アカウントの会話は残っています。'), stopped);
-    else accountSyncNote = tr('Could not sync. It will be tried again.', '同期できませんでした。あとでもう一度試します。');
+    else {
+      accountSyncNote = tr('Could not sync. It will be tried again.', '同期できませんでした。あとでもう一度試します。');
+      if (document.visibilityState === 'visible') accountTouch(60000);
+    }
   } finally {
-    if (account.user?.ref === owner) accountSyncShown = false;
     renderAccount();
   }
 }
@@ -665,7 +665,6 @@ function renderAccount() {
     add('p', 'account-small', '', view).innerHTML = tr('By creating an account, you agree to the <a href="https://tk.st/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="https://tk.st/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
       'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">個人情報保護方針</a>に同意したことになります。');
   } else {
-    const state = accountSync.state();
     const head = add('div', 'agent-about-card account-user');
     const avatar = add('span', 'account-avatar', '', head);
     avatar.setAttribute('aria-hidden', 'true'); paintAvatar(avatar, oldImage);
@@ -673,25 +672,22 @@ function renderAccount() {
     add('span', 'agent-about-title', user.name || tr('Signed in', 'サインイン中'), name);
     add('small', '', user.methods.map(accountMethodName).join(' · '), name);
     alert();
-    const sync = add('div', 'agent-about-card');
-    add('span', 'agent-about-title', tr('Sync', '同期'), sync);
-    if (accountSyncing()) {
-      add('p', '', accountSyncShown ? tr('Syncing…', '同期しています…') : state.at ? tr('Last synced ', '最後に同期した時刻: ') + new Date(state.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-        : tr('Waiting to sync', '同期を待っています'), sync);
+    // 動いている間は、選ぶことも直すことも無いので出さない
+    if (!accountSyncing() || accountSyncNote || accountChoice()) {
+      const sync = add('div', 'agent-about-card');
+      add('span', 'agent-about-title', tr('Sync', '同期'), sync);
+      if (!accountSyncing()) add('p', '', tr('Sync is stopped.', '同期は停止中です。'), sync);
       if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
-      if (accountChoice()) {
+      if (!accountSyncing()) button('sync', tr('Resume sync', '同期を再開'), accountResume, add('div', 'agent-about-actions', '', sync));
+      else if (accountChoice()) {
         add('p', '', tr('Your custom instructions differ between this device and your account. Which should be used?', 'カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'), sync);
         const pick = add('div', 'agent-about-actions', '', sync);
         for (const [value, label] of [['use-device', tr('Use this device’s', 'この端末の内容')], ['use-account', tr('Use the account’s', 'アカウントの内容')]])
           button(value, label, () => { accountSync.choose('magi_personalization_v1', value === 'use-account'); renderAccount(); accountTouch(0); }, pick);
       }
-    } else {
-      add('p', '', tr('Sync is stopped on this device. New chats are saved on this device only.', 'この端末では同期が止まっています。新しい会話は、この端末だけに保存します。'), sync);
-      if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
-      button('sync', tr('Resume sync', '同期を再開'), accountResume, add('div', 'agent-about-actions', '', sync));
     }
     const rows = add('div', 'agent-about-card agent-about-rows');
-    add('small', '', tr('Change your name and photo, add or remove sign-in methods, or delete your account (opens tk.st)', '名前とアイコンの変更、方法の追加と取り外し、アカウントの削除（tk.st が開きます）'),
+    add('small', '', tr('Opens tk.st', 'tk.st が開きます'),
       button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
     button('logout', tr('Sign out', 'サインアウト'), accountLogout, rows);
   }
@@ -715,7 +711,10 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
   }
   if (result) { const started = Date.now() - accountStored(accountStartKey) < 3600000; accountStore(accountStartKey, null); accountArrived(result, started); } else { accountAutoSync(); renderAccount(); }
   accountTouch(1500);
-  setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
+  // 開いたままで何もしていない間は、通信しない。ほかの端末の変更は、画面を触ったときに受け取る（続けて使っている間は、多くても1分に1回）
+  for (const type of ['pointerdown', 'keydown', 'focusin']) document.addEventListener(type, () => {
+    if (!accountTimer && Date.now() - accountRanAt > 60000) accountTouch(0);
+  }, { capture: true, passive: true });
   window.addEventListener('online', () => accountTouch(500));
   document.addEventListener('visibilitychange', () => {
     // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
