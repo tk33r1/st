@@ -39,7 +39,8 @@ export const sendChanged = (env, to, maybe = false) => send(env, to, maybe ? 'tk
 ${maybe ? 'Someone asked to change the email address on your tk.st account from this one. It may not have changed.' : 'The email address on your tk.st account was changed from this one.'} If this was not you, contact us at https://tk.st/contact/ right away.`);
 // 認証アプリと回復コードの知らせ。だれかが本人になりすましたときに気付けるように、変えたときと使ったときに送る。
 // [件名, 本文, 心当たりが無いとき, 英語]
-const reset = 'https://tk.st/ のサインインの画面にある「アカウントにログインできませんか？」から、パスワードを決め直してください。', contact = 'https://tk.st/contact/ からすぐにご連絡ください。';
+const reset = 'https://tk.st/ のサインインの画面にある「アカウントにログインできませんか？」から、パスワードを決め直してください。', contact = 'https://tk.st/contact/ からすぐにご連絡ください。', manage = 'https://tk.st/ の「アカウントの管理」で';
+const METHODS = { google: ['Google', 'Google'], github: ['GitHub', 'GitHub'], line: ['LINE', 'LINE'], passkey: ['メールアドレス', 'Email'] };
 const NOTICES = {
   added: ['認証アプリを登録しました', 'tk.st のアカウントに、認証アプリを登録しました。初めてのブラウザからパスワードで入るときは、メールのコードの代わりに、アプリに出るコードを入れてください。', reset + 'そのうえで、' + contact, 'An authenticator app was added to your tk.st account. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
   replaced: ['認証アプリを登録し直しました', 'tk.st のアカウントの認証アプリを、登録し直しました。前の登録と回復コードは、もう使えません。', reset + 'そのうえで、' + contact, 'The authenticator app on your tk.st account was set up again. The old recovery codes no longer work. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
@@ -48,9 +49,15 @@ const NOTICES = {
   recovery: ['回復コードでサインインしました', 'tk.st のアカウントに、回復コードを使ってサインインしました。使ったコードは、もう使えません。残りは{n}個です。\n認証アプリを使えなくなったときは、「アカウントの管理」で登録し直してください。そのときに、回復コードをもう1つ使います。', reset + 'そのうえで、' + contact, 'Someone signed in to your tk.st account with a recovery code. {n} codes are left. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
   tries: ['サインインのコードが続けて違いました', 'あなたのパスワードで、初めてのブラウザから tk.st にサインインしようとして、認証アプリか回復コードのまちがいが続きました。サインインはしていません。', 'だれかがあなたのパスワードを知っています。' + reset, 'Someone entered your password but then several wrong codes. They did not get in. If this was not you, someone knows your password. Choose a new one from the sign-in screen at https://tk.st/.'],
   'tries-passkey': ['サインインのコードが続けて違いました', '初めてのブラウザから tk.st にサインインしようとして、認証アプリか回復コードのまちがいが続きました。サインインはしていません。', 'パスワードを使っている方は、' + reset + '「アカウントの管理」で、覚えのないパスキーがあれば外してください。', 'Someone tried to sign in to your tk.st account and entered several wrong codes. They did not get in. If this was not you, choose a new password and remove any passkey you do not recognize.'],
+  // ここから下は、サインインの方法の知らせ。{method} は、足したか外した方法
+  'passkey-added': ['パスキーが追加されました', 'tk.st のアカウントに、パスキーが追加されました。', manage + '、覚えのないパスキーを外してください。パスワードを使っている方は、' + reset + '外せないときは、' + contact, 'A passkey was added to your tk.st account. If this was not you, remove it in Manage account at https://tk.st/ and choose a new password if you use one, or contact us at https://tk.st/contact/ right away.'],
+  'passkey-removed': ['パスキーが外されました', 'tk.st のアカウントから、パスキーが外されました。', contact, 'A passkey was removed from your tk.st account. If this was not you, contact us at https://tk.st/contact/ right away.'],
+  'method-added': ['サインインの方法が追加されました', 'tk.st のアカウントに、{method} でのサインインが追加されました。', manage + '、その方法を外してください。外せないときは、' + contact, '{english} was added as a way to sign in to your tk.st account. If this was not you, remove it in Manage account at https://tk.st/, or contact us at https://tk.st/contact/ right away.'],
+  'method-removed': ['サインインの方法が外されました', 'tk.st のアカウントから、{method} でのサインインが外されました。', contact, '{english} was removed as a way to sign in to your tk.st account. If this was not you, contact us at https://tk.st/contact/ right away.'],
+  password: ['新しいパスワードが設定されました', 'tk.st のアカウントに、新しいパスワードが設定されました。それまでにサインインしていた端末は、すべてサインアウトしました。', contact, 'A new password was set for your tk.st account, and every device that was signed in before was signed out. If this was not you, contact us at https://tk.st/contact/ right away.'],
 };
-export const sendNotice = (env, to, kind, left) => {
-  const [subject, body, stranger, english] = NOTICES[kind], fill = value => value.replace('{n}', left);
+export const sendNotice = (env, to, kind, { left, method } = {}) => {
+  const [subject, body, stranger, english] = NOTICES[kind], [name, inEnglish] = METHODS[method] || ['', ''], fill = value => value.replace('{n}', left).replace('{method}', name).replace('{english}', inEnglish);
   return send(env, to, 'tk.st の' + subject, `${fill(body)}
 
 ご本人なら、何もしなくて大丈夫です。

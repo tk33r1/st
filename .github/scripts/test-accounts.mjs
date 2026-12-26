@@ -168,7 +168,8 @@ const VIA = 'https://tk.st/via', CODE = { ...MANAGEMENT, PASSWORD_CODE: '2026-01
 const codeAnswer = (who, body, options = {}) => who.send('POST', '/user/code' + (options.query || ''), { ...options, raw: new URLSearchParams(body).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
 const where = response => { assert.equal(response.status, 303); return response.headers.get('Location').replace(ORIGIN, ''); };
 const plain = ({ passkeys, gate, left, closed, totp, ...rest }) => rest;
-const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+// 端末の名前（app = 'device'）は、サインインのたびに1行できるので数えない
+const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}${table === 'sync_items' ? " WHERE app != 'device'" : ''}`).get().n;
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
   const ctx = setup(), me = browser(ctx);
@@ -831,6 +832,78 @@ test('パスワードを変えたら、変える前からのサインインを�
   ctx.auth0.changed = null; await hourly(); assert.equal(row(), undefined);
 });
 
+const AGENTS = { pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+  phone: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+  mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:138.0) Gecko/20100101 Firefox/138.0', linux: 'Mozilla/5.0 (X11; Linux x86_64; rv:138.0) Gecko/20100101 Firefox/138.0' };
+const using = (who, agent) => { const send = who.send; who.send = (method, path, options = {}) => send(method, path, { ...options, headers: { ...options.headers, 'User-Agent': agent } }); return who; };
+const devicesOf = async who => (await (await who.send('GET', '/user/api/devices')).json()).devices;
+const signOut = (who, body, options) => who.send('POST', '/user/api/devices/sign-out', { body, ...options });
+
+test('端末の一覧: 種類だけを出し、選んだ1台か、ほかの全部だけをサインアウトする', async () => {
+  const ctx = setup({ ...CODE }), on = async (agent, claims = google) => { const who = using(browser(ctx), agent); await who.signIn(claims); return who; }, db = ctx.env.DB.db;
+  const pc = await on(AGENTS.pc), phone = await on(AGENTS.phone), other = await on(AGENTS.mac, { sub: 'google-oauth2|2' });
+  const list = await devicesOf(pc);
+  assert.deepEqual(list.map(({ device, browser: name, here }) => [device, name, here]), [['Windows', 'Chrome', true], ['Android', 'Chrome', false]]);
+  // 合い鍵の hash、名乗りの全文、IP は、画面にも DB にも出さない
+  const hashes = db.prepare('SELECT secret_hash FROM web_sessions').all().map(row => row.secret_hash); assert.ok(!hashes.some(hash => JSON.stringify(list).includes(hash)));
+  assert.doesNotMatch(JSON.stringify(db.prepare("SELECT body FROM sync_items WHERE app = 'device'").all()), /143|Mozilla|192\.0/);
+  for (const [name, expected] of Object.entries({ edge: 'Windows Edge', iphone: 'iPhone Safari', mac: 'Mac Firefox', linux: 'Linux Firefox' })) { const who = await on(AGENTS[name]), [{ device, browser: seen }] = await devicesOf(who); assert.equal(device + ' ' + seen, expected); await who.send('POST', '/user/api/logout', { body: {} }); }
+  assert.equal((await devicesOf(pc)).length, 2);
+  // この端末、ほかの人の端末、知らない ID、CSRF や送信元の違う要求では、何も変わらない
+  assert.equal((await signOut(pc, { id: list[0].id })).status, 400);
+  assert.equal((await signOut(pc, { id: (await devicesOf(other))[0].id })).status, 200); assert.equal((await signOut(pc, {})).status, 200);
+  assert.equal((await signOut(pc, { others: true }, { origin: 'https://evil.example' })).status, 403);
+  assert.ok((await other.session()).user && (await phone.session()).user && (await pc.session()).user);
+  // 選んだ端末と、入ったことのあるブラウザの印。この画面のブラウザは忘れない
+  const third = await on(AGENTS.edge), known = () => db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'browser' AND user_id = (SELECT user_id FROM identities WHERE sub = 'google-oauth2|1')").get().n; assert.ok(known() > 1);
+  assert.equal((await signOut(pc, { id: list[1].id })).status, 200); assert.equal((await phone.session()).user, null); assert.ok((await third.session()).user); assert.equal(known(), 1);
+  assert.equal((await signOut(pc, { others: true })).status, 200); assert.equal((await third.session()).user, null); assert.equal((await devicesOf(pc)).length, 1); assert.ok((await other.session()).user);
+  // 前からのサインインには名前が無く、使われたときに付く。終わったサインインの名前は、毎日の片付けで消える
+  const old = await on(AGENTS.phone); db.exec("DELETE FROM sync_items WHERE app = 'device'");
+  assert.deepEqual((await devicesOf(pc)).map(row => row.device), ['Windows', '']);
+  db.exec('UPDATE web_sessions SET used_at = used_at - 2 * 86400000'); await old.session(); assert.deepEqual((await devicesOf(pc)).map(row => row.device).sort(), ['Android', 'Windows']);
+  await old.send('POST', '/user/api/logout', { body: {} }); await worker.scheduled({}, ctx.env);
+  assert.deepEqual(db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'device' AND id NOT IN (SELECT secret_hash FROM web_sessions)").get().n, 0);
+});
+
+test('知らせのメール: パスキー・方法・パスワードが変わったら、前からあるアドレスに1回だけ送る', async () => {
+  const ctx = setup({ ...CODE }), me = browser(ctx), mails = ctx.auth0.mails, told = () => mails.splice(0).map(mail => [mail.to[0], mail.subject.replace('tk.st の', '')]), now = nowSeconds;
+  ctx.auth0.emails = { 'google-oauth2|1': 'g@example.com', 'auth0|1': 'me@example.com' };
+  const pwd = { ...passkey, [VIA]: 'pwd' };
+  assert.equal(await me.signIn(google), 'created'); assert.deepEqual(told(), []);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), pwd), 'other-email'); assert.deepEqual(told(), []);
+  ctx.auth0.emails['google-oauth2|1'] = 'me@example.com';
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), pwd), 'linked'); assert.match(mails[0].text, /メールアドレス でのサインインが追加/); assert.deepEqual(told(), [['me@example.com', 'サインインの方法が追加されました']]);
+  // パスワードで入った途中でできたパスキーだけを知らせる
+  let nth = 0; const made = at => { ctx.auth0.methods = [200, [{ type: 'passkey', id: 'passkey|' + ++nth, created_at: new Date(at).toISOString() }]]; };
+  made(Date.now() - 3600_000); assert.equal(await me.finish(await me.start({ intent: 'passkey' }), pwd), 'passkey-done'); assert.deepEqual(told(), []);
+  let url = await me.start({ intent: 'passkey' }); made(Date.now() + 1000); assert.equal(await me.finish(url, pwd), 'passkey-done'); assert.deepEqual(told(), [['me@example.com', 'パスキーが追加されました']]);
+  // 他人がコードを入れる前に作ったときも、コードとは別に知らせる
+  const thief = browser(ctx); url = await thief.start(); made(Date.now() + 1000); assert.equal(await thief.finish(url, pwd), '/user/code?s=sent'); assert.deepEqual(told().map(row => row[1].replace(/: \d+/, '')), ['パスキーが追加されました', 'サインインのコード']);
+  // tk.st に戻らずに作ったものも、「アカウントの管理」を開いたときに分かる。送れなければ、次にもう一度
+  const open = () => me.send('GET', '/user/api/passkey'); made(Date.now() - 60_000); ctx.auth0.mailStatus = 500; await open(); assert.deepEqual(told(), []); ctx.auth0.mailStatus = 0; await open(); assert.deepEqual(told(), [['me@example.com', 'パスキーが追加されました']]); await open(); assert.deepEqual(told(), []);
+  ctx.env.DB.db.exec('DELETE FROM counters');
+  assert.equal(await me.through(await me.start({ intent: 'passkey-remove' }), { ...google, auth_time: now() }), 'passkey-removed'); assert.deepEqual(told(), [['me@example.com', 'パスキーが外されました']]);
+  // 決め直しは、気付いた道が2つあっても1回だけ
+  await me.session(); assert.equal((await me.send('POST', '/user/api/password/mail', { body: {} })).status, 200); ctx.auth0.changed = new Date(Date.now() + 1000).toISOString();
+  ctx.env.DB.db.exec("UPDATE sync_items SET updated_at = updated_at - 60000 WHERE app = 'password' AND id = 'reset'");
+  assert.equal((await me.session()).user, null); assert.deepEqual(told(), [['me@example.com', '新しいパスワードが設定されました']]);
+  ctx.env.DB.db.exec("DELETE FROM counters"); assert.equal(await me.signIn(google), 'signed-in'); assert.equal(await me.signIn(pwd), 'signed-in'); assert.deepEqual(told(), []);
+  // だれもサインインしていないときの決め直しも、新しいパスワードで入ったところで知らせる。Auth0 に聞けなかったときは、あとで
+  ctx.env.DB.db.exec('DELETE FROM web_sessions'); ctx.auth0.changed = new Date(Date.now() + 2000).toISOString(); assert.equal(await me.signIn(pwd), 'signed-in'); assert.deepEqual(told(), [['me@example.com', '新しいパスワードが設定されました']]);
+  const later = new Date(Date.now() - 1000).toISOString(); ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'password' AND id = 'told'"); ctx.auth0.changed = ''; assert.equal(await me.signIn(pwd), 'signed-in'); assert.deepEqual(told(), []);
+  ctx.auth0.changed = later; ctx.env.DB.db.exec("UPDATE sync_items SET updated_at = updated_at - 60000 WHERE app = 'password' AND id = 'reset'"); await me.session(); assert.deepEqual(told(), [['me@example.com', '新しいパスワードが設定されました']]);
+  // 外した方法のアドレスに知らせる
+  ctx.auth0.emails['google-oauth2|1'] = 'g@example.com';
+  assert.equal(await me.through(await me.start({ intent: 'unlink', method: 'google' }), { ...google, auth_time: now() }), 'unlinked'); assert.match(mails[0].text, /Google でのサインインが外されました/); assert.deepEqual(told(), [['g@example.com', 'サインインの方法が外されました']]);
+  // 送れなくても、操作は止めない
+  ctx.auth0.mailStatus = 500; ctx.env.DB.db.exec("DELETE FROM counters"); assert.equal(await me.finish(await me.start({ intent: 'link', method: 'google' }), google), 'linked'); assert.deepEqual(told(), []);
+  // パスワードの入口が閉じている人で、断られた他人が作っていたパスキーも知らせる
+  const shut = setup({ ...CODE, PASSWORD_GUARD: 'true' }), owner = browser(shut), row = (id, at) => ({ type: 'passkey', id, created_at: new Date(at).toISOString() });
+  shut.auth0.methods = [200, [row('passkey|own', Date.parse('2025-12-01'))]]; assert.equal(await owner.signIn({ ...passkey, [VIA]: 'passkey' }), 'created'); assert.equal(shut.auth0.mails.length, 0);
+  const other = browser(shut), start = await other.start(); shut.auth0.methods[1].push(row('passkey|bad', Date.now() + 1000)); assert.equal(await other.finish(start, pwd), 'password-off'); assert.match(shut.auth0.mails[0].subject, /パスキーが追加/); assert.match(shut.auth0.mails[0].text, /決め直して/);
+});
+
 test('パスキーの一覧: 確かに分かる保存先だけに名前を出し、分からない印は分からないと答える', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), list = async () => (await (await me.send('GET', '/user/api/passkey')).json()).passkeys;
   await me.signIn(passkey);
@@ -1250,7 +1323,7 @@ test('認証アプリ: 登録はどれか1つだけが済み、途中で失敗�
   db.db.prepare(`INSERT INTO login_transactions (${Object.keys(kept)}) VALUES (${Object.keys(kept).map(() => '?')})`).run(...Object.values(kept)); assert.equal(where(await codeAnswer(late, { code: mailed })), '/user/code?s=expired'); assert.equal((await late.session()).user, null);
   // コードが合ったあと、サインインを書く直前に登録が済んだとき
   const race = setup(TOTP), owner = browser(race); await owner.signIn(PWD); const thief = browser(race); assert.equal(await thief.finish(await thief.start(), PWD), '/user/code?s=sent'); const digits = /\n(\d{6})\n/.exec(race.auth0.mails.at(-1).text)[1], secret = await ready(owner), send = race.env.DB.batch;
-  race.env.DB.batch = async list => { if (list.length !== 2) return send(list); race.env.DB.batch = send; assert.equal((await post(owner, '/verify', { code: appCode(secret, -1) })).codes.length, 10); return send(list); };
+  race.env.DB.batch = async list => { if (list.length !== 3) return send(list); race.env.DB.batch = send; assert.equal((await post(owner, '/verify', { code: appCode(secret, -1) })).codes.length, 10); return send(list); };
   assert.equal(where(await codeAnswer(thief, { code: digits })), '/user/code?s=expired'); assert.equal(race.env.DB.batch, send); assert.equal((await thief.session()).user, null);
   // 2つの画面で同時に登録しても、済むのは1つ
   const both = setup(TOTP), x = browser(both), y = browser(both); await x.signIn(PWD); for (const [name, value] of x.jar) y.jar.set(name, value); await y.session();
@@ -1386,7 +1459,7 @@ test('同期: 上限いっぱいの端末でも、この端末にしか無い会
   a.chats = Array.from({ length: 50 }, (_, i) => chat('new' + i, ['N' + i], 1000 + i)); await a.on();
   const image = chat('image', ['I'], 1); image.history[0].content = [{ type: 'image_url' }];
   b.chats = [...Array.from({ length: 49 }, (_, i) => chat('old' + i, ['O' + i], 10 + i)), image]; await b.on();
-  assert.equal(ctx.env.DB.db.prepare('SELECT COUNT(body) AS n FROM sync_items').get().n, 99);
+  assert.equal(ctx.env.DB.db.prepare('SELECT COUNT(body) AS n FROM sync_items WHERE app = \'magi\'').get().n, 99);
   assert.equal(b.chats.length, 50); assert.ok(ids(b).includes('image')); assert.equal(ids(b).filter(id => id.startsWith('new')).length, 49);
 });
 

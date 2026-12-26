@@ -19496,6 +19496,28 @@ function accountReadSettings() {
     };
     // 一覧では、どれのことかと、使っているかだけが分かればよい。追加した日と同期は「編集」で見られる
     const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : ''].filter(Boolean).join(tr(' · ', '・'));
+    // サインイン中の端末。undefined: まだ聞いていない、'asking': 聞いている、null: 聞けなかった。accountDevice は、サインアウトさせようとしている端末
+    let accountDevices, accountDevice = null;
+    // 名乗りから分かることだけを出す（iPad は Mac と名乗ることがある）
+    const deviceName = ({ device, browser }) => {
+      const place = device === 'Mac' ? tr('Mac or iPad', 'Mac か iPad') : device, app = browser === 'app' ? tr('MAGI app', 'MAGI アプリ') : browser;
+      return place && app ? tr(`${app} on ${place}`, `${place} の ${app}`) : place || app || tr('Unknown device', '不明な端末');
+    };
+    async function askDevices() {
+      const owner = account.user.ref, asking = accountDevices = 'asking';
+      const { devices } = await accountRequest('GET', 'devices').catch(error => { if (error.status === 401 && account?.user?.ref === owner) accountSignedOut(); return {}; });
+      if (account?.user?.ref !== owner || accountDevices !== asking) return;
+      accountDevices = Array.isArray(devices) ? devices : null;
+      renderAccount();
+    }
+    const showDevices = focusKey => { accountDevices = undefined; showAccountView('devices', focusKey); };
+    // ほかの端末を1つか、id が無ければ全部、サインアウトさせる
+    const accountSignOutDevices = id => accountAction(async () => {
+      const owner = account.user.ref;
+      try { await accountRequest('POST', 'devices/sign-out', id ? { id } : { others: true }); }
+      finally { if (account.user?.ref === owner) { accountDevices = undefined; accountView = 'devices'; } }
+      if (account.user?.ref === owner) accountNote = tr('Signed out.', 'サインアウトしました。');
+    });
     // 名前を変えている途中のパスキー（first は、開いたときの名前）
     let accountKeyDraft = null;
     const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/(\d)([年月日])/g, '$1\u2060$2').replace(/([年月])/g, '$1\u2060'); }; // 日付の途中で折り返さない
@@ -19588,7 +19610,7 @@ function accountReadSettings() {
       if (owner && stage > saved) saveMeditation();
     }
     // サインインの方法が変わったら、Auth0 に聞き直す
-    function forgetAuth0() { accountPasskey = accountPassword = undefined; setGate(null); accountPasskeys = []; accountEmails = {}; accountMailable = false; accountTotp = undefined; accountEmail = { ref: '', value: '' }; }
+    function forgetAuth0() { accountDevices = undefined; accountPasskey = accountPassword = undefined; setGate(null); accountPasskeys = []; accountEmails = {}; accountMailable = false; accountTotp = undefined; accountEmail = { ref: '', value: '' }; }
     // パスワードの入口が新しく閉じたときの知らせ
     const shutNote = () => tr('You now sign in with your passkey. Your password is off, and other devices were signed out.', 'これからはパスキーで入ります。パスワードはオフになり、ほかの端末はサインアウトしました。');
     // 開けている時間が過ぎたら、サーバーではもう閉じている。開いたままの画面も合わせる
@@ -20094,8 +20116,8 @@ function accountReadSettings() {
       if (['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
-      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add'].includes(accountView));
-      const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp'].includes(accountView));
+      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out'].includes(accountView));
+      const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
       const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
       const mailing = !!user && !confirming && accountView === 'confirm-email';
       const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey()?.id;
@@ -20243,6 +20265,12 @@ function accountReadSettings() {
           tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
         accountOptions.append(steps);
         big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
+      } else if (accountView === 'device-out' || accountView === 'devices-out') {
+        const one = accountView === 'device-out';
+        confirmView(one ? tr(`Sign out ${deviceName(accountDevice)}?`, `「${deviceName(accountDevice)}」をサインアウトしますか？`) : tr('Sign out all other devices?', 'ほかの端末をすべてサインアウトしますか？'),
+          tr('Chats saved on the device stay there.', '端末に残っている会話は消えません。'),
+          () => showDevices(),
+          'device-out-confirm', tr('Sign out', 'サインアウト'), () => accountSignOutDevices(one && accountDevice.id));
       } else if (accountView === 'email') {
         confirmView(tr('Change your email address', 'メールアドレスを変更'),
           '',
@@ -20598,6 +20626,16 @@ function accountReadSettings() {
         if (!asking && !unknown && (on || !gated)) card(passwordTitle(), '', '', 'password-reset', () => showAccountView('password-reset'));
         if (!asking && !unknown && !gated && removableMethod('passkey')) card(removeTitle(), '', '', 'unlink-passkey', () => showAccountView('unlink-passkey'), true);
         big('back', tr('Back', '戻る'), () => showAccountView('manage'));
+      } else if (accountView === 'devices') {
+        if (accountDevices === undefined && !accountBusy) askDevices();
+        title(tr('Signed-in devices', 'サインイン中の端末')); note('account-alert');
+        const card = section(''), list = Array.isArray(accountDevices) ? accountDevices : []; accountOptions.querySelector('h3').remove();
+        if (accountDevices === null) card(tr('Could not load your devices', '端末を読み込めませんでした'), tr('Close this and try again later.', '時間をおいて、開き直してください。'));
+        else if (!list.length) card(tr('Checking…', '確認しています…'), '');
+        for (const device of list) card(deviceName(device), device.here ? tr('This device', 'この端末') : tr('Last used ' + accountDay(device.used), '最終使用 ' + accountDay(device.used)), '',
+          !device.here && 'device-' + device.id, () => { accountDevice = device; showAccountView('device-out'); });
+        if (list.length > 2) card(tr('Sign out all other devices', 'ほかの端末をすべてサインアウト'), '', '', 'devices-out', () => showAccountView('devices-out'), true);
+        big('back', tr('Back', '戻る'), () => showAccountView('manage', 'devices'));
       } else if (linked) {
         // つないである方法。押してすぐ「外しますか？」と聞かないように、間に置く
         title(rowName(linked)); note('account-alert');
@@ -20658,7 +20696,9 @@ function accountReadSettings() {
         }
         // 動いている間は、選ぶことも直すことも無いので出さない
         if (!accountSyncing()) section(tr('MAGI sync', 'MAGI の同期'))(tr('Stopped on this device', 'この端末では停止中')).append(row('sync', tr('Resume', '再開'), () => accountAction(accountTurnOn)));
-        if (account.deletable) section(tr('Account', 'アカウント'))(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
+        const rest = section(tr('Account', 'アカウント'));
+        rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
+        if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
       } else {
         title(tr('Account', 'アカウント'));
         accountOptions.insertAdjacentHTML('beforeend', '<div class="account-user"><span class="account-avatar" aria-hidden="true"></span><div><p class="account-name"></p><p></p></div></div>');
