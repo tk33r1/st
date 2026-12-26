@@ -627,8 +627,10 @@ function paintAccount() {
     button.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><span><b></b><small></small></span>';
     if (user) paintAvatar(button.querySelector('.account-avatar'), old);
     button.querySelector('b').textContent = user ? user.name || tr('Signed in', 'サインイン中') : tr('Sign in', 'サインイン');
-    button.querySelector('small').textContent = !user ? tr('Use your chats on your other devices', '会話の続きをほかの端末でも使えます')
-      : accountAttention() ? tr('Needs your attention', '確認することがあります') : tr('Syncing', '同期しています');
+    // 同期が動いている間は、何も添えない
+    const small = button.querySelector('small'), note = !user ? tr('Use your chats on your other devices', '会話の続きをほかの端末でも使えます')
+      : accountAttention() ? tr('Needs your attention', '確認することがあります') : '';
+    if (note) small.textContent = note; else small.remove();
   });
 }
 function showAccountPanel() {
