@@ -40,6 +40,7 @@
           <tr><th scope="row">認証アプリの鍵（暗号にしたもの）と登録した日時、元に戻しにくい形に変えた回復コード（認証アプリを登録した方だけ）</th><td data-label="使う目的">初めてのブラウザから入るときに、ご本人かを確かめること</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
           <tr><th scope="row">瞑想を完遂した段階と更新日時</th><td data-label="使う目的">進捗と解放した機能の引き継ぎ</td><td data-label="保存する場所">サインイン中は tk.st（Cloudflare）。ブラウザのタブにも進捗を保存</td></tr>
           <tr><th scope="row">接続元の IP アドレスを、元に戻しにくい形に変えた値</th><td data-label="使う目的">回数の制限、不正利用の防止</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+          <tr><th scope="row">サインインと、アカウントを変える操作の記録（日時、操作と結果、アカウントの内部の ID、接続元の IP アドレスを元に戻しにくい形に変えた値）</th><td data-label="使う目的">不正アクセスや障害が起きたときの調査</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
         </tbody>
       </table>
       <ul>
@@ -88,6 +89,7 @@
           <tr><th scope="row">入ったことのあるブラウザの記録</th><td data-label="期間">最後にサインインしてから約180日</td></tr>
           <tr><th scope="row">パスワードを変えるメールを頼んだ日時</th><td data-label="期間">変えるまで。変えないときは約8日</td></tr>
           <tr><th scope="row">IP アドレスを変えた値</th><td data-label="期間">約8日</td></tr>
+          <tr><th scope="row">サインインと、アカウントを変える操作の記録</th><td data-label="期間">最長7日</td></tr>
           <tr><th scope="row">MAGI の利用の上限を管理する記録（IP アドレスを含みます）</th><td data-label="期間">約8日</td></tr>
           <tr><th scope="row">消した会話の「消した」という印（中身は含みません）</th><td data-label="期間">約180日</td></tr>
         </tbody>
@@ -98,6 +100,7 @@
         <li>続けて、Auth0 の登録と、サインインの方法を見分ける ID を削除します。通信の失敗などで残った場合は、自動でもう一度削除します。</li>
         <li>サインインの方法を1つだけ外したときも、その方法の Auth0 の登録と ID を、同じように削除します。</li>
         <li>障害に備えた控えには、最長30日残ります。</li>
+        <li>サインインと、アカウントを変える操作の記録には、最長7日残ります。</li>
         <li>各端末に保存した会話は残ります。端末ごとに MAGI の履歴から削除してください。</li>
         <li>「会話をサイトに保存」の記録は、アカウントとは別に保存しているため、一緒には消えません。</li>
         <li>Google、GitHub、LINE に残る tk.st との連携と、端末に残るパスキーは、それぞれのサービスと端末の設定から外してください。</li>
