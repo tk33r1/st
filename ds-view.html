@@ -1,0 +1,38 @@
+<!DOCTYPE html><meta charset="utf-8"><title>shots</title>
+<style>body{margin:8px;font:13px sans-serif;background:#999}figure{display:inline-block;margin:4px;vertical-align:top}iframe{border:0;display:block;background:#fff}figcaption{background:#ff0}pre{background:#fff;white-space:pre-wrap}</style><div id=host></div><pre id=out role=status>wait</pre>
+<script>
+var root=document.getElementById('host').attachShadow({mode:'closed'});root.innerHTML='<style>figure{display:inline-block;margin:4px;vertical-align:top}iframe{border:0;display:block;background:#fff}figcaption{background:#ff0}</style>';var q=new URLSearchParams(location.search),W=+q.get('w')||390,H=+q.get('h')||780,scenes=(q.get('s')||'home').split(','),vers=(q.get('v')||'old,new').split(',');
+localStorage.setItem('magi_color_mode',q.get('mode')||'light');localStorage.setItem('tk.language',q.get('lang')||'ja');
+q.get('accent')?localStorage.setItem('tk.accent',q.get('accent')):localStorage.removeItem('tk.accent');
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+var S={
+ chat:'openAgentDock();applySavedSession({id:"s1",timestamp:Date.now(),title:"旧校舎の活用",reply_language:"ja",history:[{role:"user",content:"旧校舎を何に使うのがよさそう？図書室、遊び場、工房で迷っています。"},{role:"assistant",content:"## まず図書室から\\n\\n静かに過ごせる場所は、**毎日**使う人がいます。費用も小さく始められます。\\n\\n- 本は寄付で集める\\n- 週に3日だけ開ける\\n\\n1. 部屋を1つ片づける\\n2. 机を `4台` 置く\\n\\n> 使う人が増えたら広げる\\n\\n| 案 | 費用 | 手間 |\\n| --- | --- | --- |\\n| 図書室 | 小 | 小 |\\n| 工房 | 大 | 中 |\\n\\n```js\\nconst rooms = 3;\\n```\\n\\n詳しくは [tk.st](https://tk.st/) を見てください。"},{role:"user",content:"ありがとう。次は？"},{role:"assistant",content:"近くの人に聞いてみましょう。"}]})',
+ home:'0',settings:'openSettings()',accent:'openSettings("accent")',fonts:'openSettings("fonts")',shortcuts:'openSettings("shortcuts")',
+ layout:'openLayout(settingsButton)',palette:'openPalette(">")',magi:'openAgentDock()',
+ magisettings:'openAgentDock();showAgentSettings()',more:'openAgentDock();document.getElementById("btn-more-agent").click()',
+ history:'openAgentDock();showHistoryPanel()',attach:'openAgentDock();document.getElementById("agent-attach").click()',
+ notif:'showToast("保存しました","info");document.getElementById("notif-bell").click()',toast:'showToast("保存しました","info");showToast("サインアウトできませんでした","error")',
+ apk:'showApkDownloadModal()',terminal:'handleCommand("help")',bpm:'handleCommand("bpm")'
+};
+function code(s){if(S[s])return S[s];var m;
+ if(m=/^cmd-(.+)$/.exec(s))return 'handleCommand("'+m[1]+'")';
+ if(m=/^view-(.+)$/.exec(s))return 'document.querySelector(\'.act-btn[data-act="'+m[1]+'"]\').click()';
+ if(m=/^(?:user|guest)-?(.*)$/.exec(s))return '(async()=>{document.querySelector(\'.act-btn[data-act="account"]\').click();'+(m[1]?'await new Promise(r=>setTimeout(r,200));showAccountView("manage");await new Promise(r=>setTimeout(r,400));showAccountView("'+m[1]+'")':'')+'})()';
+ if(m=/^sign(in|up)$/.exec(s))return '(async()=>{document.querySelector(\'.act-btn[data-act="account"]\').click();await new Promise(r=>setTimeout(r,200));showAccountView("'+s+'")})()';
+ return s;}
+function sig(el){var p=[];while(el&&el.nodeType===1&&el.tagName!=='BODY'){if(el.id){p.unshift('#'+el.id);break}var i=0,n=el;while(n=n.previousElementSibling)i++;p.unshift(el.tagName.toLowerCase()+(typeof el.className==='string'&&el.className?'.'+el.className.trim().split(/\s+/)[0]:'')+':'+i);el=el.parentElement}return p.join('>')}
+function measure(w){var d=w.document,o={},tw=d.createTreeWalker(d.body,4),n;while(n=tw.nextNode()){var t=n.data.trim();if(!t)continue;var e=n.parentElement;if(!e||/SCRIPT|STYLE|NOSCRIPT|TEMPLATE/.test(e.tagName))continue;var r=d.createRange();r.selectNodeContents(n);var rs=[].filter.call(r.getClientRects(),function(b){return b.width>1&&b.height>1});if(!rs.length||e.checkVisibility&&!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
+ var b=r.getBoundingClientRect();if(b.bottom<0||b.top>w.innerHeight||b.right<=0||b.left>=w.innerWidth)continue;
+ var tops=[...new Set(rs.map(function(b){return Math.round(b.top)}))].length,cs=w.getComputedStyle(e),clip='';for(var a=e;a&&a!==d.body;a=a.parentElement){var c=w.getComputedStyle(a);if(c.overflowX!=='visible'&&c.display!=='inline'){var ab=a.getBoundingClientRect();if(b.right>ab.right+1&&c.overflowX==='hidden')clip='clip'+Math.round(b.right-ab.right);break}}
+ if(b.right>w.innerWidth+1)clip+=' off'+Math.round(b.right-w.innerWidth);
+ o[sig(e)+'|'+t.slice(0,24)]={l:tops,f:parseFloat(cs.fontSize),c:clip,y:b.top}}
+ var small=[];d.querySelectorAll('button,a[href],input,textarea,[role=tab],[role=switch],summary').forEach(function(e){if(!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))return;if(e.closest('.sr-only'))return;var b=e.getBoundingClientRect();if(b.width<2||b.bottom<0||b.top>w.innerHeight||b.right<0||b.left>w.innerWidth)return;if(b.width<24||b.height<24)small.push(sig(e).slice(-60)+' '+Math.round(b.width)+'x'+Math.round(b.height))});
+ return {o:o,small:small,sw:d.documentElement.scrollWidth}}
+(async function(){var all=[];await Promise.all(scenes.map(async function(s,at){var out=all[at]=[],m={};await Promise.all(vers.map(async function(v){var fig=document.createElement('figure'),f=document.createElement('iframe');fig.innerHTML='<figcaption>'+v+' '+s+'</figcaption>';f.name=/^user/.test(s)?'user':'none';f.width=W;fig.style.zoom=q.get('z')||1;f.height=H;f.src='ds-'+v+(q.get('t')?'-t':'')+'.html';fig.append(f);root.append(fig);
+ await new Promise(function(r){f.onload=r});await sleep(2500);try{var x=f.contentWindow.eval(code(s));if(x&&x.then)await x}catch(e){out.push(v+' '+s+' ERR '+e.message)}await sleep(1500);m[v]=measure(f.contentWindow)}))
+ out.push('== '+s);if(m.new){if(m.new.sw>W)out.push('scrollWidth '+m.new.sw);
+ for(const k in m.new.o){var a=m.old&&m.old.o[k],b=m.new.o[k];if(b.f<10.9&&!/pre\./.test(k)&&!/svg/.test(k))out.push('SMALL '+b.f+' '+k);if(a&&a.l!==b.l)out.push('LINES '+a.l+'→'+b.l+' '+k);if(b.c&&(!a||a.c!==b.c))out.push('CLIP '+(a&&a.c||'-')+'→'+b.c+' '+k)}
+ if(m.old)for(const k in m.old.o)if(!m.new.o[k])out.push('GONE '+k+' y'+Math.round(m.old.o[k].y));
+ out.push('target<24: '+(m.new.small.filter(function(t){return !m.old||1}).join(' ; ')||'none'))}
+ })) ;document.getElementById('out').textContent=all.map(function(o){return o.join('\n')}).join('\n')+'\nDONE'})();
+</script>

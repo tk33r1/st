@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>design shots</title><style>body{margin:8px;background:#999}main{display:flex;flex-wrap:wrap;gap:8px}</style><output id="s" role="status">wait</output><main></main>
+<script>
+const q=new URLSearchParams(location.search),w=+q.get('w')||1200,h=+q.get('h')||800,z=+q.get('z')||.5,m=document.querySelector('main');
+let n=0;const at=(q.get('at')||'world,belief,faces,mood,voice,symbol,pulse,roads').split(',');
+for(const a of at){const [id,set]=a.split(':');const b=document.createElement('div');b.style.cssText=`width:${w*z}px;height:${h*z}px;overflow:hidden`;const f=document.createElement('iframe');f.style.cssText=`width:${w}px;height:${h}px;border:0;transform:scale(${z});transform-origin:0 0`;
+b.attachShadow({mode:'closed'}).append(f);m.append(b);f.src='/design/';f.onload=()=>setTimeout(()=>{const d=f.contentDocument;d.documentElement.dataset.theme=q.get('mode')||'light';if(set){const r=d.getElementById('mood-range');r.value=set;r.dispatchEvent(new Event('input'))}d.documentElement.style.scrollBehavior='auto';const t=d.getElementById(id);f.contentWindow.scrollTo(0,id==='world'?0:t.getBoundingClientRect().top+f.contentWindow.scrollY-60);
+s.textContent+=' '+id+' sw'+d.documentElement.scrollWidth;if(++n===at.length)s.textContent+=' DONE'},900)}
+</script>

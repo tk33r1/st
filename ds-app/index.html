@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark light" />
+  <script src="app-theme.js?v=20261220_1"></script>
+  <!-- Ahrefs -->
+  <script src="https://analytics.ahrefs.com/analytics.js" data-key="HKe6iphbuiskJsOdfXIOog" async></script>
+  <!-- Google Tag Manager -->
+  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+  })(window,document,'script','dataLayer','GTM-59NWV9XK');</script>
+  <!-- End Google Tag Manager -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0c0e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MAGI</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    :root {
+      /* AndroidはSystemBarsの値、Web/PWAはブラウザのsafe areaを使う。 */
+      --agent-header-height: 48px;
+      --magi-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+      --magi-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+      --magi-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+      --magi-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+      --phi: 1.618;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --bg-color: #f7f7f8;
+      --surface-color: #ffffff;
+      --surface-alt: #f2f3f5;
+      --surface-hover: #e8eaee;
+      --text-color: #18181b;
+      --primary-color: #15803d;
+      --primary-bg: #dcfce7;
+      --primary-bg-hover: #bbf7d0;
+      --secondary-color: #52525b;
+      --border-color: rgba(0, 0, 0, 0.1);
+      --border-subtle: rgba(0, 0, 0, 0.06);
+      --cloud-stroke: #d4d4d8;
+      --danger-color: #dc2626;
+      --warn-color: #d97706;
+      --glass-bg: rgba(247, 247, 248, 0.8);
+      --glass-surface: rgba(255, 255, 255, 0.86);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06);
+      --bpm: 60;
+      --duration-fast: calc(0.1s * var(--phi));
+      --duration-normal: calc(0.162s * var(--phi));
+    }
+    [data-theme="dark"] {
+      --bg-color: #0c0c0e;
+      --surface-color: #16161a;
+      --surface-alt: #111114;
+      --surface-hover: #222228;
+      --text-color: #ececef;
+      --primary-color: #4ade80;
+      --primary-bg: #4ade8024;
+      --primary-bg-hover: #4ade803d;
+      --secondary-color: #9ca3af;
+      --border-color: rgba(255, 255, 255, 0.11);
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --cloud-stroke: #2c2c34;
+      --danger-color: #f87171;
+      --warn-color: #fbbf24;
+      --glass-bg: rgba(12, 12, 14, 0.78);
+      --glass-surface: rgba(22, 22, 26, 0.86);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.48);
+      --shadow-lg: 0 18px 54px rgba(0, 0, 0, 0.62);
+    }
+    *, ::before, ::after { box-sizing: border-box; }
+    html { line-height: var(--phi); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    html, body {
+      margin: 0; height: 100%;
+      background-color: var(--bg-color); color: var(--text-color);
+      overflow: hidden;
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .glow { text-shadow: none; }
+    [data-theme="dark"] .glow { text-shadow: 0 0 8px color-mix(in srgb, var(--primary-color) 55%, transparent); }
+    .fade-in { animation: fadeIn var(--duration-normal) var(--ease-spring) both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+    /* kebab (more options) dropdown */
+    .kebab-wrap, .usage-wrap { position: relative; display: inline-flex; }
+    .usage-wrap[hidden] { display: none; }
+    /* ヘッダーの右から下に開くもの（︙のメニュー・利用回数） */
+    .header-pop {
+      position: absolute; right: 0; top: 100%; margin-top: 6px; z-index: 60;
+      background: var(--glass-surface); border: 1px solid var(--border-color);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-md), var(--glass-highlight);
+      backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+    }
+    #agent-more-dropdown {
+      width: 256px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; padding: 6px 0; border-radius: var(--radius-md);
+      max-height: calc(100dvh - 76px - var(--magi-safe-top) - var(--magi-safe-bottom)); overflow-y: auto; overscroll-behavior: contain;
+    }
+    #agent-more-dropdown button {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; flex-shrink: 0;
+      padding: 10px 14px; font-family: inherit; font-size: 14px; line-height: 20px;
+      text-align: left; color: var(--text-color); background: transparent;
+      border: none; cursor: pointer; text-decoration: none;
+      transition: color var(--duration-fast), background-color var(--duration-fast);
+    }
+    #agent-more-dropdown button:hover, #agent-more-dropdown button:active { color: var(--primary-color); background: var(--surface-hover); }
+    #agent-more-dropdown button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px; }
+    #agent-more-dropdown .menu-label { flex: 1; min-width: 0; }
+    #agent-more-dropdown svg { flex: 0 0 16px; width: 16px; height: 16px; }
+    #agent-more-dropdown .menu-next { flex-basis: 14px; width: 14px; height: 14px; }
+    #agent-more-dropdown button:disabled { opacity: 0.38; pointer-events: none; }
+    #agent-more-dropdown [hidden] { display: none; }
+
+    /* 今日の利用回数（IP×日）の円グラフ。8割で黄、上限で赤 */
+    .usage-ring { display: block; }
+    .usage-ring circle { fill: none; stroke-width: 3; }
+    .usage-track { stroke: var(--border-color); }
+    .usage-fill { stroke: var(--primary-color); stroke-linecap: round; transition: stroke-dasharray var(--duration-normal) ease; }
+    .usage-wrap[data-level="high"] .usage-fill { stroke: var(--warn-color); }
+    .usage-wrap[data-level="full"] .usage-fill { stroke: var(--danger-color); }
+    #agent-usage-pop { width: 224px; padding: 0.8rem; font-size: 12px; line-height: 1.6; color: var(--secondary-color); }
+    #agent-usage-pop .usage-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary-color); }
+    #agent-usage-pop .usage-count { margin: 0.15rem 0 0.35rem; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); font-variant-numeric: tabular-nums; }
+    #agent-usage-pop .usage-count b { font-size: 1.4rem; font-weight: 600; color: var(--text-color); }
+    #agent-usage-pop p { margin: 0; }
+    #agent-usage-pop .usage-warn { margin-top: 0.4rem; color: var(--danger-color); }
+
+    /* ☰ で開く履歴。左から出るシートと、外側の暗幕（押すと閉じる・左スワイプで閉じる） */
+    .agent-panel.agent-drawer { padding: 0; flex-direction: row; background: rgba(0,0,0,0.45); touch-action: pan-y; }
+    .agent-drawer { container-type: size; }
+    .agent-drawer-sheet {
+      overflow-y: auto; overscroll-behavior: contain;
+      display: flex; flex-direction: column; width: min(85%, 320px); height: 100%;
+      background: var(--glass-surface); border-right: 1px solid var(--border-color);
+      border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+      box-shadow: var(--shadow-lg), var(--glass-highlight);
+      backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+      padding: 0.75rem; padding-top: calc(0.75rem + var(--magi-safe-top));
+      padding-bottom: calc(0.75rem + var(--magi-safe-bottom)); padding-left: calc(0.75rem + var(--magi-safe-left));
+      touch-action: pan-y;
+      animation: drawerIn 300ms var(--ease-spring) both;
+    }
+    @keyframes drawerIn { from { transform: translateX(-100%); } to { transform: none; } }
+    .agent-drawer .agent-panel-head { margin-bottom: 0.5rem; }
+    .agent-drawer .agent-panel-head .t { font-size: 0.95rem; letter-spacing: 0.08em; text-transform: none; font-weight: 600; }
+    .agent-drawer .agent-panel-close { min-width: 44px; min-height: 44px; font-size: 15px; margin: -6px -8px -6px 0; }
+    .drawer-new {
+      flex-shrink: 0; display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.5rem 0.85rem;
+      font: inherit; font-size: 15px; font-weight: 600; color: var(--primary-color); background: var(--primary-bg);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent); border-radius: var(--radius-md); cursor: pointer;
+      transition: background-color var(--duration-fast);
+    }
+    .drawer-new:active { background: var(--primary-bg-hover); }
+    .drawer-label { flex-shrink: 0; margin: 1rem 0 0.4rem; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--secondary-color); }
+    #agent-history-list { flex: 1; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 0.4rem; }
+
+    /* overlay panels (saved chats / info) */
+    .agent-panel {
+      position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column;
+      background: var(--surface-color);
+      padding: 0.75rem; padding-top: calc(0.75rem + var(--magi-safe-top));
+      padding-bottom: calc(0.75rem + var(--magi-safe-bottom));
+      padding-left: calc(0.75rem + var(--magi-safe-left)); padding-right: calc(0.75rem + var(--magi-safe-right));
+    }
+    .agent-panel-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-color); }
+    .agent-panel-head .t { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--primary-color); font-weight: 700; }
+    .agent-panel-close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 12px; letter-spacing: 0.08em; color: var(--secondary-color); background: transparent; border: none; border-radius: var(--radius-sm); cursor: pointer; }
+    .agent-panel-close:hover, .agent-panel-close:active { color: var(--primary-color); }
+    .agent-panel-close:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+    .agent-panel-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 0.4rem; }
+    #agent-shared-tray { display: flex; gap: 6px; padding: 6px 12px; }
+    #agent-shared-tray[hidden], #agent-voice[hidden] { display: none; }
+    #agent-shared-tray button { font: inherit; font-size: 11px; color: var(--text-color); background: transparent; border: 1px solid var(--border-color); border-radius: 4px; padding: 8px; cursor: pointer; }
+    #agent-shared-tray button:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .shared-document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 12px; line-height: 1.7; }
+    #agent-voice { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--composer-button); height: var(--composer-button); padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; }
+    #agent-voice:active { background: var(--surface-hover); }
+    /* 録音中は同じ入力枠を使い、下書きと通常の操作を隠す。 */
+    #agent-composer.is-recording > :not(#agent-voice-meter) { display: none; }
+    #agent-voice-meter:not([hidden]) {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex: 1 1 100%; min-width: 0; color: var(--text-color);
+    }
+    #agent-voice-meter button {
+      display: grid; place-items: center; flex: 0 0 44px; height: 44px; padding: 0;
+      border: 0; border-radius: 50%; color: inherit; background: transparent; cursor: pointer;
+    }
+    #agent-voice-meter button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    #agent-voice-cancel:active { background: var(--surface-hover); }
+    #agent-voice-stop::before {
+      content: ''; width: 14px; height: 14px; border-radius: 3px; background: var(--surface-color);
+    }
+    #agent-voice-meter #agent-voice-stop { background: var(--text-color); }
+    #agent-voice-stop:disabled { opacity: .45; }
+    .voice-track { flex: 1; min-width: 0; max-width: 380px; display: grid; justify-items: center; }
+    #agent-voice-state { color: var(--secondary-color); font-size: 13px; line-height: 28px; }
+    #agent-voice-wave { display: flex; width: 100%; justify-content: space-between; align-items: center; height: 28px; }
+    #agent-voice-wave[hidden] { display: none; }
+    #agent-voice-wave i { width: 3px; height: 3px; border-radius: 2px; background: currentColor; transition: height 85ms linear; }
+    @media (prefers-reduced-motion: reduce) { #agent-voice-wave i { transition: none; } }
+    #agent-voice-interim { width: 100%; min-width: 0; max-height: 1.4em; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; color: var(--secondary-color); }
+    #agent-voice-interim:empty { display: none; }
+    .session-item { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; min-height: 52px; padding: 0.55rem 0.55rem 0.55rem 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); cursor: pointer; transition: background-color var(--duration-fast), border-color var(--duration-fast); }
+    .session-item:hover, .session-item:active { background: var(--surface-alt); }
+    .session-item.is-active { background: var(--primary-bg); border-color: color-mix(in srgb, var(--primary-color) 40%, transparent); }
+    .session-item.is-active .session-title { color: var(--primary-color); }
+    .session-load { flex: 1; min-width: 0; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: none; cursor: pointer; }
+    .session-load:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .session-title { display: block; font-size: 15px; font-weight: 600; color: var(--text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session-item:hover .session-title { color: var(--primary-color); }
+    .session-time { display: block; font-size: 12px; color: var(--secondary-color); margin-top: 0.15rem; }
+    /* 行の操作は長押し・右クリックのメニュー（agentChatTools）。長押しで文字の選択・端末のメニューを出さない */
+    .session-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .session-item.is-unread .session-title { font-weight: 800; }
+    .chat-unread-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--primary-color); vertical-align: 2px; }
+    .agent-panel-empty { text-align: center; color: var(--secondary-color); padding: 2rem 0; font-size: 14px; }
+    .agent-panel-body ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+    .agent-panel-body li { font-size: 11px; line-height: 1.6; color: var(--secondary-color); }
+    .agent-panel-body li strong { color: var(--text-color); }
+
+    /* ---- App shell: full-screen column ---- */
+    #app {
+      position: relative;
+      display: flex; flex-direction: column;
+      height: 100vh; height: 100dvh;
+      padding-left: var(--magi-safe-left); padding-right: var(--magi-safe-right);
+      background: var(--surface-color);
+    }
+    /* Claude のアプリと同じ並び。左の ☰ で履歴と新しい会話、右に今日の利用回数と ︙ のメニュー。
+       タイトルは1行に収め、はみ出す分は … で切る */
+    header#bar {
+      flex-shrink: 0; display: flex; align-items: center;
+      height: calc(var(--agent-header-height) + var(--magi-safe-top));
+      gap: 0.25rem; padding: var(--magi-safe-top) 0.5rem 0;
+      border-bottom: 1px solid var(--border-subtle);
+      background: transparent;
+      position: relative; z-index: 10;
+    }
+    header#bar::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);
+      pointer-events: none;
+    }
+    #bar .title { flex: 1; min-width: 0; padding: 0 0.25rem; font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; letter-spacing: 0.08em; color: var(--primary-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #bar .actions { flex-shrink: 0; display: flex; align-items: center; gap: 0.15rem; }
+    .icon-btn {
+      flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+      width: 2.5rem; height: 2.5rem; border: none; background: transparent;
+      color: var(--secondary-color); cursor: pointer; border-radius: var(--radius-sm);
+      transition: color var(--duration-fast), background-color var(--duration-fast);
+    }
+    .icon-btn:hover, .icon-btn:active { color: var(--primary-color); background: var(--primary-bg); }
+
+    .app-update { display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem; border-bottom: 1px solid var(--border-color); color: var(--primary-color); font-size: 11px; }
+    .app-update[hidden] { display: none; }
+    .app-update-text { flex: 1; }
+    .app-update a { color: inherit; text-decoration: underline; }
+    .app-update button { color: inherit; background: none; border: 0; padding: .3rem; cursor: pointer; }
+    #agent-log {
+      background: var(--bg-color); color: var(--text-color);
+      flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      display: flex; flex-direction: column; gap: 0.75rem;
+      padding: 0.85rem 1rem; font-size: 16px; line-height: 1.7; scroll-behavior: smooth;
+      scroll-padding-bottom: calc(var(--agent-compose-height, 5rem) + 4.25rem);
+    }
+    @media (min-width: 768px) {
+      #agent-log { padding-inline: max(1.25rem, calc((100% - 48rem) / 2)); font-size: 16px; }
+      #agent-compose-area > #agent-inputline,
+      #agent-compose-area > #agent-attach-tray,
+      #agent-compose-area > #agent-shared-tray { max-width: 50rem; margin-inline: auto; width: 100%; }
+    }
+    /* 下端の余白もスクロール内容にする。IMEで画面が低くなってもログの高さを押し広げない。 */
+    #agent-log::after { content: ''; flex: 0 0 calc(var(--agent-compose-height, 5rem) + 3.5rem); }
+    /* 横向きのIMEで極端に低くなると、ログの余白だけでも入力欄を押し出す。 */
+    @media (max-height: 240px) {
+      #agent-log { padding-top: 0; }
+    }
+    .agent-user { display: flex; justify-content: flex-end; }
+    .agent-user > span { display: inline-block; max-width: 85%; padding: 0.65rem 1rem; border-radius: var(--radius-lg) var(--radius-lg) 6px var(--radius-lg); line-height: 1.65; background: var(--surface-hover); color: var(--text-color); word-break: break-word; white-space: pre-wrap; }
+    /* 自分のプロンプトの操作（app.js の openPromptMenu）。PC はマウスオーバーで ⋯ を出し、指の端末は吹き出しの長押しで開く */
+    .agent-user { align-items: center; gap: 4px; }
+    .prompt-more { display: none; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; opacity: 0; transition: opacity var(--duration-fast), background-color var(--duration-fast); }
+    @media (hover: hover) and (pointer: fine) {
+      .prompt-more { display: inline-flex; } /* 見せるのはキーボードのフォーカスだけ（.agent-user > .prompt-more:focus-visible） */
+    }
+    .prompt-more:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    @media (pointer: coarse) {
+      .agent-user > span { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform 0.15s ease, filter 0.15s ease; }
+      .agent-user > span.is-pressed { transform: scale(0.98); filter: brightness(1.2); }
+      .agent-started { display: none; }
+      .agent-reply, .persona-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: opacity 0.15s ease; }
+      .agent-reply.is-pressed, .persona-card.is-pressed { opacity: 0.78; }
+    }
+    /* 会話を始めた時刻（最初のプロンプトを送った時刻）。PC だけ会話の最上部に出す */
+    .agent-started { text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); margin: 0.25rem 0 0.5rem; font-variant-numeric: tabular-nums; }
+    .prompt-menu { position: fixed; z-index: 80; min-width: 240px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); animation: fadeIn var(--duration-fast) var(--ease-spring) both; }
+    .prompt-menu-time { padding: 10px 14px 6px; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); font-variant-numeric: tabular-nums; }
+    .prompt-menu button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+    .prompt-menu button:hover, .prompt-menu button:focus-visible, .prompt-menu button:active { background: var(--surface-hover); outline: none; }
+    .prompt-menu button.is-danger { color: var(--danger-color); }
+    .prompt-menu button.is-armed { background: color-mix(in srgb, var(--danger-color) 14%, transparent); font-weight: 600; }
+    .prompt-menu button svg { flex-shrink: 0; }
+    .prompt-select-text { overflow-y: auto; overscroll-behavior: contain; touch-action: auto; padding: 4px 2px 12px; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+    .agent-toast { position: absolute; z-index: 90; left: 50%; bottom: calc(96px + var(--magi-safe-bottom)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; background: var(--text-color); color: var(--surface-color); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: fadeIn var(--duration-fast) ease both; pointer-events: none; }
+    .agent-personas { display: grid; gap: 1rem; margin: 0.45rem 0.05rem 1rem; }
+    /* 雲は単一のSVG輪郭で塗りと枠線を描き、長文でも四辺の丸みを保つ。 */
+    .persona-card { position: relative; isolation: isolate; min-width: 0; padding: 1.25rem 1.4rem; }
+    .persona-cloud { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; fill: var(--surface-alt); stroke: var(--cloud-stroke); stroke-width: 1; stroke-linejoin: round; }
+    .persona-head::before, .persona-head::after { content: ''; position: absolute; border: 1px solid var(--cloud-stroke); border-radius: 50%; background: var(--surface-alt); pointer-events: none; }
+    .persona-head::before { left: 15px; bottom: -7px; width: 11px; height: 11px; }
+    .persona-head::after { left: 3px; bottom: -14px; width: 8px; height: 8px; }
+    .persona-card.thinking { animation: thinkingPulse 1.8s ease-in-out infinite; }
+    .persona-card.thinking .persona-text { color: var(--secondary-color); }
+    @keyframes thinkingPulse { 0%, 100% { opacity: 0.62; } 50% { opacity: 0.96; } }
+    @keyframes magiDotPulse { 0%, 100% { transform: scale(0.85); opacity: 0.45; } 50% { transform: scale(1.15); opacity: 1; } }
+    .magi-thinking.is-thinking::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--primary-color); animation: magiDotPulse 1.4s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .persona-card.thinking, .magi-thinking.is-thinking::before { animation: none; } }
+    .persona-head { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem; }
+    .persona-hex { color: var(--primary-color); }
+    .persona-code { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--primary-color); }
+    .persona-name { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--secondary-color); }
+    .persona-text { font-size: 15px; color: var(--text-color); line-height: 1.72; word-break: break-word; white-space: pre-wrap; }
+    .persona-round { margin-top: 0.45rem; }
+    .persona-round:not([data-round="1"]) { border-top: 1px dashed var(--border-color); padding-top: 0.45rem; }
+    /* 第3回以降：統合人格（本人）からこの人格への問い */
+    .persona-ask { font-size: 14px; line-height: 1.6; color: var(--primary-color); opacity: 0.9; margin-bottom: 0.15rem; word-break: break-word; }
+    .persona-round-label { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--secondary-color); margin-bottom: 0.15rem; }
+    .agent-reply { margin-top: 0.35rem; padding: 0.25rem 0.15rem 0.45rem; border: none; border-radius: 0; background: transparent; color: var(--text-color); line-height: 1.75; word-break: break-word; white-space: pre-wrap; }
+    /* 統合人格の答えの Markdown（app.js の renderAgentRich）。トップページと同じ見た目 */
+    .agent-reply-body.md { display: block; white-space: normal; }
+    .md > :first-child { margin-top: 0; }
+    .md > :last-child { margin-bottom: 0; }
+    .md .md-p { margin: 0 0 0.85em; }
+    .md .md-h { margin: 1.2em 0 0.45em; font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; color: var(--text-color); }
+    .md h3.md-h { font-size: 1.18em; }
+    .md h4.md-h { font-size: 1.05em; }
+    .md strong { font-weight: 700; color: var(--text-color); }
+    .md code { padding: 0.12em 0.4em; border-radius: 6px; background: var(--surface-hover); font-family: var(--font-mono); font-size: 0.88em; }
+    .md .md-code { margin: 0.45em 0 0.95em; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-alt); overflow: hidden; }
+    .md .md-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--border-subtle); background: var(--surface-hover); }
+    .md .md-code-lang { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--secondary-color); text-transform: lowercase; }
+    .md .md-code-copy { position: relative; min-height: 28px; padding: 0 10px; border: 1px solid var(--border-color); border-radius: var(--radius-pill); background: var(--surface-color); color: var(--text-color); font-family: var(--font-sans); font-size: 11px; font-weight: 500; cursor: pointer; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast); }
+    .md .md-code-copy::after { content: ''; position: absolute; inset: -8px -4px; }
+    .md .md-code-copy:hover, .md .md-code-copy:focus-visible { color: var(--primary-color); border-color: var(--primary-color); outline: none; }
+    .md .md-code pre { margin: 0; padding: 0.85rem 0.95rem; overflow-x: auto; -webkit-overflow-scrolling: touch; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.6; color: var(--text-color); }
+    .md .md-code pre code { padding: 0; border-radius: 0; background: transparent; font-size: inherit; }
+    .md .md-code-cites { display: flex; flex-wrap: wrap; gap: 4px; padding: 0.35rem 0.75rem; border-top: 1px solid var(--border-subtle); }
+    .md .md-list { margin: 0 0 0.85em; padding-left: 1.6em; }
+    .md .md-list li { margin: 0.3em 0; }
+    .md .md-list li::marker { color: var(--primary-color); }
+    .md .md-hr { margin: 1.1em 0; border: 0; border-top: 1px solid var(--border-color); }
+    .md .md-quote { margin: 0 0 0.85em; padding: 0.2em 0 0.2em 0.9em; border-left: 3px solid var(--primary-color); color: var(--secondary-color); }
+    .md .md-table { margin: 0.3em 0 1em; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-alt); }
+    .md table { width: 100%; border-collapse: collapse; font-size: 0.92em; line-height: 1.55; }
+    .md th, .md td { padding: 0.55em 0.75em; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+    .md tr:last-child td { border-bottom: 0; }
+    .md th { font-weight: 600; white-space: nowrap; background: var(--surface-hover); color: var(--text-color); }
+    .md .md-cite { display: inline-flex; align-items: center; justify-content: center; margin-inline: 2px; padding: 0 0.42em; min-height: 1.35em; border-radius: var(--radius-pill); background: var(--primary-bg); color: var(--primary-color); font-family: var(--font-mono); font-size: 0.76em; font-weight: 600; line-height: 1.3; text-decoration: none; vertical-align: 0.12em; transition: background-color var(--duration-fast); }
+    .md .md-cite:hover, .md .md-cite:focus-visible { background: var(--primary-bg-hover); }
+    .agent-reply.streaming .agent-reply-body.md::after { display: inline-block; }
+    .agent-reply .agent-who { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--primary-color); margin-bottom: 0.45rem; }
+    .magi-thinking { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 6px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-alt); border: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--secondary-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* 書いている途中のカーソルは本文の末尾に付ける（操作列の下に出さない） */
+    .agent-reply.streaming .agent-reply-body::after { content: '▌'; color: var(--primary-color); animation: blink calc(60s / var(--bpm)) step-end infinite; }
+    .agent-pages { display: grid; gap: 8px; margin-top: 12px; white-space: normal; }
+    .agent-page { display: flex; flex-direction: column; min-height: 44px; padding: 10px; border: 1px solid var(--primary-color); border-radius: 8px; color: var(--primary-color); text-decoration: none; overflow-wrap: anywhere; }
+    .agent-page span { font-size: 13px; opacity: .8; }
+    .agent-closed { margin-top: 12px; padding: 12px; border: 1px solid var(--primary-color); font-size: 15px; }
+    .agent-closed button { margin-top: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--primary-color); background: transparent; color: var(--primary-color); cursor: pointer; }
+
+    /* reactions */
+    .reaction-bar { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.4rem; position: relative; }
+    .react-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 1.7rem; height: 1.7rem; padding: 0 0.35rem; font-size: 12px; line-height: 1; color: var(--secondary-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; transition: color var(--duration-fast), background-color var(--duration-fast); }
+    /* 操作のボタンは枠で囲わない。指した・押したときだけ薄い地を敷く（触る端末では指したままの見た目を残さない） */
+    @media (hover: hover) { .react-btn:hover { color: var(--primary-color); background: var(--primary-bg); } }
+    .react-btn:active { color: var(--primary-color); background: var(--primary-bg); }
+    .react-btn:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    .react-btn.rated { color: var(--primary-color); }
+    .react-btn[hidden] { display: none; }
+    /* 回答へのリアクション（絵文字）の候補。リアクションのボタンの上に開く */
+    .rate-pop { position: absolute; bottom: 100%; margin-bottom: 0.25rem; display: flex; gap: 2px; padding: 0.25rem; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 8px; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,0.35); }
+    .rate-pop button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.85rem; font: inherit; font-size: 13px; color: var(--text-color); background: transparent; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+    .rate-pop button:active, .rate-pop button:focus-visible { background: var(--primary-bg); outline: none; }
+    @media (hover: hover) { .rate-pop button:hover { background: var(--primary-bg); } }
+    .rate-pop button[aria-checked="true"] { color: var(--primary-color); }
+
+    /* 絵文字のリアクション（agentReactionPicker・agentReactionBadge）。トップページとアプリで同じ見た目 */
+    .react-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; }
+    .react-picker > button, .react-more > button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--secondary-color); font-size: 24px; line-height: 1; cursor: pointer; transition: background-color 0.12s ease; }
+    .react-picker > button[data-more] { font-size: 22px; font-weight: 300; }
+    @media (hover: hover) { .react-picker > button:hover, .react-more > button:hover { background: var(--surface-hover); } }
+    .react-picker > button:focus-visible, .react-more > button:focus-visible { background: var(--surface-hover); outline: 2px solid var(--primary-color); outline-offset: -2px; }
+    .react-picker > button:active, .react-more > button:active { background: var(--primary-bg); }
+    .react-picker button[aria-checked="true"] { box-shadow: none; }
+    .react-picker button[aria-checked="true"]::after { content: ''; position: absolute; left: 5px; right: 5px; bottom: 1px; height: 3px; border-radius: 2px; background: var(--primary-color); pointer-events: none; }
+    .react-more { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, 42px); gap: 2px; justify-content: center; padding-top: 4px; border-top: 1px solid var(--border-color); }
+    .react-more[hidden] { display: none; }
+    .rate-pop.react-picker { flex-wrap: wrap; width: max-content; max-width: min(320px, calc(100vw - 32px)); padding: 4px; border-radius: 26px; }
+    .rate-pop.react-picker > button, .rate-pop .react-more > button { min-height: 0; padding: 0; gap: 0; }
+    .prompt-menu .prompt-menu-rate { margin: -2px -2px 6px; padding: 2px 2px 6px; border-bottom: 1px solid var(--border-color); border-top: 0; justify-content: space-between; }
+    .prompt-menu .prompt-menu-rate > button, .prompt-menu .prompt-menu-rate .react-more > button { width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; font-size: 24px; }
+    .prompt-menu .prompt-menu-rate button[aria-checked="true"] { color: inherit; }
+    /* AGENT_EMOJI_STYLE_BEGIN — Web/PWA/Androidで同じ選択画面 */
+    .emoji-dialog { width: min(420px, calc(100vw - 24px)); height: min(600px, 80dvh); max-height: calc(var(--emoji-available, 100dvh) - 24px); margin: auto; padding: 16px; border: 1px solid var(--border-color); border-radius: 24px; background: var(--surface-color); color: var(--text-color); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: 0 16px 60px #0005; overflow: hidden; }
+    .emoji-dialog[open] { display: flex; flex-direction: column; }
+    .emoji-dialog::backdrop { background: #0008; }
+    .emoji-handle { display: none; }
+    .emoji-search-row { display: flex; align-items: center; gap: 8px; flex: none; margin-bottom: 12px; }
+    .emoji-search-box { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 48px; padding: 0 12px; border-radius: 12px; background: var(--surface-hover); color: var(--secondary-color); }
+    .emoji-search-box:focus-within { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+    .emoji-search-box svg { flex: none; width: 22px; height: 22px; }
+    .emoji-search { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 16px; outline: none; }
+    .emoji-search:focus, .emoji-search:focus-visible { outline: none; box-shadow: none; }
+    .emoji-search::placeholder { color: var(--secondary-color); opacity: 1; }
+    .emoji-close { display: grid; place-items: center; flex: none; min-width: 70px; height: 44px; padding: 0 4px; border: 0; border-radius: 10px; background: transparent; color: var(--secondary-color); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+    .emoji-tabs { display: flex; flex: none; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 0 10px; border-bottom: 1px solid var(--border-color); scrollbar-width: thin; }
+    .emoji-tabs button { display: grid; place-items: center; flex: 1 0 36px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--secondary-color); cursor: pointer; }
+    .emoji-tabs svg { width: 22px; height: 22px; }
+    .emoji-tabs button[aria-selected="true"] { background: var(--primary-bg); color: var(--primary-color); }
+    .emoji-dialog button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+    .emoji-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 2px 8px; }
+    .emoji-result-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 16px 2px 10px; }
+    .emoji-result-head h2 { margin: 0; color: inherit; font: inherit; font-size: 15px; font-weight: 650; letter-spacing: normal; }
+    .emoji-result-head [role="status"] { color: var(--secondary-color); font-size: 12px; white-space: nowrap; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .emoji-option { display: grid; place-items: center; width: 100%; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-color); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 30px; line-height: 1; cursor: pointer; }
+    .emoji-option[aria-pressed="true"] { background: var(--primary-bg); box-shadow: inset 0 0 0 1px var(--primary-color); }
+    .emoji-option[data-tones] { position: relative; -webkit-touch-callout: none; user-select: none; }
+    .emoji-option[data-tones]::after { content: ''; position: absolute; right: 5px; bottom: 5px; border: 3px solid transparent; border-right-color: var(--secondary-color); border-bottom-color: var(--secondary-color); opacity: 0.65; }
+    .emoji-tones { position: absolute; z-index: 3; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(328px, calc(100% - 16px)); max-height: 210px; overflow-y: auto; padding: 8px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--surface-hover); box-shadow: 0 8px 28px #0006; }
+    .emoji-empty { margin: 24px 4px; color: var(--secondary-color); font-size: 14px; line-height: 1.6; }
+    .emoji-retry { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 10px; background: transparent; color: var(--text-color); font: inherit; cursor: pointer; }
+    .emoji-retry[hidden] { display: none; }
+    .emoji-tabs button:disabled { opacity: 0.45; cursor: default; }
+    .emoji-empty[hidden] { display: none; }
+    @media (hover: hover) { .emoji-dialog button:hover { background: var(--surface-hover); } }
+    @media (pointer: coarse), (max-width: 600px) {
+      .emoji-dialog { top: auto; bottom: var(--emoji-bottom, 0px); left: 0; right: 0; width: 100%; max-width: 640px; height: min(72dvh, 640px); max-height: calc(var(--emoji-available, 100dvh) - 8px); margin: 0 auto; padding: 8px 16px max(12px, var(--magi-safe-bottom, env(safe-area-inset-bottom, 0px))); border-bottom: 0; border-radius: 22px 22px 0 0; touch-action: none; }
+      .emoji-handle { display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 16px; border-radius: 4px; background: var(--border-color); touch-action: none; }
+    }
+    @media (max-width: 359px) { .emoji-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    /* AGENT_EMOJI_STYLE_END */
+    /* 札。絵文字は CSS で出す（本文の textContent に混ぜない） */
+    .agent-user, .agent-reply { position: relative; }
+    .msg-reaction, .prompt-reaction { position: absolute; z-index: 2; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 999px; background: var(--surface-color); border: 1px solid var(--border-color); box-shadow: 0 2px 8px rgba(0,0,0,0.25); font-size: 17px; font-style: normal; line-height: 1; font-family: inherit; color: var(--text-color); cursor: pointer; }
+    .msg-reaction::before, .prompt-reaction::before { content: attr(data-emoji) attr(data-count); }
+    .msg-reaction[aria-pressed="true"], .prompt-reaction[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); background: var(--primary-bg); }
+    .msg-reaction:disabled, .prompt-reaction:disabled { opacity: 1; cursor: default; }
+    .msg-reaction:focus-visible, .prompt-reaction:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .agent-reply > .msg-reaction { right: calc(4px + var(--reaction-offset, 0px)); bottom: -10px; }
+    .agent-reply.has-reaction { margin-bottom: 18px; }
+    .agent-user > .prompt-reaction { right: calc(2px + var(--reaction-offset, 0px)); bottom: -15px; }
+    .agent-user.has-reaction { margin-bottom: 16px; }
+    /* 付けた・付けられた瞬間だけ、弾んで周りに粒が散る */
+    @keyframes reactPop { 0% { transform: scale(0) rotate(-25deg); opacity: 0; } 45% { transform: scale(1.4) rotate(10deg); opacity: 1; } 70% { transform: scale(0.88) rotate(-4deg); } 100% { transform: scale(1) rotate(0); } }
+    @keyframes reactBurst { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+    .msg-reaction.pop, .prompt-reaction.pop { animation: reactPop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+    .msg-reaction.pop::after, .prompt-reaction.pop::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; box-shadow: 0 -18px 0 #f59e0b, 13px -13px 0 #ec4899, 18px 0 0 #22c55e, 13px 13px 0 #3b82f6, 0 18px 0 #f59e0b, -13px 13px 0 #ec4899, -18px 0 0 #22c55e, -13px -13px 0 #3b82f6; animation: reactBurst 0.6s ease-out 0.08s both; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { .msg-reaction.pop, .prompt-reaction.pop, .msg-reaction.pop::after, .prompt-reaction.pop::after { animation: none; } .msg-reaction.pop::after, .prompt-reaction.pop::after { display: none; } }
+    .react-btn .rate-icon { width: 19px; height: 19px; }
+    /* 統合人格の回答の操作列（読み上げ設計§4.1）。押せる高さは 44px（ボタン 34px と上下 5px）。
+       横は隣のボタンに重ねない。［出典］まで1行に収まるよう、間は詰める */
+    .reply-bar { gap: 2px; flex-wrap: wrap; margin-top: 0.5rem; }
+    .reply-bar .react-btn { min-width: 34px; height: 34px; position: relative; }
+    .reply-bar .react-btn::after { content: ''; position: absolute; inset: -5px -1px; }
+    .reply-bar .react-btn svg { width: 18px; height: 18px; }
+    .reply-bar .react-btn .rate-icon { width: 21px; height: 21px; }
+    .reply-bar .reply-src { margin-left: auto; gap: 0.4rem; padding: 0 0.5rem; }
+    .reply-time { padding: 0 0.25rem; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); white-space: nowrap; }
+    .agent-reply.streaming .reply-bar { display: none; }
+    .react-btn[data-act="speak"][data-state="loading"], .react-btn[data-act="speak"][data-state="playing"] { color: var(--primary-color); }
+    .speak-wait { animation: speak-spin 0.9s linear infinite; }
+    @keyframes speak-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .speak-wait { animation: none; } }
+    /* AGENT_REACTION_HOVER_STYLE_BEGIN — 操作バーは本文の寸法を変えずに浮かせる */
+    .agent-hover-reactions { position: fixed; z-index: 9400; width: max-content; max-width: calc(100vw - 16px); flex-wrap: nowrap; transition-property: none; gap: 2px; padding: 3px; border: 1px solid var(--border-color); border-radius: 18px; background: var(--surface-color); color: var(--text-color); box-shadow: 0 4px 16px #0003; }
+    .agent-hover-reactions > button { flex: 0 1 28px; width: 28px; height: 28px; min-width: 0; font-size: 20px; }
+    .agent-hover-reactions > button[data-more] { font-size: 22px; }
+    .reaction-divider { align-self: center; flex: 0 0 1px; height: 18px; margin: 0 3px; background: var(--border-color); }
+    .agent-hover-reactions > button[data-actions] { color: var(--primary-color); }
+    .agent-hover-reactions > button[aria-expanded="true"] { background: var(--primary-bg); }
+    .agent-reply > .reply-bar { position: static; }
+    .persona-card > .reaction-bar, .persona-card > .reaction-bar:not(:focus-within), .agent-user > .reaction-bar { position: static; display: block; width: auto; height: 0; margin: 0; padding: 0; overflow: visible; clip-path: none; white-space: normal; }
+    .agent-user > .reaction-bar { flex: none; width: 0; }
+    .reaction-bar > .agent-reaction-access { position: absolute; top: 8px; right: 12px; width: 0; height: 0; min-width: 0; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .reaction-bar > .agent-reaction-access::after { display: none; }
+    .reaction-bar > .agent-reaction-access:focus-visible { width: 34px; height: 34px; overflow: visible; clip-path: none; background: var(--surface-color); z-index: 2; }
+    .agent-user > .prompt-more { position: absolute; left: 0; width: 0; height: 0; overflow: hidden; clip-path: inset(50%); }
+    .agent-user > .prompt-more:focus-visible { width: 32px; height: 32px; overflow: visible; clip-path: none; opacity: 1; background: var(--surface-color); z-index: 2; }
+    .persona-card:focus-within { z-index: 3; }
+    .persona-card > .msg-reaction { right: calc(14px + var(--reaction-offset, 0px)); bottom: -15px; }
+    .persona-card > .reaction-bar > .rate-pop, .agent-reply > .reply-bar > .rate-pop, .agent-user > .reaction-bar > .rate-pop { left: auto !important; right: 4px; bottom: calc(100% - 10px); margin-bottom: 0; max-width: min(320px, calc(100% - 8px)); }
+    .message-actions-menu { z-index: 9401; min-width: 160px; padding: 4px; border-radius: 12px; box-shadow: 0 6px 20px #0003; }
+    .message-actions-menu button { min-height: 36px; gap: 12px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
+    @media (hover: none), (pointer: coarse) { .agent-hover-reactions { display: none; } }
+    /* AGENT_REACTION_HOVER_STYLE_END */
+    .src-icons { display: inline-flex; }
+    .src-icons .src-icon + .src-icon { margin-left: -5px; }
+    .src-icon { width: 16px; height: 16px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-color); box-shadow: 0 0 0 1.5px var(--bg-color); }
+    .src-letter { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 9px; font-weight: 700; line-height: 1; }
+    .reply-note { margin-top: 0.35rem; font-size: 13px; color: var(--secondary-color); }
+    /* ［出典］の一覧。下から出るシートと、外側の暗幕（押すと閉じる・下スワイプで閉じる） */
+    .agent-panel.agent-sheet { padding: 0; justify-content: flex-end; background: rgba(0,0,0,0.45); }
+    .agent-sheet-body {
+      position: relative; display: flex; flex-direction: column; max-height: 70%;
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border-top: 1px solid var(--border-color); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      box-shadow: var(--shadow-lg), var(--glass-highlight);
+      padding: 0.55rem 0.85rem 0.75rem; padding-bottom: calc(0.75rem + var(--magi-safe-bottom));
+      padding-left: calc(0.85rem + var(--magi-safe-left)); padding-right: calc(0.85rem + var(--magi-safe-right));
+      touch-action: none;
+      animation: sheetIn 280ms var(--ease-spring) both;
+    }
+    .agent-sheet-body::before { content: ''; display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: var(--border-color); }
+    @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
+    .agent-sheet .agent-panel-close { min-width: 44px; min-height: 44px; font-size: 14px; }
+    .agent-sheet .src-list { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; display: grid; gap: 2px; }
+    .src-row { display: flex; align-items: center; gap: 0.7rem; min-height: 48px; padding: 0.35rem 0.4rem; border-radius: 6px; color: var(--text-color); text-decoration: none; font-size: 13px; }
+    .src-row:active, .src-row:focus-visible { background: var(--primary-bg); }
+    .src-row .src-icon { width: 20px; height: 20px; }
+    .src-row .src-letter { font-size: 11px; }
+    .src-text { display: grid; min-width: 0; }
+    .src-title { color: var(--primary-color); overflow-wrap: anywhere; }
+    .src-domain { font-size: 11px; color: var(--secondary-color); overflow-wrap: anywhere; }
+    /* スクリーンショットの後に上から出す共有の提案（app.js の showShotCard）。ヘッダーに重ね、8秒で消える */
+    .shot-share {
+      position: absolute; z-index: 70; left: 12px; right: 12px; top: calc(var(--magi-safe-top) + 8px);
+      display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 18px;
+      background: var(--glass-surface); color: var(--text-color); border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+      backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+      box-shadow: var(--shadow-lg), var(--glass-highlight); animation: shotIn 280ms var(--ease-spring) both;
+    }
+    .shot-share.is-leaving { animation: shotOut 0.2s ease both; }
+    @keyframes shotIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+    @keyframes shotOut { to { opacity: 0; transform: translateY(-16px); } }
+    @media (prefers-reduced-motion: reduce) { .shot-share, .shot-share.is-leaving { animation: none; } }
+    .shot-share-text { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+    .shot-share-text strong { font-size: 16px; line-height: 1.4; }
+    .shot-share-text span { font-size: 13px; line-height: 1.5; color: var(--secondary-color); }
+    .shot-share-go { flex-shrink: 0; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--text-color); color: var(--surface-color); cursor: pointer; }
+    .shot-share-go svg { width: 22px; height: 22px; }
+    .shot-share-go:focus-visible, .shot-share-text:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .agent-err { border: 1px solid var(--danger-color); color: var(--danger-color); padding: 0.6rem 0.8rem; font-size: 14px; word-break: break-word; border-radius: var(--radius-md); }
+    .agent-err .agent-rid { color: var(--secondary-color); }
+
+    /* input */
+    /* 会話の上に入力欄を浮かせ、周囲はテーマの背景色へ滑らかに溶かす。 */
+    #agent-compose-area {
+      position: absolute; bottom: 0; left: var(--magi-safe-left); right: var(--magi-safe-right); z-index: 3;
+      isolation: isolate; pointer-events: none;
+    }
+    #agent-compose-area::before {
+      content: ''; position: absolute; inset: -3.5rem 0 0; z-index: -2;
+      background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-color) 65%, transparent) 2.5rem, var(--bg-color) 5rem);
+      pointer-events: none;
+    }
+    #agent-compose-area > * { pointer-events: auto; }
+    #agent-scroll-bottom {
+      position: absolute; bottom: calc(100% + 0.65rem); left: 50%; transform: translateX(-50%);
+      display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
+      border: 1px solid var(--border-color); border-radius: 50%;
+      background: var(--glass-surface); color: var(--secondary-color);
+      backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+      box-shadow: var(--shadow-sm), var(--glass-highlight); cursor: pointer;
+      transition: color var(--duration-fast), background-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring);
+    }
+    #agent-scroll-bottom[hidden] { display: none; }
+    #agent-scroll-bottom::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+    #agent-scroll-bottom:hover { color: var(--text-color); background: var(--surface-hover); }
+    #agent-scroll-bottom:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
+    #agent-compose-area > #agent-inputline {
+      flex-shrink: 0; padding: 0.5rem 0.75rem;
+      padding-bottom: calc(0.5rem + var(--magi-safe-bottom));
+      background: transparent; pointer-events: none;
+    }
+    /* 添付・音声・送信は枠の中に置き、入力欄の幅を取らない。ボタンは1行の入力欄と同じ高さ（--composer-button）。
+       入力欄が伸びても、ボタンは最終行の横に留める（align-items） */
+    #agent-composer {
+      --composer-button: calc(16px * 1.4 + 1.2rem + 2px);
+      position: relative; display: flex; align-items: flex-end; gap: 0.15rem; padding: calc(0.2rem + 1px);
+      background: transparent; border: 1px solid transparent; border-radius: calc(var(--composer-button) / 2 + 0.2rem);
+      pointer-events: auto;
+    }
+    #agent-composer::after {
+      content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
+      background: var(--glass-surface); border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm), var(--glass-highlight);
+      backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+      pointer-events: none;
+      transition: background-color var(--duration-fast), border-color var(--duration-fast), box-shadow var(--duration-fast);
+    }
+    #agent-mode-pill {
+      position: absolute; left: 14px; bottom: calc(100% + 6px);
+      display: inline-flex; align-items: center; max-width: calc(50% - 36px);
+      padding: 3px 10px; border-radius: var(--radius-pill);
+      background: var(--glass-surface); border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--primary-color);
+      cursor: pointer; pointer-events: auto;
+      transition: background-color var(--duration-fast), border-color var(--duration-fast);
+    }
+    #agent-mode-pill::after { content: ''; position: absolute; inset: -8px -4px; border-radius: var(--radius-pill); }
+    #agent-mode-pill .mode-pill-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #agent-mode-pill:hover, #agent-mode-pill:active, #agent-mode-pill[aria-expanded="true"] { background: var(--surface-hover); border-color: var(--primary-color); }
+    #agent-mode-pill:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    #agent-mode-pill[hidden],
+    #agent-composer.is-expanded #agent-mode-pill,
+    #agent-attach-tray:not(.hidden) ~ #agent-inputline #agent-mode-pill,
+    #agent-shared-tray:not([hidden]) ~ #agent-inputline #agent-mode-pill { display: none; }
+    #agent-composer:not(.is-expanded) #agent-mode-menu { left: 0; right: auto; bottom: calc(100% + 2.35rem); }
+    #agent-composer:focus-within::after { background: var(--surface-color); border-color: color-mix(in srgb, var(--primary-color) 50%, var(--border-color)); box-shadow: var(--shadow-md), var(--glass-highlight); }
+    #agent-input { flex: 1; font-family: inherit; font-size: 16px; background: transparent; border: 1px solid transparent; padding: 0.6rem 0.35rem; color: var(--text-color); outline: none; }
+    #agent-input:disabled { opacity: 0.5; }
+    /* 1行で始め、打った量に合わせて JS（fitAgentInput）が高さを伸ばす。6行を超えたら中でスクロール */
+    #agent-input { display: block; resize: none; overflow-y: hidden; line-height: 1.4; max-height: calc(16px * 1.4 * 6 + 1.2rem + 2px); }
+    /* 次の質問の予測：空の入力欄に薄く重ね、右の › で入れる。文字は入力欄と同じ位置・大きさに揃える */
+    #agent-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+    #agent-input-wrap #agent-input { width: 100%; min-width: 0; }
+    /* 入力欄の形（Claude のアプリと同じ）。タップする前は1段：＋・入力欄・音声・送信で、返答のモードは隠す。
+       入力欄をタップすると（syncAgentComposer が is-expanded を付ける）2段：上の段は入力欄を横いっぱいに使い、
+       下の段は左に＋と返答のモード、右に音声と送信。ボタンの間の狭い幅で折り返して縦長にならない */
+    #agent-composer:not(.is-expanded) #agent-mode { display: none; }
+    #agent-composer.is-expanded { flex-wrap: wrap; }
+    #agent-composer.is-expanded #agent-input-wrap { order: -1; flex: 1 1 100%; padding: 0 0.4rem; }
+    #agent-composer.is-expanded #agent-mode { margin-right: auto; }
+    /* 案内文は狭い画面でも折り返さず省略し、1行の高さを保つ */
+    #agent-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #agent-input.has-suggest::placeholder { color: transparent; }
+    #agent-suggest { position: absolute; top: 1px; bottom: 1px; left: calc(0.35rem + 1px); right: 1px; display: flex; align-items: center; gap: 0.1rem; pointer-events: none; font-size: 16px; }
+    /* 2段のときは枠に左右の余白（0.4rem）が付き、入力欄の文字もその分だけ内側に寄る。絶対位置の予測も同じだけ寄せる */
+    #agent-composer.is-expanded #agent-suggest { left: calc(0.4rem + 0.35rem + 1px); right: calc(0.4rem + 1px); }
+    #agent-suggest[hidden] { display: none; }
+    #agent-suggest-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--secondary-color); opacity: 0.55; }
+    #agent-suggest-use { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 2.2rem; align-self: stretch; border: none; border-radius: 6px; background: transparent; color: var(--primary-color); cursor: pointer; pointer-events: auto; }
+    #agent-suggest-use:hover, #agent-suggest-use:active, #agent-suggest-use:focus-visible { background: var(--primary-bg); }
+    /* ChatGPT と同じ大きさの丸。1行の入力欄の高さの中で上下を揃える */
+    #agent-send { --send-size: 2.25rem; display: flex; align-items: center; justify-content: center; width: var(--send-size); height: var(--send-size); margin: calc((var(--composer-button) - var(--send-size)) / 2); flex-shrink: 0; border-radius: 50%; border: none; background: var(--primary-color); color: var(--surface-color); cursor: pointer; transition: opacity var(--duration-fast), transform var(--duration-fast) var(--ease-spring); }
+    #agent-send:active:not(:disabled) { opacity: 0.85; transform: scale(0.92); }
+    /* 送るものが無いときは薄くして、押せないことを見せる */
+    #agent-send:disabled, #agent-send.is-empty { opacity: 0.35; cursor: default; }
+    /* 画像添付（マルチモーダル入力） */
+    #agent-attach { display: flex; align-items: center; justify-content: center; width: var(--composer-button); height: var(--composer-button); flex-shrink: 0; border-radius: 50%; border: none; background: transparent; color: var(--secondary-color); cursor: pointer; }
+    #agent-attach:active { background: var(--surface-hover); }
+    #agent-attach:disabled { opacity: 0.4; }
+    /* ＋ で開く添付元のメニュー（カメラ・写真・ファイル）。入力バーの上に出す */
+    #agent-attach-menu { position: absolute; left: 0; bottom: calc(100% + 0.4rem); z-index: 60; min-width: 11rem; padding: 0.3rem; background: var(--glass-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-md), var(--glass-highlight); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); }
+    #agent-attach-menu[hidden], #agent-attach-menu button[hidden] { display: none; }
+    #agent-attach-menu button { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 8px; background: transparent; color: var(--text-color); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+    #agent-attach-menu button svg { flex-shrink: 0; color: var(--secondary-color); }
+    #agent-attach-menu button:active, #agent-attach-menu button:focus-visible { background: var(--surface-hover); outline: none; }
+    /* 返答のモード（討議 / 高速）。送信ボタンの左の小さな選択。メニューは入力バーの上の右寄せ */
+    #agent-mode { display: flex; align-items: center; gap: 0.15rem; height: var(--composer-button); padding: 0 0.5rem; flex-shrink: 0; border: none; border-radius: calc(var(--composer-button) / 2); background: transparent; color: var(--secondary-color); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+    #agent-mode:active, #agent-mode[aria-expanded="true"] { background: var(--surface-hover); color: var(--text-color); }
+    #agent-mode [hidden] { display: none; }
+    #agent-mode-menu { position: absolute; right: 0; bottom: calc(100% + 0.4rem); z-index: 60; width: min(17rem, calc(100vw - 2rem)); padding: 0.3rem; background: var(--glass-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-md), var(--glass-highlight); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); }
+    .agent-personas[hidden] { display: none; }
+    .magi-starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 18px auto 12px; max-width: 480px; }
+    .magi-starter { display: flex; align-items: flex-start; gap: 8px; width: 100%; font: inherit; font-size: 13px; text-align: left; line-height: 1.5; padding: 11px 14px; min-height: 44px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); color: var(--text-color); background: var(--surface-color); box-shadow: var(--shadow-sm); cursor: pointer; overflow-wrap: anywhere; transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast); }
+    .magi-starter > span { min-width: 0; flex: 1; }
+    .magi-starter-label { display: block; color: var(--primary-color); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+    .magi-starter-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--secondary-color); font-size: 12.5px; }
+    .magi-starter-more { grid-column: 1 / -1; text-align: left; font-size: 13px; }
+    .magi-starter-more summary { cursor: pointer; padding: 8px 12px; color: var(--secondary-color); }
+    .magi-starter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 4px; }
+    .magi-starter::after { content: '↗'; margin-left: auto; color: var(--primary-color); font-family: var(--font-mono); font-size: 13px; }
+    .magi-starter:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .debate-toggle { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-alt); color: var(--secondary-color); margin: 0 0 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); padding: 6px 14px; min-height: 36px; font-size: 13px; font-weight: 500; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast); }
+    .debate-toggle::before { content: '⬡'; color: var(--primary-color); font-size: 14px; }
+    .debate-toggle::after { content: ''; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration-fast) var(--ease-spring); }
+    .debate-toggle[aria-expanded=true]::after { transform: translateY(-1.5px) rotate(45deg); }
+    .magi-starter:hover, .debate-toggle:hover { color: var(--primary-color); border-color: var(--primary-color); }
+    #agent-mode-menu { max-height: 45dvh; overflow-y: auto; }
+    #magi-chat-search, .chat-editor input { flex: none; box-sizing: border-box; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--surface-color); color: var(--text-color); font: inherit; font-size: 16px; margin: 0 0 10px; }
+    .chat-editor button { background: transparent; color: var(--primary-color); font: inherit; cursor: pointer; border: 0; padding: 6px; min-height: 40px; min-width: 36px; }
+    .chat-editor { padding: 8px; border-radius: 10px; border: 1px solid var(--border-color); font-size: 14px; }
+    .chat-editor input { margin: 0; }
+    #agent-history-list > * { flex-shrink: 0; }
+    /* 横向きやキーボード表示中は、検索欄を含めてシート全体をスクロールする。 */
+    @container (max-height: 380px) {
+      #agent-history-list { flex: none; overflow: visible; }
+    }
+    .chat-inline-action { border: 1px solid var(--border-color); border-radius: var(--radius-pill); background: transparent; padding: 6px 14px; color: var(--primary-color); cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; min-height: 36px; transition: background-color var(--duration-fast), border-color var(--duration-fast); }
+    .chat-inline-action:hover:not(:disabled) { background: var(--primary-bg); border-color: var(--primary-color); }
+    .chat-inline-action:disabled { opacity: .4; cursor: default; }
+    .chat-versions { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); }
+    .chat-versions button { border: 0; font-size: 20px; min-width: 36px; }
+    .prompt-menu { max-height: 75dvh; overflow-y: auto; }
+    .chat-history-group { margin: 12px 0 2px; color: var(--primary-color); font-size: 12px; font-weight: 600; }
+    .persona-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .persona-card .ask-persona { margin-top: 10px; }
+    .ask-persona { font-size: 12px; line-height: 1.5; }
+    #agent-mode-menu[hidden] { display: none; }
+    /* 先頭の @ で出す人格の候補（mountAgentMention）。入力欄にフォーカスがある間だけ出るので、広げた入力欄のすぐ上に置く */
+    #agent-mention { position: absolute; left: 0; bottom: calc(100% + 0.4rem); z-index: 61; width: min(17rem, calc(100vw - 2rem)); padding: 0.3rem; background: var(--glass-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-md), var(--glass-highlight); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); }
+    #agent-mention[hidden] { display: none; }
+    #agent-mention [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; padding: 0.5rem 0.75rem; border-radius: 8px; color: var(--text-color); cursor: pointer; }
+    #agent-mention [aria-selected="true"] { background: var(--surface-hover); }
+    .agent-mention-name { font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--primary-color); }
+    .agent-mention-role { font-size: 12px; color: var(--secondary-color); }
+    #agent-mode-menu button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem 0.5rem 2rem; border: none; border-radius: 8px; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
+    #agent-mode-menu button[aria-checked="true"]::before { content: '✓'; position: absolute; left: 0.7rem; top: 0.5rem; font-size: 15px; color: var(--primary-color); }
+    #agent-mode-menu button:active, #agent-mode-menu button:focus-visible { background: var(--surface-hover); outline: none; }
+    .agent-mode-name { font-size: 15px; }
+    .agent-mode-desc { font-size: 12px; color: var(--secondary-color); }
+    #agent-attach-tray { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.5rem 0.75rem 0; }
+    #agent-attach-tray.hidden { display: none; }
+    .attach-chip { position: relative; width: 80px; height: 80px; flex: 0 0 80px; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; background: var(--surface-color); }
+    .attach-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .attach-chip .attach-x { position: absolute; top: 0; right: 0; display: flex; align-items: flex-start; justify-content: flex-end; width: 44px; height: 44px; border: none; padding: 0; background: transparent; cursor: pointer; }
+    .attach-chip .attach-x span { display: grid; place-items: center; width: 32px; height: 32px; line-height: 1; font-size: 26px; color: #fff; background: rgba(0,0,0,0.78); border-bottom-left-radius: 8px; }
+    /* 添付ファイル（テキスト・コード・PDF）の札。トレイは画像と同じ大きさ、吹き出しには名前だけを出す */
+    .attach-doc { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%; padding: 6px; box-sizing: border-box; font-size: 10px; line-height: 1.3; color: var(--secondary-color); }
+    .attach-doc b { font-size: 13px; color: var(--primary-color); }
+    .attach-doc span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; color: var(--text-color); }
+    .agent-files { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.3rem; }
+    .agent-file { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; padding: 0.2rem 0.5rem; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px; white-space: nowrap; }
+    .agent-file b { font-size: 12px; color: var(--primary-color); }
+    .agent-file span { overflow: hidden; text-overflow: ellipsis; }
+    .attach-note { font-size: 11px; color: var(--secondary-color); }
+    .agent-imgs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.3rem; }
+    .agent-imgs img { max-width: 140px; max-height: 140px; border-radius: 6px; display: block; }
+    .agent-imgs img.expanded { max-width: 100%; max-height: none; }
+    .agent-location-notice { font-size: 11px; line-height: 1.6; color: var(--secondary-color); margin-top: 8px; }
+
+    /* splash */
+    @keyframes magiFlow { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+    .agent-splash { position: relative; margin: auto 0; text-align: center; padding: 0.75rem 0.5rem; }
+    .magi-emblem { width: 88px; height: 88px; display: inline-block; }
+    .magi-emblem .hx { fill: var(--primary-bg); stroke: var(--primary-color); stroke-width: 2; }
+    .magi-emblem .hl-bg { stroke: var(--primary-color); stroke-width: 2; opacity: 0.2; }
+    .magi-emblem .hl-flow { stroke: var(--primary-color); stroke-width: 1.618; stroke-dasharray: 5 15; stroke-linecap: round; filter: drop-shadow(0 0 2px var(--primary-color)); animation: magiFlow calc(60s / var(--bpm)) linear infinite; will-change: stroke-dashoffset; }
+    .magi-emblem .hn { fill: var(--primary-color); font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+    .magi-title { font-family: var(--font-mono); font-size: 1.65rem; font-weight: 700; letter-spacing: 0.35em; text-indent: 0.35em; color: var(--primary-color); margin: 0.45rem auto 0.35rem; width: fit-content; border-block: 3px double var(--secondary-color); padding: 0.08rem 0.35rem; }
+    .magi-sub { display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; line-height: 20px; letter-spacing: 0.12em; color: var(--secondary-color); }
+    .magi-ver { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; margin-top: 0.4rem; padding: 0.22rem 0.7rem; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--secondary-color); background: var(--surface-alt); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); cursor: pointer; transition: color var(--duration-fast), border-color var(--duration-fast); }
+    .magi-ver::after { content:'▾'; }
+    .magi-ver:hover,.magi-ver:focus-visible { color:var(--primary-color);border-color:var(--primary-color); }
+    /* MAGI の二つの読み（MAGI_ACRONYM）。両面の語句を同じセルに重ねて最大幅を確保し、opacity だけを動かす。
+       狭いときは文字を内側の幅に合わせ、どちらの読みも一行に収める */
+    .magi-acronym { flex-direction: column; gap: 0.1rem; width: 100%; container-type: inline-size; }
+    .magi-acr-phrase { display: block; max-width: 100%; margin: 0 auto; padding: 0.15em 0.4em; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; font-size: min(1em, 3.3cqi); letter-spacing: 0.12em; line-height: inherit; cursor: pointer; }
+    .magi-acr-line { display: grid; grid-template-columns: max-content max-content max-content; column-gap: 0.6em; justify-content: center; align-items: baseline; }
+    .magi-acr-slot { display: grid; }
+    .magi-acr-slot > span { grid-area: 1 / 1; white-space: nowrap; transition: opacity 1000ms ease-in-out; }
+    .magi-acr-pre { justify-items: end; }
+    .magi-acr-suf { justify-items: start; }
+    .magi-acr-pivot { color: var(--primary-color); white-space: nowrap; }
+    .magi-acronym[data-face="a"] .magi-acr-slot .magi-acr-b, .magi-acronym[data-face="b"] .magi-acr-slot .magi-acr-a { opacity: 0; }
+    .magi-acronym.is-out .magi-acr-slot > span { opacity: 0; }
+    .magi-acronym.is-instant .magi-acr-slot > span { transition: none; }
+    .magi-acr-phrase:focus-visible { outline: 1px solid var(--primary-color); outline-offset: 2px; }
+    .magi-acr-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+    @media (prefers-reduced-motion: reduce) { .magi-acr-slot > span { transition: none; } }
+
+    .magi-nodes { display: flex; justify-content: center; gap: 0.4rem; margin-top: 0.85rem; flex-wrap: wrap; }
+    .magi-node { background: var(--surface-alt); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--secondary-color); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); padding: 0.32rem 0.78rem; cursor: pointer; transition: color var(--duration-fast), border-color var(--duration-fast), background-color var(--duration-fast); }
+    .magi-node:hover, .magi-node:active { color: var(--primary-color); border-color: var(--primary-color); }
+    .magi-node.active { color: var(--bg-color); background: var(--primary-color); border-color: var(--primary-color); }
+    /* in normal flow below the nodes (it used to overlay the bottom padding, but the LLM / context / theme
+       lines made it too tall for that) */
+    .magi-desc { margin: 0.85rem auto 0; width: calc(100% - 1rem); max-width: 24rem; font-size: 13px; line-height: 1.65; color: var(--text-color); text-align: left; border: 1px solid var(--primary-bg-hover); border-left: 3px solid var(--primary-color); border-radius: var(--radius-md); padding: 0.7rem 0.9rem; background: var(--primary-bg); box-sizing: border-box; }
+    .magi-desc-name { display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--primary-color); margin-bottom: 0.25rem; }
+    .magi-desc-meta { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.6rem; margin: 0.5rem 0 0; padding-top: 0.45rem; border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-color); }
+    .magi-desc-meta dt { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--primary-color); }
+    .magi-desc-meta dd { margin: 0; overflow-wrap: anywhere; }
+/* MAGI_PANEL_CSS_BEGIN */
+.magi-panel{background:var(--magi-ground);color:var(--magi-orange);aspect-ratio:700/470;width:100%;min-height:0;display:flex;justify-content:center;flex-shrink:0;overflow:hidden}
+.magi-panel svg{display:block;max-width:100%;height:100%;width:auto;min-width:0}
+.magi-panel text{fill:currentColor}.magi-panel .magi-mincho{font-family:"Hiragino Mincho ProN","Yu Mincho",YuMincho,serif;font-weight:900;stroke:currentColor;stroke-width:1.1;paint-order:stroke fill}
+.magi-panel .magi-rule{stroke:var(--magi-teal);fill:none;stroke-width:1.2}.magi-panel .magi-link{fill:none;stroke:var(--magi-orange);stroke-width:7}
+.magi-panel .magi-meta{font: bold 13.5px monospace;letter-spacing:1px}.magi-panel .magi-code{font:700 30px Arial,"Helvetica Neue",sans-serif}
+.magi-panel .magi-node{stroke:var(--magi-orange);stroke-width:1.2}
+.magi-panel [data-magi-verdict] rect{stroke:var(--magi-orange)}
+.magi-motion{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin:7px 0;font-size:12px;line-height:1.5}.magi-motion>span:first-child{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.magi-motion.expanded>span:first-child{display:block}.magi-motion button{color:inherit;background:none;border:1px solid currentColor;padding:0 4px;cursor:pointer;font-size:11px}.magi-round{flex-basis:100%;font-size:11px}
+.magi-vote-badge{display:block;font:bold 10px monospace;margin-top:4px}.magi-dismiss{font-size:11px;margin-bottom:8px}
+/* MAGI_PANEL_CSS_END */
+
+
+    .agent-clarify { display: grid; gap: 12px; margin-top: 10px; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-alt); }
+    .agent-clarify fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+    .agent-clarify legend { width: 100%; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: var(--text-color); white-space: pre-wrap; }
+    .agent-clarify button, .agent-clarify input { font: inherit; font-size: 14px; color: var(--text-color); background: var(--surface-color); border: 1px solid var(--border-color); border-radius: var(--radius-pill); min-height: 44px; padding: 8px 16px; max-width: 100%; overflow-wrap: anywhere; transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast); }
+    .agent-clarify button { cursor: pointer; text-align: left; }
+    .agent-clarify button:hover:not(:disabled) { border-color: var(--primary-color); color: var(--primary-color); }
+    .agent-clarify button[aria-pressed="true"] { background: var(--primary-color); border-color: var(--primary-color); color: var(--surface-color); font-weight: 600; }
+    .agent-clarify button:disabled { cursor: default; opacity: .55; }
+    .agent-clarify input { width: 100%; box-sizing: border-box; border-radius: var(--radius-md); padding: 10px 14px; }
+    .agent-clarify input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    .agent-clarify input[hidden] { display: none; }
+
+
+    /* MAGIについて（FAQ・規約・プライバシー・バージョン情報・更新履歴）。アプリ管理と同じ字体・カード・行で描く。 */
+    .agent-about-page { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .agent-about-page [hidden] { display: none !important; }
+    .agent-about-content { color: var(--text-color); flex: 1; min-height: 0; overflow-y: auto; font-size: 12px; line-height: 1.7; }
+    .agent-about-page .agent-about-content, .agent-about-page .agent-versions-list { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding: 6px 2px 28px; }
+    .agent-about-page .agent-versions-list { flex: 1; min-height: 0; overflow-y: auto; text-align: left; overflow-wrap: anywhere; }
+    .agent-about-card { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 16px; overflow-wrap: anywhere; }
+    .agent-about-content > .agent-about-card:first-child { margin-top: 0; }
+    .agent-about-card p { margin: 8px 0 0; font-size: 12px; line-height: 1.7; }
+    .agent-about-card > p:first-child { margin-top: 0; }
+    .agent-about-card [role="status"]:empty { display: none; }
+    .agent-about-title { display: block; color: var(--text-color); font-size: 14px; line-height: 1.5; font-weight: 600; }
+    .agent-about-card small { display: block; color: var(--secondary-color); font-size: 12px; font-weight: 400; line-height: 1.55; }
+    .agent-about-rows, .agent-about-faq { padding-top: 0; padding-bottom: 0; }
+    .agent-about-rows > button { position: relative; display: grid; gap: 4px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 14px 22px 14px 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; font-weight: 550; line-height: 1.5; text-align: left; cursor: pointer; }
+    .agent-about-rows > button + button { border-top: 1px solid var(--border-color); }
+    .agent-about-rows > button::after { content: '›'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--secondary-color); font-size: 22px; font-weight: 400; }
+    .agent-about-rows > button:hover { color: var(--primary-color); }
+    .agent-about-rows > button:focus-visible, .agent-about-faq summary:focus-visible, .agent-about-actions > :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 8px; }
+    .agent-about-faq details + details { border-top: 1px solid var(--border-color); }
+    .agent-about-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 12px 0; box-sizing: border-box; color: var(--text-color); font-size: 14px; font-weight: 550; line-height: 1.5; list-style: none; cursor: pointer; }
+    .agent-about-faq summary::-webkit-details-marker { display: none; }
+    .agent-about-faq summary::after { color: var(--secondary-color); font-size: 16px; }
+    .agent-about-faq details > p { margin: 0 0 8px; }
+    .agent-about-faq details > p:last-child { margin-bottom: 0; padding-bottom: 14px; } /* 余白を中に持ち、開閉の動きの終わりで跳ねない */
+    .agent-about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .agent-about-actions:not(:has(> :not([hidden]))) { display: none; }
+    .agent-about-actions > * { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+    .agent-about-actions > button { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
+    .agent-about-actions > button:disabled { opacity: .45; cursor: default; }
+    .agent-privacy-list { list-style: none; margin: 0; padding: 0; }
+    .agent-about-page ul.agent-privacy-list { display: block; margin: 0; padding: 0 16px; }
+    .agent-about-page .agent-privacy-list li { padding: 14px 0; color: var(--text-color); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+    .agent-about-page .agent-privacy-list li + li { border-top: 1px solid var(--border-color); }
+    .agent-about-page .agent-privacy-list strong { display: block; margin-bottom: 4px; color: var(--text-color); font-size: 14px; font-weight: 600; line-height: 1.5; }
+    .agent-about-page .agent-versions-list section { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 16px; }
+    .agent-about-page .agent-versions-list section:first-child { margin-top: 0; }
+    .agent-about-page .agent-versions-list h3 { margin: 0; color: var(--text-color); font-size: 14px; font-weight: 600; line-height: 1.5; }
+    .agent-about-page .agent-versions-list time { display: block; color: var(--secondary-color); font-size: 12px; }
+    .agent-about-page .agent-versions-list ul { margin: 8px 0 0; padding-left: 1.2rem; }
+    .agent-about-page .agent-versions-list li, .agent-about-page .agent-versions-list p { color: var(--text-color); font-size: 12px; line-height: 1.7; }
+
+    /* アカウント（account.js）。左から出る一覧の下と設定の入口、サインインの画面 */
+    .account-entry { flex-shrink: 0; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 52px; margin-top: 0.75rem; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 16px; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
+    .account-entry[hidden] { display: none; }
+    .agent-settings-content > .account-entry { margin: 0 0 20px; padding: 12px 16px; }
+    .account-entry:hover { background: var(--surface-hover); }
+    .account-entry:focus-visible, .account-sign-in button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .account-entry > span:last-child { display: grid; min-width: 0; }
+    .account-entry b { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+    .account-entry small { color: var(--secondary-color); font-size: 12px; line-height: 1.5; }
+    .account-entry.attention small { color: var(--primary-color); font-weight: 600; }
+    .account-avatar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--primary-color); color: var(--surface-color); font-size: 15px; font-weight: 600; line-height: 1; }
+    .account-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .account-avatar:has(img) { background: transparent; }
+    .account-avatar:empty { background: var(--surface-hover); }
+    .account-avatar:empty::before { content: ''; width: 18px; height: 18px; background: var(--secondary-color); -webkit-mask: var(--account-mark) center / contain no-repeat; mask: var(--account-mark) center / contain no-repeat;
+      --account-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E"); }
+    .account-user { display: flex; align-items: center; gap: 12px; }
+    .account-user > div { min-width: 0; }
+    .account-alert { margin: 14px 0; padding: 10px 14px; border-radius: 12px; background: var(--primary-bg); color: var(--text-color); font-size: 13px; }
+    .account-sign-in { max-width: 400px; margin: 0 auto; padding: 12px 6px; text-align: center; }
+    .account-sign-in h3 { margin: 0; color: var(--text-color); font-size: 20px; line-height: 1.4; }
+    .account-sign-in > p { margin: 8px 0 20px; font-size: 13px; }
+    .account-sign-in .account-alert { text-align: left; }
+    .account-method { position: relative; display: block; width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 48px; border: 1px solid var(--border-color); border-radius: 12px; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .account-method:hover { background: var(--surface-hover); }
+    .account-method:disabled { opacity: .5; cursor: default; }
+    .account-method svg { position: absolute; left: 16px; top: calc(50% - 9px); width: 18px; height: 18px; stroke-width: 1.8; }
+    .account-sign-in .account-switch { margin: 16px 0; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+    .account-switch button { min-height: 44px; padding: 4px; border: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; cursor: pointer; }
+    .account-sign-in .account-small { margin: 10px 0 0; color: var(--secondary-color); font-size: 12px; text-align: left; }
+    .account-small a { color: var(--primary-color); }
+
+    .agent-info-page[hidden] { display: none !important; }
+    .agent-info-page { padding-top: var(--magi-safe-top); }
+    .agent-info-page .agent-page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; flex-shrink: 0; height: var(--agent-header-height); margin: 0 -0.75rem 16px; padding: 0 6px; border-bottom: 1px solid var(--border-color); }
+    .agent-info-page .agent-page-title { margin: 0; padding: 0 4px; color: var(--primary-color); font: inherit; font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: normal; text-transform: none; text-align: center; overflow-wrap: anywhere; }
+    .agent-page-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--secondary-color); cursor: pointer; }
+    .agent-page-back:hover { color: var(--primary-color); }
+    .agent-page-back:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; border-radius: 50%; }
+
+    #agent-bug-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; max-width: 100%; }
+    #agent-bug-form > * { min-width: 0; overflow-wrap: anywhere; }
+
+    #agent-bug-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
+    #agent-bug-images:empty { display: none; }
+    #agent-bug-images li { position: relative; min-width: 0; aspect-ratio: 1; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 8px; }
+    #agent-bug-images img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+    #agent-bug-form #agent-bug-images button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); cursor: pointer; }
+    #agent-bug-images button::before { content: ''; position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-color); box-shadow: 0 1px 5px rgba(0,0,0,.25); }
+    #agent-bug-images button svg { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; }
+    #agent-bug-images button:hover::before { background: var(--surface-hover); }
+    #agent-bug-form.agent-about-content { align-content: start; }
+    #agent-bug-form .agent-about-card { display: grid; gap: 10px; margin: 0; }
+    #agent-bug-form .agent-bug-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    #agent-bug-form label { color: var(--text-color); font-size: 14px; font-weight: 600; line-height: 1.5; }
+    #agent-bug-form p { margin: 0; font-size: 12px; line-height: 1.6; }
+    #agent-bug-form #agent-bug-count { flex-shrink: 0; color: var(--secondary-color); font-size: 11px; }
+    #agent-bug-form #agent-bug-note, #agent-bug-form #agent-bug-limits { color: var(--secondary-color); }
+    #agent-bug-form textarea { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; resize: vertical; min-height: 150px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: transparent; color: var(--text-color, inherit); font: inherit; font-size: 16px; line-height: 1.5; }
+    #agent-bug-form .agent-bug-attach-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    #agent-bug-form .agent-bug-attach-row > div { min-width: 0; }
+    #agent-bug-form #agent-bug-attach, #agent-bug-form > button[type="submit"] { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 13px; cursor: pointer; }
+    #agent-bug-form #agent-bug-attach { flex-shrink: 0; }
+    #agent-bug-form > button[type="submit"] { justify-self: start; min-width: 120px; color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
+    #agent-bug-form #agent-bug-attach:disabled, #agent-bug-form > button[type="submit"]:disabled { opacity: .45; cursor: default; }
+    #agent-bug-form textarea:focus-visible, #agent-bug-form button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    /* iPhoneでMAGIを使う・保存されたチャット（トップページ）も同じカードと行で描く。 */
+    .agent-install-steps { margin: 0; padding: 0 16px; list-style: none; counter-reset: install-step; }
+    .agent-about-page .agent-install-steps li { position: relative; padding: 14px 0 14px 36px; color: var(--text-color); font-size: 13px; line-height: 1.7; counter-increment: install-step; }
+    .agent-about-page .agent-install-steps li + li { border-top: 1px solid var(--border-color); }
+    .agent-install-steps li::before { content: counter(install-step); position: absolute; left: 0; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-hover); color: var(--text-color); font-size: 12px; font-weight: 600; line-height: 24px; text-align: center; }
+    .agent-install-steps strong { color: var(--text-color); font-weight: 600; }
+    .agent-history-empty { margin-top: 0; padding: 28px 16px; color: var(--secondary-color); text-align: center; }
+    .agent-history-rows { margin-top: 0; padding-top: 0; padding-bottom: 0; }
+    .agent-history-row { display: flex; align-items: center; gap: 8px; }
+    .agent-history-row + .agent-history-row { border-top: 1px solid var(--border-color); }
+    .agent-history-row .btn-load-session { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0; border: 0; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
+    .agent-history-title { overflow: hidden; font-size: 14px; font-weight: 550; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
+    .agent-history-row .btn-load-session:hover .agent-history-title { color: var(--primary-color); }
+    .agent-history-row .btn-delete-session { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary-color); cursor: pointer; }
+    .agent-history-row .btn-delete-session:hover { color: var(--danger-color); background: var(--surface-hover); }
+    .agent-history-row button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 8px; }
+
+  /* 一時会話とパーソナライズ。既存のパネル・テーマを使う。 */
+#btn-temporary-agent { min-width: 44px; min-height: 40px; color: inherit; background: transparent; border: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+#btn-temporary-agent[aria-pressed="true"] { color: var(--primary-color, var(--accent, #7b91aa)); outline: 1px dashed currentColor; border-radius: 8px; }
+#btn-temporary-agent:focus-visible { outline: 2px solid currentColor; }
+#btn-temporary-agent:disabled { opacity: .4; cursor: default; }
+.agent-temporary [data-act="rate"], .agent-temporary [data-act="share"] { display: none !important; }
+/* 一時チャットの印: 使徒の仮面を丸くした形。オフは点線、オンは実線で面を薄く塗る（Claude のお化けの印と同じ考え方） */
+.temporary-mask { fill: currentColor; fill-opacity: 0; }
+.temporary-eye { fill: currentColor; stroke: none; }
+#btn-temporary-agent[aria-pressed="true"] svg { stroke-dasharray: none; }
+#btn-temporary-agent[aria-pressed="true"] .temporary-mask { fill-opacity: .22; }
+.agent-temporary-splash h2 { margin: 0 0 8px; font: inherit; font-size: 22px; font-weight: 600; }
+.agent-temporary-splash p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--secondary-color); }
+.agent-temporary-splash button { display: block; margin: 12px auto 0; min-height: 44px; padding: 6px 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.agent-temporary-splash [data-temporary-details] { text-decoration: underline; color: var(--secondary-color); }
+.agent-temporary-splash [data-temporary-personalization] { margin-top: 18px; font-weight: 600; font-size: 15px; }
+.agent-temporary-splash button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.agent-privacy-dialog { box-sizing: border-box; width: min(520px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow-y: auto; margin: auto; padding: 24px; color: var(--text-color); background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 18px; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; line-height: 1.7; }
+.agent-privacy-dialog::backdrop { background: rgba(0,0,0,.6); }
+.agent-privacy-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.agent-privacy-dialog h2 { margin: 0; font: inherit; font-size: 20px; font-weight: 600; }
+.agent-privacy-dialog h3 { margin: 20px 0 6px; font: inherit; font-weight: 600; }
+.agent-privacy-dialog p { margin: 8px 0; }
+.agent-privacy-dialog button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--border-color); border-radius: 10px; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+.agent-privacy-dialog [data-privacy-close] { flex: 0 0 44px; padding: 0; border: 0; }
+.agent-privacy-dialog fieldset { margin: 0; padding: 0; border: 0; }
+.agent-privacy-dialog legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.agent-privacy-dialog label { display: flex; align-items: center; gap: 16px; padding: 14px 0; cursor: pointer; }
+.agent-privacy-dialog input[type="radio"] { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; accent-color: var(--primary-color); }
+.agent-privacy-dialog strong { display: block; font-size: 17px; }
+.agent-privacy-dialog small { display: block; margin-top: 4px; color: var(--secondary-color); line-height: 1.7; }
+.agent-privacy-dialog button[type="submit"] { width: 100%; margin-top: 20px; font-weight: 600; color: var(--bg-color); background: var(--primary-color); border-color: var(--primary-color); }
+.agent-privacy-dialog :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+@media (max-width: 600px) { .agent-privacy-dialog { width: 100%; max-height: calc(100dvh - 16px); margin: auto 0 0; border-radius: 22px 22px 0 0; padding-bottom: max(24px, var(--magi-safe-bottom, env(safe-area-inset-bottom, 0px))); } }
+.agent-temporary-settings-dialog { width: min(520px, 100%); max-height: calc(100dvh - 16px); margin: auto auto 0; border-radius: 22px 22px 0 0; animation: agent-settings-in 280ms cubic-bezier(.2,.8,.2,1) both; }
+.agent-temporary-settings-dialog::backdrop { animation: agent-settings-shade-in 280ms ease-out both; }
+.agent-temporary-settings-dialog.is-closing { pointer-events: none; animation: agent-settings-out 180ms cubic-bezier(.4,0,1,1) both; }
+.agent-temporary-settings-dialog.is-closing::backdrop { animation: agent-settings-shade-out 180ms ease-in both; }
+@keyframes agent-settings-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes agent-settings-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes agent-settings-shade-in { from { background: rgba(0,0,0,0); } to { background: rgba(0,0,0,.6); } }
+@keyframes agent-settings-shade-out { from { background: rgba(0,0,0,.6); } to { background: rgba(0,0,0,0); } }
+@media (prefers-reduced-motion: reduce) { .agent-temporary-settings-dialog, .agent-temporary-settings-dialog::backdrop { animation: none !important; } }
+.agent-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }
+.agent-personalization-form .agent-setting { margin-top: 0; }
+.agent-setting [role="switch"] { position: relative; box-sizing: border-box; width: 52px; height: 44px; flex: 0 0 52px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.agent-setting [role="switch"]::before { content: ''; position: absolute; left: 2px; top: 8px; width: 48px; height: 28px; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 20px; background: var(--secondary-color); }
+.agent-setting [role="switch"] span { position: absolute; left: 6px; top: 12px; width: 20px; height: 20px; border-radius: 50%; background: white; transition: transform .15s; }
+.agent-setting [role="switch"][aria-checked="true"]::before { background: var(--primary-color); }
+.agent-setting [role="switch"][aria-checked="true"] span { transform: translateX(20px); }
+.agent-setting [role="switch"]:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.agent-setting [role="switch"]:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .agent-setting [role="switch"] span { transition: none; } }
+.agent-personalization-form { display: flex; flex-direction: column; gap: 12px; margin: 0; font-size: 14px; }
+.agent-personalization-form input[type="text"], .agent-personalization-form textarea { box-sizing: border-box; width: 100%; padding: 10px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; font: inherit; }
+.agent-personalization-form .personal-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.agent-personalization-form button:not([role="switch"]) { padding: 10px 12px; border: 1px solid currentColor; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
+    /* アプリ管理：短い説明と操作をカードに集め、詳細と編集欄は必要なときだけ開く。 */
+    #agent-settings-panel { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    #agent-settings-panel .agent-panel-body { display: block; }
+    #agent-settings-panel > .agent-settings-content { flex: 1; }
+    #agent-settings-panel [hidden] { display: none !important; }
+    #agent-settings-panel .agent-settings-content { width: 100%; max-width: 720px; min-height: 0; margin: 0 auto; padding: 6px 2px 28px; overflow-y: auto; }
+    #agent-settings-panel .agent-settings-section { margin-top: 26px; }
+    #agent-settings-panel .agent-settings-content > .agent-settings-section:first-child { margin-top: 0; }
+    #agent-settings-panel h3 { margin: 0 0 12px; color: var(--text-color); font-size: 14px; font-weight: 650; letter-spacing: .02em; }
+    #agent-settings-panel .agent-settings-card { --card-inset: 14px; margin-top: 10px; padding: var(--card-inset) 16px; border: 1px solid var(--border-color); border-radius: 16px; background: transparent; }
+    /* 操作行はタップ領域の内側に余白がある。カードの端ではその分を重ねない。 */
+    #agent-settings-panel .agent-settings-card > .native-settings-actions:only-child { margin-block: calc(-1 * var(--card-inset)); }
+    #agent-settings-panel #history-actions { margin-bottom: calc(-1 * var(--card-inset)); }
+    #agent-settings-panel .agent-settings-card > .agent-settings-meta:first-child { margin-top: 0; }
+    #agent-settings-panel .agent-setting { gap: 16px; margin: 0; }
+    #agent-settings-panel .agent-setting-copy { flex: 1; min-width: 0; }
+    #agent-settings-panel .agent-setting-title { display: block; color: var(--text-color); font-size: 14px; line-height: 1.5; font-weight: 600; }
+    #agent-settings-panel p { margin: 5px 0 0; color: var(--secondary-color); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+    #agent-settings-panel [role="status"]:empty { display: none; }
+    #agent-settings-panel [role="status"]:not(:empty) { margin-top: 10px; }
+    #agent-settings-panel .agent-setting-details { margin-top: 4px; }
+    #agent-settings-panel summary { cursor: pointer; list-style: none; }
+    #agent-settings-panel summary::-webkit-details-marker { display: none; }
+    #agent-settings-panel summary:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; border-radius: 4px; }
+    #agent-settings-panel .agent-setting-details > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: var(--primary-color); font-size: 12px; }
+    #agent-settings-panel .agent-setting-details:not([open]):last-child,
+    #agent-settings-panel .agent-setting-details:not([open]):has(+ [role="status"]:empty) { margin-bottom: -6px; }
+    #agent-settings-panel .agent-setting-details > p { margin: 0; padding-bottom: 4px; }
+    /* 開閉の印（FAQ・詳細を見る）: 字形ではなく 1em 四方の枠の中心で回すので、上下にずれない。
+       開くと 0.25 秒で上向きへ回り、中身は高さを伸ばして開く（対応ブラウザだけ。動きを減らす設定では一瞬で切り替える） */
+    .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after {
+      content: ''; flex-shrink: 0; width: 1.15em; height: 1.15em; margin: 0; background-color: currentColor;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .agent-about-faq details[open] > summary::after, #agent-settings-panel .agent-setting-details[open] > summary::after { transform: rotate(180deg); }
+    /* 「言語」の行は閉じていると右向き、開くと下向き */
+    #agent-settings-panel #btn-lang-value::after { width: 18px; height: 18px; transform: rotate(-90deg); }
+    #agent-settings-panel #btn-lang[aria-expanded="true"] #btn-lang-value::after { transform: none; }
+    @media (forced-colors: active) {
+      .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after { forced-color-adjust: none; background-color: CanvasText; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .agent-about-faq summary::after, #agent-settings-panel .agent-setting-details > summary::after, #agent-settings-panel #btn-lang-value::after { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+      /* 開閉の間だけ高さで切り取る。中の項目のフォーカス枠は切らないよう、はみ出しを少し許す */
+      .agent-about-faq details::details-content, #agent-settings-panel .agent-setting-details::details-content {
+        overflow: clip; overflow-clip-margin: 4px; interpolate-size: allow-keywords; transition: block-size .25s cubic-bezier(.2, 0, 0, 1), content-visibility .25s allow-discrete; }
+      .agent-about-faq details:not([open])::details-content, #agent-settings-panel .agent-setting-details:not([open])::details-content { block-size: 0; }
+    }
+    #agent-settings-panel .agent-personalization-form { display: block; font-size: 14px; }
+    #agent-settings-panel .agent-personalization-form > .agent-settings-fields { padding-top: 0; }
+    /* 記憶はパーソナライズの欄の中で、カスタム指示の下に別のカードで並べる */
+    #agent-settings-panel .agent-memory-form { margin-top: 12px; }
+    #agent-settings-panel .agent-settings-editor { margin-top: var(--card-inset); border-top: 1px solid var(--border-color); }
+    #agent-settings-panel .agent-settings-editor > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding-top: 4px; font-size: 13px; }
+    #agent-settings-panel .agent-settings-editor:not([open]) { margin-bottom: -10px; }
+    #agent-settings-panel .agent-settings-editor > summary span { flex-shrink: 0; color: var(--secondary-color); }
+    #agent-settings-panel .agent-settings-fields { display: grid; gap: 10px; padding-top: 6px; }
+    #agent-settings-panel .agent-settings-fields > label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+    #agent-settings-panel .agent-settings-fields small { color: var(--secondary-color); font-size: 10px; font-weight: 400; }
+    #agent-settings-panel .agent-personalization-form input[type="text"], #agent-settings-panel .agent-personalization-form textarea { min-width: 0; padding: 10px 12px; border-color: var(--border-color); border-radius: 10px; font-size: 16px; line-height: 1.5; }
+    #agent-settings-panel .personal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    #agent-settings-panel .personal-actions button, #agent-settings-panel .agent-setting-action { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 13px; cursor: pointer; }
+    #agent-settings-panel .personal-actions button[type="submit"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
+    /* 会話をまたぐ記憶（AGENT_MEMORY）の一覧。1件ずつ「直す」「削除」を右に並べ、直すときは入力欄に替える */
+    #agent-settings-panel .agent-memory-form { display: block; font-size: 14px; }
+    #agent-settings-panel .agent-memory-form textarea { min-width: 0; padding: 10px 12px; border-color: var(--border-color); border-radius: 10px; font-size: 16px; line-height: 1.5; }
+    #agent-settings-panel .agent-memory-list { display: grid; margin: 0; padding: 0; list-style: none; }
+    #agent-settings-panel .agent-memory-list:empty { display: none; }
+    #agent-settings-panel .agent-memory-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+    #agent-settings-panel .agent-memory-list li > span { overflow-wrap: anywhere; line-height: 1.5; }
+    #agent-settings-panel .agent-memory-list li > textarea { grid-column: 1 / -1; }
+    #agent-settings-panel .agent-memory-tools, #agent-settings-panel .agent-memory-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    #agent-settings-panel [data-memory] { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 999px; color: var(--text-color); background: var(--surface-hover); font: inherit; font-size: 12px; cursor: pointer; }
+    #agent-settings-panel [data-memory="save"] { color: var(--surface-color); background: var(--primary-color); font-weight: 600; }
+    #agent-settings-panel [data-memory]:disabled { opacity: .5; cursor: default; }
+    #agent-settings-panel [data-memory="delete"], #agent-settings-panel [data-memory="clear"] { color: var(--danger-color); }
+    #agent-settings-panel .native-settings-actions { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; }
+    #agent-settings-panel .native-settings-actions button { position: relative; display: grid; gap: 4px; min-height: 44px; padding: var(--card-inset) 22px var(--card-inset) 0; border: 0; border-radius: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; line-height: 1.5; font-weight: 550; text-align: left; cursor: pointer; }
+    #agent-settings-panel .native-settings-actions button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    #agent-settings-panel .native-settings-actions button:disabled { opacity: .5; cursor: wait; }
+    #agent-settings-panel .native-settings-actions button + button { border-top: 1px solid var(--border-color); }
+    #agent-settings-panel .native-settings-actions button::after { content: '›'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--secondary-color); font-size: 22px; font-weight: 400; }
+    #agent-settings-panel .native-settings-actions small { color: var(--secondary-color); font-size: 12px; font-weight: 400; }
+    #agent-settings-panel .native-settings-actions .agent-setting-danger { color: var(--danger-color); }
+    #agent-settings-panel .agent-color-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    #agent-settings-panel .agent-color-mode { display: grid; justify-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--secondary-color); font: inherit; font-size: 13px; line-height: 1.4; cursor: pointer; }
+    #agent-settings-panel .agent-color-art { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--border-color); }
+    #agent-settings-panel .agent-color-mode[aria-checked="true"] { color: var(--text-color); font-weight: 600; }
+    #agent-settings-panel .agent-color-mode[aria-checked="true"] .agent-color-art { box-shadow: 0 0 0 2px var(--primary-color); }
+    #agent-settings-panel .agent-color-mode:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 4px; }
+    #agent-settings-panel .agent-language { margin: var(--card-inset) 0 calc(-1 * var(--card-inset)); border-top: 1px solid var(--border-color); }
+    #agent-settings-panel .agent-language button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: var(--card-inset) 0; border: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer; }
+    #agent-settings-panel .agent-language button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    #agent-settings-panel #btn-lang-value { display: inline-flex; align-items: center; gap: 8px; color: var(--secondary-color); }
+    #agent-settings-panel #agent-language-options button { padding-left: 12px; border-top: 1px solid var(--border-color); }
+    #agent-settings-panel #agent-language-options button[aria-checked="true"]::after { content: '✓'; color: var(--primary-color); font-weight: 600; }
+    #agent-settings-panel .agent-settings-meta { color: var(--secondary-color); font-size: 11px; }
+
+    /* 撮影プレビュー。トップページとPWAで同じ表示・操作にする。映像をパネルいっぱいに出し、操作はカメラアプリと同じ形で重ねる。 */
+    #agent-camera-panel { padding: 0; background: #000; color: #fff; border-top-width: 0; }
+    #agent-camera-panel .agent-panel-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    #agent-camera-panel .agent-camera-body { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
+    #agent-camera-panel video, #agent-camera-panel .agent-camera-frozen { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; background: #000; }
+    #agent-camera-panel[data-facing="user"] video, #agent-camera-panel[data-facing="user"] .agent-camera-frozen { transform: scaleX(-1); }
+    #agent-camera-panel button { display: grid; place-items: center; padding: 0; color: #fff; background: rgba(0, 0, 0, 0.45); border: 0; border-radius: 50%; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    #agent-camera-panel button[hidden] { display: none; }
+    #agent-camera-panel button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    #agent-camera-panel .agent-camera-close { position: absolute; z-index: 2; top: calc(12px + var(--magi-safe-top, 0px)); left: calc(12px + var(--magi-safe-left, 0px)); width: 44px; height: 44px; }
+    /* 読み上げ用の状態は普段は見せない。エラーのときだけ、斜線のカメラと短い文を映像の位置に出す。 */
+    #agent-camera-panel .agent-camera-message { position: absolute; z-index: 1; left: 24px; right: 24px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; pointer-events: none; }
+    #agent-camera-panel .agent-camera-message svg { display: none; width: 40px; height: 40px; opacity: 0.8; }
+    #agent-camera-panel .agent-camera-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #agent-camera-panel[data-state="error"] .agent-camera-message svg { display: block; }
+    #agent-camera-panel[data-state="error"] .agent-camera-status { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; max-width: 22rem; font-size: 13px; line-height: 1.7; }
+    #agent-camera-panel[data-state="starting"] .agent-camera-message::before { content: ''; width: 32px; height: 32px; border: 3px solid rgba(255, 255, 255, 0.25); border-top-color: #fff; border-radius: 50%; animation: agent-camera-spin 0.9s linear infinite; }
+    @keyframes agent-camera-spin { to { transform: rotate(360deg); } }
+    /* 下端：左に写真、中央にシャッター（エラーのときは再試行）、右に前後の切り替え */
+    #agent-camera-panel .agent-camera-actions { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 28px calc(24px + var(--magi-safe-right, 0px)) calc(20px + var(--magi-safe-bottom, 0px)) calc(24px + var(--magi-safe-left, 0px)); background: linear-gradient(transparent, rgba(0, 0, 0, 0.5)); }
+    #agent-camera-panel [data-camera="photo"] { grid-area: 1 / 1; justify-self: start; width: 48px; height: 48px; border-radius: 12px; }
+    #agent-camera-panel [data-camera="switch"] { grid-area: 1 / 3; justify-self: end; width: 48px; height: 48px; }
+    /* エラーのとき：タッチ端末は中央にカメラアプリ・右に再試行。カメラアプリへ逃がせないPCは再試行を中央に置く */
+    #agent-camera-panel [data-camera="native"], #agent-camera-panel [data-camera="native"][hidden] + [data-camera="retry"] { grid-area: 1 / 2; justify-self: center; width: 64px; height: 64px; background: rgba(255, 255, 255, 0.2); }
+    #agent-camera-panel [data-camera="native"] svg, #agent-camera-panel [data-camera="native"][hidden] + [data-camera="retry"] svg { width: 28px; height: 28px; }
+    #agent-camera-panel [data-camera="retry"] { grid-area: 1 / 3; justify-self: end; width: 48px; height: 48px; }
+    #agent-camera-panel [data-camera="shoot"] { grid-area: 1 / 2; width: 72px; height: 72px; background: transparent; border: 4px solid #fff; transition: opacity var(--duration-fast, 0.15s); }
+    #agent-camera-panel [data-camera="shoot"]::after { content: ''; width: 56px; height: 56px; background: #fff; border-radius: 50%; transition: transform 0.1s ease; }
+    #agent-camera-panel [data-camera="shoot"]:active::after { transform: scale(0.86); }
+    #agent-camera-panel [data-camera="shoot"]:disabled, #agent-camera-panel [data-camera="switch"]:disabled { opacity: 0.4; cursor: default; }
+    #agent-camera-panel[data-state="error"] [data-camera="shoot"], #agent-camera-panel[data-state="error"] [data-camera="switch"] { display: none; }
+    .agent-camera-flash::after { content: ''; position: absolute; inset: 0; z-index: 3; background: #fff; pointer-events: none; animation: agent-camera-flash 0.18s ease-out forwards; }
+    @keyframes agent-camera-flash { from { opacity: 0.85; } to { opacity: 0; } }
+    .agent-camera-fly { position: fixed; z-index: 9999; object-fit: cover; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { .agent-camera-flash::after { animation: none; opacity: 0; } }
+
+</style>
+</head>
+<!-- data-clarity-mask: 会話と名前を Microsoft Clarity の記録に写さない -->
+<body data-clarity-mask="true">
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59NWV9XK"
+  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
+  <div id="app">
+    <header id="bar">
+      <button id="btn-history-agent" class="icon-btn" title="Chats" aria-label="Chats" data-ja-title="チャット" data-ja-aria="チャット" aria-haspopup="dialog" aria-expanded="false">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
+      <div class="title glow"><span id="bar-title">MAGI</span></div>
+      <div class="actions">
+        <div class="usage-wrap" hidden>
+          <button id="btn-usage" class="icon-btn" title="Today's usage" aria-label="Today's usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="agent-usage-pop">
+            <svg class="usage-ring" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle class="usage-track" cx="12" cy="12" r="8.5"/><circle class="usage-fill" cx="12" cy="12" r="8.5" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 12 12)"/></svg>
+          </button>
+          <div id="agent-usage-pop" class="header-pop hidden" role="dialog" aria-label="Today's usage" data-ja-aria="今日の利用"></div>
+        </div>
+        <button id="btn-temporary-agent" type="button" aria-label="Temporary chat" aria-pressed="false"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2.4"><path class="temporary-mask" d="M12 2.6C7 2.6 3.6 5.9 3.6 10c0 3 1.7 5 3.9 6.3 1.5.9 2.4 2.2 2.9 3.6.4 1.1.9 1.6 1.6 1.6s1.2-.5 1.6-1.6c.5-1.4 1.4-2.7 2.9-3.6 2.2-1.3 3.9-3.3 3.9-6.3 0-4.1-3.4-7.4-8.4-7.4Z"/><circle class="temporary-eye" cx="8.8" cy="10.2" r="2.2"/><circle class="temporary-eye" cx="15.2" cy="10.2" r="2.2"/></svg></button>
+        <div class="kebab-wrap">
+          <button id="btn-more-agent" class="icon-btn" title="More options" aria-label="More options" data-ja-title="その他の操作" data-ja-aria="その他の操作" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-more-dropdown">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+          </button>
+          <div id="agent-more-dropdown" class="header-pop hidden">
+            <button id="btn-share-agent" type="button" title="Share / copy conversation" data-ja-title="会話を共有・コピー" disabled>
+              <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              <span class="menu-label" data-ja="会話を共有">Share conversation</span>
+            </button>
+            <button id="btn-settings-agent" type="button">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+              <span class="menu-label" data-ja="設定">Settings</span>
+              <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <button id="btn-about-agent" type="button">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10v1"/></svg>
+              <span class="menu-label" data-ja="MAGIについて">About MAGI</span>
+              <svg class="menu-next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 読み上げ領域にしない。回答は本文を1文字ずつ書き換えて流れ、考え中の秒数も毎秒変わるので、
+         ここを読み上げると延々と読み続ける。終わった往復とエラーは #agent-status が1回だけ知らせる。 -->
+    <div id="app-update" class="app-update" hidden role="status"><span class="app-update-text"></span><a href="https://tk.st/magi-app/android/" target="_blank" rel="noopener noreferrer">Download</a><button type="button" aria-label="Dismiss this version">×</button></div>
+    <div id="agent-log"></div>
+    <div id="agent-status" class="sr-only" aria-live="polite"></div>
+    <div id="agent-compose-area">
+      <button id="agent-scroll-bottom" type="button" hidden aria-label="Jump to latest message" data-ja-aria="最新のメッセージへ移動" title="Jump to latest message" data-ja-title="最新のメッセージへ移動" aria-controls="agent-log">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
+      </button>
+
+      <div id="agent-attach-tray" class="hidden"></div>
+      <div id="agent-shared-tray" hidden></div>
+      <div id="agent-inputline">
+        <input type="file" id="agent-file" class="hidden" accept="image/*" multiple aria-hidden="true" tabindex="-1" />
+        <div id="agent-composer">
+          <div id="agent-voice-meter" hidden>
+            <button type="button" id="agent-voice-cancel" aria-label="Cancel voice input" data-ja-aria="音声入力を中止">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M6 18L18 6"/></svg>
+            </button>
+            <div class="voice-track">
+              <span id="agent-voice-state" role="status"></span>
+              <span id="agent-voice-wave" aria-hidden="true"></span>
+              <div id="agent-voice-interim" aria-live="polite"></div>
+            </div>
+            <button type="button" id="agent-voice-stop" aria-label="Stop voice input" data-ja-aria="音声入力を停止"></button>
+          </div>
+          <button id="agent-mode-pill" type="button" title="Reply mode" data-ja-title="返答のモード" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-mode-menu" hidden><span class="mode-pill-label"></span></button>
+          <div id="agent-attach-menu" role="menu" aria-label="Add photos and files" data-ja-aria="写真やファイルを追加" hidden>
+            <button type="button" role="menuitem" data-source="camera"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span data-ja="カメラ">Camera</span></button>
+            <button type="button" role="menuitem" data-source="photo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span data-ja="写真">Photos</span></button>
+            <button type="button" role="menuitem" data-source="file"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span data-ja="ファイル">Files</span></button>
+          </div>
+          <button id="agent-attach" title="Add photos and files" aria-label="Add photos and files" data-ja-title="写真やファイルを追加" data-ja-aria="写真やファイルを追加" aria-haspopup="menu" aria-expanded="false">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <div id="agent-input-wrap">
+            <!-- 内容に合わせて伸び縮みする（fitAgentInput）。PC は Enter で送信・Shift+Enter で改行、スマホは Enter で改行 -->
+            <textarea id="agent-input" rows="1" autocomplete="off" spellcheck="false" maxlength="1000" placeholder="Ask MAGI" aria-label="Message MAGI" data-ja-aria="MAGIへのメッセージ"></textarea>
+            <!-- 次の質問の予測。入力欄が空のときだけ薄く重ね、› で入力欄に入れる（Worker の suggest イベント） -->
+            <div id="agent-suggest" hidden><span id="agent-suggest-text"></span><button type="button" id="agent-suggest-use" title="Use this question" data-ja-title="この質問を使う"
+                aria-label="Use the suggested question"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button></div>
+          </div>
+          <!-- 返答のモード（AGENT_REPLY_MODE）。討議＝3人格が討議してから答える、高速＝討議を省いて統合人格が直接答える -->
+          <div id="agent-mode-menu" role="menu" aria-label="Reply mode" data-ja-aria="返答のモード" hidden>
+            <button type="button" role="menuitemradio" data-mode="debate" aria-checked="true"><span class="agent-mode-name" data-ja="討議">Debate</span><span class="agent-mode-desc" data-ja="3人格が討議してから答える">Three personas debate, then reply</span></button>
+            <button type="button" role="menuitemradio" data-mode="fast" aria-checked="false"><span class="agent-mode-name" data-ja="高速">Fast</span><span class="agent-mode-desc" data-ja="討議を省き、Shinya Takeda が直接答える">Skip the debate; Shinya Takeda replies directly</span></button>
+                <button type="button" role="menuitemradio" data-mode="vote" aria-checked="false"><span class="agent-mode-name" data-ja="採決">MAGI</span><span class="agent-mode-desc" data-ja="賛否を問える相談で3人格が投票">Three personas vote on eligible decisions</span></button>
+          </div>
+          <button id="agent-mode" type="button" title="Reply mode" data-ja-title="返答のモード" aria-haspopup="menu" aria-expanded="false"><span data-mode-label="debate" data-ja="討議">Debate</span><span data-mode-label="fast" data-ja="高速" hidden>Fast</span><span data-mode-label="vote" data-ja="採決" hidden>MAGI</span><span data-mode-label="direct" data-ja="個別" hidden>Direct</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button id="agent-voice" type="button" title="Voice input" aria-label="Voice input" data-ja-aria="音声入力" aria-pressed="false" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button>
+          <button id="agent-send" class="is-empty" title="Send" aria-label="Send">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="share-image.js?v=20261102_2"></script>
+  <script src="web-history.js?v=20261222_1"></script>
+  <script src="app.js?v=20261226_1"></script>
+  <script src="account.js?v=20261225_3"></script>
+</body>
+</html>

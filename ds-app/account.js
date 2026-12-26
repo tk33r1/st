@@ -1,0 +1,733 @@
+/* MAGI の画面（iPhone・PC の Web アプリと Android アプリ）の、tk.st のアカウントと同期。設計は workers/accounts/ログイン設計書.md。
+ * - Web アプリは、同じ tk.st の Cookie でサインインする。iPhone のホーム画面のアプリは Safari と保存が別なので、ここでサインインする。
+ * - Android アプリは、端末のブラウザでサインインし、アプリへ戻ったときの1回限りの合図を、アプリ用の合い鍵に替える（accountReceive）。
+ * - 方法の追加とアカウントの削除は、トップページの「アカウントの管理」でする。
+ * app.js の後に読む。app.js からは accountDeleted・accountTouch・accountReceive・paintAccount・showAccountPanel を呼ぶ。 */
+// ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）
+/* - 端末の保存はそのまま使い、アカウントの内容と両方向に合わせる。どちらかを黙って捨てない。
+ * - 会話ごとに「最後に合わせた版」（rev と中身の hash）を覚え、片方だけが変わっていればそちらを採る。両方で変わっていれば、
+ *   続きになっている方（長い方）を採り、枝分かれしていれば両方を別の会話として残す。
+ * - ほかの端末から消すのは、本人が消した会話だけ。上限で一覧から外れた会話や、ブラウザが消した保存は、削除とみなさない。
+ * - 設定は、最後に合わせた中身（body）も覚える。記憶を両方の端末で変えたとき、消した項目と増えた項目を見分けるため。
+ * - 保存量の上限で断られた分（full）は、中身が変わるか、何かが消えて空きができるか、1日たつまで送り直さない。
+ * - 呼び方は、プロフィールの名前と同じもの（accounts Worker がそろえる）。カスタム指示が両方で違うときは、どちらを使うかを本人に選んでもらうまで、どちらも変えない。
+ * - 画像の付いた会話は送らない（画像を落とした写しが、元の会話を上書きしないように）。一時チャットは扱わない。 */
+function createAccountSync(io) {
+  var STATE = 'magi_sync_v1', DELETED = 'magi_sync_deleted_v1', CHOICES = 'magi_sync_choices_v1', CLEARED = 'magi_history_cleared';
+  var MAX_BYTES = 950000, BATCH_BYTES = 1200000, BATCH_ITEMS = 10;
+  var running = null, again = false;
+  function read(key, fallback) { try { return JSON.parse(io.storage.getItem(key)) || fallback; } catch (_) { return fallback; } }
+  function write(key, value) { io.storage.setItem(key, JSON.stringify(value)); }
+  function table(value) { return Object.assign(Object.create(null), value); }
+  function state() {
+    var s = read(STATE, null);
+    if (!s || s.v !== 1) return { v: 1, owner: null, on: false, cursor: 0, items: table(), full: table() };
+    s.items = table(s.items); s.full = table(s.full);
+    return s;
+  }
+  // 動いている間に本人がオフにした・アカウントを替えたなら、その状態を書き戻さずに止まる
+  function save(s) {
+    var now = state();
+    if (!now.on || now.owner !== s.owner || now.epoch !== s.epoch) throw stop('off');
+    write(STATE, s);
+  }
+  function choices() { return table(read(CHOICES, {})); }
+  function deletions() { return table(read(DELETED, {})); }
+  function forget(key) { var d = deletions(); if (key in d) { delete d[key]; write(DELETED, d); } }
+  function stop(reason) { var error = new Error(reason); error.code = reason; return error; }
+  function starts(short, long) {
+    return short.length <= long.length && short.every(function (row, i) { return JSON.stringify(row) === JSON.stringify(long[i]); });
+  }
+  // 「履歴をすべて削除」はこの端末だけの操作。アカウントの会話を巻き込まず、通信の途中で消しても戻さないように、同期を止める
+  function checkCleared(s) { if (s.cleared !== io.storage.getItem(CLEARED)) { turnOff(); throw stop('cleared'); } }
+  // 受け取った変更を端末に重ねる。読むところから書くところまで待たない（間に会話が進むと、古い一覧で上書きする）
+  async function apply(s, items) {
+    if (io.busy()) throw stop('busy');
+    checkCleared(s);
+    var chats = io.readChats();
+    if (!chats) throw stop('storage');
+    var list = chats.slice(), touched = [], copies = 0, settings = io.readSettings(), changed = {}, asked = choices(), dropped = deletions();
+    items.forEach(function (item) {
+      var known = s.items[item.id];
+      if (item.body === null) s.full = table(); // 空きができた。断られた分も送り直す
+      if (item.id.indexOf('set:') === 0) {
+        var name = item.id.slice(4), own = settings[name], theirs = item.body === null ? null : io.cleanSetting(name, item.body);
+        if (theirs === null) { s.items[item.id] = { rev: item.rev, hash: own === undefined ? '' : io.hash(own) }; return; }
+        s.items[item.id] = { rev: item.rev, hash: io.hash(theirs), body: theirs };
+        var pending = name in asked;
+        if (own === theirs) { if (pending) { delete asked[name]; write(CHOICES, asked); } return; }
+        // 両方で変わっていれば、混ぜ方は mergeSetting が決める。文字列でなければ、本人に選んでもらうもの（{ own } は、選んでもらう間この端末で使う中身）
+        var both = own !== undefined && !(known && known.hash === io.hash(own));
+        var value = both ? io.mergeSetting(name, own, theirs, known && known.body, pending) : theirs, ask = typeof value !== 'string';
+        if (ask) { asked[name] = theirs; value = value ? value.own : own; }
+        else if (pending) delete asked[name];
+        if (ask || pending) write(CHOICES, asked);
+        if (value !== own) settings[name] = changed[name] = value;
+        return;
+      }
+      if (item.id.indexOf('chat:') !== 0) return;
+      var id = item.id.slice(5), at = list.findIndex(function (row) { return row.id === id; }), local = at < 0 ? null : list[at];
+      var mine = local && io.cleanChat(local), mineHash = mine ? io.hash(JSON.stringify(mine)) : '';
+      if (item.body === null) {
+        if (item.id in dropped) forget(item.id);
+        if (mine && known && known.hash === mineHash) { list.splice(at, 1); touched.push(id); delete s.items[item.id]; }
+        else if (local) s.items[item.id] = { rev: item.rev, hash: '' }; // この端末で続きを書いていた。消さずに送り直す
+        else delete s.items[item.id];
+        return;
+      }
+      var remote = io.cleanChat(item.body);
+      if (!remote || remote.id !== id) { s.items[item.id] = { rev: item.rev, hash: mineHash, skip: true }; return; }
+      var remoteHash = io.hash(JSON.stringify(remote));
+      if (item.id in dropped) {
+        if (known && known.rev === item.rev) return;
+        forget(item.id); // 消した後に、ほかの端末で続きが書かれていた。その続きを残す
+      }
+      if (local && !mine) { s.items[item.id] = { rev: item.rev, hash: '', skip: true }; return; } // この端末で画像を足した会話は、端末の内容を残す
+      var before = known && known.hash;
+      s.items[item.id] = { rev: item.rev, hash: remoteHash };
+      if (!local) { if (known && known.rev === item.rev) return; list.push(remote); touched.push(id); return; }
+      if (mineHash === remoteHash) return;
+      if (before !== mineHash) {
+        var same = starts(mine.history, remote.history) && starts(remote.history, mine.history);
+        if (same ? mine.timestamp > remote.timestamp : starts(remote.history, mine.history)) return; // 端末の方が先に進んでいる。このあと送る
+        if (!starts(mine.history, remote.history)) { list.push(Object.assign({}, local, { id: io.newId() })); copies++; }
+      }
+      list[at] = remote; touched.push(id);
+    });
+    // 一覧の上限で外してよいのは、アカウントと同じ中身だと確かめた会話だけ
+    if (touched.length || copies) await io.writeChats(list, touched, function (row) {
+      var chat = io.cleanChat(row), known = chat && s.items['chat:' + chat.id];
+      return !!known && known.hash === io.hash(JSON.stringify(chat));
+    });
+    if (Object.keys(changed).length) io.writeSettings(changed);
+    if (copies) io.onCopies(copies);
+  }
+  async function pull(s) {
+    for (;;) {
+      var page = await io.request('GET', 'magi/sync?epoch=' + s.epoch + '&since=' + s.cursor);
+      if (page.items.length) await apply(s, page.items);
+      s.cursor = page.cursor;
+      save(s);
+      if (!page.more) return;
+    }
+  }
+  // この端末の変更を送る。ほかの端末が先に書いていたら混ぜて、もう一度送る（戻り値 true）
+  async function push(s, report) {
+    if (io.busy()) throw stop('busy');
+    checkCleared(s);
+    var chats = io.readChats(), queue = [], dropped = deletions(), settings = io.readSettings(), asked = choices(), retry = false;
+    if (!chats) throw stop('storage');
+    report.skipped = 0;
+    Object.keys(dropped).forEach(function (key) {
+      if (s.items[key]) queue.push({ id: key, base: s.items[key].rev, body: null, bytes: 0 });
+      else forget(key); // まだ送っていない会話だった
+    });
+    function add(key, body, hash) {
+      var known = s.items[key];
+      if (known && known.hash === hash) return;
+      if (s.full[key] === hash) { report.full = true; return; }
+      var bytes = new TextEncoder().encode(JSON.stringify(body)).length;
+      if (bytes > MAX_BYTES) { report.skipped++; return; }
+      queue.push({ id: key, base: known ? known.rev : 0, body: body, hash: hash, bytes: bytes });
+    }
+    chats.forEach(function (row) {
+      if (('chat:' + row.id) in dropped) return;
+      var chat = io.cleanChat(row);
+      if (chat) add('chat:' + chat.id, chat, io.hash(JSON.stringify(chat))); else report.skipped++;
+    });
+    Object.keys(settings).forEach(function (name) { if (!(name in asked)) add('set:' + name, settings[name], io.hash(settings[name])); });
+    while (queue.length) {
+      var batch = [], bytes = 0;
+      while (queue.length && batch.length < BATCH_ITEMS && (!batch.length || bytes + queue[0].bytes <= BATCH_BYTES)) { bytes += queue[0].bytes; batch.push(queue.shift()); }
+      var answer = await io.request('POST', 'magi/sync', { epoch: s.epoch, items: batch.map(function (row) { return { id: row.id, base: row.base, body: row.body }; }) });
+      var conflicts = [];
+      answer.results.forEach(function (result) {
+        var sent = batch.find(function (row) { return row.id === result.id; });
+        if (result.status === 'ok') {
+          delete s.full[sent.id];
+          if (sent.body === null) { forget(sent.id); delete s.items[sent.id]; s.full = table(); }
+          else { s.items[sent.id] = { rev: result.rev, hash: sent.hash }; if (sent.id.indexOf('set:') === 0) s.items[sent.id].body = sent.body; }
+          if (result.rev === s.cursor + 1) s.cursor = result.rev; // 自分の書き込みだけなら、受け取り直さない
+        }
+        else if (result.status === 'conflict') { conflicts.push(result); retry = true; }
+        else if (result.status === 'full') { report.full = true; s.full[sent.id] = sent.hash; }
+        else retry = true;
+      });
+      if (conflicts.length) await apply(s, conflicts);
+      save(s);
+    }
+    return retry;
+  }
+  async function run(owner) {
+    var s = state(), report = { skipped: 0, full: false };
+    if (!s.on || s.owner !== owner) return null;
+    if (io.busy()) throw stop('busy');
+    checkCleared(s);
+    var chats = io.readChats();
+    // 会話の保存だけがブラウザに消された。最初から受け取り直す
+    if (chats && !chats.length && Object.keys(s.items).some(function (key) { return key.indexOf('chat:') === 0 && !s.items[key].skip; })
+      && !Object.keys(deletions()).length) {
+      Object.keys(s.items).forEach(function (key) { if (key.indexOf('chat:') === 0) delete s.items[key]; });
+      s.cursor = 0;
+    }
+    if (!(io.now() - s.fullAt < 86400000)) { s.full = table(); s.fullAt = io.now(); }
+    // 送ってから受け取る。先に受け取ると、この端末にしか無い会話が、送る前に一覧の上限で外れる
+    var more = await push(s, report);
+    await pull(s);
+    for (var i = 0; i < 4 && (more || i === 0); i++) { more = await push(s, report); if (more) await pull(s); }
+    s.at = io.now(); save(s);
+    return report;
+  }
+  function turnOff() { var s = state(); s.on = false; delete s.left; write(STATE, s); }
+  return {
+    state: state,
+    turnOn: function (owner, epoch) {
+      var s = state();
+      // 同じ人が戻ったら、続きから始める。サインアウト中の設定の変更を、アカウントの古い内容で上書きしないため
+      if (s.left && s.owner === owner && s.epoch === epoch && s.cleared === io.storage.getItem(CLEARED)) { s.on = true; delete s.left; write(STATE, s); return; }
+      io.startSettings();
+      write(STATE, { v: 1, owner: owner, epoch: epoch, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
+      write(DELETED, {}); write(CHOICES, {});
+    },
+    turnOff: turnOff,
+    // サインアウト。最後に合わせた版と、まだ送っていない削除の印を残して止める。別のアカウントの続きには触らない
+    leave: function (owner) { var s = state(); if (s.owner !== owner) return; s.on = false; s.left = true; write(STATE, s); },
+    deleted: function (id) { if (!state().on) return; var d = deletions(); d['chat:' + id] = 1; try { write(DELETED, d); } catch (_) {} }, // 容量が足りず印を残せなくても、この端末の削除は止めない
+    choices: function () { return Object.keys(choices()); },
+    choose: function (name, account) {
+      var asked = choices(), theirs = asked[name];
+      delete asked[name]; write(CHOICES, asked);
+      if (account && theirs !== undefined) { var values = {}; values[name] = io.takeSetting(name, io.readSettings()[name], theirs); io.writeSettings(values); }
+    },
+    // 重なった呼び出しは1つにまとめ、終わってからもう一度だけ動かす
+    run: function (owner) {
+      if (running) { again = true; return running; }
+      running = Promise.resolve(io.lock(function () { return run(owner); })).finally(function () { running = null; if (again) { again = false; io.schedule(); } });
+      return running;
+    }
+  };
+}
+// ACCOUNT_SYNC_END
+// ACCOUNT_DATA_BEGIN（同期する会話と設定の検査。MAGI のアプリの account.js と同じ中身。test-accounts.mjs が一致を確かめる）
+const ACCOUNT_SETTINGS = ['magi_personalization_v1', 'magi_memory_v1', 'magi_reply_mode', 'magi_debate_open', 'magi_mode_enabled', 'magi_emoji_recent'];
+// 会話と設定の検査は、書き出し・読み込みと同じものを通す（壊れた値や、知らない設定を入れない）
+function accountCleanChat(row) {
+  try {
+    const chat = agentImportSession(row, 0);
+    // 共有した記事（Android だけ）の付いた会話も送らない。ほかの端末が、記事の無い写しで上書きしないように
+    return chat && !chat.shared && !/"type":"image_url"/.test(JSON.stringify(chat.history)) ? chat : null;
+  } catch (_) { return null; }
+}
+function accountCleanSetting(name, value) {
+  if (!ACCOUNT_SETTINGS.includes(name)) return null;
+  try { return agentParseImport(JSON.stringify({ schema: AGENT_EXPORT_SCHEMA, version: 2, sessions: [], settings: { [name]: value } })).settings[name] ?? null; }
+  catch (_) { return null; }
+}
+// base は、この端末が最後にアカウントと合わせた中身（初めて合わせるときは無い）
+function accountMergeSetting(name, own, theirs, base, pending) {
+  if (name === 'magi_personalization_v1') {
+    // 片方だけが変えた項目は、変えた方を採る。両方で変わっていれば、呼び方はアカウントの方（プロフィールの名前と同じもの）、カスタム指示は空でない方
+    const mine = JSON.parse(own), account = JSON.parse(theirs), before = base ? JSON.parse(base) : {};
+    const pick = (key, last = before[key]) => {
+      const a = mine[key], b = account[key];
+      return b === last ? a : a === last || a === b || !a.trim() ? b : !b.trim() ? a : null;
+    };
+    const called = pick('preferred_name') ?? account.preferred_name, instructions = pick('custom_instructions', pending ? null : before.custom_instructions); // 選んでもらっている間は、前に合わせた版が無いものとして比べる
+    const merged = accountCleanSetting(name, JSON.stringify({ version: 1, enabled: true, preferred_name: called, custom_instructions: instructions ?? mine.custom_instructions })) ?? theirs;
+    return instructions === null ? { own: merged } : merged; // 指示は本人に選んでもらう。呼び方は、選ぶ前からそろえておく
+  }
+  if (name !== 'magi_memory_v1') return theirs;
+  // 記憶は両方の項目を合わせる。ただし、前回は両方にあって片方から消えた項目は、消したものとして戻さない
+  const mine = JSON.parse(own), merged = JSON.parse(theirs), before = base ? JSON.parse(base) : null;
+  const keysOf = value => new Set(value.items.map(item => agentMemoryKey(item.text)));
+  const synced = before ? keysOf(before) : new Set(), kept = keysOf(mine), keys = keysOf(merged);
+  if (before && mine.enabled !== before.enabled) merged.enabled = mine.enabled;
+  merged.items = merged.items.filter(item => kept.has(agentMemoryKey(item.text)) || !synced.has(agentMemoryKey(item.text)));
+  for (const item of mine.items) {
+    if (keys.has(agentMemoryKey(item.text)) || synced.has(agentMemoryKey(item.text)) || merged.items.length >= AGENT_MEMORY_MAX
+      || agentMemoryLength(merged.items) + Array.from(item.text).length > AGENT_MEMORY_TOTAL_MAX) continue;
+    keys.add(agentMemoryKey(item.text)); merged.items.push(item);
+  }
+  return accountCleanSetting(name, JSON.stringify(merged)) ?? theirs;
+}
+// 本人がアカウントの内容を選んだとき。選ぶのはカスタム指示だけで、呼び方はこの端末の今のものを残す
+function accountTakeSetting(name, own, theirs) {
+  if (name !== 'magi_personalization_v1' || own === undefined) return theirs;
+  return accountCleanSetting(name, JSON.stringify({ ...JSON.parse(theirs), enabled: true, preferred_name: JSON.parse(own).preferred_name })) ?? theirs;
+}
+function accountReadSettings() {
+  const out = {};
+  for (const name of ACCOUNT_SETTINGS) {
+    const value = safeGet(name), clean = value === null ? null : accountCleanSetting(name, value);
+    if (clean !== null) out[name] = clean;
+  }
+  return out;
+}
+// ACCOUNT_DATA_END
+// サインインのボタンのマーク（Iconify の logos と simple-icons、CC0）
+const ACCOUNT_ICONS = {
+  google: '<svg aria-hidden="true" viewBox="0 0 256 262"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></svg>',
+  github: '<svg aria-hidden="true" viewBox="0 0 256 250"><path fill="currentColor" d="M128.001 0C57.317 0 0 57.307 0 128.001c0 56.554 36.676 104.535 87.535 121.46c6.397 1.185 8.746-2.777 8.746-6.158c0-3.052-.12-13.135-.174-23.83c-35.61 7.742-43.124-15.103-43.124-15.103c-5.823-14.795-14.213-18.73-14.213-18.73c-11.613-7.944.876-7.78.876-7.78c12.853.902 19.621 13.19 19.621 13.19c11.417 19.568 29.945 13.911 37.249 10.64c1.149-8.272 4.466-13.92 8.127-17.116c-28.431-3.236-58.318-14.212-58.318-63.258c0-13.975 5-25.394 13.188-34.358c-1.329-3.224-5.71-16.242 1.24-33.874c0 0 10.749-3.44 35.21 13.121c10.21-2.836 21.16-4.258 32.038-4.307c10.878.049 21.837 1.47 32.066 4.307c24.431-16.56 35.165-13.12 35.165-13.12c6.967 17.63 2.584 30.65 1.255 33.873c8.207 8.964 13.173 20.383 13.173 34.358c0 49.163-29.944 59.988-58.447 63.157c4.591 3.972 8.682 11.762 8.682 23.704c0 17.126-.148 30.91-.148 35.126c0 3.407 2.304 7.398 8.792 6.14C219.37 232.5 256 184.537 256 128.002C256 57.307 198.691 0 128.001 0m-80.06 182.34c-.282.636-1.283.827-2.194.39c-.929-.417-1.45-1.284-1.15-1.922c.276-.655 1.279-.838 2.205-.399c.93.418 1.46 1.293 1.139 1.931m6.296 5.618c-.61.566-1.804.303-2.614-.591c-.837-.892-.994-2.086-.375-2.66c.63-.566 1.787-.301 2.626.591c.838.903 1 2.088.363 2.66m4.32 7.188c-.785.545-2.067.034-2.86-1.104c-.784-1.138-.784-2.503.017-3.05c.795-.547 2.058-.055 2.861 1.075c.782 1.157.782 2.522-.019 3.08m7.304 8.325c-.701.774-2.196.566-3.29-.49c-1.119-1.032-1.43-2.496-.726-3.27c.71-.776 2.213-.558 3.315.49c1.11 1.03 1.45 2.505.701 3.27m9.442 2.81c-.31 1.003-1.75 1.459-3.199 1.033c-1.448-.439-2.395-1.613-2.103-2.626c.301-1.01 1.747-1.484 3.207-1.028c1.446.436 2.396 1.602 2.095 2.622m10.744 1.193c.036 1.055-1.193 1.93-2.715 1.95c-1.53.034-2.769-.82-2.786-1.86c0-1.065 1.202-1.932 2.733-1.958c1.522-.03 2.768.818 2.768 1.868m10.555-.405c.182 1.03-.875 2.088-2.387 2.37c-1.485.271-2.861-.365-3.05-1.386c-.184-1.056.893-2.114 2.376-2.387c1.514-.263 2.868.356 3.061 1.403"/></svg>',
+  line: '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#06c755" d="M19.365 9.863a.631.631 0 0 1 0 1.261H17.61v1.125h1.755a.63.63 0 1 1 0 1.259h-2.386a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63h2.386a.63.63 0 0 1-.003 1.26H17.61v1.125zm-3.855 3.016a.63.63 0 0 1-.631.627a.62.62 0 0 1-.51-.25l-2.443-3.317v2.94a.63.63 0 0 1-1.257 0V8.108a.627.627 0 0 1 .624-.628c.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63c.345 0 .63.285.63.63zm-5.741 0a.63.63 0 0 1-.631.629a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63c.346 0 .628.285.628.63zm-2.466.629H4.917a.634.634 0 0 1-.63-.629V8.108c0-.345.285-.63.63-.63c.348 0 .63.285.63.63v4.141h1.756a.63.63 0 0 1 0 1.259M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608c.391.082.923.258 1.058.59c.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645c1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>',
+  key: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5" /><path d="m11.3 11.7 8.7-8.7M16 7l3 3" /></svg>'
+};
+const ACCOUNT_SITE = 'https://tk.st', ACCOUNT_RETURN = '/user/app';
+const accountStartKey = 'tk.account.start', accountPendingKey = 'magi_account_pending';
+const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Email', 'メールアドレス'] };
+const accountMethodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
+// 保存を止めているブラウザでは使えない（読むだけで例外になる）
+const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return !!window.MagiWebHistory; } catch (_) { return false; } })();
+const accountAllowed = accountStorage && (nativeAndroid || location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost');
+// accountTold は、画面を閉じていても1回だけ知らせた、同期が続けられない理由。直るまで印を付ける
+let account = null, accountBusy = false, accountSignup = false, accountNote = '', accountSyncNote = '', accountTold = '', accountSyncShown = false, accountTimer = 0, accountCode = null;
+
+const accountStored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+const accountStore = (key, value) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (_) {} };
+
+// 画面を閉じる・離れるときの送信は、小さければブラウザに最後まで送らせる（keepalive で送れるのは合わせて 64KB まで）
+const accountLeaving = text => document.visibilityState === 'hidden' && (!text || text.length < 20000);
+async function accountRequest(method, path, body, retried = false) {
+  const ref = account?.user?.ref, text = body ? JSON.stringify(body) : undefined;
+  let response, data;
+  if (nativeAndroid) {
+    // 合い鍵はアプリ（MagiAccountPlugin）だけが持ち、この画面には渡さない
+    const answer = await accountPlugin().request({ method, path, ...(ref ? { ref } : {}), ...(text ? { body: text } : {}) });
+    response = { ok: answer.status >= 200 && answer.status < 300, status: answer.status };
+    data = safeParse(answer.body, null);
+  } else {
+    response = await fetch('/user/api/' + path, {
+      method, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(30000),
+      headers: { ...(ref ? { 'X-ST-Account': ref } : {}), ...(body ? { 'Content-Type': 'application/json', ...(account?.csrf ? { 'X-ST-CSRF': account.csrf } : {}) } : {}) },
+      body: text, keepalive: accountLeaving(text)
+    });
+    data = await response.json().catch(() => null);
+  }
+  if (response.ok && data) return data;
+  // 別のタブで入り直すと合い鍵が替わる。同じアカウントのままなら、取り直して1回だけやり直す
+  if (data?.error === 'invalid_csrf' && !retried && (await refreshAccount()).user?.ref === ref) return accountRequest(method, path, body, true);
+  const error = new Error(data?.error || 'http_' + response.status);
+  error.code = data?.error; error.status = response.status;
+  throw error;
+}
+async function refreshAccount() {
+  // 戻ってきたときの読み込みが、直後に行ったサインアウトを巻き戻さないようにする
+  const before = account, current = await accountRequest('GET', 'session');
+  if (account !== before) return account;
+  if (before && before.user?.ref !== current.user?.ref) { clearTimeout(accountTimer); accountNote = accountSyncNote = accountTold = ''; accountSyncShown = false; }
+  account = current;
+  if (before) accountAutoSync(); // 開いたときは initAccount が始める
+  renderAccount();
+  return account;
+}
+
+// 開いている会話を、受け取った内容に合わせる。Web アプリは、別のタブが書いたときと同じ処理に任せる。
+// Android では、一覧を読む直前に accountSettleCurrent が画面の内容を保存し、そこからここまで待たないので、保存分をそのまま開き直してよい
+function accountFollow(touched) {
+  if (!nativeAndroid) { agentSavedSessionsChanged(touched); return; }
+  if (currentSessionId && touched.includes(currentSessionId) && !agentTemporary()) {
+    const stored = readSavedSessions().find(row => row.id === currentSessionId);
+    if (!stored) resetAgent();
+    else {
+      agentHistory = cleanHistory(stored.history);
+      agentSavedBase = { id: stored.id, stamp: stored.timestamp, text: JSON.stringify(agentHistory) };
+      safeStore('magi_current_history', agentHistory);
+      agentShared = cleanAgentShared(stored.shared); persistSharedDocument();
+      setAgentTitle(stored.title || '', stored.custom_title === true);
+      saveAgentLanguage(stored.reply_language, true);
+      agentLastSend = null; setAgentSuggestion('');
+      renderHistoryToLog(agentHistory); updateAgentActionButtons();
+    }
+  }
+  if (document.getElementById('agent-history-panel')) renderSavedSessionsList();
+}
+function accountSettleCurrent() {
+  if (!nativeAndroid || agentTemporary() || !currentSessionId || !agentHistory.length) return;
+  const stored = readSavedSessions().find(row => row.id === currentSessionId), text = JSON.stringify(agentHistory);
+  // 起動して開き直しただけの会話を、変わったものとして書き直さない（更新時刻と並びを変えない）
+  if (stored && agentSavedBase?.id !== stored.id && JSON.stringify(cleanHistory(stored.history)) === text) agentSavedBase = { id: stored.id, stamp: stored.timestamp, text };
+  syncCurrentToSaved();
+}
+const accountEditing = () => !!document.querySelector('#agent-settings-panel .personal-actions:not([hidden])')
+  || [...document.querySelectorAll('#memory-editor textarea')].some(area => area.value !== area.defaultValue);
+// 画面を離れている間の同期で知らせることができたら、戻ったときに出す（すぐ消える知らせを見落とさせない）
+function accountNotice(message) {
+  if (document.visibilityState === 'visible') { agentToast(message); return; }
+  document.addEventListener('visibilitychange', () => accountNotice(message), { once: true });
+}
+var accountSync = !accountAllowed ? null : createAccountSync({
+  storage: localStorage, hash: window.MagiWebHistory.hash, now: () => Date.now(), request: accountRequest,
+  newId: () => 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+  // 設定を書いている途中も待つ（受け取った設定で入力欄を書き直すと、下書きが消える）
+  busy: () => agentBusy || nativeAndroid && !!agentCurrentRestore || sharedLoading || historyLoading || agentPrivacyState.preparing || agentTemporary() || accountEditing(),
+  cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, startSettings: accountOwnName, readSettings: accountReadSettings,
+  readChats() {
+    // 保存した会話を開けていない間の空の一覧を、本物の一覧とみなさない
+    if (nativeAndroid ? !(nativeHistory && nativeHistory.active) : !webHistory || !webHistory.loaded || webHistory.mode !== 'idb') return null;
+    accountSettleCurrent(); // 通信を待つ間に進んだ会話を、保存してから読む
+    try { return agentStoredSessions().filter(row => row && row.mode !== 'temporary'); } catch (_) { return null; }
+  },
+  async writeChats(list, touched, synced) {
+    list.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+    // 50件の上限は Web だけ。アカウントと同じ中身だと確かめた古い会話から外す
+    if (!nativeAndroid) for (let i = list.length - 1; i > 0 && list.length > 50; i--) {
+      if (!list[i].pinned && list[i].id !== currentSessionId && list[i].id !== agentBranchOrigin && synced(list[i])) list.splice(i, 1);
+    }
+    // Android では、書き込みが終わるのを待つ間に次の質問を送れる。待たずに、開いている会話を先に合わせる
+    const stored = agentStoreSessions(list);
+    if (nativeAndroid) accountFollow(touched);
+    await stored;
+    if (!nativeAndroid) accountFollow(touched);
+  },
+  writeSettings(values) {
+    const keys = Object.keys(values);
+    keys.forEach(key => localStorage.setItem(key, values[key]));
+    refreshAgentPersonalization();
+    const panel = document.getElementById('agent-settings-panel');
+    if (panel) agentRefreshImportedSettings(panel, keys);
+    else { agentReplyModeValue = undefined; renderAgentReplyMode(); }
+  },
+  onCopies: () => accountNotice(tr('A chat changed on two devices. Both were kept.', '2つの端末で変わった会話を両方残しました')),
+  // 複数のタブが同時に動かさない。ほかのタブが動いていれば任せる
+  lock: work => navigator.locks ? navigator.locks.request('st-account-sync', { ifAvailable: true }, lock => lock ? work() : null) : work(),
+  schedule: () => accountTouch()
+});
+const accountSyncing = () => !!(account?.user && accountSync.state().on && accountSync.state().owner === account.user.ref);
+const accountChoice = () => accountSyncing() && accountSync.choices().includes('magi_personalization_v1');
+const accountAttention = () => !!account?.user && (!accountSyncing() || !!accountTold || accountChoice());
+// 同期のきっかけは、会話や設定の変化（app.js の agentSyncSoon）、画面に戻ったとき、開いている間の1分ごと。手で始める操作は置かない
+function accountTouch(wait = 2000) {
+  clearTimeout(accountTimer); accountTimer = 0;
+  if (accountSync && accountSyncing()) accountTimer = setTimeout(runAccountSync, wait);
+}
+// 本人が消した会話だけを、ほかの端末からも消す
+function accountDeleted(id) { if (accountSync) accountSync.deleted(id); }
+function accountSignedOut(note) {
+  clearTimeout(accountTimer);
+  account = { ...account, user: null }; accountSyncNote = accountTold = '';
+  accountNote = note;
+  renderAccount();
+}
+const accountExpired = () => accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'));
+// MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
+// アカウントの状態がまだ分からない間は、保存してあるもの（最後に同期で受け取った名前）を使う
+function accountCalledName(stored) {
+  if (!account || account.user && account.user.called === undefined) return stored;
+  return account.user?.called ? account.user.name : '';
+}
+// 同期を新しく始める前に、この端末に残っている名前（前の設定の「呼び方」や、ほかの人の名前）を、アカウントの名前にそろえる。そろえないと、最初の同期でプロフィールの名前になってしまう
+function accountOwnName() {
+  const now = refreshAgentPersonalization(), name = now && accountCalledName(now.preferred_name);
+  if (now && name !== now.preferred_name) saveAgentPersonalization({ version: 1, enabled: true, preferred_name: name, custom_instructions: now.custom_instructions });
+}
+// 呼び方とプロフィールの名前は同じもの。同期で合わせた名前を、この画面のアカウントにも出す
+function accountRename() {
+  const name = refreshAgentPersonalization()?.preferred_name;
+  if (name && name !== account.user.name) account = { ...account, user: { ...account.user, name, called: true } };
+  else if (name === '' && account.user.called) { account = { ...account, user: { ...account.user, called: false } }; refreshAccount().catch(() => {}); } // 空にした。出す名前を取り直す
+}
+async function runAccountSync() {
+  accountTimer = 0;
+  if (!accountSyncing()) return;
+  const owner = account.user.ref;
+  if (!nativeAndroid && webHistory && !webHistory.loaded) { // 保存した会話を開いている途中
+    await webHistory.ready;
+    if (!accountSyncing() || account.user.ref !== owner) return;
+  }
+  if (!accountSync.state().at) accountSyncShown = true;
+  if (accountSyncShown) renderAccount();
+  const tell = (message, short) => {
+    accountSyncNote = message;
+    if (accountTold !== message && !document.getElementById('agent-account-panel')) accountNotice(short);
+    accountTold = message;
+  };
+  const stopped = tr('Sync has stopped. See Account.', '同期が止まりました。「アカウント」を確認してください');
+  try {
+    const report = await accountSync.run(owner);
+    if (account.user?.ref !== owner) return;
+    if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
+    if (report && !report.full) accountTold = '';
+    if (report && !accountChoice()) accountRename();
+    if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'), tr('Your account storage is full.', 'アカウントの保存量が上限です'));
+    else if (report) accountSyncNote = report.skipped ? tr(`${report.skipped} chats with images, shared articles or too much text stay on this device.`, `画像や共有した記事のある会話、長すぎる会話 ${report.skipped}件は、この端末だけに残ります。`) : '';
+  } catch (error) {
+    if (account.user?.ref !== owner) return;
+    if (error.code === 'busy') {
+      accountSyncNote = tr('Sync will start after the reply, the temporary chat or your unsaved settings are finished.', '回答、一時チャット、保存前の設定の編集が終わったら同期します。');
+      accountTouch(15000); return;
+    }
+    if (error.code === 'off') return;
+    if (error.status === 401) accountExpired();
+    else if (['account_changed', 'sync_cleared'].includes(error.code)) await refreshAccount().catch(() => {}); // 人が替わったか、アカウントの世代が進んだ。読み直して合わせ直す
+    else if (error.code === 'storage') tell(tr('Saved chats could not be opened on this device, so they cannot sync.', 'この端末に保存した会話を開けないので、同期できません。'), stopped);
+    else if (error.code === 'cleared') tell(tr('Sync stopped because you deleted all chats on this device. Chats in your account are kept.', 'この端末の履歴をすべて削除したので、同期を止めました。アカウントの会話は残っています。'), stopped);
+    else accountSyncNote = tr('Could not sync. It will be tried again.', '同期できませんでした。あとでもう一度試します。');
+  } finally {
+    if (account.user?.ref === owner) accountSyncShown = false;
+    renderAccount();
+  }
+}
+// サインインしている間は、いつも同期する。始めるかどうかは聞かない（2026-12-25 の本人の希望）。前に別のアカウントで使っていた端末の会話も、今のアカウントに足す。
+// 止めておくのは、この端末の履歴をすべて削除したときだけ（「同期を再開」を押すか、もう一度サインインすると、また始まる）。arrived は、サインインから戻ったとき
+function accountAutoSync(arrived = false) {
+  if (!account?.user) return;
+  try {
+    const state = accountSync.state(), { ref, epoch } = account.user, cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
+    if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
+    accountSync.turnOn(ref, epoch);
+    accountSyncNote = accountTold = '';
+    accountTouch(500);
+    if (!arrived && !state.left) accountNotice(tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。'));
+  } catch (_) {} // 保存できないブラウザでは同期しない（メニューに「同期を再開」が出る）
+}
+// サインインの結果を知らせる
+// started は、この画面からサインインに進んだとき。止めた同期を始め直すのは、そのときだけ（だれでも作れる URL の #account=signed-in だけでは始めない）
+function accountArrived(result, started = true) {
+  const shut = /-shut$/.test(result); // このサインインで、パスワードの入口が閉じた印
+  result = String(result).replace(/-shut$/, '');
+  const signedIn = ['signed-in', 'created'].includes(result) && !!account?.user;
+  accountAutoSync(signedIn && started);
+  accountTouch(500);
+  accountNote = '';
+  if (signedIn) {
+    agentToast((result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました'))
+      + (shut ? tr(' You now sign in with your passkey. Your password is off, and your other devices were signed out.', '。これからはパスキーで入ります。パスワードはオフにし、ほかの端末はサインアウトしました') : ''));
+    renderAccount(); return;
+  }
+  const notes = {
+    denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
+    expired: tr('Sign-in took too long or was started elsewhere. Try again.', 'サインインの時間が切れたか、別の画面で始めたものでした。もう一度お試しください。'),
+    limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
+    busy: tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。'),
+    blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
+    'password-off': tr('Your password is off. Use your passkey or another connected method. If none works, contact us from the Contact page on tk.st.', 'パスワードはオフです。パスキーか、つないであるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
+    'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
+    deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
+    'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
+  };
+  accountNote = Object.hasOwn(notes, result) ? notes[result] : tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
+  if (!account) { agentToast(accountNote); return; } // つながっておらず、画面に出すものがまだない（initAccount があとでやり直す）
+  if (!document.getElementById('agent-account-panel')) { closeAgentPanels(); showAccountPanel(); } else renderAccount();
+}
+
+const accountBase64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const accountPlugin = () => window.Capacitor?.Plugins?.MagiAccount;
+async function accountStart(intent, method) {
+  if (accountBusy) return;
+  accountBusy = true; accountNote = ''; renderAccount();
+  try {
+    if (!agentTemporary()) syncCurrentToSaved(); // 画面を離れるので、今の会話を保存しておく
+    if (nativeAndroid) {
+      // verifier はアプリの外へ出さない。戻ってきた合図は、これを知っているこのアプリだけが合い鍵に替えられる
+      const verifier = accountBase64url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge = accountBase64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      localStorage.setItem(accountPendingKey, JSON.stringify({ verifier, at: Date.now() }));
+      await accountPlugin().open({ url: ACCOUNT_SITE + '/user/api/app/start?' + new URLSearchParams({ intent, method, challenge }) });
+      accountBusy = false; renderAccount(); // ブラウザを閉じて戻ったら、もう一度押せる
+      return;
+    }
+    const { url } = await accountRequest('POST', 'login', { intent, method, page: 'magi' });
+    accountStore(accountStartKey, String(Date.now()));
+    location.assign(url);
+  } catch (error) {
+    accountBusy = false;
+    accountNote = error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
+      : tr('Could not open the sign-in page. Try again later.', 'サインインの画面を開けませんでした。時間をおいてお試しください。');
+    renderAccount();
+  }
+}
+// Android アプリへ戻る URL（https://tk.st/user/app）を受け取る。アカウントの URL なら true。
+// このアプリが始めたサインインの途中でなければ、何もしない（だれでも作れる URL なので）
+function accountReceive(value) {
+  let url;
+  try { url = new URL(value); } catch (_) { return false; }
+  if (url.origin !== ACCOUNT_SITE || url.pathname !== ACCOUNT_RETURN) return false;
+  const params = new URLSearchParams(url.hash.slice(1) || url.search), pending = accountPending(), code = params.get('code');
+  if (!accountSync || !pending || !(Date.now() - pending.at < 15 * 60000)) return true;
+  if (code !== null && (!/^[A-Za-z0-9_-]{43}$/.test(code) || code === accountCode)) return true; // 起動のしかたによって、同じ URL が2回届く
+  accountExchange(params.get('account'), code, pending.verifier);
+  return true;
+}
+const accountPending = () => safeParse(accountStored(accountPendingKey), null);
+// 途中の印は、サインインできるまで残す（にせの URL を先に開かせて、本物の戻りを無効にできないように）。15分たてば使えない
+async function accountExchange(result, code, verifier) {
+  if (!code) { accountArrived(result === 'signed-in' || result === 'created' ? 'failed' : result); return; }
+  accountBusy = true; accountCode = code; renderAccount();
+  try {
+    let data;
+    for (let i = 0; !data; i++) {
+      // アプリに戻った直後は、通信がまだ使えないことがある。サーバーは、同じ合図の送り直しに同じ結果を返す
+      try { data = await accountRequest('POST', 'app/token', { code, verifier }); }
+      catch (error) { if (error.status || i >= 2) throw error; await new Promise(done => setTimeout(done, 1500)); }
+    }
+    accountStore(accountPendingKey, null);
+    account = data;
+    if (data.shut) result += '-shut';
+  } catch (_) {
+    result = 'failed'; accountCode = null;
+  }
+  accountBusy = false;
+  accountArrived(result);
+}
+async function accountLogout() {
+  if (accountBusy) return;
+  const owner = account.user?.ref;
+  accountBusy = true; accountNote = ''; renderAccount();
+  try {
+    // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）
+    const send = () => accountSync.run(owner).catch(() => {});
+    if (accountSyncing()) await Promise.race([send().then(send), new Promise(done => setTimeout(done, 5000))]);
+    if (account.user?.ref !== owner) return;
+    await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
+    if (account.user?.ref !== owner) return;
+    accountSync.leave(owner);
+    accountSignedOut('');
+    agentToast(tr('Signed out. Chats here are kept.', 'サインアウトしました。会話は残っています'));
+  } catch (_) {
+    if (account.user?.ref === owner) accountNote = tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。');
+  } finally { accountBusy = false; renderAccount(); }
+}
+async function accountResume() {
+  const owner = account.user?.ref;
+  accountNote = '';
+  try {
+    await refreshAccount();
+    if (!owner || account.user?.ref !== owner) return renderAccount();
+    accountSync.turnOn(owner, account.user.epoch); accountSyncNote = accountTold = '';
+    accountTouch(0);
+  } catch (_) { accountNote = tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'); }
+  renderAccount();
+}
+function accountManage() {
+  // ブラウザが別のアカウントでサインインしていたら、開いた画面で知らせる
+  if (nativeAndroid) accountPlugin().open({ url: ACCOUNT_SITE + '/#account=manage&ref=' + account.user.ref }).catch(() => {});
+  else location.assign('/#account=manage');
+}
+
+const accountInitial = () => (Array.from((account.user.name || '').trim())[0] || '•').toUpperCase();
+// トップページの「アカウントの管理」で選んだアイコン。無ければ名前の頭文字
+function paintAvatar(avatar, old = null) {
+  if (!account.user.icon) { avatar.textContent = accountInitial(); return; }
+  // 描き直すたびに読み直すとちらつくので、同じ画像はそのまま使う
+  const image = old?.src === account.user.icon ? old : Object.assign(new Image(), { alt: '', src: account.user.icon });
+  avatar.replaceChildren(image);
+}
+// 左から出る一覧の下と、設定の入口。サインインを受け付けていないとき・読めないときは出さない
+function paintAccount() {
+  if (!accountSync) return;
+  document.querySelectorAll('.account-entry').forEach(button => {
+    const user = account?.user;
+    button.hidden = !(account?.enabled || user);
+    button.classList.toggle('attention', accountAttention());
+    const old = button.querySelector('.account-avatar img');
+    button.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><span><b></b><small></small></span>';
+    if (user) paintAvatar(button.querySelector('.account-avatar'), old);
+    button.querySelector('b').textContent = user ? user.name || tr('Signed in', 'サインイン中') : tr('Sign in', 'サインイン');
+    button.querySelector('small').textContent = !user ? tr('Use your chats on your other devices', '会話の続きをほかの端末でも使えます')
+      : accountAttention() ? tr('Needs your attention', '確認することがあります') : tr('Syncing', '同期しています');
+  });
+}
+function showAccountPanel() {
+  const panel = makeAboutPanel('agent-account-panel', tr('Account', 'アカウント'), aboutBody(''));
+  if (!panel) return;
+  if (!accountBusy && account?.user) refreshAccount().then(() => renderAccount(), () => {});
+  renderAccount();
+}
+function renderAccount() {
+  paintAccount();
+  const panel = document.getElementById('agent-account-panel');
+  if (!panel || !account) return;
+  const box = panel.querySelector('.agent-about-content'), user = account.user, focus = box.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+  const oldImage = box.querySelector('.account-avatar img');
+  box.replaceChildren();
+  const add = (tag, name, value, parent = box) => { const el = document.createElement(tag); if (name) el.className = name; if (value) el.textContent = value; parent.append(el); return el; };
+  const button = (value, label, run, parent, icon) => {
+    const el = add('button', icon ? 'account-method' : '', '', parent);
+    el.type = 'button'; el.dataset.value = value; el.disabled = accountBusy;
+    if (icon) el.innerHTML = ACCOUNT_ICONS[icon];
+    add('span', '', label, el);
+    el.addEventListener('click', run);
+    return el;
+  };
+  const alert = () => { if (accountNote) add('p', 'account-alert', accountNote).setAttribute('role', 'status'); };
+  if (!user) {
+    const view = add('div', 'account-sign-in'), intent = accountSignup ? 'signup' : 'login';
+    add('h3', '', accountSignup ? tr('Create your account', 'アカウントを作成') : tr('Sign in to tk.st', 'tk.st にサインイン'), view);
+    add('p', '', tr('Pick up your MAGI chats on any of your devices.', 'MAGI の会話の続きを、どの端末でも使えます。'), view);
+    if (accountNote) add('p', 'account-alert', accountNote, view).setAttribute('role', 'status');
+    for (const method of account.methods || []) if (method !== 'passkey' && Object.hasOwn(ACCOUNT_METHODS, method))
+      button(method, tr('Continue with ' + accountMethodName(method), accountMethodName(method) + ' で続ける'), () => accountStart(intent, method), view, method);
+    button('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart(intent, 'passkey'), view, 'key');
+    const other = add('p', 'account-switch', accountSignup ? tr('Already have an account? ', 'アカウントをお持ちの方は ') : tr('New to tk.st? ', 'はじめての方は '), view);
+    button('switch', accountSignup ? tr('Sign in', 'サインイン') : tr('Create an account', 'アカウントを作成'), () => { accountSignup = !accountSignup; accountNote = ''; renderAccount(); }, other);
+    add('p', 'account-small', tr('Your chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images or shared articles and temporary chats are not.',
+      'この端末の会話、名前、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
+    // 「サインイン」でも、初めての人はアカウントができる。どちらを押す前にも読めるようにする
+    add('p', 'account-small', '', view).innerHTML = tr('By creating an account, you agree to the <a href="https://tk.st/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="https://tk.st/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
+      'アカウントを作成すると、<a href="https://tk.st/terms/" target="_blank" rel="noopener">利用規約</a>と<a href="https://tk.st/privacy/" target="_blank" rel="noopener">個人情報保護方針</a>に同意したことになります。');
+  } else {
+    const state = accountSync.state();
+    const head = add('div', 'agent-about-card account-user');
+    const avatar = add('span', 'account-avatar', '', head);
+    avatar.setAttribute('aria-hidden', 'true'); paintAvatar(avatar, oldImage);
+    const name = add('div', '', '', head);
+    add('span', 'agent-about-title', user.name || tr('Signed in', 'サインイン中'), name);
+    add('small', '', user.methods.map(accountMethodName).join(' · '), name);
+    alert();
+    const sync = add('div', 'agent-about-card');
+    add('span', 'agent-about-title', tr('Sync', '同期'), sync);
+    if (accountSyncing()) {
+      add('p', '', accountSyncShown ? tr('Syncing…', '同期しています…') : state.at ? tr('Last synced ', '最後に同期した時刻: ') + new Date(state.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : tr('Waiting to sync', '同期を待っています'), sync);
+      if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
+      if (accountChoice()) {
+        add('p', '', tr('Your custom instructions differ between this device and your account. Which should be used?', 'カスタム指示が、この端末とアカウントで違います。どちらを使いますか？'), sync);
+        const pick = add('div', 'agent-about-actions', '', sync);
+        for (const [value, label] of [['use-device', tr('Use this device’s', 'この端末の内容')], ['use-account', tr('Use the account’s', 'アカウントの内容')]])
+          button(value, label, () => { accountSync.choose('magi_personalization_v1', value === 'use-account'); renderAccount(); accountTouch(0); }, pick);
+      }
+    } else {
+      add('p', '', tr('Sync is stopped on this device. New chats are saved on this device only.', 'この端末では同期が止まっています。新しい会話は、この端末だけに保存します。'), sync);
+      if (accountSyncNote) add('p', '', accountSyncNote, sync).setAttribute('role', 'status');
+      button('sync', tr('Resume sync', '同期を再開'), accountResume, add('div', 'agent-about-actions', '', sync));
+    }
+    const rows = add('div', 'agent-about-card agent-about-rows');
+    add('small', '', tr('Change your name and photo, add or remove sign-in methods, or delete your account (opens tk.st)', '名前とアイコンの変更、方法の追加と取り外し、アカウントの削除（tk.st が開きます）'),
+      button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
+    button('logout', tr('Sign out', 'サインアウト'), accountLogout, rows);
+  }
+  if (focus) (box.querySelector(`[data-value="${focus}"]:not(:disabled)`) || panel.querySelector('.agent-page-back')).focus({ preventScroll: true });
+}
+
+async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$/.exec(location.hash)?.[1], retried = false) {
+  if (result && !retried) history.replaceState(history.state, '', location.pathname + location.search);
+  try { await refreshAccount(); }
+  catch (_) {
+    // つながらなければ入口を出さず、つながったときか、画面に戻ったときにやり直す
+    const retry = () => {
+      if (document.visibilityState !== 'visible') return;
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', retry);
+      initAccount(result, true);
+    };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retry);
+    return;
+  }
+  if (result) { const started = Date.now() - accountStored(accountStartKey) < 3600000; accountStore(accountStartKey, null); accountArrived(result, started); } else { accountAutoSync(); renderAccount(); }
+  accountTouch(1500);
+  setInterval(() => { if (document.visibilityState === 'visible') accountTouch(0); }, 60000);
+  window.addEventListener('online', () => accountTouch(500));
+  document.addEventListener('visibilitychange', () => {
+    // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
+    if (document.visibilityState !== 'visible') { if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
+    accountTouch(500);
+    if (account?.user && !accountBusy) refreshAccount().catch(() => {});
+  });
+}
+// 認証の画面から「戻る」で復元されたページは、押せないままの状態で止まっている
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || !account) return;
+  accountBusy = false;
+  refreshAccount().catch(() => {}).then(() => renderAccount());
+});
+if (accountSync) initAccount();
