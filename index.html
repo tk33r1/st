@@ -4341,10 +4341,15 @@
     .ach-card:has(.medal-bar) .ach-state { color: var(--primary-color) }
     .ach-card.flash { outline: var(--focus-ring); outline-offset: 2px; box-shadow: 0 0 0 4px var(--primary-bg-hover); animation: achFlash 1.6s var(--ease-standard) forwards }
     @keyframes achFlash { 60% { box-shadow: 0 0 0 4px var(--primary-bg-hover) } to { outline-color: transparent; box-shadow: 0 0 0 4px transparent } }
-    @container (max-width: 420px) {
-      .ach-hero { justify-content: center; gap: var(--space-16); padding: var(--space-16) }
-      .ach-name { justify-content: center }
-      .ach-next { flex-basis: 100% }
+    @container (max-width: 560px) {
+      .ach-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-16) var(--space-12); padding: var(--space-16) }
+      .ach-ring { width: 84px; height: 84px }
+      .ach-ring b { font-size: var(--fs-2xl) }
+      .ach-ring > span { font-size: var(--fs-2xs) }
+      .ach-name { margin-bottom: var(--space-6); font-size: calc(var(--fs-lg) * var(--type-scale)) }
+      .ach-tiers { justify-content: space-between; gap: var(--space-4) }
+      .ach-tiers .medal { width: 36px; height: 36px }
+      .ach-next { grid-column: 1 / -1 }
       .ach-grid { gap: var(--space-8) }
     }
 
@@ -10553,8 +10558,8 @@ function cleanAgentAlternativesItem(item) {
           }
         };
 
-        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over a damaged spot to mend it. Sound FX is off by default. Adjust the volume in Arsenal. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Extensions) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
-          `RAMPAGE モード: 武装完了 &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。効果音は初期状態でオフです。アーセナルで音量を調整できます。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（拡張機能の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
+        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over a damaged spot to mend it. Sound FX is off by default. Adjust the volume in Arsenal. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Achievements) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
+          `RAMPAGE モード: 武装完了 &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。効果音は初期状態でオフです。アーセナルで音量を調整できます。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（実績の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
       },
       choreomania() {
         if (document.body.classList.contains('choreomania-active')) {
