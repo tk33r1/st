@@ -4247,6 +4247,133 @@
         }
     }
 
+    /* 実績。勲章の金属の色だけは、テーマに関係なく決まった色を使う（--tier は、その上に置く文字と線の色） */
+    [data-tier="b"] { --tier: #8f4a1c } /* ds-ok: ブロンズの色 */
+    [data-tier="s"] { --tier: #505f70 } /* ds-ok: シルバーの色 */
+    [data-tier="g"] { --tier: #7d5a00 } /* ds-ok: ゴールドの色 */
+    [data-tier="p"] { --tier: #2b5f7d } /* ds-ok: プラチナの色 */
+    [data-theme="dark"] [data-tier="b"] { --tier: #e0a070 } /* ds-ok: ブロンズの色 */
+    [data-theme="dark"] [data-tier="s"] { --tier: #d3dde6 } /* ds-ok: シルバーの色 */
+    [data-theme="dark"] [data-tier="g"] { --tier: #f3cd62 } /* ds-ok: ゴールドの色 */
+    [data-theme="dark"] [data-tier="p"] { --tier: #c3ecf5 } /* ds-ok: プラチナの色 */
+    .tab-svg { width: 14px; height: 14px; vertical-align: -2px }
+    .medal { display: block; flex: none; width: 76px; height: 76px; overflow: visible }
+    .medal-off { fill: var(--surface-hover); stroke: var(--border-color); stroke-width: 1.2 }
+    .medal-off-in { fill: var(--surface-alt); stroke: var(--border-color) }
+    .medal-off-line { stroke: var(--dim-color) }
+    .medal-track, .medal-bar { fill: none; stroke: var(--border-color); stroke-width: 3 }
+    .medal-bar { stroke: var(--primary-color); stroke-linecap: round }
+
+    .ach { container-type: inline-size; max-width: 980px; margin-block: var(--space-12); font-family: var(--font-sans) }
+    .ach :is(ul, h2) { margin: 0; padding: 0; list-style: none }
+    .ach > h2 { display: flex; align-items: baseline; gap: var(--space-12); margin: var(--space-20) 0 var(--space-10); font-size: calc(var(--fs-md) * var(--type-scale)); font-weight: 600; color: var(--text-color) }
+    .ach > h2 span { font-size: calc(var(--fs-xs) * var(--type-scale)); font-weight: 400; color: var(--secondary-color); font-variant-numeric: tabular-nums }
+
+    .ach-hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-20) var(--space-36);
+      padding: var(--space-20) var(--space-24);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 30%, var(--border-color));
+      border-radius: var(--radius-xl);
+      background: radial-gradient(circle at 90px 50%, color-mix(in srgb, var(--primary-color) 26%, transparent), transparent 170px),
+        linear-gradient(120deg, color-mix(in srgb, var(--primary-color) 20%, var(--surface-color)), var(--surface-color) 55%, color-mix(in srgb, var(--music-color) 12%, var(--surface-color)));
+    }
+    .ach-ring { position: relative; flex: none; width: 128px; height: 128px }
+    .ach-ring svg { width: 100%; height: 100% }
+    .ach-ring circle { fill: none; stroke: color-mix(in srgb, var(--text-color) 14%, transparent); stroke-width: 9 }
+    .ach-ring .ach-ring-track { fill: var(--bg-color) }
+    .ach-ring .ach-ring-bar { stroke: var(--primary-color); stroke-linecap: round }
+    .ach-ring > span { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; font-size: var(--fs-md); line-height: 1; color: var(--secondary-color) }
+    .ach-ring b { font-size: var(--fs-3xl); font-weight: 700; color: var(--text-color); font-variant-numeric: tabular-nums }
+    .ach-name { display: flex; align-items: center; gap: var(--space-10); margin-bottom: var(--space-10); font-size: calc(var(--fs-xl) * var(--type-scale)); color: var(--text-color) }
+    .ach-tiers { display: flex; gap: var(--space-20) }
+    .ach-tiers li { display: grid; justify-items: center; font-size: var(--fs-2xs); line-height: var(--leading-tight); color: var(--secondary-color) }
+    .ach-tiers .medal { width: 48px; height: 48px }
+    .ach-tiers b { margin-top: var(--space-2); font-size: var(--fs-lg); color: var(--tier); font-variant-numeric: tabular-nums }
+    .ach-tiers .none b { color: var(--secondary-color) }
+    .ach-next { display: grid; flex: 1 1 260px; gap: var(--space-8); min-width: 0 }
+    .ach .ach-next h2 { font-size: calc(var(--fs-xs) * var(--type-scale)); font-weight: 600; color: var(--secondary-color) }
+    .ach-next > div {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: var(--space-2) var(--space-12);
+      padding: var(--space-8) var(--space-12);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      background: color-mix(in srgb, var(--bg-color) 62%, transparent);
+      font-size: calc(var(--fs-sm) * var(--type-scale));
+      line-height: var(--leading-tight);
+      color: var(--text-color);
+    }
+    .ach-next .medal { grid-row: 1 / 4; width: 40px; height: 40px }
+    .ach-next span { font-size: calc(var(--fs-xs) * var(--type-scale)); font-weight: 600; color: var(--primary-color); font-variant-numeric: tabular-nums }
+    .ach-next small { grid-column: 2 / 4; font-size: calc(var(--fs-2xs) * var(--type-scale)); color: var(--secondary-color) }
+    .ach-next i { display: block; grid-column: 2 / 4; height: 5px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text-color) 14%, transparent); overflow: hidden }
+    .ach-next i i { height: 100%; background: var(--primary-color) }
+
+    .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: var(--space-12) }
+    .ach-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-4);
+      padding: var(--space-12) var(--space-10);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      background: var(--surface-color);
+      font-size: calc(var(--fs-xs) * var(--type-scale));
+      line-height: var(--leading-tight);
+      color: var(--secondary-color);
+      text-align: center;
+      text-wrap: balance;
+      overflow: hidden;
+    }
+    .ach-card.on { border-color: color-mix(in srgb, var(--tier) 55%, transparent); background: linear-gradient(color-mix(in srgb, var(--tier) 20%, var(--surface-color)), var(--surface-color) 72%) }
+    .ach-card .medal { margin-bottom: var(--space-4) }
+    .ach-card strong { font-size: calc(var(--fs-sm) * var(--type-scale)); font-weight: 600 }
+    .ach-card.on strong { color: var(--text-color) }
+    .ach-state { margin-top: auto; padding-top: var(--space-4); font-size: calc(var(--fs-2xs) * var(--type-scale)); font-weight: 600; font-variant-numeric: tabular-nums }
+    .ach-card.on .ach-state { color: var(--tier) }
+    .ach-card:has(.medal-bar) .ach-state { color: var(--primary-color) }
+    .ach-card.flash { outline: var(--focus-ring); outline-offset: 2px; box-shadow: 0 0 0 4px var(--primary-bg-hover); animation: achFlash 1.6s var(--ease-standard) forwards }
+    @keyframes achFlash { 60% { box-shadow: 0 0 0 4px var(--primary-bg-hover) } to { outline-color: transparent; box-shadow: 0 0 0 4px transparent } }
+    @container (max-width: 420px) {
+      .ach-hero { justify-content: center; gap: var(--space-16); padding: var(--space-16) }
+      .ach-name { justify-content: center }
+      .ach-next { flex-basis: 100% }
+      .ach-grid { gap: var(--space-8) }
+    }
+
+    #achievements-list .tree-folder { padding-inline: var(--space-12) }
+    #achievements-list .tree-item { min-height: var(--control-xs); padding-block: 0; color: var(--secondary-color) }
+    #achievements-list .tree-item.on { color: var(--text-color) }
+    .ach-mark { flex: none; width: var(--icon-sm); height: var(--icon-sm) }
+    .tree-item.on .ach-mark { color: var(--primary-color) }
+    .ach-side { display: inline-flex; margin-left: auto; font-weight: 400; color: var(--secondary-color); font-variant-numeric: tabular-nums }
+    .ach-mini { width: 14px; height: 14px; fill: none }
+    .ach-mini path:not([fill]) { stroke: var(--dim-color) }
+
+    /* 取れたときの知らせ */
+    .ach-toast { max-width: min(360px, 100vw - 4.5rem); padding: 0 var(--space-12) 0 0; border-color: var(--tier); background: linear-gradient(color-mix(in srgb, var(--tier) 22%, var(--surface-color)), var(--surface-color) 80%) }
+    .ach-toast-open { display: flex; flex: 1; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-lg); text-align: left; cursor: pointer }
+    .ach-toast-open > span { display: grid; gap: var(--space-2) }
+    .ach-toast .medal { width: 60px; height: 60px }
+    .ach-toast .toast-close { padding-block: var(--space-10) }
+    .ach-toast strong { font-size: var(--fs-md); font-weight: 600 }
+    .ach-toast-head { font-size: var(--fs-2xs); font-weight: 600; color: var(--tier) }
+    .ach-toast-desc { font-size: var(--fs-xs); color: var(--secondary-color) }
+    @media (prefers-reduced-motion: no-preference) {
+      .ach-toast .medal { animation: medalIn 0.7s var(--ease-spring) both }
+      .ach-toast .medal-spark { transform-box: fill-box; transform-origin: center; animation: medalSpark 1.1s 0.35s ease-out both }
+    }
+    @media (prefers-reduced-motion: reduce) { .ach-card.flash { animation-timing-function: step-end } }
+    @keyframes medalIn { from { opacity: 0; transform: scale(.3) rotate(-40deg) } }
+    @keyframes medalSpark { from { transform: scale(0) rotate(-90deg) } 50% { transform: scale(2) } }
+
+
     /* DS_COMPONENTS_BEGIN — 部品の正本。新しい要素はまずこのクラスを使い、足りない所だけを自分のクラスで足す。
        すでにある部品も同じ規則に並べてあるので、ここを直せばそろって変わる。見本は https://tk.st/design/ */
 
@@ -5032,7 +5159,52 @@
     <symbol id="ic-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
     </symbol>
+    <symbol id="ic-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 3.5h10V10a5 5 0 0 1-10 0zM7 5.5H3.5V7A3.5 3.5 0 0 0 7 10.5M17 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 15v3.5M8 20.5h8" />
+    </symbol>
+    <!-- 勲章の絵。線の色は使う側で決める -->
+    <symbol id="ic-ach-cup" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h10V10a5 5 0 0 1-10 0zM7 5.5H3.5V7A3.5 3.5 0 0 0 7 10.5M17 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 15v3.5M8 20.5h8"/></symbol>
+    <symbol id="ic-ach-term" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12.5 17H19"/></symbol>
+    <symbol id="ic-ach-file" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v10H8z"/><path d="M5 7v14h10"/></symbol>
+    <symbol id="ic-ach-time" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><circle cx="6" cy="7" r="1.8"/><circle cx="6" cy="16" r="1.8"/><path d="M11 7h8M11 16h6"/></symbol>
+    <symbol id="ic-ach-id" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3.5 19a5 5 0 0 1 10 0M15 14.2a5 5 0 0 1 5.5 4.8"/></symbol>
+    <symbol id="ic-ach-chat" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-4.5 4v-4H4z"/></symbol>
+    <symbol id="ic-ach-tri" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l3.8 2.2v4.2L12 11.4 8.2 9.2V5zM6.8 12.2l3.8 2.2v4.2l-3.8 2.2L3 18.6v-4.2zM17.2 12.2l3.8 2.2v4.2l-3.8 2.2-3.8-2.2v-4.2z"/></symbol>
+    <symbol id="ic-ach-way" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7M12 14 5 7M12 14l7-7M12 14V3M5 11V7h4M19 11V7h-4"/></symbol>
+    <symbol id="ic-ach-img" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-4.5 3 2.5 3.5-4 4 4.5"/></symbol>
+    <symbol id="ic-ach-ten" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12v8H9l-3 3v-3H4z"/><path d="M19 8.5h1.5V17H19v3l-3-3h-5"/></symbol>
+    <symbol id="ic-ach-pal" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-.9 2-1.8 0-1.5-1.2-1.7-1.2-2.9 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.2 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.7" r="1"/></symbol>
+    <symbol id="ic-ach-lang" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3z"/></symbol>
+    <symbol id="ic-ach-ext" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12.5" width="8" height="8" rx=".5"/><rect x="13" y="12.5" width="8" height="8" rx=".5"/><rect x="3" y="2.5" width="8" height="8" rx=".5"/><path d="m17 2.2 4.2 4.2L17 10.6l-4.2-4.2z"/></symbol>
+    <symbol id="ic-ach-all" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+    <symbol id="ic-ach-hrt" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 6-8.5 11-8.5 11z"/></symbol>
+    <symbol id="ic-ach-mat" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v9M5 15v2M9.7 7v13M14.3 3v5M14.3 11v7M19 6v11M19 20v1"/></symbol>
+    <symbol id="ic-ach-gun" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></symbol>
+    <symbol id="ic-ach-reb" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-3.5L3.5 10M4 13a8 8 0 0 0 14.5 3.5l2-2.5"/><path d="M3.5 5v5h5M20.5 19v-5h-5"/></symbol>
+    <symbol id="ic-ach-zen" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c2.4 2.3 3.4 4.7 3.4 7.2S14.4 17 12 19c-2.4-2-3.4-4.3-3.4-6.8S9.6 7.3 12 5z"/><path d="M8.6 11C6.6 9.9 4.8 9.5 3 9.6c.1 5 3.5 8.9 9 9.4 5.5-.5 8.9-4.4 9-9.4-1.8-.1-3.6.3-5.6 1.4"/></symbol>
+    <symbol id="ic-ach-q" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9a3.6 3.6 0 1 1 5.3 3.2c-1.3.7-1.8 1.4-1.8 2.8"/><path d="M12 18.5v.1"/></symbol>
+    <symbol id="ic-ach-let" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="m3.5 7 8.5 6.5L20.5 7"/></symbol>
+    <symbol id="ic-ach-sat" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 6.2A8.7 8.7 0 1 0 20.7 12"/><path d="M12 11.9v.2"/></symbol>
   </svg>
+  <!-- 勲章の金属の色。display: none の中のグラデーションを描かないブラウザがあるので、大きさを 0 にして隠す -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="ach-metal-b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9b8"/><stop offset=".32" stop-color="#c9824e"/><stop offset=".62" stop-color="#7a4322"/><stop offset=".8" stop-color="#e9a873"/><stop offset="1" stop-color="#c9824e"/></linearGradient>
+    <linearGradient id="ach-line-b" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#ffd9b8"/><stop offset="1" stop-color="#e9a873"/></linearGradient>
+    <radialGradient id="ach-inner-b" cx=".5" cy=".25" r=".9"><stop offset="0" stop-color="#7a4322"/><stop offset="1" stop-color="#12161a"/></radialGradient>
+    <radialGradient id="ach-glow-b"><stop offset=".35" stop-color="#c9824e" stop-opacity=".38"/><stop offset="1" stop-color="#c9824e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ach-metal-s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".32" stop-color="#aab6c2"/><stop offset=".62" stop-color="#5f6b77"/><stop offset=".8" stop-color="#dfe7ee"/><stop offset="1" stop-color="#aab6c2"/></linearGradient>
+    <linearGradient id="ach-line-s" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe7ee"/></linearGradient>
+    <radialGradient id="ach-inner-s" cx=".5" cy=".25" r=".9"><stop offset="0" stop-color="#5f6b77"/><stop offset="1" stop-color="#12161a"/></radialGradient>
+    <radialGradient id="ach-glow-s"><stop offset=".35" stop-color="#9fb2c6" stop-opacity=".38"/><stop offset="1" stop-color="#9fb2c6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ach-metal-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".32" stop-color="#e3b341"/><stop offset=".62" stop-color="#8a5f12"/><stop offset=".8" stop-color="#ffdf7e"/><stop offset="1" stop-color="#e3b341"/></linearGradient>
+    <linearGradient id="ach-line-g" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#fff4c2"/><stop offset="1" stop-color="#ffdf7e"/></linearGradient>
+    <radialGradient id="ach-inner-g" cx=".5" cy=".25" r=".9"><stop offset="0" stop-color="#8a5f12"/><stop offset="1" stop-color="#12161a"/></radialGradient>
+    <radialGradient id="ach-glow-g"><stop offset=".35" stop-color="#e3b341" stop-opacity=".38"/><stop offset="1" stop-color="#e3b341" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ach-metal-p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".32" stop-color="#8fe3e8"/><stop offset=".62" stop-color="#6b7fd6"/><stop offset=".8" stop-color="#e6d4ff"/><stop offset="1" stop-color="#8fe3e8"/></linearGradient>
+    <linearGradient id="ach-line-p" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6d4ff"/></linearGradient>
+    <radialGradient id="ach-inner-p" cx=".5" cy=".25" r=".9"><stop offset="0" stop-color="#6b7fd6"/><stop offset="1" stop-color="#12161a"/></radialGradient>
+    <radialGradient id="ach-glow-p"><stop offset=".35" stop-color="#8fd6f0" stop-opacity=".38"/><stop offset="1" stop-color="#8fd6f0" stop-opacity="0"/></radialGradient>
+  </defs></svg>
   <div class="sr-only">
     <h1>Shinya Takeda - Terminal Portfolio</h1>
     <h2>Available Commands</h2>
@@ -5154,6 +5326,8 @@
           aria-label="Extensions"><svg aria-hidden="true" width="24" height="24" stroke-width="1.6"><use href="#ic-extensions" /></svg>
           <span id="badge-extensions" class="nav-badge hidden">0</span>
         </button>
+        <button class="act-btn" data-act="achievements" title="Achievements" data-ja-title="実績" data-ja-aria="実績"
+          aria-label="Achievements"><svg aria-hidden="true" width="24" height="24" stroke-width="1.6"><use href="#ic-trophy" /></svg></button>
         <button id="act-arsenal" class="act-btn hidden" data-act="arsenal" title="Arsenal — switch weapon"
           data-ja-title="アーセナル — 武器を切替" data-ja-aria="アーセナル" aria-label="Arsenal"><svg aria-hidden="true" width="24"
             height="24" stroke-width="1.6"><use href="#ic-arsenal" /></svg></button>
@@ -5197,6 +5371,10 @@
               placeholder="Search Extensions in Marketplace" data-ja-ph="マーケットプレースで拡張機能を検索" data-ja-aria="拡張機能を検索"
               aria-label="Search extensions"></div>
           <div id="extensions-list" class="px-3 pb-2 space-y-2"></div>
+        </div>
+        <div id="view-achievements" class="hidden">
+          <div class="px-3 pt-3 pb-1 text-2xs tracking-wider text-dim" data-ja="実績">ACHIEVEMENTS</div>
+          <div id="achievements-list" class="text-xs pb-2"></div>
         </div>
         <div id="view-arsenal" class="hidden">
           <div class="px-3 pt-3 pb-1 text-2xs tracking-wider text-dim" data-ja="アーセナル">ARSENAL</div>
@@ -6348,6 +6526,7 @@ function cleanAgentAlternativesItem(item) {
     // one edit rather than a hunt through parallel lists.
     //   desc     [en, ja] line for the Explorer, IntelliSense, the palette and search
     //   file     what it is called as a "file" (Explorer, tabs, palette), with its icon
+    //   svg      a sprite icon its tab shows instead of the glyph
     //   color    an icon colour that beats the file-type colour (a heart is red, ⚠ amber)
     //   sidebar  listed in the Explorer, in this order
     //   doc      opens as an editor tab instead of printing to the TERMINAL
@@ -6379,6 +6558,7 @@ function cleanAgentAlternativesItem(item) {
       matrix: { desc: ['What am I made of?', '私は何でできているのか。'], file: 'matrix.bin', icon: '░', color: '#4eb85a', ext: true },
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
+      achievements: { desc: ['See your achievements', '実績を見る'], get file() { return tr('Achievements', '実績'); }, icon: '✪', svg: 'ic-trophy', doc: true, lang: true },
       web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true }
     };
     // Own-property lookups: these names arrive from typed / URL input, and a plain object
@@ -6803,6 +6983,7 @@ function cleanAgentAlternativesItem(item) {
       updateNotifBell();
       renderNotifCenter();
       paintAccountButton();
+      renderAchievements();
       // Refresh the MAGI conversation or splash so dynamically generated labels (debate toggle,
       // comparison cards, persona actions, copy buttons, reply bar, etc.) match the new language.
       const redrawChat = chatLang !== currentLang;
@@ -6843,6 +7024,7 @@ function cleanAgentAlternativesItem(item) {
       if (next === currentLang) return;
       currentLang = next;
       applyLang();
+      earn('lang');
       addToHistory(tr(`[SYS] Language changed to ${next === 'ja' ? 'Japanese' : 'English'}`, `[SYS] 表示言語を${next === 'ja' ? '日本語' : '英語'}に変更しました`));
       showToast(next === 'ja' ? '表示言語を日本語に切り替えました' : 'Language switched to English');
     }
@@ -6882,6 +7064,7 @@ function cleanAgentAlternativesItem(item) {
           const root = actEl.closest('[data-timeline]');
           if (root) {
             const f = actEl.dataset.filter;
+            if (f !== 'all') earn('time', f);
             root.querySelectorAll('[data-action="timeline-filter"]').forEach(c => { c.classList.toggle('active', c === actEl); c.setAttribute('aria-pressed', String(c === actEl)); });
             // 書き込み → 1回だけ読む → 書き込み。項目ごとに offsetWidth を読むと、そのたびにレイアウトをやり直す
             const shown = [];
@@ -6948,7 +7131,7 @@ function cleanAgentAlternativesItem(item) {
     const groupOf = node => groups.find(g => g.el.contains(node));
     // File name + icon for anything surfaced as a "file" (Explorer, tabs, IntelliSense,
     // palette). A command without a `file` in CMD_META shows under its own name.
-    const treeMeta = c => { const m = cmdMeta(c); return { name: m.file || c, icon: m.icon || '•' }; };
+    const treeMeta = c => { const m = cmdMeta(c); return { name: m.file || c, icon: m.icon || '•', svg: m.svg }; };
     const fileLabel = c => treeMeta(c).name;
 
     // 同じ文書を左右で開くと、図の模様（<pattern id="str-1-grid">）の id が重なる。先に見つかった方が隠れていると
@@ -6979,7 +7162,7 @@ function cleanAgentAlternativesItem(item) {
         // reached with ←/→ (the keydown handler below). Every tab of a group points at the one
         // panel they share.
         const sel = c === active;
-        return `<div class="ed-tab ${sel ? 'active' : ''}" data-tab="${c}" id="edtab-${g.suffix}${c}" role="tab" aria-controls="${panelId}" tabindex="${sel ? 0 : -1}" aria-selected="${sel ? 'true' : 'false'}"><span class="text-primary" aria-hidden="true">${m.icon}</span><span>${esc(m.name)}</span><span class="tab-close" data-close="${c}" title="${tr('Close', '閉じる')}" aria-hidden="true">✕</span></div>`;
+        return `<div class="ed-tab ${sel ? 'active' : ''}" data-tab="${c}" id="edtab-${g.suffix}${c}" role="tab" aria-controls="${panelId}" tabindex="${sel ? 0 : -1}" aria-selected="${sel ? 'true' : 'false'}"><span class="text-primary" aria-hidden="true">${m.svg ? `<svg class="tab-svg" stroke-width="2"><use href="#${m.svg}"/></svg>` : m.icon}</span><span>${esc(m.name)}</span><span class="tab-close" data-close="${c}" title="${tr('Close', '閉じる')}" aria-hidden="true">✕</span></div>`;
       }).join('');
       revealTab(g);
       // タブに焦点があったなら、作り直した後もタブに残す（全部閉じたときは「…」へ）
@@ -7480,6 +7663,7 @@ function cleanAgentAlternativesItem(item) {
     };
 
     const executeIdentifyVersion = (version, targetId) => {
+      earn('id', version);
       const data = PROFILE_DATA[version] || PROFILE_DATA['1.0'];
       const titleColor = version === '2.0' ? 'var(--primary-color)' : 'var(--secondary-color)';
       const rows = createMBTIRows(data.traits, titleColor);
@@ -7603,7 +7787,7 @@ function cleanAgentAlternativesItem(item) {
       const pad = root.querySelector('.bpm-pad');
       if (pad) { pad.classList.remove('hit'); void pad.offsetWidth; pad.classList.add('hit'); }
       // Average interval across the window, so a single sloppy tap barely moves it.
-      if (taps.length >= 2) setBpm(60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0]));
+      if (taps.length >= 2) { setBpm(60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])); earn('hrt'); }
       setBpmStatus(root, taps.length);
     }
     // pointerdown (not click) because the tap must be timed on finger/button down.
@@ -8067,6 +8251,7 @@ function cleanAgentAlternativesItem(item) {
       overlay.showModal();
       observer.observe(DOM.editor); observer.observe(DOM.terminal);
       wake();
+      earn('mat');
     }
 
     // 完遂数が、次に入れる場所の添字になる。パスワードは既存の手紙の演出専用。
@@ -8092,12 +8277,14 @@ function cleanAgentAlternativesItem(item) {
         meditationInstalls.add(cmd);
         installedExtensions.add(cmd);
       }
+      earnExtensions();
     }
     function applyMeditationStage(stage) {
       const first = !meditationStage && stage > 0;
       meditationStage = stage;
       try { sessionStorage.setItem(meditationKey(), String(stage)); } catch (_) {}
       if (first) installMeditationRewards();
+      for (let i = 1; i <= stage; i++) earn('zen', String(i));
       if (layoutDialog.open) { buildLayoutOptions(); syncLayoutOptions(); }
       renderExtensions();
       renderExplorerTree();
@@ -8162,6 +8349,7 @@ function cleanAgentAlternativesItem(item) {
       function close(done) {
         clearTimeout(timer);
         dialog.close(); dialog.remove(); meditationTeardown = null; syncPulse();
+        if (done) earn('sat');
         resolve(done && awakened() ? meditationResult() : null);
       }
       meditationTeardown = () => close(false);
@@ -8659,6 +8847,7 @@ function cleanAgentAlternativesItem(item) {
 
     const commands = {
       help: renderFAQ,
+      achievements: () => achievementsHTML(),
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
       sudo(args) {
         if (!args || args.length === 0) return `<div class="text-xs my-1 text-red-500">usage: sudo &lt;command&gt;</div>`;
@@ -8763,6 +8952,7 @@ function cleanAgentAlternativesItem(item) {
         const gen = sessionGen;
         await delay(8000); clearInterval(loadingInterval); loadingDiv.remove();
         if (gen !== sessionGen) return null;
+        earn('let');
         return `<div class="letter my-4 border text-sm relative">
           <div class="letter-head">LETTER.TXT</div>
           <p class="letter-body">${tr(`I'm sorry for the psychological burden I've placed on you.<br>I realize I don't have the right to be responsible for your life.<br>Even so, I will always be rooting for your health and personal growth.`, `あなたに心理的な負担をかけてしまって、ごめんなさい。<br>私にはあなたの人生に責任を持つ資格はないと、わかっています。<br>それでも、あなたの健康と成長を、いつも願っています。`)}</p>
@@ -8832,6 +9022,7 @@ function cleanAgentAlternativesItem(item) {
                 settleFlown();
                 renderEditor();
                 scrollTerminal();
+                earn('reb');
               }, 1100);
               return;
             }
@@ -10024,6 +10215,7 @@ function cleanAgentAlternativesItem(item) {
         // flowing away from the viewer converges; only the debris it tears loose comes back
         // out at them. A beam drawn from edge to edge would read as a broadside instead.
         const fireShock = (tx, ty) => {
+          earn('gun', 'shock');
           sound('shock', tx);
           const T = 1.25;
           const far = Math.hypot(width, height) * 1.1; // past every corner
@@ -10255,6 +10447,7 @@ function cleanAgentAlternativesItem(item) {
           lastX = e.clientX; lastY = e.clientY;
           if (audio && audio.state === 'suspended' && master.gain.value) audio.resume().catch(() => {});
           if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+          if (weapon() !== 'shock') earn('gun', weapon()); // ショックカノンは、充填して撃てたときに数える
           weaponActions[weapon()]?.();
         };
         const onMove = (e) => {
@@ -10526,6 +10719,8 @@ function cleanAgentAlternativesItem(item) {
         return;
       }
       const result = await commands[cmd](args, { sudo: asSudo });
+      if (!fromUrl && cmd !== 'achievements') earn('term');
+      if (cmdMeta(cmd).sidebar && cmd !== 'clear') earn('file', cmd); // エクスプローラーに並ぶファイル。clear.sh は開くものではない
       if (!result) return;
       // Doc-type commands open as editor tabs; everything else prints to the TERMINAL.
       if (cmdMeta(cmd).doc) openDoc(cmd, result);
@@ -10595,6 +10790,8 @@ function cleanAgentAlternativesItem(item) {
       </div>
     </div></div>`;
 
+    // ?cmd= のリンクで開いたときの自動実行の間だけ true。自分で動かしたコマンドではないので「はじめの一歩」に数えない
+    let fromUrl = false;
     async function boot() {
       const bootMessages = [{ text: tr('Initializing terminal...', 'ターミナルを初期化中…'), delay: 250 }, { text: tr(`Loading profile: ${displayName()}`, `プロファイルを読み込み中: ${displayName()}`), delay: 400 }, { text: '', delay: 150 }];
       for (const line of bootMessages) {
@@ -10643,16 +10840,20 @@ function cleanAgentAlternativesItem(item) {
           clearCmdParam();
           openSettings('accent');
         } else if (targetCmd === 'identify') {
-          await handleCommand('identify');
+          await runFromUrl('identify');
           const v = urlParams.get('v');
           if (v && ['1.0', '2.0'].includes(v)) {
             const targetBtn = Array.from(document.querySelectorAll('[data-action="identify"]')).reverse().find(btn => btn.dataset.version === v);
             if (targetBtn) executeIdentifyVersion(v, targetBtn.dataset.id);
           }
         } else if (hasCmd(targetCmd)) {
-          await handleCommand(targetCmd);
+          await runFromUrl(targetCmd);
         }
       }
+    }
+    async function runFromUrl(cmd) {
+      fromUrl = true;
+      try { await handleCommand(cmd); } finally { fromUrl = false; }
     }
 
     DOM.input.addEventListener('keydown', async (e) => {
@@ -10895,6 +11096,261 @@ function cleanAgentAlternativesItem(item) {
     });
 
 
+    // --- 実績 -------------------------------------------------------------
+    // このページの機能を試すと取れる20個。記録はこのブラウザ（localStorage）にだけ残し、どこにも送らない。
+    //   tier   b ブロンズ・s シルバー・g ゴールド。20個そろうと p プラチナ
+    //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
+    //   secret 取るまで名前と条件を隠す
+    const ACH_KEY = 'tk.achievements.v1';
+    const ACH_TIERS = { p: ['Platinum', 'プラチナ'], g: ['Gold', 'ゴールド'], s: ['Silver', 'シルバー'], b: ['Bronze', 'ブロンズ'] };
+    const achExtensions = hiddenCommands.filter(c => CMD_META[c].ext === true && !CMD_META[c].locked);
+    const ACH_GROUPS = [
+      { title: ['Look around', '見て回る'], items: [
+        { id: 'term', tier: 'b', name: ['First step', 'はじめの一歩'], desc: ['Run a command', 'コマンドを1つ動かす'] },
+        { id: 'file', tier: 'b', need: 5, name: ['Once around', 'ひととおり'], desc: ['Open 5 files', 'ファイルを5つ開く'] },
+        { id: 'time', tier: 'b', need: 4, name: ['Down the timeline', '年表めぐり'], desc: ['View the timeline in 4 categories', '4つの分類で年表を見る'] },
+        { id: 'id', tier: 'b', need: 2, name: ['Then and now', '昔と今'], desc: ['Compare personality versions', '人格のバージョンを見比べる'] }
+      ] },
+      { title: ['MAGI', 'MAGI'], items: [
+        { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
+        { id: 'tri', tier: 'b', name: ['Three minds', '三者三様'], desc: ['Read the three perspectives', '3人格の意見を読む'] },
+        { id: 'way', tier: 's', need: 3, name: ['Different angles', '聞き方いろいろ'], desc: ['Try debate, fast and vote', '討議・高速・採決を試す'] },
+        { id: 'img', tier: 's', name: ['Worth a thousand words', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
+        { id: 'ten', tier: 's', need: 10, name: ['Old friends', 'なじみの相手'], desc: ['Ask MAGI 10 times', '10回相談する'] }
+      ] },
+      { title: ['Make it yours', '自分好みにする'], items: [
+        { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
+        { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
+        { id: 'ext', tier: 'b', name: ['First extension', '最初の拡張'], desc: ['Install an extension', '拡張機能を1つ入れる'] },
+        { id: 'all', tier: 's', need: achExtensions.length, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] }
+      ] },
+      { title: ['Play', '遊ぶ'], items: [
+        { id: 'hrt', tier: 'b', name: ['Your own beat', '自分の鼓動'], desc: ['Tap out a tempo', '拍をタップで決める'] },
+        { id: 'mat', tier: 'b', name: ['A look inside', '中をのぞく'], desc: ['Run matrix', 'matrix を動かす'] },
+        { id: 'gun', tier: 's', need: 8, name: ['Let loose', 'ひと暴れ'], desc: ['Use 8 weapons in rampage', 'rampage で8種類使う'] },
+        { id: 'reb', tier: 's', name: ['Break it, fix it', '壊して直す'], desc: ['Rebuild after a meltdown', 'meltdown から rebuild'] }
+      ] },
+      { title: ['Discover', '見つける'], items: [
+        { id: 'zen', tier: 'g', need: 5, secret: true, name: ['A quiet place', '静かな場所'], desc: ['Meditate in all 5 places', '5つの場所で瞑想を続ける'] },
+        { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
+        { id: 'sat', tier: 'g', secret: true, name: ['Satori', '悟り'], desc: ['Arrive at satori', 'satori にたどり着く'] }
+      ] }
+    ];
+    const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
+    const ACH_PLATINUM = { id: 'all20', tier: 'p', glyph: 'cup', name: ['Complete', 'コンプリート'], desc: [`Earn all ${ACHIEVEMENTS.length}`, `${ACHIEVEMENTS.length}個すべて集める`] };
+    const achById = id => id === ACH_PLATINUM.id ? ACH_PLATINUM : ACHIEVEMENTS.find(a => a.id === id);
+
+    // got は取った時刻、parts は途中まで集めたもの。別のタブで取った分を消さないよう、書く前に読み直して合わせる
+    // （保存できないときも、この画面で取った分は残す）
+    let achState = { got: {}, parts: {} };
+    function readAchievements() {
+      const saved = safeGet(ACH_KEY);
+      if (!saved) return;
+      try {
+        const data = JSON.parse(saved), next = { got: {}, parts: {} };
+        for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
+          const at = Number.isFinite(data.got?.[a.id]) ? data.got[a.id] : achState.got[a.id];
+          if (at) { next.got[a.id] = at; continue; }
+          if (!a.need) continue;
+          const saved = Array.isArray(data.parts?.[a.id]) ? data.parts[a.id].filter(p => typeof p === 'string') : [];
+          next.parts[a.id] = [...new Set([...saved, ...(achState.parts[a.id] || [])])].slice(0, a.need - 1);
+        }
+        achState = next;
+      } catch (_) {}
+    }
+    readAchievements();
+    const achGot = a => !!achState.got[a.id];
+    const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
+    const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
+    function earn(id, part) {
+      readAchievements();
+      const a = achById(id);
+      if (achGot(a)) return;
+      if (a.need) {
+        const parts = achState.parts[id] ||= [];
+        if (part === undefined) part = String(parts.length);
+        if (parts.includes(part)) return;
+        parts.push(part);
+      }
+      if (!a.need || achDone(a) >= a.need) {
+        achState.got[id] = Date.now();
+        delete achState.parts[id];
+        achToasts.push(a);
+        if (!achGot(ACH_PLATINUM) && achCount() === ACHIEVEMENTS.length) { achState.got[ACH_PLATINUM.id] = Date.now(); achToasts.push(ACH_PLATINUM); }
+      }
+      try { localStorage.setItem(ACH_KEY, JSON.stringify(achState)); } catch (_) {}
+      renderAchievements();
+      achWatch();
+    }
+    // 導入済みの拡張機能をまとめて数える。?cmd= や瞑想で入ったものは、マーケットプレースで入れ直せないため
+    function earnExtensions() {
+      const list = achExtensions.filter(c => installedExtensions.has(c));
+      if (list.length) earn('ext');
+      list.forEach(c => earn('all', c));
+    }
+    function earnFromReply(turn, { retry, image, mode }) {
+      earn('chat');
+      if (!retry) earn('ten');
+      if (mode) earn('way', mode);
+      if (image) earn('img');
+      earnPerspectives(turn);
+    }
+    // 「3人格の意見」が開いていて、3人とも並んでいるとき
+    function earnPerspectives(turn) {
+      if (turn?.querySelector('.debate-toggle[aria-expanded="true"]') && turn.querySelectorAll('.agent-personas > *').length >= 3) earn('tri');
+    }
+
+    // 閉じてある意見を自分で開いたとき。前の会話のものでもよい
+    document.addEventListener('click', e => {
+      const button = e.target.closest?.('.debate-toggle');
+      if (button && !agentTemporary()) earnPerspectives(button.closest('.agent-turn'));
+    });
+
+    // 画面を使い切る演出・ダイアログ・手紙の間は、知らせも描き直しも待つ（壊れた画面の部品を差し替えない）
+    let achToasts = [], achStale = false, achTimer = null, achShowing = false;
+    const achBusy = () => isMeltdown || !!rampageTeardown;
+    const achQuiet = () => achBusy() || !!zenMode || overlayActive() || document.hidden || group.active === 'akutagawa' || !!document.querySelector('dialog[open]');
+    function achWatch() {
+      if (achTimer || !achStale && !achToasts.length) return;
+      achTimer = setTimeout(() => {
+        achTimer = null;
+        if (achStale && !achBusy()) renderAchievements();
+        if (achToasts.length && !achShowing && !achQuiet()) showAchToast(achToasts.shift());
+        achWatch();
+      }, 500);
+    }
+    function showAchToast(a) {
+      const title = tr('Achievement unlocked', '実績を獲得'), name = tr(...a.name), tier = tr(...ACH_TIERS[a.tier]);
+      noteToast(`${title}${tr(': ', '：')}${name}`);
+      const t = document.createElement('div');
+      t.className = 'toast ach-toast';
+      t.dataset.tier = a.tier;
+      t.innerHTML = `<button type="button" class="ach-toast-open">${medalSVG(a, true)}<span><span class="ach-toast-head">${title}</span><strong>${esc(name)}</strong><span class="ach-toast-desc">${esc(tr(...a.desc))}${tr(' · ', '・')}${tier}</span></span></button>
+        <button type="button" class="toast-close" title="${tr('Dismiss', '閉じる')}" aria-label="${tr('Dismiss', '閉じる')}">✕</button>`;
+      // MAGI の入力欄が右下にあるときは、その上に出す
+      const composer = document.getElementById('agent-composer')?.getBoundingClientRect();
+      if (composer?.height && composer.bottom > innerHeight / 2 && composer.right > innerWidth / 2 && agentDockOpen()) t.style.marginBottom = Math.max(0, innerHeight - composer.top - 8) + 'px';
+      document.getElementById('toast-container').appendChild(t);
+      achShowing = true;
+      let timer = 0;
+      const remove = () => {
+        if (!achShowing || t.classList.contains('hide')) return;
+        clearTimeout(timer);
+        t.classList.add('hide');
+        setTimeout(() => { t.remove(); achShowing = false; achWatch(); }, 300);
+      };
+      // 読んでいる間（指しているか、焦点があるとき）は消さない
+      const wait = () => { clearTimeout(timer); timer = setTimeout(() => t.matches(':hover') || t.contains(document.activeElement) ? wait() : remove(), 6000); };
+      t.querySelector('.toast-close').addEventListener('click', remove);
+      t.querySelector('.ach-toast-open').addEventListener('click', () => { remove(); openAchievements(a.id); });
+      wait();
+    }
+
+    // 勲章の絵。位（tier）ごとに形を変え、色だけで区別しない。b 円・s 六角形・g 12枚の歯車・p 八角形
+    const medalPath = (tier, r) => {
+      if (tier === 'b') return `M${-r} 0A${r} ${r} 0 1 0 ${r} 0A${r} ${r} 0 1 0 ${-r} 0Z`;
+      const [n, size, turn, notch] = { s: [6, 1.06, Math.PI / 2, 1], g: [24, 1.1, 0, .9], p: [8, 1.08, Math.PI / 8, 1] }[tier];
+      return 'M' + Array.from({ length: n }, (_, i) => {
+        const angle = turn + i * 2 * Math.PI / n, d = r * size * (i % 2 ? notch : 1);
+        return (d * Math.cos(angle)).toFixed(1) + ' ' + (d * Math.sin(angle)).toFixed(1);
+      }).join('L') + 'Z';
+    };
+    const medalArc = (r, ratio, cls) => `<circle class="${cls}" r="${r}" pathLength="100" stroke-dasharray="${(ratio * 100).toFixed(1)} 100" transform="rotate(-90)"/>`;
+    function medalSVG(a, on = achGot(a), progress = 0) {
+      const t = a.tier, glyph = `#ic-ach-${!on && a.secret ? 'q' : a.glyph || a.id}`, at = 'x="-13.8" y="-13.8" width="27.6" height="27.6"';
+      const art = on ? `<circle r="52" fill="url(#ach-glow-${t})"/><path d="${medalPath(t, 30)}" fill="url(#ach-metal-${t})"/><path d="${medalPath(t, 25.2)}" fill="#0c1013" opacity=".55"/><path d="${medalPath(t, 24)}" fill="url(#ach-inner-${t})"/>
+          <use href="${glyph}" ${at} transform="translate(0 1.4)" stroke="#000" stroke-opacity=".55" stroke-width="2.1"/><use href="${glyph}" ${at} stroke="url(#ach-line-${t})" stroke-width="1.9"/>
+          <path d="M-18.6 -9A21 21 0 0 1 8.4 -19.2" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/><path class="medal-spark" d="M19.8 -26.4l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z" fill="#fff"/>`
+        : `<path class="medal-off" d="${medalPath(t, 30)}"/><path class="medal-off-in" d="${medalPath(t, 24)}"/><use class="medal-off-line" href="${glyph}" ${at} stroke-width="1.8"/>`
+          + (progress ? `<circle class="medal-track" r="36"/>${medalArc(36, progress, 'medal-bar')}` : '');
+      return `<svg class="medal" viewBox="-38 -38 76 76" aria-hidden="true">${art}</svg>`;
+    }
+
+    // エディターに開く棚
+    function achievementsHTML() {
+      const total = ACHIEVEMENTS.length, count = achCount(), user = account?.user;
+      const count2 = (a, b) => `${a} / ${b}`;
+      const next = ACHIEVEMENTS.filter(a => !achGot(a) && !a.secret).sort((a, b) => (achDone(b) / b.need || 0) - (achDone(a) / a.need || 0)).slice(0, 2);
+      const avatar = user ? `<span class="account-avatar" aria-hidden="true">${user.icon ? `<img alt="" src="${esc(user.icon)}">` : esc(accountInitial())}</span>` : '';
+      const tiers = Object.keys(ACH_TIERS).map(t => {
+        const n = t === 'p' ? +achGot(ACH_PLATINUM) : achCount(ACHIEVEMENTS.filter(a => a.tier === t));
+        return `<li data-tier="${t}"${n ? '' : ' class="none"'}>${medalSVG({ tier: t, glyph: 'cup' }, !!n)}<b>${n}</b><span>${tr(...ACH_TIERS[t])}</span></li>`;
+      }).join('');
+      const card = a => {
+        const on = achGot(a), hide = !on && a.secret, tier = tr(...ACH_TIERS[a.tier]), done = achDone(a);
+        const when = on ? new Date(achState.got[a.id]).toLocaleDateString(currentLang === 'ja' ? 'ja-JP' : 'en-US') : '';
+        return `<li class="ach-card${on ? ' on' : ''}" data-tier="${a.tier}" data-ach="${a.id}" tabindex="-1"${when ? ` title="${tr(`Unlocked ${when}`, `${when} に獲得`)}"` : ''}>
+          ${medalSVG(a, on, !hide && done ? done / a.need : 0)}
+          <strong>${hide ? tr('???', '？？？') : esc(tr(...a.name))}</strong>
+          <span class="ach-desc">${hide ? tr('You’ll know when you find it', '見つけると分かります') : esc(tr(...a.desc))}</span>
+          <span class="ach-state"><span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>${!on && !hide && done ? count2(done, a.need) : tier}</span></li>`;
+      };
+      return `<div class="ach">
+        <div class="ach-hero">
+          <div class="ach-ring" role="img" aria-label="${tr(`${count} of ${total} unlocked`, `${total}個のうち${count}個を獲得`)}"><svg viewBox="-60 -60 120 120" aria-hidden="true"><circle class="ach-ring-track" r="52"/>${count ? medalArc(52, count / total, 'ach-ring-bar') : ''}</svg><span><b>${count}</b>/ ${total}</span></div>
+          <div class="ach-who"><div class="ach-name">${avatar}<strong>${user?.name ? esc(user.name) : tr('Achievements', '実績')}</strong></div><ul class="ach-tiers">${tiers}</ul></div>
+          ${next.length ? `<div class="ach-next"><h2>${tr('Up next', '次に取れそう')}</h2>${next.map(a => `<div>${medalSVG(a, false)}<strong>${esc(tr(...a.name))}</strong><span>${count2(achDone(a) || 0, a.need || 1)}</span><i><i style="width:${(achDone(a) / a.need || 0) * 100}%"></i></i><small>${esc(tr(...a.desc))}</small></div>`).join('')}</div>` : ''}
+        </div>
+        ${ACH_GROUPS.map(g => `<h2>${tr(...g.title)}<span>${count2(achCount(g.items), g.items.length)}</span></h2><ul class="ach-grid">${g.items.map(card).join('')}</ul>`).join('')}
+      </div>`;
+    }
+
+    // サイドバーの一覧。VS Code のテストの画面と同じ並べ方（分類・印・名前）
+    const achList = document.getElementById('achievements-list');
+    const achClosed = new Set(); // 閉じた分類
+    const achIcon = d => `<svg class="ach-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    function renderAchList() {
+      const focus = achList.contains(document.activeElement) ? document.activeElement.id : '';
+      achList.innerHTML = ACH_GROUPS.map((g, i) => {
+        const open = !achClosed.has(i);
+        return `<button type="button" id="ach-group-${i}" class="tree-folder font-bold text-normal" aria-expanded="${open}" aria-controls="ach-items-${i}"><span class="tree-chevron text-secondary" aria-hidden="true"${open ? '' : ' style="transform:rotate(-90deg)"'}>▾</span><span>${tr(...g.title)}</span><span class="ach-side">${achCount(g.items)}/${g.items.length}</span></button>
+          <div id="ach-items-${i}"${open ? '' : ' hidden'}>${g.items.map(a => {
+            const on = achGot(a), hide = !on && a.secret, done = achDone(a);
+            const mark = achIcon(on ? '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16 9.6"/>' : hide ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<circle cx="12" cy="12" r="9"/>');
+            const side = !on && !hide && done ? `${done}/${a.need}` : `<svg class="ach-mini" viewBox="-7 -7 14 14" aria-hidden="true"><path d="${medalPath(a.tier, 5.5)}"${on ? ` fill="url(#ach-metal-${a.tier})"` : ''}/></svg>`;
+            return `<button type="button" id="ach-item-${a.id}" class="tree-item${on ? ' on' : ''}" data-ach="${a.id}">${mark}<span>${hide ? tr('???', '？？？') : esc(tr(...a.name))}</span><span class="sr-only">${on ? tr('unlocked', '獲得済み') : tr('locked', '未獲得')}</span><span class="ach-side">${side}</span></button>`;
+          }).join('')}</div>`;
+      }).join('');
+      if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+    }
+    achList.addEventListener('click', e => {
+      const item = e.target.closest('[data-ach]'), folder = e.target.closest('.tree-folder');
+      if (item) { openAchievements(item.dataset.ach); return; }
+      if (!folder) return;
+      const i = +folder.id.split('-').pop();
+      if (!achClosed.delete(i)) achClosed.add(i);
+      renderAchList();
+    });
+    // 一覧と、開いている棚を今の記録に合わせる。棚は中身が変わったときだけ、読んでいる位置のまま差し替える
+    function renderAchievements() {
+      achStale = achBusy();
+      if (achStale) { achWatch(); return; }
+      renderAchList();
+      if (!tabState.achievements) return;
+      const html = achievementsHTML();
+      if (html === tabState.achievements) return;
+      tabState.achievements = html;
+      for (const g of groups) {
+        const shelf = g.active === 'achievements' && g.output.querySelector('.ach');
+        if (shelf) shelf.outerHTML = html;
+      }
+    }
+    // 棚を開く。id があれば、その勲章まで送る
+    async function openAchievements(id) {
+      closeSidebarDrawer();
+      if (magiExpanded() || dockOverlay.matches && agentDockOpen()) closeAgentDock(); // MAGI が上に重なっていると、棚が見えない
+      clearCmdParam();
+      if (group.active !== 'achievements') await handleCommand('achievements');
+      const card = id && group.active === 'achievements' && group.output.querySelector(`.ach-card[data-ach="${id}"]`);
+      if (!card) return;
+      card.scrollIntoView({ block: 'center' });
+      card.focus({ preventScroll: true });
+      card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+    }
+    renderAchList();
+    window.addEventListener('storage', e => { if (e.key === ACH_KEY) { readAchievements(); renderAchievements(); } });
+
+
     // --- Side bar views (Explorer / Search) ---
     const searchInput = document.getElementById('search-input');
     const searchResults = document.getElementById('search-results');
@@ -10904,7 +11360,7 @@ function cleanAgentAlternativesItem(item) {
     const sharedSearchOwned = () => !!searchForm.dataset.stSearchOwned;
     const sidebarOverlay = matchMedia('(max-width: 767px)');
     const isMobile = () => sidebarOverlay.matches;
-    const SIDEBAR_VIEWS = ['explorer', 'search', 'git', 'extensions', 'arsenal'];
+    const SIDEBAR_VIEWS = ['explorer', 'search', 'git', 'extensions', 'achievements', 'arsenal'];
     // Arsenal sidebar view — weapon picker for RAMPAGE mode.
     function renderArsenal() {
       const list = document.getElementById('arsenal-list');
@@ -11139,6 +11595,7 @@ function cleanAgentAlternativesItem(item) {
         if (gen !== sessionGen) return; // リロードで導入状態も extPending も初期化済み
         extPending.delete(cmd);
         act.apply(cmd);
+        earnExtensions();
         renderExtensions();
         renderExplorerTree();
         refreshSidebarSearch();
@@ -11351,6 +11808,7 @@ function cleanAgentAlternativesItem(item) {
       if (act === 'settings') { openSettings(); return; }
       if (act === 'account') { openAccount(); return; }
       if (!SIDEBAR_VIEWS.includes(act)) return;
+      if (act === 'achievements' && isMobile()) { openAchievements(); return; } // スマホでは一覧と棚が重なるので、棚だけを開く
       if (currentView() === act && !sidebarHidden()) {
         // Same view already visible: toggle the side bar away.
         toggleSidebar();
@@ -11360,6 +11818,7 @@ function cleanAgentAlternativesItem(item) {
         if (act === 'search') { renderSearch(searchInput.value); searchInput.focus({ preventScroll: true }); searchInput.select(); loadSharedSearch(); }
         else if (act === 'git') { renderGit(); unreadHistoryCount = 0; updateGitBadge(); }
         else if (act === 'arsenal') { renderArsenal(); }
+        else if (act === 'achievements') { openAchievements(); }
       }
       setActiveActBtn(act);
     });
@@ -17308,6 +17767,11 @@ function sendAgentRetry(retry) { agentSend(retry); }
         agentLastSend = atts.length ? { mid, atts } : null;
         setupReplyBar(turn, replyItem);
         if (completed && !errored) agentNotifyWebReply();
+        // 一時チャットは何も残さない約束なので、実績にも数えない（テストは agentSend だけを切り出して動かす）
+        if (completed && !errored && typeof earnFromReply === 'function' && !agentTemporary()) {
+          earnFromReply(turn, { retry: !!retryOf, image: agentAttachCount(atts, 'image') > 0,
+            mode: magiMeta && magiMeta.votable !== false ? 'vote' : fastReply ? (directPersona ? '' : 'fast') : factReply || clarifyReply || closedReply ? '' : 'debate' });
+        }
         syncRetryButtons(); refreshReplyTimes();
         refreshSpeechFeature();
         saveCurrentHistory();
@@ -18560,11 +19024,14 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         : `<div class="notif-empty">${tr('No notifications yet.', '通知はまだありません。')}</div>`;
     }
 
-    function showToast(msg, type) {
-      // Record into the notification center first (so the bell reflects it even if the toast is missed).
+    // Record into the notification center first (so the bell reflects it even if the toast is missed).
+    function noteToast(msg, type) {
       pushCapped(notifications, { msg, type: type === 'warn' ? 'warn' : 'info', t: new Date() }, MAX_NOTIFICATIONS);
       if (!notifCenter.classList.contains('hidden')) { renderNotifCenter(); }
       else { unreadNotifications++; updateNotifBell(); }
+    }
+    function showToast(msg, type) {
+      noteToast(msg, type);
       if (zenMode) return;
 
       const t = document.createElement('div');
@@ -18990,6 +19457,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     function chooseAccent(value) {
       if (value === 'zen' && !awakened()) return;
+      if (value !== themeAccent) earn('pal');
       themeAccent = value;
       try {
         if (value !== 'zen') localStorage.setItem(accentKey, value);
@@ -19798,6 +20266,7 @@ function accountReadSettings() {
       accountButton.classList.toggle('attention', !!user && (!accountSyncing() || !!accountTold || accountChoice()));
       const avatar = accountButton.querySelector('.account-avatar');
       if (user) paintAvatar(avatar); else avatar.textContent = '';
+      renderAchievements(); // 実績の棚に出す名前とアイコンも合わせる
       accountButton.setAttribute('aria-description', !user ? '' : tr(`Signed in: ${user.name}`, `サインイン中: ${user.name}`)
         + (accountButton.classList.contains('attention') ? tr('. Needs your attention', '。確認することがあります') : ''));
     }
@@ -20187,6 +20656,7 @@ function accountReadSettings() {
         row('signin', tr('Sign in', 'サインイン'), () => showAccountView('signin'));
         row('signup', tr('Create account', 'アカウントを作成'), () => showAccountView('signup'));
         line();
+        row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
         for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', '個人情報保護方針')]])
           row(value, label, () => { accountDialog.close(); window.open(`/${value}/`, '_blank', 'noopener'); });
       } else if (!user) {
@@ -20721,6 +21191,7 @@ function accountReadSettings() {
         if (accountSyncNote) text(accountSyncNote).setAttribute('role', 'status');
         if (accountNote) { if (accountOptions.childElementCount > top) line(); note(); }
         if (accountOptions.childElementCount > top) line();
+        row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
         row('manage', tr('Manage account', 'アカウントの管理'), () => showAccountView('manage'), '›');
         row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
           // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
