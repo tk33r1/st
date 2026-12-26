@@ -4357,7 +4357,7 @@
     .ach-mini path:not([fill]) { stroke: var(--dim-color) }
 
     /* 取れたときの知らせ */
-    .ach-toast { max-width: min(360px, 100vw - 4.5rem); padding: 0 var(--space-12) 0 0; border-color: var(--tier); background: linear-gradient(color-mix(in srgb, var(--tier) 22%, var(--surface-color)), var(--surface-color) 80%) }
+    .toast.ach-toast { max-width: min(380px, 100vw - 4.5rem); padding: 0 var(--space-12) 0 0; border-color: var(--tier); font-family: var(--font-sans); background: linear-gradient(color-mix(in srgb, var(--tier) 22%, var(--surface-color)), var(--surface-color) 80%) }
     .ach-toast-open { display: flex; flex: 1; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-lg); text-align: left; cursor: pointer }
     .ach-toast-open > span { display: grid; gap: var(--space-2) }
     .ach-toast .medal { width: 60px; height: 60px }
@@ -11115,7 +11115,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
         { id: 'tri', tier: 'b', name: ['Three minds', '三者三様'], desc: ['Read the three perspectives', '3人格の意見を読む'] },
         { id: 'way', tier: 's', need: 3, name: ['Different angles', '聞き方いろいろ'], desc: ['Try debate, fast and vote', '討議・高速・採決を試す'] },
-        { id: 'img', tier: 's', name: ['Worth a thousand words', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
+        { id: 'img', tier: 's', name: ['See for yourself', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
         { id: 'ten', tier: 's', need: 10, name: ['Old friends', 'なじみの相手'], desc: ['Ask MAGI 10 times', '10回相談する'] }
       ] },
       { title: ['Make it yours', '自分好みにする'], items: [
