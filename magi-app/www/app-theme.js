@@ -50,6 +50,7 @@
   'use strict';
   var saved = null;
   try { saved = localStorage.getItem('magi_lang'); } catch (_) {}
+  if (location.hostname.endsWith('.pages.dev')) saved = 'ja'; // 見本だけ
   document.documentElement.lang = saved === 'ja' || saved === 'en' ? saved : /^ja(?:-|$)/i.test(navigator.language || '') ? 'ja' : 'en';
   window.MagiLanguage = { choose: function (lang) {
     document.documentElement.lang = lang === 'ja' ? 'ja' : 'en';

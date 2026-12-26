@@ -277,7 +277,7 @@ const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', pass
 const accountMethodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
 // 保存を止めているブラウザでは使えない（読むだけで例外になる）
 const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return !!window.MagiWebHistory; } catch (_) { return false; } })();
-const accountAllowed = accountStorage && (nativeAndroid || location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost');
+const accountAllowed = accountStorage && (nativeAndroid || location.protocol === 'https:' && (location.hostname === 'tk.st' || location.hostname.endsWith('.st-dmt.pages.dev')) || location.hostname === 'localhost');
 // accountTold は、画面を閉じていても1回だけ知らせた、同期が続けられない理由。直るまで印を付ける
 let account = null, accountBusy = false, accountSignup = false, accountNote = '', accountSyncNote = '', accountTold = '', accountTimer = 0, accountRanAt = 0, accountCode = null;
 
@@ -286,7 +286,11 @@ const accountStore = (key, value) => { try { value === null ? localStorage.remov
 
 // 画面を閉じる・離れるときの送信は、小さければブラウザに最後まで送らせる（keepalive で送れるのは合わせて 64KB まで）
 const accountLeaving = text => document.visibilityState === 'hidden' && (!text || text.length < 20000);
+// 見本だけの偽のサーバー。通信はしない
 async function accountRequest(method, path, body, retried = false) {
+  if (path === 'session') return { user: { ref: 'demo', epoch: 1, name: 'Shinya', called: true, icon: null, methods: ['google', 'passkey'] }, methods: ['google', 'github', 'line', 'passkey'], csrf: 'x' };
+  if (path === 'logout') return { ok: true };
+  throw Object.assign(new Error('demo'), { status: 404 });
   const ref = account?.user?.ref, text = body ? JSON.stringify(body) : undefined;
   let response, data;
   if (nativeAndroid) {
@@ -391,7 +395,8 @@ var accountSync = !accountAllowed ? null : createAccountSync({
   lock: work => navigator.locks ? navigator.locks.request('st-account-sync', { ifAvailable: true }, lock => lock ? work() : null) : work(),
   schedule: () => accountTouch()
 });
-const accountSyncing = () => !!(account?.user && accountSync.state().on && accountSync.state().owner === account.user.ref);
+if (accountSync) { let runs = 0; accountSync.run = async () => { runs++; document.title = '同期した回数: ' + runs; return { full: false, skipped: 3 }; }; }
+const accountSyncing = () => !/[?&]stopped/.test(location.search) && !!(account?.user && accountSync.state().on && accountSync.state().owner === account.user.ref);
 const accountChoice = () => accountSyncing() && accountSync.choices().includes('magi_personalization_v1');
 const accountAttention = () => !!account?.user && (!accountSyncing() || !!accountTold || accountChoice());
 // 同期のきっかけは、会話や設定の変化（app.js の agentSyncSoon）、画面に戻ったとき、画面を触ったとき。手で始める操作は置かない
