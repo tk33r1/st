@@ -75,6 +75,13 @@ SEARCH_PY="$SEARCH_ENV/bin/python"
 "$SEARCH_PY" -B .github/scripts/search-reading-index.py --root "$OUT" --output "$OUT"
 "$SEARCH_BUILD_PYTHON" -B .github/scripts/search-tree.py --root "$OUT"
 
+# デザインシステムの見本（/design/）が読む CSS。トップページから切り出すので、見本だけが古くなることがない
+node .github/scripts/check-design-system.mjs --css > "$OUT/design/system.css"
+# 中身が変わったら URL も変える（前の CSS がブラウザに残ると、新しい色だけ抜けて見える）
+CSS_VERSION="$(cksum < "$OUT/design/system.css" | cut -d ' ' -f 1)"
+sed "s/system\\.css\\(['\"]\\)/system.css?v=$CSS_VERSION\\1/g" "$OUT/design/index.html" > "$OUT/design/index.tmp"
+mv "$OUT/design/index.tmp" "$OUT/design/index.html"
+
 # いま本番に出ている版。進捗ページ（/status/）が、公開が終わったかどうかをこれで見分ける
 printf '{"commit":"%s","built_at":"%s"}\n' "${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}" \
   "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT/data/deploy.json"
@@ -84,7 +91,7 @@ fail() { echo "build.sh: $*" >&2; exit 1; }
 for f in index.html 404.html 404-game.js _redirects robots.txt sitemap.xml favicon.ico \
          game/reverse-recaptcha/index.html magi-app/www/index.html assets/vendor/SOURCES.json \
          assets/japanese-search.js assets/search-ui.js assets/search-ui.css assets/search-data.js assets/search-json-worker.js \
-         data/deploy.json status/index.html data/site-keyword.json data/site-readings.json data/tools-readings.json data/game-readings.json \
+         data/deploy.json status/index.html design/index.html design/system.css data/site-keyword.json data/site-readings.json data/tools-readings.json data/game-readings.json \
          job/nitoridaily/search-readings.json job/retailtechdaily/search-readings.json; do
   [ -f "$OUT/$f" ] || fail "$f が無い"
 done

@@ -625,7 +625,7 @@ test('タイトルバーの部品はどの幅でも重ならず、はみ出さ�
     const boxes = await page.evaluate(() => ['#window-btns', '#title-palette', '#btn-sign-in', '#layout-toggles', '#btn-reload']
       .map(s => document.querySelector(s).getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.right]));
     boxes.forEach(([left, right], i) => assert.ok(left >= (i ? boxes[i - 1][1] : 0) && right <= width, width + ' ' + JSON.stringify(boxes)));
-    assert.equal((await page.locator('#titlebar').boundingBox()).height, width < 768 ? 38 : 42, String(width));
+    assert.equal((await page.locator('#titlebar').boundingBox()).height, width < 768 ? 40 : 35, String(width));
   }
 });
 

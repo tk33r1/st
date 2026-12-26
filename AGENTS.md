@@ -46,6 +46,7 @@
 | `dj/` | DJ 関連。`index.html`（ポートフォリオ。末尾に出演オファーフォーム）、`schedule/`（日程調整）、`request/`（曲リクエスト。`catalog.js` は iTunes 検索と AI 推薦曲の照合、`event-qr.js` は回の QR 画像（QR Palette の部品を借りる））、`booth/`（ブースコンソール。`audio-analysis.js` は30秒プレビューから BPM とキーをブラウザ内で推定する。音声はどこにも送らない）。共通部品は `dj/assets/`: `dj-modal.js`+`.css`（モーダル）、`dj-request-core.js`（`request/` と `booth/` の共通処理、`window.DJRequestCore`。API 呼び出し・localStorage・プレビューの再生・日時の整形・`escapeHTML`・`appleHref`） |
 | `job/` | 職務ページと日刊ブリーフ（`nitoridaily/`・`retailtechdaily/`。号ページは GitHub Actions が生成する。横断検索の索引は年ごとに分け、`search-index.json` に最新の年の記事と年の一覧、それより前の年は `search-index-<年>.json`）。日刊の共通部品は `job/assets/` |
 | `status/` | 公開の進み具合（push → 検査 → 公開 → 本番）を見る手元用のページ。noindex で、どこからもリンクしない。GitHub の公開 API を鍵なしで読む（1時間60回まで）。本番に出ている版は、`build.sh` が `_site` にだけ作る `data/deploy.json` で見分ける。検査の job 名（`browser`・`android`）や workflow のファイル名を変えたらここも直す |
+| `design/` | トップページのデザインシステムの見本（色・文字・余白・部品と、その根拠）。値と部品の正本はトップページの CSS で、`design/system.css` は `build.sh` が `_site` にだけ作る（後述「デザインシステム」） |
 | `magi/`, `contact/`, `thought/` | 個別ページ（`magi/` は旧 MAGI で、`workers/magi` を呼ぶ） |
 | `terms/`, `privacy/`, `tokushoho/` | アカウントの利用規約、個人情報保護方針、投げ銭（`assets/buy-me-oil.js`）の特定商取引法に基づく表記。投げ銭の受け取り方を変えたら `tokushoho/` も直す。見た目は `assets/legal.css`。アクセス解析は入れない。アカウントや MAGI の同期で保存する項目・期間・送り先を変えたら、両方も直す |
 | `motovlog/` | ハーレーのモトブログ（LIBERTY MOTOVLOG）。OGP は `.github/scripts/ogp/generate-motovlog.js` |
@@ -467,6 +468,20 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   `localhost` のオリジン（`https`・`http`・`capacitor`・`ionic` の各スキーム、任意のポート。`src/index.js` の `APP_ORIGIN_RE`）も許可していることと、games が手元確認用に `http://127.0.0.1:5500` を許可していること。
 
 - dj-requestの開発用Originは `DJ_LOCAL_DEV="true"`・WorkerのURLがHTTP(S)ループバック・ページのOriginがHTTP(S)localhostの3条件がそろう場合だけ追加許可する。本番設定はfalse。ローカル起動はrouteによるhost書換えを避けるため `--local-upstream localhost:8788` を付ける。
+
+### デザインシステム（トップページ）
+
+`index.html` に画面の要素を足す・直すときは、値を手で決めず、ここに従う。見本と理由は https://tk.st/design/ （`design/index.html`）。
+
+- **正本は `index.html` の `<style>`**。`DS_TOKENS`（値）→ `DS_BASE` → 各画面 → `DS_COMPONENTS`（部品）の順に置く。
+- 足す順番: ①`.ds-btn`・`.ds-row`・`.ds-menu-item` など、同じ役目の部品のクラスを使う ②無ければ `var(--fs-*)`・`var(--space-*)`・`var(--radius-*)` などの変数だけで書く
+  ③2か所で使う形になったら `DS_COMPONENTS` に移し、`design/index.html` に見本を足す。`13px` や `#fff` を直接書かない。
+- 既存の画面のセレクターは、部品と同じ規則に並べてある（例: `.ds-btn, .account-button`）。大きさや角を変えるときは部品の側を直し、画面ごとに上書きしない。
+- CSS を変えたら `node .github/scripts/check-design-system.mjs` を流す。外れた値と、足りない色の差（読む文字 4.5、選んだ項目の文字 4、種類を示す色 3。全アクセント×明暗）を行の番号で知らせる。`@keyframes` の動きの長さと、負の余白は見ない。push でも `design-system.yml` が同じ検査をする（公開は止めない）。
+  決まりから外す理由があるときだけ、同じ行に `/* ds-ok: 理由 */`、遊びの画面など区画ごと外すときは `/* DS_OFF 理由 */ … /* DS_ON */` を書く。
+- いちばん大事にするのは VS Code の中にいるような体験。値は VS Code の公開コード（`src/vs/platform/theme/common/sizes/baseSizes.ts` と各部品）に合わせ、見やすさのためだけに変えない。決まりを変えるときは、先に VS Code の今のコードを読む。
+- 黄金比（`--phi`）も残す。最初の画面（`.gs-*`）と MAGI の最初の画面の余白は `--phi-8`〜`--phi-55`、列は `--phi-minor`、指した時の拡大は `--phi-hover`。`--space-*` に丸めない。
+- MAGI のアプリと同じ文字列でなければならない区画（`AGENT_EMOJI_STYLE`・`AGENT_REACTION_HOVER_STYLE`・`MAGI_PANEL_CSS`）は検査の対象外。
 
 ## セキュリティ上の注意
 

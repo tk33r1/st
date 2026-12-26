@@ -1,0 +1,24 @@
+name: Design system
+
+# トップページの CSS が決まりから外れていないかを見る（AGENTS.md「デザインシステム」）。公開は止めない
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'design/**'
+      - '.github/scripts/check-design-system.mjs'
+      - '.github/workflows/design-system.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: node .github/scripts/check-design-system.mjs

@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>デザインシステム | tk.st</title>
+  <meta name="description" content="tk.st のトップページの世界観と、色・文字・余白・部品の決まりです。">
+  <link rel="canonical" href="https://tk.st/design/">
+  <link rel="icon" href="/images/favicons/st-favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f5f7f8">
+  <meta property="og:title" content="デザインシステム | tk.st">
+  <meta property="og:description" content="tk.st の世界観と、色・文字・余白・部品の決まりです。">
+  <meta property="og:url" content="https://tk.st/design/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://tk.st/images/ogp/root-ogp.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>
+    // トップページと同じ設定（magi_color_mode）に合わせる。描く前に決めて、色がちらつかないようにする
+    (function () {
+      var mode = 'system';
+      try { mode = localStorage.getItem('magi_color_mode') || mode; } catch (_) {}
+      var dark = mode === 'dark' || mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <!-- 値と部品の CSS。build.sh が、トップページ（/index.html）の DS_TOKENS・DS_BASE・DS_COMPONENTS の区画から作る -->
+  <link rel="stylesheet" href="system.css">
+  <script src="/assets/analytics.js" async></script>
+  <style>
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+    body { margin: 0; background: var(--bg-color); color: var(--text-color); font: var(--fs-md)/var(--leading-body) var(--font-sans) }
+    a { color: var(--primary-color); text-underline-offset: 2px }
+    h1, h2, h3, h4, p, ul, ol, dl, dd, pre, table, figure { margin: 0 }
+    h1 { font-size: var(--fs-2xl); line-height: var(--leading-tight) }
+    h2 { font-size: var(--fs-xl); line-height: var(--leading-tight) }
+    h3 { margin-bottom: var(--space-12); font-size: var(--fs-xl); line-height: var(--leading-tight) }
+    h4 { margin: var(--space-32) 0 var(--space-8); font-size: var(--fs-md); line-height: var(--leading-tight) }
+    section, .part, h4 { scroll-margin-top: 72px }
+    code, pre { font-family: var(--font-mono); font-size: var(--fs-sm) }
+    :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--surface-hover); overflow-wrap: anywhere }
+    .top { position: sticky; top: 0; z-index: var(--z-guide); display: flex; align-items: center; gap: var(--space-12); min-height: 48px; padding: 0 max(var(--space-16), env(safe-area-inset-left)); border-bottom: 1px solid var(--border-color); background: var(--surface-color) }
+    .top nav { flex: 1; display: flex; gap: var(--space-12); overflow-x: auto; scrollbar-width: none; white-space: nowrap }
+    .top a { display: inline-flex; align-items: center; min-height: var(--control-touch); color: var(--secondary-color); text-decoration: none }
+    .top a:hover { color: var(--primary-color) }
+    .top a:first-child { color: var(--text-color); font-weight: 600 }
+    .top a:focus-visible { outline-offset: -1px }
+    /* PC の幅では、VS Code のサイドバーのように、左にアウトラインを出す */
+    .outline { display: none }
+    @media (min-width: 1100px) {
+      .frame { display: grid; grid-template-columns: var(--explorer-width) minmax(0, 1fr) }
+      .outline { display: block; border-right: 1px solid var(--border-color); background: var(--surface-color) }
+      .outline nav { position: sticky; top: 49px; max-height: calc(100svh - 49px); overflow-y: auto; padding-bottom: var(--space-16) }
+      .outline p { display: flex; align-items: center; min-height: var(--control-md); padding: 0 var(--space-20); font-size: var(--fs-2xs) }
+      .outline ul { padding: 0; list-style: none }
+      .outline li { margin: 0 }
+      .outline a { display: flex; align-items: center; min-height: var(--control-xs); padding-left: var(--space-20); color: var(--text-color); font-size: var(--fs-sm); line-height: var(--leading-tight); text-decoration: none }
+      .outline ul ul a { padding-left: var(--space-36); color: var(--secondary-color) }
+      .outline a:hover { background: var(--surface-hover) }
+      .outline a[aria-current] { background: var(--primary-bg); color: var(--primary-color) }
+      .outline a:focus-visible { outline-offset: -1px }
+      .top a:not(:first-child) { display: none }
+    }
+    main { max-width: 880px; margin: 0 auto; padding: 0 max(var(--space-16), env(safe-area-inset-left)) 80px }
+    section { margin-top: 48px }
+    .part { margin-top: 112px; padding-top: var(--space-24); border-top: 1px solid var(--border-color) }
+    .part:first-child { margin-top: 0; padding-top: 64px; border-top: 0 }
+    .part h2 { font-size: var(--fs-2xl) }
+    .part p { max-width: 640px; margin-top: var(--space-12); color: var(--secondary-color); word-break: auto-phrase }
+    .part + section { margin-top: var(--space-32) }
+    .jump { display: flex; flex-wrap: wrap; gap: 0 var(--space-16); margin-top: var(--space-8) }
+    .jump a { display: inline-flex; align-items: center; min-height: var(--control-sm) }
+    section > ul, section > ol { padding-left: 1.4em }
+    li + li { margin-top: var(--space-4) }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-16) var(--space-12) }
+    .token { display: grid; align-content: start; gap: var(--space-2); min-width: 0; font-size: var(--fs-xs); line-height: var(--leading-ui) }
+    .token code { justify-self: start; font-size: var(--fs-xs) }
+    .token small { color: var(--secondary-color); font-size: var(--fs-xs) }
+    .swatch { height: 48px; margin-bottom: var(--space-4); border: 1px solid var(--border-color); border-radius: var(--radius-sm) }
+    .bar { height: 12px; border-radius: var(--radius-sm); background: var(--primary-color) }
+    .corner { height: 56px; border: 1px solid var(--border-color); background: var(--surface-color) }
+    .raised { height: 56px; margin-bottom: var(--space-8); border-radius: var(--radius-lg); background: var(--surface-color) }
+    .sample { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); padding: var(--space-24); border: 1px solid var(--border-color); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-color) }
+    .sample > .ds-card, .sample > .ds-menu, .sample > label { flex: 1 1 260px; max-width: 400px }
+    pre { padding: var(--space-12) var(--space-16); overflow-x: auto; border: 1px solid var(--border-color); border-top: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface-alt); line-height: var(--leading-ui) }
+    .note { margin-top: var(--space-8) }
+    label > span { display: block; margin-bottom: var(--space-4); font-weight: 600 }
+    .world > p { max-width: 640px }
+    .world :is(p, span) { word-break: auto-phrase }
+    .scene { background: var(--bg-color); color: var(--text-color) }
+    .hero { position: relative; display: flex; flex-direction: column; min-height: min(calc(100svh - 48px), 720px); font-family: var(--font-mono) }
+    .hero-tabs { display: flex; border-bottom: 1px solid var(--border-color); background: var(--surface-color); font-size: var(--fs-xs) }
+    .hero-tabs span { display: inline-flex; align-items: center; height: var(--control-md); padding: 0 var(--space-16); border-top: 2px solid var(--primary-color); border-right: 1px solid var(--border-color); background: var(--bg-color) }
+    .hero-body { position: relative; flex: 1; display: flex; align-items: center; padding-left: 48px; overflow: hidden }
+    .gutter { position: absolute; inset: 0 auto 0 0; width: 48px; padding: var(--space-24) var(--space-12) 0 0; overflow: hidden; color: var(--dim-color); font-size: var(--fs-sm); line-height: 20px; text-align: right; white-space: pre; opacity: 0.6 }
+    .hero-text { flex: 1; min-width: 0; max-width: 1040px; padding: 48px var(--space-24) }
+    .hero h1 { font-size: var(--fs-sm); font-weight: 400; color: var(--secondary-color) }
+    .mark { margin: var(--space-20) 0 var(--space-32); padding: 0; border: 0; background: none; color: var(--primary-color); font-size: clamp(var(--fs-xs), 2.4vw, var(--fs-2xl)); line-height: 1.15; /* ds-ok: 罫線の文字をつなげる */ overflow: visible }
+    .hero .line { font: 600 clamp(var(--fs-lg), 6vw, 3.5rem)/var(--leading-tight) var(--font-sans); letter-spacing: 0; text-wrap: balance; word-break: auto-phrase }
+    .hero .sub { max-width: 36em; margin-top: var(--space-20); color: var(--secondary-color); font: var(--fs-lg)/var(--leading-body) var(--font-sans); word-break: auto-phrase }
+    .caret { display: inline-block; width: 0.5em; height: 1em; margin-left: 0.1em; background: var(--primary-color); vertical-align: -0.12em; animation: blink calc(60s / var(--bpm)) steps(1) infinite }
+    .hero-bar { display: flex; gap: var(--space-16); align-items: center; min-height: var(--control-xs); padding: 0 var(--space-12); border-top: 1px solid var(--border-color); background: var(--surface-color); color: var(--secondary-color); font-size: var(--fs-xs) }
+    .hero-bar :last-child { margin-left: auto }
+    .beat { display: inline-block; color: var(--heart-color); animation: beat calc(60s / var(--bpm)) ease-in-out infinite }
+    @keyframes blink { 50% { opacity: 0 } }
+    @keyframes beat { 0%, 30%, 60%, 100% { transform: scale(1) } 15% { transform: scale(1.18) } 45% { transform: scale(1.09) } }
+    .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-24); margin-top: var(--space-24); padding: 0; list-style: none }
+    .trio li { margin: 0; padding-top: var(--space-16); border-top: 1px solid var(--text-color) }
+    .trio h4, .voices h4 { margin: 0 0 var(--space-8); font-size: var(--fs-lg) }
+    .trio li > code { display: inline-block; margin-bottom: var(--space-12) }
+    .faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: var(--space-24); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden }
+    .faces .scene { display: flex; flex-direction: column; gap: var(--space-4); min-height: 220px; padding: var(--space-24) }
+    .faces .scene svg { width: 72px; height: 56px; margin-bottom: auto; color: var(--primary-color) }
+    .faces strong { font-size: var(--fs-lg) }
+    .faces small { color: var(--secondary-color); font-size: var(--fs-sm) }
+    .stage { display: grid; align-content: center; justify-items: center; gap: var(--space-16); min-height: 300px; margin-top: var(--space-24); padding: var(--space-32) var(--space-16); overflow: hidden; border: 1px solid var(--border-color); border-radius: var(--radius-lg); text-align: center; transition: background-color var(--duration-slow), color var(--duration-slow) }
+    .stage .mark { margin: 0; text-align: left; font-size: clamp(var(--fs-3xs), 2vw, var(--fs-lg)) }
+    .stage strong { font-size: var(--fs-xl) }
+    .stage p { max-width: 30em; color: var(--secondary-color); word-break: auto-phrase }
+    .stage[data-mood="0"] { --bg-color: #0b1121; --text-color: #f2eee4; --secondary-color: #b9b5aa; --primary-color: #e7d5a9 }
+    .stage[data-mood="0"] .mark { opacity: 0.35 }
+    .stage[data-mood="3"] { --primary-color: var(--music-color) }
+    .stage[data-mood="4"] { --bg-color: var(--primary-bg) }
+    .stage[data-mood="4"] .mark { animation: wobble 0.8s ease-in-out infinite }
+    @keyframes wobble { 0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
+    .range { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-12); margin-top: var(--space-16); font-size: var(--fs-sm) }
+    .range input { width: 100%; height: var(--control-touch); margin: 0; accent-color: var(--primary-color); cursor: pointer }
+    .voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-32); margin-top: var(--space-24) }
+    .voices ul { margin-top: var(--space-16); padding: 0; list-style: none }
+    .voices li { margin: 0; padding: var(--space-12) 0; border-top: 1px solid var(--border-color); font-size: var(--fs-lg); word-break: auto-phrase }
+    .symbol { display: grid; place-items: center; min-height: 240px; margin-top: var(--space-24); border: 1px solid var(--border-color); border-radius: var(--radius-lg) }
+    .symbol .mark { margin: 0; font-size: clamp(var(--fs-xs), 3.4vw, var(--fs-2xl)) }
+    .pulse { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-32); margin-top: var(--space-24) }
+    .pulse .beat { font-size: 4rem; line-height: 1 } /* ds-ok: 心臓の絵 */
+    .pulse output { display: block; font: 600 var(--fs-3xl)/1 var(--font-mono) }
+    .chips { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-16) }
+    .golden { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--phi-34); align-items: center; margin-top: var(--space-24) }
+    .golden svg { width: 100%; fill: none; stroke: var(--border-color); stroke-width: 0.5 }
+    .golden path { stroke: var(--primary-color); stroke-width: 1.2 }
+    .golden ul { margin: 0; padding: 0; list-style: none }
+    .golden li { margin: 0; padding: var(--phi-8) 0; border-top: 1px solid var(--border-color) }
+    .golden strong { display: block }
+    .mixed { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-24); margin-top: var(--space-24); padding: 0; list-style: none }
+    .mixed li { display: flex; align-items: center; gap: var(--phi-21); margin: 0 }
+    .mixed svg, .rain { flex: none; width: var(--phi-55); height: var(--phi-55) }
+    .mixed svg { fill: var(--primary-bg); stroke: var(--primary-color); stroke-width: 3 }
+    .mixed strong { display: block }
+    .rain { display: flex; justify-content: space-around; align-items: center; color: var(--primary-color); font: var(--fs-xs)/var(--leading-ui) var(--font-mono) }
+    .rain i { font-style: normal }
+    .rain i:nth-child(2) { opacity: 0.55; transform: translateY(var(--space-4)) }
+    .rain i:nth-child(3) { opacity: 0.3 }
+    .roads { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-24); margin-top: var(--space-24); padding: 0; list-style: none }
+    .roads li { margin: 0 }
+    .roads i { display: block; height: 56px; margin-bottom: var(--space-12); border-radius: var(--radius-md) }
+    .roads strong { display: block; font-size: var(--fs-lg) }
+    @media (pointer: coarse) { body { font-size: var(--fs-lg) } .jump a, .outline a { min-height: var(--control-touch) } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } *, ::before, ::after { transition: none !important; animation: none !important } }
+  </style>
+</head>
+
+<body>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59NWV9XK" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <header class="top">
+    <nav aria-label="ページの中の移動"><a href="/">tk.st</a><a href="#idea">考え方</a><a href="#look">見た目</a><a href="#act">ふるまい</a><a href="#rules">作り方</a></nav>
+    <button class="ds-icon-btn" id="theme" type="button" aria-label="ダーク" title="ダーク" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+  </header>
+  <div class="frame">
+  <aside class="outline">
+    <nav aria-label="アウトライン">
+      <p>アウトライン</p>
+      <ul>
+        <li><a href="#world">README.md</a></li>
+        <li><a href="#idea">考え方</a><ul><li><a href="#belief">大事にしていること</a></li><li><a href="#mixed">参考にした作品</a></li></ul></li>
+        <li><a href="#look">見た目</a><ul><li><a href="#symbol">ST のロゴ</a></li><li><a href="#faces">ライトとダーク</a></li><li><a href="#roads">4つの色</a></li><li><a href="#golden">黄金比</a></li></ul></li>
+        <li><a href="#act">ふるまい</a><ul><li><a href="#mood">遊びの加減</a></li><li><a href="#pulse">動き</a></li><li><a href="#voice">言葉づかい</a></li></ul></li>
+        <li><a href="#rules">作り方</a><ul><li><a href="#add">新しい要素の足し方</a></li><li><a href="#parts">部品</a></li><li><a href="#values">値</a></li><li><a href="#sources">根拠</a></li></ul></li>
+      </ul>
+    </nav>
+  </aside>
+  <div class="page">
+  <div class="hero scene" data-theme="dark" id="world">
+    <div class="hero-tabs" aria-hidden="true"><span>README.md</span></div>
+    <div class="hero-body">
+      <div class="gutter" aria-hidden="true" id="gutter"></div>
+      <div class="hero-text">
+        <h1>tk.st デザインシステム</h1>
+        <pre class="mark" aria-hidden="true">
+███████╗████████╗
+██╔════╝╚══██╔══╝
+███████╗   ██║
+╚════██║   ██║
+███████║   ██║
+╚══════╝   ╚═╝</pre>
+        <p class="line"><span style="display:inline-block">コードエディターみたいな</span><span style="display:inline-block">自己紹介サイト。</span><span class="caret" aria-hidden="true"></span></p>
+        <p class="sub">ファイルを開くように、仕事や音楽やバイクのことを見てもらいます。HTML を1つにまとめ、未来の人にも見れるサイトを目指しています。</p>
+      </div>
+    </div>
+    <div class="hero-bar" aria-hidden="true"><span>⎇ main</span><span><span class="beat">♥</span> <span data-bpm>64</span></span><span>Markdown</span></div>
+  </div>
+  <main>
+    <header class="part" id="idea">
+      <h2>考え方</h2>
+      <p>tk.st は、武田伸也の自己紹介サイトです。読むだけでなく、さわって楽しめるように、VS Code の形を借りています。</p>
+    </header>
+
+    <section class="world" id="belief">
+      <h3>大事にしていること</h3>
+      <ol class="trio">
+        <li><code>01</code><h4>1つで完結する</h4><p>トップページは、原則 HTML 1つで作り、外のフォント・画像・ライブラリを使いません。ビッグテックに頼らず、ずっと動き続けるように、すでに Web3 へ移し、ビットコインのブロックチェーンに刻んであります。入口は <code>web3</code> コマンドです。</p></li>
+        <li><code>02</code><h4>コードエディターらしくする</h4><p>大きさ、配置、言葉を VS Code にそろえます。使い慣れた人なら、説明がなくても動かせます。</p></li>
+        <li><code>03</code><h4>見つける楽しみを残す</h4><p>全部は案内しません。拡張機能や隠しコマンドは、さわっているうちに見つかります。</p></li>
+        <li><code>04</code><h4>いつでも戻れる</h4><p>画面が崩れる遊びもありますが、読み込み直せば元に戻ります。</p></li>
+      </ol>
+    </section>
+
+    <section class="world" id="mixed">
+      <h3>参考にした作品</h3>
+      <p>見た目や仕組みの一部は、次の作品を参考にしています。</p>
+      <ul class="mixed">
+        <li>
+          <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M43 14h34v30l-9 10H52l-9-10zM18 58h22l12 10v30H18zM80 58h22v40H68V68z"/></svg>
+          <span><strong>エヴァンゲリオン</strong>3つの人格が話し合って決める、MAGI の仕組み。</span>
+        </li>
+        <li>
+          <span class="rain" aria-hidden="true"><i>ｱ<br>7<br>ﾂ</i><i>ﾈ<br>ｼ<br>0</i><i>3<br>ﾐ<br>ｦ</i></span>
+          <span><strong>マトリックス</strong>黒い画面に、緑の文字。もう1つは、探すと見つかります。</span>
+        </li>
+      </ul>
+    </section>
+
+    <header class="part" id="look">
+      <h2>見た目</h2>
+    </header>
+
+    <section class="world" id="symbol">
+      <h3>ST のロゴ</h3>
+      <p>罫線の文字を並べて作っています。画像は使っていません。</p>
+      <div class="symbol"><pre class="mark" role="img" aria-label="ST">
+███████╗████████╗
+██╔════╝╚══██╔══╝
+███████╗   ██║
+╚════██║   ██║
+███████║   ██║
+╚══════╝   ╚═╝</pre></div>
+      <ul class="note">
+        <li>色は1色にする。アクセントの色か、文字の色を使う。</li>
+        <li>伸ばさない、傾けない、影を付けない。</li>
+        <li>小さい所では、同じ形のアイコンを使う。高さは 16px 以上にする。</li>
+      </ul>
+    </section>
+
+    <section class="world" id="faces">
+      <h3>ライトとダーク</h3>
+      <p>色のほかに、肩書きも変わります。新しい画面は、両方で見て確かめます。</p>
+      <div class="faces">
+        <div class="scene" data-theme="light"><svg aria-hidden="true" viewBox="3 30 205 151" fill="currentColor"><path d="M94 60H33v22h61v81H3v-30h61v-21H3V30h91Zm106-30v30h-31v103h-30V60h-30V30Zm0 0"/><path d="M100 78H39v-2h2v21h-2v-2h63v86H7v-34h63v2h-2v-22h2v2H7V43h95v35Zm0-5v3h-2V45h2v2H9v-2h2v82H9v-2h63v26H9v-2h2v30H9v-2h91v2h-2V97h2v2H37V73Zm108-28v33h-33v-2h2v105h-34V76h2v2h-33V43h96Zm-4 0h2v2h-92v-2h3v31h-3v-3h33v106h-2v-2h30v2h-2V73h33v3h-2Zm0 0"/></svg><small>ライト</small><strong>テクニカルマーケティング・リード</strong></div>
+        <div class="scene" data-theme="dark"><svg aria-hidden="true" viewBox="3 30 205 151" fill="currentColor"><path d="M94 60H33v22h61v81H3v-30h61v-21H3V30h91Zm106-30v30h-31v103h-30V60h-30V30Zm0 0"/><path d="M100 78H39v-2h2v21h-2v-2h63v86H7v-34h63v2h-2v-22h2v2H7V43h95v35Zm0-5v3h-2V45h2v2H9v-2h2v82H9v-2h63v26H9v-2h2v30H9v-2h91v2h-2V97h2v2H37V73Zm108-28v33h-33v-2h2v105h-34V76h2v2h-33V43h96Zm-4 0h2v2h-92v-2h3v31h-3v-3h33v106h-2v-2h30v2h-2V73h33v3h-2Zm0 0"/></svg><small>ダーク</small><strong>抜け道散策者</strong></div>
+      </div>
+    </section>
+
+    <section class="world" id="roads">
+      <h3>4つの色</h3>
+      <p>年表の分類ごとに、色を決めています。</p>
+      <ul class="roads">
+        <li><i style="background:var(--digital-color)"></i><strong>デジタル</strong><span>仕事と制作</span></li>
+        <li><i style="background:var(--music-color)"></i><strong>音楽</strong><span>DJ と、好きな曲</span></li>
+        <li><i style="background:var(--bike-color)"></i><strong>バイク</strong><span>ハーレー</span></li>
+        <li><i style="background:var(--secondary-color)"></i><strong>フラヌリ</strong><span>学生時代や、旅、考えごと</span></li>
+      </ul>
+    </section>
+
+    <section class="world" id="golden">
+      <h3>黄金比</h3>
+      <p>見えにくい所に、1.618 の比率をいくつも入れています。</p>
+      <div class="golden">
+        <svg viewBox="-1 -1 146 91" role="img" aria-label="黄金比の長方形と、中を回る曲線"><rect x="0" y="0" width="89" height="89"/><rect x="89" y="0" width="55" height="55"/><rect x="110" y="55" width="34" height="34"/><rect x="89" y="68" width="21" height="21"/><rect x="89" y="55" width="13" height="13"/><rect x="102" y="55" width="8" height="8"/><rect x="105" y="63" width="5" height="5"/><rect x="102" y="65" width="3" height="3"/><path d="M0 89A89 89 0 0 1 89 0A55 55 0 0 1 144 55A34 34 0 0 1 110 89A21 21 0 0 1 89 68A13 13 0 0 1 102 55A8 8 0 0 1 110 63A5 5 0 0 1 105 68A3 3 0 0 1 102 65"/></svg>
+        <ul>
+          <li><strong>列の幅</strong>MAGI のパネルは、サイドバーの 1.618 倍。最初の画面の「ファイルを開く」は、名前と説明を 38.2 と 61.8 に分ける。</li>
+          <li><strong>余白</strong>最初の画面とファイルの画面は、8・13・21・34px。隣どうしの比が、およそ 1.618 になる。</li>
+          <li><strong>行の高さ</strong>基本は、文字の 1.618 倍。</li>
+          <li><strong>動き</strong>長さは 0.16・0.26・0.42秒。次が前の 1.618 倍になる。左のアイコンは、指すと 1.06 倍になる。</li>
+          <li><strong>境目の線</strong>パネルの幅を変えている間、黄金比に近づくと線が出る。</li>
+          <li><strong>瞑想</strong>光の点は黄金角の順に並び、途中で黄金比の渦が浮かぶ。</li>
+        </ul>
+      </div>
+    </section>
+
+    <header class="part" id="act">
+      <h2>ふるまい</h2>
+    </header>
+
+    <section class="world" id="mood">
+      <h3>遊びの加減</h3>
+      <p>画面によって、どのくらい遊ぶかを変えています。つまみを動かすと、例が出ます。</p>
+      <div class="stage scene" data-mood="2" id="stage" aria-live="polite">
+        <pre class="mark" aria-hidden="true">
+███████╗████████╗
+██╔════╝╚══██╔══╝
+███████╗   ██║
+╚════██║   ██║
+███████║   ██║
+╚══════╝   ╚═╝</pre>
+        <strong id="mood-name">ふつう</strong>
+        <p id="mood-text">トップページ、ターミナル、MAGI。ハートなど、小さな動きだけを入れます。</p>
+      </div>
+      <label class="range"><span>静か</span><input type="range" id="mood-range" min="0" max="4" step="1" value="2" aria-label="遊びの加減"><span>にぎやか</span></label>
+    </section>
+
+    <section class="world" id="pulse">
+      <h3>動き</h3>
+      <p>下の帯のハートは、1分に64回動きます。瞑想の間は48回、choreomania で踊る間は128回です。ほかの動きは控えめにして、読む所は動かしません。</p>
+      <div class="pulse">
+        <span class="beat" aria-hidden="true">♥</span>
+        <div>
+          <output id="bpm-now">64</output><span>BPM</span>
+          <div class="chips"><button type="button" class="ds-chip" data-beat="48" aria-pressed="false">瞑想</button><button type="button" class="ds-chip" data-beat="64" aria-pressed="true">平常</button><button type="button" class="ds-chip" data-beat="128" aria-pressed="false">フロア</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="world" id="voice">
+      <h3>言葉づかい</h3>
+      <p>操作する所は、短くはっきり書きます。遊びの所は、少しくだけてもかまいません。設定や削除の画面では、ふざけません。</p>
+      <div class="voices">
+        <div><h4>操作の言葉</h4><p>する事の名前だけを書きます。</p><ul><li>サインイン</li><li>ファイルを開く</li><li>会話を共有</li></ul></div>
+        <div><h4>遊びの言葉</h4><p>短く、さらっと書きます。</p><ul><li>おかえりなさい。</li><li>心を整える</li><li>画面を破壊</li></ul></div>
+      </div>
+      <ul class="note">
+        <li>ボタンとメニューに、目的の説明や「…」を付けない。</li>
+        <li>確認の見出しは、何が起きるかを聞く。ボタンは「はい」ではなく「削除」のように、その操作の名前にする。</li>
+        <li>同じ物は、どの画面でも同じ名前で呼ぶ。</li>
+        <li>見れば分かる説明は書かない。</li>
+      </ul>
+    </section>
+
+    <header class="part" id="rules">
+      <h2>作り方</h2>
+      <p>トップページの色・文字・余白・部品を、ここに書いた値と部品だけで作ります。新しい要素を足したときに、細かい所がずれないようにするためです。このページの見本は、トップページの CSS をそのまま読んで描いています。</p>
+    </header>
+
+    <section id="add">
+      <h3>新しい要素の足し方</h3>
+      <ol>
+        <li><a href="#parts">部品</a>に同じ役目のものがあれば、そのクラスを使う。大きさや角を書き足さない。</li>
+        <li>無ければ、<a href="#values">値</a>の変数だけを使って書く。<code>13px</code> や <code>#fff</code> を直接書かない。</li>
+        <li>外のフォント・画像・ライブラリを足さない。CSS もスクリプトもアイコンの SVG も、トップページの HTML 1つに入れる。</li>
+        <li>2か所で使う形になったら、部品の区画に移し、このページに見本を足す。</li>
+        <li><code>node .github/scripts/check-design-system.mjs</code> を流す。外れた値と、足りない色の差を、行の番号と直し方で知らせる。</li>
+        <li>明るい画面と暗い画面、PC の幅と 390px の幅、キーボードだけの操作で確かめる。</li>
+      </ol>
+      <h4 id="unsure">迷ったとき</h4>
+      <ul>
+        <li>VS Code の今の画面と違うときは、VS Code に合わせる。見やすさのためだけに、その体験を変えない。</li>
+        <li>大事さは、大きさではなく塗りで示す。塗ったボタンは、1つの画面に1つ。</li>
+        <li>状態を色だけで伝えない。位置・記号・言葉のどれかを添える。</li>
+        <li>指した時は、色を変える。大きくするのは、左のアイコン・拡張機能のカード・窓のボタンだけにして、割合は <code>--phi-hover</code> を使う。</li>
+        <li>遊びの画面（matrix、meditation、rampage など）は対象にしない。</li>
+      </ul>
+    </section>
+
+    <section id="parts">
+      <h3>部品</h3>
+      <nav class="jump" aria-label="部品の一覧"><a href="#button">ボタン</a><a href="#icon-button">絵だけのボタン</a><a href="#input">入力欄</a><a href="#row">設定の行</a><a href="#menu">メニュー</a><a href="#dialog">ダイアログ</a><a href="#small">小さい部品</a></nav>
+
+      <h4 id="button">ボタン</h4>
+      <div class="sample">
+        <button type="button" class="ds-btn primary">保存</button>
+        <button type="button" class="ds-btn">キャンセル</button>
+        <button type="button" class="ds-btn danger">外す</button>
+        <button type="button" class="ds-btn danger solid">アカウントを削除</button>
+        <button type="button" class="ds-btn" disabled>保存</button>
+      </div>
+      <pre><code>&lt;button type="button" class="ds-btn primary"&gt;保存&lt;/button&gt;
+&lt;button type="button" class="ds-btn"&gt;キャンセル&lt;/button&gt;
+&lt;button type="button" class="ds-btn danger"&gt;外す&lt;/button&gt;</code></pre>
+      <p class="note">高さは PC で 28px、タッチの画面で 44px。消す操作は <code>danger</code>。塗った赤（<code>danger solid</code>）は、取り消せない操作の最後の確認だけに使います。押せない理由が分からなくなるので、なるべく無効にせず、押した後に理由を出します。</p>
+
+      <h4 id="icon-button">絵だけのボタン</h4>
+      <div class="sample">
+        <button type="button" class="ds-icon-btn" aria-label="閉じる" title="閉じる"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button type="button" class="ds-icon-btn sm" aria-label="追加" title="追加"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <pre><code>&lt;button type="button" class="ds-icon-btn" aria-label="閉じる" title="閉じる"&gt;&lt;svg aria-hidden="true" width="20" height="20"&gt;…&lt;/svg&gt;&lt;/button&gt;</code></pre>
+      <p class="note">40px の枠に 20px の絵。タイトルバーのような細い帯では <code>sm</code>（28px の枠に 16px の絵）。タッチの画面では、どちらも 44px の枠。絵は 16・20・24px の3つで、線の太さは 1.6〜2。</p>
+
+      <h4 id="input">入力欄</h4>
+      <div class="sample"><label><span>名前</span><input class="ds-input" type="text" autocomplete="off" value="山田"></label></div>
+      <pre><code>&lt;label&gt;&lt;span&gt;名前&lt;/span&gt;&lt;input class="ds-input" type="text"&gt;&lt;/label&gt;</code></pre>
+      <p class="note">欄の名前は、欄の外に書きます。薄い例の文字だけで名前を示しません。</p>
+
+      <h4 id="row">設定の行</h4>
+      <div class="sample">
+        <div class="ds-card rows">
+          <button type="button" class="ds-row"><span><strong>2段階認証</strong><small>オン</small></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          <div class="ds-row"><span id="sample-sync"><strong>同期</strong><small>会話と設定</small></span><button type="button" class="ds-switch" role="switch" aria-checked="true" aria-labelledby="sample-sync"></button></div>
+          <div class="ds-row"><span><strong>GitHub</strong><small>つながっています</small></span><button type="button" class="ds-btn danger">外す</button></div>
+        </div>
+      </div>
+      <pre><code>&lt;div class="ds-card rows"&gt;
+  &lt;button type="button" class="ds-row"&gt;&lt;span&gt;&lt;strong&gt;2段階認証&lt;/strong&gt;&lt;small&gt;オン&lt;/small&gt;&lt;/span&gt;&lt;svg …&gt;&lt;/svg&gt;&lt;/button&gt;
+  &lt;div class="ds-row"&gt;&lt;span id="sync"&gt;&lt;strong&gt;同期&lt;/strong&gt;&lt;/span&gt;&lt;button class="ds-switch" role="switch" aria-checked="true" aria-labelledby="sync"&gt;&lt;/button&gt;&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+      <p class="note">次の画面へ進む行は、行全体を押せるようにして、右に「&gt;」を置きます。その場で変わるスイッチや短い操作は、行の右に置きます。スイッチは、押した時にすぐ変わる設定だけに使います。保存ボタンが要る設定には、チェックボックスを使います。</p>
+
+      <h4 id="menu">メニュー</h4>
+      <div class="sample">
+        <div class="ds-menu" role="group" aria-label="メニューの見本">
+          <button type="button" class="ds-menu-item">名前を変更</button>
+          <button type="button" class="ds-menu-item">共有</button>
+          <button type="button" class="ds-menu-item danger">削除</button>
+        </div>
+      </div>
+      <pre><code>&lt;div class="ds-menu" role="menu"&gt;
+  &lt;button type="button" role="menuitem" class="ds-menu-item"&gt;名前を変更&lt;/button&gt;
+  &lt;button type="button" role="menuitem" class="ds-menu-item danger"&gt;削除&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+      <p class="note">箱の角 8px から内側の余白 4px を引いた 4px が、項目の角です。入れ子の角は、いつもこの引き算で決めます。消す操作は一番下に置きます。メニューには、見出しと「×」を付けません。外を押すか Esc で閉じます。</p>
+
+      <h4 id="dialog">ダイアログ</h4>
+      <div class="sample"><button type="button" class="ds-btn" id="open-dialog">開いてみる</button></div>
+      <pre><code>&lt;dialog class="ds-dialog" aria-labelledby="t"&gt;
+  &lt;button type="button" class="ds-icon-btn" aria-label="閉じる"&gt;&lt;svg …&gt;&lt;/svg&gt;&lt;/button&gt;
+  &lt;h2 id="t"&gt;会話を削除しますか？&lt;/h2&gt;
+  &lt;p&gt;元に戻せません。&lt;/p&gt;
+  &lt;div class="ds-actions"&gt;&lt;button class="ds-btn"&gt;キャンセル&lt;/button&gt;&lt;button class="ds-btn danger solid"&gt;削除&lt;/button&gt;&lt;/div&gt;
+&lt;/dialog&gt;</code></pre>
+      <p class="note">中央に開く画面には、右上に「×」を置きます。画面の名前だけの見出しと、その下の線は付けず、名前は <code>aria-label</code> で付けます。「削除しますか？」のように、答えを聞く見出しは残します。閉じたら、開いたボタンにフォーカスを戻します。</p>
+
+      <h4 id="small">小さい部品</h4>
+      <div class="sample">
+        <span class="ds-badge">7</span>
+        <span><kbd class="ds-kbd">Ctrl</kbd> <kbd class="ds-kbd">K</kbd></span>
+        <button type="button" class="ds-chip" aria-pressed="true">すべて</button>
+        <button type="button" class="ds-chip" aria-pressed="false">音楽</button>
+        <div class="ds-toast">コピーしました</div>
+      </div>
+      <pre><code>&lt;span class="ds-badge"&gt;7&lt;/span&gt;　&lt;kbd class="ds-kbd"&gt;K&lt;/kbd&gt;　&lt;button class="ds-chip" aria-pressed="true"&gt;すべて&lt;/button&gt;　&lt;div class="ds-toast"&gt;コピーしました&lt;/div&gt;</code></pre>
+      <p class="note">知らせは、必要な時だけ、1つずつ出します。</p>
+    </section>
+
+    <section id="values">
+      <h3>値</h3>
+      <p>値と説明は、トップページの CSS から読んでいます。大きさ・余白・角・高さは、VS Code の公開コードと同じ値です。最初の画面の余白と、列の比率・行間・動きの長さには、<a href="#golden">黄金比</a>を使います。</p>
+      <div id="tokens"><p class="note">JavaScript を使える状態で開くと、値の一覧が出ます。</p></div>
+    </section>
+
+    <section id="sources">
+      <h3>根拠</h3>
+      <p>2026年12月26日に読んだ内容です。いちばん大事にするのは、VS Code の中にいるような体験です。見やすさの指針と食い違う時は、VS Code に合わせます。</p>
+      <ul class="note">
+        <li><a href="https://github.com/microsoft/vscode/blob/main/src/vs/platform/theme/common/sizes/baseSizes.ts">VS Code の値（baseSizes.ts）</a>：文字の大きさ、角、余白、絵の大きさ</li>
+        <li><a href="https://github.com/microsoft/vscode/tree/main/.github/skills/design-system">VS Code のデザインシステム</a>：部品ごとの角、入れ子の角、余白の選び方</li>
+        <li><a href="https://code.visualstudio.com/blogs/2026/10/15/modern-ui">VS Code の新しい画面</a>：今の標準の見た目と、詰めた配置</li>
+        <li><a href="https://creative.starbucks.com/">Starbucks Creative Expression</a>、<a href="https://brandcenter.walmart.com/brand/brand-foundation">Walmart Brand Center</a>：考え方・言葉づかい・ロゴの伝え方</li>
+        <li><a href="https://code.visualstudio.com/api/ux-guidelines/notifications">VS Code UX Guidelines</a>：知らせとダイアログを出す場面</li>
+        <li><a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>：読む文字の色の差（4.5:1）の下限</li>
+      </ul>
+    </section>
+
+  </main>
+  </div>
+  </div>
+
+  <dialog class="ds-dialog" id="sample-dialog" aria-labelledby="sample-title">
+    <button type="button" class="ds-icon-btn" id="close-dialog" aria-label="閉じる"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="sample-title">会話を削除しますか？</h2>
+    <p>元に戻せません。</p>
+    <form method="dialog" class="ds-actions"><button class="ds-btn">キャンセル</button><button class="ds-btn danger solid">削除</button></form>
+  </dialog>
+
+  <script>
+    (function () {
+      var root = document.documentElement, theme = document.getElementById('theme');
+      var el = function (tag, text, cls) { var n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
+      var value = function (name) { return getComputedStyle(root).getPropertyValue(name).trim(); };
+
+      // --- 色の差（WCAG 2.2 の計算式）
+      function luminance(color) {
+        var n = parseInt(color.slice(1), 16);
+        return [n >> 16, n >> 8 & 255, n & 255].reduce(function (sum, c, i) {
+          c /= 255; return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        }, 0);
+      }
+      function worst(color) {
+        return Math.min.apply(null, ['--bg-color', '--surface-color', '--surface-alt', '--surface-hover'].map(function (s) {
+          var a = luminance(color), b = luminance(value(s)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }));
+      }
+
+      // --- 値の一覧。system.css の :root を上から読み、「/* 見出し。説明 */」の行ごとに区切る
+      var groups = [];
+      function read(css) {
+        var body = css.slice(css.indexOf(':root {') + 7); body = body.slice(0, body.indexOf('\n    }'));
+        body.split('\n').forEach(function (line) {
+          var m;
+          if (m = /^\s*\/\* (.+?) \*\/$/.exec(line)) { var cut = m[1].search(/[。（]/); groups.push({ title: cut < 0 ? m[1] : m[1].slice(0, cut), about: cut < 0 ? '' : m[1].slice(cut).replace(/^。|^（/, '').replace(/^([^（）]*)）/, '$1'), names: [] }); }
+          else if (groups.length && (m = /^\s*(--[\w-]+):[^;]*;(?:\s*\/\* (.+?) \*\/)?/.exec(line))) groups[groups.length - 1].names.push([m[1], m[2] || '']);
+        });
+        draw();
+        // 一覧が入って下の章がずれるので、章を指定して開いた時は合わせ直す
+        var target = document.getElementById(location.hash.slice(1)); if (target) target.scrollIntoView({ behavior: 'instant' });
+      }
+      function show(name) {
+        var box = null, v = value(name);
+        if (/^--fs-/.test(name)) { box = el('span', '文字 Aa'); box.style.whiteSpace = 'nowrap'; box.style.fontSize = 'var(' + name + ')'; box.style.lineHeight = 1.3; }
+        else if (/^--(space|control|row|icon)-/.test(name)) { box = el('div', '', 'bar'); box.style.width = 'var(' + name + ')'; }
+        else if (/^--radius-/.test(name)) { box = el('div', '', 'corner'); box.style.borderRadius = 'var(' + name + ')'; }
+        else if (/^--shadow-/.test(name)) { box = el('div', '', 'raised'); box.style.boxShadow = 'var(' + name + ')'; }
+        else if (/^(#|rgba?\()/.test(v)) { box = el('div', '', 'swatch'); box.style.background = 'var(' + name + ')'; }
+        return box;
+      }
+      function draw() {
+        var out = document.getElementById('tokens'); out.textContent = '';
+        var shown = groups.filter(function (g) { return g.names.length; });
+        var jump = el('nav', '', 'jump'); jump.setAttribute('aria-label', '値の一覧'); out.append(jump);
+        shown.forEach(function (g, i) {
+          var title = el('h4', g.title), link = el('a', g.title); title.id = 'value-' + (i + 1); link.href = '#' + title.id; jump.append(link);
+          out.append(title); if (g.about) out.append(el('p', g.about));
+          var grid = el('div', '', 'grid note'); out.append(grid);
+          g.names.forEach(function (item) {
+            var name = item[0], v = value(name), cell = el('div', '', 'token'), box = show(name);
+            if (box) cell.append(box);
+            cell.append(el('code', name), el('small', v.length > 60 ? v.slice(0, 57) + '…' : v));
+            if (/^#[0-9a-f]{6}$/i.test(v) && !/bg|surface|border-color|^--on-/.test(name)) cell.append(el('small', '面との差 ' + worst(v).toFixed(1) + ':1'));
+            if (item[1]) cell.append(el('small', item[1].replace(/^\d+ /, '')));
+            grid.append(cell);
+          });
+        });
+      }
+      fetch('system.css').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(read).catch(function () {
+        document.getElementById('tokens').textContent = '値を読み込めませんでした。ページを読み直してください。';
+      });
+
+      // --- 見本の操作
+      function paint() { theme.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')); document.querySelector('meta[name="theme-color"]').content = value('--surface-color'); draw(); }
+      theme.addEventListener('click', function () { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; paint(); });
+      paint();
+      document.querySelectorAll('[role="switch"], .sample .ds-chip').forEach(function (b) {
+        var key = b.getAttribute('role') === 'switch' ? 'aria-checked' : 'aria-pressed';
+        b.addEventListener('click', function () { b.setAttribute(key, String(b.getAttribute(key) !== 'true')); });
+      });
+      // --- アウトライン。今読んでいる章に印を付ける
+      var marks = [].map.call(document.querySelectorAll('.outline a'), function (a) { return [a, document.querySelector(a.hash)]; }), waiting = false;
+      function here() {
+        waiting = false;
+        var end = innerHeight + scrollY >= root.scrollHeight - 2, now = marks[0];
+        marks.forEach(function (m) { if (end || m[1].getBoundingClientRect().top <= 96) now = m; });
+        marks.forEach(function (m) { if (m === now) m[0].setAttribute('aria-current', 'location'); else m[0].removeAttribute('aria-current'); });
+      }
+      addEventListener('scroll', function () { if (!waiting) { waiting = true; requestAnimationFrame(here); } }, { passive: true });
+      addEventListener('resize', here);
+      here();
+      // --- 世界観の章
+      document.getElementById('gutter').textContent = Array.from({ length: 60 }, function (_, i) { return i + 1; }).join('\n');
+      var MOODS = [
+        ['静か', 'ZEN モードと瞑想。余計なものを減らして、動きも止めます。'],
+        ['控えめ', '設定、アカウント、メニュー。操作の名前だけを置きます。'],
+        ['ふつう', 'トップページ、ターミナル、MAGI。ハートなど、小さな動きだけを入れます。'],
+        ['少し遊ぶ', '拡張機能、年表、BPM。色や動きを足します。'],
+        ['思いきり遊ぶ', 'meltdown や rampage など。画面全体を使います。元に戻す方法を必ず用意します。']
+      ];
+      document.getElementById('mood-range').addEventListener('input', function () {
+        document.getElementById('stage').dataset.mood = this.value;
+        document.getElementById('mood-name').textContent = MOODS[this.value][0];
+        document.getElementById('mood-text').textContent = MOODS[this.value][1];
+        this.setAttribute('aria-valuetext', MOODS[this.value][0]);
+      });
+      var beats = document.querySelectorAll('[data-beat]');
+      beats.forEach(function (b) {
+        b.addEventListener('click', function () {
+          root.style.setProperty('--bpm', b.dataset.beat);
+          document.querySelectorAll('[data-bpm], #bpm-now').forEach(function (n) { n.textContent = b.dataset.beat; });
+          beats.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        });
+      });
+      document.getElementById('open-dialog').addEventListener('click', function () { document.getElementById('sample-dialog').showModal(); });
+      document.getElementById('close-dialog').addEventListener('click', function () { document.getElementById('sample-dialog').close(); });
+    })();
+  </script>
+</body>
+
+</html>
