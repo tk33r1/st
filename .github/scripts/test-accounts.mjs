@@ -876,7 +876,7 @@ test('知らせのメール: パスキー・方法・パスワードが変わっ
   assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), pwd), 'linked'); assert.match(mails[0].text, /メールアドレス でのサインインが追加/); assert.deepEqual(told(), [['me@example.com', 'サインインの方法が追加されました']]);
   // パスワードで入った途中でできたパスキーだけを知らせる
   let nth = 0; const made = at => { ctx.auth0.methods = [200, [{ type: 'passkey', id: 'passkey|' + ++nth, created_at: new Date(at).toISOString() }]]; };
-  made(Date.now() - 3600_000); assert.equal(await me.finish(await me.start({ intent: 'passkey' }), pwd), 'passkey-done'); assert.deepEqual(told(), []);
+  made(Date.parse('2025-12-01')); assert.equal(await me.finish(await me.start({ intent: 'passkey' }), pwd), 'passkey-done'); assert.deepEqual(told(), []);
   let url = await me.start({ intent: 'passkey' }); made(Date.now() + 1000); assert.equal(await me.finish(url, pwd), 'passkey-done'); assert.deepEqual(told(), [['me@example.com', 'パスキーが追加されました']]);
   // 他人がコードを入れる前に作ったときも、コードとは別に知らせる
   const thief = browser(ctx); url = await thief.start(); made(Date.now() + 1000); assert.equal(await thief.finish(url, pwd), '/user/code?s=sent'); assert.deepEqual(told().map(row => row[1].replace(/: \d+/, '')), ['パスキーが追加されました', 'サインインのコード']);
@@ -901,6 +901,8 @@ test('知らせのメール: パスキー・方法・パスワードが変わっ
   // パスワードの入口が閉じている人で、断られた他人が作っていたパスキーも知らせる
   const shut = setup({ ...CODE, PASSWORD_GUARD: 'true' }), owner = browser(shut), row = (id, at) => ({ type: 'passkey', id, created_at: new Date(at).toISOString() });
   shut.auth0.methods = [200, [row('passkey|own', Date.parse('2025-12-01'))]]; assert.equal(await owner.signIn({ ...passkey, [VIA]: 'passkey' }), 'created'); assert.equal(shut.auth0.mails.length, 0);
+  // 初めて見る人でも、確かめていないパスキーは知らせる
+  shut.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'passkey-told'"); shut.auth0.methods[1].push(row('passkey|left', Date.now() - 60_000)); await owner.send('GET', '/user/api/passkey'); assert.equal(shut.auth0.mails.splice(0).length, 1);
   const other = browser(shut), start = await other.start(); shut.auth0.methods[1].push(row('passkey|bad', Date.now() + 1000)); assert.equal(await other.finish(start, pwd), 'password-off'); assert.match(shut.auth0.mails[0].subject, /パスキーが追加/); assert.match(shut.auth0.mails[0].text, /決め直して/);
 });
 

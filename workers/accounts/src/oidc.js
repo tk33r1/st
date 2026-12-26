@@ -209,7 +209,8 @@ export async function passkeysOf(env, sub, call) {
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う
     async remove(only, gone = () => {}) {
       for (const { id } of list) if (!only || id === only) {
-        const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id));
+        // 返事だけが届かなかったときは、消えていることがあるので、消えたほうに数える
+        const { ok, status } = await call('DELETE', sub, '/authentication-methods/' + encodeURIComponent(id)).catch(error => { gone(); throw error; });
         if (!ok && status !== 404) throw new Error('mgmt_passkey_' + status);
         if (ok) gone();
       }

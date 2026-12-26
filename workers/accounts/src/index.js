@@ -710,7 +710,7 @@ async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person,
   }
 }
 // パスキーが増えていたら、本人に知らせる。Auth0 は知らせてこないので、一覧を聞いたときに、前に見たもの（sync_items の app = 'passkey-told'、id はパスキーの ID）と比べる。
-// 他人が Auth0 の画面で作り、tk.st に戻らなかったものも、次に聞いたときに分かる。初めて見る人のもの（id = '' の行が無い）は、since より後に作られたものだけを知らせ、あとは覚えるだけ
+// 他人が Auth0 の画面で作り、tk.st に戻らなかったものも、次に聞いたときに分かる。初めて見る人（id = '' の行が無い）には、since より後に作られたものと、確かめていないもの（trustedKeys）だけを知らせ、あとは覚えるだけ。since が Infinity なら、どれも知らせない（作ったばかりのアカウント）
 async function tellKeys(env, userId, sub, list, log, ctx, since = Date.now()) {
   if (!list || !deletable(env) || !env.RESEND_API_KEY) return;
   try {
@@ -723,7 +723,8 @@ async function tellKeys(env, userId, sub, list, log, ctx, since = Date.now()) {
        ON CONFLICT (user_id, app, id) DO NOTHING RETURNING id`
     ).bind(userId, id, Date.now())));
     // 同時に2つの画面で気付いても、書けた方だけが知らせる
-    const mine = fresh.filter(({ id, created }) => (!first || created >= since) && wrote.some(({ results }) => results[0]?.id === id));
+    const sure = first && since !== Infinity ? await trustedKeys(env, userId, list) : list;
+    const mine = fresh.filter(row => (!first || row.created >= since || !sure.includes(row))).filter(({ id }) => wrote.some(({ results }) => results[0]?.id === id));
     if (mine.length) await later(ctx, notify(env, userId, [sub], 'passkey-added', log).then(sent => sent || env.DB.batch(mine.map(({ id }) => env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'passkey-told' AND id = ?2").bind(userId, id))))
       .catch(error => log('notice_failed', String(error?.message).slice(0, 80)))); // 送れなければ、次に聞いたときに、もう一度
   } catch (error) { log('notice_failed', String(error?.message).slice(0, 80)); }
@@ -897,7 +898,7 @@ async function removePasskeys(env, user, only, identity, log, gone) {
     // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする。消している間に入り直した端末もあるので、後でもう一度
     await signOutOthers(env, user.id, user.hash);
     try { await remove(only, gone); } finally { await signOutOthers(env, user.id, user.hash); }
-    await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok', 'passkey-told') AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
+    await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok', 'passkey-told') AND id != '' AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
     // 1つも無くなったら、パスワードの入口の選択も忘れる。次にパスキーを作ると、また自動で閉じる
     if (count === list.length) await forgetGate(env, user.id);
     return 'passkey-removed';
@@ -917,10 +918,11 @@ async function removeMethod(request, env, log, ctx) {
   const identity = JSON.parse(confirmed.verifier), unlinking = confirmed.intent === 'unlink', own = await methodsOf(env, user.id);
   // 外した方法は Auth0 から消えるので、アドレスは先に聞く。外す方法のアドレスに送り、無ければ、残る方法のもの
   const subs = unlinking ? [...own.filter(row => row.method === confirmed.method), ...own.filter(row => row.method !== confirmed.method)].map(row => row.sub) : own.filter(row => row.method === 'passkey').map(row => row.sub);
-  const email = unlinking && own.some(row => row.method === confirmed.method) && deletable(env) && env.RESEND_API_KEY ? await management(env).then(call => emailOf(call, subs)).catch(error => { log('email_unknown', String(error?.message).slice(0, 80)); return ''; }) : '';
+  const had = own.some(row => row.method === confirmed.method), email = unlinking && had && deletable(env) && env.RESEND_API_KEY ? await management(env).then(call => emailOf(call, subs)).catch(error => { log('email_unknown', String(error?.message).slice(0, 80)); return ''; }) : '';
   let gone = 0; // 途中で失敗しても、消えたものがあれば知らせる
   const result = unlinking ? await unlink(env, user, confirmed.method, identity, log) : await removePasskeys(env, user, confirmed.method, identity, log, () => { gone++; });
-  if (email && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, { email }, 'method-removed', log, { method: confirmed.method }));
+  // 先に聞けなかったときは、残った方法のアドレスに
+  if (unlinking && had && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, email ? { email } : subs.slice(1), 'method-removed', log, { method: confirmed.method }));
   if (gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log));
   return json({ result }, 200, [cookie(BROWSER, '', 0)]);
 }
@@ -1131,8 +1133,8 @@ async function settleReset(env, userId, log, now = false, ctx) {
     const [own] = await methodsOf(env, userId), at = own?.method === 'passkey' ? await resetAt(await management(env), own.sub) : null; // null は、もう Auth0 に居ない
     const ended = !!at && await endBefore(env, userId, at), changed = at >= asked - 5000;
     if (changed && at) await sawPassword(env, userId);
-    if (at && (changed || once)) await tellPassword(env, userId, own.sub, at, log, ctx);
     if (changed || time - asked > RESET_FOR || once || at === null) await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'reset' AND body = ?2").bind(userId, row.body).run();
+    if (at && (changed || once)) await tellPassword(env, userId, own.sub, at, log, ctx); // 送れなければ印を付け直すので、消したあとに
     return ended;
   } catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); return false; }
 }
@@ -1146,14 +1148,18 @@ const endBefore = async (env, userId, at) => {
 };
 // 新しいパスワードが決まったことを、1回だけ本人に知らせる（id = 'told'、body は知らせた分の時刻）。気付いたのが7日より後なら、もう知らせない
 async function tellPassword(env, userId, sub, at, log, ctx) {
-  if (at < Date.now() - RESET_FOR) return;
-  const fresh = await env.DB.prepare(
+  if (!env.RESEND_API_KEY || at < Date.now() - RESET_FOR) return;
+  try { const fresh = await env.DB.prepare(
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'told', 5, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
      ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at WHERE CAST(sync_items.body AS INTEGER) < CAST(excluded.body AS INTEGER) RETURNING 1`
   ).bind(userId, String(at), String(at).length, Date.now()).first();
-  // 送れなければ印を消し、次に気付いたときに、もう一度
-  if (fresh) await later(ctx, notify(env, userId, [sub], 'password', log).then(sent => sent || env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'told' AND body = ?2").bind(userId, String(at)).run())
-    .catch(error => log('notice_failed', String(error?.message).slice(0, 80))));
+  // 送れなければ、知らせた印を消して聞く印を付け直し、あとでもう一度（長くて7日）
+  if (fresh) await later(ctx, notify(env, userId, [sub], 'password', log).then(async sent => {
+    if (sent) return;
+    await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'told' AND body = ?2").bind(userId, String(at)).run();
+    await markReset(env, userId);
+  }).catch(error => log('notice_failed', String(error?.message).slice(0, 80))));
+  } catch (error) { log('notice_failed', String(error?.message).slice(0, 80)); } // ここで失敗しても、サインアウトの知らせは変えない
 }
 // サインインの画面の「忘れたとき」から決め直した人には、印が無い。新しいパスワードで入ったところで、同じように終わらせる。聞けなければ、印を付けてあとで
 async function dropBeforeReset(env, userId, sub, log, ctx) {

@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS counters (
   PRIMARY KEY (key, day)
 );
 
--- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）、password（id は gate。body は open:時刻 その時刻（ミリ秒）まではパスキーがあってもパスワードで入れると本人が決めた、shut 閉じて知らせた、seen 断っただけでまだ知らせていない。id が set の行はパスワードがある印、none の行は updated_at のときには無かった印（どちらか1行）。id が reset の行は、パスワードを変えるメールを頼んだ時刻か、変えたかを聞けなかった時刻。遅くとも約8日で消す）、browser（id は、入ったことのあるブラウザの Cookie の hash、updated_at は最後に入った時刻。180日で消す）、passkey-ok（id は、本人がサインインを済ませて確かめたパスキーの ID）、totp（id が key の行は、認証アプリの暗号にした鍵と、最後に受け付けたコードの番号。id が code:… の行は、まだ使っていない回復コードの hash。1行に1つ）
+-- 同期するデータ。app は magi、meditation（id は progress、rev と body は完遂段階）、profile（id は name と icon。本人が決めた名前（magi の呼び方と同じものにそろえる）と、縮小したアイコンの data URL。rev は決まった番号）、passkey（id は Auth0 のパスキーの ID、body は本人が付けた名前）、password（id は gate。body は open:時刻 その時刻（ミリ秒）まではパスキーがあってもパスワードで入れると本人が決めた、shut 閉じて知らせた、seen 断っただけでまだ知らせていない。id が set の行はパスワードがある印、none の行は updated_at のときには無かった印（どちらか1行）。id が reset の行は、パスワードを変えるメールを頼んだ時刻か、変えたかを聞けなかった時刻。遅くとも約8日で消す。id が told の行は、新しいパスワードを本人に知らせた印で、body はその変わった時刻）、device（id は web_sessions の secret_hash、body はその端末とブラウザの種類の JSON。サインインが終わったら毎日の片付けで消す）、passkey-told（id は、本人に知らせたか、前からあったと覚えたパスキーの ID。id が空の行は、一度でも一覧を見た印で、消すと初めて見る人として扱う）、browser（id は、入ったことのあるブラウザの Cookie の hash、updated_at は最後に入った時刻。180日で消す）、passkey-ok（id は、本人がサインインを済ませて確かめたパスキーの ID）、totp（id が key の行は、認証アプリの暗号にした鍵と、最後に受け付けたコードの番号。id が code:… の行は、まだ使っていない回復コードの hash。1行に1つ）
 CREATE TABLE IF NOT EXISTS sync_items (
   user_id    TEXT NOT NULL,
   app        TEXT NOT NULL,
