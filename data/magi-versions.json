@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.8.2",
+      "date": "2026-12-26",
+      "changes": {
+        "ja": [
+          "MAGIが呼ぶ名前を、アカウントのプロフィールの名前にそろえ、設定の「呼び方」の欄をなくしました。アカウントのアイコンの写真も、MAGIの画面に表示します。",
+          "サインインすると、操作なしで会話や設定の同期が始まるようにしました。",
+          "設定の説明を短くし、覚えていることの書きかけが消える問題、会話を切り替えた後にカメラやメニューが残る問題、コピーに失敗しても成功と表示する問題を直しました。",
+          "トップページの「アカウントの管理」で、名前とアイコンの変更と、2段階認証の設定ができるようにしました。"
+        ],
+        "en": [
+          "MAGI now calls you by the name in your account profile, so the Name field in Settings is gone. Your account photo now appears in MAGI too.",
+          "Syncing your chats and settings now starts on its own when you sign in.",
+          "Shortened the descriptions in Settings, and fixed memory drafts being lost, the camera or menus staying open after switching chats, and failed copies being shown as successful.",
+          "Manage account on the homepage now lets you change your name and photo and set up two-step verification."
+        ]
+      }
+    },
+    {
       "version": "7.8.1",
       "date": "2026-12-24",
       "changes": {
