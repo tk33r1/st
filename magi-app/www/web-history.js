@@ -261,7 +261,7 @@
       queued = true;
       tail = tail.then(async function () {
         queued = false;
-        if (mode !== 'idb' || !db || !pending.size) return;
+        if (mode !== 'idb' || !loaded || !db || !pending.size) return;
         var batch = new Map(pending); pending.clear();
         // written: 書いた瞬間の中身の hash。画面は保存した会話の要素（評価など）をあとから直接書き換えることがあるので、
         // 書き終えてから計算すると IndexedDB の中身とずれ、自分の書き込みを別のタブの変更と取り違える
@@ -374,7 +374,7 @@
         list = next.slice();
         enqueue();
       },
-      async flush() { await tail; if (pending.size && mode === 'idb') { enqueue(); await tail; } if (lastError) throw lastError; },
+      async flush() { await tail; if (pending.size && mode === 'idb' && loaded) { enqueue(); await tail; } if (lastError) throw lastError; },
       // 全削除。この端末で知っている会話をすべて削除の印にし、古いタブの書き戻しで復活させない。
       async clear() {
         if (mode !== 'idb' || !db) return;

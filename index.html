@@ -4102,6 +4102,9 @@
 
     #apk-download-box {
       width: min(540px, 94vw);
+      max-height: calc(100dvh - var(--space-24));
+      display: flex;
+      flex-direction: column;
       background: var(--surface-color);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-xl);
@@ -4117,6 +4120,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-shrink: 0;
       padding: var(--space-12) var(--space-16);
       background: var(--surface-alt);
       border-bottom: 1px solid var(--border-color);
@@ -4140,6 +4144,9 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-20);
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .apk-download-options {
@@ -5955,7 +5962,7 @@ function cleanAgentAlternativesItem(item) {
       queued = true;
       tail = tail.then(async function () {
         queued = false;
-        if (mode !== 'idb' || !db || !pending.size) return;
+        if (mode !== 'idb' || !loaded || !db || !pending.size) return;
         var batch = new Map(pending); pending.clear();
         // written: 書いた瞬間の中身の hash。画面は保存した会話の要素（評価など）をあとから直接書き換えることがあるので、
         // 書き終えてから計算すると IndexedDB の中身とずれ、自分の書き込みを別のタブの変更と取り違える
@@ -6068,7 +6075,7 @@ function cleanAgentAlternativesItem(item) {
         list = next.slice();
         enqueue();
       },
-      async flush() { await tail; if (pending.size && mode === 'idb') { enqueue(); await tail; } if (lastError) throw lastError; },
+      async flush() { await tail; if (pending.size && mode === 'idb' && loaded) { enqueue(); await tail; } if (lastError) throw lastError; },
       // 全削除。この端末で知っている会話をすべて削除の印にし、古いタブの書き戻しで復活させない。
       async clear() {
         if (mode !== 'idb' || !db) return;
@@ -12551,9 +12558,18 @@ async function agentDeleteSavedDuringTemporary(id) {
   } catch (_) { announceAgent(tr('Could not finish deleting the saved chat. Check storage and try again.', '保存した会話の削除が完了しませんでした。保存先を確認して再試行してください。')); }
   renderSavedSessionsList();
 }
+function closeAgentTransientOverlays() {
+  var cam = typeof document !== 'undefined' && document.getElementById && document.getElementById('agent-camera-panel');
+  if (cam && typeof removeAgentPanel === 'function') removeAgentPanel(cam);
+  if (typeof document !== 'undefined' && document.querySelectorAll) document.querySelectorAll('.prompt-sheet').forEach(function (el) { el.remove(); });
+  if (typeof closePromptMenu === 'function') closePromptMenu();
+  if (typeof closeRatePops === 'function') closeRatePops(false);
+  if (typeof closeAgentEmojiPicker === 'function') closeAgentEmojiPicker(false);
+}
 function agentEndTemporary() {
   if (!agentTemporary()) return;
   cancelAgentPrivacyPreparation();
+  closeAgentTransientOverlays();
   dropAgentRequest(); if (agentSpeechPlayer) agentSpeechPlayer.stop();
   Object.keys(pendingReactions).forEach(function (key) { delete pendingReactions[key]; });
   agentLastSend = null; attachments = []; agentHistory = []; agentReplyLanguage = null; currentSessionId = null;
@@ -12619,6 +12635,7 @@ async function toggleAgentTemporary() {
       agentPrivacyState.suspended = { id: currentSessionId, history: agentHistory.slice(), title: agentTitle, customTitle: typeof agentTitleManual !== 'undefined' ? agentTitleManual : false, language: agentReplyLanguage,
         closed: agentClosed, draft: agentInput.value, attachments: attachments.slice(), lastSend: agentLastSend, persisted: !!row, revision: row ? JSON.stringify(row) : null,
         shared: typeof agentShared !== 'undefined' ? agentShared : null };
+      closeAgentTransientOverlays();
       dropAgentRequest(); if (agentSpeechPlayer) agentSpeechPlayer.stop();
       agentPrivacyState.mode = 'temporary'; agentPrivacyState.temporaryPersonalization = false; currentSessionId = 'temporary_' + Date.now();
       agentHistory = []; attachments = []; agentReplyLanguage = null; agentBusy = false; agentClosed = false; agentLastSend = null;
@@ -13202,7 +13219,10 @@ function magiAcronymController(el) {
       agentGen++;
       // 送信前の確認（agentPrivacyRequest）も止める。待つ間は preparing が次の送信と一時チャットの切替を止めている
       cancelAgentPrivacyPreparation();
-      if (agentCtrl) { agentCtrl.abort(); agentCtrl = null; }
+      if (agentCtrl) {
+        if (agentCtrl.pendingUser && agentHistory[agentHistory.length - 1] === agentCtrl.pendingUser) agentHistory.pop();
+        agentCtrl.abort(); agentCtrl = null;
+      }
       setAgentStopMode(false);
       // 予測は直前の会話に対するものなので、会話が替わったら捨てる
       setAgentSuggestion('');
@@ -15250,6 +15270,8 @@ function closeAgentConversation(turn) {
   agentClosed = true;
   setAgentControlsEnabled(false);
   setAgentSuggestion('');
+  var cam = typeof document !== 'undefined' && document.getElementById && document.getElementById('agent-camera-panel');
+  if (cam && typeof removeAgentPanel === 'function') removeAgentPanel(cam);
   if (!turn || turn.querySelector('.agent-closed')) return;
   var ja = document.documentElement.lang === 'ja';
   var box = document.createElement('div'); box.className = 'agent-closed';
@@ -15267,7 +15289,7 @@ function closeAgentConversation(turn) {
 async function parseSSE(body, handlers, onChunk) {
       const reader = body.getReader(), dec = new TextDecoder();
       let buf = '', skipLF = false, receivedEnd = false, playback = null, playbackError = null;
-      let timer = null, wake = null, privacySeen = false;
+      let timer = null, wake = null, privacySeen = false, errorSeen = false;
       const queue = [], settings = magiStreamSettings();
       const alive = () => !handlers.alive || handlers.alive();
       const classificationState = { started: false, classified: false, language: handlers.replyLanguage || null, panel: handlers.magiPanel === true };
@@ -15319,6 +15341,7 @@ async function parseSSE(body, handlers, onChunk) {
           privacySeen = true; return false;
         }
         if (handlers.privacy && !privacySeen && ev !== 'error') throw new Error('privacy_contract_missing');
+        if (ev === 'error') errorSeen = true;
 
         // 契約の検査は受信時に行い、表示の遅延で終端や決議の検査を遅らせない。
         receiveClassification(classificationState, ev, parsed);
@@ -15359,7 +15382,7 @@ async function parseSSE(body, handlers, onChunk) {
           pump();
           if (receivedEnd) break;
         }
-        if (handlers.privacy && !privacySeen) throw new Error('privacy_contract_missing');
+        if (handlers.privacy && !privacySeen && !errorSeen) throw new Error('privacy_contract_missing');
         if (!receivedEnd) flush(); // EOF でも受信済みの決議は残す（done の欠落は呼び出し側が扱う）。
         while (playback) await playback;
         check();
@@ -15542,7 +15565,7 @@ function refreshAgentCameraSeen() {
 function flyToTray(frozen, from) {
   var chips = attachTray.querySelectorAll('.attach-chip'), chip = chips[chips.length - 1];
   var to = chip && chip.getBoundingClientRect();
-  if (!to || !to.width || !from.width || !frozen.animate || agentReducedMotion()) { frozen.remove(); return; }
+  if (!to || !to.width || !from.width || !frozen.animate || agentReducedMotion()) { frozen.width = frozen.height = 0; frozen.remove(); return; }
   frozen.className = 'agent-camera-fly'; frozen.setAttribute('aria-hidden', 'true');
   frozen.style.cssText = 'left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px';
   document.body.appendChild(frozen);
@@ -15550,7 +15573,7 @@ function flyToTray(frozen, from) {
     { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: '0px', opacity: 1 },
     { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', borderRadius: '6px', opacity: 0.4 }
   ], { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
-  motion.onfinish = motion.oncancel = function () { frozen.remove(); };
+  motion.onfinish = motion.oncancel = function () { frozen.width = frozen.height = 0; frozen.remove(); };
 }
 function showAgentCamera() {
   if (agentTemporary() || agentClosed || attachBtn.disabled) return;
@@ -15655,7 +15678,7 @@ function showAgentCamera() {
       try { acquired = await media(switched ? { exact: facing } : { ideal: facing }); }
       catch (error) { if (!switched || error.name !== 'OverconstrainedError' || ticket !== request) throw error; acquired = await media({ ideal: facing }); }
       // 許可待ちの間に閉じたり会話を替えたりした場合も、遅れて届いたカメラを確実に解放する。
-      if (ticket !== request || !valid()) { acquired.getTracks().forEach(function (track) { track.stop(); }); return; }
+      if (ticket !== request || !valid()) { acquired.getTracks().forEach(function (track) { track.stop(); }); if (!valid()) close(); return; }
       stream = acquired; countCameras();
       var track = stream.getVideoTracks()[0];
       if (!track || track.readyState !== 'live') throw new Error('camera-ended');
@@ -15669,7 +15692,8 @@ function showAgentCamera() {
     } catch (error) { if (ticket === request) failed(error); }
   }
   shoot.addEventListener('click', function () {
-    if (!valid() || !stream || shoot.disabled || taking) return;
+    if (!valid()) { close(); return; }
+    if (!stream || shoot.disabled || taking) return;
     taking = true; shoot.disabled = flip.disabled = true;
     // 映像はパネルいっぱいに広げて端を切っているので、画面に見えている範囲だけを画像にする（見えていないものを送らない）。
     var vw = video.videoWidth, vh = video.videoHeight, box = video.getBoundingClientRect();
@@ -15686,15 +15710,16 @@ function showAgentCamera() {
       // 劣化しないPNGで渡し、JPEGへの圧縮は添付処理の1回だけにする。
       canvas.toBlob(async function (blob) {
         canvas.width = canvas.height = 0;
-        if (!valid()) return;
-        if (!blob || !blob.size) { taking = false; frozen.remove(); failed(new Error('camera-image-empty')); return; }
+        if (!valid()) { frozen.width = frozen.height = 0; frozen.remove(); close(); return; }
+        if (!blob || !blob.size) { taking = false; frozen.width = frozen.height = 0; frozen.remove(); failed(new Error('camera-image-empty')); return; }
         try {
           var from = video.getBoundingClientRect(), before = attachments.length;
           await addAttachments([new File([blob], 'camera-' + Date.now() + '.png', { type: 'image/png' })]);
+          if (!valid()) { frozen.width = frozen.height = 0; frozen.remove(); close(); return; }
           // 上限や会話の切り替えで今回の1枚が入らなかったときは、別の画像へ飛んで見えないよう動かさない。
           var added = attachments.length > before;
-          close(); if (added) flyToTray(frozen, from); else frozen.remove();
-        } catch (error) { taking = false; frozen.remove(); failed(error); }
+          close(); if (added) flyToTray(frozen, from); else { frozen.width = frozen.height = 0; frozen.remove(); }
+        } catch (error) { taking = false; frozen.width = frozen.height = 0; frozen.remove(); failed(error); }
       }, 'image/png');
     } catch (error) { canvas.width = canvas.height = 0; taking = false; failed(error); }
   });
@@ -17070,7 +17095,8 @@ function sendAgentRetry(retry) { agentSend(retry); }
       const replyBody = replyEl.querySelector('.agent-reply-body');
       const thinking = startMagiThinking(replyEl.querySelector('.agent-who'), startedAt);
 
-      agentHistory.push({ role: 'user', content: storeContent, at: sentAt });
+      const userItem = { role: 'user', content: storeContent, at: sentAt };
+      agentHistory.push(userItem);
       saveCurrentHistory();
       syncRetryButtons();
 
@@ -17087,6 +17113,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
       // 受信の終端まで300秒待つ。15秒の空白は注記・再生へ切り替えるだけで打ち切らない。
       const ctrl = new AbortController();
       ctrl.sent = { text, atts }; // 考え直すときに、入力欄の文とまとめる元（agentRethink）
+      ctrl.pendingUser = userItem; // 回答前に会話を離れるとき、未回答のユーザー発言を保存しないよう巻き戻す
       const conversationId = ensureAgentConversation();
       const gen = agentGen; agentCtrl = ctrl;
 
@@ -17146,7 +17173,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
             integrated_end: function () { if (!dropped()) integratedEnd = true; },
             closed: function () { if (!dropped()) { closedReply = true; turn.querySelector('.agent-personas')?.remove(); } },
             // MAGI_EVENTS_END
-            classification: d => { if (!dropped()) { classified = true; saveAgentLanguage(d.reply_language); factReply = d.mode === "fact";
+            classification: d => { if (!dropped()) { classified = true; saveAgentLanguage(d.reply_language, true); factReply = d.mode === "fact";
               if (directPersona && d.speaker === directPersona && !factReply) {
                 speaker = directPersona; replyEl.querySelector('.agent-who').firstChild.nodeValue = '⬡ ' + speaker;
                 var rb = replyEl.querySelector('.reply-bar'); if (rb) rb.dataset.target = speaker;
@@ -17993,16 +18020,18 @@ function showHistoryPanel() {
       // いま開いている会話を選び直しただけなら、入力中の文・添付・受信中の回答をそのままにする。別のタブで変わっていたときだけ読み直す
       const reopened = !agentTemporary() && id === currentSessionId && agentHistory.length > 0;
       if (reopened && (agentBusy || !agentStoredConflict(loadSavedSessions().find(s => s.id === id)))) { agentChatMarkRead(id); return; }
+      if (!loadSavedSessions().some(s => s.id === id)) return;
       agentEndTemporary();
+      // A reply still streaming belongs to the chat being left, not to this one.
+      // 未回答のユーザー発言を保存履歴へ残さないよう、保存前に打ち切って巻き戻す
+      dropAgentRequest();
+      agentBusy = false;
       syncCurrentToSaved(); // 現在の会話を保存
       agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
 
       const session = loadSavedSessions().find(s => s.id === id);
       if (!session) return;
 
-      // A reply still streaming belongs to the chat being left, not to this one.
-      dropAgentRequest();
-      agentBusy = false;
       // ロードしたセッションを現在のセッションとして追跡（本文より先に ID を替え、本文を新しい ID と組で書く）
       currentSessionId = session.id;
       safeStore('magi_current_session_id', currentSessionId);
@@ -19880,7 +19909,7 @@ function accountReadSettings() {
       if (!change) accountApp = app; // 待つ間に描き直しても、もう一度は頼まない
       await accountAction(async () => {
         try { Object.assign(app, await accountRequest('POST', 'totp', change ? { code: code.trim() } : {})); }
-        catch (error) { if (account.user?.ref === owner && accountDialog.open) accountAppFailed(error, 'totp-proof'); return; }
+        catch (error) { if (error.status === 401) throw error; if (account.user?.ref === owner && accountDialog.open) accountAppFailed(error, 'totp-proof'); return; }
         if (account.user?.ref !== owner || !accountDialog.open || !change && accountApp !== app) return;
         await loadQr().then(core => { app.qr = core.encode(app.uri, { ec: 'M' }); }).catch(() => {}); // 描けなくても、キーで登録できる
         accountAppCode = ''; keepApp(app); accountView = 'confirm-totp-add'; accountNote = '';
@@ -19917,13 +19946,27 @@ function accountReadSettings() {
     const accountNewCodes = code => accountAction(async () => {
       try { await accountReceive('totp/codes', { code: code.trim() }); }
       catch (error) {
+        if (error.status === 401) throw error;
         if (error.status) { if (accountDialog.open) accountAppFailed(error, 'totp-proof'); return; }
         forgetAuth0(); accountAppCode = ''; accountView = 'totp'; accountNote = tr('The connection was lost. Make new recovery codes again.', '通信が切れました。回復コードを、もう一度作り直してください。');
       }
     });
     const accountRemoveApp = code => accountAction(async () => {
+      const owner = account.user.ref;
       try { await accountRequest('POST', 'totp/remove', { code: code.trim() }); }
-      catch (error) { if (accountDialog.open) accountAppFailed(error, 'totp-proof'); return; }
+      catch (error) {
+        if (error.status === 401) throw error;
+        // 返事だけが届かなかったときは、サーバーではもう外れていることがある
+        if (!error.status) {
+          const now = (await accountRequest('GET', 'passkey').catch(() => ({}))).totp;
+          if (account.user?.ref !== owner) return;
+          if (now && now.on === false) { forgetAuth0(); accountAppCode = ''; accountView = 'manage'; accountNote = tr('Your authenticator app was removed.', '認証アプリを外しました。'); return; }
+        }
+        if (account.user?.ref === owner && accountDialog.open) accountAppFailed(error, 'totp-proof');
+        else forgetAuth0();
+        return;
+      }
+      if (account.user?.ref !== owner) return;
       forgetAuth0(); accountAppCode = ''; accountView = 'manage'; accountNote = tr('Your authenticator app was removed.', '認証アプリを外しました。');
     });
     async function accountTurnOn() {
@@ -20048,8 +20091,8 @@ function accountReadSettings() {
       if (accountView === 'password-settings' && !user?.methods.includes('passkey')) accountView = 'manage';
       const linked = user?.methods.find(method => accountView === 'method-' + method);
       if (accountView.startsWith('method-') && !linked) accountView = 'manage';
-      // 名前を入力している間に、同期の知らせなどで描き直さない（変換中の文字が消える）
-      if (['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled')) return;
+      // 名前を入力している間や回復コードを見ている間に、同期の知らせなどで描き直さない（変換中の文字や選択が消える）
+      if (['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
       const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add'].includes(accountView));
@@ -20671,7 +20714,7 @@ function accountReadSettings() {
     }
     signInButton.addEventListener('click', () => openAccount('signin'));
     // 名前やアイコンを変えかけていたら、閉じる前に確かめる
-    const accountUnsaved = () => !!accountMail?.to && !accountBusy && accountView === 'confirm-email' || !!accountKeyDraft && !accountBusy && accountView === 'passkey-edit' && accountKeyDraft.name.trim() !== accountKeyDraft.first || !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
+    const accountUnsaved = () => !!accountMail?.to && !accountBusy && accountView === 'confirm-email' || !!accountApp?.secret && !accountBusy && accountView === 'confirm-totp-add' || !!accountKeyDraft && !accountBusy && accountView === 'passkey-edit' && accountKeyDraft.name.trim() !== accountKeyDraft.first || !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
     // 出したばかりの回復コードは、閉じるともう見られない
     const accountLeave = () => accountHold ? false : accountCodes && accountView === 'totp-saved' ? confirm(tr('Did you save your recovery codes? They can’t be shown again.', '回復コードを保存しましたか？閉じると、もう一度は出せません。')) : !accountUnsaved() || confirmDiscard();
     const closeAccount = () => { if (accountLeave()) accountDialog.close(); };

@@ -1406,6 +1406,8 @@ function closeAgentConversation(turn) {
   agentClosed = true;
   setAgentControlsEnabled(false);
   setAgentSuggestion('');
+  var cam = typeof document !== 'undefined' && document.getElementById && document.getElementById('agent-camera-panel');
+  if (cam && typeof removeAgentPanel === 'function') removeAgentPanel(cam);
   if (!turn || turn.querySelector('.agent-closed')) return;
   var ja = document.documentElement.lang === 'ja';
   var box = document.createElement('div'); box.className = 'agent-closed';
@@ -3381,9 +3383,18 @@ async function agentDeleteSavedDuringTemporary(id) {
   } catch (_) { announceAgent(tr('Could not finish deleting the saved chat. Check storage and try again.', '保存した会話の削除が完了しませんでした。保存先を確認して再試行してください。')); }
   renderSavedSessionsList();
 }
+function closeAgentTransientOverlays() {
+  var cam = typeof document !== 'undefined' && document.getElementById && document.getElementById('agent-camera-panel');
+  if (cam && typeof removeAgentPanel === 'function') removeAgentPanel(cam);
+  if (typeof document !== 'undefined' && document.querySelectorAll) document.querySelectorAll('.prompt-sheet').forEach(function (el) { el.remove(); });
+  if (typeof closePromptMenu === 'function') closePromptMenu();
+  if (typeof closeRatePops === 'function') closeRatePops(false);
+  if (typeof closeAgentEmojiPicker === 'function') closeAgentEmojiPicker(false);
+}
 function agentEndTemporary() {
   if (!agentTemporary()) return;
   cancelAgentPrivacyPreparation();
+  closeAgentTransientOverlays();
   dropAgentRequest(); if (agentSpeechPlayer) agentSpeechPlayer.stop();
   Object.keys(pendingReactions).forEach(function (key) { delete pendingReactions[key]; });
   agentLastSend = null; attachments = []; agentHistory = []; agentReplyLanguage = null; currentSessionId = null;
@@ -3449,6 +3460,7 @@ async function toggleAgentTemporary() {
       agentPrivacyState.suspended = { id: currentSessionId, history: agentHistory.slice(), title: agentTitle, customTitle: typeof agentTitleManual !== 'undefined' ? agentTitleManual : false, language: agentReplyLanguage,
         closed: agentClosed, draft: agentInput.value, attachments: attachments.slice(), lastSend: agentLastSend, persisted: !!row, revision: row ? JSON.stringify(row) : null,
         shared: typeof agentShared !== 'undefined' ? agentShared : null };
+      closeAgentTransientOverlays();
       dropAgentRequest(); if (agentSpeechPlayer) agentSpeechPlayer.stop();
       agentPrivacyState.mode = 'temporary'; agentPrivacyState.temporaryPersonalization = false; currentSessionId = 'temporary_' + Date.now();
       agentHistory = []; attachments = []; agentReplyLanguage = null; agentBusy = false; agentClosed = false; agentLastSend = null;
@@ -4108,7 +4120,10 @@ function initAgent() {
 var agentGen = 0, agentCtrl = null;
 function dropAgentRequest() {
   agentGen++;
-  if (agentCtrl) { agentCtrl.abort(); agentCtrl = null; }
+  if (agentCtrl) {
+    if (agentCtrl.pendingUser && agentHistory[agentHistory.length - 1] === agentCtrl.pendingUser) agentHistory.pop();
+    agentCtrl.abort(); agentCtrl = null;
+  }
   setAgentStopMode(false);
   setAgentSuggestion('');
 }
@@ -4196,7 +4211,7 @@ var agentSendSequence = 0;
 async function parseSSE(body, handlers, onChunk) {
       const reader = body.getReader(), dec = new TextDecoder();
       let buf = '', skipLF = false, receivedEnd = false, playback = null, playbackError = null;
-      let timer = null, wake = null, privacySeen = false;
+      let timer = null, wake = null, privacySeen = false, errorSeen = false;
       const queue = [], settings = magiStreamSettings();
       const alive = () => !handlers.alive || handlers.alive();
       const classificationState = { started: false, classified: false, language: handlers.replyLanguage || null, panel: handlers.magiPanel === true };
@@ -4248,6 +4263,7 @@ async function parseSSE(body, handlers, onChunk) {
           privacySeen = true; return false;
         }
         if (handlers.privacy && !privacySeen && ev !== 'error') throw new Error('privacy_contract_missing');
+        if (ev === 'error') errorSeen = true;
 
         // 契約の検査は受信時に行い、表示の遅延で終端や決議の検査を遅らせない。
         receiveClassification(classificationState, ev, parsed);
@@ -4288,7 +4304,7 @@ async function parseSSE(body, handlers, onChunk) {
           pump();
           if (receivedEnd) break;
         }
-        if (handlers.privacy && !privacySeen) throw new Error('privacy_contract_missing');
+        if (handlers.privacy && !privacySeen && !errorSeen) throw new Error('privacy_contract_missing');
         if (!receivedEnd) flush(); // EOF でも受信済みの決議は残す（done の欠落は呼び出し側が扱う）。
         while (playback) await playback;
         check();
@@ -4475,7 +4491,7 @@ function refreshAgentCameraSeen() {
 function flyToTray(frozen, from) {
   var chips = attachTray.querySelectorAll('.attach-chip'), chip = chips[chips.length - 1];
   var to = chip && chip.getBoundingClientRect();
-  if (!to || !to.width || !from.width || !frozen.animate || agentReducedMotion()) { frozen.remove(); return; }
+  if (!to || !to.width || !from.width || !frozen.animate || agentReducedMotion()) { frozen.width = frozen.height = 0; frozen.remove(); return; }
   frozen.className = 'agent-camera-fly'; frozen.setAttribute('aria-hidden', 'true');
   frozen.style.cssText = 'left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px';
   document.body.appendChild(frozen);
@@ -4483,7 +4499,7 @@ function flyToTray(frozen, from) {
     { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: '0px', opacity: 1 },
     { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', borderRadius: '6px', opacity: 0.4 }
   ], { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
-  motion.onfinish = motion.oncancel = function () { frozen.remove(); };
+  motion.onfinish = motion.oncancel = function () { frozen.width = frozen.height = 0; frozen.remove(); };
 }
 function showAgentCamera() {
   if (agentTemporary() || agentClosed || attachBtn.disabled) return;
@@ -4588,7 +4604,7 @@ function showAgentCamera() {
       try { acquired = await media(switched ? { exact: facing } : { ideal: facing }); }
       catch (error) { if (!switched || error.name !== 'OverconstrainedError' || ticket !== request) throw error; acquired = await media({ ideal: facing }); }
       // 許可待ちの間に閉じたり会話を替えたりした場合も、遅れて届いたカメラを確実に解放する。
-      if (ticket !== request || !valid()) { acquired.getTracks().forEach(function (track) { track.stop(); }); return; }
+      if (ticket !== request || !valid()) { acquired.getTracks().forEach(function (track) { track.stop(); }); if (!valid()) close(); return; }
       stream = acquired; countCameras();
       var track = stream.getVideoTracks()[0];
       if (!track || track.readyState !== 'live') throw new Error('camera-ended');
@@ -4602,7 +4618,8 @@ function showAgentCamera() {
     } catch (error) { if (ticket === request) failed(error); }
   }
   shoot.addEventListener('click', function () {
-    if (!valid() || !stream || shoot.disabled || taking) return;
+    if (!valid()) { close(); return; }
+    if (!stream || shoot.disabled || taking) return;
     taking = true; shoot.disabled = flip.disabled = true;
     // 映像はパネルいっぱいに広げて端を切っているので、画面に見えている範囲だけを画像にする（見えていないものを送らない）。
     var vw = video.videoWidth, vh = video.videoHeight, box = video.getBoundingClientRect();
@@ -4619,15 +4636,16 @@ function showAgentCamera() {
       // 劣化しないPNGで渡し、JPEGへの圧縮は添付処理の1回だけにする。
       canvas.toBlob(async function (blob) {
         canvas.width = canvas.height = 0;
-        if (!valid()) return;
-        if (!blob || !blob.size) { taking = false; frozen.remove(); failed(new Error('camera-image-empty')); return; }
+        if (!valid()) { frozen.width = frozen.height = 0; frozen.remove(); close(); return; }
+        if (!blob || !blob.size) { taking = false; frozen.width = frozen.height = 0; frozen.remove(); failed(new Error('camera-image-empty')); return; }
         try {
           var from = video.getBoundingClientRect(), before = attachments.length;
           await addAttachments([new File([blob], 'camera-' + Date.now() + '.png', { type: 'image/png' })]);
+          if (!valid()) { frozen.width = frozen.height = 0; frozen.remove(); close(); return; }
           // 上限や会話の切り替えで今回の1枚が入らなかったときは、別の画像へ飛んで見えないよう動かさない。
           var added = attachments.length > before;
-          close(); if (added) flyToTray(frozen, from); else frozen.remove();
-        } catch (error) { taking = false; frozen.remove(); failed(error); }
+          close(); if (added) flyToTray(frozen, from); else { frozen.width = frozen.height = 0; frozen.remove(); }
+        } catch (error) { taking = false; frozen.width = frozen.height = 0; frozen.remove(); failed(error); }
       }, 'image/png');
     } catch (error) { canvas.width = canvas.height = 0; taking = false; failed(error); }
   });
@@ -5983,6 +6001,7 @@ async function agentSend(recovered, retry) {
 
   var ctrl = new AbortController();
   ctrl.sent = { text: text, atts: atts }; // 考え直すときに、入力欄の文とまとめる元（agentRethink）
+  if (!nativeRunId) ctrl.pendingUser = userItem; // Web/PWA は回答前に会話を離れるとき未回答のユーザー発言を巻き戻す
   var conversationId = ensureAgentConversation();
   var gen = agentGen; agentCtrl = ctrl;
 
@@ -6046,7 +6065,7 @@ async function agentSend(recovered, retry) {
             integrated_end: function () { if (!dropped()) integratedEnd = true; },
             closed: function () { if (!dropped()) { closedReply = true; turn.querySelector('.agent-personas')?.remove(); } },
             // MAGI_EVENTS_END
-        classification: function (d) { if (!dropped()) { classified = true; saveAgentLanguage(d.reply_language); factReply = d.mode === "fact";
+        classification: function (d) { if (!dropped()) { classified = true; saveAgentLanguage(d.reply_language, !nativeRunId); factReply = d.mode === "fact";
               if (directPersona && d.speaker === directPersona && !factReply) {
                 speaker = directPersona; replyEl.querySelector('.agent-who').firstChild.nodeValue = '⬡ ' + speaker;
                 var rb = replyEl.querySelector('.reply-bar'); if (rb) rb.dataset.target = speaker;
@@ -6834,14 +6853,15 @@ function loadSavedSession(id) {
     recoverOpenedSession(id);
     return;
   }
+  if (!readSavedSessions().some(function (s) { return s.id === id; })) return;
   agentEndTemporary();
+  dropAgentRequest();
+  agentBusy = false;
   syncCurrentToSaved(); // keep the current conversation before switching
   agentChatMarkRead(id); // 開いた会話は既読にする（未読にするはメニューから）
   var sessions = readSavedSessions();
   var session = sessions.find(function (s) { return s.id === id; });
   if (!session) return;
-  dropAgentRequest();
-  agentBusy = false;
   if (nativeInput) nativeInput.stopVoice();
   sharedLoading = false;
   // 本文より先に ID を替え、本文を新しい ID と組で書く（pairCurrentHistory）

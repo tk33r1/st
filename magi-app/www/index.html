@@ -316,7 +316,8 @@
     .prompt-menu { position: fixed; z-index: 80; min-width: 240px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); animation: fadeIn var(--duration-fast) var(--ease-spring) both; }
     .prompt-menu-time { padding: 10px 14px 6px; font-family: var(--font-mono); font-size: 12px; color: var(--secondary-color); font-variant-numeric: tabular-nums; }
     .prompt-menu button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
-    .prompt-menu button:hover, .prompt-menu button:focus-visible, .prompt-menu button:active { background: var(--surface-hover); outline: none; }
+    .prompt-menu button:hover, .prompt-menu button:active { background: var(--surface-hover); }
+    .prompt-menu button:focus-visible { background: var(--surface-hover); outline: 2px solid var(--primary-color); outline-offset: -2px; }
     .prompt-menu button.is-danger { color: var(--danger-color); }
     .prompt-menu button.is-armed { background: color-mix(in srgb, var(--danger-color) 14%, transparent); font-weight: 600; }
     .prompt-menu button svg { flex-shrink: 0; }
@@ -669,7 +670,8 @@
     #agent-attach-menu[hidden], #agent-attach-menu button[hidden] { display: none; }
     #agent-attach-menu button { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 8px; background: transparent; color: var(--text-color); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
     #agent-attach-menu button svg { flex-shrink: 0; color: var(--secondary-color); }
-    #agent-attach-menu button:active, #agent-attach-menu button:focus-visible { background: var(--surface-hover); outline: none; }
+    #agent-attach-menu button:active { background: var(--surface-hover); }
+    #agent-attach-menu button:focus-visible { background: var(--surface-hover); outline: 2px solid var(--primary-color); outline-offset: -2px; }
     /* 返答のモード（討議 / 高速）。送信ボタンの左の小さな選択。メニューは入力バーの上の右寄せ */
     #agent-mode { display: flex; align-items: center; gap: 0.15rem; height: var(--composer-button); padding: 0 0.5rem; flex-shrink: 0; border: none; border-radius: calc(var(--composer-button) / 2); background: transparent; color: var(--secondary-color); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
     #agent-mode:active, #agent-mode[aria-expanded="true"] { background: var(--surface-hover); color: var(--text-color); }
@@ -721,7 +723,8 @@
     .agent-mention-role { font-size: 12px; color: var(--secondary-color); }
     #agent-mode-menu button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem 0.5rem 2rem; border: none; border-radius: 8px; background: transparent; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
     #agent-mode-menu button[aria-checked="true"]::before { content: '✓'; position: absolute; left: 0.7rem; top: 0.5rem; font-size: 15px; color: var(--primary-color); }
-    #agent-mode-menu button:active, #agent-mode-menu button:focus-visible { background: var(--surface-hover); outline: none; }
+    #agent-mode-menu button:active { background: var(--surface-hover); }
+    #agent-mode-menu button:focus-visible { background: var(--surface-hover); outline: 2px solid var(--primary-color); outline-offset: -2px; }
     .agent-mode-name { font-size: 15px; }
     .agent-mode-desc { font-size: 12px; color: var(--secondary-color); }
     #agent-attach-tray { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.5rem 0.75rem 0; }
@@ -991,7 +994,7 @@
 .agent-setting [role="switch"]:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .agent-setting [role="switch"] span { transition: none; } }
 .agent-personalization-form { display: flex; flex-direction: column; gap: 12px; margin: 0; font-size: 14px; }
-.agent-personalization-form input[type="text"], .agent-personalization-form textarea { box-sizing: border-box; width: 100%; padding: 10px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; font: inherit; }
+.agent-personalization-form input[type="text"], .agent-personalization-form textarea, .agent-memory-form textarea { box-sizing: border-box; width: 100%; padding: 10px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; font: inherit; }
 .agent-personalization-form .personal-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .agent-personalization-form button:not([role="switch"]) { padding: 10px 12px; border: 1px solid currentColor; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
     /* アプリ管理：短い説明と操作をカードに集め、詳細と編集欄は必要なときだけ開く。 */
@@ -1233,8 +1236,8 @@
   </div>
 
   <script src="share-image.js?v=20261102_2"></script>
-  <script src="web-history.js?v=20261222_1"></script>
-  <script src="app.js?v=20261226_1"></script>
+  <script src="web-history.js?v=20261226_1"></script>
+  <script src="app.js?v=20261226_2"></script>
   <script src="account.js?v=20261225_3"></script>
 </body>
 </html>

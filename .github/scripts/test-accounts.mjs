@@ -1633,3 +1633,17 @@ test('アプリへ戻るページは、外の資産を読まず、アプリを�
   assert.equal(run('#account=signed-in&code=' + code), 'intent://tk.st/user/app?account=signed-in&code=' + code + '#Intent;scheme=https;package=st.tk.magi;end');
   assert.equal(run('#account=signed-in;package=evil'), 'old');
 });
+
+test('トップページ: 認証アプリ操作の 401・未保存確認・回復コード画面の再描画抑止を守る', () => {
+  const pair = home.slice(home.indexOf('async function accountPair('), home.indexOf('async function accountReceive('));
+  const codes = home.slice(home.indexOf('const accountNewCodes ='), home.indexOf('const accountRemoveApp ='));
+  const remove = home.slice(home.indexOf('const accountRemoveApp ='), home.indexOf('async function accountTurnOn('));
+  assert.match(pair, /catch \(error\) \{\s*if \(error\.status === 401\) throw error;/);
+  assert.match(codes, /if \(error\.status === 401\) throw error;/);
+  assert.match(remove, /if \(error\.status === 401\) throw error;/);
+  assert.match(remove, /if \(!error\.status\)[\s\S]*accountRequest\('GET', 'passkey'\)/);
+  const unsaved = home.slice(home.indexOf('const accountUnsaved ='), home.indexOf('const accountLeave ='));
+  assert.match(unsaved, /accountApp\?\.secret && !accountBusy && accountView === 'confirm-totp-add'/);
+  const render = home.slice(home.indexOf('function renderAccount('), home.indexOf('const refocus ='));
+  assert.match(render, /'totp-saved'[\s\S]*\.account-codes/);
+});

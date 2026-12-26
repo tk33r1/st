@@ -10429,3 +10429,208 @@ test('トップページ: 起動の終わりの applyLang は、言語が同じ�
   given.currentLang = 'en'; applyLang(); assert.deepEqual(calls, ['chat']);
   applyLang(); assert.deepEqual(calls, ['chat']);
 });
+
+test('parseSSE: プライバシー契約有効時に session 前の error は二重エラーにせず、EOF・非 error 欠落は拒否する', async () => {
+  const privacy = { conversation_mode: 'temporary', personalization_applied: false };
+  for (const src of [home, mobile]) {
+    const c1 = streamClient(src);
+    c1.handlers.privacy = privacy;
+    const p1 = c1.parse();
+    c1.push(event('error', { code: 'rate_limit', message: 'limit' }));
+    c1.close();
+    await p1;
+    assert.deepEqual(c1.seen.map(x => x.ev), ['error']);
+    assert.equal(c1.seen[0].data.code, 'rate_limit');
+
+    const c2 = streamClient(src);
+    c2.handlers.privacy = privacy;
+    const p2 = c2.parse();
+    c2.close();
+    await assert.rejects(p2, /privacy_contract_missing/);
+
+    const c3 = streamClient(src);
+    c3.handlers.privacy = privacy;
+    const p3 = c3.parse();
+    c3.push(event('integrated', { delta: 'leak' }));
+    c3.close();
+    await assert.rejects(p3, /privacy_contract_missing/);
+  }
+});
+
+test('両画面: 送信中の会話切替と分類受信で、未回答のユーザー発言を保存履歴へ残さない', async () => {
+  for (const [src, isHome] of [[home, true], [mobile, false]]) {
+    const c = client(src, isHome);
+    const saved = [
+      { id: 'current', title: 'first', timestamp: 1, history: [{ role: 'user', content: 'old q' }, { role: 'assistant', content: 'old a', mid: 'm1' }] },
+      { id: 'other', title: 'other', timestamp: 2, history: [{ role: 'user', content: 'other q' }, { role: 'assistant', content: 'other a', mid: 'm2' }] },
+    ];
+    let savedSnapshots = [];
+    c.ctx.currentSessionId = 'current';
+    c.ctx.agentHistory = saved[0].history.map(x => ({ ...x }));
+    c.ctx.loadSavedSessions = c.ctx.readSavedSessions = () => saved;
+    c.ctx.syncCurrentToSaved = () => { savedSnapshots.push(c.ctx.agentHistory.map(x => ({ ...x }))); };
+    c.ctx.agentChatMarkRead = () => {};
+    c.ctx.agentStoredConflict = () => false;
+    c.ctx.agentEndTemporary = () => {};
+    c.ctx.renderHistoryToLog = () => {};
+    c.ctx.applySavedSession = s => { c.ctx.agentHistory = s.history.map(x => ({ ...x })); };
+    c.ctx.persistSharedDocument = () => {};
+    c.ctx.cleanAgentShared = () => null;
+    c.ctx.recoverOpenedSession = () => {};
+    c.ctx.cancelAgentPrivacyPreparation = () => {};
+    c.ctx.agentLog.addEventListener = () => {};
+    c.ctx.safeStore = () => {};
+    vm.runInContext(between(src, isHome ? 'let agentGen = 0' : 'var agentGen = 0', isHome ? 'function resetAgent(' : 'function renderAgentError('), c.ctx);
+    vm.runInContext(between(src, 'function saveAgentLanguage(', 'function archiveCurrentHistory('), c.ctx);
+    vm.runInContext(between(src, 'function loadSavedSession(', 'function deleteSavedSession('), c.ctx);
+    let release; const gate = new Promise(r => { release = r; });
+    c.ctx.fetch = async () => ({ ok: true, body: {} });
+    c.ctx.parseSSE = async (_, handlers) => {
+      handlers.classification({ reply_language: { version: 1, code: 'ja', source: 'ui' } });
+      await gate;
+    };
+    c.ctx.agentInput.value = 'unanswered prompt';
+    const pending = c.ctx.agentSend();
+    await tick();
+    assert.equal(savedSnapshots.length, 0);
+    c.ctx.loadSavedSession('other');
+    release(); await pending;
+    assert.equal(savedSnapshots.length, 1);
+    assert.equal(savedSnapshots[0].length, 2);
+    assert.equal(savedSnapshots[0].at(-1).role, 'assistant');
+  }
+});
+
+test('MAGI_WEB_HISTORY: 起動中の load() 完了前に setSessions が呼ばれても偽の競合コピーを作らない', async () => {
+  const existing = { id: 'session_1', timestamp: 1000, title: 'v1', history: [{ role: 'user', content: 'hi' }] };
+  const updated = { id: 'session_1', timestamp: 2000, title: 'v2', history: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'ok' }] };
+  const sessions = new Map([[existing.id, existing]]);
+  const meta = new Map([['state', { switchedAt: '2026-01-01T00:00:00.000Z', imported: {}, tombstones: {} }]]);
+  let releaseLoad, writeTxCount = 0;
+  const loadGate = new Promise(r => { releaseLoad = r; });
+  const req = fn => {
+    const r = { onsuccess: null, onerror: null, result: undefined, error: null };
+    Promise.resolve().then(fn).then(v => { r.result = v; if (r.onsuccess) r.onsuccess(); }, e => { r.error = e; if (r.onerror) r.onerror(); });
+    return r;
+  };
+  const db = {
+    objectStoreNames: { contains: () => true },
+    transaction(names, mode) {
+      if (mode === 'readwrite') writeTxCount++;
+      const tx = {
+        oncomplete: null, onerror: null, onabort: null, error: null,
+        objectStore(name) {
+          const map = name === 'meta' ? meta : sessions;
+          return {
+            getAll: () => req(async () => { await loadGate; return [...map.values()]; }),
+            get: k => req(() => map.get(k)),
+            put: (v, k) => req(() => { map.set(k ?? v.id, v); }),
+            delete: k => req(() => { map.delete(k); }),
+            clear: () => req(() => { map.clear(); }),
+            getAllKeys: () => req(() => [...map.keys()]),
+          };
+        },
+      };
+      if (mode === 'readwrite') Promise.resolve().then(() => Promise.resolve()).then(() => Promise.resolve()).then(() => { if (tx.oncomplete) tx.oncomplete(); });
+      return tx;
+    },
+  };
+  const legacyMap = new Map([['magi_history_store', 'idb1']]);
+  const legacy = { getItem: k => legacyMap.get(k) ?? null, setItem: (k, v) => legacyMap.set(k, String(v)), removeItem: k => legacyMap.delete(k) };
+  const idb = { open: () => req(() => db) };
+  const root = { setTimeout, clearTimeout };
+  vm.runInNewContext(read('magi-app/www/web-history.js'), root);
+  const conflicts = [];
+  const store = root.MagiWebHistory.create({ legacy, indexedDB: idb, clean: s => s, onConflict: info => conflicts.push(info) });
+  const initPromise = store.init();
+  await tick();
+  store.setSessions([updated]);
+  await tick();
+  assert.equal(writeTxCount, 0, 'load() 完了前には readwrite を走らせない');
+  releaseLoad();
+  await initPromise;
+  await store.flush();
+  assert.deepEqual(conflicts, [], '偽の競合コピーを作らない');
+  assert.deepEqual([...sessions.keys()], ['session_1']);
+  assert.equal(sessions.get('session_1').title, 'v2');
+});
+
+test('両画面: 一時チャット切替・会話終了でカメラと body 直下のシート/メニューを閉じ、CAMERA 区画を一致させる', async () => {
+  assert.equal(between(home, '// CAMERA_BEGIN', '// CAMERA_END').replaceAll('\r\n', '\n'),
+    between(mobile, '// CAMERA_BEGIN', '// CAMERA_END').replaceAll('\r\n', '\n'));
+  assert.equal(between(home, '// AGENT_CLOSED_BEGIN', '// AGENT_CLOSED_END').replaceAll('\r\n', '\n'),
+    between(mobile, '// AGENT_CLOSED_BEGIN', '// AGENT_CLOSED_END').replaceAll('\r\n', '\n'));
+  for (const src of [home, mobile]) {
+    const events = [];
+    const camPanel = { id: 'agent-camera-panel' };
+    const sheet = { remove() { events.push('sheet'); } };
+    const ctx = vm.createContext({
+      document: {
+        documentElement: { lang: 'ja' },
+        getElementById: id => id === 'agent-camera-panel' ? camPanel : (id === 'agent-normal-recovery' || id === 'btn-share-agent') ? { hidden: false } : null,
+        querySelector: () => null,
+        querySelectorAll: sel => sel === '.prompt-sheet' ? [sheet] : [],
+        createElement: () => ({ appendChild() {}, addEventListener() {}, setAttribute() {}, style: {}, classList: { toggle() {} } }),
+      },
+      removeAgentPanel: p => { if (p === camPanel) events.push('camera'); },
+      closePromptMenu: () => events.push('menu'),
+      closeRatePops: () => events.push('rate'),
+      closeAgentEmojiPicker: () => events.push('emoji'),
+      cancelAgentPrivacyPreparation: () => {},
+      dropAgentRequest: () => {},
+      agentSpeechPlayer: null,
+      pendingReactions: {},
+      agentInput: { value: '', disabled: false },
+      agentSendBtn: { disabled: false },
+      attachBtn: { disabled: false },
+      agentLog: { replaceChildren() {}, querySelector: () => null, querySelectorAll: () => [], parentNode: { classList: { toggle() {} } }, children: [] },
+      closeAgentPrivacyDialog: () => {},
+      setAgentSuggestion: () => {},
+      tr: (en, ja) => ja,
+      setTimeout: () => {},
+      clearTimeout: () => {},
+      window: { addEventListener() {} },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      agentStoredSessions: () => [],
+      agentTitle: '',
+      attachments: [],
+      agentHistory: [],
+      agentReplyLanguage: null,
+      currentSessionId: 's1',
+      agentBusy: false,
+      agentClosed: false,
+      agentLastSend: null,
+      setAgentTitle: () => {},
+      renderHistoryToLog: () => {},
+      renderAttachTray: () => {},
+      fitAgentInput: () => {},
+      updateAgentActionButtons: () => {},
+    });
+    vm.runInContext(between(src, '// AGENT_EPHEMERAL_BEGIN', '// AGENT_EPHEMERAL_END'), ctx);
+    vm.runInContext(between(src, '// AGENT_CLOSED_BEGIN', '// AGENT_CLOSED_END'), ctx);
+    await ctx.toggleAgentTemporary();
+    assert.deepEqual(events, ['camera', 'sheet', 'menu', 'rate', 'emoji']);
+    events.length = 0;
+    ctx.agentEndTemporary();
+    assert.deepEqual(events, ['camera', 'sheet', 'menu', 'rate', 'emoji']);
+    events.length = 0;
+    ctx.closeAgentConversation(null);
+    assert.deepEqual(events, ['camera']);
+  }
+});
+
+test('画面 CSS: 記憶入力欄の枠線・メニューの focus-visible・APK モーダルの縦スクロールを備える', () => {
+  const mobileHtml = read('magi-app/www/index.html');
+  assert.match(home, /\.agent-memory-form textarea[\s\S]*?border:\s*1px solid/);
+  assert.match(mobileHtml, /\.agent-memory-form textarea\s*\{[^}]*border:\s*1px solid/);
+  for (const sel of ['.prompt-menu button:focus-visible', '#agent-attach-menu button:focus-visible', '#agent-mode-menu button:focus-visible']) {
+    const idx = mobileHtml.indexOf(sel); assert.ok(idx > 0, sel);
+    assert.doesNotMatch(mobileHtml.slice(idx, idx + 140), /outline:\s*none/, sel);
+    assert.match(mobileHtml.slice(idx, idx + 140), /outline:\s*2px solid/, sel);
+    assert.ok(home.includes(sel), sel);
+  }
+  const apkBox = home.slice(home.indexOf('#apk-download-box {'), home.indexOf('#apk-download-head {'));
+  assert.match(apkBox, /max-height:\s*calc\(100dvh/);
+  const apkBody = home.slice(home.indexOf('#apk-download-body {'), home.indexOf('.apk-download-options {'));
+  assert.match(apkBody, /overflow-y:\s*auto/);
+});
