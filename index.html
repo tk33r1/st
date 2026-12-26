@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 
-<head>
+<head><meta name="robots" content="noindex">
   <meta charset="UTF-8">
   <!-- ^ Keep first: ignored unless it lands within the first 1024 bytes (→ mojibake). -->
   <!-- Ahrefs -->
@@ -5520,7 +5520,7 @@
     // 手動で選んだ言語だけを保存し、未設定なら読み込みごとにブラウザの優先言語に合わせる。
     const savedLanguage = safeGet(languageKey);
     const browserLanguage = /^ja(?:-|$)/i.test(navigator.language) ? 'ja' : 'en';
-    let currentLang = savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
+    let currentLang = location.hostname.endsWith('.pages.dev') ? 'ja' : savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
     // Inline translator: tr('English', '日本語'). Falls back to English when the
     // Japanese argument is omitted, so partially-translated strings stay safe.
     const tr = (en, ja) => (currentLang === 'ja' && ja != null) ? ja : en;
@@ -19188,6 +19188,85 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (e.key === 'ArrowRight' && settingsBack.hidden && settingsOptions.contains(e.target)) { e.preventDefault(); e.target.click(); }
     });
 
+    // 見本だけの偽のサーバー（account-ui-preview ブランチだけ。main に入れない）
+    if (location.hostname.endsWith('.pages.dev')) {
+      if (!sessionStorage.getItem('demo.user') && !sessionStorage.getItem('demo.seen')) { sessionStorage.setItem('demo.seen', '1'); sessionStorage.setItem('demo.user', JSON.stringify({ ref: 'demo', epoch: 1, name: 'Shinya', called: true, methods: ['passkey'], meditation: 0 })); }
+      // 見本の登録は、このブラウザの中だけに置く（コードを聞く画面の見本でも使う）
+      const app = () => /[?&](nopass|nokey)/.test(location.search) ? null : JSON.parse(localStorage.getItem('demo.app') || 'null'), setApp = value => localStorage.setItem('demo.app', JSON.stringify(value));
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', STEP = 30_000, encoder = new TextEncoder();
+const SECRET_BYTES = 20, RECOVERY_BYTES = 10; // 鍵は160ビット（RFC 4226 の勧め）、回復コードは80ビット（NIST SP 800-63B-4 は64ビット以上）
+const RECOVERY_CODES = 10;
+
+const base32 = bytes => { let bits = '', out = ''; for (const byte of bytes) bits += byte.toString(2).padStart(8, '0'); for (let at = 0; at < bits.length; at += 5) out += ALPHABET[parseInt(bits.slice(at, at + 5).padEnd(5, '0'), 2)]; return out; };
+const unbase32 = text => { let bits = ''; for (const letter of text) bits += ALPHABET.indexOf(letter).toString(2).padStart(5, '0'); return Uint8Array.from(bits.match(/.{8}/g), byte => parseInt(byte, 2)); };
+const newSecret = () => base32(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)));
+// 発行元は、前置きと issuer の両方に書く（Key Uri Format の勧め）。issuer をドメインにすると、Apple のパスワードが合う登録を選べる
+const otpauth = (secret, account) => `otpauth://totp/tk.st:${encodeURIComponent(account)}?secret=${secret}&issuer=tk.st&algorithm=SHA1&digits=6&period=30`;
+
+async function codeAt(key, step) {
+  const counter = new DataView(new ArrayBuffer(8)); counter.setBigUint64(0, BigInt(step));
+  const mac = new DataView(await crypto.subtle.sign('HMAC', key, counter.buffer));
+  return String((mac.getUint32(mac.getUint8(19) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+// 合えば、何番目の30秒のコードかを返す（同じコードを2度受け付けないために控える）。端末の時計と通信のずれは、前後1つまで
+async function matchStep(secret, code, now = Date.now()) {
+  const key = await crypto.subtle.importKey('raw', unbase32(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']), current = Math.floor(now / STEP);
+  let found = null;
+  for (const step of [current - 1, current, current + 1]) if (await codeAt(key, step) === code) found = step;
+  return found;
+}
+
+// 画面には4文字ずつ区切って出す。入れるときは、区切りと大文字小文字を問わない
+const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => base32(crypto.getRandomValues(new Uint8Array(RECOVERY_BYTES))).toLowerCase().match(/.{4}/g).join('-'));
+const cleanCode = text => String(text ?? '').normalize('NFKC').replace(/[\s\p{Pd}\u2212\u30fc]/gu, '').toLowerCase();
+const RECOVERY = /^[a-z2-7]{16}$/;
+
+      const now = Date.now(), day = 86400000;
+      const keysNow = () => !/[?&]keys/.test(location.search) ? [] : box('keys2') || [{ id: 'k4', store: '', device: 'Windows', created: now - day, used: now - day, synced: false, name: 'YubiKey' }];
+      const real = window.fetch, box = k => JSON.parse(sessionStorage.getItem('demo.' + k) || 'null'), put = (k, v) => sessionStorage.setItem('demo.' + k, JSON.stringify(v));
+      window.fetch = async (url, init) => {
+        if (!String(url).startsWith('/user/api/')) return real(url, init);
+        const path = String(url).slice(10).split('?')[0], body = init.body ? JSON.parse(init.body) : {}, reply = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
+        await new Promise(r => setTimeout(r, 350));
+        const user = box('user'); if (user && /[?&]google/.test(location.search) && !user.methods.includes('google')) user.methods.push('google');
+        if (path === 'session') return reply({ enabled: true, deletable: true, csrf: 'c', methods: ['google', 'github', 'line', 'passkey'], user });
+        if (path === 'login') {
+          if (['unlink', 'passkey-remove'].includes(body.intent)) put('what', body.passkey ? 'key:' + body.passkey : body.method || body.intent);
+          else if (body.intent === 'passkey') put('pk', true);
+          else if (body.intent === 'link') put('user', { ...user, methods: [...user.methods, body.method] });
+          else if (!['delete', 'passkey', 'email', 'password-open', 'totp-add'].includes(body.intent)) put('user', { ref: 'demo', epoch: 1, name: 'Shinya', methods: [body.method], meditation: 0 });
+          return reply({ url: '/?' + ['ja', 'nopass', 'unknown'].filter(k => new RegExp('[?&]' + k).test(location.search)).map(k => k + '&').join('') + 'sample=' + Date.now() + '#account=' + ({ link: 'linked', unlink: 'confirm-unlink-' + body.method, passkey: 'passkey-done', 'passkey-remove': 'confirm-passkey-remove', delete: 'confirm-delete', email: 'confirm-email', 'password-open': 'confirm-password-open', 'totp-add': 'confirm-totp-add', signup: 'created' }[body.intent] || 'signed-in') });
+        }
+        if (path === 'logout' || path === 'delete') { put('user', null); return reply({ user: null }); }
+        if (path === 'passkey') { const on = user.methods.includes('passkey'), keys = on ? keysNow() : []; return reply({ passkey: !!keys.length, removable: !!keys.length, password: /[?&]unknown/.test(location.search) ? null : !/[?&]nopass/.test(location.search), passkeys: keys, email: box('email') || 'taro@example.com', emails: { passkey: box('email') || 'taro@example.com', google: 'taro@example.com', github: 'taro-dev@example.com' }, mail: on, totp: on ? app() ? { on: true, at: app().at, left: app().codes.length } : { on: false, ready: !/[?&]nokey/.test(location.search) } : null, gate: !keys.length ? 'none' : box('gate') > Date.now() ? 'open' : 'shut', left: Math.max(0, (box('gate') || 0) - Date.now()) }); }
+        if (path.startsWith('totp')) {
+          const no = (error, status = 400) => new Response(JSON.stringify({ error }), { status }), prove = async () => { const it = app(), code = cleanCode(body.code); if (it.codes.includes(code)) { it.codes = it.codes.filter(x => x !== code); setApp(it); return true; } const step = await matchStep(it.secret, code); if (step === null || step <= it.step) return false; it.step = step; setApp(it); return true; };
+          const fresh = () => { const codes = newRecoveryCodes(); return [codes, codes.map(cleanCode)]; };
+          if (path === 'totp') { if (body.code !== undefined && !await prove()) return no('wrong_code'); const secret = body.code === undefined && box('newapp') || newSecret(); put('newapp', secret); return reply({ secret, uri: otpauth(secret, box('email') || 'taro@example.com') }); }
+          if (path === 'totp/verify') { const step = await matchStep(box('newapp'), cleanCode(body.code)); if (step === null) return no('wrong_code'); const [codes, kept] = fresh(); setApp({ secret: box('newapp'), step, at: Date.now(), codes: kept }); put('newapp', null); return reply({ codes }); }
+          if (!await prove()) return no('wrong_code');
+          if (path === 'totp/codes') { const [codes, kept] = fresh(); setApp({ ...app(), codes: kept }); return reply({ codes }); }
+          setApp(null); return reply({ removed: true });
+        }
+        const kept = () => box('devices') || [{ id: 'd1', device: 'Windows', browser: 'Chrome', used: now, here: true }, { id: 'd2', device: 'Android', browser: 'app', used: now - 3600000 }, { id: 'd3', device: 'Android', browser: 'Chrome', used: now - day }, { id: 'd4', device: 'Mac', browser: 'Safari', used: now - 12 * day }];
+        if (path === 'devices') return reply({ devices: kept() });
+        if (path === 'devices/sign-out') { put('devices', kept().filter(row => row.here || !body.others && row.id !== body.id)); return reply({ done: true }); }
+        if (path === 'passkey/name') { put('keys2', keysNow().map(k => k.id === body.id ? { ...k, name: body.name } : k)); return reply({}); }
+        if (path === 'password/mail') return reply({ sent: true });
+        if (path === 'password') { put('gate', body.open ? Date.now() + 3600000 : 0); return reply({ gate: body.open ? 'open' : 'shut', left: body.open ? 3600000 : 0 }); }
+        if (path === 'email') { if (body.email === (box('email') || 'taro@example.com')) return new Response('{"error":"same_email"}', { status: 400 }); put('to', body.email); return reply({}); }
+        if (path === 'email/verify') { if (body.code === '000000') return new Response('{"error":"wrong_code"}', { status: 400 }); put('email', box('to')); return reply({}); }
+        if (path === 'remove') { const what = box('what'); if (what.startsWith('key:')) put('keys2', keysNow().filter(k => k.id !== what.slice(4))); else if (what === 'passkey-remove') put('keys2', []); else put('user', { ...user, methods: user.methods.filter(m => m !== what) }); return reply({ result: what === 'passkey-remove' || what.startsWith('key:') ? 'passkey-removed' : 'unlinked' }); }
+        if (path === 'profile') { const saved = { called: true, name: body.name ?? user.name, icon: body.icon === undefined ? user.icon || '' : body.icon || '' }; put('user', { ...user, ...saved }); if (body.name) { const old = box('set'), text = old ? JSON.parse(old.body).custom_instructions : ''; put('set', { id: 'set:magi_personalization_v1', rev: Date.now(), body: JSON.stringify({ version: 1, enabled: true, preferred_name: body.name, custom_instructions: text }) }); } return reply(saved); }
+        if (path === 'magi/clear') { put('user', { ...user, epoch: user.epoch + 1 }); return reply({}); }
+        if (path === 'magi/sync') {
+          let set = box('set') || { id: 'set:magi_personalization_v1', rev: 1, body: JSON.stringify({ version: 1, enabled: true, preferred_name: user.name, custom_instructions: '' }) };
+          if (init.method === 'GET') { const since = Number(new URL(url, location.href).searchParams.get('since') || new URL(url, location.href).searchParams.get('cursor') || 0); return reply({ items: set.rev > since ? [set] : [], cursor: set.rev, more: false }); }
+          return reply({ results: body.items.map(item => { const rev = Date.now(); if (item.id === set.id) { put('set', set = { id: item.id, rev, body: item.body }); const name = JSON.parse(item.body).preferred_name; put('user', { ...user, name: name || 'Shinya', called: !!name }); } return { id: item.id, status: 'ok', rev }; }) });
+        }
+        return reply({ stage: body.stage });
+      };
+    }
     // --- Accounts（歯車の上のボタン。設計は workers/accounts/ログイン設計書.md） ---
     // 止めるときは ACCOUNT_PUBLIC を false にする。その間も、https://tk.st/#account=preview を開いたブラウザには出る（やめるときは #account=preview-off）。
     // tk.st 以外（インスクリプション版など）では、ボタンを出さず通信もしない。
@@ -19199,7 +19278,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     // 保存を止めているブラウザでは使えない（読むだけで例外になる）
     const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return true; } catch (_) { return false; } })();
-    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost')
+    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname.endsWith('.st-dmt.pages.dev') || location.hostname === 'localhost')
       && (ACCOUNT_PUBLIC || safeGet('tk.account.preview') === '1');
 // ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）
 /* - 端末の保存はそのまま使い、アカウントの内容と両方向に合わせる。どちらかを黙って捨てない。
@@ -19496,6 +19575,28 @@ function accountReadSettings() {
     };
     // 一覧では、どれのことかと、使っているかだけが分かればよい。追加した日と同期は「編集」で見られる
     const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : ''].filter(Boolean).join(tr(' · ', '・'));
+    // サインイン中の端末。undefined: まだ聞いていない、'asking': 聞いている、null: 聞けなかった。accountDevice は、サインアウトさせようとしている端末
+    let accountDevices, accountDevice = null;
+    // 名乗りから分かることだけを出す（iPad は Mac と名乗ることがある）
+    const deviceName = ({ device, browser }) => {
+      const place = device === 'Mac' ? tr('Mac or iPad', 'Mac か iPad') : device, app = browser === 'app' ? tr('MAGI app', 'MAGI アプリ') : browser;
+      return place && app ? tr(`${app} on ${place}`, `${place} の ${app}`) : place || app || tr('Unknown device', '不明な端末');
+    };
+    async function askDevices() {
+      const owner = account.user.ref, asking = accountDevices = 'asking';
+      const { devices } = await accountRequest('GET', 'devices').catch(error => { if (error.status === 401 && account?.user?.ref === owner) accountSignedOut(); return {}; });
+      if (account?.user?.ref !== owner || accountDevices !== asking) return;
+      accountDevices = Array.isArray(devices) ? devices : null;
+      renderAccount();
+    }
+    const showDevices = focusKey => { accountDevices = undefined; showAccountView('devices', focusKey); };
+    // ほかの端末を1つか、id が無ければ全部、サインアウトさせる
+    const accountSignOutDevices = id => accountAction(async () => {
+      const owner = account.user.ref;
+      try { await accountRequest('POST', 'devices/sign-out', id ? { id } : { others: true }); }
+      finally { if (account.user?.ref === owner) { accountDevices = undefined; accountView = 'devices'; } }
+      if (account.user?.ref === owner) accountNote = tr('Signed out.', 'サインアウトしました。');
+    });
     // 名前を変えている途中のパスキー（first は、開いたときの名前）
     let accountKeyDraft = null;
     const accountDay = time => { const day = new Date(time); return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/(\d)([年月日])/g, '$1\u2060$2').replace(/([年月])/g, '$1\u2060'); }; // 日付の途中で折り返さない
@@ -19588,7 +19689,7 @@ function accountReadSettings() {
       if (owner && stage > saved) saveMeditation();
     }
     // サインインの方法が変わったら、Auth0 に聞き直す
-    function forgetAuth0() { accountPasskey = accountPassword = undefined; setGate(null); accountPasskeys = []; accountEmails = {}; accountMailable = false; accountTotp = undefined; accountEmail = { ref: '', value: '' }; }
+    function forgetAuth0() { accountDevices = undefined; accountPasskey = accountPassword = undefined; setGate(null); accountPasskeys = []; accountEmails = {}; accountMailable = false; accountTotp = undefined; accountEmail = { ref: '', value: '' }; }
     // パスワードの入口が新しく閉じたときの知らせ
     const shutNote = () => tr('You now sign in with your passkey. Your password is off, and other devices were signed out.', 'これからはパスキーで入ります。パスワードはオフになり、ほかの端末はサインアウトしました。');
     // 開けている時間が過ぎたら、サーバーではもう閉じている。開いたままの画面も合わせる
@@ -20094,8 +20195,8 @@ function accountReadSettings() {
       if (['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
-      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add'].includes(accountView));
-      const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp'].includes(accountView));
+      const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out'].includes(accountView));
+      const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
       const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
       const mailing = !!user && !confirming && accountView === 'confirm-email';
       const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey()?.id;
@@ -20243,6 +20344,12 @@ function accountReadSettings() {
           tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
         accountOptions.append(steps);
         big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
+      } else if (accountView === 'device-out' || accountView === 'devices-out') {
+        const one = accountView === 'device-out';
+        confirmView(one ? tr(`Sign out ${deviceName(accountDevice)}?`, `「${deviceName(accountDevice)}」をサインアウトしますか？`) : tr('Sign out all other devices?', 'ほかの端末をすべてサインアウトしますか？'),
+          tr('Chats saved on the device stay there.', '端末に残っている会話は消えません。'),
+          () => showDevices(),
+          'device-out-confirm', tr('Sign out', 'サインアウト'), () => accountSignOutDevices(one && accountDevice.id));
       } else if (accountView === 'email') {
         confirmView(tr('Change your email address', 'メールアドレスを変更'),
           '',
@@ -20598,6 +20705,16 @@ function accountReadSettings() {
         if (!asking && !unknown && (on || !gated)) card(passwordTitle(), '', '', 'password-reset', () => showAccountView('password-reset'));
         if (!asking && !unknown && !gated && removableMethod('passkey')) card(removeTitle(), '', '', 'unlink-passkey', () => showAccountView('unlink-passkey'), true);
         big('back', tr('Back', '戻る'), () => showAccountView('manage'));
+      } else if (accountView === 'devices') {
+        if (accountDevices === undefined && !accountBusy) askDevices();
+        title(tr('Signed-in devices', 'サインイン中の端末')); note('account-alert');
+        const card = section(''), list = Array.isArray(accountDevices) ? accountDevices : []; accountOptions.querySelector('h3').remove();
+        if (accountDevices === null) card(tr('Could not load your devices', '端末を読み込めませんでした'), tr('Close this and try again later.', '時間をおいて、開き直してください。'));
+        else if (!list.length) card(tr('Checking…', '確認しています…'), '');
+        for (const device of list) card(deviceName(device), device.here ? tr('This device', 'この端末') : tr('Last used ' + accountDay(device.used), '最終使用 ' + accountDay(device.used)), '',
+          !device.here && 'device-' + device.id, () => { accountDevice = device; showAccountView('device-out'); });
+        if (list.length > 2) card(tr('Sign out all other devices', 'ほかの端末をすべてサインアウト'), '', '', 'devices-out', () => showAccountView('devices-out'), true);
+        big('back', tr('Back', '戻る'), () => showAccountView('manage', 'devices'));
       } else if (linked) {
         // つないである方法。押してすぐ「外しますか？」と聞かないように、間に置く
         title(rowName(linked)); note('account-alert');
@@ -20658,7 +20775,9 @@ function accountReadSettings() {
         }
         // 動いている間は、選ぶことも直すことも無いので出さない
         if (!accountSyncing()) section(tr('MAGI sync', 'MAGI の同期'))(tr('Stopped on this device', 'この端末では停止中')).append(row('sync', tr('Resume', '再開'), () => accountAction(accountTurnOn)));
-        if (account.deletable) section(tr('Account', 'アカウント'))(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
+        const rest = section(tr('Account', 'アカウント'));
+        rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
+        if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
       } else {
         title(tr('Account', 'アカウント'));
         accountOptions.insertAdjacentHTML('beforeend', '<div class="account-user"><span class="account-avatar" aria-hidden="true"></span><div><p class="account-name"></p><p></p></div></div>');
