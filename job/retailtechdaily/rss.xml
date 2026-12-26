@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sat, 26 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sat, 26 Dec 2026 06:48:35 +0900</lastBuildDate>
+    <pubDate>Sun, 27 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sun, 27 Dec 2026 05:37:52 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月27日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261227/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261227/</guid>
+      <pubDate>Sun, 27 Dec 2026 08:00:00 +0900</pubDate>
+      <description>無人店舗では防犯と顧客体験の両立が課題になっており、少額でも大量に持ち出される商品への対策が求められている セルフレジの普及で店員の業務は外から見えにくい支援へ移行しており、SNSでは現場の実態に共感する声が広がっている</description>
+    </item>
     <item>
       <title>2026年12月26日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261226/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261213/</guid>
       <pubDate>Sun, 13 Dec 2026 08:00:00 +0900</pubDate>
       <description>ローソンが茨城・新潟の27店舗でモバイルオーダーの実証実験を開始し、コンビニの事前注文モデルの検証が始まった。 セルフレジをめぐる生活者の反応が漫画を通じて広がっており、機械化と接客のバランスが改めて問われている。</description>
-    </item>
-    <item>
-      <title>2026年12月12日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261212/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261212/</guid>
-      <pubDate>Sat, 12 Dec 2026 08:00:00 +0900</pubDate>
-      <description>12月11日の国内リテールテック関連は、ローソンのモバイルオーダー実証（茨城・新潟27店舗）、岡山市役所新庁舎の無人コンビニ、ニシムタのAI人員計画といった既報テーマの後追い報道が中心で、新規の大型発表は限定的だった。 候補内で新規に確認できた材料は、需要予測システム「UMWELT」の料金・デモ・精度検証・システム連携といった導入検討の実務論点を整理した解説コンテンツのみ。大型の店舗イノベーション発表は本日は該当なし。</description>
     </item>
   </channel>
 </rss>

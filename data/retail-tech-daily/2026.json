@@ -1,5 +1,113 @@
 [
   {
+    "date": "20261227",
+    "title": "2026年12月27日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "無人店舗では防犯と顧客体験の両立が課題になっており、少額でも大量に持ち出される商品への対策が求められている セルフレジの普及で店員の業務は外から見えにくい支援へ移行しており、SNSでは現場の実態に共感する声が広がっている",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "無人店舗では防犯と顧客体験の両立が課題になっており、少額でも大量に持ち出される商品への対策が求められている",
+      "セルフレジの普及で店員の業務は外から見えにくい支援へ移行しており、SNSでは現場の実態に共感する声が広がっている",
+      "非接触・タッチレス化は感染症対策から、省人化と利便性を狙う店舗DXの文脈で捉え直されつつある"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "韓国の無人店舗で子どもがポケモンカード240枚を万引き、30分に48回繰り返す",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-01",
+        "summary": "韓国の無人店舗で、子どもがポケモンカード計240枚を万引きしていたことが報じられた。30分の間に48回も繰り返されたという。店員が常駐しない無人店舗では、短時間に連続して行われる持ち出しを即座に把握しにくい点が改めて問題となった。無人店舗の運営には、商品の動きを検知する仕組みや監視体制の整備が欠かせないことを示す出来事といえる。",
+        "why_it_matters": "無人店舗の普及が進むなか、1枚あたりは安価でも大量に持ち出されれば被害が膨らむトレーディングカードなど、狙われやすい商品の管理が課題になる。対策としては、棚や出口での検知センサー、映像解析による異常検知、高額・人気商品の施錠や個包装化などの組み合わせが考えられる。運営側は防犯コストと省人化効果のバランスを設計し直す必要がある。",
+        "tags": [
+          "無人店舗",
+          "防犯",
+          "万引き対策"
+        ],
+        "search_terms": [
+          "無人店舗 万引き対策",
+          "unmanned store shoplifting",
+          "無人店舗 防犯 監視",
+          "retail theft detection"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE51bmQ0cEdfa1ZHRmE3RVphV2VyU0ZrZDVvYjlxQ3JSbzBZLXI1VmJFZVRlQUtrOWJ3QWJsMGtueTBlQjQzc3RyRi1VSTQ5d0hiR1ZFQlJfd2dwMXBMZ0ZWT2ctZ2Juak9JTFU3Rjl1X2VPS3dmdml1Q3hsdTZfWEk?oc=5",
+        "source_pub_ts": 1798316114
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "「店員、暇そうにしてるじゃない！」セルフレジを見守る店員の忙しさがSNSで反響",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-03",
+        "summary": "セルフレジを見守る店員が暇そうに見えるという漫画の内容が話題になっている。実際には客の操作支援や見回りなど、外からは見えにくい業務を同時にこなしている実態が描かれている。作者へのインタビューでは、想像以上の忙しさに驚いたという反応が広がったことが紹介されている。セルフレジ導入後の現場の負荷が、利用者の認識とずれていることを示す内容となっている。",
+        "why_it_matters": "セルフレジ導入は省人化の手段だが、店員の役割はレジ打ちから見守りや支援へと移っており、その負荷が見えにくいことが現場の不満や誤解につながる。店舗側は店員の業務を可視化し、監視カメラや遠隔オペレーションを含めて業務分担を設計することで、顧客にも現場の価値を伝えられる。",
+        "tags": [
+          "セルフレジ",
+          "店員業務",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "セルフレジ 店員 負担",
+          "self-checkout staff workload",
+          "セルフレジ 接客 SNS",
+          "self-checkout SNS reaction"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE82azNXQ0VoRTBlNXRZRXhZaGVEYVhPVklPZmQyRW51NlFiWG5CSUlIWVlQOW9DaURpTWVRSHRVWXN3MGZCakJHSngzRXo2Z1p0QUF4Wmx30gFbQVVfeXFMT25tOTloWFVhZVE0dlJvcDgwNTJiVVJFVTV5SUZtM2lLeHhlVEZPNTN3MHJXSGp2U0JldUNTb2c2S1BLRFR1ckRPV08yN3NFakZQOU1zV1VDLWVqQQ?oc=5",
+        "source_pub_ts": 1798244596
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジに客が小銭を大量投入、現場の悲鳴を描いた接客漫画に共感の声",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-04",
+        "summary": "客がセルフレジに大量の小銭を一度に投入してしまうという、現場の困りごとを描いた接客あるある漫画が話題になっている。作者へのインタビューも掲載され、現場に通じる内容として共感の声が広がっている。セルフレジは客自身が操作する前提のため、硬貨の処理に時間がかかると後ろに並ぶ客や店員の対応にも影響が及ぶ。",
+        "why_it_matters": "セルフレジでは金銭処理のスムーズさが顧客体験を大きく左右する。硬貨の大量投入を想定した金種対応の強化、精算時の案内表示、両替機の併設などが具体策として考えられる。現場の悲鳴が共感を呼んでいる点は、利用者向けの操作ガイドや機器設計の改善余地を示している。",
+        "tags": [
+          "セルフレジ",
+          "利用マナー",
+          "現場の声"
+        ],
+        "search_terms": [
+          "セルフレジ 小銭 投入",
+          "self-checkout coins",
+          "セルフレジ 利用マナー",
+          "cash handling self-checkout"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE5RLU4xYzkzazdHQmxPWGZBa0NYbE43NWlFWDk3ZXJfejhmeW10WHVFVVJPaWZRNnpRQXpBajd4STVsRDZKNDMtVFNiN1Y1V2JxUTNEanZB0gFbQVVfeXFMT0s5dnpjN2tPcEpMbnFCU1dtUVRXSlpLQzZfaHJuNU1icmp2a3RvNjhiRkNkZDBKTy0wN2ZzLXI2T3BtejYwTE5SOW1wZlBEZ1RtQjloaDhXeEtuMA?oc=5",
+        "source_pub_ts": 1798242099
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "くら寿司、全店舗で完全コンタクトレス・タッチレス導入を目指す 都心型店舗を渋谷・新宿に初出店",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-05",
+        "summary": "くら寿司は、全店舗で完全コンタクトレス・タッチレスの導入を目指す方針を示している。その一環として、初の都心型店舗を渋谷と新宿に開店した。非接触での店舗利用を広げることで、利用者が安心して利用できる店舗づくりを狙う。都心の立地で展開することは、多様な来店客に向けた新しい店舗モデルの検証にもつながる。",
+        "why_it_matters": "コロナ禍を契機に広がった非接触対応は、現在では衛生面だけでなく省人化や利便性の観点で評価され直している。都心型店舗での展開は、注文や会計のデジタル化を組み合わせた新業態の検証の場となり得る。他チェーンにとっても、店舗の接点をどこまで非接触化・無人化するかを判断する材料になる。",
+        "tags": [
+          "非接触",
+          "外食DX",
+          "新業態"
+        ],
+        "search_terms": [
+          "非接触 店舗 導入",
+          "contactless restaurant ordering",
+          "くら寿司 都心型店舗",
+          "touchless dining tech"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE80QnIwcFhWbTJnMmpjTzNuaVR6QkZBa0R0VVlQbUF5WHZpUUl6dm1jVGJrT0lLS2daSDVuY2hCLXk5UXFZVmIxMlNSX0Y1QlI3c1UwWkdhLUZqZjVQem5zNkhGcHBSNF9uR0JZM1pB?oc=5",
+        "source_pub_ts": 1798219740
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261226",
     "title": "2026年12月26日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "AI需要予測が物流費削減や自動納品の実証へと広がり、需要予測を起点とした発注・物流の自動化が国内小売・食品流通で具体化しつつある。 サプライチェーンの問題分析から施策提示、実行計画までを支援するAIエージェント技術が登場し、計画業務の高度化が進んでいる。",
