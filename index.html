@@ -4258,7 +4258,7 @@
     /* 実績。最初の画面の「ファイルを開く」と同じ、線で区切った行 */
     .tab-svg { width: 14px; height: 14px; vertical-align: -2px }
     .ach ul { margin: 0 calc(var(--space-8) * -1); padding: 0; list-style: none; border-top: 1px solid var(--border-subtle) }
-    .ach .gs-h { margin-top: var(--phi-34) }
+    .ach .gs-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-12); margin-top: var(--phi-34); font-variant-numeric: tabular-nums }
     .ach-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-16); font-size: calc(var(--fs-sm) * var(--type-scale)); color: var(--secondary-color); font-variant-numeric: tabular-nums }
     .ach-sum strong { font-size: calc(var(--fs-xl) * var(--type-scale)); font-weight: 600; color: var(--text-color) }
     .ach-bar { height: 2px; margin-top: var(--phi-8); background: var(--border-color) }
@@ -4284,7 +4284,7 @@
     .ach-row.on strong { font-weight: 600 }
     .ach-state { font-size: calc(var(--fs-xs) * var(--type-scale)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
     .ach-row.on .ach-state { color: var(--primary-color) }
-    .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)) }
+    .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)); line-height: 1 }
     .ach-row:not(.on) .ach-medal { opacity: .4 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
     .ach-row.flash { animation: achFlash 1.6s var(--ease-standard) }
     @keyframes achFlash { from, 60% { background: var(--primary-bg-hover); box-shadow: inset 0 0 0 1px var(--primary-color) } }
@@ -11264,7 +11264,8 @@ function cleanAgentAlternativesItem(item) {
     // エディターに開く一覧
     function achievementsHTML() {
       const total = ACHIEVEMENTS.length, count = achCount();
-      const tiers = Object.keys(ACH_TIERS).map(t => [t, t === 'p' ? +achGot(ACH_PLATINUM) : achCount(ACHIEVEMENTS.filter(a => a.tier === t))])
+      // 取ったメダルを種類ごとに数える。一番上と、区分の名前の横に出す
+      const medals = list => Object.keys(ACH_TIERS).map(t => [t, achCount(list.filter(a => a.tier === t))])
         .filter(([, n]) => n).map(([t, n]) => `<span>${achMedal(t)} ${n}</span>`).join('');
       const row = a => {
         const on = achGot(a), hide = !on && a.secret, done = achDone(a);
@@ -11276,9 +11277,9 @@ function cleanAgentAlternativesItem(item) {
           <span class="ach-state"><span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>${on ? '<span aria-hidden="true">✓ </span>' : !hide && done ? `${done} / ${a.need} ` : ''}${achMedal(a.tier)}</span></li>`;
       };
       return `<div class="gs-wrap ach"><div class="gs-body">
-        <div class="ach-sum"><strong>${count} / ${total}</strong>${tiers}</div>
+        <div class="ach-sum"><strong>${count} / ${total}</strong>${medals([...ACHIEVEMENTS, ACH_PLATINUM])}</div>
         <div class="ach-bar" aria-hidden="true"><i style="width:${count / total * 100}%"></i></div>
-        ${ACH_GROUPS.map(g => `<h2 class="gs-h">${tr(...g.title)}</h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
+        ${ACH_GROUPS.map(g => `<h2 class="gs-h">${tr(...g.title)}${medals(g.items)}</h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
       </div></div>`;
     }
 
