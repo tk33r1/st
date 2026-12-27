@@ -970,11 +970,15 @@ test('最初の画面の Web3 を押すと同じタブで Web3 のページへ�
     const page = await start(t, width, 900, '', 'ja-JP');
     await page.context().route('https://web3.tk.st/', r => r.fulfill({ contentType: 'text/html', body: 'web3' }));
     await page.waitForFunction(() => booted);
-    assert.equal(await page.textContent('.gs-caption > :last-child'), '自己完結型システム');
+    const kind = () => page.evaluate(() => [...document.querySelectorAll('.gs-kind > *')].filter(el => el.checkVisibility({ visibilityProperty: true })).map(el => el.textContent).join());
+    assert.equal(await kind(), width === 320 ? '' : '単一HTMLシステム'); // 狭い画面では、押すまで出さない
     assert.equal(await page.textContent('.gs-net [aria-current]'), 'Web2');
     assert.equal(await page.locator('[data-ext="web3"]').count(), 0);
     assert.ok(await page.evaluate(() => isCmdAvailable('web3')));
-    await page.click('.gs-net > a');
+    // 指した時（タッチでは押した時）に、Web3 の言葉を見せる
+    if (width === 320) await page.tap('.gs-net > a'); else await page.hover('.gs-net > a');
+    assert.equal(await kind(), '自己完結型システム');
+    if (width !== 320) await page.click('.gs-net > a');
     await page.waitForURL('https://web3.tk.st/');
     assert.equal(page.context().pages().length, 1);
     await page.goBack();
