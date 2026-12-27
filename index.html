@@ -11091,6 +11091,7 @@ function cleanAgentAlternativesItem(item) {
     }
     const readAchievements = () => { achState = achMerge(achSaved, achStored(achKey()), achState); };
     readAchievements();
+    for (const id of ['pal', 'thm', 'lang', 'ext', 'all', 'who']) achState.got[id] ||= Date.now(); // 見本だけ: 「自分好みにする」を、そろえた形で見せる
     const achGot = a => !!achState.got[a.id];
     const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
     const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
@@ -19653,7 +19654,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     // 保存を止めているブラウザでは使えない（読むだけで例外になる）
     const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return true; } catch (_) { return false; } })();
-    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost')
+    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost' || location.hostname === 'achievements-preview.st-dmt.pages.dev')
       && (ACCOUNT_PUBLIC || safeGet('tk.account.preview') === '1');
 // ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）
 /* - 端末の保存はそのまま使い、アカウントの内容と両方向に合わせる。どちらかを黙って捨てない。
