@@ -455,7 +455,14 @@ test('アカウント: 未サインインでは、左下で小さなメニュー
   await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
   await page.reload();
   await page.click('[data-act="account"]');
-  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'achievements', 'terms', 'privacy']);
+  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'achievements', 'privacy', 'terms']);
+  // 規約などの言葉と順番は、下の帯と同じ（日本語と英語）
+  for (const lang of ['ja', 'en']) {
+    await page.evaluate(lang => { setLanguage(lang); renderAccount(true); }, lang);
+    const menu = await page.locator('#account-options button:is([data-value="privacy"], [data-value="terms"])').allInnerTexts();
+    assert.deepEqual(menu, lang === 'ja' ? ['個人情報保護', '規約'] : ['Privacy', 'Terms']);
+    assert.deepEqual(menu, (await page.locator('.copyright-text a').allInnerTexts()).slice(0, 2));
+  }
   assert.equal(await page.locator('#site-account.centered').count(), 0);
   await page.keyboard.press('Escape');
   await page.click('#btn-toggle-agent');
