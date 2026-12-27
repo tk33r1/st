@@ -429,10 +429,10 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     assert.match(await page.textContent('#account-options .account-lead'), /Save your AI chats and progress/);
     assert.equal(await page.locator('#account-options .account-divider').count(), 1);
     assert.equal(await page.locator('#account-options [data-value="google"] .account-last-badge').textContent(), 'Last used');
-    for (const [value, method] of [['google', 'google'], ['github', 'github'], ['line', 'line'], ['email', 'passkey']]) {
+    for (const [value, intent, method] of [['google', 'login', 'google'], ['github', 'login', 'github'], ['line', 'login', 'line'], ['email', 'login', 'passkey'], ['email-signup', 'signup', 'passkey']]) {
       await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
-      assert.deepEqual(sent.at(-1), { intent: 'login', method, lang: 'en' });
+      assert.deepEqual(sent.at(-1), { intent, method, lang: 'en' });
     }
     assert.match(await page.textContent('#account-options .account-alert.is-error[role="alert"]'), /Could not open/);
     assert.deepEqual(await page.locator('#account-options .account-small a').evaluateAll(all => all.map(el => el.getAttribute('href'))), ['/terms/en/', '/privacy/en/']);
@@ -441,7 +441,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     await page.reload();
     await page.waitForFunction(() => account);
     await page.evaluate(() => openAccount('signin'));
-    assert.deepEqual(await page.locator('#account-options .account-button').evaluateAll(all => all.map(el => el.dataset.value)), ['google', 'email']);
+    assert.deepEqual(await page.locator('#account-options .account-button').evaluateAll(all => all.map(el => el.dataset.value)), ['google', 'email', 'email-signup']);
   });
 }
 

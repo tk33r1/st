@@ -3387,7 +3387,7 @@
     #site-account.centered #account-options .account-button.has-last { padding-right: 76px }
     #site-account.centered #account-options :is(.account-button, .account-alert):first-child { margin-top: var(--space-16) }
     #site-account.centered #account-options .account-button svg { position: absolute; left: 15px; width: var(--icon-md); height: var(--icon-md) }
-    #site-account.centered #account-options .account-button:not([data-value="email"]) svg { stroke: none }
+    #site-account.centered #account-options .account-button:not([data-value^="email"]) svg { stroke: none }
     #site-account.centered #account-options .account-last-badge { position: absolute; right: 10px; padding: var(--space-2) var(--space-6); border-radius: var(--radius-pill); background: var(--primary-bg); color: var(--primary-color); font-size: var(--fs-2xs); font-weight: 600; line-height: var(--leading-tight); white-space: nowrap }
     #site-account.centered #account-options .account-spinner { position: absolute; right: 14px; width: var(--icon-sm); height: var(--icon-sm); border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: account-spin 0.7s linear infinite }
     @keyframes account-spin { to { transform: rotate(360deg) } }
@@ -20365,8 +20365,9 @@ function accountReadSettings() {
             divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
             accountOptions.append(divider);
           }
-          const btn = big('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
+          const btn = big('email', tr('Sign in with email or passkey', 'メールアドレスかパスキーでサインイン'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
           addBadge(btn, 'passkey');
+          big('email-signup', tr('Create account with email or passkey', 'メールアドレスかパスキーで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'), undefined, 'key');
         }
         // 「サインイン」でも、初めての人はアカウントができる。押す前に読めるようにする
         const terms = text('', 'account-small');

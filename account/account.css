@@ -271,7 +271,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 #account-options .account-button:hover:not(:disabled) { background: var(--surface-hover); border-color: color-mix(in srgb, var(--primary-color) 45%, var(--border-color)) }
 #account-options :is(.account-button, .account-alert):first-child { margin-top: var(--space-12) }
 #account-options .account-button svg { position: absolute; left: 14px; width: var(--icon-md); height: var(--icon-md) }
-#account-options .account-button:not([data-value="email"]) svg { stroke: none }
+#account-options .account-button:not([data-value^="email"]) svg { stroke: none }
 #account-options .account-button.primary { border-color: var(--primary-color); background: var(--primary-color); color: var(--on-primary) }
 #account-options .account-button.danger { border-color: var(--error-color); background: var(--error-color); color: var(--on-error) }
 #account-options .account-button:is(.primary, .danger):hover:not(:disabled) { filter: brightness(1.08) }

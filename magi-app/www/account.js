@@ -794,8 +794,9 @@ function renderAccount() {
         divider.setAttribute('aria-hidden', 'true');
         add('span', '', tr('or', 'または'), divider);
       }
-      const btn = button('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart('login', 'passkey', 'email'), view, 'key');
+      const btn = button('email', tr('Sign in with email or passkey', 'メールアドレスかパスキーでサインイン'), () => accountStart('login', 'passkey', 'email'), view, 'key');
       addBadge(btn, 'passkey');
+      button('email-signup', tr('Create account with email or passkey', 'メールアドレスかパスキーで新規作成'), () => accountStart('signup', 'passkey', 'email-signup'), view, 'key');
     }
     add('p', 'account-small', tr('Your chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Chats with images or shared articles and temporary chats are not.',
       'この端末の会話、名前、カスタム指示、記憶、設定もアカウントに保存し、同期します。画像や共有した記事のある会話と、一時チャットは保存しません。'), view);
