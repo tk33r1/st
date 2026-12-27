@@ -4285,13 +4285,6 @@
       .ach-state { grid-column: 3 }
     }
 
-    #achievements-list .tree-folder { padding-inline: var(--space-12) }
-    #achievements-list .tree-item { min-height: var(--control-xs); padding-block: 0; color: var(--secondary-color) }
-    #achievements-list .tree-item.on { color: var(--text-color) }
-    .ach-mark { flex: none; width: var(--icon-sm); height: var(--icon-sm) }
-    .tree-item.on .ach-mark { color: var(--primary-color) }
-    .ach-side { margin-left: auto; font-weight: 400; color: var(--secondary-color); font-variant-numeric: tabular-nums }
-
     /* 取れたときの知らせ。ふつうの知らせと同じ形で、押すと実績を開く */
     .ach-toast-open { display: flex; flex: 1; gap: var(--space-8); min-width: 0; text-align: left; cursor: pointer }
     .ach-toast-open svg { width: var(--icon-sm); height: var(--icon-sm); margin-top: var(--space-2) }
@@ -5229,8 +5222,6 @@
           aria-label="Extensions"><svg aria-hidden="true" width="24" height="24" stroke-width="1.6"><use href="#ic-extensions" /></svg>
           <span id="badge-extensions" class="nav-badge hidden">0</span>
         </button>
-        <button class="act-btn" data-act="achievements" title="Achievements" data-ja-title="実績" data-ja-aria="実績"
-          aria-label="Achievements"><svg aria-hidden="true" width="24" height="24" stroke-width="1.6"><use href="#ic-trophy" /></svg></button>
         <button id="act-arsenal" class="act-btn hidden" data-act="arsenal" title="Arsenal — switch weapon"
           data-ja-title="アーセナル — 武器を切替" data-ja-aria="アーセナル" aria-label="Arsenal"><svg aria-hidden="true" width="24"
             height="24" stroke-width="1.6"><use href="#ic-arsenal" /></svg></button>
@@ -5274,10 +5265,6 @@
               placeholder="Search Extensions in Marketplace" data-ja-ph="マーケットプレースで拡張機能を検索" data-ja-aria="拡張機能を検索"
               aria-label="Search extensions"></div>
           <div id="extensions-list" class="px-3 pb-2 space-y-2"></div>
-        </div>
-        <div id="view-achievements" class="hidden">
-          <div class="px-3 pt-3 pb-1 text-2xs tracking-wider text-dim" data-ja="実績">ACHIEVEMENTS</div>
-          <div id="achievements-list" class="text-xs pb-2"></div>
         </div>
         <div id="view-arsenal" class="hidden">
           <div class="px-3 pt-3 pb-1 text-2xs tracking-wider text-dim" data-ja="アーセナル">ARSENAL</div>
@@ -10456,8 +10443,8 @@ function cleanAgentAlternativesItem(item) {
           }
         };
 
-        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over a damaged spot to mend it. Sound FX is off by default. Adjust the volume in Arsenal. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Achievements) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
-          `RAMPAGE モード: 武装完了 &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。効果音は初期状態でオフです。アーセナルで音量を調整できます。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（実績の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
+        return `<div class="my-3 text-xs font-bold" style="color:#e0524e;">${tr(`RAMPAGE MODE: ARMED &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label}<br><span class="text-secondary" style="font-weight:normal;">Click / tap / hold to fire — drag to scratch with the coin, the <b>hammer</b> lands one heavy swing at a time, the <b>shock cannon</b> must be <b>held until its charge reads 120%</b> — release early and it vents — hold nano repair over a damaged spot to mend it. Sound FX is off by default. Adjust the volume in Arsenal. <b>Two-finger swipe scrolls</b> the page. Switch weapon: open the <b>target icon</b> in the left activity bar (below Extensions) and pick from the <b>Arsenal</b>, or run <b>rampage &lt;name&gt;</b> — mg · shotgun · grenade · flame · hammer · coin · shock · repair. Each screen section has HP — drain it to <b>0</b> and the section collapses; the <b>shock cannon</b> runs off a reserve that has to fill before it will fire, and one discharge — fired straight ahead, taking out everything around the point you aimed at — empties it again; <b>nano repair</b> puts HP back, and holding it over a collapsed section brings that section home. Type 'rampage' again or ESC to cease fire (heals everything).</span>`,
+          `RAMPAGE モード: 武装完了 &nbsp;·&nbsp; ${RAMPAGE_WEAPONS[wIdx].label_ja}<br><span class="text-secondary" style="font-weight:normal;">クリック / タップ / 長押しで発射 — コインはドラッグでスクラッチ、<b>ハンマー</b>は一撃ずつ重く振り下ろし、<b>ショックカノン</b>は<b>充填120%まで長押し</b>（途中で離すと放電して不発）、ナノリペアは傷の上で長押しして修復。効果音は初期状態でオフです。アーセナルで音量を調整できます。<b>2本指スワイプ</b>でページをスクロール。武器の切替: 左のアクティビティバーの<b>ターゲットアイコン</b>（拡張機能の下）を開いて<b>アーセナル</b>から選ぶか、<b>rampage &lt;name&gt;</b> を実行 — mg · shotgun · grenade · flame · hammer · coin · shock · repair。各セクションにはHPがあり、<b>0</b>にするとそのセクションが崩壊します。<b>ショックカノン</b>はエネルギーが充填されるまで撃てず、一射（正面へ発射し、狙点の周囲を消し飛ばす）ごとに空になります。<b>ナノリペア</b>はHPを回復し、崩壊したセクションの跡地で長押しすると元に戻せます。もう一度 'rampage' か ESC で停戦（すべて修復）。</span>`)}</div>`;
       },
       choreomania() {
         if (document.body.classList.contains('choreomania-active')) {
@@ -11164,37 +11151,10 @@ function cleanAgentAlternativesItem(item) {
       </div></div>`;
     }
 
-    // サイドバーの一覧。VS Code のテストの画面と同じ並べ方（分類・印・名前）
-    const achList = document.getElementById('achievements-list');
-    const achClosed = new Set(); // 閉じた分類
-    const achIcon = d => `<svg class="ach-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-    function renderAchList() {
-      const focus = achList.contains(document.activeElement) ? document.activeElement.id : '';
-      achList.innerHTML = ACH_GROUPS.map((g, i) => {
-        const open = !achClosed.has(i);
-        return `<button type="button" id="ach-group-${i}" class="tree-folder font-bold text-normal" aria-expanded="${open}" aria-controls="ach-items-${i}"><span class="tree-chevron text-secondary" aria-hidden="true"${open ? '' : ' style="transform:rotate(-90deg)"'}>▾</span><span>${tr(...g.title)}</span><span class="ach-side">${achCount(g.items)}/${g.items.length}</span></button>
-          <div id="ach-items-${i}"${open ? '' : ' hidden'}>${g.items.map(a => {
-            const on = achGot(a), hide = !on && a.secret, done = achDone(a);
-            const mark = achIcon(on ? '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16 9.6"/>' : hide ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<circle cx="12" cy="12" r="9"/>');
-            const side = !on && !hide && done ? `${done}/${a.need}` : '';
-            return `<button type="button" id="ach-item-${a.id}" class="tree-item${on ? ' on' : ''}" data-ach="${a.id}">${mark}<span>${hide ? tr('???', '？？？') : esc(tr(...a.name))}</span><span class="sr-only">${on ? tr('unlocked', '獲得済み') : tr('locked', '未獲得')}</span><span class="ach-side">${side}</span></button>`;
-          }).join('')}</div>`;
-      }).join('');
-      if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
-    }
-    achList.addEventListener('click', e => {
-      const item = e.target.closest('[data-ach]'), folder = e.target.closest('.tree-folder');
-      if (item) { openAchievements(item.dataset.ach); return; }
-      if (!folder) return;
-      const i = +folder.id.split('-').pop();
-      if (!achClosed.delete(i)) achClosed.add(i);
-      renderAchList();
-    });
-    // 一覧と、開いている棚を今の記録に合わせる。棚は中身が変わったときだけ、読んでいる位置のまま差し替える
+    // 開いている一覧を今の記録に合わせる。中身が変わったときだけ、読んでいる位置のまま差し替える
     function renderAchievements() {
       achStale = achBusy();
       if (achStale) { achWatch(); return; }
-      renderAchList();
       if (!tabState.achievements) return;
       const html = achievementsHTML();
       if (html === tabState.achievements) return;
@@ -11204,10 +11164,10 @@ function cleanAgentAlternativesItem(item) {
         if (shelf) shelf.outerHTML = html;
       }
     }
-    // 棚を開く。id があれば、その行まで送る
+    // 一覧を開く。id があれば、その行まで送る
     async function openAchievements(id) {
       closeSidebarDrawer();
-      if (magiExpanded() || dockOverlay.matches && agentDockOpen()) closeAgentDock(); // MAGI が上に重なっていると、棚が見えない
+      if (magiExpanded() || dockOverlay.matches && agentDockOpen()) closeAgentDock(); // MAGI が上に重なっていると、一覧が見えない
       clearCmdParam();
       if (group.active !== 'achievements') await handleCommand('achievements');
       const row = id && group.active === 'achievements' && group.output.querySelector(`.ach-row[data-ach="${id}"]`);
@@ -11216,7 +11176,6 @@ function cleanAgentAlternativesItem(item) {
       row.focus({ preventScroll: true });
       row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
     }
-    renderAchList();
     window.addEventListener('storage', e => { if (e.key === ACH_KEY) { readAchievements(); renderAchievements(); } });
 
 
@@ -11229,7 +11188,7 @@ function cleanAgentAlternativesItem(item) {
     const sharedSearchOwned = () => !!searchForm.dataset.stSearchOwned;
     const sidebarOverlay = matchMedia('(max-width: 767px)');
     const isMobile = () => sidebarOverlay.matches;
-    const SIDEBAR_VIEWS = ['explorer', 'search', 'git', 'extensions', 'achievements', 'arsenal'];
+    const SIDEBAR_VIEWS = ['explorer', 'search', 'git', 'extensions', 'arsenal'];
     // Arsenal sidebar view — weapon picker for RAMPAGE mode.
     function renderArsenal() {
       const list = document.getElementById('arsenal-list');
@@ -11677,7 +11636,6 @@ function cleanAgentAlternativesItem(item) {
       if (act === 'settings') { openSettings(); return; }
       if (act === 'account') { openAccount(); return; }
       if (!SIDEBAR_VIEWS.includes(act)) return;
-      if (act === 'achievements' && isMobile()) { openAchievements(); return; } // スマホでは一覧と棚が重なるので、棚だけを開く
       if (currentView() === act && !sidebarHidden()) {
         // Same view already visible: toggle the side bar away.
         toggleSidebar();
@@ -11687,7 +11645,6 @@ function cleanAgentAlternativesItem(item) {
         if (act === 'search') { renderSearch(searchInput.value); searchInput.focus({ preventScroll: true }); searchInput.select(); loadSharedSearch(); }
         else if (act === 'git') { renderGit(); unreadHistoryCount = 0; updateGitBadge(); }
         else if (act === 'arsenal') { renderArsenal(); }
-        else if (act === 'achievements') { openAchievements(); }
       }
       setActiveActBtn(act);
     });
