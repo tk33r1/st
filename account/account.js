@@ -578,18 +578,12 @@
     }
   }
 
-  async function accountSignOut() {
-    const owner = account?.user?.ref;
-    if (!owner) return;
-    await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
-    if (account?.user?.ref !== owner) return;
-    clearAccountAchievements(owner, false);
-    markSyncLeft(owner, false);
-    account = { ...account, user: null };
-    forgetAuth0();
-    if (accountAppRef) accountManaging = true;
-    accountView = 'signin';
-    setNote(tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。'), 'info');
+  // 履歴の保存・同期を担当する画面で、ほかの入口と同じ手順でサインアウトする。
+  function accountSignOut(all = false) {
+    if (!account?.user) return;
+    sessionStorage.setItem('tk.logout', JSON.stringify({ owner: account.user.ref, at: Date.now(), all }));
+    setNote(tr('Checking local chats before signing out…', 'サインアウト前に端末の会話を確認しています…'), 'info');
+    location.assign('/#account=sign-out');
   }
 
   const accountUnsaved = () => !!accountMail?.to && !accountBusy && accountView === 'confirm-email'
@@ -638,6 +632,20 @@
     return p;
   }
 
+  function accountHelp(container) {
+    const details = document.createElement('details'), summary = document.createElement('summary');
+    details.className = 'account-help';
+    summary.textContent = tr('Trouble signing in?', 'サインインできない場合');
+    details.append(summary);
+    for (const message of [
+      tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
+      tr('Lost your passkey? Try another device with the passkey or a linked sign-in method.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。'),
+      tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときは回復コードを使えます。')
+    ]) {
+      const p = document.createElement('p'); p.textContent = message; details.append(p);
+    }
+    container.append(details);
+  }
   function renderAccount(opened = false, focusKey = '', force = false) {
     const user = account?.user, owner = user?.ref;
     if (accountView === 'password-settings' && !user?.methods.includes('passkey')) accountView = 'manage';
@@ -646,7 +654,7 @@
     if (!force && ['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
     const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
     const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
-    const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out'].includes(accountView));
+    const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out', 'all-out', 'forget-browser'].includes(accountView));
     const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
     const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
     const mailing = !!user && !confirming && accountView === 'confirm-email';
@@ -720,7 +728,7 @@
     }
 
     if (!user) {
-      title(accountManaging ? tr('Manage account', 'アカウントの管理') : tr('Sign in / Create account', 'サインイン / アカウント作成'));
+      title(accountManaging ? tr('Manage account', 'アカウントの管理') : tr('Sign in', 'サインイン'));
       text(accountManaging
         ? tr('Sign in with the account you use in the MAGI app. MAGI in this browser syncs with it too.', 'MAGI のアプリと同じアカウントでサインインしてください。このブラウザの MAGI も同期します。')
         : tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
@@ -751,10 +759,11 @@
           divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
           accountOptions.append(divider);
         }
-        const btn = big('email', tr('Sign in with email or passkey', 'メールアドレスかパスキーでサインイン'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
+        const btn = big('email', tr('Email or passkey', 'メール・パスキーで入る'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
         addBadge(btn, 'passkey');
-        if (!accountManaging) big('email-signup', tr('Create account with email or passkey', 'メールアドレスかパスキーで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'), undefined, 'key');
+        if (!accountManaging) big('email-signup', tr('Create an account with email or passkey', 'メール・パスキーで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
       }
+      accountHelp(accountOptions);
       const terms = text('', 'account-small');
       terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
       const legalUrls = currentLang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/'];
@@ -809,10 +818,24 @@
         tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
       accountOptions.append(steps);
       big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
+    } else if (accountView === 'all-out') {
+      confirmView(tr('Sign out everywhere?', 'すべての端末からサインアウトしますか？'),
+        tr('This includes this browser and all MAGI apps. All browsers will be forgotten. Data on other devices and sign-ins with providers like Google stay there.',
+          'このブラウザと MAGI アプリを含む全端末でサインアウトし、すべてのブラウザの信頼を解除します。他の端末内のデータや Google などのログイン状態は残ります。'),
+        () => showDevices(), 'all-out-confirm', tr('Sign out everywhere', 'すべての端末からサインアウト'), () => accountAction(() => accountSignOut(true)), false);
+    } else if (accountView === 'forget-browser') {
+      confirmView(tr('Forget this browser?', 'このブラウザの信頼を解除しますか？'),
+        tr('You stay signed in. Next time you sign in with your password, you’ll need a code.', '今のサインインは続きます。次にパスワードで入るときは確認コードが必要になります。'),
+        () => showDevices(), 'forget-confirm', tr('Forget browser', '信頼を解除'), () => accountAction(async () => {
+          await accountRequest('POST', 'browser/forget', {});
+          if (account?.user?.ref !== owner) return;
+          accountView = 'devices';
+          setNote(tr('Browser trust removed.', 'このブラウザの信頼を解除しました。'), 'info');
+        }), false);
     } else if (accountView === 'device-out' || accountView === 'devices-out') {
       const one = accountView === 'device-out';
       confirmView(one ? tr(`Sign out ${deviceName(accountDevice)}?`, `「${deviceName(accountDevice)}」をサインアウトしますか？`) : tr('Sign out all other devices?', 'ほかの端末をすべてサインアウトしますか？'),
-        tr('Chats saved on the device stay there.', '端末に残っている会話は消えません。'),
+        tr('Local chats stay on the device. Trust is removed from every other browser, even if you sign out just one device.', '端末内の会話は残ります。1台だけを選んだ場合も、このブラウザ以外のすべてのブラウザの信頼を解除します。'),
         () => showDevices(),
         'device-out-confirm', tr('Sign out', 'サインアウト'), () => accountSignOutDevices(one && accountDevice.id));
     } else if (accountView === 'email') {
@@ -1170,9 +1193,11 @@
       const card = section(''), list = Array.isArray(accountDevices) ? accountDevices : []; accountOptions.querySelector('h3').remove();
       if (accountDevices === null) card(tr('Could not load your devices', '端末を読み込めませんでした'), tr('Reload and try again later.', '時間をおいて、開き直してください。'));
       else if (!list.length) card(tr('Checking…', '確認しています…'), '');
-      for (const device of list) card(deviceName(device), device.here ? tr('This device', 'この端末') : tr('Last used ' + accountDay(device.used), '最終使用 ' + accountDay(device.used)), '',
+      for (const device of list) card(deviceName(device), device.here ? tr('This device', 'この端末') : tr('Last active around ', '最終通信の目安 ') + accountDay(device.used) + ' ' + new Date(device.used).toLocaleTimeString(currentLang, { hour: '2-digit', minute: '2-digit' }), '',
         !device.here && 'device-' + device.id, () => { accountDevice = device; showAccountView('device-out'); });
+      card(tr('Forget this browser', 'このブラウザの信頼を解除'), tr('Require a code next time you use your password', '次回、パスワードで入るときに確認コードを求めます'), '', 'forget-browser', () => showAccountView('forget-browser'));
       if (list.length > 2) card(tr('Sign out all other devices', 'ほかの端末をすべてサインアウト'), '', '', 'devices-out', () => showAccountView('devices-out'), true);
+      card(tr('Sign out everywhere', 'すべての端末からサインアウト'), tr('Includes this browser', 'このブラウザも含みます'), '', 'all-out', () => showAccountView('all-out'));
       big('back', tr('Back', '戻る'), () => showAccountView('manage', 'devices'));
     } else if (linked) {
       title(rowName(linked)); note('account-alert');
@@ -1225,7 +1250,7 @@
       }
       const rest = section(tr('Account', 'アカウント'));
       rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
-      rest(tr('Sign out', 'サインアウト'), '', '', 'logout', () => accountAction(accountSignOut));
+      rest(tr('Sign out', 'サインアウト'), tr('Synced MAGI data will be removed from this browser. Google and other services may stay signed in.', '同期済みの MAGI データをこのブラウザから削除します。Google などのログイン状態は残る場合があります。'), '', 'logout', () => accountAction(() => accountSignOut()));
       if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
     }
 

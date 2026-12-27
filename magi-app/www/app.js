@@ -2587,7 +2587,8 @@ function agentWebHistoryData() {
   return agentExportDocument({ exportedAt: new Date().toISOString(), sessions: withoutImages(saved.filter(function (row) { return row && row.mode !== 'temporary' && !(typeof row.id === 'string' && row.id.startsWith('temporary_')); })), current: withoutImages(current) });
 }
 // 全削除。localStorage の項目を消してから（失敗したら元に戻す）、新しい保存先を消す。途中で失敗しても正本を先に消さない。
-async function agentClearWebHistory() {
+async function agentClearWebHistory(unchanged) {
+  var before = unchanged ? accountScreen() : null, kept = false; // 待つ前に取る
   await agentWebHistoryReady();
   var keys = ['magi_saved_sessions', 'magi_current_history', 'magi_current_history_id', 'magi_current_session_id', 'magi_current_title', 'magi_current_language', 'magi_current_shared'];
   var previous = keys.map(function (key) { return localStorage.getItem(key); });
@@ -2595,15 +2596,16 @@ async function agentClearWebHistory() {
   try {
     keys.forEach(function (key) { localStorage.removeItem(key); });
     if (keys.some(function (key) { return localStorage.getItem(key) !== null; })) throw new Error('history_not_deleted');
-    if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) await webHistory.clear();
+    if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) await webHistory.clear(unchanged);
     localStorage.setItem('magi_history_cleared', String(Date.now()) + '_' + Math.random().toString(36).slice(2));
   } catch (error) {
     keys.forEach(function (key, i) { try { if (previous[i] !== null) localStorage.setItem(key, previous[i]); } catch (_) {} });
     throw error;
   }
-  agentInvalidateSuspended(null);
-  if (!agentTemporary()) resetAgent(true);
+  if (before) kept = accountResetCleared(before); // サインアウト。待つ間に書いたものは残し、呼び出し側に知らせる
+  else { agentInvalidateSuspended(null); if (!agentTemporary()) resetAgent(true); }
   if (typeof renderSavedSessionsList === 'function') renderSavedSessionsList();
+  return kept;
 }
 // 書き出しファイルの形（Web・PWA・Androidで共通）。version 1 は設定を持たない旧形式で、読み込みは両方を受け付ける。
 // 所有者・端末を表す ID は書かない。画像は含めず、除いた数を omitted に書く。
@@ -3356,14 +3358,18 @@ function agentStoredSessions() {
   if (!Array.isArray(sessions)) throw new Error('invalid_history');
   return sessions;
 }
-function agentInvalidateSuspended(id) {
+// keepDraft は、別のタブの操作で会話が消えたとき。よけてある通常チャットの書きかけは、新しい会話の入力として残す（resetAgent と同じ）
+function agentInvalidateSuspended(id, keepDraft) {
   [agentPrivacyState.suspended, agentPrivacyState.recovery].forEach(function (saved) {
     if (!saved || id && saved.id !== id) return;
-    saved.deleted = true; saved.history = []; saved.attachments = []; saved.draft = ''; saved.shared = null; saved.lastSend = null;
+    var keep = !!keepDraft && !saved.deleted && !!(saved.draft || saved.attachments.length);
+    saved.history = []; saved.shared = null; saved.lastSend = null;
+    if (!keep) { saved.deleted = true; saved.attachments = []; saved.draft = ''; }
     // 一時中のcurrentSessionIdは別ID。保存先に残る通常会話の現在値も削除する。
     if (saved.id && safeGet('magi_current_session_id') === saved.id) agentNormalStorage(function () {
       ['magi_current_history','magi_current_history_id','magi_current_title','magi_current_language','magi_current_session_id','magi_current_shared'].forEach(safeRemove);
     });
+    if (keep) { saved.id = null; saved.persisted = false; saved.revision = null; saved.title = ''; saved.customTitle = false; saved.language = null; saved.closed = false; }
   });
 }
 // 一時中の通常履歴の明示削除。保存失敗を隠さず、容量回復用の履歴削減も使わない。
@@ -3521,7 +3527,7 @@ function agentHistoryConflictText(info) {
 function agentSavedSessionsChanged(ids) {
   var saved = typeof agentPrivacyState !== 'undefined' && agentPrivacyState && agentPrivacyState.suspended;
   if (saved && saved.persisted && typeof webHistory !== 'undefined' && webHistory && webHistory.loaded) {
-    try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id); } catch (_) {}
+    try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id, true); } catch (_) {}
   }
   // 別のタブで、いま開いている会話が削除された（ids はそのタブが変えた会話）。開いたままだと次の送信で、削除したやり取りごと
   // 同じ ID に書き戻すので、送信中の回答も止めて新しい会話にする。まだ保存していない会話（ID だけ先に作る）は ids に入らない
@@ -3529,7 +3535,7 @@ function agentSavedSessionsChanged(ids) {
     && typeof webHistory !== 'undefined' && webHistory && webHistory.loaded) {
     try {
       if (!agentStoredSessions().some(function (s) { return s.id === currentSessionId; })) {
-        resetAgent(); announceAgent(tr('This chat was deleted in another tab.', 'この会話は別のタブで削除されました。'));
+        resetAgent(true, true); announceAgent(tr('This chat was deleted in another tab.', 'この会話は別のタブで削除されました。'));
       }
       // 別のタブで書き換えられたなら、変更の無い画面は表示をそちらに合わせる
       else agentFollowStoredCurrent();
@@ -3547,11 +3553,11 @@ function initAgentPrivacy() {
   });
   window.addEventListener('storage', function (event) {
     if (event.key === 'magi_personalization_v1' || event.key === null) refreshAgentPersonalization();
-    if (event.key === 'magi_history_cleared') { agentInvalidateSuspended(null); if (!agentTemporary()) resetAgent(true); }
+    if (event.key === 'magi_history_cleared') { agentInvalidateSuspended(null, true); if (!agentTemporary()) resetAgent(true, true); }
     var saved = agentPrivacyState.suspended;
     // 新しい保存先へ切り替えた後は、古い localStorage の変更ではなく agentSavedSessionsChanged で確かめる。
     if (saved && saved.persisted && (event.key === 'magi_saved_sessions' || event.key === null) && !(typeof webHistory !== 'undefined' && webHistory && webHistory.active)) {
-      try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id); } catch (_) {}
+      try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id, true); } catch (_) {}
     }
   });
   window.addEventListener('pagehide', function () { if (agentTemporary()) { agentEndTemporary(); agentPrivacyState.recovery = null; } });
@@ -4127,13 +4133,15 @@ function dropAgentRequest() {
   setAgentStopMode(false);
   setAgentSuggestion('');
 }
-function resetAgent() {
+// keepDraft は、別のタブの操作で会話が消えたとき。このタブの書きかけ（入力・添付・共有記事・設定）は残す
+function resetAgent(_keepOpen, keepDraft) {
   closeAgentEmojiPicker(false);
       agentEndTemporary();
   dropAgentRequest();
   if (agentSpeechPlayer) agentSpeechPlayer.stop();
   if (nativeInput) nativeInput.stopVoice();
-  sharedLoading = false; agentShared = null; persistSharedDocument();
+  if (!keepDraft) { sharedLoading = false; agentShared = null; }
+  persistSharedDocument();
   archiveCurrentHistory();
   agentHistory = []; agentBusy = false; agentClosed = false;
   safeRemove('magi_current_history');
@@ -4141,11 +4149,15 @@ function resetAgent() {
   agentLog.innerHTML = '';
   agentClarifyPlaceholder(false);
   announceAgent('');
-  setAgentControlsEnabled(true); agentInput.value = ''; fitAgentInput();
-  if (nativeHistory && nativeHistory.active) attachments.forEach(function (a) { if (a.file) nativeHistory.releaseImage(a.file); });
-  attachments = []; attachNotice = ''; renderAttachTray();
+  setAgentControlsEnabled(true);
+  if (!keepDraft) {
+    agentInput.value = '';
+    if (nativeHistory && nativeHistory.active) attachments.forEach(function (a) { if (a.file) nativeHistory.releaseImage(a.file); });
+    attachments = []; attachNotice = '';
+  }
+  fitAgentInput(); renderAttachTray();
   setAgentSuggestion('');
-  closeAgentPanels();
+  if (!keepDraft || !accountEditing()) closeAgentPanels();
   agentSavedBase = null;
   setAgentTitle('', false);
   showSplashIfEmpty();
