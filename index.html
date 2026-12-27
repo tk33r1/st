@@ -3954,7 +3954,22 @@
     #about-version-el .version-badge { font-size: .8em }
     #display-name-el span { font-size: calc(var(--fs-xs) * var(--type-scale)); font-weight: 400; letter-spacing: 0 }
     #header-job-title { font-size: calc(var(--fs-md) * var(--type-scale)) }
-    .gs-caption { font-size: calc(var(--fs-2xs) * var(--type-scale)); color: var(--dim-color) }
+    .gs-caption { display: flex; align-items: center; gap: var(--space-8); font-size: calc(var(--fs-2xs) * var(--type-scale)); color: var(--dim-color) }
+    /* Web2 と Web3 の切り替え。VS Code の Radio（src/vs/base/browser/ui/radio/radio.css）と同じ、2つがつながった枠 */
+    .gs-net { display: flex; flex: none }
+    .gs-net > button { position: relative; padding: var(--space-2) var(--space-6); border: 1px solid var(--border-color); font: inherit; line-height: var(--leading-tight); color: var(--secondary-color); transition: background-color var(--duration-fast) }
+    .gs-net > :first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm) }
+    .gs-net > :last-child { margin-left: -1px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0 }
+    .gs-net > button:hover { background: var(--surface-hover); color: var(--text-color) }
+    .gs-net > [aria-pressed="true"], .gs-net > [aria-pressed="true"]:hover { z-index: 1; border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
+    .gs-net > button:focus-visible { z-index: 2 }
+    .gs-kind { white-space: nowrap }
+    .gs-kind > a { position: relative; color: inherit; text-decoration: none }
+    .gs-kind > a > :last-child { margin-left: var(--space-8); color: var(--primary-color) }
+    .gs-kind > a:hover > :last-child { text-decoration: underline; text-underline-offset: 2px }
+    @media (pointer: coarse) {
+      .gs-net > button::after, .gs-kind > a::after { content: ''; position: absolute; inset: calc(-1 * var(--space-12)) 0 } /* 見た目は変えずに、押せる広さを足す */
+    }
     .gs-h {
       margin: 0 0 var(--phi-8);
       font-size: calc(var(--fs-2xs) * var(--type-scale));
@@ -4002,10 +4017,15 @@
       .gs-hero pre { font-size: 10px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-sm) * var(--phi) * var(--type-scale)) }
       #header-job-title { font-size: calc(var(--fs-sm) * var(--type-scale)) }
-      .gs-caption { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
     }
     @container (max-width: 420px) {
       .gs-body { --file-column: 44% }
+      /* 「開く ↗」まで1行に収める。英語は system を省く */
+      .gs-caption { flex-wrap: wrap; gap: var(--space-2) var(--space-6) }
+      .gs-kind { margin-right: calc(-1 * var(--space-12)) } /* 本文の右の余白まで使う */
+      .gs-net > button { padding-inline: var(--space-4) }
+      .gs-kind > a > :last-child { margin-left: var(--space-4) }
+      .gs-long { display: none }
       .gs-hero { gap: var(--phi-13); margin-bottom: calc(var(--phi-13) * 2) }
       .gs-hero pre { font-size: 8px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-xl) * var(--type-scale)) }
@@ -4016,7 +4036,7 @@
     }
     @container (max-width: 300px) {
       .gs-body { --file-column: 48% }
-      .gs-caption { display: none }
+      .gs-kind > span { display: none }
       .gs-file { font-size: calc(var(--fs-xs) * var(--type-scale)) }
       .gs-file small { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
     }
@@ -4049,6 +4069,14 @@
         font-size: calc(var(--fs-sm) * var(--type-scale));
       }
       .gs-wrap .palette-launch::after { content: '›'; margin-left: auto; font-size: var(--fs-xl) }
+      /* 狭い画面では、4ファイルとパレットが隠れないよう、切り替えを「ファイルを開く」の行の右端に置く。言葉は、Web3 を選んでいる間だけ左に出す */
+      @container (max-width: 300px) {
+        .gs-hero { position: relative }
+        .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-6)); right: 0; flex-direction: row-reverse; background: var(--bg-color) }
+        .gs-caption:has(.gs-kind > a:not([hidden])) { left: 0 } /* 見出しに重なるので、見出しごと覆う */
+        .gs-net > button::after, .gs-kind > a::after { bottom: 0 }
+        .gs-kind { margin-right: 0 }
+      }
     }
     @media (max-width: 767px) and (max-height: 765px) {
       .gs-wrap { padding-top: 0 }
@@ -4958,7 +4986,7 @@
               "name": "Is this site really stored on Bitcoin?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. tk.st is a single self-contained HTML file with no external fonts, images, or libraries, which let it be inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. The web3 extension leads to its Web3 page."
+                "text": "Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Press Web3 twice on the Welcome tab, or run the web3 command, to visit it."
               }
             }
           ]
@@ -5160,10 +5188,10 @@
     <p>Clear terminal</p>
     <h3><a href="?cmd=help">help</a></h3>
     <p>Open the FAQ and site usage guide.</p>
-    <h2>Hidden Commands</h2>
     <h3><a href="?cmd=web3">web3</a></h3>
     <p>Dive into my Web3 page</p>
     <a href="https://web3.tk.st/">Web3 Page</a>
+    <h2>Hidden Commands</h2>
     <h3><a href="?cmd=akutagawa">akutagawa</a></h3>
     <p>A message from the past</p>
     <h3><a href="?cmd=bpm">bpm</a></h3>
@@ -6472,7 +6500,7 @@ function cleanAgentAlternativesItem(item) {
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
       achievements: { desc: ['See your achievements', '実績を見る'], get file() { return tr('Achievements', '実績'); }, icon: '✪', svg: 'ic-trophy', doc: true, lang: true },
-      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true }
+      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], icon: '⬡', color: '#d4703a' }
     };
     // Own-property lookups: these names arrive from typed / URL input, and a plain object
     // inherits constructor/__proto__/… from Object.prototype.
@@ -6589,8 +6617,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'deep',
         question: 'Is this site really stored on Bitcoin?',
         question_ja: 'このサイトは本当にビットコイン上に記録されているのですか？',
-        answer: 'Yes. tk.st is a single self-contained HTML file with no external fonts, images, or libraries, which let it be inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. The web3 extension leads to its Web3 page.',
-        answer_ja: 'はい。tk.st は外部のフォント・画像・ライブラリを一切使わない単一の自己完結型 HTML で作られており、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。Web3 関連のページへは `web3` コマンドまたは拡張機能からアクセスできます。'
+        answer: 'Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Press Web3 twice on the Welcome tab, or run the web3 command, to visit it.',
+        answer_ja: 'はい。tk.st は1つの HTML ファイルで作られています。外部のフォント・画像・ライブラリを一切使わない自己完結型の版が、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。最初の画面で Web3 を2回押すか、`web3` コマンドで、その版へ移動できます。'
       }
     ];
 
@@ -6712,7 +6740,6 @@ function cleanAgentAlternativesItem(item) {
       yaml: { c: '#a3a0e6', lang: 'YAML' },         // soft blue-violet
       py: { c: '#c79ad6', lang: 'Python' },        // soft red-violet
       exe: { c: '#b56a63', lang: 'Executable' },   // brick
-      html: { c: '#d4703a', lang: 'URL' },          // orange — web3.html opens a link, not a document
     };
     const extOf = name => (name && name.includes('.')) ? name.split('.').pop() : '';
     const fileTypeColor = name => (FILETYPE[extOf(name)] || {}).c || '#8a8f98';
@@ -6946,7 +6973,29 @@ function cleanAgentAlternativesItem(item) {
       showToast(next === 'ja' ? '表示言語を日本語に切り替えました' : 'Language switched to English');
     }
 
+    // 最初の画面の Web2 / Web3 の、選んだ側の印と言葉をそろえる
+    function selectNet(net) {
+      const kinds = net.closest('.gs-caption').querySelector('.gs-kind').children;
+      [...net.parentElement.children].forEach((side, i) => { side.setAttribute('aria-pressed', String(side === net)); kinds[i].hidden = side !== net; });
+    }
     editorRoot.addEventListener('click', async (e) => {
+      // 1回目で選んだ側の言葉を見せ、Web3 は「開く」かもう一度押したときに移る
+      const net = e.target.closest('.gs-net > button');
+      if (net) {
+        const link = net.closest('.gs-caption').querySelector('.gs-kind > a');
+        if (net.nextElementSibling || link.hidden) selectNet(net);
+        else link.dispatchEvent(new MouseEvent('click', e)); // Ctrl や ⌘ を押していれば、それも伝わる
+        return;
+      }
+      // 一時チャット・回答の途中・書きかけは、このタブを離れると消えるので、新しいタブで開く
+      const web3 = e.target.closest('.gs-kind > a');
+      if (web3) {
+        web3.target = agentBusy || agentTemporary() || agentInput.value.trim() || attachments.length || agentPrivacyState.attachmentJobs ? '_blank' : '';
+        // 戻ってきたときに、この画面（Web2）を選んだ形にしておく
+        const back = () => selectNet(web3.closest('.gs-caption').querySelector('.gs-net > button'));
+        if (web3.target) setTimeout(back); else addEventListener('pagehide', back, { once: true });
+        return;
+      }
       const file = e.target.closest('.gs-file');
       if (file) {
         clearCmdParam();
@@ -10521,8 +10570,9 @@ function cleanAgentAlternativesItem(item) {
       }
     };
 
+    const WEB3_URL = 'https://web3.tk.st/';
     // The /pages entries come from `projects`, so a new page is added in one place only.
-    const urlCommands = { ...Object.fromEntries(projects.map(p => [p.name, p.link])), 'contact': 'https://tk.st/contact/', 'web3': 'https://web3.tk.st/' };
+    const urlCommands = { ...Object.fromEntries(projects.map(p => [p.name, p.link])), 'contact': 'https://tk.st/contact/', 'web3': WEB3_URL };
     Object.entries(urlCommands).forEach(([cmd, url]) => {
       commands[cmd] = () => {
         // Auto-run via ?cmd=... has no user gesture, so the popup is blocked: fall back to
@@ -10688,7 +10738,10 @@ function cleanAgentAlternativesItem(item) {
         <div class="flex flex-col justify-center space-y-1">
           <div id="display-name-el">${esc(displayName())}${verBadge()}</div>
           <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
-          <div class="gs-caption"><span class="text-primary">Web2</span> ${tr('standalone system · Get Started', '自己完結型システム · 起動')}</div>
+          <div class="gs-caption">
+            <span class="gs-net" role="group" aria-label="${tr('Switch between Web2 and Web3', 'Web2 と Web3 の切り替え')}"><button type="button" aria-pressed="true">Web2</button><button type="button" aria-pressed="false">Web3</button></span>
+            <span class="gs-kind" aria-live="polite"><span>${tr('single HTML file', '単一HTMLシステム')}</span><a href="${WEB3_URL}" hidden>${tr('standalone<span class="gs-long"> system</span>', '自己完結型システム')}<span>${tr('Open', '開く')}<span aria-hidden="true"> ↗</span></span></a></span>
+          </div>
         </div>
       </div>
       <h2 class="gs-h">${tr('Open file', 'ファイルを開く')}</h2>
@@ -11015,6 +11068,7 @@ function cleanAgentAlternativesItem(item) {
     // このページの機能を試すと取れる30個。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
     //   tier   b ブロンズ・s シルバー・g ゴールド。全部そろうと p プラチナ
     //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
+    //   of     数えてよい part の一覧。なくした拡張機能の記録を数えない
     //   secret 取るまで名前と条件を隠す。中身に合う区分の最後に置く
     const ACH_KEY = 'tk.achievements.v1';
     const ACH_TIERS = { p: ['🏆', 'Platinum', 'プラチナ'], g: ['🥇', 'Gold', 'ゴールド'], s: ['🥈', 'Silver', 'シルバー'], b: ['🥉', 'Bronze', 'ブロンズ'] };
@@ -11045,7 +11099,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
         { id: 'ext', tier: 'b', name: ['First extension', '最初の拡張'], desc: ['Install an extension', '拡張機能を1つ入れる'] },
-        { id: 'all', tier: 's', need: achExtensions.length, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
+        { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
         { id: 'who', tier: 'g', need: 2, secret: true, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] }
       ] },
       { title: ['Account', 'アカウント'], items: [
@@ -11081,7 +11135,7 @@ function cleanAgentAlternativesItem(item) {
       for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
         const at = records.map(r => r?.got?.[a.id]).find(t => Number.isSafeInteger(t) && t > 0);
         if (at) { next.got[a.id] = at; continue; }
-        const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string') : [];
+        const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string' && (!a.of || a.of.includes(p))) : [];
         if (parts.length) next.parts[a.id] = [...new Set(parts)];
       }
       return next;
@@ -11175,8 +11229,9 @@ function cleanAgentAlternativesItem(item) {
         achState = achMerge(achState, achStored(ACH_KEY));
       }
       readAchievements();
-      if (!owner) renderAchievements();
-      else if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} }
+      if (owner) { if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} } }
+      else if (ACHIEVEMENTS.some(a => a.need && !achGot(a) && achDone(a) >= a.need)) storeAchievements(); // 要る数が減って、もうそろっている
+      else renderAchievements();
       if (account?.user) {
         earn('in');
         if (account.user.methods?.length >= 2) earn('two');

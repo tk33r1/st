@@ -74,7 +74,7 @@ test('途中終了・段飛ばしは不可。通常、雨、森、海、虚空�
     await advance(181000);
     await modal.waitFor({ state: 'detached' });
     await advance(250);
-    assert.deepEqual(await status(), { stage: i + 1, satori: i === 4, zen: i === 4, icon: '♥', count: 8 });
+    assert.deepEqual(await status(), { stage: i + 1, satori: i === 4, zen: i === 4, icon: '♥', count: 7 });
     assert.equal(await page.evaluate(() => installedExtensions.has('rebuild') || availableCmdKeys().includes('satori')), false);
     assert.equal((await result.innerText()).includes('oshitanka'), i === 4);
     assert.equal(await result.locator('[data-med-zen]').count(), i === 4 ? 1 : 0);

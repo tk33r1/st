@@ -207,6 +207,25 @@ test('別のタブで引き継いだ記録を、開いたままのタブが書�
   assert.equal(JSON.parse(await stored(one, KEY) || '{"got":{}}').got.mat, undefined);
 });
 
+test('なくした拡張機能の記録は「全部入り」に数えず、残りがそろっていれば開いたときに取れる', async t => {
+  const { api, open } = await start(t);
+  const page = await open();
+  const all = await page.evaluate(() => achExtensions);
+  assert.ok(!all.includes('web3'));
+  api.ref = 'alice';
+  api.records.alice = { got: {}, parts: { all: ['web3', ...all.slice(1)] } };
+  await page.evaluate(() => refreshAccount());
+  await page.waitForFunction(() => !!achSaved?.parts.all);
+  assert.equal(await page.evaluate(() => achDone(achById('all'))), all.length - 1);
+  await page.evaluate(c => earn('all', c), all[0]);
+  assert.ok((await got(page)).includes('all'));
+  // web3 があったころに残りを全部入れていた人は、開いたときに取れる
+  api.ref = null;
+  await page.evaluate(() => refreshAccount());
+  await page.evaluate(([key, parts]) => localStorage.setItem(key, JSON.stringify({ got: {}, parts: { all: parts } })), [KEY, all]);
+  assert.ok((await got(await open())).includes('all'));
+});
+
 test('30個あり、どれにもアイコンがある。見ただけのブラウザには何も残さない', async t => {
   const { open } = await start(t);
   const page = await open();
