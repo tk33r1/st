@@ -217,22 +217,21 @@ test('30個あり、どれにもアイコンがある。見ただけのブラウ
   assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => (a.tier === 'g') !== !!a.secret).map(a => a.id)), []);
 });
 
-test('一覧では、取った数を区分の横だけに出し、途中のものは残りの数で示す', async t => {
+test('一覧の区分には数を出さず、途中の実績だけに進み具合を出す', async t => {
   const { open } = await start(t);
   const page = await open();
   await page.evaluate(() => { earn('mat'); earn('file', 'about'); earn('ten'); earn('zen', 'forest'); });
   const view = await page.evaluate(() => {
     const box = document.createElement('div'); box.innerHTML = achievementsHTML();
     const text = id => box.querySelector(`[data-ach="${id}"]`).textContent;
-    return { counts: [...box.querySelectorAll('h2 span')].map(e => e.textContent), rows: [...box.querySelectorAll('.ach-row')].map(e => e.textContent).join(''),
+    return { heads: [...box.querySelectorAll('h2')].map(e => e.textContent).join(''),
       file: text('file'), ten: text('ten'), zen: text('zen'), on: [...box.querySelectorAll('.ach-row.on')].map(e => e.dataset.ach),
       groups: ACH_GROUPS.map(g => g.items.map(a => !!a.secret)) };
   });
-  assert.deepEqual(view.counts, ['0 / 8', '0 / 6', '0 / 6', '0 / 3', '1 / 7']);
-  assert.doesNotMatch(view.rows, /\d \/ \d/);
-  assert.match(view.file, /あと4つ/);
-  assert.match(view.ten, /あと9回/);
-  assert.doesNotMatch(view.zen, /あと|瞑想/); // 隠した実績は、進み具合も見せない
+  assert.doesNotMatch(view.heads, /\d/);
+  assert.match(view.file, /1 \/ 5/);
+  assert.match(view.ten, /1 \/ 10/);
+  assert.doesNotMatch(view.zen, /\d|瞑想/); // 隠した実績は、進み具合も見せない
   assert.deepEqual(view.on, ['mat']);
   // 隠した実績は、中身に合う区分の最後に置く
   for (const g of view.groups) assert.deepEqual(g, [...g].sort((a, b) => a - b));
