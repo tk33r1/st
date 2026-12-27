@@ -4286,7 +4286,7 @@
     /* 実績。最初の画面の「ファイルを開く」と同じ、線で区切った行 */
     .tab-svg { width: 14px; height: 14px; vertical-align: -2px }
     .ach ul { margin: 0 calc(var(--space-8) * -1); padding: 0; list-style: none; border-top: 1px solid var(--border-subtle) }
-    .ach .gs-h { margin-top: var(--phi-34) }
+    .ach .gs-h { display: flex; align-items: center; gap: var(--space-8); margin-top: var(--phi-34) }
     .ach-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-16); font-size: calc(var(--fs-sm) * var(--type-scale)); color: var(--secondary-color); font-variant-numeric: tabular-nums }
     .ach-sum strong { font-size: calc(var(--fs-xl) * var(--type-scale)); font-weight: 600; color: var(--text-color) }
     .ach-bar { height: 2px; margin-top: var(--phi-8); background: var(--border-color) }
@@ -4312,11 +4312,11 @@
     .ach-row.on strong { font-weight: 600 }
     .ach-state { font-size: calc(var(--fs-xs) * var(--type-scale)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
     .ach-row.on .ach-state { color: var(--primary-color) }
-    .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)) }
-    .ach-row:not(.on) .ach-medal { opacity: .4 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
-    .ach-row.flash { animation: achFlash 1.6s var(--ease-standard) }
+    .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)); line-height: 1 }
+    .ach :is(.ach-row, .gs-h):not(.on) .ach-medal { opacity: .4 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
+    .ach .flash { animation: achFlash 1.6s var(--ease-standard) }
     @keyframes achFlash { from, 60% { background: var(--primary-bg-hover); box-shadow: inset 0 0 0 1px var(--primary-color) } }
-    @media (prefers-reduced-motion: reduce) { .ach-row.flash { animation-timing-function: step-end } }
+    @media (prefers-reduced-motion: reduce) { .ach .flash { animation-timing-function: step-end } }
     @container (max-width: 560px) {
       .ach-row { grid-template-columns: var(--icon-md) minmax(0, 1fr) auto }
       .ach-row svg, .ach-state { grid-row: 1 / 3 }
@@ -11066,7 +11066,7 @@ function cleanAgentAlternativesItem(item) {
 
     // --- 実績 -------------------------------------------------------------
     // このページの機能を試すと取れる30個。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
-    //   tier   b ブロンズ・s シルバー・g ゴールド。全部そろうと p プラチナ
+    //   tier   b ブロンズ・s シルバー・g ゴールド。区分ごとと全部をそろえたトロフィーは p プラチナ
     //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
     //   of     数えてよい part の一覧。なくした拡張機能の記録を数えない
     //   secret 取るまで名前と条件を隠す。中身に合う区分の最後に置く
@@ -11076,7 +11076,7 @@ function cleanAgentAlternativesItem(item) {
     const achMedal = t => { const [emoji, ...name] = ACH_TIERS[t]; return `<span class="ach-medal" role="img" aria-label="${tr(...name)}" title="${tr(...name)}">${emoji}</span>`; };
     const achExtensions = hiddenCommands.filter(c => CMD_META[c].ext === true && !CMD_META[c].locked);
     const ACH_GROUPS = [
-      { title: ['Look around', '見て回る'], items: [
+      { id: 'look', title: ['Look around', '見て回る'], items: [
         { id: 'term', tier: 'b', name: ['First step', 'はじめの一歩'], desc: ['Run a command', 'コマンドを1つ動かす'] },
         { id: 'file', tier: 'b', need: 5, name: ['Once around', 'ひととおり'], desc: ['Open 5 files', 'ファイルを5つ開く'] },
         { id: 'time', tier: 'b', need: 4, name: ['Down the timeline', '年表めぐり'], desc: ['View the timeline in 4 categories', '4つの分類で年表を見る'] },
@@ -11086,7 +11086,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
         { id: 'day', tier: 'g', need: 7, secret: true, name: ['A regular', '通い続ける'], desc: ['Come back on 7 different days', '別々の日に7日訪れる'] }
       ] },
-      { title: ['MAGI', 'MAGI'], items: [
+      { id: 'magi', title: ['MAGI', 'MAGI'], items: [
         { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
         { id: 'tri', tier: 'b', name: ['Three minds', '三者三様'], desc: ['Read the three perspectives', '3人格の意見を読む'] },
         { id: 'rct', tier: 'b', name: ['A quick reaction', 'ひとこと返す'], desc: ['React to a MAGI reply', '返答にリアクションを付ける'] },
@@ -11094,7 +11094,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'img', tier: 's', name: ['See for yourself', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
         { id: 'ten', tier: 's', need: 10, name: ['Old friends', 'なじみの相手'], desc: ['Ask MAGI 10 times', '10回相談する'] }
       ] },
-      { title: ['Make it yours', '自分好みにする'], items: [
+      { id: 'mine', title: ['Make it yours', '自分好みにする'], items: [
         { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
         { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
@@ -11102,12 +11102,12 @@ function cleanAgentAlternativesItem(item) {
         { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
         { id: 'who', tier: 'g', need: 2, secret: true, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] }
       ] },
-      { title: ['Account', 'アカウント'], items: [
+      { id: 'acct', title: ['Account', 'アカウント'], items: [
         { id: 'in', tier: 'b', name: ['Your own seat', '自分の席'], desc: ['Sign in to your account', 'アカウントにサインインする'] },
         { id: 'two', tier: 's', name: ['Another way in', '別の入り口'], desc: ['Connect 2 or more sign-in methods', 'サインインの方法を2つ以上つなぐ'] },
         { id: 'key', tier: 'g', need: 2, secret: true, name: ['Locked up', '戸締まり'], desc: ['Set up a passkey and an authenticator app', 'パスキーと認証アプリを設定する'] }
       ] },
-      { title: ['Play', '遊ぶ'], items: [
+      { id: 'play', title: ['Play', '遊ぶ'], items: [
         { id: 'hrt', tier: 'b', name: ['Your own beat', '自分の鼓動'], desc: ['Tap out a tempo', '拍をタップで決める'] },
         { id: 'mat', tier: 'b', name: ['A look inside', '中をのぞく'], desc: ['Run matrix', 'matrix を動かす'] },
         { id: 'gun', tier: 's', need: 8, name: ['Let loose', 'ひと暴れ'], desc: ['Use 8 weapons in rampage', 'rampage で8種類使う'] },
@@ -11118,9 +11118,12 @@ function cleanAgentAlternativesItem(item) {
       ] }
     ];
     const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
-    // 実績を増やしたら id も変える（前の数でそろえた印が、増やしたあとも残らないように）
-    const ACH_PLATINUM = { id: 'all30', tier: 'p', name: ['Complete', 'コンプリート'], desc: [`Earn all ${ACHIEVEMENTS.length}`, `${ACHIEVEMENTS.length}個すべて集める`] };
-    const achById = id => id === ACH_PLATINUM.id ? ACH_PLATINUM : ACHIEVEMENTS.find(a => a.id === id);
+    // 区分をそろえたときと、全部そろえたときのトロフィー。id に数を入れ、実績を増やしたら前の印が残らないようにする
+    const achTrophy = (id, items, name) => ({ id: id + items.length, tier: 'p', name, items });
+    for (const g of ACH_GROUPS) g.trophy = achTrophy(g.id, g.items, [`${g.title[0]} complete`, `「${g.title[1]}」をコンプリート`]);
+    const ACH_PLATINUM = achTrophy('all', ACHIEVEMENTS, ['Complete', 'コンプリート']);
+    const ACH_ALL = [...ACHIEVEMENTS, ...ACH_GROUPS.map(g => g.trophy), ACH_PLATINUM]; // 個別の実績が先。そろったかを、この順に見る
+    const achById = id => ACHIEVEMENTS.find(a => a.id === id);
 
     // got は取った時刻、parts は途中まで集めたもの。別のタブで取った分を消さないよう、書く前に読み直して合わせる
     // （保存できないときも、この画面で取った分は残す）。サインイン中は、アカウントごとに分けて置く
@@ -11132,7 +11135,7 @@ function cleanAgentAlternativesItem(item) {
     // 記録を足し合わせる。取った時刻は、先に渡した記録のものを使う
     function achMerge(...records) {
       const next = { got: {}, parts: {} };
-      for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
+      for (const a of ACH_ALL) {
         const at = records.map(r => r?.got?.[a.id]).find(t => Number.isSafeInteger(t) && t > 0);
         if (at) { next.got[a.id] = at; continue; }
         const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string' && (!a.of || a.of.includes(p))) : [];
@@ -11145,6 +11148,7 @@ function cleanAgentAlternativesItem(item) {
     const achGot = a => !!achState.got[a.id];
     const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
     const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
+    const achDue = a => !achGot(a) && (a.items ? a.items.every(achGot) : a.need && achDone(a) >= a.need); // そろったのに、まだ渡していない
     function achAward(a) {
       achState.got[a.id] = Date.now();
       delete achState.parts[a.id];
@@ -11167,8 +11171,7 @@ function cleanAgentAlternativesItem(item) {
     }
     function storeAchievements() {
       // 別の端末の分と合わせて、そろうことがある
-      for (const a of ACHIEVEMENTS) if (a.need && !achGot(a) && achDone(a) >= a.need) achAward(a);
-      if (!achGot(ACH_PLATINUM) && achCount() === ACHIEVEMENTS.length) achAward(ACH_PLATINUM);
+      for (const a of ACH_ALL) if (achDue(a)) achAward(a);
       let stored = true;
       try { localStorage.setItem(achKey(), JSON.stringify({ ...achState, saved: !!achSaved && !achUnsaved() })); } catch (_) { stored = false; }
       renderAchievements();
@@ -11230,7 +11233,7 @@ function cleanAgentAlternativesItem(item) {
       }
       readAchievements();
       if (owner) { if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} } }
-      else if (ACHIEVEMENTS.some(a => a.need && !achGot(a) && achDone(a) >= a.need)) storeAchievements(); // 要る数が減って、もうそろっている
+      else if (ACH_ALL.some(achDue)) storeAchievements(); // 要る数が減ったか、トロフィーが増えて、もうそろっている
       else renderAchievements();
       if (account?.user) {
         earn('in');
@@ -11321,6 +11324,7 @@ function cleanAgentAlternativesItem(item) {
       const total = ACHIEVEMENTS.length, count = achCount();
       const tiers = Object.keys(ACH_TIERS).map(t => [t, t === 'p' ? +achGot(ACH_PLATINUM) : achCount(ACHIEVEMENTS.filter(a => a.tier === t))])
         .filter(([, n]) => n).map(([t, n]) => `<span>${achMedal(t)} ${n}</span>`).join('');
+      const state = on => `<span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>`;
       const row = a => {
         const on = achGot(a), hide = !on && a.secret, done = achDone(a);
         const when = on ? new Date(achState.got[a.id]).toLocaleDateString(currentLang === 'ja' ? 'ja-JP' : 'en-US') : '';
@@ -11328,12 +11332,12 @@ function cleanAgentAlternativesItem(item) {
           <svg aria-hidden="true"><use href="#ic-ach-${hide ? 'q' : a.id}"/></svg>
           <strong>${hide ? tr('???', '？？？') : esc(tr(...a.name))}</strong>
           <span class="ach-desc">${hide ? tr('You’ll know when you find it', '見つけると分かります') : esc(tr(...a.desc))}</span>
-          <span class="ach-state"><span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>${on ? '<span aria-hidden="true">✓ </span>' : !hide && done ? `${done} / ${a.need} ` : ''}${achMedal(a.tier)}</span></li>`;
+          <span class="ach-state">${state(on)}${on ? '<span aria-hidden="true">✓ </span>' : !hide && done ? `${done} / ${a.need} ` : ''}${achMedal(a.tier)}</span></li>`;
       };
       return `<div class="gs-wrap ach"><div class="gs-body">
         <div class="ach-sum"><strong>${count} / ${total}</strong>${tiers}</div>
         <div class="ach-bar" aria-hidden="true"><i style="width:${count / total * 100}%"></i></div>
-        ${ACH_GROUPS.map(g => `<h2 class="gs-h">${tr(...g.title)}</h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
+        ${ACH_GROUPS.map(g => `<h2 class="gs-h${achGot(g.trophy) ? ' on' : ''}" data-ach="${g.trophy.id}" tabindex="-1">${tr(...g.title)}<span>${state(achGot(g.trophy))}${achMedal('p')}</span></h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
       </div></div>`;
     }
 
@@ -11356,7 +11360,7 @@ function cleanAgentAlternativesItem(item) {
       if (magiExpanded() || dockOverlay.matches && agentDockOpen()) closeAgentDock(); // MAGI が上に重なっていると、一覧が見えない
       clearCmdParam();
       if (group.active !== 'achievements') await handleCommand('achievements');
-      const row = id && group.active === 'achievements' && group.output.querySelector(`.ach-row[data-ach="${id}"]`);
+      const row = id && group.active === 'achievements' && group.output.querySelector(`.ach [data-ach="${id}"]`);
       if (!row) return;
       row.scrollIntoView({ block: 'center' });
       row.focus({ preventScroll: true });
