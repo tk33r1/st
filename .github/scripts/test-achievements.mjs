@@ -24,7 +24,7 @@ async function start(t, api = {}) {
     if (path === 'session') {
       await api.wait;
       if (api.down) return route.abort();
-      const user = api.ref && { ref: api.ref, name: api.ref, methods: api.methods || ['google'], meditation: 0, epoch: 1, icon: api.icon || '', ...!api.old && { achievements: api.records[api.ref] || empty } };
+      const user = api.ref && { ref: api.ref, name: api.ref, methods: api.methods || ['google'], meditation: 0, epoch: 1, icon: api.icon || '', called: !!api.called, ...!api.old && { achievements: api.records[api.ref] || empty } };
       return route.fulfill({ json: { enabled: true, deletable: true, csrf: 'test', user } });
     }
     if (path === 'logout') { api.ref = null; return route.fulfill({ json: { ok: true } }); }
@@ -287,7 +287,7 @@ test('質問、ポート、明暗の切り替え、肩書き、choreomania で�
   assert.ok((await got(page)).includes('dnc'));
 });
 
-test('採決で3人とも反対したときと、プロフィールの写真を決めたときに取れる', async t => {
+test('採決で3人とも反対したときと、プロフィールを編集したときに取れる', async t => {
   const { api, open } = await start(t);
   const page = await open();
   await page.evaluate(() => { earnFromReply(null, { mode: 'vote', against: 2 }); earnFromReply(null, { mode: 'debate' }); });
@@ -297,9 +297,12 @@ test('採決で3人とも反対したときと、プロフィールの写真を�
   api.ref = 'alice';
   await page.evaluate(() => refreshAccount());
   assert.equal((await got(page)).includes('pic'), false);
-  api.icon = 'data:image/png;base64,iVBORw0KGgo=';
-  await page.evaluate(() => refreshAccount());
-  assert.ok((await got(page)).includes('pic'));
+  // 写真だけでも、名前だけでも取れる
+  for (const [ref, edit] of [['alice', { icon: 'data:image/png;base64,iVBORw0KGgo=' }], ['bob', { icon: '', called: true }]]) {
+    Object.assign(api, { ref }, edit);
+    await page.evaluate(() => refreshAccount());
+    assert.ok((await got(page)).includes('pic'), ref);
+  }
 });
 
 test('タブの名前は、日本語の画面でも英語で出す', async t => {

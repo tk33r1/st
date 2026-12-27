@@ -11103,7 +11103,7 @@ function cleanAgentAlternativesItem(item) {
       ] },
       { id: 'acct3', title: ['Account', 'アカウント'], items: [
         { id: 'in', tier: 'b', name: ['Your own seat', '自分の席'], desc: ['Sign in to your account', 'アカウントにサインインする'] },
-        { id: 'pic', tier: 'b', name: ['A face to the name', '自分の顔'], desc: ['Set a profile photo', 'プロフィールの写真を決める'] },
+        { id: 'pic', tier: 'b', name: ['A face to the name', '自分の顔'], desc: ['Edit your profile', 'プロフィールを編集する'] },
         { id: 'two', tier: 's', name: ['Another way in', '別の入り口'], desc: ['Connect 2 or more sign-in methods', 'サインインの方法を2つ以上つなぐ'] },
         { id: 'key', tier: 'g', need: 2, secret: true, name: ['Locked up', '戸締まり'], desc: ['Set up a passkey and an authenticator app', 'パスキーと認証アプリを設定する'] }
       ] },
@@ -11239,7 +11239,7 @@ function cleanAgentAlternativesItem(item) {
       else renderAchievements();
       if (account?.user) {
         earn('in');
-        if (account.user.icon) earn('pic');
+        if (account.user.icon || account.user.called) earn('pic'); // 写真か名前を決めてある
         if (account.user.methods?.length >= 2) earn('two');
       }
       achReady = true;
@@ -21098,7 +21098,7 @@ function accountReadSettings() {
             if (account.user?.ref !== owner) return;
             account = { ...account, user: { ...account.user, ...saved } }; // 入れ替えて、先に始まっていた読み込みが古い内容に戻さないようにする
             if (accountView === 'profile') accountView = 'manage';
-            if (account.user.icon) earn('pic');
+            earn('pic');
             accountNote = tr('Your profile was updated.', 'プロフィールを更新しました。');
             accountTouch(0); // 新しい呼び方を、この端末の MAGI に受け取る
           });
