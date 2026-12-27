@@ -977,17 +977,21 @@ test('最初の画面の Web3 を押すと同じタブで Web3 のページへ�
     assert.ok(await page.evaluate(() => isCmdAvailable('web3')));
     // 指した時（タッチでは押した時）に、Web3 の言葉を見せる
     if (width === 320) await page.tap('.gs-net > a'); else await page.hover('.gs-net > a');
+    for (let i = 0; i < 20 && await kind() !== '自己完結型システム'; i++) await page.waitForTimeout(20);
     assert.equal(await kind(), '自己完結型システム');
     if (width !== 320) await page.click('.gs-net > a');
     await page.waitForURL('https://web3.tk.st/');
     assert.equal(page.context().pages().length, 1);
     await page.goBack();
     await page.waitForSelector('.gs-net');
-    // 一時チャットは離れると消えるので、新しいタブで開く
+    // 一時チャットと書きかけは離れると消えるので、新しいタブで開く
     await page.waitForFunction(() => booted);
-    await page.evaluate(() => { agentPrivacyState.mode = 'temporary'; });
-    const [tab] = await Promise.all([page.context().waitForEvent('page'), page.click('.gs-net > a')]);
-    await tab.waitForURL('https://web3.tk.st/');
-    assert.equal(page.url(), 'http://localhost/');
+    for (const keep of [() => { agentInput.value = '書きかけ'; }, () => { agentInput.value = ''; agentPrivacyState.mode = 'temporary'; }]) {
+      await page.evaluate(keep);
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), page.click('.gs-net > a')]);
+      await tab.waitForURL('https://web3.tk.st/');
+      assert.equal(page.url(), 'http://localhost/');
+      await tab.close();
+    }
   }
 });

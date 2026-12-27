@@ -4081,9 +4081,9 @@
       @container (max-width: 300px) {
         .gs-hero { position: relative }
         .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-6)); right: 0; flex-direction: row-reverse; background: var(--bg-color) }
+        .gs-caption.go { left: 0 } /* 見出しに重なるので、見出しごと覆う */
         .gs-net > a::after { bottom: 0 }
       }
-      @container (max-width: 260px) { .gs-caption.go { left: 0 } } /* 言葉が見出しに重なる幅では、見出しごと覆う */
     }
     @media (max-width: 767px) and (max-height: 765px) {
       .gs-wrap { padding-top: 0 }
@@ -4991,7 +4991,7 @@
               "name": "Is this site really stored on Bitcoin?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab to visit it."
+                "text": "Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab, or run the web3 command, to visit it."
               }
             }
           ]
@@ -6622,7 +6622,7 @@ function cleanAgentAlternativesItem(item) {
         sec: 'deep',
         question: 'Is this site really stored on Bitcoin?',
         question_ja: 'このサイトは本当にビットコイン上に記録されているのですか？',
-        answer: 'Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab to visit it.',
+        answer: 'Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab, or run the web3 command, to visit it.',
         answer_ja: 'はい。tk.st は1つの HTML ファイルで作られています。外部のフォント・画像・ライブラリを一切使わない自己完結型の版が、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。最初の画面で Web2 を Web3 に切り替えるか、`web3` コマンドで、その版へ移動できます。'
       }
     ];
@@ -6979,18 +6979,23 @@ function cleanAgentAlternativesItem(item) {
     }
 
     editorRoot.addEventListener('click', async (e) => {
-      // 一時チャットと回答の途中は、このタブを離れると消えるので、新しいタブで開く
       const web3 = e.target.closest('.gs-net > a');
       if (web3) {
-        web3.target = agentBusy || agentTemporary() ? '_blank' : '';
-        // タッチでは指した時の表示が無いので、言葉が変わるのを見せてから移る
-        if (e.pointerType === 'touch' && !web3.target) {
+        // 一時チャット・回答の途中・書きかけは、このタブを離れると消えるので、新しいタブで開く
+        const stay = () => agentBusy || agentTemporary() || !!agentInput.value.trim() || attachments.length > 0 || agentPrivacyState.attachmentJobs > 0;
+        web3.target = stay() ? '_blank' : '';
+        // タッチでは指した時の表示が無いので、言葉が変わるのを見せてから移る（iPhone は click の pointerType を mouse と返すことがあるので、画面の性質で見分ける。detail が 0 ならキーボード）
+        if (!web3.target && e.detail && !matchMedia('(hover: hover)').matches) {
           e.preventDefault();
-          const caption = web3.closest('.gs-caption');
+          const caption = web3.closest('.gs-caption'), reset = () => caption.classList.remove('go');
           if (caption.classList.contains('go')) return;
           caption.classList.add('go');
-          addEventListener('pagehide', () => caption.classList.remove('go'), { once: true });
-          setTimeout(() => location.assign(web3.href), 700);
+          setTimeout(() => {
+            if (stay() || !caption.checkVisibility()) return reset(); // 待つ間に、質問を送ったか別の文書を開いた
+            addEventListener('pagehide', reset, { once: true });
+            setTimeout(reset, 5000); // 移るのを途中でやめたとき
+            location.assign(web3.href);
+          }, 700);
         }
         return;
       }
