@@ -4275,7 +4275,7 @@
     .ach-state { font-size: calc(var(--fs-xs) * var(--type-scale)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
     .ach-row.on .ach-state { color: var(--primary-color) }
     .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)) }
-    .ach-row:not(.on) .ach-medal { opacity: .6 } /* 取るまでは色を付けない */
+    .ach-row:not(.on) .ach-medal { opacity: .6 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
     .ach-row.flash { animation: achFlash 1.6s var(--ease-standard) }
     @keyframes achFlash { from, 60% { background: var(--primary-bg) } }
     @media (prefers-reduced-motion: reduce) { .ach-row.flash { animation-timing-function: step-end } }
