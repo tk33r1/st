@@ -966,8 +966,9 @@ test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近く�
 });
 
 test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で同じタブのまま移る。web3 は拡張機能を入れなくても使える', async t => {
-  for (const width of [1440, 390, 320]) {
-    const page = await start(t, width, 900, '', 'ja-JP');
+  for (const [width, lang] of [[1440, 'ja'], [390, 'ja'], [375, 'ja'], [375, 'en'], [320, 'ja'], [320, 'en']]) {
+    const page = await start(t, width, 900, '', lang === 'ja' ? 'ja-JP' : 'en-US');
+    const press = el => width === 1440 ? el.click() : el.tap();
     await page.context().route('https://web3.tk.st/', r => r.fulfill({ contentType: 'text/html', body: 'web3' }));
     await page.waitForFunction(() => booted);
     const web2 = page.locator('.gs-net > button').first(), web3 = page.locator('.gs-net > button').last(), link = page.locator('.gs-kind > a');
@@ -975,26 +976,28 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で同
     assert.equal(await kind.isVisible(), width !== 320); // 狭い画面では、Web3 を選ぶまで言葉を出さない
     assert.equal(await page.locator('[data-ext="web3"]').count(), 0);
     assert.ok(await page.evaluate(() => isCmdAvailable('web3')));
-    await web3.click();
+    await press(web3);
     assert.equal(await web3.getAttribute('aria-pressed'), 'true');
-    assert.match(await link.textContent(), /^自己完結型システム/);
+    assert.match(await link.textContent(), lang === 'ja' ? /^自己完結型システム開く/ : /^standalone systemOpen/);
     const box = await link.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width);
     assert.ok(await kind.isHidden());
-    await web2.click();
+    await press(web2);
     assert.ok(await link.isHidden());
     assert.equal(page.url(), 'http://localhost/');
     // 一時チャットと書きかけは離れると消えるので、新しいタブで開く
-    await web3.click();
     for (const keep of [() => { agentInput.value = '書きかけ'; }, () => { agentInput.value = ''; agentPrivacyState.mode = 'temporary'; }]) {
       await page.evaluate(keep);
-      const [tab] = await Promise.all([page.context().waitForEvent('page'), web3.click()]);
+      await press(web3);
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), press(web3)]);
       await tab.waitForURL('https://web3.tk.st/');
       assert.equal(page.url(), 'http://localhost/');
       await tab.close();
+      assert.equal(await web2.getAttribute('aria-pressed'), 'true'); // 戻ると Web2 を選んだ形
     }
     await page.evaluate(() => { agentPrivacyState.mode = 'normal'; });
-    await (width === 1440 ? link : web3).click();
+    await press(web3);
+    await press(width === 390 ? web3 : link);
     await page.waitForURL('https://web3.tk.st/');
     assert.equal(page.context().pages().length, 1);
   }
