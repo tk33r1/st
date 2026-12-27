@@ -3845,10 +3845,12 @@
         #remote-badge { align-self: stretch }
     }
 
+    /* 件数はベルの横に並べる。帯（22px）は VS Code と同じで上にはみ出す余地がなく、重ねると MAGI の入力欄の背景に隠れる */
     #notif-bell {
-      position: relative;
       display: inline-flex;
       align-items: center;
+      gap: var(--space-2);
+      padding-inline: var(--space-4);
       cursor: pointer;
       color: var(--secondary-color);
       justify-content: center;
@@ -3859,12 +3861,6 @@
 
     #notif-bell svg { display: block }
     #notif-bell:hover, #notif-bell.has-unread { color: var(--text-color) }
-
-    #notif-count {
-      position: absolute;
-      top: -8px;
-      right: -8px;
-    }
 
     #notif-center {
       position: fixed;
