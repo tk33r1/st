@@ -1043,6 +1043,7 @@ function device(net, { max = 50, merge, take } = {}) {
       list = list.slice().sort((a, b) => b.timestamp - a.timestamp);
       for (let i = list.length - 1; i > 0 && list.length > max; i--) if (synced(list[i])) list.splice(i, 1);
       self.chats = list;
+      if (self.afterWriteChats) await self.afterWriteChats();
     },
     writeSettings: values => Object.assign(self.settings, values), onCopies: many => { self.copies += many; }, startSettings: () => { self.started = (self.started || 0) + 1; },
     lock: work => work(), schedule: () => {},
@@ -1444,6 +1445,19 @@ test('同期: サインアウト・利用者の変更・同じ人の再開後に
     assert.equal(b.sync.state().owner, next || 'me');
     assert.equal(b.sync.state().on, !!next);
   }
+});
+
+test('同期: 会話の保存を待つ間にサインアウトしたら設定を上書きしない', async () => {
+  const { a, b } = await pair();
+  a.chats = [chat('x', ['remote'])]; a.settings.mode = 'fast';
+  await a.on();
+  b.afterWriteChats = () => b.sync.leave('me');
+  await assert.rejects(b.on(), { code: 'off' });
+  assert.deepEqual(b.texts('x'), ['remote']);
+  assert.equal(b.settings.mode, undefined);
+  assert.equal(b.sync.state().on, false);
+  await b.on();
+  assert.equal(b.settings.mode, 'fast');
 });
 
 test('同期: 多くの会話を分けて受け取り、アカウント側を消しても端末の会話は残る', async () => {

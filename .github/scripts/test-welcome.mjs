@@ -38,6 +38,19 @@ test('起動演出中に Explorer で開いた文書を Welcome で覆わない'
   assert.equal(await page.locator('.ed-tab.active').getAttribute('data-tab'), 'about');
 });
 
+test('起動後に URL のコマンドを待つ間も Explorer での選択を優先する', async t => {
+  const page = await start(t, 1440, 900, '?cmd=timeline');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.reload();
+  await page.clock.runFor(1100);
+  assert.equal(await page.evaluate(() => booted), true);
+  await page.locator('#sidebar [data-cmd="about"]').evaluate(button => button.click());
+  await page.clock.runFor(600);
+  assert.equal(await page.locator('.ed-tab.active').getAttribute('data-tab'), 'about');
+  assert.equal(await page.locator('#edtab-timeline').count(), 0);
+});
+
 test('Welcome から既存のタブと連絡先を開き、パレットとショートカットを使える', async t => {
   const page = await start(t, 1440, 900);
   await afterLayout(page);

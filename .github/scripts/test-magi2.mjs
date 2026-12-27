@@ -3151,6 +3151,26 @@ test('両画面: 設定の確認中に外した画像は送らず、下書きを
   }
 });
 
+test('両画面: 送信前の確認中に確認質問の選択を変えたら送らず、選び直した内容を残す', async () => {
+  for (const [src, isHome] of [[home, true], [mobile, false]]) {
+    const { ctx } = client(src, isHome), gate = Promise.withResolvers();
+    const turn = { _clarify: { value: { questions: [{ options: ['A', 'B', 'C'] }] }, picks: [0] } };
+    ctx.lastAgentTurn = () => turn;
+    ctx.agentPrivacyRequest = () => gate.promise;
+    let notice = '', sent = false;
+    ctx.agentToast = text => { notice = text; };
+    ctx.fetch = async () => { sent = true; };
+    const pending = ctx.agentSend();
+    turn._clarify.picks[0] = 1;
+    gate.resolve(null);
+    await pending;
+    assert.ok(notice);
+    assert.equal(sent, false);
+    assert.equal(ctx.agentClarifyAnswer(turn, ctx.agentInput.value), 'B\n\nq');
+    assert.equal(ctx.agentPrivacyState.preparing, false);
+  }
+});
+
 test('両画面は接続前・受信途中の通信失敗で質問と画像を戻し、同じ履歴で再送できる', async () => {
   for (const [src, isHome] of [[mobile, false], [home, true]]) for (const duringStream of [false, true]) {
     const c = client(src, isHome);

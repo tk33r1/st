@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "7.8.3",
+      "date": "2026-12-27",
+      "changes": {
+        "ja": [
+          "送信を押した後、設定の確認中に書いた文が送られてしまう問題を直しました。書きかけの文は入力欄に残ります。",
+          "送信前の確認中に添付を外したり、確認質問への回答を変えたりすると、送信を止めてお知らせします。",
+          "サインアウトやアカウントの切り替えの後に、以前の同期で受け取った会話や設定が反映される問題を直しました。"
+        ],
+        "en": [
+          "MAGI now sends the message you submitted and keeps anything you type while it checks your settings as a draft.",
+          "If you remove an attachment or change a clarification answer during that check, MAGI pauses the send so you can review it.",
+          "Fixed a sync issue that could apply chats or settings from a previous session after you signed out or switched accounts."
+        ]
+      }
+    },
+    {
       "version": "7.8.2",
       "date": "2026-12-26",
       "changes": {
