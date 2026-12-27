@@ -1,0 +1,24 @@
+name: Temporary meditation tests
+on:
+  push:
+    branches: [meditation-test-preview]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [fix-1, fix-2, fix-3, main]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.side == 'main' && 'main' || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: bash .github/scripts/install-browser.sh
+      - run: node --test --test-force-exit .github/scripts/test-meditation.mjs
