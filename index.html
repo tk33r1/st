@@ -4285,8 +4285,8 @@
 
     /* 実績。最初の画面の「ファイルを開く」と同じ、線で区切った行 */
     .tab-svg { width: 14px; height: 14px; vertical-align: -2px }
-    .ach ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-subtle) }
-    .ach .gs-h { display: flex; justify-content: space-between; margin-top: var(--phi-34) }
+    .ach ul { margin: 0 calc(var(--space-8) * -1); padding: 0; list-style: none; border-top: 1px solid var(--border-subtle) }
+    .ach .gs-h { margin-top: var(--phi-34) }
     .ach-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-16); font-size: calc(var(--fs-sm) * var(--type-scale)); color: var(--secondary-color); font-variant-numeric: tabular-nums }
     .ach-sum strong { font-size: calc(var(--fs-xl) * var(--type-scale)); font-weight: 600; color: var(--text-color) }
     .ach-bar { height: 2px; margin-top: var(--phi-8); background: var(--border-color) }
@@ -4297,7 +4297,7 @@
       align-items: center;
       gap: 0 var(--space-12);
       min-height: var(--control-touch);
-      padding-block: var(--space-6);
+      padding: var(--space-6) var(--space-8);
       border-bottom: 1px solid var(--border-subtle);
       font-size: calc(var(--fs-sm) * var(--type-scale));
       line-height: var(--leading-ui);
@@ -4306,14 +4306,16 @@
     }
     .ach-row svg { width: var(--icon-md); height: var(--icon-md); stroke: currentColor; stroke-width: 1.8 }
     .ach-row strong { font-size: calc(var(--fs-md) * var(--type-scale)); font-weight: 400 }
+    /* 取った行は、選んだ項目と同じ地色と左の線で、パッと見て分かるようにする */
+    .ach-row.on { background: var(--primary-bg); box-shadow: inset 2px 0 var(--primary-color); color: var(--text-color) }
     .ach-row.on svg { color: var(--primary-color) }
-    .ach-row.on strong { color: var(--text-color) }
+    .ach-row.on strong { font-weight: 600 }
     .ach-state { font-size: calc(var(--fs-xs) * var(--type-scale)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
     .ach-row.on .ach-state { color: var(--primary-color) }
     .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)) }
-    .ach-row:not(.on) .ach-medal { opacity: .6 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
+    .ach-row:not(.on) .ach-medal { opacity: .4 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
     .ach-row.flash { animation: achFlash 1.6s var(--ease-standard) }
-    @keyframes achFlash { from, 60% { background: var(--primary-bg) } }
+    @keyframes achFlash { from, 60% { background: var(--primary-bg-hover); box-shadow: inset 0 0 0 1px var(--primary-color) } }
     @media (prefers-reduced-motion: reduce) { .ach-row.flash { animation-timing-function: step-end } }
     @container (max-width: 560px) {
       .ach-row { grid-template-columns: var(--icon-md) minmax(0, 1fr) auto }
@@ -4857,7 +4859,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-27T16:04:33+09:00",
+          "dateModified": "2026-12-27T16:34:59+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -11067,7 +11069,7 @@ function cleanAgentAlternativesItem(item) {
     //   tier   b ブロンズ・s シルバー・g ゴールド。全部そろうと p プラチナ
     //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
     //   of     数えてよい part の一覧。なくした拡張機能の記録を数えない
-    //   secret 取るまで名前と条件を隠す
+    //   secret 取るまで名前と条件を隠す。中身に合う区分の最後に置く
     const ACH_KEY = 'tk.achievements.v1';
     const ACH_TIERS = { p: ['🏆', 'Platinum', 'プラチナ'], g: ['🥇', 'Gold', 'ゴールド'], s: ['🥈', 'Silver', 'シルバー'], b: ['🥉', 'Bronze', 'ブロンズ'] };
     // 画面には絵文字だけを出し、名前は読み上げと、指したときの説明に使う
@@ -11080,7 +11082,9 @@ function cleanAgentAlternativesItem(item) {
         { id: 'time', tier: 'b', need: 4, name: ['Down the timeline', '年表めぐり'], desc: ['View the timeline in 4 categories', '4つの分類で年表を見る'] },
         { id: 'id', tier: 'b', need: 2, name: ['Then and now', '昔と今'], desc: ['Compare personality versions', '人格のバージョンを見比べる'] },
         { id: 'faq', tier: 'b', name: ['Curious', '知りたいこと'], desc: ['Open a question in help.md', 'help.md の質問を開く'] },
-        { id: 'prt', tier: 'b', name: ['Elsewhere', 'つながる先'], desc: ['Open a profile from Ports', '「ポート」から SNS を開く'] }
+        { id: 'prt', tier: 'b', name: ['Elsewhere', 'つながる先'], desc: ['Open a profile from Ports', '「ポート」から SNS を開く'] },
+        { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
+        { id: 'day', tier: 'g', need: 7, secret: true, name: ['A regular', '通い続ける'], desc: ['Come back on 7 different days', '別々の日に7日訪れる'] }
       ] },
       { title: ['MAGI', 'MAGI'], items: [
         { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
@@ -11095,7 +11099,8 @@ function cleanAgentAlternativesItem(item) {
         { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
         { id: 'ext', tier: 'b', name: ['First extension', '最初の拡張'], desc: ['Install an extension', '拡張機能を1つ入れる'] },
-        { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] }
+        { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
+        { id: 'who', tier: 'g', need: 2, secret: true, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] }
       ] },
       { title: ['Account', 'アカウント'], items: [
         { id: 'in', tier: 'b', name: ['Your own seat', '自分の席'], desc: ['Sign in to your account', 'アカウントにサインインする'] },
@@ -11107,14 +11112,9 @@ function cleanAgentAlternativesItem(item) {
         { id: 'mat', tier: 'b', name: ['A look inside', '中をのぞく'], desc: ['Run matrix', 'matrix を動かす'] },
         { id: 'gun', tier: 's', need: 8, name: ['Let loose', 'ひと暴れ'], desc: ['Use 8 weapons in rampage', 'rampage で8種類使う'] },
         { id: 'reb', tier: 's', name: ['Break it, fix it', '壊して直す'], desc: ['Rebuild after a meltdown', 'meltdown から rebuild'] },
-        { id: 'dnc', tier: 's', name: ['Dance it out', '踊り明かす'], desc: ['Keep choreomania going for a minute', 'choreomania を1分続ける'] }
-      ] },
-      { title: ['Discover', '見つける'], items: [
+        { id: 'dnc', tier: 's', name: ['Dance it out', '踊り明かす'], desc: ['Keep choreomania going for a minute', 'choreomania を1分続ける'] },
         { id: 'zen', tier: 'g', need: 5, secret: true, name: ['A quiet place', '静かな場所'], desc: ['Meditate in all 5 places', '5つの場所で瞑想を続ける'] },
-        { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
-        { id: 'sat', tier: 'g', secret: true, name: ['Satori', '悟り'], desc: ['Arrive at satori', 'satori にたどり着く'] },
-        { id: 'who', tier: 'g', need: 2, secret: true, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] },
-        { id: 'day', tier: 'g', need: 7, secret: true, name: ['A regular', '通い続ける'], desc: ['Come back on 7 different days', '別々の日に7日訪れる'] }
+        { id: 'sat', tier: 'g', secret: true, name: ['Satori', '悟り'], desc: ['Arrive at satori', 'satori にたどり着く'] }
       ] }
     ];
     const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
@@ -11333,7 +11333,7 @@ function cleanAgentAlternativesItem(item) {
       return `<div class="gs-wrap ach"><div class="gs-body">
         <div class="ach-sum"><strong>${count} / ${total}</strong>${tiers}</div>
         <div class="ach-bar" aria-hidden="true"><i style="width:${count / total * 100}%"></i></div>
-        ${ACH_GROUPS.map(g => `<h2 class="gs-h">${tr(...g.title)}<span>${achCount(g.items)} / ${g.items.length}</span></h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
+        ${ACH_GROUPS.map(g => `<h2 class="gs-h">${tr(...g.title)}</h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
       </div></div>`;
     }
 
