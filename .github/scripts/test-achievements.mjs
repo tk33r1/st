@@ -24,7 +24,7 @@ async function start(t, api = {}) {
     if (path === 'session') {
       await api.wait;
       if (api.down) return route.abort();
-      const user = api.ref && { ref: api.ref, name: api.ref, methods: api.methods || ['google'], meditation: 0, epoch: 1, ...!api.old && { achievements: api.records[api.ref] || empty } };
+      const user = api.ref && { ref: api.ref, name: api.ref, methods: api.methods || ['google'], meditation: 0, epoch: 1, icon: api.icon || '', called: !!api.called, ...!api.old && { achievements: api.records[api.ref] || empty } };
       return route.fulfill({ json: { enabled: true, deletable: true, csrf: 'test', user } });
     }
     if (path === 'logout') { api.ref = null; return route.fulfill({ json: { ok: true } }); }
@@ -239,17 +239,16 @@ test('30個あり、どれにもアイコンがある。見ただけのブラウ
 test('一覧の区分には数を出さず、途中の実績だけに進み具合を出す', async t => {
   const { open } = await start(t);
   const page = await open();
-  await page.evaluate(() => { earn('mat'); earn('file', 'about'); earn('ten'); earn('zen', 'forest'); });
+  await page.evaluate(() => { earn('mat'); earn('file', 'about'); earn('zen', 'forest'); });
   const view = await page.evaluate(() => {
     const box = document.createElement('div'); box.innerHTML = achievementsHTML();
     const text = id => box.querySelector(`[data-ach="${id}"]`).textContent;
     return { heads: [...box.querySelectorAll('h2')].map(e => e.textContent).join(''),
-      file: text('file'), ten: text('ten'), zen: text('zen'), on: [...box.querySelectorAll('.ach-row.on')].map(e => e.dataset.ach),
+      file: text('file'), zen: text('zen'), on: [...box.querySelectorAll('.ach-row.on')].map(e => e.dataset.ach),
       groups: ACH_GROUPS.map(g => g.items.map(a => !!a.secret)) };
   });
   assert.doesNotMatch(view.heads, /\d/);
   assert.match(view.file, /1 \/ 5/);
-  assert.match(view.ten, /1 \/ 10/);
   assert.doesNotMatch(view.zen, /\d|瞑想/); // 隠した実績は、進み具合も見せない
   assert.deepEqual(view.on, ['mat']);
   // 隠した実績は、中身に合う区分の最後に置く
@@ -288,14 +287,40 @@ test('質問、ポート、明暗の切り替え、肩書き、choreomania で�
   assert.ok((await got(page)).includes('dnc'));
 });
 
-test('20個のときにそろえた印は引き継がず、30個そろえたときに知らせる', async t => {
+test('採決で3人とも反対したときと、プロフィールを編集したときに取れる', async t => {
+  const { api, open } = await start(t);
+  const page = await open();
+  await page.evaluate(() => { earnFromReply(null, { mode: 'vote', against: 2 }); earnFromReply(null, { mode: 'debate' }); });
+  assert.equal((await got(page)).includes('rej'), false);
+  await page.evaluate(() => earnFromReply(null, { mode: 'vote', against: 3 }));
+  assert.ok((await got(page)).includes('rej'));
+  api.ref = 'alice';
+  await page.evaluate(() => refreshAccount());
+  assert.equal((await got(page)).includes('pic'), false);
+  // 写真だけでも、名前だけでも取れる
+  for (const [ref, edit] of [['alice', { icon: 'data:image/png;base64,iVBORw0KGgo=' }], ['bob', { icon: '', called: true }]]) {
+    Object.assign(api, { ref }, edit);
+    await page.evaluate(() => refreshAccount());
+    assert.ok((await got(page)).includes('pic'), ref);
+  }
+});
+
+test('タブの名前は、日本語の画面でも英語で出す', async t => {
+  const { open } = await start(t);
+  const page = await open();
+  await page.evaluate(() => openAchievements());
+  assert.equal(await page.evaluate(() => currentLang), 'ja');
+  assert.match(await page.locator('[role="tab"][aria-selected="true"]').first().textContent(), /Achievements/);
+});
+
+test('中身を入れ替える前にそろえた印は引き継がず、今の30個をそろえたときに知らせる', async t => {
   const { api, open } = await start(t);
   const page = await open();
   const all = await page.evaluate(() => ACHIEVEMENTS.map(a => a.id));
   api.ref = 'alice';
-  api.records.alice = { got: Object.fromEntries([...all.filter(id => id !== 'faq'), 'all20'].map(id => [id, 1700000000000])), parts: {} };
+  api.records.alice = { got: Object.fromEntries([...all.filter(id => id !== 'faq'), 'all20', 'all30', 'look8'].map(id => [id, 1700000000000])), parts: {} };
   await page.evaluate(() => refreshAccount());
-  assert.equal(await page.evaluate(() => achGot(ACH_PLATINUM)), false);
+  assert.deepEqual(await page.evaluate(() => ACH_ALL.filter(a => a.tier === 'p' && !achGot(a)).map(a => a.id)), ['look8', 'all30']);
   await page.evaluate(() => earn('faq'));
   assert.equal(await page.evaluate(() => achGot(ACH_PLATINUM)), true);
 });
@@ -311,7 +336,7 @@ test('区分を全部取ると、区分のトロフィーが出て、知らせ�
   });
   // 遊ぶ の、最後の1つを残して取る
   await page.evaluate(() => {
-    const play = ACH_GROUPS.find(g => g.id === 'play').items.filter(a => a.id !== 'mat');
+    const play = ACH_GROUPS.find(g => g.id === 'play7').items.filter(a => a.id !== 'mat');
     for (const a of play) for (let i = 0; i < (a.need || 1); i++) earn(a.id, 'p' + i);
   });
   assert.deepEqual(await done(), []);
@@ -326,14 +351,14 @@ test('区分を全部取ると、区分のトロフィーが出て、知らせ�
   // トロフィーができる前にそろえていた人には、開いたときに渡す
   await page.evaluate(key => {
     const record = JSON.parse(localStorage.getItem(key));
-    delete record.got[ACH_GROUPS.find(g => g.id === 'play').trophy.id];
+    delete record.got[ACH_GROUPS.find(g => g.id === 'play7').trophy.id];
     localStorage.setItem(key, JSON.stringify(record));
   }, KEY);
   await page.reload();
   await page.waitForFunction(() => booted && achReady);
   assert.deepEqual(await done(), ['遊ぶ']);
   // 知らせから、その区分まで送る
-  await page.evaluate(() => openAchievements(ACH_GROUPS.find(g => g.id === 'play').trophy.id));
+  await page.evaluate(() => openAchievements(ACH_GROUPS.find(g => g.id === 'play7').trophy.id));
   assert.equal(await page.evaluate(() => document.activeElement.firstChild.textContent), '遊ぶ');
 });
 
