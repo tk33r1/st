@@ -32,6 +32,7 @@ async function start(t, api = {}) {
       const sent = req.postDataJSON(), owner = req.headers()['x-st-account'];
       api.writes.push(owner);
       if (api.fail) return route.abort();
+      await api.slow;
       const saved = api.records[owner] || empty, got = { ...sent.got, ...saved.got }, parts = {};
       for (const id of new Set([...Object.keys(saved.parts), ...Object.keys(sent.parts)])) if (!got[id]) parts[id] = [...new Set([...(saved.parts[id] || []), ...(sent.parts[id] || [])])];
       return route.fulfill({ json: { achievements: api.records[owner] = { got, parts } } });
@@ -149,6 +150,32 @@ test('サインインの状態を読めない間は、前の人の記録のま�
   assert.deepEqual(Object.keys(api.records.alice.got).sort(), ['hrt', 'mat']);
   assert.deepEqual(await got(page), []);
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('tk.achievements'))), []);
+});
+
+test('閉じている間にサインアウトした人の記録は残さず、送っている途中に取った分もサインアウトの前に送る', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice';
+  const page = await open();
+  await page.evaluate(() => earn('mat'));
+  await page.waitForFunction(() => !!achSaved.got.mat);
+  api.ref = null;
+  await page.reload();
+  await page.waitForFunction(() => booted && achReady);
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('tk.achievements'))), []);
+  api.ref = 'alice';
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await got(page), ['mat']);
+  let go;
+  api.slow = new Promise(done => { go = done; });
+  await page.evaluate(() => { earn('hrt'); sendAchievements(); });
+  await page.waitForFunction(() => achUnsaved());
+  await page.evaluate(() => { earn('pal'); openAccount(); });
+  await page.locator('[data-value="logout"]').click();
+  go();
+  await page.waitForFunction(() => !account.user);
+  assert.deepEqual(Object.keys(api.records.alice.got).sort(), ['hrt', 'mat', 'pal']);
+  // 入口はアカウントのメニューだけ。補完やコマンドパレットには並べない
+  assert.equal(await page.evaluate(() => availableCmdKeys().includes('achievements')), false);
 });
 
 test('サーバーがまだ対応していなければ送らず、サインアウトしても記録を消さない', async t => {

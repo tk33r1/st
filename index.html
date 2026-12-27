@@ -6661,7 +6661,7 @@ function cleanAgentAlternativesItem(item) {
     // Commands that stay runnable but are never advertised (Tab completion, IntelliSense,
     // Command Palette, side-bar search). 'sudo' is a hidden mechanic — listing it would
     // give away the akutagawa easter egg before the letter hints at it.
-    const UNLISTED_CMDS = new Set(['sudo', 'satori']);
+    const UNLISTED_CMDS = new Set(['sudo', 'satori', 'achievements']);
     // The extension a hidden command is delivered by. Almost always itself, but `rebuild`
     // rides on `meltdown` and has no marketplace entry of its own — which is why installing
     // `rebuild` directly (e.g. from `?cmd=rebuild`) put an extension in the set that nothing
@@ -11061,7 +11061,7 @@ function cleanAgentAlternativesItem(item) {
       if (achGot(a)) return;
       if (a.need) {
         const parts = achState.parts[id] ||= [];
-        part ??= crypto.randomUUID().slice(0, 8); // 回数を数えるもの。別の端末の回数と足し合わせられるよう、乱数で見分ける
+        part ??= Math.random().toString(36).slice(2, 10); // 回数を数えるもの。別の端末の回数と足し合わせられるよう、乱数で見分ける
         if (parts.includes(part)) return;
         parts.push(part);
       } else achAward(a);
@@ -11072,7 +11072,7 @@ function cleanAgentAlternativesItem(item) {
       for (const a of ACHIEVEMENTS) if (a.need && !achGot(a) && achDone(a) >= a.need) achAward(a);
       if (!achGot(ACH_PLATINUM) && achCount() === ACHIEVEMENTS.length) achAward(ACH_PLATINUM);
       let stored = true;
-      try { localStorage.setItem(achKey(), JSON.stringify(achState)); } catch (_) { stored = false; }
+      try { localStorage.setItem(achKey(), JSON.stringify({ ...achState, saved: !!achSaved && !achUnsaved() })); } catch (_) { stored = false; }
       renderAchievements();
       achWatch();
       saveAchievements();
@@ -11080,18 +11080,18 @@ function cleanAgentAlternativesItem(item) {
     }
 
     // アカウントへの保存。まだ送っていない分があるときだけ送り、返ってきた記録（ほかの端末の分も入っている）と合わせる
-    let achSaving = false, achSaveTimer = 0;
+    let achSending = Promise.resolve(), achSaveTimer = 0;
     const achUnsaved = () => !!achSaved && (Object.keys(achState.got).some(id => !achSaved.got[id])
       || Object.entries(achState.parts).some(([id, parts]) => parts.some(p => !achSaved.parts[id]?.includes(p))));
     function saveAchievements() {
       clearTimeout(achSaveTimer);
-      if (achOwner && achUnsaved()) achSaveTimer = setTimeout(sendAchievements, 1000);
+      if (achOwner && achUnsaved()) achSaveTimer = setTimeout(() => sendAchievements(), 1000);
     }
-    async function sendAchievements() {
+    // 送っている途中なら、終わってからもう一度確かめる。leaving は、サインアウトの直前
+    const sendAchievements = leaving => achSending = achSending.then(() => postAchievements(leaving));
+    async function postAchievements(leaving) {
       const owner = achOwner;
       if (!owner || account?.user?.ref !== owner || !achUnsaved()) return;
-      if (achSaving) return saveAchievements();
-      achSaving = true;
       try {
         const { achievements } = await accountRequest('POST', 'achievements', achState);
         if (achOwner !== owner || !achievements) return;
@@ -11101,20 +11101,24 @@ function cleanAgentAlternativesItem(item) {
         storeAchievements();
       } catch (error) {
         // 送れなかった分はこのブラウザに残り、次に取ったときか、開き直したときに送る
-        if (achOwner !== owner || account?.user?.ref !== owner) return;
+        if (leaving || achOwner !== owner || account?.user?.ref !== owner) return;
         if (error.status === 401) accountSignedOut();
         else if (error.code === 'account_changed') await refreshAccount().catch(() => {});
-      } finally { achSaving = false; }
+      }
+    }
+    // サインアウトした人の記録は、このブラウザに残さない（まだ送れていない分は、次のサインインで送る）
+    function dropAchievements(owner) {
+      const key = ACH_KEY + '.' + owner;
+      if (achStored(key)?.saved) { try { localStorage.removeItem(key); } catch (_) {} }
     }
     // サインインの状態が分かるたびに、だれの記録を見せるかを合わせる
     function restoreAchievements() {
       // 通信の失敗で状態が分からない間は、このブラウザで最後にサインインしていた人の記録を見せる
-      const owner = account ? account.user?.ref || '' : safeGet(ACH_KEY + '.owner') || '', changed = owner !== achOwner;
+      const last = safeGet(ACH_KEY + '.owner') || '', owner = account ? account.user?.ref || '' : last, changed = owner !== achOwner;
       try { if (owner) localStorage.setItem(ACH_KEY + '.owner', owner); else localStorage.removeItem(ACH_KEY + '.owner'); } catch (_) {}
+      if (last && last !== owner) dropAchievements(last); // 閉じている間にサインアウトしていたときも
       if (changed && achOwner) {
-        // サインアウトした人の記録は、このブラウザに残さない（まだ送れていない分は、次のサインインで送る）
-        readAchievements();
-        if (achSaved && !achUnsaved()) { try { localStorage.removeItem(achKey()); } catch (_) {} }
+        if (achOwner !== last) dropAchievements(achOwner);
         achState = { got: {}, parts: {} };
         achToasts = [];
       }
@@ -21121,7 +21125,7 @@ function accountReadSettings() {
           // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
           // 動いている同期は直前の変更を含まないことがあるので、終わってからもう一度動かす
           const send = () => accountSync.run(owner).catch(() => {});
-          await Promise.race([Promise.all([accountSyncing() && send().then(send), sendAchievements()]), new Promise(done => setTimeout(done, 5000))]);
+          await Promise.race([Promise.all([accountSyncing() && send().then(send), sendAchievements(true)]), new Promise(done => setTimeout(done, 5000))]);
           if (account.user?.ref !== owner) return;
           // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
           await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
