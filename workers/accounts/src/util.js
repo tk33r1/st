@@ -17,6 +17,17 @@ export async function hmac(secret, text) {
   return base64url(await crypto.subtle.sign('HMAC', key, bytes(text)));
 }
 
+// 定数時間比較。Workers では Web Crypto の timingSafeEqual を使い、Node の試験では定数時間ループにフォールバックする
+export function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const x = bytes(a), y = bytes(b);
+  if (x.byteLength !== y.byteLength) return false;
+  if (typeof crypto.subtle?.timingSafeEqual === 'function') return crypto.subtle.timingSafeEqual(x, y);
+  let diff = 0;
+  for (let i = 0; i < x.byteLength; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
 // Cookie。__Host- で始まる自分の名前だけを読む。同じ名前が2つ届いたら、どちらも信じない
 export function readCookie(request, name) {
   const found = (request.headers.get('Cookie') || '').split(';').map(part => part.trim())

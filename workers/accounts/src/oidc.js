@@ -20,11 +20,13 @@ function keySet(issuer) {
 // パスワードの有無を、本人のトークンで聞く先（My Account API）。Management API の一覧には、決めてある人でも載らなかった（設計書の 7）。
 // メールアドレスかパスキーの画面へ直接進むときだけ、このトークンも頼む
 const accountApi = env => env.AUTH0_ACCOUNT_API === 'true' ? issuerOf(env) + 'me/' : null;
-export const ASKED = /^me(-signup)?\./; // このトークンも頼んだ1回分の nonce の印。断られたら、頼まずにやり直す（index.js の callback）
-export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '', hint = '', ask = true } = {}) {
+export const ASKED = /^(?:(?:ja|en)\.)?me(-signup)?\./; // このトークンも頼んだ1回分の nonce の印。断られたら、頼まずにやり直す（index.js の callback）
+export const langOfNonce = nonce => /^(ja|en)\./.exec(String(nonce || ''))?.[1] || '';
+export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '', hint = '', ask = true, lang = '' } = {}) {
   // mark は、戻るページの印（index.js の pageOf）
   const audience = ask && connection && connection === env.AUTH0_PASSKEY_CONNECTION ? accountApi(env) : null;
-  const state = randomToken() + mark, nonce = (audience ? signup ? 'me-signup.' : 'me.' : '') + randomToken(), verifier = randomToken();
+  const locale = lang === 'ja' || lang === 'en' ? lang : '';
+  const state = randomToken() + mark, nonce = (locale ? locale + '.' : '') + (audience ? signup ? 'me-signup.' : 'me.' : '') + randomToken(), verifier = randomToken();
   const url = new URL('authorize', issuerOf(env));
   url.search = new URLSearchParams({
     response_type: 'code',
@@ -43,6 +45,8 @@ export async function authorizeRequest(env, { signup = false, connection = null,
     ...(connection ? { connection } : {}),
     // メールアドレスの欄に、最初から入れておく
     ...(hint ? { login_hint: hint } : {}),
+    // Auth0 の画面の言語を、tk.st で選んでいる言語に合わせる
+    ...(locale ? { ui_locales: locale } : {}),
   }).toString();
   return { url: url.toString(), state, nonce, verifier };
 }

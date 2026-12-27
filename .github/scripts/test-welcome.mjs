@@ -393,22 +393,16 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   assert.ok((await page.locator('#site-account .layout-head').boundingBox()).height > 28);
   await page.evaluate(() => renderAccount());
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
-  await page.click('#account-options [data-value="manage"]');
-  await page.getByRole('dialog', { name: 'Manage account', exact: true }).waitFor();
-  await afterLayout(page);
-  assert.equal((await page.locator('#account-title').boundingBox()).height, 1);
   // 同期が停止しているときだけ、説明と再開ボタンを表示する。
   const resume = page.locator('#account-options [data-value="sync"]');
   assert.ok(await page.evaluate(() => accountSyncing()));
-  assert.doesNotMatch(await page.textContent('#account-options'), /MAGI sync/);
   assert.equal(await resume.count(), 0);
   await page.evaluate(() => { accountSync.turnOff(); renderAccount(true); });
-  assert.match(await page.textContent('#account-options'), /MAGI sync.*Stopped on this device/);
-  assert.equal(await resume.textContent(), 'Resume');
+  assert.match(await page.textContent('#account-options'), /Sync is stopped/);
+  assert.equal(await resume.textContent(), 'Resume sync');
   await page.evaluate(() => { accountSync.turnOn(account.user.ref, account.user.epoch); renderAccount(true); });
   assert.equal(await resume.count(), 0);
-  await page.click('#account-close');
-  await page.click('[data-act="account"]');
+  assert.equal(await page.locator('#account-options [data-value="manage"]').count(), 1);
   await page.click('#account-options [data-value="logout"]');
   await page.waitForFunction(() => !accountDialog.open && !account.user);
   assert.match(await page.textContent('#toast-container'), /Signed out/);
@@ -416,7 +410,7 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
 });
 
 for (const [width, height] of [[1440, 900], [320, 640]]) {
-  test(`アカウント: サインインの画面は中央に出て、選んだ方法を送る（${width}px）`, async t => {
+  test(`アカウント: 統合サインイン画面は中央に出て、選んだ方法・言語を送り、前回使用バッジと赤エラーを出す（${width}px）`, async t => {
     const page = await start(t, width, height), sent = [];
     let methods = ['google', 'github', 'line', 'passkey'];
     await page.route('**/user/api/**', route => {
@@ -424,21 +418,24 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
       sent.push(route.request().postDataJSON());
       return route.fulfill({ status: 503, json: { error: 'login_disabled' } });
     });
-    await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
+    await page.evaluate(() => { localStorage.setItem('tk.account.preview', '1'); localStorage.setItem('tk.account.last_method', 'google'); });
     await page.reload();
     await page.waitForFunction(() => account);
     await page.evaluate(() => openAccount('signin'));
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
-    assert.equal(await page.locator('#account-options .account-lead').count(), 0);
-    for (const [view, value, method] of [['', 'google', 'google'], ['', 'github', 'github'], ['', 'line', 'line'], ['', 'email', 'passkey'], ['signup', 'email', 'passkey']]) {
-      if (view) { await page.click('#account-options [data-value="switch"]'); assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'switch'); }
+    assert.equal(await page.textContent('#account-title'), 'Sign in / Create account');
+    assert.match(await page.textContent('#account-options .account-lead'), /Save your AI chats and progress/);
+    assert.equal(await page.locator('#account-options .account-divider').count(), 1);
+    assert.equal(await page.locator('#account-options [data-value="google"] .account-last-badge').textContent(), 'Last used');
+    for (const [value, method] of [['google', 'google'], ['github', 'github'], ['line', 'line'], ['email', 'passkey']]) {
       await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
-      assert.deepEqual(sent.at(-1), { intent: view || 'login', method });
+      assert.deepEqual(sent.at(-1), { intent: 'login', method, lang: 'en' });
     }
-    assert.match(await page.textContent('#account-options [role="status"]'), /Could not open/);
+    assert.match(await page.textContent('#account-options .account-alert.is-error[role="alert"]'), /Could not open/);
+    assert.deepEqual(await page.locator('#account-options .account-small a').evaluateAll(all => all.map(el => el.getAttribute('href'))), ['/terms/en/', '/privacy/en/']);
     // 接続を設定していない方法は出さない
     methods = ['google', 'passkey'];
     await page.reload();
@@ -448,14 +445,14 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
   });
 }
 
-test('アカウント: 未サインインでは、左下で小さなメニュー、タイトルバーのボタンでサインインの画面が開く', async t => {
+test('アカウント: 未サインインでは、左下で小さなメニュー、タイトルバーのボタンで統合サインイン画面が開き、閉じたら元のボタンへ戻る', async t => {
   const page = await start(t, 390, 844);
   let user = null;
   await page.route('**/user/api/**', route => route.fulfill({ json: { enabled: true, csrf: 'c', methods: ['google', 'passkey'], user } }));
   await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
   await page.reload();
   await page.click('[data-act="account"]');
-  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'achievements', 'privacy', 'terms']);
+  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'achievements', 'privacy', 'terms']);
   // 規約などの言葉と順番は、下の帯と同じ（日本語と英語）
   for (const lang of ['ja', 'en']) {
     await page.evaluate(lang => { setLanguage(lang); renderAccount(true); }, lang);
@@ -464,6 +461,10 @@ test('アカウント: 未サインインでは、左下で小さなメニュー
     assert.deepEqual(menu, (await page.locator('.copyright-text a').allInnerTexts()).slice(0, 2));
   }
   assert.equal(await page.locator('#site-account.centered').count(), 0);
+  assert.equal(await page.getAttribute('[data-act="account"]', 'aria-expanded'), 'true');
+  await page.click('#account-options [data-value="signin"]');
+  assert.equal(await page.locator('#site-account.centered.sign-in').count(), 1);
+  assert.equal(await page.getAttribute('[data-act="account"]', 'aria-expanded'), 'false');
   await page.keyboard.press('Escape');
   await page.click('#btn-toggle-agent');
   await page.click('#btn-more-agent');
@@ -472,6 +473,8 @@ test('アカウント: 未サインインでは、左下で小さなメニュー
   await page.click('#btn-sign-in');
   assert.equal(await page.locator('#site-account.centered.sign-in').count(), 1);
   assert.equal(await page.locator('#agent-settings-panel').count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-sign-in');
   user = { ref: 'me', epoch: 1, name: 'T', methods: ['google'] };
   await page.reload();
   await page.waitForFunction(() => account?.user);

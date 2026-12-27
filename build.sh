@@ -88,7 +88,9 @@ printf '{"commit":"%s","built_at":"%s"}\n' "${CF_PAGES_COMMIT_SHA:-$(git rev-par
 
 # 3. 出来上がりを確かめる（足りない・余計なものがあれば、デプロイさせずに止める）
 fail() { echo "build.sh: $*" >&2; exit 1; }
-for f in index.html 404.html 404-game.js _redirects robots.txt sitemap.xml favicon.ico \
+for f in index.html 404.html 404-game.js _redirects _headers robots.txt sitemap.xml favicon.ico \
+         account/index.html account/theme.js account/account.css account/account.js \
+         terms/en/index.html privacy/en/index.html \
          game/reverse-recaptcha/index.html magi-app/www/index.html assets/vendor/SOURCES.json \
          assets/japanese-search.js assets/search-ui.js assets/search-ui.css assets/search-data.js assets/search-json-worker.js \
          data/deploy.json status/index.html design/index.html design/system.css data/site-keyword.json data/site-readings.json data/tools-readings.json data/game-readings.json \

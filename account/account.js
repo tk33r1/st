@@ -1,0 +1,1354 @@
+// tk.st アカウント管理ページ（/account/）。
+// アクセス解析（GTM・Ahrefs・Clarity）の無い専用ページとして、高権限操作（2段階認証・回復コード・
+// メールアドレス変更・パスキー管理・端末管理・アカウント削除）をトップページから分離する。
+(function () {
+  'use strict';
+
+  const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  const safeGet = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+  const safeSet = (key, val) => { try { val === null ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch (_) {} };
+  const langKey = 'tk.language', colorKey = 'magi_color_mode';
+  const accountStartKey = 'tk.account.start', accountFlowKey = 'tk.account.flow', accountManageKey = 'tk.account.manage';
+  const accountLastMethodKey = 'tk.account.last_method', accountPendingMethodKey = 'tk.account.pending_method';
+  const accountKeyKey = 'tk.account.key', accountBareKey = 'tk.account.bare', accountMailKey = 'tk.account.mail', accountAppKey = 'tk.account.totp';
+  const ACH_KEY = 'tk.achievements.v1';
+  const coarsePointer = matchMedia('(pointer: coarse)');
+
+  let currentLang = document.documentElement.lang === 'ja' ? 'ja' : 'en';
+  const tr = (en, ja) => currentLang === 'ja' && ja != null ? ja : en;
+  const isImeKey = e => e.isComposing || e.keyCode === 229;
+  const confirmDiscard = () => confirm(tr('Discard what you entered and leave?', '入力した内容を破棄しますか？'));
+
+  const panel = document.getElementById('site-account');
+  const titleEl = document.getElementById('account-title');
+  const accountOptions = document.getElementById('account-options');
+  const langBtn = document.getElementById('acc-lang');
+  const themeBtn = document.getElementById('acc-theme');
+  const homeLink = document.getElementById('acc-home');
+  const toastEl = document.getElementById('acc-toast');
+  let toastTimer = 0;
+
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 5000);
+  }
+
+  function paintChrome() {
+    document.documentElement.lang = currentLang;
+    document.title = tr('Account | tk.st', 'アカウント | tk.st');
+    langBtn.textContent = currentLang === 'ja' ? 'EN' : '日本語';
+    langBtn.setAttribute('aria-label', currentLang === 'ja' ? 'Switch to English' : '日本語に切り替え');
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.setAttribute('aria-label', dark ? tr('Switch to light mode', 'ライトモードに切り替え') : tr('Switch to dark mode', 'ダークモードに切り替え'));
+    themeBtn.setAttribute('title', themeBtn.getAttribute('aria-label'));
+    homeLink.setAttribute('aria-label', tr('Back to tk.st', 'tk.st に戻る'));
+  }
+
+  langBtn.addEventListener('click', () => {
+    currentLang = currentLang === 'ja' ? 'en' : 'ja';
+    safeSet(langKey, currentLang);
+    paintChrome();
+    renderAccount(false, '', true);
+  });
+
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    safeSet(colorKey, next);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = next === 'dark' ? '#181d21' : '#f5f7f8';
+    paintChrome();
+  });
+
+  addEventListener('tk-prefs-change', () => {
+    const nextLang = document.documentElement.lang === 'ja' ? 'ja' : 'en';
+    const langChanged = nextLang !== currentLang;
+    currentLang = nextLang;
+    paintChrome();
+    renderAccount(false, '', langChanged);
+  });
+
+  const ACCOUNT_METHODS = { google: 'Google', github: 'GitHub', line: 'LINE', passkey: ['Email', 'メールアドレス'] };
+  const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
+  const rowName = method => method === 'passkey' ? tr('Password', 'パスワード') : methodName(method);
+  const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => hasOwn(ACCOUNT_METHODS, method));
+  const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome' };
+  const passkeyStore = key => key.store ? tr(key.store, PASSKEY_STORES[key.store] || key.store) : tr('Passkey', 'パスキー');
+  const passkeyName = key => key.name || passkeyStore(key);
+  const accountDay = time => {
+    const day = new Date(time);
+    return day.toLocaleDateString(tr('en-US', 'ja-JP'), { month: 'short', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+      .replace(/(\d)([年月日])/g, '$1\u2060$2').replace(/([年月])/g, '$1\u2060');
+  };
+  const passkeyFacts = key => {
+    const day = key.created && accountDay(key.created);
+    const device = key.device === 'Mac' ? tr('a Mac or iPad', 'Mac か iPad') : key.device === 'iOS' ? tr('an iPhone or iPad', 'iPhone か iPad') : key.device;
+    return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? ' ' + device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : '',
+      key.synced === false ? tr('Not synced', '同期なし') : ''].filter(Boolean).join(tr(' · ', '・'));
+  };
+  const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : ''].filter(Boolean).join(tr(' · ', '・'));
+  const deviceName = ({ device, browser }) => {
+    const place = device === 'Mac' ? tr('Mac or iPad', 'Mac か iPad') : device, app = browser === 'app' ? tr('MAGI app', 'MAGI アプリ') : browser;
+    return place && app ? tr(`${app} on ${place}`, `${place} の ${app}`) : place || app || tr('Unknown device', '不明な端末');
+  };
+
+  let account = null, accountBusy = false, accountBusyValue = '', accountNote = '', accountNoteKind = 'info', accountNoteContact = false;
+  let accountDeleting = false, accountView = 'manage', accountManaging = false, accountAppRef = '';
+  let accountPasskey, accountPasskeyRemovable = false, accountGate = null, accountGateEnds = 0, accountGateTimer, accountGateTurn = 0, accountPassword, accountEmail = { ref: '', value: '' };
+  let accountTotp, accountPasskeys = [], accountEmails = {}, accountMailable = false;
+  let accountDevices, accountDevice = null, accountKeyDraft = null;
+  let accountMail = null, accountApp = null, accountCodes = null, accountAppCode = '', accountHold = false, accountDraft = null;
+  let accountQr = null;
+
+  function setNote(message, kind = 'info', contact = false) {
+    accountNote = message || '';
+    accountNoteKind = kind;
+    accountNoteContact = !!contact;
+  }
+
+  const savedPasskey = () => { try { return JSON.parse(sessionStorage.getItem(accountKeyKey)); } catch (_) { return null; } };
+  const savePasskey = key => { try { key ? sessionStorage.setItem(accountKeyKey, JSON.stringify(key)) : sessionStorage.removeItem(accountKeyKey); } catch (_) {} };
+  const passwordless = () => { try { return accountPassword === false || accountPassword === undefined && !!account?.user && sessionStorage.getItem(accountBareKey) === account.user.ref; } catch (_) { return false; } };
+  const keepMail = mail => {
+    accountMail = mail;
+    try { mail ? sessionStorage.setItem(accountMailKey, JSON.stringify({ ref: account.user.ref, to: mail.to, sentTo: mail.sentTo, until: mail.until })) : sessionStorage.removeItem(accountMailKey); } catch (_) {}
+  };
+  const keptMail = () => {
+    try {
+      const mail = JSON.parse(sessionStorage.getItem(accountMailKey));
+      return mail && mail.ref === account?.user?.ref && mail.sentTo && mail.until > Date.now() ? { to: mail.sentTo, sentTo: mail.sentTo, until: mail.until, sent: true, code: '' } : null;
+    } catch (_) { return null; }
+  };
+  const keepApp = app => {
+    accountApp = app;
+    try { app ? sessionStorage.setItem(accountAppKey, JSON.stringify({ ref: account.user.ref, until: app.until, at: app.at })) : sessionStorage.removeItem(accountAppKey); } catch (_) {}
+  };
+  const keptApp = () => { try { const app = JSON.parse(sessionStorage.getItem(accountAppKey)); return app && app.ref === account?.user?.ref && app.until > Date.now() ? app : null; } catch (_) { return null; } };
+
+  const loadQr = () => accountQr ||= new Promise((done, failed) => {
+    if (window.QRCore) return done(window.QRCore);
+    const script = document.createElement('script');
+    script.src = '/tools/qr-palette/qr-core.js?v=20260918_1';
+    script.onload = () => window.QRCore ? done(window.QRCore) : failed();
+    script.onerror = failed;
+    document.head.append(script);
+  }).catch(error => { accountQr = null; throw error; });
+
+  function forgetAuth0() {
+    accountDevices = undefined;
+    accountPasskey = accountPassword = undefined;
+    setGate(null);
+    accountPasskeys = [];
+    accountEmails = {};
+    accountMailable = false;
+    accountTotp = undefined;
+    accountEmail = { ref: '', value: '' };
+  }
+  const shutNote = () => tr('You now sign in with your passkey. Your password is off, and other devices were signed out.', 'これからはパスキーで入ります。パスワードはオフになり、ほかの端末はサインアウトしました。');
+  function setGate(gate, left = 0) {
+    clearTimeout(accountGateTimer);
+    accountGate = gate;
+    accountGateEnds = Date.now() + left;
+    if (gate === 'open') accountGateTimer = setTimeout(() => {
+      accountGate = 'shut';
+      if (accountView === 'password-reset') accountView = 'password-settings';
+      if (['manage', 'password-settings'].includes(accountView)) renderAccount();
+    }, left);
+  }
+
+  function recordAccountAchievements(owner, entries) {
+    if (!owner || account?.user?.ref !== owner || !entries.length) return;
+    const key = ACH_KEY + '.' + owner;
+    const base = account.user.achievements;
+    const rec = { got: {}, parts: {} };
+    const mergeFrom = src => {
+      if (!src || typeof src !== 'object') return;
+      if (src.got && typeof src.got === 'object' && !Array.isArray(src.got)) {
+        for (const [k, v] of Object.entries(src.got)) if (!rec.got[k] && Number.isSafeInteger(v) && v > 0) rec.got[k] = v;
+      }
+      if (src.parts && typeof src.parts === 'object' && !Array.isArray(src.parts)) {
+        for (const [k, list] of Object.entries(src.parts)) {
+          if (rec.got[k] || !Array.isArray(list)) continue;
+          rec.parts[k] = [...new Set([...(rec.parts[k] || []), ...list.filter(v => typeof v === 'string')])];
+        }
+      }
+    };
+    mergeFrom(base);
+    try { mergeFrom(JSON.parse(localStorage.getItem(key) || 'null')); } catch (_) {}
+    let changed = false;
+    for (const [id, part] of entries) {
+      if (part) {
+        if (!rec.got[id]) {
+          const list = rec.parts[id] || [];
+          if (!list.includes(part)) { rec.parts[id] = [...list, part]; changed = true; }
+        }
+      } else if (!rec.got[id]) {
+        rec.got[id] = Date.now();
+        delete rec.parts[id];
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    try { localStorage.setItem(key, JSON.stringify({ ...rec, saved: false })); } catch (_) {}
+    if (base !== undefined) {
+      accountRequest('POST', 'achievements', rec).then(({ achievements }) => {
+        if (account?.user?.ref !== owner || !achievements) return;
+        account.user.achievements = achievements;
+        try { localStorage.setItem(key, JSON.stringify({ ...achievements, saved: true })); } catch (_) {}
+      }).catch(() => {});
+    }
+  }
+
+  function clearAccountAchievements(owner, deleted = false) {
+    try {
+      const key = ACH_KEY + '.' + owner;
+      if (deleted) localStorage.removeItem(key);
+      else {
+        const stored = JSON.parse(localStorage.getItem(key) || 'null');
+        if (stored?.saved) localStorage.removeItem(key);
+      }
+      if (localStorage.getItem(ACH_KEY + '.owner') === owner) localStorage.removeItem(ACH_KEY + '.owner');
+    } catch (_) {}
+  }
+
+  function markSyncLeft(owner, deleted = false) {
+    try {
+      const raw = localStorage.getItem('magi_sync_v1');
+      if (!raw) return;
+      const state = JSON.parse(raw);
+      if (!state || state.v !== 1) return;
+      if (deleted) {
+        state.on = false;
+        delete state.left;
+      } else if (state.owner === owner) {
+        state.on = false;
+        state.left = true;
+      }
+      localStorage.setItem('magi_sync_v1', JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  async function accountRequest(method, path, body, retried = false) {
+    const ref = account?.user?.ref, text = body ? JSON.stringify(body) : undefined;
+    const response = await fetch('/user/api/' + path, {
+      method, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(30000),
+      headers: { ...(ref ? { 'X-ST-Account': ref } : {}), ...(body ? { 'Content-Type': 'application/json', ...(account?.csrf ? { 'X-ST-CSRF': account.csrf } : {}) } : {}) },
+      body: text,
+    });
+    const data = await response.json().catch(() => null);
+    if (response.ok && data) return data;
+    if (data?.error === 'invalid_csrf' && !retried && (await refreshAccount()).user?.ref === ref) return accountRequest(method, path, body, true);
+    const error = new Error(data?.error || 'http_' + response.status);
+    error.code = data?.error;
+    error.status = response.status;
+    throw error;
+  }
+
+  function accountSignedOut() {
+    account = { ...(account || {}), user: null };
+    accountDeleting = false;
+    accountView = 'signin';
+    setNote(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'), 'error');
+    renderAccount(true);
+  }
+
+  async function refreshAccount() {
+    const before = account;
+    const current = await accountRequest('GET', 'session');
+    if (account !== before) return account;
+    if (before && before.user?.ref !== current.user?.ref) {
+      accountDeleting = false;
+      forgetAuth0(); keepMail(null); keepApp(null); accountCodes = null; accountAppCode = ''; accountKeyDraft = null; accountDraft = null;
+      setNote('');
+      accountView = current.user ? 'manage' : 'signin';
+    } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
+    account = current;
+    if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
+    return account;
+  }
+
+  async function askPasskey() {
+    const owner = account.user.ref, turn = ++accountGateTurn;
+    accountPasskey = 'asking';
+    const { passkey, removable, password, email, passkeys, emails, mail, gate, left, closed, totp } = await accountRequest('GET', 'passkey').catch(() => ({}));
+    if (account?.user?.ref !== owner) return;
+    if (typeof email === 'string') accountEmail = { ref: owner, value: email };
+    if (closed) setNote([accountNote, shutNote()].filter(Boolean).join(' '), accountNoteKind === 'error' ? 'error' : 'info', accountNoteContact);
+    if (turn === accountGateTurn) setGate(gate || null, left);
+    accountPasskeys = Array.isArray(passkeys) ? passkeys : [];
+    accountEmails = emails || {};
+    accountMailable = !!mail;
+    accountTotp = totp || null;
+    accountPasskey = passkey ?? null;
+    accountPasskeyRemovable = !!removable;
+    accountPassword = password;
+    const earned = [];
+    if (accountPasskeys.length) earned.push(['key', 'passkey']);
+    if (accountTotp?.on) earned.push(['key', 'totp']);
+    recordAccountAchievements(owner, earned);
+    renderAccount();
+    paintEmail();
+  }
+
+  function paintEmail() {
+    const value = accountEmail.ref === account?.user?.ref ? accountEmail.value : '';
+    for (const button of accountOptions.querySelectorAll('[data-value="email"]')) button.hidden = !accountMailable;
+    for (const place of accountOptions.querySelectorAll('.account-email')) {
+      place.textContent = value;
+      (place.closest('.account-field') || place).hidden = !value;
+    }
+  }
+
+  async function askDevices() {
+    const owner = account.user.ref, asking = accountDevices = 'asking';
+    const { devices } = await accountRequest('GET', 'devices').catch(error => { if (error.status === 401 && account?.user?.ref === owner) accountSignedOut(); return {}; });
+    if (account?.user?.ref !== owner || accountDevices !== asking) return;
+    accountDevices = Array.isArray(devices) ? devices : null;
+    renderAccount();
+  }
+  const showDevices = focusKey => { accountDevices = undefined; showAccountView('devices', focusKey); };
+  const accountSignOutDevices = id => accountAction(async () => {
+    const owner = account.user.ref;
+    try { await accountRequest('POST', 'devices/sign-out', id ? { id } : { others: true }); }
+    finally { accountDevices = undefined; if (account?.user?.ref === owner) accountView = 'devices'; }
+    if (account?.user?.ref === owner) setNote(tr('Signed out.', 'サインアウトしました。'), 'info');
+  });
+
+  const accountInitial = () => (Array.from((account.user.name || '').trim())[0] || '•').toUpperCase();
+  function paintAvatar(avatar, icon = account.user.icon, old = avatar.firstElementChild) {
+    if (!icon) { avatar.textContent = accountInitial(); return; }
+    avatar.replaceChildren(old?.src === icon ? old : Object.assign(new Image(), { alt: '', src: icon }));
+  }
+  async function accountImage(file) {
+    const image = new Image(), url = URL.createObjectURL(file);
+    try {
+      image.src = url;
+      await image.decode();
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error('icon_empty');
+      image.alt = '';
+      return image;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function accountIcon({ image, zoom, x, y }) {
+    const { naturalWidth: width, naturalHeight: height } = image, side = Math.min(width, height) / zoom, size = 192;
+    const canvas = document.createElement('canvas'), draw = canvas.getContext('2d');
+    canvas.width = canvas.height = size;
+    draw.imageSmoothingQuality = 'high';
+    const paint = () => draw.drawImage(image, (width - side) / 2 - x * side, (height - side) / 2 - y * side, side, side, 0, 0, size, size);
+    paint();
+    for (const [type, quality] of [['image/webp', .86], ['image/webp', .7], ['image/jpeg', .86], ['image/jpeg', .7], ['image/jpeg', .5]]) {
+      if (type === 'image/jpeg') { draw.fillStyle = '#fff'; draw.fillRect(0, 0, size, size); paint(); }
+      const data = canvas.toDataURL(type, quality);
+      if (data.startsWith(`data:${type};`) && data.length <= 24000) return data;
+    }
+    throw new Error('icon_too_large');
+  }
+
+  async function accountStart(intent, method, more, buttonValue = '') {
+    if (accountBusy) return;
+    accountBusy = true; accountBusyValue = buttonValue; setNote(''); renderAccount();
+    try { passwordless() ? sessionStorage.setItem(accountBareKey, account.user.ref) : sessionStorage.removeItem(accountBareKey); } catch (_) {}
+    try {
+      const { url } = await accountRequest('POST', 'login', { intent, method, page: 'account', lang: currentLang, ...more });
+      try {
+        sessionStorage.setItem(accountFlowKey, String(Date.now()));
+        if (intent === 'login' || intent === 'signup') {
+          if (accountManaging) sessionStorage.setItem(accountManageKey, accountAppRef || '1');
+          else sessionStorage.removeItem(accountManageKey);
+          localStorage.setItem(accountStartKey, String(Date.now()));
+          if (method) localStorage.setItem(accountPendingMethodKey, method);
+        }
+      } catch (_) {}
+      location.assign(url);
+    } catch (error) {
+      accountBusy = false; accountBusyValue = '';
+      if (error.status === 401) accountSignedOut();
+      else if (error.status === 409) {
+        forgetAuth0();
+        await refreshAccount().catch(() => {});
+        if (account?.user) { accountView = 'manage'; setNote(tr('Your account had changed, so this screen was refreshed.', 'アカウントの内容が変わったので、表示を更新しました。'), 'info'); }
+      } else setNote(error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
+        : tr('Could not open the sign-in page. Try again later.', 'サインインの画面を開けませんでした。時間をおいてお試しください。'), 'error');
+      renderAccount();
+    }
+  }
+
+  async function accountAction(work) {
+    if (accountBusy) return;
+    const owner = account?.user?.ref;
+    accountBusy = true; renderAccount();
+    try { await work(); }
+    catch (error) {
+      if (account?.user?.ref !== owner) return;
+      if (error.status === 401) accountSignedOut();
+      else setNote(tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), 'error');
+    } finally { accountBusy = false; accountBusyValue = ''; renderAccount(); }
+  }
+
+  const accountCopy = (button, value) => (navigator.clipboard ? navigator.clipboard.writeText(value) : Promise.reject())
+    .then(() => tr('Copied', 'コピーしました'), () => tr('Could not copy', 'コピーできませんでした'))
+    .then(told => {
+      const label = button.querySelector('.setting-name'), before = label.textContent;
+      if (before === told) return;
+      label.textContent = told;
+      setTimeout(() => { label.textContent = before; }, 2000);
+    });
+
+  function accountAppFailed(error, focusKey) {
+    if (error.status === 401) throw error;
+    const fixable = {
+      wrong_code: accountView === 'confirm-totp-add' ? tr('That code is not right. Enter the one shown now.', 'コードが違います。いま出ているコードを入れてください。') : tr('That code is wrong or already used. Enter the next one.', 'コードが違うか、使用済みです。次のコードを入れてください。'),
+      too_many_recovery: tr('Too many recovery codes were tried today. Try again tomorrow.', '今日はもう試せません。明日お試しください。'),
+      too_many_codes: tr('Too many codes were tried today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。回復コードを使うか、明日お試しください。')
+    }[error.code];
+    if (fixable) { setNote(fixable, 'error'); accountBusy = false; renderAccount(true, focusKey); return; }
+    forgetAuth0(); keepApp(null); accountAppCode = ''; accountView = 'manage';
+    setNote(error.code === 'confirm_required' ? tr('Too much time passed. Start again.', '時間が切れました。もう一度やり直してください。')
+      : error.status === 409 ? tr('Your account had changed, so this screen was refreshed.', 'アカウントの内容が変わったので、表示を更新しました。')
+      : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), error.status === 409 ? 'info' : 'error');
+  }
+
+  async function accountPair(code) {
+    if (accountBusy) return;
+    const owner = account.user.ref, change = typeof code === 'string', app = { code: '', at: accountTotp?.at ?? keptApp()?.at, until: Date.now() + 600000 };
+    if (!change) accountApp = app;
+    await accountAction(async () => {
+      try { Object.assign(app, await accountRequest('POST', 'totp', change ? { code: code.trim() } : {})); }
+      catch (error) { if (error.status === 401) throw error; if (account?.user?.ref === owner) accountAppFailed(error, 'totp-proof'); return; }
+      if (account?.user?.ref !== owner || !change && accountApp !== app) return;
+      await loadQr().then(core => { app.qr = core.encode(app.uri, { ec: 'M' }); }).catch(() => {});
+      accountAppCode = ''; keepApp(app); accountView = 'confirm-totp-add'; setNote('');
+    });
+    if (accountApp === app && app.secret) renderAccount(true, coarsePointer.matches ? 'totp-copy' : 'totp-code');
+  }
+
+  async function accountReceive(path, body) {
+    const owner = account.user.ref;
+    accountHold = true;
+    let codes;
+    try { ({ codes } = await accountRequest('POST', path, body)); } finally { accountHold = false; }
+    if (account?.user && account.user.ref !== owner) return;
+    if (account?.user) recordAccountAchievements(owner, [['key', 'totp']]);
+    forgetAuth0(); keepApp(null); accountAppCode = '';
+    if (!account?.user) { showToast(tr('Could not show your recovery codes. Make new ones from Manage account.', '回復コードを出せませんでした。「アカウントの管理」で作り直してください。')); return; }
+    accountCodes = codes; accountView = 'totp-saved'; setNote('');
+  }
+
+  const accountVerifyApp = app => accountAction(async () => {
+    try { await accountReceive('totp/verify', { code: app.code }); }
+    catch (error) {
+      const lost = !error.status || error.status >= 500;
+      if (lost) app.lost = true;
+      else if (!app.lost || error.code !== 'confirm_required') return accountAppFailed(error, 'totp-code');
+      const now = (await accountRequest('GET', 'passkey').catch(() => ({}))).totp;
+      if (accountApp !== app) return;
+      const added = now?.on && now.at !== app.at;
+      if (!lost && !added) return accountAppFailed(error, 'totp-code');
+      if (added) { forgetAuth0(); keepApp(null); accountView = 'totp'; setNote(tr('Your app was added, but your recovery codes could not be shown. Make new ones.', '登録できましたが、回復コードを出せませんでした。作り直してください。'), 'error'); return; }
+      setNote(tr('That did not finish. Enter the code again.', '完了しませんでした。もう一度コードを入れてください。'), 'error'); accountBusy = false; renderAccount(true, 'totp-code');
+    }
+  });
+
+  const accountNewCodes = code => accountAction(async () => {
+    try { await accountReceive('totp/codes', { code: code.trim() }); }
+    catch (error) {
+      if (error.status === 401) throw error;
+      if (error.status) { accountAppFailed(error, 'totp-proof'); return; }
+      forgetAuth0(); accountAppCode = ''; accountView = 'totp'; setNote(tr('The connection was lost. Make new recovery codes again.', '通信が切れました。回復コードを、もう一度作り直してください。'), 'error');
+    }
+  });
+
+  const accountRemoveApp = code => accountAction(async () => {
+    const owner = account.user.ref;
+    try { await accountRequest('POST', 'totp/remove', { code: code.trim() }); }
+    catch (error) {
+      if (error.status === 401) throw error;
+      if (!error.status) {
+        const now = (await accountRequest('GET', 'passkey').catch(() => ({}))).totp;
+        if (account?.user?.ref !== owner) return;
+        if (now && now.on === false) { forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info'); return; }
+      }
+      if (account?.user?.ref === owner) accountAppFailed(error, 'totp-proof');
+      else forgetAuth0();
+      return;
+    }
+    if (account?.user?.ref !== owner) return;
+    forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info');
+  });
+
+  const removedNotes = () => ({
+    unlinked: tr('Sign-in method removed.', 'サインインの方法を外しました。'),
+    'passkey-removed': tr('Passkey removed. Delete it from your device too.', 'パスキーを外しました。端末に残っている分も消してください。'),
+    'unlinked-pending': tr('Sign-in method removed. Its record at Auth0 will be deleted automatically later.', 'サインインの方法を外しました。Auth0 に残った登録は、あとで自動で消します。')
+  });
+  const keptNotes = () => ({
+    'too-new': tr('You can’t confirm with a method added in the last 7 days. Use an older one.', '追加して7日以内の方法では確認できません。前からある方法を使ってください。'),
+    'passkey-kept': tr('Could not remove your passkey. Try again later.', 'パスキーを外せませんでした。時間をおいてお試しください。'),
+    'last-method': tr('Not removed. It is your only way to sign in.', 'ほかに入る方法が無いので、外していません。')
+  });
+
+  async function accountSetPassword(open) {
+    const owner = account.user.ref;
+    let gate, left;
+    try { ({ gate, left } = await accountRequest('POST', 'password', { open })); }
+    catch (error) {
+      if (error.status === 401) throw error;
+      if (!error.status) ({ gate, left } = await accountRequest('GET', 'passkey').catch(() => ({})));
+      else if (error.code === 'confirm_required') gate = 'again';
+    }
+    if (account?.user?.ref !== owner) return;
+    const done = gate === (open ? 'open' : 'shut');
+    accountView = done ? 'password-settings' : 'manage';
+    accountGateTurn++;
+    if (done) setGate(gate, left); else forgetAuth0();
+    setNote(done ? open ? passwordless() ? tr('On for 1 hour. Choose Set.', '1時間だけオンにしました。「決める」を押してください。') : tr('Your password is on for 1 hour.', '1時間だけ、パスワードでも入れます。') : tr('Your password is off, and your other devices were signed out.', 'パスワードをオフにし、ほかの端末をサインアウトしました。')
+      : gate === 'again' ? tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。') : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), done ? 'info' : 'error');
+  }
+
+  async function accountMailPassword() {
+    const owner = account.user.ref, email = accountEmails.passkey;
+    let failed = '';
+    try { if ((await accountRequest('POST', 'password/mail', {})).unsure) failed = 'unsure'; }
+    catch (error) {
+      if (error.status === 401) throw error;
+      failed = error.status ? error.code || 'failed' : 'unsure';
+      if (error.status === 409 && failed !== 'password_off') {
+        await refreshAccount().catch(() => {});
+        if (account?.user?.ref === owner) { forgetAuth0(); accountView = 'manage'; setNote(tr('Your account had changed, so this screen was refreshed.', 'アカウントの内容が変わったので、表示を更新しました。'), 'info'); }
+        return;
+      }
+    }
+    if (account?.user?.ref !== owner) return;
+    accountView = 'password-settings';
+    if (failed === 'password_off') setGate('shut');
+    setNote(failed === 'password_off' ? tr('Turn your password on first.', '先にパスワードをオンにしてください。')
+      : failed === 'too_many_mails' ? tr('No more emails today. Use the last one, or try again tomorrow.', '今日はもう送れません。最後に届いたメールを使うか、明日お試しください。')
+      : failed === 'unsure' ? tr('The email may not have been sent. If it does not arrive, try again.', 'メールを送れなかったかもしれません。届かなければ、もう一度お試しください。')
+      : failed ? tr('The email could not be sent. Try again later.', 'メールを送れませんでした。時間をおいてお試しください。')
+      : email ? tr(`Email sent to ${email}. Open its link to set your password.`, `${email} にメールを送りました。リンクからパスワードを決めてください。`)
+      : tr('Email sent. Open its link to set your password.', 'メールを送りました。リンクからパスワードを決めてください。'), failed ? 'error' : 'info');
+  }
+
+  async function accountRemove() {
+    const owner = account.user.ref, what = accountView.slice('confirm-'.length), key = accountView === 'confirm-passkey-remove' ? savedPasskey() : null, again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
+    let result = '';
+    try { ({ result } = await accountRequest('POST', 'remove', { what: key?.id ? what + '-' + key.id : what })); }
+    catch (error) {
+      if (error.status === 401) throw error;
+      if (!error.status) result = what === 'passkey-remove'
+        ? await accountRequest('GET', 'passkey').then(({ passkey, passkeys }) => (key?.id && passkeys ? !passkeys.some(one => one.id === key.id) : passkey === false) && 'passkey-removed')
+        : !(await refreshAccount()).user?.methods.some(method => what === 'unlink-' + method) && 'unlinked';
+      if (!result && error.code !== 'confirm_required') result = 'unfinished';
+    }
+    savePasskey(null);
+    await refreshAccount().catch(() => {});
+    if (account?.user?.ref !== owner) return;
+    accountView = 'manage';
+    forgetAuth0();
+    const ok = hasOwn(removedNotes(), result);
+    setNote({ ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again, ok ? 'info' : 'error');
+  }
+
+  async function accountDelete() {
+    const owner = account?.user?.ref;
+    if (!owner) return;
+    const done = pending => {
+      try {
+        for (const key of ['tk.meditation.v1.' + owner, 'tk.meditation.v1.' + owner + '.zen', 'tk.meditation.v1.' + owner + '.mode']) sessionStorage.removeItem(key);
+      } catch (_) {}
+      clearAccountAchievements(owner, true);
+      if (account?.user && account.user.ref !== owner) return;
+      markSyncLeft(owner, true);
+      account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
+      setNote(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
+          'アカウントのデータを削除しました。サインインに使う外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。この端末の会話は残っています。')
+        : tr('Your account was deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残っています。'), 'info');
+    };
+    const sent = accountDeleting === 'sent';
+    try {
+      accountDeleting = 'sent';
+      done((await accountRequest('POST', 'delete', {})).pending);
+    } catch (error) {
+      if (!error.status && !(await refreshAccount()).user || sent && error.status === 401) return done(false);
+      if (error.code !== 'confirm_required') throw error;
+      accountDeleting = false; accountView = 'manage';
+      setNote(tr('The confirmation has expired, so nothing was deleted. Choose Delete account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。'), 'error');
+    }
+  }
+
+  async function accountSignOut() {
+    const owner = account?.user?.ref;
+    if (!owner) return;
+    await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
+    if (account?.user?.ref !== owner) return;
+    clearAccountAchievements(owner, false);
+    markSyncLeft(owner, false);
+    account = { ...account, user: null };
+    forgetAuth0();
+    if (accountAppRef) accountManaging = true;
+    accountView = 'signin';
+    setNote(tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。'), 'info');
+  }
+
+  const accountUnsaved = () => !!accountMail?.to && !accountBusy && accountView === 'confirm-email'
+    || !!accountApp?.secret && !accountBusy && accountView === 'confirm-totp-add'
+    || !!accountKeyDraft && !accountBusy && accountView === 'passkey-edit' && accountKeyDraft.name.trim() !== accountKeyDraft.first
+    || !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
+  const accountLeave = () => accountHold ? false : accountCodes && accountView === 'totp-saved'
+    ? confirm(tr('Did you save your recovery codes? They can’t be shown again.', '回復コードを保存しましたか？閉じると、もう一度は出せません。'))
+    : !accountUnsaved() || confirmDiscard();
+
+  let leavingConfirmed = false;
+  homeLink.addEventListener('click', event => {
+    if (!accountLeave()) { event.preventDefault(); return; }
+    leavingConfirmed = true;
+    setTimeout(() => { leavingConfirmed = false; }, 1000);
+  });
+
+  window.addEventListener('beforeunload', event => {
+    if (leavingConfirmed) return;
+    if (accountHold || (accountCodes && accountView === 'totp-saved') || accountUnsaved()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+
+  function showAccountView(view, focusKey = accountView) {
+    accountView = view;
+    setNote('');
+    renderAccount(true, focusKey);
+  }
+
+  function appendNote(name) {
+    if (!accountNote) return;
+    const p = document.createElement('p');
+    p.className = name + (accountNoteKind === 'error' ? ' is-error' : '');
+    p.setAttribute('role', accountNoteKind === 'error' ? 'alert' : 'status');
+    p.textContent = accountNote;
+    if (accountNoteContact) {
+      p.append(' ');
+      const a = document.createElement('a');
+      a.href = '/contact/';
+      a.textContent = tr('Contact us', 'お問い合わせページへ');
+      p.append(a);
+    }
+    accountOptions.append(p);
+    return p;
+  }
+
+  function renderAccount(opened = false, focusKey = '', force = false) {
+    const user = account?.user, owner = user?.ref;
+    if (accountView === 'password-settings' && !user?.methods.includes('passkey')) accountView = 'manage';
+    const linked = user?.methods.find(method => accountView === 'method-' + method);
+    if (accountView.startsWith('method-') && !linked) accountView = 'manage';
+    if (!force && ['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
+    const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
+    const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
+    const confirming = user && (accountDeleting || removing || ['delete', 'password', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out'].includes(accountView));
+    const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
+    const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
+    const mailing = !!user && !confirming && accountView === 'confirm-email';
+    const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey()?.id;
+    const pairing = !!user && !confirming && accountView === 'confirm-totp-add', proving = !!user && !confirming && ['totp-change', 'totp-codes', 'totp-remove'].includes(accountView), saving = !!user && !confirming && accountView === 'totp-saved' && !!accountCodes;
+    const editing = adjusting || mailing || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
+
+    panel.classList.toggle('managing', managing);
+    panel.classList.toggle('overview', managing && accountView === 'manage');
+    panel.classList.toggle('editing', editing);
+    panel.classList.toggle('sign-in', !user);
+
+    const oldImage = accountOptions.querySelector('.account-avatar img');
+    accountOptions.replaceChildren();
+    const title = value => { titleEl.textContent = value; };
+    const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); return p; };
+    const note = name => appendNote(name);
+
+    function row(value, label, run, state, icon) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.value = value; button.disabled = accountBusy;
+      button.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="setting-name"></span>' + (state === undefined ? '' : '<span class="setting-value"></span>');
+      button.querySelector('.setting-name').textContent = label;
+      if (state !== undefined) button.lastChild.textContent = state;
+      if (accountBusy && accountBusyValue === value) {
+        button.setAttribute('aria-busy', 'true');
+        button.insertAdjacentHTML('beforeend', '<span class="account-spinner" aria-hidden="true"></span>');
+      }
+      button.addEventListener('click', () => {
+        if (accountOptions.contains(button) && account?.user?.ref === owner) run();
+      });
+      accountOptions.append(button);
+      return button;
+    }
+
+    const gateFact = () => accountGate === 'open' ? (until => tr(`On until ${until}`, `${until} までオン`))(new Date(accountGateEnds).toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit' })) : tr('Off', 'オフ');
+    const passwordTitle = () => accountPassword ? tr('Change password', 'パスワードを変更') : passwordless() ? tr('Set a password', 'パスワードを決める') : tr('Set a new password', '新しいパスワードを決める');
+    const removeTitle = () => passwordless() ? tr('Remove email', 'メールアドレスを外す') : tr('Remove password', 'パスワードを外す');
+    const mailTo = () => accountEmail.ref === owner && accountEmails.passkey;
+    const removableMethod = method => user.methods.includes(method) && account.enabled && account.deletable && user.methods.some(other => other !== method && accountOffered().includes(other));
+    const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
+    const big = (...args) => { const button = row(...args); button.className = 'account-button'; return button; };
+    const enterPresses = (input, button) => input.addEventListener('keydown', event => { if (event.key === 'Enter' && !isImeKey(event)) { event.preventDefault(); button.click(); } });
+    const verified = (done, value, start) => confirmed ? done : [value, tr('Continue', '本人確認に進む'), start];
+    const verifiedRemove = (value, start) => verified(['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)], value, start);
+    const confirmView = (heading, body, back, value, label, run, danger = true, cancel = tr('Cancel', 'キャンセル')) => {
+      title(heading); if (value.startsWith('delete')) text(accountName()); if (body) text(body, 'account-lead'); note('account-alert');
+      big('cancel', cancel, back); big(value, label, run).classList.toggle('danger', danger);
+    };
+    const appCodes = () => accountTotp.left ? tr(`${accountTotp.left} recovery ${accountTotp.left === 1 ? 'code' : 'codes'} left`, `残り${accountTotp.left}個`) : tr('No recovery codes left', '残っていません');
+    const accountGo = '<svg class="account-go" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>';
+    const section = heading => {
+      accountOptions.insertAdjacentHTML('beforeend', '<h3></h3><div class="account-card"></div>');
+      const card = accountOptions.lastChild;
+      card.previousSibling.textContent = heading;
+      return (name, detail, icon, value, run, danger) => {
+        const item = value ? row(value, '', run) : document.createElement('div');
+        item.className = 'account-item'; if (icon) item.dataset.icon = icon;
+        item.classList.toggle('danger', !!danger);
+        item.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="account-words"><strong></strong><span></span></span>' + (value ? accountGo : '');
+        item.querySelector('strong').textContent = name; if (detail) item.querySelector('strong + span').textContent = detail; else item.querySelector('strong + span').remove();
+        card.append(item);
+        return item;
+      };
+    };
+
+    if (!account) {
+      title(tr('Account', 'アカウント'));
+      text(tr('Loading…', '読み込み中…'), 'account-lead');
+      return;
+    }
+
+    if (!user) {
+      title(accountManaging ? tr('Manage account', 'アカウントの管理') : tr('Sign in / Create account', 'サインイン / アカウント作成'));
+      text(accountManaging
+        ? tr('Sign in with the account you use in the MAGI app. MAGI in this browser syncs with it too.', 'MAGI のアプリと同じアカウントでサインインしてください。このブラウザの MAGI も同期します。')
+        : tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
+      note('account-alert');
+      if (!account.enabled) {
+        text(tr('Sign-in is currently unavailable. Try again later.', '現在サインインを受け付けていません。時間をおいてお試しください。'), 'account-alert');
+        return;
+      }
+      const lastMethod = safeGet(accountLastMethodKey);
+      const addBadge = (btn, method) => {
+        if (lastMethod !== method || accountBusyValue === btn.dataset.value) return;
+        btn.classList.add('has-last');
+        const badge = document.createElement('span');
+        badge.className = 'account-last-badge';
+        badge.textContent = tr('Last used', '前回使用');
+        btn.append(badge);
+      };
+      const socials = accountOffered().filter(method => method !== 'passkey');
+      for (const method of socials) {
+        const btn = big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart('login', method, undefined, method), undefined, method);
+        addBadge(btn, method);
+      }
+      if (accountOffered().includes('passkey')) {
+        if (socials.length) {
+          const divider = document.createElement('div');
+          divider.className = 'account-divider';
+          divider.setAttribute('aria-hidden', 'true');
+          divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
+          accountOptions.append(divider);
+        }
+        const btn = big('email', tr('Continue with email or passkey', 'メールアドレスかパスキーで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
+        addBadge(btn, 'passkey');
+      }
+      const terms = text('', 'account-small');
+      terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
+      const legalUrls = currentLang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/'];
+      terms.querySelectorAll('a').forEach((link, i) => { link.href = legalUrls[i]; link.target = '_blank'; link.rel = 'noopener'; });
+    } else if (accountDeleting) {
+      confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
+        tr('Your account and its saved data will be deleted. This cannot be undone. Chats on your devices are kept.', 'アカウントと保存したデータを削除します。元に戻せません。端末にある会話は残ります。'),
+        () => { accountDeleting = false; setNote(''); renderAccount(true); },
+        'delete-confirm', tr('Delete account', 'アカウントを削除する'), () => accountAction(accountDelete), true, tr('Keep account', '削除しない'));
+    } else if (accountView === 'delete') {
+      confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
+        tr('Your saved data is deleted too, and this cannot be undone. We ask once more before deleting.', '保存したデータも消え、元に戻せません。削除する前に、もう一度確認します。'),
+        () => showAccountView('manage'),
+        'delete-start', tr('Continue', '本人確認に進む'), () => accountStart('delete', undefined, undefined, 'delete-start'));
+    } else if (removing) {
+      const name = removing === 'passkey' && passwordless() ? methodName(removing) : rowName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
+      confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
+        tr(`You can’t sign in with ${name} anymore.${removing === 'passkey' ? ' Any passkey is deleted too.' : ''} Your other devices are signed out.`,
+          `${ja}では入れなくなります。${removing === 'passkey' ? 'パスキーがあれば、それも消えます。' : ''}ほかの端末はサインアウトします。`),
+        () => showAccountView(removing === 'passkey' ? 'password-settings' : 'method-' + removing, 'unlink-' + removing),
+        ...verifiedRemove('unlink-start', () => accountStart('unlink', removing, undefined, 'unlink-start')));
+    } else if (accountView === 'password-open' || accountView === 'confirm-password-open') {
+      confirmView(passwordless() ? tr('Set a password?', 'パスワードを決めますか？') : tr('Turn on your password for 1 hour?', 'パスワードを1時間だけオンにしますか？'),
+        passwordless() ? tr('This turns your password on for 1 hour. Then choose Set.', 'パスワードを1時間だけオンにします。そのあと「決める」を押してください。') : '',
+        () => showAccountView('password-settings'),
+        ...verified(['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))], 'password-open-start', () => accountStart('password-open', undefined, undefined, 'password-open-start')));
+    } else if (accountView === 'totp-add') {
+      confirmView(tr('Add an authenticator app?', '認証アプリを登録しますか？'),
+        tr('Use an app such as Google Authenticator for your sign-in codes instead of email. You are asked only when you sign in with your password on a new browser. Your other devices are signed out when you add it.', 'サインインのコードを、メールの代わりに Google Authenticator などのアプリで出します。聞くのは、初めてのブラウザから、パスワードでサインインするときだけです。登録すると、ほかの端末はサインアウトします。'),
+        () => showAccountView('manage'), 'totp-start', tr('Continue', '本人確認に進む'), () => accountStart('totp-add', undefined, undefined, 'totp-start'), false);
+    } else if (accountView === 'password-reset') {
+      const after = passwordless() ? tr('Setting it signs you out everywhere.', '決めると、すべての端末でサインアウトします。') : tr('Changing it signs you out everywhere.', '変えると、すべての端末でサインアウトします。');
+      confirmView(passwordTitle(),
+        mailTo() ? tr(`We will email a link to ${mailTo()}. ${after}`, `${mailTo()} にリンクを送ります。${after}`)
+          : tr('We will email you a link. ' + after, '登録したメールアドレスにリンクを送ります。' + after),
+        () => showAccountView('password-settings'),
+        'password-mail', tr('Send email', 'メールを送る'), () => accountAction(accountMailPassword), false);
+    } else if (accountView === 'password' || accountView === 'passkey' && !user.methods.includes('passkey')) {
+      const passkey = accountView === 'passkey', email = accountEmail.ref === owner && accountEmail.value;
+      confirmView(passkey ? tr('Add a passkey', 'パスキーを追加') : tr('Add a password', 'パスワードを追加'),
+        (email ? tr(`On the next page, keep ${email} as entered.`, `次の画面では、メールアドレスを ${email} のまま変えずに進んでください。`)
+          : tr('On the next page, enter your email address.', '次の画面で、メールアドレスを入れてください。'))
+          + (passkey ? tr(' You can then create a passkey.', 'そのあと、パスキーを作れます。') : tr(' If you are offered a passkey, continue without one.', 'パスキーを作る画面が出たら、作らずに進んでください。')),
+        () => showAccountView('manage'),
+        accountView + '-start', tr('Continue', '進む'), () => accountStart('link', 'passkey', undefined, accountView + '-start'), false);
+    } else if (accountView === 'passkey' && accountPasskeys.length) {
+      title(tr('Add a passkey', 'パスキーを追加'));
+      text(tr('On the device you want to add:', '追加したい端末で、次の順に進みます。'), 'account-steps-title');
+      const steps = document.createElement('ol'); steps.className = 'account-steps';
+      for (const step of [tr('Open tk.st, choose Sign in, then “Continue with email or passkey”.', 'tk.st の「サインイン」で「メールアドレスかパスキーで続ける」を押します。'),
+        tr('Continue with a passkey, choose another device, and scan the QR code with the device that has your passkey.', '「パスキーを使用して続行する」で別の端末を選び、QR コードを、パスキーがある端末で読み取ります。'),
+        tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
+      accountOptions.append(steps);
+      big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
+    } else if (accountView === 'device-out' || accountView === 'devices-out') {
+      const one = accountView === 'device-out';
+      confirmView(one ? tr(`Sign out ${deviceName(accountDevice)}?`, `「${deviceName(accountDevice)}」をサインアウトしますか？`) : tr('Sign out all other devices?', 'ほかの端末をすべてサインアウトしますか？'),
+        tr('Chats saved on the device stay there.', '端末に残っている会話は消えません。'),
+        () => showDevices(),
+        'device-out-confirm', tr('Sign out', 'サインアウト'), () => accountSignOutDevices(one && accountDevice.id));
+    } else if (accountView === 'email') {
+      confirmView(tr('Change your email address', 'メールアドレスを変更'), '', () => showAccountView('profile'),
+        'email-start', tr('Continue', '本人確認に進む'), () => accountStart('email', undefined, undefined, 'email-start'), false);
+    } else if (accountView === 'passkey') {
+      confirmView(tr('Add a passkey', 'パスキーを追加'),
+        tr('On the next page, sign in with your email and password, not with “Continue with a passkey”.', '次の画面で、メールアドレスとパスワードを入れてください。「パスキーを使用して続行する」は押しません。')
+          + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t log in to your account?”.', 'パスワードが無いときは、「アカウントにログインできませんか？」から決めます。'))
+          + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : ''),
+        () => showAccountView('manage'),
+        'passkey-start', tr('Continue', '進む'), () => accountStart('passkey', undefined, undefined, 'passkey-start'), false);
+    } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
+      const key = savedPasskey();
+      if (key?.id) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
+        tr(`You can’t sign in with ${passkeyName(key)} anymore.`, `「${passkeyName(key)}」では入れなくなります。`)
+          + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
+        () => showAccountView('manage'),
+        ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, { passkey: key.id }, 'passkey-remove-start')));
+      else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
+        tr('You sign in with your email and password instead. Your other devices are signed out.', 'メールアドレスとパスワードで入るようになります。ほかの端末はサインアウトします。')
+          + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t log in to your account?” on the sign-in page.', 'パスワードが無いときは、サインインの画面の「アカウントにログインできませんか？」から決めます。')),
+        () => showAccountView('manage'),
+        ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, undefined, 'passkey-remove-start')));
+    } else if (adjusting) {
+      // インラインスタイルを使わず Canvas でプレビュー描画（厳格 CSP style-src 'self' 準拠）
+      const draft = accountDraft, crop = draft.crop, { image } = crop, MAX = 4, FRAME = 224;
+      title(tr('Adjust image', '画像を調整'));
+      note('account-alert');
+      accountOptions.insertAdjacentHTML('beforeend', '<div class="account-crop" tabindex="0" role="group"><canvas></canvas></div><div class="account-zoom"><input type="range" min="1" step="0.01" data-value="zoom" /></div><div class="account-actions"></div>');
+      const stage = accountOptions.querySelector('.account-crop'), canvas = stage.firstChild, slider = accountOptions.querySelector('.account-zoom input'), actions = accountOptions.lastChild, pointers = new Map();
+      stage.setAttribute('aria-label', tr('Drag, or use the arrow keys, to move the image', 'ドラッグか矢印キーで、画像を動かします'));
+      slider.setAttribute('aria-label', tr('Zoom', '拡大')); slider.max = MAX;
+      const short = Math.min(image.naturalWidth, image.naturalHeight);
+      const drawPreview = () => {
+        const w = stage.clientWidth || 400, h = stage.clientHeight || 300, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const scale = FRAME / short * crop.zoom;
+        const dw = image.naturalWidth * scale, dh = image.naturalHeight * scale;
+        const cx = w / 2 + crop.x * FRAME, cy = h / 2 + crop.y * FRAME;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, cx - dw / 2, cy - dh / 2, dw, dh);
+      };
+      const place = (zoom = crop.zoom, dx = 0, dy = 0) => {
+        zoom = Math.min(MAX, Math.max(1, zoom));
+        const x = crop.x * zoom / crop.zoom + dx, y = crop.y * zoom / crop.zoom + dy;
+        const limit = (value, length) => { const room = (length / short * zoom - 1) / 2; return Math.min(room, Math.max(-room, value)); };
+        Object.assign(crop, { zoom, x: limit(x, image.naturalWidth), y: limit(y, image.naturalHeight) });
+        slider.value = zoom;
+        drawPreview();
+      };
+      const step = (value, label, sign, by) => { const button = row(value, sign, () => place(crop.zoom + by)); button.setAttribute('aria-label', label); return button; };
+      slider.before(step('zoom-out', tr('Zoom out', '縮小'), '−', -.2)); slider.after(step('zoom-in', tr('Zoom in', '拡大'), '+', .2));
+      slider.addEventListener('input', () => place(+slider.value));
+      const spread = () => { const [a, b] = [...pointers.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+      stage.addEventListener('pointerdown', event => { if (event.button) return; stage.setPointerCapture(event.pointerId); pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); });
+      stage.addEventListener('pointermove', event => {
+        const last = pointers.get(event.pointerId);
+        if (!last) return;
+        const before = spread(), many = pointers.size;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (before) place(crop.zoom * spread() / before);
+        place(crop.zoom, (event.clientX - last.x) / FRAME / many, (event.clientY - last.y) / FRAME / many);
+      });
+      for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, event => pointers.delete(event.pointerId));
+      stage.addEventListener('wheel', event => { event.preventDefault(); place(crop.zoom * Math.exp(-event.deltaY / 500)); }, { passive: false });
+      stage.addEventListener('keydown', event => {
+        const move = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.05], ArrowDown: [0, .05] }[event.key];
+        if (!move) return;
+        event.preventDefault(); event.stopPropagation(); place(crop.zoom, ...move);
+      });
+      place();
+      requestAnimationFrame(drawPreview);
+      const leave = () => { draft.crop = null; showAccountView('profile', 'photo'); };
+      const save = big('crop-save', tr('Save', '保存'), () => {
+        let icon;
+        try { icon = accountIcon(crop); } catch (_) {}
+        leave();
+        if (icon) draft.icon = icon; else setNote(tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。'), 'error');
+        renderAccount(true, 'photo');
+      });
+      save.classList.add('primary');
+      actions.append(big('cancel', tr('Cancel', 'キャンセル'), leave), save);
+    } else if (naming) {
+      const key = savedPasskey(), draft = accountKeyDraft ||= { first: passkeyName(key), name: passkeyName(key) }, actions = document.createElement('div');
+      title(tr('Edit passkey', 'パスキーを編集'));
+      note('account-alert');
+      accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="text" class="account-input" data-value="passkey-name" maxlength="50" autocomplete="off" /></label>');
+      const input = accountOptions.lastChild.lastChild;
+      input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
+      input.addEventListener('input', () => { draft.name = input.value; });
+      text([key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
+      if (!accountPasskeyRemovable && accountPasskey === true && !accountPassword && user.methods.length === 1) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'));
+      if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
+      actions.className = 'account-actions';
+      const leave = () => { accountKeyDraft = null; showAccountView('manage'); };
+      const save = big('save', tr('Save', '保存'), () => {
+        const name = draft.name.trim();
+        if (name === draft.first) { leave(); return; }
+        setNote('');
+        accountAction(async () => {
+          try { await accountRequest('POST', 'passkey/name', { id: key.id, name }); }
+          catch (error) {
+            const notes = { invalid_name: tr('Use up to 50 characters.', '50文字までで入れてください。'), too_many_writes: tr('You have changed this too many times today. Try again tomorrow.', '今日はもう変えられません。明日お試しください。'), no_passkey: tr('This passkey has already been removed.', 'このパスキーは、もう外れています。') };
+            if (!hasOwn(notes, error.code)) throw error;
+            setNote(notes[error.code], 'error');
+            if (error.code === 'no_passkey') { forgetAuth0(); accountKeyDraft = null; accountView = 'manage'; }
+            return;
+          }
+          forgetAuth0(); accountKeyDraft = null; accountView = 'manage';
+        });
+      });
+      save.classList.add('primary');
+      enterPresses(input, save);
+      actions.append(big('cancel', tr('Cancel', 'キャンセル'), leave), save); accountOptions.append(actions);
+    } else if (mailing) {
+      const mail = accountMail ||= { to: '', sentTo: '', sent: false, code: '' };
+      title(tr('Change your email address', 'メールアドレスを変更'));
+      note('account-alert');
+      accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="email" class="account-input" data-value="email-new" maxlength="254" autocomplete="email" /></label><label class="account-field" hidden><span></span><input type="text" class="account-input" data-value="email-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>');
+      const [to, code] = accountOptions.querySelectorAll('.account-input'), actions = document.createElement('div');
+      const fail = (message, value) => { setNote(message, 'error'); accountBusy = false; renderAccount(true, value); };
+      to.previousElementSibling.textContent = tr('New email address', '新しいメールアドレス'); to.value = mail.to; to.disabled = accountBusy; to.readOnly = mail.sent;
+      code.previousElementSibling.textContent = tr('6-digit code from the email', 'メールに届いた6桁のコード'); code.value = mail.code; code.disabled = accountBusy; code.parentElement.hidden = !mail.sent;
+      to.addEventListener('input', () => { mail.to = to.value; }); code.addEventListener('input', () => { mail.code = code.value; });
+      const mailFailed = (error, unsure = false) => {
+        const usable = !!mail.sentTo && mail.sentTo === mail.to.trim() && mail.until > Date.now();
+        const notes = {
+          invalid_email: tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), same_email: tr('That is already your email address.', 'いまと同じメールアドレスです。'),
+          too_many_mails: usable ? tr('No more codes today. The last one works for 10 minutes.', '今日はもう送れません。前に届いたコードは、10分以内なら使えます。') : tr('No more codes can be sent today. Try again tomorrow.', '今日はもうコードを送れません。明日お試しください。'), mail_failed: tr('The code could not be sent. Try again later.', 'コードを送れませんでした。時間をおいてお試しください。'),
+          wrong_code: tr('That code is not right.', 'コードが違います。'), email_in_use: tr('That address is used by another account.', 'そのアドレスは、別のアカウントで使われています。'),
+          confirm_required: unsure ? tr('We could not check whether it was changed. Open this screen again later to see your address.', '変わったかを確かめられませんでした。時間をおいて、この画面のアドレスを見てください。') : tr('Nothing was changed. Start again from “Edit”.', '変更できませんでした。「編集」からやり直してください。')
+        }, msg = hasOwn(notes, error.code) && notes[error.code];
+        if (!msg) return false;
+        if (error.code === 'confirm_required') { forgetAuth0(); keepMail(null); accountView = 'manage'; setNote(msg, 'error'); }
+        else {
+          if (error.code === 'email_in_use') mail.sent = false;
+          else if (usable) mail.sent = true;
+          fail(msg, mail.sent ? 'email-code' : 'email-new');
+        }
+        return true;
+      };
+      const send = () => {
+        if (!to.value.trim() || !to.checkValidity()) { fail(tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), 'email-new'); return; }
+        setNote('');
+        accountAction(async () => {
+          let unsure;
+          try { ({ unsure } = await accountRequest('POST', 'email', { email: mail.to.trim() })); }
+          catch (error) {
+            if (error.status) { if (error.status === 401 || accountMail === mail && !mailFailed(error)) throw error; return; }
+            unsure = true;
+          }
+          if (accountMail !== mail) return;
+          Object.assign(mail, { sent: true, sentTo: mail.to.trim(), until: Date.now() + 600000, code: '' }); keepMail(mail);
+          setNote(unsure ? tr('The code may not have been sent. If it does not arrive, choose Edit and send it again.', 'コードを送れなかったかもしれません。届かなければ、「直す」から送り直してください。')
+            : tr('We sent a code. It works for 10 minutes.', 'コードを送りました。10分以内に入れてください。'), unsure ? 'error' : 'info');
+        }).then(() => { if (mail.sent) renderAccount(true, 'email-code'); });
+      };
+      const change = () => {
+        if (!/^[0-9]{6}$/.test(mail.code.trim())) { fail(tr('Enter the 6-digit code from the email.', 'メールに届いた6桁のコードを入れてください。'), 'email-code'); return; }
+        setNote('');
+        accountAction(async () => {
+          try { await accountRequest('POST', 'email/verify', { email: mail.to.trim(), code: mail.code.trim() }); }
+          catch (error) {
+            const lost = !error.status || error.status >= 500 || error.code === 'confirm_required';
+            const now = lost && (await accountRequest('GET', 'passkey').catch(() => ({}))).emails?.passkey;
+            if (!now || now.toLowerCase() !== mail.to.trim().toLowerCase()) { if (error.status === 401 || accountMail === mail && !mailFailed(error, lost && !now)) throw error; return; }
+          }
+          if (accountMail !== mail) return forgetAuth0();
+          forgetAuth0(); keepMail(null); accountView = 'manage'; setNote(tr('Your email address was changed.', 'メールアドレスを変更しました。'), 'info');
+        });
+      };
+      actions.className = 'account-actions';
+      if (mail.sent) {
+        const fix = row('again', tr('Edit', '直す'), () => { mail.sent = false; showAccountView('confirm-email', 'email-new'); });
+        to.parentElement.classList.add('fixed'); to.parentElement.append(fix);
+      }
+      const next = mail.sent ? big('email-verify', tr('Change', '変更する'), change) : big('email-send', tr('Send code', 'コードを送る'), send);
+      next.classList.add('primary');
+      for (const input of [to, code]) enterPresses(input, next);
+      actions.prepend(big('cancel', tr('Cancel', 'キャンセル'), () => { keepMail(null); showAccountView('manage'); }));
+      actions.append(next); accountOptions.append(actions);
+    } else if (pairing) {
+      title(tr('Add your authenticator app', '認証アプリを登録'));
+      note('account-alert');
+      const app = accountApp;
+      if (!app?.secret) {
+        text(tr('Getting ready…', '準備しています…'), 'account-guide');
+        if (!app) accountPair();
+      } else {
+        text(tr('Scan this with your authenticator app.', '認証アプリで読み取ってください。'), 'account-guide');
+        accountOptions.insertAdjacentHTML('beforeend', '<canvas class="account-qr" role="img" hidden></canvas><div class="account-tools" hidden></div><p></p><p class="account-key" translate="no"></p><div class="account-tools"></div><label class="account-field account-first"><span></span><input type="text" class="account-input" data-value="totp-code" inputmode="numeric" maxlength="7" autocomplete="off" /></label>');
+        const [qr, open, , key, tools, field] = [...accountOptions.children].slice(-6), code = field.lastChild;
+        qr.setAttribute('aria-label', tr('QR code for your authenticator app', '認証アプリに読み取らせる QR コード'));
+        if (app.qr) {
+          const size = app.qr.size + 8, ink = (qr.width = qr.height = size * 8, qr.getContext('2d')); ink.scale(8, 8);
+          ink.fillStyle = '#fff'; ink.fillRect(0, 0, size, size); ink.fillStyle = '#000';
+          for (let y = 0; y < app.qr.size; y++) for (let x = 0; x < app.qr.size; x++) if (app.qr.at(x, y)) ink.fillRect(x + 4, y + 4, 1, 1);
+          qr.hidden = false;
+        }
+        open.append(row('totp-open', tr('Open in an app on this device', 'この端末のアプリで開く'), () => { location.href = app.uri; })); open.hidden = !coarsePointer.matches;
+        key.previousElementSibling.textContent = tr('Can’t scan it? Enter this key.', '読み取れないときは、このキーを入れます。');
+        key.textContent = app.secret.match(/.{4}/g).join(' ');
+        const copy = row('totp-copy', tr('Copy key', 'キーをコピー'), () => accountCopy(copy, app.secret)); tools.append(copy);
+        field.firstChild.textContent = tr('6-digit code from the app', 'アプリに出た6桁'); code.value = app.code; code.disabled = accountBusy;
+        code.addEventListener('input', () => { app.code = code.value; });
+        const actions = document.createElement('div'), next = big('totp-verify', tr('Add', '登録する'), () => {
+          if (!/^\d{6}$/.test(app.code.normalize('NFKC').replace(/\s/g, ''))) { setNote(tr('Enter the 6-digit code.', '6桁のコードを入れてください。'), 'error'); renderAccount(true, 'totp-code'); return; }
+          accountVerifyApp(app);
+        });
+        next.classList.add('primary'); enterPresses(code, next); actions.className = 'account-actions';
+        actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => { keepApp(null); showAccountView('manage', 'totp'); }), next); accountOptions.append(actions);
+      }
+    } else if (proving) {
+      const [heading, lead, label, run] = {
+        'totp-change': [tr('Set up your authenticator app again', '認証アプリを登録し直す'), tr('Once you finish, your old codes and recovery codes stop working, and your other devices are signed out.', '登録し直すと、前の登録と回復コードは使えなくなり、ほかの端末はサインアウトします。'), tr('Continue', '進む'), accountPair],
+        'totp-codes': [tr('Make new recovery codes', '回復コードを作り直す'), tr('Your current codes will stop working.', 'いまのコードは使えなくなります。'), tr('Make new codes', '作り直す'), accountNewCodes],
+        'totp-remove': [tr('Remove your authenticator app', '認証アプリを外す'), tr('You go back to codes by email. Your recovery codes are deleted too.', 'メールのコードに戻ります。回復コードも消えます。'), tr('Remove', '外す'), accountRemoveApp]
+      }[accountView];
+      title(heading); note('account-alert'); text(lead, 'account-guide');
+      accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="text" class="account-input" data-value="totp-proof" maxlength="40" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" /></label>');
+      const field = accountOptions.lastChild, code = field.lastChild, actions = document.createElement('div');
+      field.firstChild.textContent = tr('App code or recovery code', 'アプリのコードか回復コード'); code.value = accountAppCode; code.disabled = accountBusy;
+      code.addEventListener('input', () => { accountAppCode = code.value; });
+      const next = big('totp-next', label, () => {
+        if (!accountAppCode.trim()) { setNote(tr('Enter a code.', 'コードを入れてください。'), 'error'); renderAccount(true, 'totp-proof'); return; }
+        run(accountAppCode);
+      });
+      next.classList.add(accountView === 'totp-remove' ? 'danger' : 'primary'); enterPresses(code, next); actions.className = 'account-actions';
+      actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => { accountAppCode = ''; showAccountView('totp'); }), next); accountOptions.append(actions);
+    } else if (saving) {
+      title(tr('Save your recovery codes', '回復コードを保存してください'));
+      note('account-alert');
+      text(tr('Use one when you can’t use your app. Each works once. They are shown only now, so keep them somewhere other than your phone.', 'アプリを使えないときに、1つにつき1回使えます。表示は今回だけなので、スマートフォンとは別の場所に保存してください。'), 'account-guide');
+      const list = document.createElement('ul'), tools = document.createElement('div'), actions = document.createElement('div');
+      list.className = 'account-codes'; list.translate = false; tools.className = 'account-tools'; actions.className = 'account-actions';
+      for (const code of accountCodes) list.append(Object.assign(document.createElement('li'), { textContent: code }));
+      const whole = () => [tr('tk.st recovery codes', 'tk.st の回復コード'), tr('Each code works once.', '1つにつき1回使えます。'), '', ...accountCodes, ''].join('\n');
+      const copy = row('totp-copy', tr('Copy', 'コピー'), () => accountCopy(copy, whole()));
+      tools.append(copy, row('totp-file', tr('Save as a file', 'ファイルに保存'), () => {
+        const link = document.createElement('a'), url = URL.createObjectURL(new Blob([whole()], { type: 'text/plain;charset=utf-8' }));
+        link.href = url; link.download = 'tk-st-recovery-codes.txt'; accountOptions.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }));
+      actions.append(big('totp-done', tr('I saved them', '保存しました'), () => { accountCodes = null; showAccountView('manage', 'totp'); })); actions.lastChild.classList.add('primary');
+      accountOptions.append(list, tools, actions);
+    } else if (accountView === 'totp') {
+      if (accountPasskey === undefined) askPasskey();
+      title(tr('Authenticator app', '認証アプリ'));
+      note('account-alert');
+      const card = section(''); accountOptions.querySelector('h3').remove();
+      if (!accountTotp?.on) card(accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : tr('Could not check your app', '登録の状態を確かめられませんでした'), accountPasskey === 'asking' ? '' : tr('Reload and try again later.', '時間をおいて、開き直してください。'));
+      else {
+        card(tr('New phone or app', '機種やアプリの変更'), '', '', 'totp-change', () => showAccountView('totp-change', 'totp-proof'));
+        card(tr('Make new recovery codes', '回復コードを作り直す'), appCodes(), '', 'totp-codes', () => showAccountView('totp-codes', 'totp-proof')).classList.toggle('account-warn', accountTotp.left < 3);
+        card(tr('Remove your authenticator app', '認証アプリを外す'), '', '', 'totp-remove', () => showAccountView('totp-remove', 'totp-proof'), true);
+      }
+      big('back', tr('Back', '戻る'), () => showAccountView('manage', 'totp'));
+    } else if (editing) {
+      const first = Array.from(user.name || '').slice(0, 50).join('').trim();
+      const draft = accountDraft ||= { first, name: first, firstIcon: user.icon || '', icon: user.icon || '', loading: null };
+      title(tr('Edit profile', 'プロフィールを編集'));
+      note('account-alert');
+      accountOptions.insertAdjacentHTML('beforeend', '<div class="account-photo"></div><input type="file" accept="image/*" hidden /><label class="account-field"><span></span><input type="text" id="account-name" data-value="name" maxlength="200" autocomplete="off" enterkeyhint="done" /></label><div class="account-field fixed" hidden><span></span><span class="account-email"></span></div>');
+      const photo = accountOptions.querySelector('.account-photo'), file = photo.nextElementSibling, name = accountOptions.querySelector('#account-name');
+      const fail = message => { setNote(message, 'error'); renderAccount(true, 'name'); };
+      name.previousElementSibling.textContent = tr('Name', '名前');
+      const place = name.closest('label').nextElementSibling;
+      place.firstChild.textContent = tr('Email', 'メールアドレス');
+      place.append(row('email', tr('Change', '変更'), () => { if (accountLeave()) { accountDraft = null; showAccountView('email'); } }));
+      paintEmail();
+      name.value = draft.name; name.disabled = accountBusy;
+      name.addEventListener('input', () => { draft.name = name.value; });
+      text(user.called === false ? tr('Save it and MAGI will call you by this name.', '保存すると、MAGI もこの名前で呼びます。') : tr('MAGI calls you by this name.', 'MAGI もこの名前で呼びます。'));
+      const actions = document.createElement('div');
+      actions.className = 'account-actions';
+      actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => { accountDraft = null; showAccountView('manage'); }));
+      const save = big('save', tr('Save', '保存'), () => {
+        const chosen = draft.name.trim(), changed = chosen !== draft.first, named = changed || !!chosen && user.called === false && draft.icon === draft.firstIcon;
+        if (changed && !chosen) { fail(tr('Enter a name.', '名前を入力してください。')); return; }
+        if (named && Array.from(chosen).length > 50) { fail(tr('Use up to 50 characters for your name.', '名前は50文字までにしてください。')); return; }
+        const change = { ...(named ? { name: chosen } : {}), ...(draft.icon !== draft.firstIcon ? { icon: draft.icon } : {}) };
+        setNote('');
+        if (!Object.keys(change).length) { accountDraft = null; showAccountView('manage'); return; }
+        const refused = (message, value) => { setNote(message, 'error'); accountBusy = false; renderAccount(accountView === 'profile', value); };
+        accountAction(async () => {
+          let saved;
+          try { saved = await accountRequest('POST', 'profile', change); }
+          catch (error) {
+            if (account?.user?.ref !== owner || error.status === 401) throw error;
+            if (error.code === 'account_changed') { await refreshAccount(); return; }
+            if (error.code === 'invalid_name') refused(tr('This name cannot be used.', 'この名前は使えません。'), 'name');
+            else refused(error.status === 429 ? tr('You have changed your profile too many times today. Try again tomorrow.', '今日の変更の上限に達しました。明日もう一度お試しください。')
+              : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), 'save');
+            return;
+          }
+          if (account?.user?.ref !== owner) return;
+          account = { ...account, user: { ...account.user, ...saved } };
+          recordAccountAchievements(owner, [['pic']]);
+          accountDraft = null;
+          if (accountView === 'profile') accountView = 'manage';
+          setNote(tr('Your profile was updated.', 'プロフィールを更新しました。'), 'info');
+        });
+      });
+      save.classList.add('primary');
+      actions.append(save); accountOptions.append(actions);
+      const pick = row('photo', '', () => file.click());
+      pick.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h3.2L9 5.5h6L16.8 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg>';
+      photo.prepend(pick);
+      enterPresses(name, save);
+      const paintPhoto = () => {
+        pick.setAttribute('aria-label', draft.icon ? tr('Change photo', '写真を変える') : tr('Choose photo', '写真を選ぶ'));
+        paintAvatar(pick.firstChild, draft.icon, pick.querySelector('img') || oldImage);
+        save.disabled = accountBusy || !!draft.loading;
+      };
+      file.addEventListener('change', async () => {
+        const chosen = file.files[0], current = {};
+        if (!chosen) return;
+        file.value = '';
+        draft.loading = current; paintPhoto();
+        const image = await accountImage(chosen).catch(() => null);
+        if (accountDraft !== draft || draft.loading !== current) return;
+        draft.loading = null;
+        if (accountView !== 'profile') return;
+        if (image) { draft.crop = { image, zoom: 1, x: 0, y: 0 }; showAccountView('photo', 'zoom'); return; }
+        accountOptions.querySelector('.account-alert')?.remove();
+        setNote(tr('This image could not be opened. Choose a JPEG or PNG photo.', 'この画像は開けませんでした。JPEG か PNG の写真を選んでください。'), 'error');
+        const alertEl = appendNote('account-alert'); if (alertEl) accountOptions.prepend(alertEl);
+        paintPhoto();
+      });
+      paintPhoto();
+    } else if (accountView === 'password-settings') {
+      if (accountPasskey === undefined) askPasskey();
+      title(tr('Password', 'パスワード'));
+      note('account-alert');
+      const card = section(''), on = accountGate === 'open', gated = on || accountGate === 'shut', none = accountPassword === false && !on && gated, asking = accountPasskey === 'asking', unknown = accountPasskey === null; accountOptions.querySelector('h3').remove();
+      if (asking && !gated) card(tr('Checking…', '確認しています…'), '');
+      if (unknown) card(tr('Could not check your password', 'パスワードの状態を確かめられませんでした'), tr('Reload and try again later.', '時間をおいて、開き直してください。'));
+      if (none) card(tr('Set a password', 'パスワードを決める'), tr('Only needed on devices that can’t use passkeys', 'パスキーを使えない端末で入るときだけ必要です'), '', 'password-open', () => showAccountView('password-open'));
+      else if (gated) {
+        const toggle = row('password-gate', '', () => accountGate === 'open' ? accountAction(() => accountSetPassword(false)) : showAccountView('password-open'));
+        toggle.className = 'account-toggle'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(on)); toggle.setAttribute('aria-label', tr('Sign in with password', 'パスワードでのサインイン'));
+        card(tr('Sign in with password', 'パスワードでのサインイン'), on ? gateFact() : tr('For devices that can’t use passkeys. On for 1 hour at a time.', 'パスキーを使えない端末用。1時間でオフに戻ります。')).append(toggle);
+      }
+      if (!asking && !unknown && (on || !gated)) card(passwordTitle(), '', '', 'password-reset', () => showAccountView('password-reset'));
+      if (!asking && !unknown && !gated && removableMethod('passkey')) card(removeTitle(), '', '', 'unlink-passkey', () => showAccountView('unlink-passkey'), true);
+      big('back', tr('Back', '戻る'), () => showAccountView('manage'));
+    } else if (accountView === 'devices') {
+      if (accountDevices === undefined && !accountBusy) askDevices();
+      title(tr('Signed-in devices', 'サインイン中の端末')); note('account-alert');
+      const card = section(''), list = Array.isArray(accountDevices) ? accountDevices : []; accountOptions.querySelector('h3').remove();
+      if (accountDevices === null) card(tr('Could not load your devices', '端末を読み込めませんでした'), tr('Reload and try again later.', '時間をおいて、開き直してください。'));
+      else if (!list.length) card(tr('Checking…', '確認しています…'), '');
+      for (const device of list) card(deviceName(device), device.here ? tr('This device', 'この端末') : tr('Last used ' + accountDay(device.used), '最終使用 ' + accountDay(device.used)), '',
+        !device.here && 'device-' + device.id, () => { accountDevice = device; showAccountView('device-out'); });
+      if (list.length > 2) card(tr('Sign out all other devices', 'ほかの端末をすべてサインアウト'), '', '', 'devices-out', () => showAccountView('devices-out'), true);
+      big('back', tr('Back', '戻る'), () => showAccountView('manage', 'devices'));
+    } else if (linked) {
+      title(rowName(linked)); note('account-alert');
+      const card = section(''); accountOptions.querySelector('h3').remove();
+      card(tr('Connected', '接続済み'), accountEmails[linked] || '', linked);
+      if (removableMethod(linked)) card(tr('Remove ' + rowName(linked), rowName(linked) + ' を外す'), '', '', 'unlink-' + linked, () => showAccountView('unlink-' + linked), true);
+      else if (account.enabled && account.deletable) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'), 'account-guide');
+      big('back', tr('Back', '戻る'), () => showAccountView('manage'));
+    } else {
+      if (accountPasskey === undefined) askPasskey();
+      title(tr('Manage account', 'アカウントの管理'));
+      const head = row('profile', '', () => { accountDraft = null; showAccountView('profile', 'photo'); }); head.className = 'account-item account-head';
+      head.innerHTML = '<span class="account-name"></span>' + accountGo;
+      const name = head.firstChild;
+      name.innerHTML = '<span class="account-avatar" aria-hidden="true"></span><span><span></span><span class="account-email"></span></span>';
+      name.lastChild.firstChild.textContent = user.name || tr('Signed in', 'サインイン中');
+      paintAvatar(name.firstChild, user.icon, oldImage);
+      paintEmail();
+      note('account-alert');
+      if (accountAppRef && accountAppRef !== user.ref) text(tr('This is not the account you use in the MAGI app. To manage that one, sign out and sign in with it.',
+        'MAGI のアプリとは別のアカウントです。アプリの方を管理するには、サインアウトして入り直してください。'), 'account-alert is-error');
+      const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
+      for (const method of [...new Set([...offered, ...user.methods])]) {
+        const own = user.methods.includes(method), email = method === 'passkey', label = rowName(method);
+        if (email && own) {
+          methods(label, accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountGate !== 'open' && accountPassword === false ? tr('Not set', '未設定') : ['shut', 'open'].includes(accountGate) ? gateFact() : accountPassword ? tr('Set', '設定済み') : tr('Email registered', 'メールアドレスを登録済み'), 'lock', 'password-settings', () => showAccountView('password-settings'));
+        } else methods(label, email ? tr('Not set', '未設定') : own ? tr('Connected', '接続済み') + (accountEmails[method] && accountEmails[method].toLowerCase() !== accountEmail.value.toLowerCase() ? ' · ' + accountEmails[method] : '') : tr('Not connected', '未接続'), email ? 'lock' : method,
+          own ? 'method-' + method : 'link-' + method, () => own ? showAccountView('method-' + method) : email ? showAccountView('password') : accountStart('link', method, undefined, 'link-' + method));
+        if (method === 'passkey' && offered.includes(method) && !accountPasskeys.length) methods(tr('Passkey', 'パスキー'),
+          own && accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : own && accountPasskey ? tr('Added', '登録済み') : own && accountPasskey === null ? '' : tr('Not added', '未登録'), 'key',
+          ...(own && accountPasskey === true ? accountPasskeyRemovable && account.enabled ? ['passkey-remove', () => { savePasskey({ all: true }); showAccountView('passkey-remove'); }] : [] : own && accountPasskey ? [] : ['passkey', () => showAccountView('passkey')]));
+      }
+      if (accountPasskeys.length) {
+        const keys = section(tr('Passkeys', 'パスキー'));
+        for (const key of accountPasskeys) {
+          const label = passkeyName(key);
+          keys(label, passkeyDetail(key), 'key',
+            account.enabled && account.deletable && 'passkey-edit-' + key.id, () => { savePasskey({ ...key, others: accountPasskeys.length > 1, reopens: ['shut', 'open'].includes(accountGate) }); accountKeyDraft = { first: label, name: label }; showAccountView('passkey-edit', 'passkey-name'); });
+        }
+        if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
+        keys(tr('Add a passkey', 'パスキーを追加'), '', '', 'passkey', () => showAccountView('passkey'));
+      }
+      if (accountTotp) {
+        const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on, bare = !user.methods.includes('passkey') || accountPassword === false;
+        accountOptions.lastChild.before(text(tr('We ask for a code only when you sign in with your password on a new browser.', '初めてのブラウザから、パスワードでサインインするときだけ、コードを聞きます。'), 'account-when'));
+        if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('In use', '使用中'));
+        second(tr('Authenticator app', '認証アプリ'), on ? accountTotp.ready === false ? tr('Only recovery codes work · ', '回復コードだけ使えます・') + appCodes() : tr('Added', '登録済み') + (accountTotp.left < 3 ? tr(' · ', '・回復コードは') + appCodes() : '') : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
+          : bare ? tr('Needs a password', 'パスワードを決めると使えます') : tr('Not added', '未登録'), '',
+          accountTotp.ready !== false && (on || !bare) && 'totp', () => showAccountView(on ? 'totp' : 'totp-add')).classList.toggle('account-warn', on && accountTotp.left < 3);
+      }
+      const rest = section(tr('Account', 'アカウント'));
+      rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
+      rest(tr('Sign out', 'サインアウト'), '', '', 'logout', () => accountAction(accountSignOut));
+      if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
+    }
+
+    if (refocus) {
+      const target = focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`)
+        || mailing && accountOptions.querySelector(`[data-value="${accountMail.sent ? 'email-code' : 'email-new'}"]:not(:disabled)`)
+        || !managing && accountOptions.querySelector('button:not(:disabled)')
+        || accountOptions;
+      target?.focus();
+    }
+  }
+
+  function hasRecentFlow() {
+    const now = Date.now();
+    try {
+      const flow = Number(sessionStorage.getItem(accountFlowKey) || 0);
+      if (flow && now - flow < 3600000) return true;
+    } catch (_) {}
+    const start = Number(safeGet(accountStartKey) || 0);
+    return !!start && now - start < 3600000;
+  }
+
+  async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash)) {
+    paintChrome();
+    const shut = /-shut$/.test(hash?.[1]), result = hash?.[1]?.replace(/-shut$/, '') || '';
+    if (result) history.replaceState(history.state, '', location.pathname + (result === 'sign-in' ? '' : location.search));
+    renderAccount(false);
+    try { await refreshAccount(); }
+    catch (_) {
+      account = { enabled: false, methods: [], user: null };
+      setNote(tr('Could not load your account right now. Reload and try again.', 'アカウント情報を読み込めませんでした。再読み込みしてお試しください。'), 'error');
+      renderAccount(true);
+      return;
+    }
+    const recent = hasRecentFlow();
+    try { sessionStorage.removeItem(accountFlowKey); } catch (_) {}
+    if (result && !['sign-in', 'manage'].includes(result)) {
+      if (['signed-in', 'created'].includes(result) && account.user) {
+        const pending = safeGet(accountPendingMethodKey);
+        if (pending && hasOwn(ACCOUNT_METHODS, pending)) safeSet(accountLastMethodKey, pending);
+      }
+      safeSet(accountPendingMethodKey, null);
+      safeSet(accountStartKey, null);
+    }
+    let manage = result === 'manage';
+    accountAppRef = manage && hash[2] || '';
+    if (result && !manage) try {
+      const from = sessionStorage.getItem(accountManageKey);
+      sessionStorage.removeItem(accountManageKey);
+      if (from) { manage = true; accountAppRef = from === '1' ? '' : from; }
+    } catch (_) {}
+
+    if (result && !['sign-in', 'manage'].includes(result) && (recent || (account.user && result.startsWith('confirm-')))) {
+      const own = (table, key) => hasOwn(table, key) ? table[key] : undefined;
+      const good = account.user && own({
+        'signed-in': tr('Signed in.', 'サインインしました。'),
+        created: tr('Your account is ready.', 'アカウントを作成しました。'),
+        linked: tr('Added.', '追加しました。'),
+        ...removedNotes(),
+        'passkey-done': shut ? tr('Done.', '完了しました。') : tr('Done. If you weren’t asked to create a passkey, try again in about 30 days.', '完了しました。パスキーを作る画面が出なかったときは、30日ほどあとにお試しください。')
+      }, result);
+      const confirmViewName = !!account.user && /^confirm-(unlink-[a-z]+|passkey-remove|email|password-open|totp-add)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
+      const told = shut ? ' ' + shutNote() : '';
+      const errors = {
+        'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
+        denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
+        'confirm-passkey-remove': tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。'),
+        expired: tr('Sign-in took too long. Try again.', 'サインインの時間が切れました。もう一度お試しください。'),
+        limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
+        blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
+        'confirm-delete': '',
+        mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
+        ...keptNotes(),
+        'too-new-email': tr('You can’t confirm with a method added in the last 7 days. Use an older one.', '追加して7日以内の方法では確認できません。前からある方法を使ってください。'),
+        'too-new-password': tr('You can’t confirm with a method added in the last 7 days. Use your passkey or an older one.', '追加して7日以内の方法では確認できません。パスキーか、前からある方法を使ってください。'),
+        'too-new-totp': tr('You can’t confirm with a method added in the last 7 days. Use an older one.', '追加して7日以内の方法では確認できません。前からある方法を使ってください。'),
+        'password-off': tr('Your password is off. Use your passkey or another method. If none works, contact us.', 'パスワードはオフです。パスキーか、ほかの方法で入ってください。入れないときは、お問い合わせください。'),
+        'other-email': tr('Not added. Use the same email address as on your profile.', '追加していません。プロフィールと同じメールアドレスでお試しください。'),
+        'method-removed': tr('You removed this sign-in method. Use another one.', 'この方法は外してあります。ほかの方法でサインインしてください。'),
+        'link-again': tr('An old registration was cleaned up. Add it once more.', '前の登録を片付けました。もう一度追加してください。'),
+        'link-pending': tr('The old registration is still being deleted. Try again later.', '前の登録を削除しています。時間をおいてお試しください。'),
+        deleting: tr('Your old account is still being deleted. Try again later.', '前のアカウントを削除しています。時間をおいてお試しください。'),
+        'delete-finished': tr('Your old account was deleted. You can create a new one.', '前のアカウントの削除が終わりました。新しく作成できます。')
+      };
+      if (good) setNote(good + told, 'info');
+      else if (confirmViewName || result === 'confirm-delete') setNote('');
+      else {
+        const msg = own(errors, result) ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
+        const infoOnly = ['link-again', 'delete-finished'].includes(result);
+        setNote(msg, infoOnly ? 'info' : 'error', result === 'password-off');
+      }
+      accountDeleting = result === 'confirm-delete' && !!account.user;
+      accountView = confirmViewName ? result : account.user ? 'manage' : 'signin';
+    } else if (manage) {
+      accountManaging = !account.user;
+      accountView = account.user ? 'manage' : 'signin';
+    } else if (account.user && keptMail()) {
+      accountMail = keptMail();
+      accountView = 'confirm-email';
+    } else if (account.user && keptApp()) {
+      accountView = 'confirm-totp-add';
+    } else {
+      accountView = account.user ? 'manage' : 'signin';
+    }
+
+    renderAccount(true);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && account && !accountBusy) {
+        refreshAccount().then(() => renderAccount(), () => {});
+      }
+    });
+  }
+
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted || !account) return;
+    accountBusy = false; accountBusyValue = '';
+    refreshAccount().catch(() => {}).then(() => renderAccount());
+  });
+
+  // テスト用フック（window.__account は内部状態の確認にのみ利用）
+  window.__tkAccount = {
+    get state() { return { account, accountView, accountBusy, accountDeleting, accountDraft }; },
+    showAccountView, refreshAccount, renderAccount,
+  };
+
+  initAccount();
+})();

@@ -1,6 +1,6 @@
 // 認証アプリのコード（TOTP、RFC 6238）と回復コード。I/O は持たない。
 // コードは SHA-1・6桁・30秒。Google Authenticator は、ほかの指定を読まない（google-authenticator の Key Uri Format）
-import { base64url } from './util.js';
+import { base64url, timingSafeEqual } from './util.js';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', STEP = 30_000, encoder = new TextEncoder();
 const SECRET_BYTES = 20, RECOVERY_BYTES = 10; // 鍵は160ビット（RFC 4226 の勧め）、回復コードは80ビット（NIST SP 800-63B-4 は64ビット以上）
@@ -21,7 +21,7 @@ async function codeAt(key, step) {
 export async function matchStep(secret, code, now = Date.now()) {
   const key = await crypto.subtle.importKey('raw', unbase32(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']), current = Math.floor(now / STEP);
   let found = null;
-  for (const step of [current - 1, current, current + 1]) if (await codeAt(key, step) === code) found = step;
+  for (const step of [current - 1, current, current + 1]) if (timingSafeEqual(await codeAt(key, step), code)) found = step;
   return found;
 }
 

@@ -1811,16 +1811,64 @@ test('記録: サインインと変える操作だけを、個人情報を書か
   } finally { console.log = before; }
 });
 
-test('トップページ: 認証アプリ操作の 401・未保存確認・回復コード画面の再描画抑止を守る', () => {
-  const pair = home.slice(home.indexOf('async function accountPair('), home.indexOf('async function accountReceive('));
-  const codes = home.slice(home.indexOf('const accountNewCodes ='), home.indexOf('const accountRemoveApp ='));
-  const remove = home.slice(home.indexOf('const accountRemoveApp ='), home.indexOf('async function accountTurnOn('));
+test('アカウント管理ページ（/account/）: 認証アプリ操作の 401・未保存確認・回復コード画面の再描画抑止と計測非搭載を守る', () => {
+  const manageHtml = read('account/index.html');
+  const manageJs = read('account/account.js');
+  // 計測スクリプト・外部スクリプト・インラインスクリプト・インラインスタイルを一切持たない（厳格 CSP 準拠）
+  const scripts = [...manageHtml.matchAll(/<script\b[^>]*>/gi)].map(m => m[0]);
+  assert.ok(scripts.length > 0 && scripts.every(tag => /src="\/account\//.test(tag)), JSON.stringify(scripts));
+  assert.doesNotMatch(manageHtml, /https?:\/\//i);
+  assert.doesNotMatch(manageHtml, /<style\b|\bstyle=/i);
+  const pair = manageJs.slice(manageJs.indexOf('async function accountPair('), manageJs.indexOf('async function accountReceive('));
+  const codes = manageJs.slice(manageJs.indexOf('const accountNewCodes ='), manageJs.indexOf('const accountRemoveApp ='));
+  const remove = manageJs.slice(manageJs.indexOf('const accountRemoveApp ='), manageJs.indexOf('const removedNotes ='));
   assert.match(pair, /catch \(error\) \{\s*if \(error\.status === 401\) throw error;/);
   assert.match(codes, /if \(error\.status === 401\) throw error;/);
   assert.match(remove, /if \(error\.status === 401\) throw error;/);
   assert.match(remove, /if \(!error\.status\)[\s\S]*accountRequest\('GET', 'passkey'\)/);
-  const unsaved = home.slice(home.indexOf('const accountUnsaved ='), home.indexOf('const accountLeave ='));
+  const unsaved = manageJs.slice(manageJs.indexOf('const accountUnsaved ='), manageJs.indexOf('const accountLeave ='));
   assert.match(unsaved, /accountApp\?\.secret && !accountBusy && accountView === 'confirm-totp-add'/);
-  const render = home.slice(home.indexOf('function renderAccount('), home.indexOf('const refocus ='));
+  const render = manageJs.slice(manageJs.indexOf('function renderAccount('), manageJs.indexOf('const refocus ='));
   assert.match(render, /'totp-saved'[\s\S]*\.account-codes/);
+});
+
+test('認証ハードニング: ui_locales と /user/code の言語同期・/account/ 戻り先・定数時間比較', async () => {
+  const ctx = setup({ ...CODE, ...APP }), me = browser(ctx);
+  // 無効な言語は 400
+  assert.equal((await me.start({ intent: 'login', method: 'google', lang: 'fr' })).status, 400);
+  // /account/ 戻り先 + ui_locales=ja
+  const url = await me.start({ intent: 'login', method: 'google', page: 'account', lang: 'ja' });
+  assert.equal(url.searchParams.get('ui_locales'), 'ja');
+  const code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...google });
+  const done = await me.send('GET', `/user/api/callback?code=${code}&state=${encodeURIComponent(url.searchParams.get('state'))}`, { site: 'cross-site' });
+  assert.equal(done.headers.get('Location'), ORIGIN + '/account/#account=created');
+  // パスワードログイン時の /user/code にも選んだ言語（lang=en）を引き継ぐ（Accept-Language が ja でも英語になる）
+  const pwd = { ...passkey, [VIA]: 'pwd' };
+  const first = browser(ctx); await first.signIn(pwd);
+  const second = browser(ctx);
+  const u2 = await second.start({ intent: 'login', method: 'passkey', page: 'account', lang: 'en' });
+  assert.equal(u2.searchParams.get('ui_locales'), 'en');
+  const c2 = 'c' + Math.random(); ctx.codes.set(c2, { nonce: u2.searchParams.get('nonce'), ...pwd });
+  const asked = await second.send('GET', `/user/api/callback?code=${c2}&state=${encodeURIComponent(u2.searchParams.get('state'))}`, { site: 'cross-site' });
+  assert.equal(asked.headers.get('Location'), ORIGIN + '/user/code?s=sent&p=account&l=en');
+  const viewHtml = await (await second.send('GET', '/user/code?s=sent&p=account&l=en', { headers: { 'Accept-Language': 'ja' } })).text();
+  assert.match(viewHtml, /<html lang="en">[\s\S]*Enter the code from your email/);
+  // timingSafeEqual の基本動作
+  const { timingSafeEqual } = await import(new URL('workers/accounts/src/util.js', root));
+  assert.equal(timingSafeEqual('abc123', 'abc123'), true);
+  assert.equal(timingSafeEqual('abc123', 'abc124'), false);
+  assert.equal(timingSafeEqual('abc123', 'abc12'), false);
+  assert.equal(timingSafeEqual(null, 'abc'), false);
+});
+
+test('静的セキュリティヘッダー（_headers）と英語規約ページが存在し計測を含まない', () => {
+  const headers = read('_headers');
+  assert.match(headers, /X-Frame-Options: DENY/);
+  assert.match(headers, /Content-Security-Policy: frame-ancestors 'none'/);
+  assert.match(headers, /\/account\/\*[\s\S]*script-src 'self'; style-src 'self'/);
+  for (const p of ['terms/en/index.html', 'privacy/en/index.html']) {
+    const html = read(p);
+    assert.match(html, /<html lang="en">/);
+    assert.doesNotMatch(html, /<script\b/i);
+  }
 });

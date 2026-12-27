@@ -25,7 +25,7 @@
   もう1つ、サイドバーの Search を開いたときに、**tk.st の上でだけ**共通検索（`/assets/` の search-ui などと `/data/` の索引）を遅れて読み、
   コマンドとサイトのページを一緒に探す（読む資産と版は `index.html` の `SHARED_SEARCH_ASSETS`。共通検索の版を上げたらここも上げる）。
   tk.st 以外（インスクリプション版など）や読めなかったときは、インラインのコマンド検索のまま動くので、インスクリプション版から落とす行は無い。
-  「アカウントの管理」で認証アプリを登録するときも、tk.st の上でだけ QR Palette の `qr-core.js` を遅れて読む。読めなければ、QR コードの代わりにキーを入れてもらう。
+  なお「アカウントの管理」は別ページ `/account/`（アクセス解析なし）に分離しており、認証アプリの QR 生成で QR Palette の `qr-core.js` を遅れて読むのは `/account/` 側だけ。
   MAGI の＋で PDF を添付したときも、tk.st の上でだけ同梱の pdf.js（`/assets/vendor/pdfjs-dist@6.4.299/`）を遅れて読む（`index.html` の `AGENT_PDFJS_BASE`）。ほかの場所では PDF だけを断り、画像・テキストの添付はそのまま動く。
   MAGI2の絵文字一覧は、本人了承（2026-11-03）により「＋」を開いたときに`/data/magi-emoji-*.json`を取得してよい。`generate-magi-emoji.mjs`の生成物で、画面が版・SHA-256を検査して端末にキャッシュする。アプリは同じJSONを`magi-app/www/data/`に同梱する。検索語は端末から送らない。
 - **SAFE TOOLS（`tools/` 配下）**: 外部とやりとりするのはアクセス解析だけ（後述「SAFE TOOLS の通信制限」）。
@@ -49,7 +49,8 @@
 | `status/` | 公開の進み具合（push → 検査 → 公開 → 本番）を見る手元用のページ。noindex で、どこからもリンクしない。GitHub の公開 API を鍵なしで読む（1時間60回まで）。本番に出ている版は、`build.sh` が `_site` にだけ作る `data/deploy.json` で見分ける。検査の job 名（`browser`・`android`）や workflow のファイル名を変えたらここも直す |
 | `design/` | トップページのデザインシステムの見本（色・文字・余白・部品と、その根拠）。値と部品の正本はトップページの CSS で、`design/system.css` は `build.sh` が `_site` にだけ作る（後述「デザインシステム」） |
 | `magi/`, `contact/`, `thought/` | 個別ページ（`magi/` は旧 MAGI で、`workers/magi` を呼ぶ） |
-| `terms/`, `privacy/`, `tokushoho/` | アカウントの利用規約、個人情報保護方針、投げ銭（`assets/buy-me-oil.js`）の特定商取引法に基づく表記。投げ銭の受け取り方を変えたら `tokushoho/` も直す。見た目は `assets/legal.css`。アクセス解析は入れない。アカウントや MAGI の同期で保存する項目・期間・送り先を変えたら、両方も直す |
+| `account/` | アカウント管理ページ（プロフィール・パスキー・パスワード入口・メール変更・認証アプリ・端末一覧・アカウント削除）。アクセス解析（GTM・Ahrefs・Clarity）を入れず、`_headers` で厳格な CSP（`'unsafe-inline'` なし）と `Cache-Control: no-store`・`X-Robots-Tag: noindex` を掛ける。認証アプリの QR 登録時だけ `tools/qr-palette/qr-core.js` を遅れて読む |
+| `terms/`, `privacy/`, `tokushoho/` | アカウントの利用規約（日本語・英語 `terms/en/`）、個人情報保護方針（日本語・英語 `privacy/en/`）、投げ銭（`assets/buy-me-oil.js`）の特定商取引法に基づく表記。投げ銭の受け取り方を変えたら `tokushoho/` も直す。見た目は `assets/legal.css`。アクセス解析もスクリプトも入れない。アカウントや MAGI の同期で保存する項目・期間・送り先を変えたら、日英の両方も直す |
 | `motovlog/` | ハーレーのモトブログ（LIBERTY MOTOVLOG）。OGP は `.github/scripts/ogp/generate-motovlog.js` |
 | `anniversary/` | 記念日ページ |
 | `workers/` | Cloudflare Workers（下表）。`workers/package.json` は全 Worker 共通の wrangler |
@@ -64,7 +65,7 @@
 1. 1ページでしか使わない JS・CSS は、そのページの横に置く（例: `dj/request/catalog.js`）
 2. 1つの区画（`tools/`・`dj/`・`glitch/`・`job/` など）の複数のページで使うものは、その区画の `assets/` に置く
 3. 区画をまたいで使うものは、ルートの `assets/` に置く。
-   例外は QR Palette の部品（`tools/qr-palette/` の `qr-core.js`・`qr-style.js`・`qr-assets.js`・`qr-export.js`）。持ち主は QR Palette で、`dj/request/` と `.github/scripts/ogp/generate-qr-artwork.js`、トップページの認証アプリの登録（`qr-core.js` だけ）はそれを借りて読んでいる。直したら借りている側も確かめる
+   例外は QR Palette の部品（`tools/qr-palette/` の `qr-core.js`・`qr-style.js`・`qr-assets.js`・`qr-export.js`）。持ち主は QR Palette で、`dj/request/` と `.github/scripts/ogp/generate-qr-artwork.js`、`/account/` の認証アプリの登録（`qr-core.js` だけ）はそれを借りて読んでいる。直したら借りている側も確かめる
 4. 外部から取り込んだライブラリ・フォントは `assets/vendor/`・`assets/fonts/`。取り込みスクリプトを通し、手で置かない
 5. データ（JSON）は `data/` に置く。GitHub Actions が作るものは、上の表に「手で編集しない」と書く
 6. ダウンロード用の資料は `files/` に置く
@@ -150,7 +151,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
   「ビルドコマンド: `bash build.sh`」「ビルドの出力先: `_site`」。`build.sh` は公開するファイルを `_site/` に写し
   （「公開範囲」）、reverse-recaptcha をビルドし、出来上がりを確かめる（必要なファイルが無い・出さないはずのものがある・
   Pages の上限（1ファイル 25MiB、全体 20,000 件）を超える、のどれかで止まり、デプロイされない）。
-  `_headers` は使っていない。`_redirects` はルートに置き、旧 URL のリダイレクトだけを定義している。
+  `_headers` はルートに置き、サイト全体のクリックジャッキング対策（`X-Frame-Options: DENY`・`frame-ancestors 'none'`・`X-Content-Type-Options: nosniff`・`Referrer-Policy`）と、`/account/*`・`/terms/*`・`/privacy/*`・`/tokushoho/*` 向けの厳格な CSP を定義している（Cloudflare Pages の仕様上、同じヘッダー名を上書きする節は `! Header-Name` で先に外す）。`_redirects` はルートに置き、旧 URL のリダイレクトだけを定義している。
   存在しないパスにはルートの `404.html` が 404 で返る。このページはどの深さのパスでも同じファイルが出るので、
   中のリンク・画像はルートからのパス（`/…`）で書く。
   `/in`・`/tw`・`/ln_100y`・`/magi-app/android/` などの短縮 URL は Cloudflare のゾーン側のリダイレクトで、リポジトリにはない。
@@ -289,7 +290,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     取り込みのたびに当てる。`--check` は、理由を書いて許したもの（`DYNAMIC_OK`）以外に文字列からコードを作る処理が
     見つかったら止まる。ライブラリを足したら必ず走らせる。
   - Worker は blob: の URL から起動する（`toBlobURL` や `fetch` → `URL.createObjectURL`）。同じサイトの URL から
-    直接起動した Worker にはページの meta の CSP が効かない（HTTP ヘッダーの CSP が使われ、このサイトは付けていない）。
+    直接起動した Worker にはページの meta の CSP が効かない（HTTP ヘッダーの CSP は `frame-ancestors 'none'` だけで Worker の通信先は縛れない）。
 - **安全設計カードと処理レシート**: `tools-ui.js` が各ツールの `<main>` の直後（`.prose-tool` / `.prose` の説明文があれば
   その手前）に出す。5項目のチェックは宣言ではなく、そのページで実際に起きた通信と CSP の点検から決める
   （判定の詳細は `tools-ui.js` のコメント）。

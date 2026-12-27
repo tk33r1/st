@@ -41,6 +41,7 @@ tbody tr:last-child > * { border-bottom: 0; }
   tbody th, td { padding: 0; border: 0; }
   td { margin-top: 4px; }
   td[data-label]::before { content: attr(data-label) "："; color: var(--sub); font-size: .8125rem; }
+  :lang(en) td[data-label]::before { content: attr(data-label) ": "; }
   .facts th { width: auto; }
 }
 footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--sub); font-size: .875rem; }

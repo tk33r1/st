@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
+const accountRoot = fileURLToPath(new URL('../../account/', import.meta.url));
 const url = 'http://localhost/?cmd=meditation';
+const ACCOUNT_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 async function start(t, options = {}) {
   const browser = await chromium.launch();
@@ -264,9 +266,22 @@ test('ゲストの完遂を同じタブでサインインした本人へ移し�
 
 async function accountPage(t) {
   const { page } = await start(t);
-  const api = { ref: 'alice', epoch: 1, stage: 0, offline: false, writes: [] };
-  await page.context().route('**/*', route => route.request().url() === 'http://localhost/'
-    ? route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : route.abort());
+  const api = { ref: 'alice', epoch: 1, stage: 0, offline: false, writes: [], cspViolations: [] };
+  page.on('console', msg => { if (/Content Security Policy/i.test(msg.text())) api.cspViolations.push(msg.text()); });
+  await page.context().route('**/*', route => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.origin !== 'http://localhost') return route.abort();
+    if (reqUrl.pathname === '/') return route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' });
+    if (reqUrl.pathname === '/account/' || reqUrl.pathname === '/account/index.html') {
+      return route.fulfill({ path: accountRoot + 'index.html', contentType: 'text/html; charset=utf-8', headers: { 'Content-Security-Policy': ACCOUNT_CSP } });
+    }
+    if (reqUrl.pathname.startsWith('/account/')) {
+      const name = reqUrl.pathname.slice('/account/'.length);
+      const type = name.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8';
+      return route.fulfill({ path: accountRoot + name, contentType: type });
+    }
+    return route.abort();
+  });
   await page.unroute('**/*');
   await page.context().route('http://localhost/user/api/**', route => {
     const req = route.request(), path = req.url().split('/user/api/')[1];
@@ -287,7 +302,7 @@ async function accountPage(t) {
     return route.fulfill({ json: { stage: api.stage } });
   });
   await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
-  return { page, api, home: 'http://localhost/' };
+  return { page, api, home: 'http://localhost/', manage: 'http://localhost/account/' };
 }
 
 test('ZENモードは同じタブで復元し、別の利用者への切り替えで解除する', async t => {
@@ -312,47 +327,67 @@ test('ZENモードは同じタブで復元し、別の利用者への切り替�
   assert.equal(await page.locator('#layout-options [data-value=zen]').count(), 0);
 });
 
-test('別タブでアカウントが替わったら旧メニューと削除確認を無効にする', async t => {
-  const { page, api, home } = await accountPage(t);
+test('別タブでアカウントが替わったら旧メニューと /account/ の削除確認を無効にする', async t => {
+  const { page, api, home, manage } = await accountPage(t);
   await page.goto(home);
   await page.waitForFunction(() => account?.user?.ref === 'alice');
   await page.evaluate(() => {
     openAccount();
-    showAccountView('manage');
-    window.oldDelete = accountOptions.querySelector('[data-value=delete]');
+    window.oldLogout = accountOptions.querySelector('[data-value=logout]');
   });
   api.ref = 'bob';
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForFunction(() => account?.user?.ref === 'bob');
   assert.equal(await page.evaluate(() => accountDialog.open), false);
-  await page.evaluate(() => { oldDelete.click(); openAccount(); });
+  await page.evaluate(() => { oldLogout.click(); openAccount(); });
   assert.equal(await page.locator('#account-options .account-name').textContent(), 'bob');
-  await page.evaluate(() => { accountDeleting = true; renderAccount(); });
+  // /account/ での削除確認も、別タブでアカウントが替わったら無効にする
+  await page.goto(manage + '#account=confirm-delete');
+  await page.waitForFunction(() => window.__tkAccount?.state.accountDeleting === true);
   api.ref = 'carol';
-  await page.evaluate(() => refreshAccount());
-  assert.deepEqual(await page.evaluate(() => [accountDialog.open, accountDeleting]), [false, false]);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => window.__tkAccount?.state.account?.user?.ref === 'carol');
+  assert.equal(await page.evaluate(() => window.__tkAccount.state.accountDeleting), false);
   assert.deepEqual(api.writes, []);
 });
 
-test('サインインしている間は聞かずに同期し、履歴をすべて削除したときだけ止める', async t => {
+test('サインイン中の同期・別アカウント切替時のデータ混入防止・外部ハッシュ偽装抑止', async t => {
   const { page, api, home } = await accountPage(t);
   const syncing = ref => page.waitForFunction(ref => account?.user?.ref === ref && accountSyncing() && accountSync.state().at, ref);
   await page.goto(home);
   await syncing('alice');
   assert.equal(api.synced, 'alice');
   assert.equal(await page.locator('[data-act=account].attention').count(), 0);
-  // 前に別のアカウントで使っていた端末でも、確かめずに今のアカウントと同期する
+  // 端末にローカル会話が無いなら、別アカウントに切り替わってもそのまま同期する
   api.ref = 'bob';
+  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
   await page.goto(home + '?b#account=signed-in');
   await syncing('bob');
   assert.equal(api.synced, 'bob');
   assert.equal(await page.evaluate(() => accountDialog.open), false);
   assert.match(await page.textContent('#toast-container'), /Syncing your MAGI chats has started/);
-  // 前の世代のまま止まっていた端末も、聞かずに合わせ直す
+  // 端末にカスタム指示が残っている状態で別アカウント（carol）に切り替わると、確認なしで同期しない
+  await page.evaluate(() => {
+    saveAgentPersonalization({ version: 1, enabled: true, preferred_name: '', custom_instructions: 'Bob secret note' });
+    localStorage.setItem('tk.account.start', String(Date.now()));
+  });
+  api.ref = 'carol';
+  api.synced = null;
+  await page.goto(home + '?c1#account=signed-in');
+  await page.waitForFunction(() => account?.user?.ref === 'carol' && accountOtherOwner && accountDialog.open);
+  assert.equal(api.synced, null);
+  assert.equal(await page.evaluate(() => accountSyncing()), false);
+  assert.equal(await page.locator('[data-act=account].attention').count(), 1);
+  // 「この端末の履歴を消して同期（推奨）」を選ぶと、前の人の設定を消去してから同期を開始する
+  await page.click('#account-options [data-value="switch-clear"]');
+  await syncing('carol');
+  assert.equal(api.synced, 'carol');
+  assert.equal(await page.evaluate(() => refreshAgentPersonalization()?.custom_instructions || ''), '');
+  // 前の世代のまま止まっていた端末も、同じ人なら聞かずに合わせ直す
   await page.evaluate(() => accountSync.turnOff());
   api.epoch = 2;
   await page.reload();
-  await syncing('bob');
+  await syncing('carol');
   // 履歴をすべて削除したときは止まったままで、本人が再開する
   await page.evaluate(() => { localStorage.setItem('magi_history_cleared', 'x'); accountTouch(0); });
   await page.waitForFunction(() => !accountSyncing());
@@ -362,66 +397,98 @@ test('サインインしている間は聞かずに同期し、履歴をすべ�
   assert.equal(await page.locator('[data-act=account].attention').count(), 1);
   await page.click('[data-act=account]');
   await page.click('#account-options [data-value=sync]');
-  await syncing('bob');
-  // 止まったまま期限が切れても、サインインから戻れば始まる
+  await syncing('carol');
+  // 止まったまま期限が切れても、サインインから戻れば始まる（開始印なしの URL 偽装では始めずモーダルも開かない）
   await page.evaluate(() => { accountDialog.close(); localStorage.setItem('magi_history_cleared', 'y'); accountTouch(0); });
   await page.waitForFunction(() => !accountSyncing());
-  // URL だけでは始めない
-  await page.goto(home + '?c#account=signed-in');
+  await page.goto(home + '?c2#account=signed-in');
   await page.waitForFunction(() => account?.user);
   assert.equal(await page.evaluate(() => accountSyncing()), false);
+  api.ref = null;
+  await page.goto(home + '?spoof#account=blocked');
+  await page.waitForFunction(() => account && account.user === null);
+  assert.equal(await page.evaluate(() => accountDialog.open), false);
+  // 開始印がある正規の password-off エラーは、赤エラーとお問い合わせリンク付きで表示する
+  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.goto(home + '?pw#account=password-off');
+  await page.waitForFunction(() => accountDialog.open);
+  assert.equal(await page.locator('#account-options .account-alert.is-error[role="alert"] a[href="/contact/"]').count(), 1);
+  api.ref = 'carol';
   await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
   await page.goto(home + '?d#account=signed-in');
-  await syncing('bob');
+  await syncing('carol');
 });
 
-test('プロフィールの写真は、位置と大きさを決めてから保存し、パスキーはメールアドレスの登録から足せる', async t => {
-  const { page, api, home } = await accountPage(t);
-  await page.goto(home);
-  await page.waitForFunction(() => account?.user?.ref === 'alice');
-  await page.evaluate(() => { openAccount(); showAccountView('profile'); });
+test('/account/ で厳格 CSP のままプロフィール写真を切り抜いて保存し、パスキーをメールアドレス登録から足せる', async t => {
+  const { page, api, manage } = await accountPage(t);
+  await page.goto(manage);
+  await page.waitForFunction(() => window.__tkAccount?.state.account?.user?.ref === 'alice');
+  await page.evaluate(() => window.__tkAccount.showAccountView('profile'));
   // 左半分が赤、右半分が透明の、横長の画像
   const image = Buffer.from(await page.evaluate(() => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 200 }), draw = canvas.getContext('2d');
     draw.fillStyle = '#f00'; draw.fillRect(0, 0, 200, 200);
     return canvas.toDataURL('image/png').split(',')[1];
   }), 'base64');
-  const pick = async () => { await page.setInputFiles('#account-options input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: image }); await page.waitForSelector('.account-crop img'); };
+  const pick = async () => { await page.setInputFiles('#account-options input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: image }); await page.waitForSelector('.account-crop canvas'); };
   await pick();
   assert.equal(await page.textContent('#account-title'), 'Adjust image');
   assert.equal(await page.locator('#account-options [data-value="no-photo"]').count(), 0);
-  // 途中の同期の知らせでは描き直さない。やめると元のまま
-  await page.evaluate(() => renderAccount());
+  // 途中の描き直しでは壊れない。やめると元のまま
+  await page.evaluate(() => window.__tkAccount.renderAccount());
   assert.equal(await page.locator('.account-crop').count(), 1);
   await page.click('#account-options [data-value=cancel]');
-  assert.equal(await page.evaluate(() => accountDraft.icon), '');
+  assert.equal(await page.evaluate(() => window.__tkAccount.state.accountDraft.icon), '');
   await pick();
   // 左の端まで動かし、それ以上は動かない
   const box = await page.locator('.account-crop').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 150, y + 40, { steps: 4 }); await page.mouse.move(x + 180, y + 40); await page.mouse.up();
-  assert.deepEqual(await page.evaluate(() => [accountDraft.crop.x, accountDraft.crop.y]), [.5, 0]);
+  assert.deepEqual(await page.evaluate(() => [window.__tkAccount.state.accountDraft.crop.x, window.__tkAccount.state.accountDraft.crop.y]), [.5, 0]);
   await page.click('#account-options [data-value=zoom-out]'); // もう縮まないので、動かない
-  assert.deepEqual(await page.evaluate(() => [accountDraft.crop.x, accountDraft.crop.zoom]), [.5, 1]);
+  assert.deepEqual(await page.evaluate(() => [window.__tkAccount.state.accountDraft.crop.x, window.__tkAccount.state.accountDraft.crop.zoom]), [.5, 1]);
   await page.click('#account-options [data-value=zoom-in]');
-  assert.ok(Math.abs(await page.evaluate(() => accountDraft.crop.zoom) - 1.2) < 1e-6);
+  assert.ok(Math.abs(await page.evaluate(() => window.__tkAccount.state.accountDraft.crop.zoom) - 1.2) < 1e-6);
   await page.focus('.account-crop'); for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
   await page.click('#account-options [data-value=crop-save]');
   assert.equal(await page.textContent('#account-title'), 'Edit profile');
+  // 編集中の言語切替で本文も日本語に変わり、入力途中の名前は保持される。未保存のまま「tk.st」を押すと確認で離脱を止められる
+  await page.fill('#account-name', 'Alice Draft');
+  await page.click('#acc-lang');
+  assert.equal(await page.textContent('#account-title'), 'プロフィールを編集');
+  assert.equal(await page.inputValue('#account-name'), 'Alice Draft');
+  let leaveDialog = '';
+  page.once('dialog', d => { leaveDialog = d.message(); d.dismiss(); });
+  await page.click('#acc-home');
+  assert.match(leaveDialog, /破棄/);
+  assert.equal(new URL(page.url()).pathname, '/account/');
+  await page.click('#acc-lang');
+  assert.equal(await page.textContent('#account-title'), 'Edit profile');
+  await page.fill('#account-name', 'alice');
   const pixel = await page.evaluate(async () => {
-    const image = new Image(); image.src = accountDraft.icon; await image.decode();
+    const image = new Image(); image.src = window.__tkAccount.state.accountDraft.icon; await image.decode();
     const canvas = Object.assign(document.createElement('canvas'), { width: 192, height: 192 }), draw = canvas.getContext('2d');
     draw.drawImage(image, 0, 0); return [...draw.getImageData(180, 96, 1, 1).data];
   });
   assert.ok(pixel[0] > 200 && pixel[1] < 40 && pixel[3] === 255, String(pixel)); // 右の端まで赤い左半分
   await page.click('#account-options [data-value=save]');
-  await page.waitForFunction(() => accountView === 'manage');
+  await page.waitForFunction(() => window.__tkAccount.state.accountView === 'manage');
   assert.deepEqual(api.writes.map(row => row[0]), ['profile']);
   // Google だけの人にも、パスキーの行を出す
   await page.click('#account-options [data-value=passkey]');
-  assert.match(await page.textContent('#account-options'), /continue with a@example\.com as entered.*create a passkey/);
+  assert.match(await page.textContent('#account-options'), /keep a@example\.com as entered.*create a passkey/);
   await page.click('#account-options [data-value=passkey-start]');
-  await page.waitForFunction(() => !accountBusy);
-  assert.deepEqual(api.login, { intent: 'link', method: 'passkey' });
+  await page.waitForFunction(() => !window.__tkAccount.state.accountBusy);
+  assert.deepEqual(api.login, { intent: 'link', method: 'passkey', page: 'account', lang: 'en' });
+  // 失敗結果で tk.account.start も消費され、直後の外部 #account=blocked 偽装を無視する
+  api.ref = null;
+  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.goto(manage + '?d1#account=denied');
+  await page.waitForFunction(() => window.__tkAccount?.state.account?.user === null);
+  assert.equal(await page.locator('#account-options .account-alert.is-error').count(), 1);
+  await page.goto(manage + '?d2#account=blocked');
+  await page.waitForFunction(() => window.__tkAccount?.state.account?.user === null);
+  assert.equal(await page.locator('#account-options .account-alert.is-error').count(), 0);
+  assert.deepEqual(api.cspViolations, []);
 });
 
 test('同期を再開する直前の再確認で別のアカウントになったら、その人として同期する', async t => {
@@ -470,15 +537,19 @@ test('セッション取得失敗の後、別タブでサインインした人�
 test('アカウント削除の応答が失われても本人の進捗とZENだけを消す', async t => {
   const { page, api, home } = await accountPage(t);
   api.stage = 5;
-  await page.goto(home + '#account=confirm-delete');
-  await page.waitForFunction(() => accountDeleting);
+  // トップページで進捗と ZEN を保存した後、旧 URL の #account=confirm-delete から /account/ へ引き継いで削除する
+  await page.goto(home);
+  await page.waitForFunction(() => meditationStage === 5);
   await page.evaluate(() => {
     chooseAccent('zen');
     sessionStorage.setItem('tk.meditation.v1.guest', '5');
     sessionStorage.setItem('tk.meditation.v1.guest.zen', '1');
   });
+  await page.goto(home + '?del#account=confirm-delete');
+  await page.waitForURL(u => u.pathname === '/account/');
+  await page.waitForFunction(() => window.__tkAccount?.state.accountDeleting === true);
   await page.locator('#account-options [data-value=delete-confirm]').click();
-  await page.waitForFunction(() => !accountBusy && !account.user);
+  await page.waitForFunction(() => !window.__tkAccount.state.accountBusy && !window.__tkAccount.state.account.user);
   assert.deepEqual(await page.evaluate(() => ['alice', 'alice.zen', 'guest', 'guest.zen']
     .map(key => sessionStorage.getItem('tk.meditation.v1.' + key))), [null, null, '5', '1']);
   assert.deepEqual(api.writes, [['delete', 'alice', undefined]]);

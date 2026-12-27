@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Privacy page: no analytics scripts -->
+  <title>Privacy Policy | tk.st</title>
+  <meta name="description" content="How tk.st handles personal information for accounts, MAGI, and analytics.">
+  <link rel="canonical" href="https://tk.st/privacy/en/">
+  <link rel="alternate" hreflang="en" href="https://tk.st/privacy/en/">
+  <link rel="alternate" hreflang="ja" href="https://tk.st/privacy/">
+  <link rel="icon" href="/images/favicons/st-favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="Privacy Policy | tk.st">
+  <meta property="og:description" content="How tk.st handles personal information for accounts, MAGI, and analytics.">
+  <meta property="og:url" content="https://tk.st/privacy/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://tk.st/images/ogp/root-ogp.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/legal.css?v=20261227_1">
+</head>
+
+<body>
+  <header>
+    <nav aria-label="Page navigation"><a href="/">tk.st</a><a href="/terms/en/">Terms of Use</a><a href="/tokushoho/" lang="ja">特定商取引法に基づく表記</a><a href="/privacy/" lang="ja">日本語</a></nav>
+  </header>
+  <main>
+      <h1>Privacy Policy</h1>
+      <p class="meta">Effective / Last updated <time datetime="2026-12-27">December 27, 2026</time> · <a href="/privacy/" lang="ja">日本語</a></p>
+      <p class="meta">This English translation is provided for reference. In the event of any discrepancy, the <a href="/privacy/">Japanese version</a> prevails.</p>
+      <p>Shinya Takeda (the “Operator”) handles personal information for tk.st accounts, MAGI, and analytics as described below. Information entered in other features is handled according to the notices on each respective page.</p>
+      <h2 id="s1">1. Information Handled for Accounts</h2>
+      <table>
+        <thead><tr><th scope="col">Information</th><th scope="col">Purpose</th><th scope="col">Stored at</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Google name, email address, profile photo, and Google user ID</th><td data-label="Purpose">Identity verification; displaying your email on your own screen</td><td data-label="Stored at">Auth0</td></tr>
+          <tr><th scope="row">GitHub public profile (username, name, public email address, profile photo, etc.) and GitHub user ID</th><td data-label="Purpose">Identity verification; displaying your email on your own screen</td><td data-label="Stored at">Auth0</td></tr>
+          <tr><th scope="row">LINE public profile (display name, profile photo, etc.) and LINE user ID</th><td data-label="Purpose">Identity verification</td><td data-label="Stored at">Auth0</td></tr>
+          <tr><th scope="row">Registered email address, passkeys (public key, provider type, device/browser type when added, added timestamp, last used timestamp), and irreversibly hashed password</th><td data-label="Purpose">Identity verification; displaying your email and passkey list on your own screen</td><td data-label="Stored at">Auth0</td></tr>
+          <tr><th scope="row">Display name (from Google, GitHub, LINE, or the part before @ for email/passkey), custom profile name set in Manage account, resized profile photo chosen in Manage account, custom passkey labels, verified passkey IDs, password presence and gate settings, password-reset request timestamps, and sign-in method identifiers</th><td data-label="Purpose">Menu display, linking your data to your account, and how MAGI addresses you (custom profile name only)</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
+          <tr><th scope="row">Sign-in session cookie (or equivalent app token on Android), device and browser type (e.g., Chrome on Windows), sign-in timestamp, and last active timestamp</th><td data-label="Purpose">Keeping you signed in and showing your signed-in devices</td><td data-label="Stored at">Cookie/token in browser or app; hash, device type, and timestamps at tk.st (Cloudflare)</td></tr>
+          <tr><th scope="row">Known-browser cookie (random value) and last sign-in timestamp</th><td data-label="Purpose">Recognizing whether a browser is new when signing in with a password (or unverified passkey). Saved regardless of sign-in method</td><td data-label="Stored at">Browser; hash and timestamp only at tk.st (Cloudflare)</td></tr>
+          <tr><th scope="row">Encrypted authenticator app secret, registration timestamp, and irreversibly hashed recovery codes (only if you enable an authenticator app)</th><td data-label="Purpose">Verifying your identity when signing in from a new browser</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
+          <tr><th scope="row">Completed meditation stage and update timestamp</th><td data-label="Purpose">Carrying over progress and unlocked features</td><td data-label="Stored at">tk.st (Cloudflare) while signed in; also stored in the browser tab</td></tr>
+          <tr><th scope="row">Achievements earned on the home page, their timestamps, and partial progress (e.g., opened file names, visited dates)</th><td data-label="Purpose">Displaying achievements and carrying them over across devices</td><td data-label="Stored at">tk.st (Cloudflare) while signed in; also stored in your browser</td></tr>
+          <tr><th scope="row">Irreversibly hashed source IP address</th><td data-label="Purpose">Rate limiting and abuse prevention</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
+          <tr><th scope="row">Logs of sign-in and account-changing actions (timestamp, action and result, internal account ID, hashed IP address)</th><td data-label="Purpose">Investigating unauthorized access or incidents</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Full email addresses and profile photos from Google, GitHub, or LINE are not stored in the tk.st database. Email addresses are read from Auth0 on demand to display on your Manage account screen, prefill when adding a password/passkey, send verification codes for email changes or new-browser sign-ins, and send security notifications (such as passkey/method changes, password resets, or authenticator app changes).</li>
+        <li>A custom name saved in Manage account is also used by MAGI to address you and is sent to external AI providers when generating replies. Names received from Google, GitHub, LINE, or your email address are not sent to AI providers unless you explicitly save them in Edit profile.</li>
+        <li>Profile photos are resized and re-encoded on your device before upload; original files and metadata such as location are not sent.</li>
+        <li>Auth0 also processes sign-in logs such as IP addresses and browser types.</li>
+        <li>Information received from Google, GitHub, and LINE is used solely for authentication and displaying your profile to you (and addressing you in MAGI if you save the name in Edit profile). It is never sold or used for advertising. Use of Google user data adheres to the Google API Services User Data Policy, including the Limited Use requirements.</li>
+      </ul>
+      <p>Since December 24, 2026, meditation progress is automatically saved while signed in. Progress while signed out stays in the tab until closed and is transferred if you sign in within that tab (matched using a random browser token). Breathing data and audio are never sent.</p>
+      <p>Since December 27, 2026, achievements earned on the home page are also automatically saved while signed in. Achievements earned while signed out stay only in your browser and are transferred when you sign in. MAGI achievements record only usage counts, reply modes used, and whether you reacted—never your chat content. Account achievements record only that you signed in, connected two or more sign-in methods, or set up a passkey and an authenticator app. Visited dates are recorded when you try a feature or open the site while signed in, up to 7 distinct days.</p>
+      <h2 id="s2">2. Information Saved When Signed In</h2>
+      <p>When you sign in on tk.st or in the MAGI app, the following MAGI data on your device is saved to tk.st (Cloudflare) and synced across your devices, including local data from before sign-in:</p>
+      <ul>
+        <li>Chats without images</li>
+        <li>Your profile name and custom instructions</li>
+        <li>Memory items</li>
+        <li>Settings such as reply mode</li>
+      </ul>
+      <p>Temporary chats and chats containing images or shared articles are not saved. Sync runs automatically while signed in. If you sign in on a device that was previously used with a different account, you will be asked on screen whether to erase the local chats and settings before syncing or to merge them (sync will not start automatically until you choose). Sign out from the account menu to stop syncing. The Operator views synced content only for troubleshooting, abuse investigation, or legal compliance, and never uses it for advertising or AI training.</p>
+      <h2 id="s3">3. Content Entered in MAGI</h2>
+      <p>Regardless of whether you have an account, messages sent to MAGI are transmitted to external AI providers to generate replies. Details on recipients, retention periods, and training policies are listed under “Privacy Policy” in “About MAGI”.</p>
+      <p>The MAGI setting “Save chats on site” is on by default. When on, questions and replies are stored with your IP address for up to 1 year even if you are signed out. Even when off, giving a Good/Bad or emoji reaction stores that exchange with your IP address for up to 1 year. Account names and IDs are not attached to those records, though conversation IDs match synced chats.</p>
+      <p>IP addresses and daily usage counts are also recorded to enforce usage limits.</p>
+      <h2 id="s4">4. Third-Party Service Providers</h2>
+      <p>The Operator uses the following third-party providers to store and process account data:</p>
+      <table>
+        <thead><tr><th scope="col">Provider</th><th scope="col">Role</th><th scope="col">Country</th><th scope="col">Data Location</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Okta, Inc. (Auth0)</th><td data-label="Role">Authentication</td><td data-label="Country">United States</td><td data-label="Data Location">Japan region selected</td></tr>
+          <tr><th scope="row">Cloudflare, Inc.</th><td data-label="Role">Hosting and data storage</td><td data-label="Country">United States</td><td data-label="Data Location">Not fixed to a specific country</td></tr>
+          <tr><th scope="row">Plus Five Five, Inc. (Resend)</th><td data-label="Role">Transactional emails (password reset, verification codes, security alerts)</td><td data-label="Country">United States</td><td data-label="Data Location">Not fixed to a specific country</td></tr>
+          <tr><th scope="row">GitHub, Inc.</th><td data-label="Role">GitHub sign-in</td><td data-label="Country">United States</td><td data-label="Data Location">Not fixed to a specific country</td></tr>
+          <tr><th scope="row">LY Corporation (LINE)</th><td data-label="Role">LINE sign-in</td><td data-label="Country">Japan</td><td data-label="Data Location">Not fixed to a specific country</td></tr>
+          <tr><th scope="row">Google LLC</th><td data-label="Role">Google sign-in and analytics</td><td data-label="Country">United States</td><td data-label="Data Location">Not fixed to a specific country</td></tr>
+        </tbody>
+      </table>
+      <p>The United States does not have a single comprehensive federal data protection law; instead, protections exist at the sectoral and state levels. The Operator minimizes stored data, encrypts communications, and restricts administrative access.</p>
+      <p>Personal information is not provided to third parties without your consent except as stated in this policy or required by law.</p>
+      <h2 id="s5">5. Retention Periods</h2>
+      <table>
+        <thead><tr><th scope="col">Information</th><th scope="col">Retention Period</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Account (including name and icon), meditation progress, achievements, and synced MAGI data</th><td data-label="Retention Period">Until you delete your account. Individual chats can also be deleted from the MAGI list</td></tr>
+          <tr><th scope="row">Sign-in session and device/browser type</th><td data-label="Retention Period">Until sign-out, 30 days of inactivity, or 90 days maximum. Device/browser type is removed within 1 day after the session ends</td></tr>
+          <tr><th scope="row">Authenticator app secret and recovery codes</th><td data-label="Retention Period">Until you remove the authenticator app or email method, or delete your account. Used recovery codes are deleted immediately</td></tr>
+          <tr><th scope="row">Known-browser records</th><td data-label="Retention Period">Approx. 180 days from last sign-in</td></tr>
+          <tr><th scope="row">Password-reset request timestamps</th><td data-label="Retention Period">Until changed, or approx. 8 days if unchanged</td></tr>
+          <tr><th scope="row">Hashed IP addresses (rate limiting)</th><td data-label="Retention Period">Approx. 8 days</td></tr>
+          <tr><th scope="row">Sign-in and account-change logs</th><td data-label="Retention Period">Up to 7 days</td></tr>
+          <tr><th scope="row">MAGI rate-limit records (including IP address)</th><td data-label="Retention Period">Approx. 8 days</td></tr>
+          <tr><th scope="row">Tombstones for deleted chats (without content)</th><td data-label="Retention Period">Approx. 180 days</td></tr>
+        </tbody>
+      </table>
+      <h2 id="s6">6. When You Delete Your Account</h2>
+      <ul>
+        <li>Your name, icon, authenticator app secret, recovery codes, meditation progress, achievements, and synced MAGI data are deleted immediately from tk.st.</li>
+        <li>Your Auth0 user record and sign-in method identifiers are then deleted (retried automatically if a network error occurs).</li>
+        <li>Removing a single sign-in method deletes its Auth0 user record and identifier in the same way.</li>
+        <li>Disaster-recovery backups may retain data for up to 30 days.</li>
+        <li>Sign-in and account-change logs remain for up to 7 days.</li>
+        <li>Chats saved locally on each device remain; delete them from MAGI history on each device if needed.</li>
+        <li>Records from “Save chats on site” are stored separately from accounts and are not automatically deleted.</li>
+        <li>Revoke tk.st access in your Google, GitHub, or LINE settings and remove saved passkeys from your device or password manager as needed.</li>
+      </ul>
+      <h2 id="s7">7. Analytics</h2>
+      <p>tk.st uses the following analytics services to understand usage (pages viewed, browser type, approximate region, etc.):</p>
+      <ul>
+        <li>Google Analytics (with Google Signals enabled; visits may be associated with your Google account if ads personalization is enabled on Google).</li>
+        <li>Microsoft Clarity (records interactions, clicks, and scrolls; text on the home page and MAGI is masked).</li>
+        <li>Ahrefs and Cloudflare Web Analytics (aggregate page visit counts).</li>
+      </ul>
+      <p>Google Analytics and Microsoft Clarity use cookies, which can be blocked in your browser settings. Google Analytics, Microsoft Clarity, and Ahrefs are not loaded on this page, the Terms of Use, the Commercial Disclosure page, or the Manage account page (<a href="/account/">/account/</a>).</p>
+      <h2 id="s8">8. Requests for Disclosure, Correction, or Deletion</h2>
+      <p>You may request disclosure, correction, suspension of use, or deletion of your personal information. For anything that cannot be done in Manage account, please contact us via the <a href="/contact/">Contact page</a>. Requests are processed after verifying your identity.</p>
+      <p>The Operator’s address and details of security measures are also provided upon request through the same contact page.</p>
+      <h2 id="s9">9. Changes</h2>
+      <p>Changes to this policy will be announced on tk.st. For significant changes, the effective date will be announced in advance.</p>
+  </main>
+  <footer>
+    <p>Operator: Shinya Takeda / <a href="/contact/">Contact page</a></p>
+  </footer>
+</body>
+
+</html>

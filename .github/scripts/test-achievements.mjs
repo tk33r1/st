@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
+const accountRoot = fileURLToPath(new URL('../../account/', import.meta.url));
 const home = 'http://localhost/';
+const manageUrl = 'http://localhost/account/';
 const KEY = 'tk.achievements.v1';
 
 async function start(t, api = {}) {
@@ -16,8 +18,17 @@ async function start(t, api = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 720 }, locale: 'ja-JP' });
   const errors = [];
   t.after(() => assert.deepEqual(errors, []));
-  await context.route('**/*', route => route.request().url().split('#')[0] === home
-    ? route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : route.abort());
+  await context.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.origin !== 'http://localhost') return route.abort();
+    if (u.pathname === '/') return route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' });
+    if (u.pathname === '/account/' || u.pathname === '/account/index.html') return route.fulfill({ path: accountRoot + 'index.html', contentType: 'text/html; charset=utf-8' });
+    if (u.pathname.startsWith('/account/')) {
+      const name = u.pathname.slice('/account/'.length);
+      return route.fulfill({ path: accountRoot + name, contentType: name.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8' });
+    }
+    return route.abort();
+  });
   await context.route('http://localhost/user/api/**', async route => {
     const req = route.request(), path = req.url().split('/user/api/')[1];
     const empty = { got: {}, parts: {} };
@@ -100,6 +111,7 @@ test('別の端末の分と合わせてそろったら、その場で獲得に�
 test('送れなかった分はブラウザに残し、開き直したときに送る', async t => {
   const { api, open } = await start(t);
   api.ref = 'alice'; api.fail = true;
+  api.records.alice = { got: { in: 1700000000000 }, parts: { day: [new Date().toLocaleDateString('sv')] } };
   const page = await open();
   await page.evaluate(() => earn('mat'));
   await page.waitForTimeout(1800);
@@ -382,10 +394,16 @@ test('サインイン、2つの方法、パスキーと認証アプリ', async t
   api.methods = ['google', 'passkey'];
   await page.evaluate(() => refreshAccount());
   assert.deepEqual(await got(page), ['two']);
-  const manage = async () => { await page.evaluate(() => { forgetAuth0(); openAccount(); showAccountView('manage'); }); };
-  await manage();
+  const checkManage = async () => {
+    await page.goto(manageUrl);
+    await page.waitForFunction(() => window.__tkAccount?.state.account?.user?.ref === 'alice');
+    await page.waitForTimeout(200);
+    await page.goto(home);
+    await page.waitForFunction(() => booted && achReady);
+  };
+  await checkManage();
   await page.waitForFunction(() => achState.parts.key?.join() === 'passkey');
   api.passkey.totp = { on: true, at: 1, left: 10 };
-  await manage();
+  await checkManage();
   await page.waitForFunction(() => !!achState.got.key);
 });

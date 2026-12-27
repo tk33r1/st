@@ -1,0 +1,32 @@
+# Cloudflare Pages レスポンスヘッダー（静的サイト全体のセキュリティヘッダー）
+# すべての公開ページにクリックジャッキング対策と MIME スニッフィング対策を付与する。
+# tools/ 側の <meta http-equiv="Content-Security-Policy"> は通信先（fetch 等）を制限し、
+# ここの frame-ancestors 'none' と AND で組み合わさるため安全設計カードと競合しない。
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'none'
+
+# アカウント管理専用ページ（計測タグ・インラインスクリプト・インラインスタイルなし）
+# Referrer-Policy は same-origin にする（no-referrer だと一部ブラウザで同一オリジン POST の Origin が null になるため）
+/account/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+  ! Referrer-Policy
+  Referrer-Policy: same-origin
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+# 規約・個人情報保護方針・特商法表記（計測タグ・スクリプトなし）
+/terms/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/privacy/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/tokushoho/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
