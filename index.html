@@ -11076,7 +11076,7 @@ function cleanAgentAlternativesItem(item) {
     const achMedal = t => { const [emoji, ...name] = ACH_TIERS[t]; return `<span class="ach-medal" role="img" aria-label="${tr(...name)}" title="${tr(...name)}">${emoji}</span>`; };
     const achExtensions = hiddenCommands.filter(c => CMD_META[c].ext === true && !CMD_META[c].locked);
     const ACH_GROUPS = [
-      { id: 'look', title: ['Look around', '見て回る'], items: [
+      { id: 'look8', title: ['Look around', '見て回る'], items: [
         { id: 'term', tier: 'b', name: ['First step', 'はじめの一歩'], desc: ['Run a command', 'コマンドを1つ動かす'] },
         { id: 'file', tier: 'b', need: 5, name: ['Once around', 'ひととおり'], desc: ['Open 5 files', 'ファイルを5つ開く'] },
         { id: 'time', tier: 'b', need: 4, name: ['Down the timeline', '年表めぐり'], desc: ['View the timeline in 4 categories', '4つの分類で年表を見る'] },
@@ -11086,7 +11086,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
         { id: 'day', tier: 'g', need: 7, secret: true, name: ['A regular', '通い続ける'], desc: ['Come back on 7 different days', '別々の日に7日訪れる'] }
       ] },
-      { id: 'magi', title: ['MAGI', 'MAGI'], items: [
+      { id: 'magi6', title: ['MAGI', 'MAGI'], items: [
         { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
         { id: 'tri', tier: 'b', name: ['Three minds', '三者三様'], desc: ['Read the three perspectives', '3人格の意見を読む'] },
         { id: 'rct', tier: 'b', name: ['A quick reaction', 'ひとこと返す'], desc: ['React to a MAGI reply', '返答にリアクションを付ける'] },
@@ -11094,20 +11094,20 @@ function cleanAgentAlternativesItem(item) {
         { id: 'img', tier: 's', name: ['See for yourself', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
         { id: 'rej', tier: 'g', secret: true, name: ['Three against one', '全員反対'], desc: ['Have all three vote against you', '採決で3人格全員に反対される'] }
       ] },
-      { id: 'mine', title: ['Make it yours', '自分好みにする'], items: [
+      { id: 'mine6', title: ['Make it yours', '自分好みにする'], items: [
         { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
         { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
         { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
         { id: 'who', tier: 'g', need: 2, secret: true, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] }
       ] },
-      { id: 'acct', title: ['Account', 'アカウント'], items: [
+      { id: 'acct3', title: ['Account', 'アカウント'], items: [
         { id: 'in', tier: 'b', name: ['Your own seat', '自分の席'], desc: ['Sign in to your account', 'アカウントにサインインする'] },
         { id: 'pic', tier: 'b', name: ['A face to the name', '自分の顔'], desc: ['Set a profile photo', 'プロフィールの写真を決める'] },
         { id: 'two', tier: 's', name: ['Another way in', '別の入り口'], desc: ['Connect 2 or more sign-in methods', 'サインインの方法を2つ以上つなぐ'] },
         { id: 'key', tier: 'g', need: 2, secret: true, name: ['Locked up', '戸締まり'], desc: ['Set up a passkey and an authenticator app', 'パスキーと認証アプリを設定する'] }
       ] },
-      { id: 'play', title: ['Play', '遊ぶ'], items: [
+      { id: 'play7', title: ['Play', '遊ぶ'], items: [
         { id: 'hrt', tier: 'b', name: ['Your own beat', '自分の鼓動'], desc: ['Tap out a tempo', '拍をタップで決める'] },
         { id: 'mat', tier: 'b', name: ['A look inside', '中をのぞく'], desc: ['Run matrix', 'matrix を動かす'] },
         { id: 'gun', tier: 's', need: 8, name: ['Let loose', 'ひと暴れ'], desc: ['Use 8 weapons in rampage', 'rampage で8種類使う'] },
@@ -11118,10 +11118,11 @@ function cleanAgentAlternativesItem(item) {
       ] }
     ];
     const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
-    // 区分をそろえたときと、全部そろえたときのトロフィー。中身を入れ替えたら、そろっていない人の印は achMerge で外れる
-    const achTrophy = (id, items, name) => ({ id: id + items.length, tier: 'p', name, items });
+    // 区分をそろえたときと、全部そろえたときのトロフィー。id は公開済みの記録に入っているので、数が変わっても変えない。
+    // 中身を入れ替えたら、そろっていない人の印は achMerge で外れる
+    const achTrophy = (id, items, name) => ({ id, tier: 'p', name, items });
     for (const g of ACH_GROUPS) g.trophy = achTrophy(g.id, g.items, [`${g.title[0]} complete`, `「${g.title[1]}」をコンプリート`]);
-    const ACH_PLATINUM = achTrophy('all', ACHIEVEMENTS, ['Complete', 'コンプリート']);
+    const ACH_PLATINUM = achTrophy('all30', ACHIEVEMENTS, ['Complete', 'コンプリート']);
     const ACH_ALL = [...ACHIEVEMENTS, ...ACH_GROUPS.map(g => g.trophy), ACH_PLATINUM]; // 個別の実績が先。そろったかを、この順に見る
     const achById = id => ACHIEVEMENTS.find(a => a.id === id);
 

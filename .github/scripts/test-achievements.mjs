@@ -333,7 +333,7 @@ test('区分を全部取ると、区分のトロフィーが出て、知らせ�
   });
   // 遊ぶ の、最後の1つを残して取る
   await page.evaluate(() => {
-    const play = ACH_GROUPS.find(g => g.id === 'play').items.filter(a => a.id !== 'mat');
+    const play = ACH_GROUPS.find(g => g.id === 'play7').items.filter(a => a.id !== 'mat');
     for (const a of play) for (let i = 0; i < (a.need || 1); i++) earn(a.id, 'p' + i);
   });
   assert.deepEqual(await done(), []);
@@ -348,14 +348,14 @@ test('区分を全部取ると、区分のトロフィーが出て、知らせ�
   // トロフィーができる前にそろえていた人には、開いたときに渡す
   await page.evaluate(key => {
     const record = JSON.parse(localStorage.getItem(key));
-    delete record.got[ACH_GROUPS.find(g => g.id === 'play').trophy.id];
+    delete record.got[ACH_GROUPS.find(g => g.id === 'play7').trophy.id];
     localStorage.setItem(key, JSON.stringify(record));
   }, KEY);
   await page.reload();
   await page.waitForFunction(() => booted && achReady);
   assert.deepEqual(await done(), ['遊ぶ']);
   // 知らせから、その区分まで送る
-  await page.evaluate(() => openAchievements(ACH_GROUPS.find(g => g.id === 'play').trophy.id));
+  await page.evaluate(() => openAchievements(ACH_GROUPS.find(g => g.id === 'play7').trophy.id));
   assert.equal(await page.evaluate(() => document.activeElement.firstChild.textContent), '遊ぶ');
 });
 
