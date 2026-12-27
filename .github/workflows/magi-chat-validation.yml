@@ -140,6 +140,7 @@ jobs:
         run: |
           npm --prefix workers ci --no-audit --no-fund
           node --test .github/scripts/test-accounts.mjs
+          node --test .github/scripts/test-achievements.mjs
       - name: Build the site for the 404 conversation
         if: matrix.site
         # npm・PyPI の取得が一時的に落ちただけなら、1回だけやり直す

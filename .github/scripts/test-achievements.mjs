@@ -1,0 +1,177 @@
+// node --test .github/scripts/test-achievements.mjs
+// トップページの実績と、アカウントへの保存。外部通信を遮断し、サーバーの代わりに記録を足し合わせて返す。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const file = fileURLToPath(new URL('../../index.html', import.meta.url));
+const home = 'http://localhost/';
+const KEY = 'tk.achievements.v1';
+
+async function start(t, api = {}) {
+  Object.assign(api, { ref: null, records: {}, writes: [], fail: false, wait: null, ...api });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1100, height: 720 }, locale: 'ja-JP' });
+  const errors = [];
+  t.after(() => assert.deepEqual(errors, []));
+  await context.route('**/*', route => route.request().url().split('#')[0] === home
+    ? route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : route.abort());
+  await context.route('http://localhost/user/api/**', async route => {
+    const req = route.request(), path = req.url().split('/user/api/')[1];
+    const empty = { got: {}, parts: {} };
+    if (path === 'session') {
+      await api.wait;
+      if (api.down) return route.abort();
+      const user = api.ref && { ref: api.ref, name: api.ref, methods: ['google'], meditation: 0, epoch: 1, ...!api.old && { achievements: api.records[api.ref] || empty } };
+      return route.fulfill({ json: { enabled: true, deletable: true, csrf: 'test', user } });
+    }
+    if (path === 'logout') { api.ref = null; return route.fulfill({ json: { ok: true } }); }
+    if (path === 'achievements') {
+      const sent = req.postDataJSON(), owner = req.headers()['x-st-account'];
+      api.writes.push(owner);
+      if (api.fail) return route.abort();
+      const saved = api.records[owner] || empty, got = { ...sent.got, ...saved.got }, parts = {};
+      for (const id of new Set([...Object.keys(saved.parts), ...Object.keys(sent.parts)])) if (!got[id]) parts[id] = [...new Set([...(saved.parts[id] || []), ...(sent.parts[id] || [])])];
+      return route.fulfill({ json: { achievements: api.records[owner] = { got, parts } } });
+    }
+    return route.abort();
+  });
+  await context.addInitScript(() => localStorage.setItem('tk.account.preview', '1'));
+  const open = async () => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(home);
+    await page.waitForFunction(() => booted && achReady);
+    return page;
+  };
+  return { api, context, open };
+}
+const got = page => page.evaluate(() => Object.keys(achState.got).sort());
+const stored = (page, key) => page.evaluate(k => localStorage.getItem(k), key);
+
+test('サインインする前の実績をアカウントへ引き継ぎ、サインアウトすると画面から消し、入り直すと戻す', async t => {
+  const { api, open } = await start(t);
+  const page = await open();
+  await page.evaluate(() => { earn('mat'); earn('file', 'about'); });
+  assert.deepEqual(await got(page), ['mat']);
+  assert.ok(await stored(page, KEY));
+  assert.deepEqual(api.writes, []); // サインインしていなければ送らない
+  api.ref = 'alice';
+  await page.evaluate(() => refreshAccount());
+  await page.waitForFunction(() => !!achSaved?.got.mat);
+  assert.deepEqual(Object.keys(api.records.alice.got), ['mat']);
+  assert.deepEqual(api.records.alice.parts, { file: ['about'] });
+  assert.equal(await stored(page, KEY), null);
+  api.ref = null;
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await got(page), []);
+  assert.equal(await stored(page, KEY + '.alice'), null);
+  // 同じブラウザで別の人が入っても、前の人の実績は渡らない
+  api.ref = 'bob';
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await got(page), []);
+  api.ref = 'alice';
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await got(page), ['mat']);
+  assert.equal(api.records.bob, undefined);
+});
+
+test('別の端末の分と合わせてそろったら、その場で獲得にする', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice';
+  api.records.alice = { got: { chat: 1700000000000 }, parts: { id: ['1.0'] } };
+  const page = await open();
+  assert.deepEqual(await got(page), ['chat']);
+  await page.evaluate(() => earn('id', '2.0'));
+  assert.deepEqual(await got(page), ['chat', 'id']);
+  await page.waitForFunction(() => !!achSaved.got.id);
+  assert.equal(api.records.alice.got.chat, 1700000000000); // 取った日は、先に保存した方
+  assert.deepEqual(api.records.alice.parts, {});
+});
+
+test('送れなかった分はブラウザに残し、開き直したときに送る', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice'; api.fail = true;
+  const page = await open();
+  await page.evaluate(() => earn('mat'));
+  await page.waitForTimeout(1800);
+  assert.deepEqual(api.writes, ['alice']); // 失敗しても、続けて送り直さない
+  api.ref = null;
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await got(page), []);
+  assert.ok(await stored(page, KEY + '.alice'));
+  api.fail = false; api.ref = 'alice';
+  await page.reload();
+  await page.waitForFunction(() => achReady && !!achSaved?.got.mat);
+  assert.deepEqual(Object.keys(api.records.alice.got), ['mat']);
+});
+
+test('サインインの確認が済むまで知らせず、もう取ってあった実績は二度知らせない', async t => {
+  const { api, context } = await start(t);
+  let go;
+  api.ref = 'alice'; api.wait = new Promise(done => { go = done; });
+  api.records.alice = { got: { mat: 1700000000000 }, parts: {} };
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(home);
+  await page.waitForFunction(() => booted);
+  await page.evaluate(() => { earn('mat'); earn('hrt'); });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.ach-toast-open').count(), 0);
+  go();
+  await page.locator('.ach-toast-open').waitFor();
+  assert.match(await page.locator('.ach-toast-open').innerText(), /自分の鼓動/);
+  assert.equal(await page.evaluate(() => achToasts.length), 0);
+  await page.waitForFunction(() => !!achSaved.got.hrt);
+  assert.equal(api.records.alice.got.mat, 1700000000000);
+});
+
+test('サインインの状態を読めない間は、前の人の記録のまま見せ、サインアウトするときは待っている分を送る', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice';
+  const page = await open();
+  await page.evaluate(() => earn('mat'));
+  await page.waitForFunction(() => !!achSaved.got.mat);
+  api.down = true;
+  await page.reload();
+  await page.waitForFunction(() => booted && achReady);
+  assert.deepEqual(await got(page), ['mat']);
+  await page.evaluate(() => earn('time', 'flânerie'));
+  api.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => !!achSaved?.parts.time);
+  await page.evaluate(() => { earn('hrt'); openAccount(); });
+  await page.locator('#account-dialog [data-value="logout"], [data-value="logout"]').first().click();
+  await page.waitForFunction(() => !account.user);
+  assert.deepEqual(Object.keys(api.records.alice.got).sort(), ['hrt', 'mat']);
+  assert.deepEqual(await got(page), []);
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('tk.achievements'))), []);
+});
+
+test('サーバーがまだ対応していなければ送らず、サインアウトしても記録を消さない', async t => {
+  const { api, open } = await start(t, { old: true });
+  api.ref = 'alice';
+  const page = await open();
+  await page.evaluate(() => earn('mat'));
+  await page.waitForTimeout(1500);
+  assert.deepEqual(api.writes, []);
+  api.ref = null;
+  await page.evaluate(() => refreshAccount());
+  assert.ok(await stored(page, KEY + '.alice'));
+});
+
+test('別のタブで引き継いだ記録を、開いたままのタブが書き戻さない', async t => {
+  const { api, open } = await start(t);
+  const one = await open(), two = await open();
+  await one.evaluate(() => earn('mat'));
+  await two.waitForFunction(() => !!achState.got.mat);
+  api.ref = 'alice';
+  await two.evaluate(() => refreshAccount());
+  await two.waitForFunction(() => !!achSaved?.got.mat);
+  await one.waitForFunction(() => !achState.got.mat);
+  await one.evaluate(() => { if (!achOwner) earn('hrt'); });
+  assert.equal(JSON.parse(await stored(one, KEY) || '{"got":{}}').got.mat, undefined);
+});
