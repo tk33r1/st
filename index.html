@@ -11094,6 +11094,7 @@ function cleanAgentAlternativesItem(item) {
     const achGot = a => !!achState.got[a.id];
     const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
     const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
+    const achDue = t => !achGot(t) && t.items.every(achGot); // そろったのに、まだ渡していないトロフィー
     function achAward(a) {
       achState.got[a.id] = Date.now();
       delete achState.parts[a.id];
@@ -11117,7 +11118,7 @@ function cleanAgentAlternativesItem(item) {
     function storeAchievements() {
       // 別の端末の分と合わせて、そろうことがある
       for (const a of ACHIEVEMENTS) if (a.need && !achGot(a) && achDone(a) >= a.need) achAward(a);
-      for (const t of ACH_TROPHIES) if (!achGot(t) && t.items.every(achGot)) achAward(t);
+      ACH_TROPHIES.filter(achDue).forEach(achAward);
       let stored = true;
       try { localStorage.setItem(achKey(), JSON.stringify({ ...achState, saved: !!achSaved && !achUnsaved() })); } catch (_) { stored = false; }
       renderAchievements();
@@ -11178,7 +11179,7 @@ function cleanAgentAlternativesItem(item) {
         achState = achMerge(achState, achStored(ACH_KEY));
       }
       readAchievements();
-      if (!owner) renderAchievements();
+      if (!owner) { if (ACH_TROPHIES.some(achDue)) storeAchievements(); else renderAchievements(); }
       else if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} }
       if (account?.user) {
         earn('in');

@@ -304,6 +304,15 @@ test('区分を全部取ると、区分のトロフィーが出て、知らせ�
   await page.waitForFunction(() => booted && achReady);
   assert.deepEqual(await done(), ['遊ぶ']);
   assert.deepEqual(await page.evaluate(() => { earn('hrt'); return achToasts.length; }), 0);
+  // トロフィーができる前にそろえていた人には、開いたときに渡す
+  await page.evaluate(key => {
+    const record = JSON.parse(localStorage.getItem(key));
+    delete record.got[ACH_GROUPS.find(g => g.id === 'play').trophy.id];
+    localStorage.setItem(key, JSON.stringify(record));
+  }, KEY);
+  await page.reload();
+  await page.waitForFunction(() => booted && achReady);
+  assert.deepEqual(await done(), ['遊ぶ']);
   // 知らせから、その区分まで送る
   await page.evaluate(() => openAchievements(ACH_GROUPS.find(g => g.id === 'play').trophy.id));
   assert.equal(await page.evaluate(() => document.activeElement.firstChild.textContent), '遊ぶ');
