@@ -969,7 +969,7 @@ test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近く�
 });
 
 test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別タブに開く。web3 は拡張機能を入れなくても使える', async t => {
-  for (const [width, lang] of [[1440, 'ja'], [390, 'ja'], [375, 'ja'], [375, 'en'], [320, 'ja'], [320, 'en']]) {
+  for (const [width, lang] of [[1440, 'ja'], [390, 'ja'], [375, 'ja'], [375, 'en'], [360, 'ja'], [360, 'en'], [320, 'ja'], [320, 'en']]) {
     const page = await start(t, width, 900, '', lang === 'ja' ? 'ja-JP' : 'en-US');
     const press = el => width === 1440 ? el.click() : el.tap();
     const waitHidden = el => el.waitFor({ state: 'hidden' });
@@ -977,7 +977,14 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別
     await page.waitForFunction(() => booted);
     const web2 = page.locator('.gs-net > button').first(), web3 = page.locator('.gs-net > button').last(), link = page.locator('.gs-kind > a');
     const kind = page.locator('.gs-kind > div');
-    assert.equal(await kind.isVisible(), width !== 320); // 狭い画面では、Web3 を選ぶまで言葉を出さない
+    assert.ok(await kind.isVisible());
+    // どの幅でも、切り替えと言葉は、ロゴの右、肩書きのすぐ下の1行に並ぶ
+    const place = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      const title = box('#header-job-title'), net = box('.gs-net'), kind = box('.gs-kind');
+      return { left: net.left - title.left, gap: net.top - title.bottom, sameRow: kind.top < net.bottom, over: kind.right - box('.gs-files').right };
+    });
+    assert.ok(Math.abs(place.left) < 1 && place.gap >= 0 && place.gap < 12 && place.sameRow && place.over <= 0, `${width} ${lang} ${JSON.stringify(place)}`);
     assert.equal(await page.locator('[data-ext="web3"]').count(), 0);
     assert.ok(await page.evaluate(() => isCmdAvailable('web3')));
     // スマホでは、端末のフォントで幅が変わる罫線の字ではなく、図でロゴを出す
