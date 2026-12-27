@@ -6807,7 +6807,6 @@ function cleanAgentAlternativesItem(item) {
       applyAccent();
       setJobTitle(isDark);
       regenTabs(cmdsWhere('theme'));
-      earnTitles();
       // The search index is theme-independent (both job-title variants are indexed once
       // in buildSearchIndex), so no reindex/re-render is needed on theme toggle.
       renderExtensions();
@@ -6830,7 +6829,7 @@ function cleanAgentAlternativesItem(item) {
     function setAgentColorMode(mode) {
       const dark = isDarkNow();
       TK.setColorMode(mode, true); paintColorMode();
-      if (isDarkNow() !== dark) earn('thm');
+      if (isDarkNow() !== dark) { earn('thm'); earnTitles(); } // 端末に合わせて勝手に変わった分は数えない
     }
     TK.colorMedia.forEach(media => {
       if (!media) return;
@@ -11062,7 +11061,8 @@ function cleanAgentAlternativesItem(item) {
       ] }
     ];
     const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
-    const ACH_PLATINUM = { id: 'all20', tier: 'p', name: ['Complete', 'コンプリート'], desc: [`Earn all ${ACHIEVEMENTS.length}`, `${ACHIEVEMENTS.length}個すべて集める`] };
+    // 実績を増やしたら id も変える（前の数でそろえた印が、増やしたあとも残らないように）
+    const ACH_PLATINUM = { id: 'all30', tier: 'p', name: ['Complete', 'コンプリート'], desc: [`Earn all ${ACHIEVEMENTS.length}`, `${ACHIEVEMENTS.length}個すべて集める`] };
     const achById = id => id === ACH_PLATINUM.id ? ACH_PLATINUM : ACHIEVEMENTS.find(a => a.id === id);
 
     // got は取った時刻、parts は途中まで集めたもの。別のタブで取った分を消さないよう、書く前に読み直して合わせる
@@ -11212,7 +11212,7 @@ function cleanAgentAlternativesItem(item) {
       danceTimer = setTimeout(() => watchDance(document.hidden ? seconds : seconds + 1), 1000);
     }
     document.addEventListener('toggle', e => { if (e.target.open && e.target.matches?.('.faq-item')) earn('faq'); }, true);
-    DOM.panelPorts.addEventListener('click', e => { if (e.target.closest('.port-link')) earn('prt'); });
+    for (const type of ['click', 'auxclick']) DOM.panelPorts.addEventListener(type, e => { if (e.button < 2 && e.target.closest('.port-link')) earn('prt'); }); // 中ボタンは auxclick で届く
     // 閉じてある意見を自分で開いたとき。前の会話のものでもよい
     document.addEventListener('click', e => {
       const button = e.target.closest?.('.debate-toggle');

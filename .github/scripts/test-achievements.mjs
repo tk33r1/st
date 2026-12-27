@@ -247,6 +247,18 @@ test('質問、ポート、明暗の切り替え、肩書き、choreomania で�
   assert.ok((await got(page)).includes('dnc'));
 });
 
+test('20個のときにそろえた印は引き継がず、30個そろえたときに知らせる', async t => {
+  const { api, open } = await start(t);
+  const page = await open();
+  const all = await page.evaluate(() => ACHIEVEMENTS.map(a => a.id));
+  api.ref = 'alice';
+  api.records.alice = { got: Object.fromEntries([...all.filter(id => id !== 'faq'), 'all20'].map(id => [id, 1700000000000])), parts: {} };
+  await page.evaluate(() => refreshAccount());
+  assert.equal(await page.evaluate(() => achGot(ACH_PLATINUM)), false);
+  await page.evaluate(() => earn('faq'));
+  assert.equal(await page.evaluate(() => achGot(ACH_PLATINUM)), true);
+});
+
 test('別々の日に7日で取れる。同じ日は1日に数える', async t => {
   const { api, open } = await start(t);
   api.ref = 'alice';
