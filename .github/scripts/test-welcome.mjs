@@ -964,3 +964,20 @@ test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近く�
     assert.ok(Math.abs(moved[axis] + 2.5 - (axis === 'x' ? x : y)) < 2);
   }
 });
+
+test('最初の画面の Web3 を押すと同じタブで Web3 のページへ移り、web3 は拡張機能を入れなくても使える', async t => {
+  for (const width of [1440, 320]) {
+    const page = await start(t, width, 900, '', 'ja-JP');
+    await page.context().route('https://web3.tk.st/', r => r.fulfill({ contentType: 'text/html', body: 'web3' }));
+    await page.waitForFunction(() => booted);
+    assert.equal(await page.textContent('.gs-caption > :last-child'), '自己完結型システム');
+    assert.equal(await page.textContent('.gs-net [aria-current]'), 'Web2');
+    assert.equal(await page.locator('[data-ext="web3"]').count(), 0);
+    assert.ok(await page.evaluate(() => isCmdAvailable('web3')));
+    await page.click('.gs-net > a');
+    await page.waitForURL('https://web3.tk.st/');
+    assert.equal(page.context().pages().length, 1);
+    await page.goBack();
+    await page.waitForSelector('.gs-net');
+  }
+});

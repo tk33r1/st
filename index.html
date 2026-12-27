@@ -3951,7 +3951,16 @@
     #about-version-el .version-badge { font-size: .8em }
     #display-name-el span { font-size: calc(var(--fs-xs) * var(--type-scale)); font-weight: 400; letter-spacing: 0 }
     #header-job-title { font-size: calc(var(--fs-md) * var(--type-scale)) }
-    .gs-caption { font-size: calc(var(--fs-2xs) * var(--type-scale)); color: var(--dim-color) }
+    .gs-caption { display: flex; align-items: center; gap: var(--space-8); font-size: calc(var(--fs-2xs) * var(--type-scale)); color: var(--dim-color) }
+    /* Web2 と Web3 の切り替え。VS Code の Radio（src/vs/base/browser/ui/radio/radio.css）と同じ、2つがつながった枠 */
+    .gs-net { display: flex; flex: none }
+    .gs-net > * { padding: var(--space-2) var(--space-6); border: 1px solid var(--border-color); line-height: var(--leading-tight) }
+    .gs-net > [aria-current] { border-color: var(--primary-color); border-radius: var(--radius-sm) 0 0 var(--radius-sm); background: var(--primary-bg); color: var(--primary-color) }
+    .gs-net > a { position: relative; border-left: 0; text-decoration: none; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--secondary-color); transition: background-color var(--duration-fast) }
+    .gs-net > a:hover { background: var(--surface-hover); color: var(--text-color) }
+    @media (pointer: coarse) {
+      .gs-net > a::after { content: ''; position: absolute; inset: calc(-1 * var(--space-12)) } /* 見た目は変えずに、押せる広さを足す */
+    }
     .gs-h {
       margin: 0 0 var(--phi-8);
       font-size: calc(var(--fs-2xs) * var(--type-scale));
@@ -4013,7 +4022,7 @@
     }
     @container (max-width: 300px) {
       .gs-body { --file-column: 48% }
-      .gs-caption { display: none }
+      .gs-caption > :last-child { display: none }
       .gs-file { font-size: calc(var(--fs-xs) * var(--type-scale)) }
       .gs-file small { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
     }
@@ -4059,6 +4068,12 @@
       #display-name-el { font-size: calc(var(--fs-lg) * var(--type-scale)) }
       #display-name-el span { display: none }
       .gs-wrap .palette-launch { margin-top: var(--phi-8) }
+      /* いちばん小さい画面では、4ファイルとパレットが隠れないよう、切り替えを「ファイルを開く」の行の右端に置く */
+      @container (max-width: 300px) {
+        .gs-hero { position: relative }
+        .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-2)); right: 0; margin: 0 }
+        .gs-net > a::after { bottom: 0 }
+      }
     }
 
 
@@ -4951,7 +4966,7 @@
               "name": "Is this site really stored on Bitcoin?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. tk.st is a single self-contained HTML file with no external fonts, images, or libraries, which let it be inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. The web3 extension leads to its Web3 page."
+                "text": "Yes. tk.st is a single self-contained HTML file with no external fonts, images, or libraries, which let it be inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab to visit its Web3 page."
               }
             }
           ]
@@ -5143,10 +5158,10 @@
     <p>Clear terminal</p>
     <h3><a href="?cmd=help">help</a></h3>
     <p>Open the FAQ and site usage guide.</p>
-    <h2>Hidden Commands</h2>
     <h3><a href="?cmd=web3">web3</a></h3>
     <p>Dive into my Web3 page</p>
     <a href="https://web3.tk.st/">Web3 Page</a>
+    <h2>Hidden Commands</h2>
     <h3><a href="?cmd=akutagawa">akutagawa</a></h3>
     <p>A message from the past</p>
     <h3><a href="?cmd=bpm">bpm</a></h3>
@@ -6455,7 +6470,7 @@ function cleanAgentAlternativesItem(item) {
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
       achievements: { desc: ['See your achievements', '実績を見る'], get file() { return tr('Achievements', '実績'); }, icon: '✪', svg: 'ic-trophy', doc: true, lang: true },
-      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true }
+      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡' }
     };
     // Own-property lookups: these names arrive from typed / URL input, and a plain object
     // inherits constructor/__proto__/… from Object.prototype.
@@ -6572,8 +6587,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'deep',
         question: 'Is this site really stored on Bitcoin?',
         question_ja: 'このサイトは本当にビットコイン上に記録されているのですか？',
-        answer: 'Yes. tk.st is a single self-contained HTML file with no external fonts, images, or libraries, which let it be inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. The web3 extension leads to its Web3 page.',
-        answer_ja: 'はい。tk.st は外部のフォント・画像・ライブラリを一切使わない単一の自己完結型 HTML で作られており、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。Web3 関連のページへは `web3` コマンドまたは拡張機能からアクセスできます。'
+        answer: 'Yes. tk.st is a single self-contained HTML file with no external fonts, images, or libraries, which let it be inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab to visit its Web3 page.',
+        answer_ja: 'はい。tk.st は外部のフォント・画像・ライブラリを一切使わない単一の自己完結型 HTML で作られており、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。Web3 のページへは、最初の画面で Web2 を Web3 に切り替えるか、`web3` コマンドで移動できます。'
       }
     ];
 
@@ -10498,8 +10513,9 @@ function cleanAgentAlternativesItem(item) {
       }
     };
 
+    const WEB3_URL = 'https://web3.tk.st/';
     // The /pages entries come from `projects`, so a new page is added in one place only.
-    const urlCommands = { ...Object.fromEntries(projects.map(p => [p.name, p.link])), 'contact': 'https://tk.st/contact/', 'web3': 'https://web3.tk.st/' };
+    const urlCommands = { ...Object.fromEntries(projects.map(p => [p.name, p.link])), 'contact': 'https://tk.st/contact/', 'web3': WEB3_URL };
     Object.entries(urlCommands).forEach(([cmd, url]) => {
       commands[cmd] = () => {
         // Auto-run via ?cmd=... has no user gesture, so the popup is blocked: fall back to
@@ -10665,7 +10681,10 @@ function cleanAgentAlternativesItem(item) {
         <div class="flex flex-col justify-center space-y-1">
           <div id="display-name-el">${esc(displayName())}${verBadge()}</div>
           <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
-          <div class="gs-caption"><span class="text-primary">Web2</span> ${tr('standalone system · Get Started', '自己完結型システム · 起動')}</div>
+          <div class="gs-caption">
+            <span class="gs-net" role="group" aria-label="${tr('Switch between Web2 and Web3', 'Web2 と Web3 の切り替え')}"><span aria-current="page">Web2</span><a href="${WEB3_URL}">Web3</a></span>
+            <span>${tr('standalone system', '自己完結型システム')}</span>
+          </div>
         </div>
       </div>
       <h2 class="gs-h">${tr('Open file', 'ファイルを開く')}</h2>
@@ -10992,6 +11011,7 @@ function cleanAgentAlternativesItem(item) {
     // このページの機能を試すと取れる20個。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
     //   tier   b ブロンズ・s シルバー・g ゴールド。20個そろうと p プラチナ
     //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
+    //   of     数えてよい part の一覧。なくした拡張機能の記録を数えない
     //   secret 取るまで名前と条件を隠す
     const ACH_KEY = 'tk.achievements.v1';
     const ACH_TIERS = { p: ['Platinum', 'プラチナ'], g: ['Gold', 'ゴールド'], s: ['Silver', 'シルバー'], b: ['Bronze', 'ブロンズ'] };
@@ -11014,7 +11034,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
         { id: 'ext', tier: 'b', name: ['First extension', '最初の拡張'], desc: ['Install an extension', '拡張機能を1つ入れる'] },
-        { id: 'all', tier: 's', need: achExtensions.length, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] }
+        { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] }
       ] },
       { title: ['Play', '遊ぶ'], items: [
         { id: 'hrt', tier: 'b', name: ['Your own beat', '自分の鼓動'], desc: ['Tap out a tempo', '拍をタップで決める'] },
@@ -11045,7 +11065,7 @@ function cleanAgentAlternativesItem(item) {
       for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
         const at = records.map(r => r?.got?.[a.id]).find(t => Number.isSafeInteger(t) && t > 0);
         if (at) { next.got[a.id] = at; continue; }
-        const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string') : [];
+        const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string' && (!a.of || a.of.includes(p))) : [];
         if (parts.length) next.parts[a.id] = [...new Set(parts)];
       }
       return next;
@@ -11067,8 +11087,8 @@ function cleanAgentAlternativesItem(item) {
       if (a.need) {
         const parts = achState.parts[id] ||= [];
         part ??= Math.random().toString(36).slice(2, 10); // 回数を数えるもの。別の端末の回数と足し合わせられるよう、乱数で見分ける
-        if (parts.includes(part)) return;
-        parts.push(part);
+        if (parts.includes(part) && parts.length < a.need) return;
+        if (!parts.includes(part)) parts.push(part);
       } else achAward(a);
       storeAchievements();
     }
