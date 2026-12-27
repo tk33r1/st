@@ -4285,7 +4285,7 @@
     .ach-state { font-size: calc(var(--fs-xs) * var(--type-scale)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
     .ach-row.on .ach-state { color: var(--primary-color) }
     .ach-medal { font-size: calc(var(--fs-md) * var(--type-scale)); line-height: 1 }
-    .ach-row:not(.on) .ach-medal { opacity: .4 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
+    .ach :is(.ach-row, .gs-h):not(.on) .ach-medal { opacity: .4 } /* 取るまでは薄くする（色は残して、どのメダルかを見分けられるように） */
     .ach .flash { animation: achFlash 1.6s var(--ease-standard) }
     @keyframes achFlash { from, 60% { background: var(--primary-bg-hover); box-shadow: inset 0 0 0 1px var(--primary-color) } }
     @media (prefers-reduced-motion: reduce) { .ach .flash { animation-timing-function: step-end } }
@@ -11269,6 +11269,7 @@ function cleanAgentAlternativesItem(item) {
       const total = ACHIEVEMENTS.length, count = achCount();
       const tiers = Object.keys(ACH_TIERS).map(t => [t, t === 'p' ? +achGot(ACH_PLATINUM) : achCount(ACHIEVEMENTS.filter(a => a.tier === t))])
         .filter(([, n]) => n).map(([t, n]) => `<span>${achMedal(t)} ${n}</span>`).join('');
+      const state = on => `<span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>`;
       const row = a => {
         const on = achGot(a), hide = !on && a.secret, done = achDone(a);
         const when = on ? new Date(achState.got[a.id]).toLocaleDateString(currentLang === 'ja' ? 'ja-JP' : 'en-US') : '';
@@ -11276,12 +11277,12 @@ function cleanAgentAlternativesItem(item) {
           <svg aria-hidden="true"><use href="#ic-ach-${hide ? 'q' : a.id}"/></svg>
           <strong>${hide ? tr('???', '？？？') : esc(tr(...a.name))}</strong>
           <span class="ach-desc">${hide ? tr('You’ll know when you find it', '見つけると分かります') : esc(tr(...a.desc))}</span>
-          <span class="ach-state"><span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>${on ? '<span aria-hidden="true">✓ </span>' : !hide && done ? `${done} / ${a.need} ` : ''}${achMedal(a.tier)}</span></li>`;
+          <span class="ach-state">${state(on)}${on ? '<span aria-hidden="true">✓ </span>' : !hide && done ? `${done} / ${a.need} ` : ''}${achMedal(a.tier)}</span></li>`;
       };
       return `<div class="gs-wrap ach"><div class="gs-body">
         <div class="ach-sum"><strong>${count} / ${total}</strong>${tiers}</div>
         <div class="ach-bar" aria-hidden="true"><i style="width:${count / total * 100}%"></i></div>
-        ${ACH_GROUPS.map(g => `<h2 class="gs-h" data-ach="${g.trophy.id}" tabindex="-1">${tr(...g.title)}${achGot(g.trophy) ? achMedal('p') : ''}</h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
+        ${ACH_GROUPS.map(g => `<h2 class="gs-h${achGot(g.trophy) ? ' on' : ''}" data-ach="${g.trophy.id}" tabindex="-1">${tr(...g.title)}<span>${state(achGot(g.trophy))}${achMedal('p')}</span></h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
       </div></div>`;
     }
 

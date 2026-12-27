@@ -284,27 +284,29 @@ test('20個のときにそろえた印は引き継がず、30個そろえたと�
 test('区分を全部取ると、区分のトロフィーが出て、知らせは1回だけ', async t => {
   const { open } = await start(t);
   const page = await open();
-  const heads = () => page.evaluate(() => {
+  // 取るまでも薄く出しておき、そろった区分だけ on になる
+  const done = () => page.evaluate(() => {
     const box = document.createElement('div'); box.innerHTML = achievementsHTML();
-    return [...box.querySelectorAll('h2')].map(e => e.textContent);
+    const heads = [...box.querySelectorAll('h2')];
+    return heads.every(e => e.textContent.endsWith('🏆')) && heads.filter(e => e.classList.contains('on')).map(e => e.firstChild.textContent);
   });
   // 遊ぶ の、最後の1つを残して取る
   await page.evaluate(() => {
     const play = ACH_GROUPS.find(g => g.id === 'play').items.filter(a => a.id !== 'mat');
     for (const a of play) for (let i = 0; i < (a.need || 1); i++) earn(a.id, 'p' + i);
   });
-  assert.deepEqual(await heads(), ['見て回る', 'MAGI', '自分好みにする', 'アカウント', '遊ぶ']);
+  assert.deepEqual(await done(), []);
   await page.evaluate(() => { achToasts = []; earn('mat'); earn('mat'); });
-  assert.deepEqual(await heads(), ['見て回る', 'MAGI', '自分好みにする', 'アカウント', '遊ぶ🏆']);
+  assert.deepEqual(await done(), ['遊ぶ']);
   assert.deepEqual(await page.evaluate(() => achToasts.map(a => a.name[1])), ['中をのぞく', '「遊ぶ」をコンプリート']);
   // 開き直しても残り、もう知らせない
   await page.reload();
   await page.waitForFunction(() => booted && achReady);
-  assert.equal((await heads()).at(-1), '遊ぶ🏆');
+  assert.deepEqual(await done(), ['遊ぶ']);
   assert.deepEqual(await page.evaluate(() => { earn('hrt'); return achToasts.length; }), 0);
   // 知らせから、その区分まで送る
   await page.evaluate(() => openAchievements(ACH_GROUPS.find(g => g.id === 'play').trophy.id));
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), '遊ぶ🏆');
+  assert.equal(await page.evaluate(() => document.activeElement.firstChild.textContent), '遊ぶ');
 });
 
 test('別々の日に7日で取れる。同じ日は1日に数える', async t => {
