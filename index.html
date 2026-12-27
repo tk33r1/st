@@ -10982,7 +10982,7 @@ function cleanAgentAlternativesItem(item) {
 
 
     // --- 実績 -------------------------------------------------------------
-    // このページの機能を試すと取れる20個。記録はこのブラウザ（localStorage）にだけ残し、どこにも送らない。
+    // このページの機能を試すと取れる20個。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
     //   tier   b ブロンズ・s シルバー・g ゴールド。20個そろうと p プラチナ
     //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
     //   secret 取るまで名前と条件を隠す
@@ -11026,45 +11026,108 @@ function cleanAgentAlternativesItem(item) {
     const achById = id => id === ACH_PLATINUM.id ? ACH_PLATINUM : ACHIEVEMENTS.find(a => a.id === id);
 
     // got は取った時刻、parts は途中まで集めたもの。別のタブで取った分を消さないよう、書く前に読み直して合わせる
-    // （保存できないときも、この画面で取った分は残す）
-    let achState = { got: {}, parts: {} };
-    function readAchievements() {
-      const saved = safeGet(ACH_KEY);
-      if (!saved) return;
-      try {
-        const data = JSON.parse(saved), next = { got: {}, parts: {} };
-        for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
-          const at = Number.isFinite(data.got?.[a.id]) ? data.got[a.id] : achState.got[a.id];
-          if (at) { next.got[a.id] = at; continue; }
-          if (!a.need) continue;
-          const saved = Array.isArray(data.parts?.[a.id]) ? data.parts[a.id].filter(p => typeof p === 'string') : [];
-          next.parts[a.id] = [...new Set([...saved, ...(achState.parts[a.id] || [])])].slice(0, a.need - 1);
-        }
-        achState = next;
-      } catch (_) {}
+    // （保存できないときも、この画面で取った分は残す）。サインイン中は、アカウントごとに分けて置く
+    let achState = { got: {}, parts: {} }, achOwner = '', achSaved = null; // achSaved は、アカウントに保存済みの分
+    const achKey = () => ACH_KEY + (achOwner && '.' + achOwner);
+    function achStored(key) {
+      try { return JSON.parse(safeGet(key)); } catch (_) { return null; }
     }
+    // 記録を足し合わせる。取った時刻は、先に渡した記録のものを使う
+    function achMerge(...records) {
+      const next = { got: {}, parts: {} };
+      for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
+        const at = records.map(r => r?.got?.[a.id]).find(t => Number.isSafeInteger(t) && t > 0);
+        if (at) { next.got[a.id] = at; continue; }
+        const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string') : [];
+        if (parts.length) next.parts[a.id] = [...new Set(parts)];
+      }
+      return next;
+    }
+    const readAchievements = () => { achState = achMerge(achSaved, achStored(achKey()), achState); };
     readAchievements();
     const achGot = a => !!achState.got[a.id];
     const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
     const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
+    function achAward(a) {
+      achState.got[a.id] = Date.now();
+      delete achState.parts[a.id];
+      achToasts.push(a);
+    }
     function earn(id, part) {
       readAchievements();
       const a = achById(id);
       if (achGot(a)) return;
       if (a.need) {
         const parts = achState.parts[id] ||= [];
-        if (part === undefined) part = String(parts.length);
+        part ??= crypto.randomUUID().slice(0, 8); // 回数を数えるもの。別の端末の回数と足し合わせられるよう、乱数で見分ける
         if (parts.includes(part)) return;
         parts.push(part);
-      }
-      if (!a.need || achDone(a) >= a.need) {
-        achState.got[id] = Date.now();
-        delete achState.parts[id];
-        achToasts.push(a);
-        if (!achGot(ACH_PLATINUM) && achCount() === ACHIEVEMENTS.length) { achState.got[ACH_PLATINUM.id] = Date.now(); achToasts.push(ACH_PLATINUM); }
-      }
-      try { localStorage.setItem(ACH_KEY, JSON.stringify(achState)); } catch (_) {}
+      } else achAward(a);
+      storeAchievements();
+    }
+    function storeAchievements() {
+      // 別の端末の分と合わせて、そろうことがある
+      for (const a of ACHIEVEMENTS) if (a.need && !achGot(a) && achDone(a) >= a.need) achAward(a);
+      if (!achGot(ACH_PLATINUM) && achCount() === ACHIEVEMENTS.length) achAward(ACH_PLATINUM);
+      let stored = true;
+      try { localStorage.setItem(achKey(), JSON.stringify(achState)); } catch (_) { stored = false; }
       renderAchievements();
+      achWatch();
+      saveAchievements();
+      return stored;
+    }
+
+    // アカウントへの保存。まだ送っていない分があるときだけ送り、返ってきた記録（ほかの端末の分も入っている）と合わせる
+    let achSaving = false, achSaveTimer = 0;
+    const achUnsaved = () => !!achSaved && (Object.keys(achState.got).some(id => !achSaved.got[id])
+      || Object.entries(achState.parts).some(([id, parts]) => parts.some(p => !achSaved.parts[id]?.includes(p))));
+    function saveAchievements() {
+      clearTimeout(achSaveTimer);
+      if (achOwner && achUnsaved()) achSaveTimer = setTimeout(sendAchievements, 1000);
+    }
+    async function sendAchievements() {
+      const owner = achOwner;
+      if (!owner || account?.user?.ref !== owner || !achUnsaved()) return;
+      if (achSaving) return saveAchievements();
+      achSaving = true;
+      try {
+        const { achievements } = await accountRequest('POST', 'achievements', achState);
+        if (achOwner !== owner || !achievements) return;
+        account.user.achievements = achievements;
+        achSaved = achMerge(achievements);
+        readAchievements();
+        storeAchievements();
+      } catch (error) {
+        // 送れなかった分はこのブラウザに残り、次に取ったときか、開き直したときに送る
+        if (achOwner !== owner || account?.user?.ref !== owner) return;
+        if (error.status === 401) accountSignedOut();
+        else if (error.code === 'account_changed') await refreshAccount().catch(() => {});
+      } finally { achSaving = false; }
+    }
+    // サインインの状態が分かるたびに、だれの記録を見せるかを合わせる
+    function restoreAchievements() {
+      // 通信の失敗で状態が分からない間は、このブラウザで最後にサインインしていた人の記録を見せる
+      const owner = account ? account.user?.ref || '' : safeGet(ACH_KEY + '.owner') || '', changed = owner !== achOwner;
+      try { if (owner) localStorage.setItem(ACH_KEY + '.owner', owner); else localStorage.removeItem(ACH_KEY + '.owner'); } catch (_) {}
+      if (changed && achOwner) {
+        // サインアウトした人の記録は、このブラウザに残さない（まだ送れていない分は、次のサインインで送る）
+        readAchievements();
+        if (achSaved && !achUnsaved()) { try { localStorage.removeItem(achKey()); } catch (_) {} }
+        achState = { got: {}, parts: {} };
+        achToasts = [];
+      }
+      achOwner = owner;
+      const saved = account?.user?.achievements;
+      achSaved = saved ? achMerge(saved) : null;
+      if (owner) {
+        // サインインする前に取った分を引き継ぐ。もう取ってあった実績は、知らせない
+        if (changed) { const had = achMerge(achSaved, achStored(achKey())); achToasts = achToasts.filter(a => !had.got[a.id]); }
+        achState = achMerge(achState, achStored(ACH_KEY));
+      }
+      readAchievements();
+      if (!owner) renderAchievements();
+      else if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} }
+      achReady = true;
       achWatch();
     }
     // 導入済みの拡張機能をまとめて数える。?cmd= や瞑想で入ったものは、マーケットプレースで入れ直せないため
@@ -11092,9 +11155,9 @@ function cleanAgentAlternativesItem(item) {
     });
 
     // 画面を使い切る演出・ダイアログ・手紙の間は、知らせも描き直しも待つ（壊れた画面の部品を差し替えない）
-    let achToasts = [], achStale = false, achTimer = null, achShowing = false;
+    let achToasts = [], achStale = false, achTimer = null, achShowing = false, achReady = false; // achReady は、サインインの状態が分かった印。それまでは、もう取った実績かもしれないので知らせない
     const achBusy = () => isMeltdown || !!rampageTeardown;
-    const achQuiet = () => achBusy() || !!zenMode || overlayActive() || document.hidden || group.active === 'akutagawa' || !!document.querySelector('dialog[open]');
+    const achQuiet = () => !achReady || achBusy() || !!zenMode || overlayActive() || document.hidden || group.active === 'akutagawa' || !!document.querySelector('dialog[open]');
     function achWatch() {
       if (achTimer || !achStale && !achToasts.length) return;
       achTimer = setTimeout(() => {
@@ -11176,7 +11239,12 @@ function cleanAgentAlternativesItem(item) {
       row.focus({ preventScroll: true });
       row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
     }
-    window.addEventListener('storage', e => { if (e.key === ACH_KEY) { readAchievements(); renderAchievements(); } });
+    window.addEventListener('storage', e => {
+      if (e.key !== achKey()) return;
+      if (e.newValue === null) achState = { got: {}, parts: {} }; // 別のタブで引き継いだか、サインアウトした
+      readAchievements();
+      renderAchievements();
+    });
 
 
     // --- Side bar views (Explorer / Search) ---
@@ -19875,6 +19943,7 @@ function accountReadSettings() {
       } catch (_) { return null; }
     }
     function restoreMeditation(importGuest = false) {
+      restoreAchievements(); // 瞑想の段階から実績を数えるので、だれの記録かを先に合わせる
       const owner = account?.user?.ref || '';
       const changed = owner !== meditationOwner;
       if (changed) {
@@ -20371,6 +20440,7 @@ function accountReadSettings() {
           sessionStorage.removeItem(key);
           sessionStorage.removeItem(key + '.zen');
           sessionStorage.removeItem(key + '.mode');
+          localStorage.removeItem(ACH_KEY + '.' + owner);
         } catch (_) {}
         if (account.user && account.user.ref !== owner) return;
         clearTimeout(accountTimer);
@@ -21024,7 +21094,7 @@ function accountReadSettings() {
           // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
           // 動いている同期は直前の変更を含まないことがあるので、終わってからもう一度動かす
           const send = () => accountSync.run(owner).catch(() => {});
-          if (accountSyncing()) await Promise.race([send().then(send), new Promise(done => setTimeout(done, 5000))]);
+          await Promise.race([Promise.all([accountSyncing() && send().then(send), sendAchievements()]), new Promise(done => setTimeout(done, 5000))]);
           if (account.user?.ref !== owner) return;
           // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
           await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
@@ -21149,10 +21219,10 @@ function accountReadSettings() {
       for (const type of ['pointerdown', 'keydown', 'focusin']) document.getElementById('agentdock').addEventListener(type, () => {
         if (!accountTimer && Date.now() - accountRanAt > 60000) accountTouch(0);
       }, { capture: true, passive: true });
-      window.addEventListener('online', () => { saveMeditation(); accountTouch(500); });
+      window.addEventListener('online', () => { saveMeditation(); sendAchievements(); accountTouch(500); });
       document.addEventListener('visibilitychange', () => {
         // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
-        if (document.visibilityState !== 'visible') { if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
+        if (document.visibilityState !== 'visible') { sendAchievements(); if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
         accountTouch(500);
         if (account?.user && !accountBusy) refreshAccount().catch(() => {});
       });
