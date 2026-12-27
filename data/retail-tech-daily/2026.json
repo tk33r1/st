@@ -1,5 +1,161 @@
 [
   {
+    "date": "20261228",
+    "title": "2026年12月28日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "セルフレジやセルフオーダーの「使いやすさ」と「店員の関わり方」が生活者の賛否を呼んでおり、店舗DXはUXの設計まで含めて評価される段階に入っています。 AIによる需要予測は単体の予測から、在庫・生産・調達を横断した判断支援へと広がりつつあります。",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "セルフレジやセルフオーダーの「使いやすさ」と「店員の関わり方」が生活者の賛否を呼んでおり、店舗DXはUXの設計まで含めて評価される段階に入っています。",
+      "AIによる需要予測は単体の予測から、在庫・生産・調達を横断した判断支援へと広がりつつあります。",
+      "リテールメディアは広告主の本音や大手小売の広告技術強化が示すように、データ連携の精度と成果の説明責任が競争軸になっています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "セルフレジで怒鳴る客、店員の一言への反応がSNSで波紋",
+        "original_title": "",
+        "source": "TRILL",
+        "source_id": "JP-01",
+        "summary": "セルフレジで客が「高過ぎるだろ！」と声を荒らげたところ、店員が「2回スキャンしてますね」と指摘し、その直後の客の一言に周囲が絶句したという出来事をTRILLが伝えた。会計をめぐるトラブルが店員とのやり取りで表面化する場面を描いており、セルフ運用時の生活者の感情が浮き彫りになっている。",
+        "why_it_matters": "二重スキャンのような誤操作を防ぐ仕組みや、会計時の画面表示・確認工程の設計は、トラブルを減らすUX課題として直結する。店員が介入すべきタイミングの見極めも含め、読み取り精度の向上や誤認防止の仕組みを検討する材料になる。",
+        "tags": [
+          "セルフレジ",
+          "SNS話題",
+          "接客"
+        ],
+        "search_terms": [
+          "セルフレジ トラブル",
+          "self-checkout customer complaint",
+          "double scan POS error",
+          "店員 接客 反響"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE16NHk1eF9fTUxEN0FnSHViQ2JLUDVERnhGaDRNM3Y3bDRhSFVyZndHOG50U1RuS25tU3JHRVhnSl9ZMzVsMlhqMnpTbkY3ekE?oc=5",
+        "source_pub_ts": 1798349700
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "サイゼリヤの伝票レスセルフオーダーに賛否、体験から見えた課題",
+        "original_title": "",
+        "source": "週刊女性PRIME",
+        "source_id": "JP-02",
+        "summary": "サイゼリヤが紙の伝票を廃止して導入したセルフオーダーについて、週刊女性PRIMEが実際に体験した内容を伝えた。「伝票レス」の仕組みには賛否が分かれており、店員を介さず注文を完結させる仕組みの使い勝手が主な論点になっている。利用者目線での評価が示された記事である。",
+        "why_it_matters": "伝票をなくすことで会計や注文の流れは効率化される一方、操作に不慣れな客には負担になる可能性がある。セルフオーダー導入時は、効率化の効果と生活者の受容性を両立させる画面設計や案内の工夫が求められる。飲食・小売を問わず参考になる事例である。",
+        "tags": [
+          "セルフオーダー",
+          "伝票レス",
+          "店内UX"
+        ],
+        "search_terms": [
+          "セルフオーダー 伝票レス",
+          "self-ordering kiosk paperless",
+          "飲食店 DX 賛否",
+          "店内UX 注文端末"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1YYUk1TGFZamZKaHF3bWFna1EtUHI2NGFSYmdPUGNDb1BSWGlnNXgyMUdOX1ZMb1FvUGlKNlktS09NNHhJSDhpMVdmOG94LUZ2UENOLVN3N0Q?oc=5",
+        "source_pub_ts": 1798333200
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "日立、複数AIで在庫・生産・調達の判断を支援",
+        "original_title": "",
+        "source": "LOGISTICS TODAY",
+        "source_id": "JP-09",
+        "summary": "日立が複数のAIを活用し、在庫・生産・調達に関する判断を支援する取り組みを打ち出したことをLOGISTICS TODAYが報じた。需要予測を単独で行うのではなく、複数のAIが複数の業務領域にまたがって意思決定を補完する構成が特徴とされる。製造から物流までをつなぐ判断支援の方向性が示された。",
+        "why_it_matters": "需要予測の精度向上だけでなく、在庫・生産・調達を横断して判断する仕組みへ広がっていることを示す。小売においても発注や在庫配分を複数の予測と連動させる設計は、欠品や過剰在庫の抑制に役立つ可能性がある。自社の業務データ連携の在り方を考える材料になる。",
+        "tags": [
+          "AI需要予測",
+          "在庫最適化",
+          "調達"
+        ],
+        "search_terms": [
+          "AI 在庫 判断支援",
+          "multi-AI inventory decision support",
+          "需要予測 調達 連携",
+          "demand forecasting Hitachi"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE1Bell1dDRIb3ZBbGc2Zzk5R21KWW1iY0xCRWVCaUh1NHF4NUdXYnFabmYtdk55d3EtQkpGR3VLU0dianRzVk50ell3?oc=5",
+        "source_pub_ts": 1798197459
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "ハイクリ、将来売上の一部を買い取る「Vestory Capital」を開始",
+        "original_title": "",
+        "source": "コマースピック",
+        "source_id": "JP-11",
+        "summary": "ハイクリは、アパレル事業者を対象に将来の売上の一部を買い取る新サービス「Vestory Capital」を開始した。コマースピックが報じたもので、SKU別の需要予測を活用する点が特徴とされる。販売データと需要予測を金融サービスに結び付けた取り組みとして紹介されている。",
+        "why_it_matters": "需要予測の精度が資金調達の判断材料になるという、データの活用範囲の広がりを示す事例である。SKU単位で販売と在庫を把握できる事業者ほど、データを金融や事業計画に接続しやすくなる。一方で予測の前提や運用リスクの説明責任も問われるため、導入時の検証が重要となる。",
+        "tags": [
+          "AI需要予測",
+          "SKU管理",
+          "アパレル"
+        ],
+        "search_terms": [
+          "SKU別 需要予測",
+          "revenue-based financing apparel",
+          "売上債権 買い取り 小売",
+          "アパレル 需要予測 金融"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTFBfS3NNZGItNXpZdDFnVHJic0todzJiTWl1emlzMHJoNGxXRVp0ZUZHd0dVSWNOd3oxYVZ0UFJwZGR2YXUwSi1UNWVRSGZGS2NoaXBUV0JfTQ?oc=5",
+        "source_pub_ts": 1798178524
+      },
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "広告主が本音で語るリテールメディアの課題、2つの指摘",
+        "original_title": "",
+        "source": "日経クロストレンド",
+        "source_id": "JP-16",
+        "summary": "日経クロストレンドは、ある広告主がリテールメディアに対して抱く本音を取り上げ、その課題を2つの指摘としてまとめた。出稿する側の視点から見た不満や期待が示されており、リテールメディアを活用する上での実務的な論点が伝えられている。具体的な指摘内容は記事で確認できる。",
+        "why_it_matters": "広告主の不満は、小売側の媒体設計や効果測定の改善余地に直結する。購買データとの連携精度やレポートの粒度、出稿判断に必要な指標の整備が、リテールメディア事業者の競争力を左右する。自社の広告事業を設計する際の重要な視点となる。",
+        "tags": [
+          "リテールメディア",
+          "広告主",
+          "効果測定"
+        ],
+        "search_terms": [
+          "リテールメディア 課題",
+          "retail media advertiser pain points",
+          "購買データ 広告 効果測定",
+          "retail media measurement"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE55Ynltc19xMHJKZkdKM2E1NjRNTW5SdFlOaHROaFZHNWtKNVN1SUpnSUNiNzU5dDMzZzhoM0tvZ1pzZktwYzNIZm04WVZBWWxKNWZjd2dINk9GWnZaY3dhQ0ljS05XdUNsQlRr?oc=5",
+        "source_pub_ts": 1798158411
+      },
+      {
+        "region": "GLOBAL",
+        "category": "リテールメディア・広告",
+        "title": "アマゾン優位のリテールメディア市場で、ウォルマートが2027年へ広告技術を拡充",
+        "original_title": "As Amazon towers over retail media, Walmart is closing in with a bigger ad tech arsenal for 2027",
+        "source": "Digiday",
+        "source_id": "GL-01",
+        "summary": "Digidayは、リテールメディア市場で圧倒的な存在感を示すアマゾンに対し、ウォルマートが2027年に向けて広告技術の布陣を拡大し、差を詰めようとしている状況を伝えた。大手小売がデータと広告配信を組み合わせた自社広告基盤を強化する流れが読み取れる記事である。",
+        "why_it_matters": "リテールメディアの競争軸は、購買データと広告技術をどう組み合わせて提供できるかに移っている。日本の小売にとっても、データ連携と広告配信機能を自社で整備するか、外部と提携するかの判断が迫られている。海外大手の動向は、国内の媒体戦略を考える上で重要な指標となる。",
+        "tags": [
+          "リテールメディア",
+          "広告技術",
+          "海外動向"
+        ],
+        "search_terms": [
+          "ウォルマート 広告 技術",
+          "Walmart retail media ad tech",
+          "Amazon Ads retail media competition",
+          "リテールメディア 海外 競争"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxQMWJxOW5qWTdNMWg2OVdwMDNWUG9Bc1JJWG9oWWt0NHRuaTdTNU8zY1drcjVCUDZBZmM4TzA2UVZhZU1FYTB2OFI2cjk2aDVzODE0cnlsejA2ZTI5Q05SVm9sZkZqMWg1NWJKd0pVdWwyNHp0UjdVYWtpU09CNjc2R1VJSWpuV09HU19keFlrUl90MTB6OC1rMkpEc0lhVUhEMC1NUFRZZS1MNURCRFJpR2hQcl9EbC10OVJnSFEtN291R3I2?oc=5",
+        "source_pub_ts": 1798189921
+      }
+    ],
+    "sns_buzz": [],
+    "x_post_id": "2137297643315265796",
+    "x_posted_at": "2026-12-28T06:20:42+09:00"
+  },
+  {
     "date": "20261227",
     "title": "2026年12月27日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "無人店舗では防犯と顧客体験の両立が課題になっており、少額でも大量に持ち出される商品への対策が求められている セルフレジの普及で店員の業務は外から見えにくい支援へ移行しており、SNSでは現場の実態に共感する声が広がっている",

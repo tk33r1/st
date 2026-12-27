@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sun, 27 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sun, 27 Dec 2026 05:42:19 +0900</lastBuildDate>
+    <pubDate>Mon, 28 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Mon, 28 Dec 2026 06:18:54 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月28日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261228/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261228/</guid>
+      <pubDate>Mon, 28 Dec 2026 08:00:00 +0900</pubDate>
+      <description>「けやき」監修ラーメンの発売報道など、ニトリは家具・日用品の枠を超えて食品や生活全般へ提案領域を広げている。 狭小空間の収納ラックや1万回超の再生を集めた購入品投稿に見られるように、日常の小さな悩みに応える商品が口コミで広がっている。</description>
+    </item>
     <item>
       <title>2026年12月27日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261227/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261214/</guid>
       <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
       <description>冬の室内干しや軽量食器など、季節需要と日常の使い勝手を捉えた低価格の定番商品が、SNSや口コミで「この値段でこの品質」と評価を広げている。 大規模クリアランス（最大約1000アイテム・最大40％OFF）や島忠の「爆安挑戦セール」第12弾など、価格施策を重ねて在庫回転と会員接点の強化を図る動きが目立つ。</description>
-    </item>
-    <item>
-      <title>2026年12月13日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261213/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261213/</guid>
-      <pubDate>Sun, 13 Dec 2026 08:00:00 +0900</pubDate>
-      <description>トライアル西友 光が丘店内への「ニトリ EXPRESS」出店が明らかになり、生活圏での店舗接点を広げる動きが続いている。 699円の食器、土鍋風卓上鍋、コンパクトソファなど、低価格と機能性を両立した商品が「買い足し」や「贈り直し」を生んでいる。</description>
     </item>
   </channel>
 </rss>

@@ -3875,9 +3875,16 @@
     .gs-wrap { container-type: inline-size; max-width: 653px }
     .gs-body { margin: var(--phi-13) 0 0 var(--phi-13); --file-column: var(--phi-minor) }
     .gs-hero { display: flex; align-items: center; gap: var(--phi-34); margin-bottom: var(--phi-34) }
-    .gs-hero pre { font-size: 13px; line-height: 1; transition: text-shadow var(--duration-normal) } /* ds-ok: アスキーアート */
+    .gs-logo { flex: none; font-size: 13px; line-height: 1 } /* ds-ok: アスキーアート */
+    pre.gs-logo { transition: text-shadow var(--duration-normal) }
+    svg.gs-logo { display: none; width: 8.15em; height: 6em }
+    /* 罫線の字は、スマホの標準フォント（Android）では全角の幅になりロゴが広がるので、同じ形の図で出す */
+    @media (pointer: coarse) {
+      pre.gs-logo { display: none }
+      svg.gs-logo { display: block }
+    }
     @media (hover: hover) {
-      .gs-hero pre:hover { text-shadow: 0 0 8px currentColor }
+      pre.gs-logo:hover { text-shadow: 0 0 8px currentColor }
     }
     #display-name-el { font-size: calc(var(--fs-2xl) * var(--type-scale)); font-weight: 700; letter-spacing: -.045em; line-height: var(--leading-tight) } /* ds-ok: 名前の字詰め */
     #about-version-el .version-badge { font-size: .8em }
@@ -3892,12 +3899,21 @@
     .gs-net > button:hover { background: var(--surface-hover); color: var(--text-color) }
     .gs-net > [aria-pressed="true"], .gs-net > [aria-pressed="true"]:hover { z-index: 1; border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
     .gs-net > button:focus-visible { z-index: 2 }
-    .gs-kind { white-space: nowrap }
+    /* 2つの言葉を同じ場所に重ね、長い方の幅をいつも取る。切り替えても、行が増えて下がずれることがない */
+    .gs-kind { display: grid; white-space: nowrap }
+    .gs-kind > * { grid-area: 1 / 1 }
+    .gs-caption:not(.is-web3) .gs-kind > a, .gs-caption.is-web3 .gs-kind > :first-child { visibility: hidden }
     .gs-kind > a { position: relative; color: inherit; text-decoration: none }
+    .gs-kind svg { display: inline; width: 1.2em; height: 1.2em; margin-left: var(--space-2); vertical-align: -.2em }
     .gs-kind > a > :last-child { margin-left: var(--space-8); color: var(--primary-color) }
     .gs-kind > a:hover > :last-child { text-decoration: underline; text-underline-offset: 2px }
     @media (pointer: coarse) {
       .gs-net > button::after, .gs-kind > a::after { content: ''; position: absolute; inset: calc(-1 * var(--space-12)) 0 } /* 見た目は変えずに、押せる広さを足す */
+      /* 言葉が下の行に折れたときに、足した広さが切り替えと重ならないようにする */
+      @container (max-width: 420px) {
+        .gs-net { position: relative; z-index: 1 }
+        .gs-net > button::after { inset-block: calc(-1 * var(--space-16)) 0 }
+      }
     }
     .gs-h {
       margin: 0 0 var(--phi-8);
@@ -3943,20 +3959,19 @@
     @container (max-width: 560px) {
       .gs-body { margin: 0 }
       .gs-hero { gap: var(--phi-21); margin-bottom: var(--phi-21) }
-      .gs-hero pre { font-size: 10px } /* ds-ok: アスキーアート */
+      .gs-logo { font-size: 10px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-sm) * var(--phi) * var(--type-scale)) }
       #header-job-title { font-size: calc(var(--fs-sm) * var(--type-scale)) }
     }
     @container (max-width: 420px) {
       .gs-body { --file-column: 44% }
-      /* 「開く ↗」まで1行に収める。英語は system を省く */
+      /* 「起動 ↗」まで1行に収める。英語は system を省く */
       .gs-caption { flex-wrap: wrap; gap: var(--space-2) var(--space-6) }
-      .gs-kind { margin-right: calc(-1 * var(--space-12)) } /* 本文の右の余白まで使う */
       .gs-net > button { padding-inline: var(--space-4) }
       .gs-kind > a > :last-child { margin-left: var(--space-4) }
       .gs-long { display: none }
       .gs-hero { gap: var(--phi-13); margin-bottom: calc(var(--phi-13) * 2) }
-      .gs-hero pre { font-size: 8px } /* ds-ok: アスキーアート */
+      .gs-logo { font-size: 8px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-xl) * var(--type-scale)) }
       #display-name-el span { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
       #header-job-title, .gs-file small { font-size: calc(var(--fs-xs) * var(--type-scale)) }
@@ -3965,13 +3980,25 @@
     }
     @container (max-width: 300px) {
       .gs-body { --file-column: 48% }
-      .gs-kind > span { display: none }
+      /* 幅360pxのスマホで、切り替えと「自己完結型システム 起動 ↗」が名前の下の1行に収まる大きさ */
+      .gs-logo { font-size: 7px } /* ds-ok: アスキーアート */
+      .gs-hero { gap: var(--space-10) }
+      .gs-caption { column-gap: var(--space-4) }
+      .gs-kind svg { margin-left: 0 }
       .gs-file { font-size: calc(var(--fs-xs) * var(--type-scale)) }
       .gs-file small { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
+    }
+    @container (max-width: 285px) {
+      .gs-short, .gs-launch { display: none } /* 幅360px未満のスマホでは「システム」を省き、英語は矢印だけにして1行に収める */
+    }
+    @container (max-width: 265px) {
+      .gs-hero { gap: var(--phi-8) }
+      #header-job-title { font-size: calc(var(--fs-2xs) * var(--type-scale)) } /* 肩書きを1行に収める */
     }
     /* 文字の拡大で列が足りなくなったら、大きさを維持したまま名前と説明を上下に並べる。 */
     @container (max-width: 15em) {
       .gs-hero { flex-wrap: wrap }
+      .gs-hero > div { flex: 1; min-width: 8em }
       .gs-file { grid-template-columns: 1fr 16px }
       .gs-file small { grid-area: 2 / 1; padding-left: var(--space-24) }
       .gs-tip-row { grid-template-columns: 1fr; padding-block: var(--space-6) }
@@ -3998,14 +4025,6 @@
         font-size: calc(var(--fs-sm) * var(--type-scale));
       }
       .gs-wrap .palette-launch::after { content: '›'; margin-left: auto; font-size: var(--fs-xl) }
-      /* 狭い画面では、4ファイルとパレットが隠れないよう、切り替えを「ファイルを開く」の行の右端に置く。言葉は、Web3 を選んでいる間だけ左に出す */
-      @container (max-width: 300px) {
-        .gs-hero { position: relative }
-        .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-6)); right: 0; flex-direction: row-reverse; background: var(--bg-color) }
-        .gs-caption:has(.gs-kind > a:not([hidden])) { left: 0 } /* 見出しに重なるので、見出しごと覆う */
-        .gs-net > button::after, .gs-kind > a::after { bottom: 0 }
-        .gs-kind { margin-right: 0 }
-      }
     }
     @media (max-width: 767px) and (max-height: 765px) {
       .gs-wrap { padding-top: 0 }
@@ -4015,10 +4034,15 @@
     }
     @media (max-width: 767px) and (max-height: 680px) {
       #ide { --initial-height: 24% }
-      .gs-hero pre { font-size: 7px } /* ds-ok: アスキーアート */
+      .gs-logo { font-size: 7px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-lg) * var(--type-scale)) }
       #display-name-el span { display: none }
-      .gs-wrap .palette-launch { margin-top: var(--phi-8) }
+      .gs-hero { margin-bottom: var(--phi-8) }
+      .gs-wrap .palette-launch { margin-top: var(--space-4) }
+    }
+    @media (max-width: 767px) and (max-height: 640px) {
+      #ide { --initial-height: 22% }
+      .gs-h { margin-bottom: var(--space-4) }
     }
 
 
@@ -4789,7 +4813,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-27T17:54:18+09:00",
+          "dateModified": "2026-12-28T08:05:29+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -6909,25 +6933,22 @@ function cleanAgentAlternativesItem(item) {
 
     // 最初の画面の Web2 / Web3 の、選んだ側の印と言葉をそろえる
     function selectNet(net) {
-      const kinds = net.closest('.gs-caption').querySelector('.gs-kind').children;
-      [...net.parentElement.children].forEach((side, i) => { side.setAttribute('aria-pressed', String(side === net)); kinds[i].hidden = side !== net; });
+      net.closest('.gs-caption').classList.toggle('is-web3', !net.nextElementSibling);
+      for (const side of net.parentElement.children) side.setAttribute('aria-pressed', String(side === net));
     }
     editorRoot.addEventListener('click', async (e) => {
-      // 1回目で選んだ側の言葉を見せ、Web3 は「開く」かもう一度押したときに移る
+      // 1回目で選んだ側の言葉を見せ、Web3 は「起動」かもう一度押したときに別タブで開く
       const net = e.target.closest('.gs-net > button');
       if (net) {
         const link = net.closest('.gs-caption').querySelector('.gs-kind > a');
-        if (net.nextElementSibling || link.hidden) selectNet(net);
+        if (net.nextElementSibling || net.getAttribute('aria-pressed') !== 'true') selectNet(net);
         else link.dispatchEvent(new MouseEvent('click', e)); // Ctrl や ⌘ を押していれば、それも伝わる
         return;
       }
-      // 一時チャット・回答の途中・書きかけは、このタブを離れると消えるので、新しいタブで開く
+      // 開いたら、この画面（Web2）を選んだ形に戻しておく
       const web3 = e.target.closest('.gs-kind > a');
       if (web3) {
-        web3.target = agentBusy || agentTemporary() || agentInput.value.trim() || attachments.length || agentPrivacyState.attachmentJobs ? '_blank' : '';
-        // 戻ってきたときに、この画面（Web2）を選んだ形にしておく
-        const back = () => selectNet(web3.closest('.gs-caption').querySelector('.gs-net > button'));
-        if (web3.target) setTimeout(back); else addEventListener('pagehide', back, { once: true });
+        setTimeout(() => selectNet(web3.closest('.gs-caption').querySelector('.gs-net > button')));
         return;
       }
       const file = e.target.closest('.gs-file');
@@ -10662,7 +10683,8 @@ function cleanAgentAlternativesItem(item) {
     </div>`;
     const welcomeHTML = () => `<div class="gs-wrap"><div class="gs-body">
       <div class="gs-hero">
-        <pre class="m-0 text-primary" aria-hidden="true">
+        <svg class="gs-logo text-primary" aria-hidden="true"><use href="#ic-st" /></svg>
+        <pre class="gs-logo m-0 text-primary" aria-hidden="true">
 ███████╗████████╗
 ██╔════╝╚══██╔══╝
 ███████╗<span style="opacity:0">╚══</span>██║
@@ -10674,7 +10696,7 @@ function cleanAgentAlternativesItem(item) {
           <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
           <div class="gs-caption">
             <span class="gs-net" role="group" aria-label="${tr('Switch between Web2 and Web3', 'Web2 と Web3 の切り替え')}"><button type="button" aria-pressed="true">Web2</button><button type="button" aria-pressed="false">Web3</button></span>
-            <span class="gs-kind" aria-live="polite"><span>${tr('single HTML file', '単一HTMLシステム')}</span><a href="${WEB3_URL}" hidden>${tr('standalone<span class="gs-long"> system</span>', '自己完結型システム')}<span>${tr('Open', '開く')}<span aria-hidden="true"> ↗</span></span></a></span>
+            <div class="gs-kind" aria-live="polite"><div>${tr('single HTML<span class="gs-short"> file</span>', '単一HTML<span class="gs-short">システム</span>')}</div><a href="${WEB3_URL}" target="_blank" rel="noopener noreferrer">${tr('standalone<span class="gs-long"> system</span>', '自己完結型<span class="gs-short">システム</span>')}<span>${tr('<span class="gs-launch">Launch</span>', '起動')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="sr-only">${tr(' (opens in a new tab)', '（別タブで開く）')}</span></span></a></div>
           </div>
         </div>
       </div>
