@@ -1,0 +1,25 @@
+name: Temporary home page tests
+on:
+  push:
+    branches: [achievements-welcome-preview]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [mine, main]
+        name: [welcome, meditation]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.side == 'main' && 'main' || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: bash .github/scripts/install-browser.sh
+      - run: node --test --test-force-exit .github/scripts/test-${{ matrix.name }}.mjs
