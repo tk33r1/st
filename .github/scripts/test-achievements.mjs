@@ -24,7 +24,7 @@ async function start(t, api = {}) {
     if (path === 'session') {
       await api.wait;
       if (api.down) return route.abort();
-      const user = api.ref && { ref: api.ref, name: api.ref, methods: ['google'], meditation: 0, epoch: 1, ...!api.old && { achievements: api.records[api.ref] || empty } };
+      const user = api.ref && { ref: api.ref, name: api.ref, methods: api.methods || ['google'], meditation: 0, epoch: 1, ...!api.old && { achievements: api.records[api.ref] || empty } };
       return route.fulfill({ json: { enabled: true, deletable: true, csrf: 'test', user } });
     }
     if (path === 'logout') { api.ref = null; return route.fulfill({ json: { ok: true } }); }
@@ -37,6 +37,7 @@ async function start(t, api = {}) {
       for (const id of new Set([...Object.keys(saved.parts), ...Object.keys(sent.parts)])) if (!got[id]) parts[id] = [...new Set([...(saved.parts[id] || []), ...(sent.parts[id] || [])])];
       return route.fulfill({ json: { achievements: api.records[owner] = { got, parts } } });
     }
+    if (path === 'passkey' && api.passkey) return route.fulfill({ json: api.passkey });
     return route.abort();
   });
   await context.addInitScript(() => localStorage.setItem('tk.account.preview', '1'));
@@ -50,7 +51,10 @@ async function start(t, api = {}) {
   };
   return { api, context, open };
 }
-const got = page => page.evaluate(() => Object.keys(achState.got).sort());
+// サインインすると必ず取れる in と、訪れた日は、ほかの実績を確かめるときには除いて比べる
+const ids = record => Object.keys(record?.got || {}).filter(id => id !== 'in').sort();
+const parts = record => { const { day, ...rest } = record.parts; return rest; };
+const got = async page => ids(await page.evaluate(() => achState));
 const stored = (page, key) => page.evaluate(k => localStorage.getItem(k), key);
 
 test('サインインする前の実績をアカウントへ引き継ぎ、サインアウトすると画面から消し、入り直すと戻す', async t => {
@@ -63,8 +67,8 @@ test('サインインする前の実績をアカウントへ引き継ぎ、サ�
   api.ref = 'alice';
   await page.evaluate(() => refreshAccount());
   await page.waitForFunction(() => !!achSaved?.got.mat);
-  assert.deepEqual(Object.keys(api.records.alice.got), ['mat']);
-  assert.deepEqual(api.records.alice.parts, { file: ['about'] });
+  assert.deepEqual(ids(api.records.alice), ['mat']);
+  assert.deepEqual(parts(api.records.alice), { file: ['about'] });
   assert.equal(await stored(page, KEY), null);
   api.ref = null;
   await page.evaluate(() => refreshAccount());
@@ -77,7 +81,7 @@ test('サインインする前の実績をアカウントへ引き継ぎ、サ�
   api.ref = 'alice';
   await page.evaluate(() => refreshAccount());
   assert.deepEqual(await got(page), ['mat']);
-  assert.equal(api.records.bob, undefined);
+  assert.deepEqual(ids(api.records.bob), []);
 });
 
 test('別の端末の分と合わせてそろったら、その場で獲得にする', async t => {
@@ -90,7 +94,7 @@ test('別の端末の分と合わせてそろったら、その場で獲得に�
   assert.deepEqual(await got(page), ['chat', 'id']);
   await page.waitForFunction(() => !!achSaved.got.id);
   assert.equal(api.records.alice.got.chat, 1700000000000); // 取った日は、先に保存した方
-  assert.deepEqual(api.records.alice.parts, {});
+  assert.deepEqual(parts(api.records.alice), {});
 });
 
 test('送れなかった分はブラウザに残し、開き直したときに送る', async t => {
@@ -107,14 +111,14 @@ test('送れなかった分はブラウザに残し、開き直したときに�
   api.fail = false; api.ref = 'alice';
   await page.reload();
   await page.waitForFunction(() => achReady && !!achSaved?.got.mat);
-  assert.deepEqual(Object.keys(api.records.alice.got), ['mat']);
+  assert.deepEqual(ids(api.records.alice), ['mat']);
 });
 
 test('サインインの確認が済むまで知らせず、もう取ってあった実績は二度知らせない', async t => {
   const { api, context } = await start(t);
   let go;
   api.ref = 'alice'; api.wait = new Promise(done => { go = done; });
-  api.records.alice = { got: { mat: 1700000000000 }, parts: {} };
+  api.records.alice = { got: { mat: 1700000000000, in: 1700000000000 }, parts: {} };
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(home);
@@ -147,7 +151,7 @@ test('サインインの状態を読めない間は、前の人の記録のま�
   await page.evaluate(() => { earn('hrt'); openAccount(); });
   await page.locator('#account-dialog [data-value="logout"], [data-value="logout"]').first().click();
   await page.waitForFunction(() => !account.user);
-  assert.deepEqual(Object.keys(api.records.alice.got).sort(), ['hrt', 'mat']);
+  assert.deepEqual(ids(api.records.alice), ['hrt', 'mat']);
   assert.deepEqual(await got(page), []);
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('tk.achievements'))), []);
 });
@@ -173,7 +177,7 @@ test('閉じている間にサインアウトした人の記録は残さず、�
   await page.locator('[data-value="logout"]').click();
   go();
   await page.waitForFunction(() => !account.user);
-  assert.deepEqual(Object.keys(api.records.alice.got).sort(), ['hrt', 'mat', 'pal']);
+  assert.deepEqual(ids(api.records.alice), ['hrt', 'mat', 'pal']);
   // 入口はアカウントのメニューだけ。補完やコマンドパレットには並べない
   assert.equal(await page.evaluate(() => availableCmdKeys().includes('achievements')), false);
 });
@@ -201,4 +205,72 @@ test('別のタブで引き継いだ記録を、開いたままのタブが書�
   await one.waitForFunction(() => !achState.got.mat);
   await one.evaluate(() => { if (!achOwner) earn('hrt'); });
   assert.equal(JSON.parse(await stored(one, KEY) || '{"got":{}}').got.mat, undefined);
+});
+
+test('30個あり、どれにもアイコンがある。見ただけのブラウザには何も残さない', async t => {
+  const { open } = await start(t);
+  const page = await open();
+  assert.equal(await page.evaluate(() => ACHIEVEMENTS.length), 30);
+  assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => !document.getElementById('ic-ach-' + a.id)).map(a => a.id)), []);
+  assert.equal(await stored(page, KEY), null);
+});
+
+test('質問、ポート、明暗の切り替え、肩書き、choreomania で取れる', async t => {
+  const { open } = await start(t);
+  const page = await open();
+  await page.evaluate(() => handleCommand('help'));
+  await page.locator('.faq-item summary').first().click();
+  await page.waitForFunction(() => !!achState.got.faq);
+  // 外へ出ないように、開く動きだけを止めて押す
+  await page.evaluate(() => {
+    document.addEventListener('click', e => { if (e.target.closest('.port-link')) e.preventDefault(); });
+    DOM.panelPorts.querySelector('.port-link').click();
+  });
+  assert.ok((await got(page)).includes('prt'));
+  // 同じ明るさを選んだだけでは取れない
+  const mode = await page.evaluate(() => { setAgentColorMode('light'); achState.got = {}; localStorage.removeItem(achKey()); setAgentColorMode('light'); return !!achState.got.thm; });
+  assert.equal(mode, false);
+  await page.evaluate(() => handleCommand('about'));
+  assert.deepEqual(await page.evaluate(() => achState.parts.who), ['light']);
+  await page.evaluate(() => setAgentColorMode('dark'));
+  const now = await got(page);
+  assert.ok(now.includes('thm') && now.includes('who'));
+  // 1分続けたときだけ。途中でやめると、数え直す
+  await page.clock.install();
+  await page.evaluate(() => { installedExtensions.add('choreomania'); return handleCommand('choreomania'); });
+  await page.clock.runFor(40000);
+  await page.evaluate(() => stopExtensionEffect('choreomania'));
+  await page.clock.runFor(40000);
+  assert.equal((await got(page)).includes('dnc'), false);
+  await page.evaluate(() => handleCommand('choreomania'));
+  await page.clock.runFor(61000);
+  assert.ok((await got(page)).includes('dnc'));
+});
+
+test('別々の日に7日で取れる。同じ日は1日に数える', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice';
+  api.records.alice = { got: { in: 1700000000000 }, parts: { day: ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05'] } };
+  const page = await open();
+  await page.evaluate(() => { earn('mat'); earn('hrt'); });
+  assert.equal(await page.evaluate(() => achState.parts.day.length), 6);
+  await page.evaluate(() => earn('day', '2026-01-06'));
+  assert.ok((await got(page)).includes('day'));
+});
+
+test('サインイン、2つの方法、パスキーと認証アプリ', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice';
+  api.passkey = { passkey: true, password: true, passkeys: [{ id: 'k1' }], emails: {}, totp: { on: false } };
+  const page = await open();
+  assert.deepEqual(await page.evaluate(() => Object.keys(achState.got)), ['in']);
+  api.methods = ['google', 'passkey'];
+  await page.evaluate(() => refreshAccount());
+  assert.deepEqual(await got(page), ['two']);
+  const manage = async () => { await page.evaluate(() => { forgetAuth0(); openAccount(); showAccountView('manage'); }); };
+  await manage();
+  await page.waitForFunction(() => achState.parts.key?.join() === 'passkey');
+  api.passkey.totp = { on: true, at: 1, left: 10 };
+  await manage();
+  await page.waitForFunction(() => !!achState.got.key);
 });
