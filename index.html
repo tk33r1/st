@@ -1841,7 +1841,7 @@
     #search-shared .st-search-command-button:hover, #search-shared .st-search-link:hover { background: var(--surface-hover); }
     #search-shared .st-search-local > .st-search-list > .st-search-result > .st-search-link { padding: var(--space-8) var(--space-4); }
     #search-shared .st-search-title { color: var(--primary-color); font-size: var(--fs-xs); }
-    #search-shared .st-search-description { color: var(--dim-color); font-size: var(--fs-2xs); }
+    #search-shared .st-search-description,
     #search-shared .st-search-kind { color: var(--dim-color); font-size: var(--fs-2xs); }
     #search-shared .st-search-filters:empty { display: none; }
     #search-form #search-input.st-search-input { padding-right: 44px; }
@@ -5524,6 +5524,7 @@
     // Inline translator: tr('English', '日本語'). Falls back to English when the
     // Japanese argument is omitted, so partially-translated strings stay safe.
     const tr = (en, ja) => (currentLang === 'ja' && ja != null) ? ja : en;
+    const resultCountLabel = n => tr(`${n} result${n === 1 ? '' : 's'}`, `${n} 件`);
     // Field picker for bilingual data records: pick(obj,'title') returns
     // obj.title_ja in Japanese mode (when present), else obj.title.
     const pick = (obj, key) => (currentLang === 'ja' && obj[key + '_ja'] != null) ? obj[key + '_ja'] : obj[key];
@@ -7431,7 +7432,7 @@ function cleanAgentAlternativesItem(item) {
     // beside them are the raw IPIP-NEO scores, whose floors are 24 and 4.
     const BIGFIVE_DOMAIN_RANGE = '24-120', BIGFIVE_FACET_RANGE = '4-20';
     // Report percentiles arrive capped ('> 95', '< 2'): keep the label, take the number.
-    const bfPctWidth = p => Math.max(0, Math.min(100, parseFloat(String(p).replace(/[^0-9.]/g, '')) || 0));
+    const bfPctWidth = p => clamp(parseFloat(String(p).replace(/[^0-9.]/g, '')) || 0, 0, 100);
     const bfPctLabel = p => String(p).replace(/\s+/g, '');
     const createBigFiveRows = (domains, color) => {
       return domains.map(d => `
@@ -7545,7 +7546,7 @@ function cleanAgentAlternativesItem(item) {
       document.querySelectorAll('.bpm-value').forEach(el => { el.textContent = bpm; });
     }
     function setBpm(value) {
-      const bpm = Math.max(1, Math.min(999, Math.round(value)));
+      const bpm = clamp(Math.round(value), 1, 999);
       document.documentElement.style.setProperty('--bpm', String(bpm));
       syncBpmUI(bpm);
       return bpm;
@@ -10664,21 +10665,15 @@ function cleanAgentAlternativesItem(item) {
         if (e.key === 'ArrowUp') { e.preventDefault(); moveSuggest(-1); return; }
         if (e.key === 'Escape') { e.preventDefault(); closeSuggest(); return; }
         if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); acceptSuggest(suggestSel < 0 ? 0 : suggestSel); return; }
-        if (e.key === 'Enter' && suggestSel >= 0) {
-          e.preventDefault();
-          const chosen = suggestItems[suggestSel];
-          closeSuggest();
-          DOM.input.value = ''; updateCaret(); clearCmdParam();
-          await handleCommand(chosen);
-          return;
-        }
       }
       if (e.key === 'Enter') {
         e.preventDefault();
+        const selected = suggestOpen() && suggestSel >= 0;
+        const val = selected ? suggestItems[suggestSel] : DOM.input.value;
         closeSuggest();
-        const val = DOM.input.value; DOM.input.value = ''; updateCaret();
-        clearCmdParam();
-        await handleCommand(val, false, true); // typed at the prompt → may answer sudo
+        DOM.input.value = ''; updateCaret(); clearCmdParam();
+        // sudo のパスワードとして扱えるのは直接入力したときだけ。
+        await handleCommand(val, false, !selected);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         if (historyIndex < inputHistory.length - 1) { DOM.input.value = inputHistory[++historyIndex]; }
@@ -11000,7 +10995,7 @@ function cleanAgentAlternativesItem(item) {
       if (!q) { searchCount.textContent = ''; searchResults.innerHTML = ''; return; }
       const cmds = availableCmdKeys().sort();
       const matches = cmds.filter(c => (SEARCH_INDEX[c] || '').includes(q));
-      searchCount.textContent = tr(`${matches.length} result${matches.length === 1 ? '' : 's'}`, `${matches.length} 件`);
+      searchCount.textContent = resultCountLabel(matches.length);
       searchResults.innerHTML = matches.length
         ? matches.map(c => `<button type="button" class="tree-item text-xs text-normal" data-cmd="${esc(c)}" title="${esc(cdesc(c))}"><span class="text-secondary">⌕</span><span>${esc(c)}</span></button>`).join('')
         : msgHTML('px-3 py-2 text-xs text-secondary', 'No results found.', '結果が見つかりませんでした。');
@@ -13142,9 +13137,12 @@ function magiAcronymController(el) {
       agentToggleBtn.setAttribute('aria-expanded', String(on));
       agentDockEl.inert = !on;
     }
+    function ensureAgentSplash() {
+      if (agentDockOpen() && !agentLog.children.length) renderAgentSplash();
+    }
     dockOverlay.addEventListener('change', () => {
       syncAgentDock();
-      if (agentDockOpen() && !agentLog.children.length) renderAgentSplash();
+      ensureAgentSplash();
     });
     function setAgentDockOpen(on) {
       if (on && sidebarDrawerOpen && !magiExpanded()) closeSidebarDrawer();
@@ -13154,7 +13152,7 @@ function magiAcronymController(el) {
         saveLayout();
       }
       syncAgentDock();
-      if (on && !agentLog.children.length) renderAgentSplash();
+      ensureAgentSplash();
     }
     function openAgentDock() {
       if (zenMode) setZenMode(false);
@@ -13201,11 +13199,8 @@ function magiAcronymController(el) {
       const storedCurrent = !foreignHistory && currentSessionId ? loadSavedSessions().find(s => s.id === currentSessionId) : null;
       setAgentTitle(foreignHistory ? '' : safeGet('magi_current_title') || '', !!(storedCurrent && storedCurrent.custom_title === true));
 
-      if (agentHistory && agentHistory.length > 0) {
-        renderHistoryToLog(agentHistory);
-      } else {
-        if (agentDockOpen() && !agentLog.children.length) renderAgentSplash();
-      }
+      if (agentHistory?.length) renderHistoryToLog(agentHistory);
+      else ensureAgentSplash();
       updateAgentActionButtons();
       agentRestoreCurrentFromWebHistory(foreignHistory);
     }
@@ -18681,7 +18676,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       }).join('');
       syncSuggestAria();
     }
-    function closeSuggest() { suggestItems = []; suggestSel = -1; suggestBox.classList.add('hidden'); syncSuggestAria(); }
+    function closeSuggest() { suggestItems = []; suggestSel = -1; renderSuggest(); }
     function moveSuggest(dir) { if (!suggestItems.length) return; suggestSel = wrapIndex(suggestSel, dir, suggestItems.length); renderSuggest(); }
     function acceptSuggest(i) { const c = suggestItems[i]; if (c == null) return; DOM.input.value = c; updateCaret(); closeSuggest(); DOM.input.focus({ preventScroll: true }); }
     DOM.input.addEventListener('input', () => {
@@ -18929,7 +18924,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       applyLayout();
       agentDockPreference = null;
       syncAgentDock();
-      if (agentDockOpen() && !agentLog.children.length) renderAgentSplash();
+      ensureAgentSplash();
       syncLayoutOptions();
     });
     layoutOptions.addEventListener('click', e => {
@@ -19935,7 +19930,7 @@ function accountReadSettings() {
         await loadQr().then(core => { app.qr = core.encode(app.uri, { ec: 'M' }); }).catch(() => {}); // 描けなくても、キーで登録できる
         accountAppCode = ''; keepApp(app); accountView = 'confirm-totp-add'; accountNote = '';
       });
-      if (accountApp === app && app.secret) renderAccount(true, matchMedia('(pointer: coarse)').matches ? 'totp-copy' : 'totp-code');
+      if (accountApp === app && app.secret) renderAccount(true, coarsePointer.matches ? 'totp-copy' : 'totp-code');
     }
     // 回復コードを受け取る。待つ間は閉じさせない。それでも閉じていたら、作り直すように知らせる
     async function accountReceive(path, body) {
@@ -20469,7 +20464,7 @@ function accountReadSettings() {
             qr.hidden = false;
           }
           // 同じ端末のアプリに入れる人は、QR コードを読み取れない
-          open.append(row('totp-open', tr('Open in an app on this device', 'この端末のアプリで開く'), () => { location.href = app.uri; })); open.hidden = !matchMedia('(pointer: coarse)').matches;
+          open.append(row('totp-open', tr('Open in an app on this device', 'この端末のアプリで開く'), () => { location.href = app.uri; })); open.hidden = !coarsePointer.matches;
           key.previousElementSibling.textContent = tr('Can’t scan it? Enter this key.', '読み取れないときは、このキーを入れます。');
           key.textContent = app.secret.match(/.{4}/g).join(' ');
           const copy = row('totp-copy', tr('Copy key', 'キーをコピー'), () => accountCopy(copy, app.secret)); tools.append(copy);
@@ -20948,7 +20943,7 @@ function accountReadSettings() {
           <span class="cp-label">${esc(it.label)}</span>
           <span class="cp-desc">${esc(it.desc || '')}</span>
         </div>`).join('') : `<div class="cp-empty">${tr('No matching results', '一致する結果がありません')}</div>`;
-      paletteCount.textContent = tr(`${src.length} result${src.length === 1 ? '' : 's'}`, `${src.length} 件`);
+      paletteCount.textContent = resultCountLabel(src.length);
       // Focus stays in the input, so the highlighted row is only announced via activedescendant.
       if (src.length) paletteInput.setAttribute('aria-activedescendant', 'cp-item-' + paletteSel);
       else paletteInput.removeAttribute('aria-activedescendant');
