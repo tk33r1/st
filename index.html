@@ -3845,18 +3845,27 @@
         #remote-badge { align-self: stretch }
     }
 
-    /* 件数はベルの横に並べる。帯（22px）は VS Code と同じで上にはみ出す余地がなく、重ねると MAGI の入力欄の背景に隠れる */
     #notif-bell {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: var(--space-2);
-      padding-inline: var(--space-4);
       cursor: pointer;
       color: var(--secondary-color);
       justify-content: center;
       align-self: stretch;
       min-width: 24px;
       margin-right: -4px;
+    }
+    /* 件数は VS Code の小さい印（.badge.compact: 高さ 13px、文字 9px の 600）と同じ大きさで、帯の中でベルに重ねる */
+    #notif-bell #notif-count {
+      position: absolute;
+      bottom: 0;
+      right: -1px;
+      min-width: 13px;
+      height: 13px;
+      padding: 0 var(--space-2);
+      font-size: 9px; /* ds-ok: VS Code の小さい印と同じ */
+      font-weight: 600;
     }
 
     #notif-bell svg { display: block }
