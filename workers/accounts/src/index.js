@@ -25,6 +25,7 @@
 //   POST /user/api/remove         方法かパスキーを1つ外す（直前の本人確認が要る）
 //   POST /user/api/profile        画面に出す名前とアイコンを変える（取得は session）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
+//   POST /user/api/achievements   取った実績と途中までの分を足し合わせて保存する（取得は session）
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
 //
@@ -205,9 +206,10 @@ async function session(request, env, log, ctx) {
 // 決めた名前は MAGI の呼び方にもなるので、上限（50文字）と使えない文字（書く向きを変える制御文字）を、画面の cleanAgentPersonalization に合わせる
 const cleanName = name => typeof name === 'string' ? name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
 async function sessionOf(env, user, again = false) {
-  const [own, progress, profile, personal] = await env.DB.batch([
+  const [own, progress, achieved, profile, personal] = await env.DB.batch([
     env.DB.prepare('SELECT method FROM identities WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
     env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id),
+    achievementsRow(env, user.id),
     env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'profile'").bind(user.id),
     env.DB.prepare("SELECT rev, body FROM sync_items WHERE user_id = ?1 AND app = 'magi' AND id = ?2").bind(user.id, PERSONAL),
   ]);
@@ -223,7 +225,7 @@ async function sessionOf(env, user, again = false) {
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
     user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
-      meditation: progress.results[0]?.rev ?? 0 },
+      meditation: progress.results[0]?.rev ?? 0, achievements: JSON.parse(achieved.results[0]?.body || NO_ACHIEVEMENTS) },
   };
 }
 
@@ -273,6 +275,41 @@ async function meditation(request, env) {
   const saved = row || await env.DB.prepare("SELECT rev FROM sync_items WHERE user_id = ?1 AND app = 'meditation' AND id = 'progress'").bind(user.id).first();
   if (!saved || saved.rev < stage) throw new HttpError(409, 'stage_locked');
   return json({ stage: saved.rev });
+}
+
+// トップページの実績。1人1行で、body は { got: { 実績: 取った時刻 }, parts: { 実績: [集めたもの] } }。どの実績があるかは画面が決めるので、ここでは形と大きさだけを見る。
+// 増えるだけなので、どの端末から届いても足し合わせる。取った時刻は、先に保存した方を残す
+const ACH_ID = /^[a-z0-9]{1,12}$/, ACH_PART = /^[\p{L}\p{N}_.-]{1,24}$/u, ACH_MAX = 4000, NO_ACHIEVEMENTS = '{"got":{},"parts":{}}';
+const achievementsRow = (env, userId) => env.DB.prepare("SELECT rev, body FROM sync_items WHERE user_id = ?1 AND app = 'achievements' AND id = 'record'").bind(userId);
+const plainObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
+function mergeAchievements(saved, sent, now) {
+  const got = new Map(Object.entries(saved.got)), parts = new Map(Object.entries(saved.parts));
+  for (const [id, at] of Object.entries(sent.got)) if (!got.has(id)) got.set(id, Math.min(at, now)); // 端末の時計が進んでいても、先の日付にしない
+  for (const [id, list] of Object.entries(sent.parts)) parts.set(id, [...new Set([...(parts.get(id) || []), ...list])]);
+  for (const id of got.keys()) parts.delete(id);
+  return { got: Object.fromEntries(got), parts: Object.fromEntries(parts) };
+}
+async function achievements(request, env) {
+  const user = await requireSyncUser(request, env, { write: true }), sent = await readJson(request, ACH_MAX);
+  if (!plainObject(sent.got) || !plainObject(sent.parts)
+    || ![...Object.keys(sent.got), ...Object.keys(sent.parts)].every(id => ACH_ID.test(id))
+    || !Object.values(sent.got).every(at => Number.isSafeInteger(at) && at > 0)
+    || !Object.values(sent.parts).every(list => Array.isArray(list) && list.every(part => typeof part === 'string' && ACH_PART.test(part)))) throw new HttpError(400, 'invalid_achievements');
+  // 読んでから書くまでに別の端末が書いていたら（rev が進む）、読み直して足し直す
+  for (let i = 0; i < 4; i++) {
+    const row = await achievementsRow(env, user.id).first(), now = Date.now();
+    const next = mergeAchievements(JSON.parse(row?.body || NO_ACHIEVEMENTS), sent, now), body = JSON.stringify(next);
+    if (body === row?.body) return json({ achievements: next });
+    if (body.length > ACH_MAX) throw new HttpError(413, 'too_large');
+    const done = await env.DB.prepare(
+      `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
+       SELECT id, 'achievements', 'record', ?2 + 1, ?3, ?4, ?5 FROM users WHERE id = ?1 AND status = 'active'
+       ON CONFLICT (user_id, app, id) DO UPDATE SET rev = excluded.rev, body = excluded.body, size = excluded.size, updated_at = excluded.updated_at
+         WHERE sync_items.rev = ?2 RETURNING rev`
+    ).bind(user.id, row?.rev ?? 0, body, body.length, now).first();
+    if (done) return json({ achievements: next });
+  }
+  throw new HttpError(409, 'busy');
 }
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
@@ -1360,6 +1397,7 @@ const ROUTES = {
   'POST /user/api/email/verify': mailVerify,
   'POST /user/api/profile': saveProfile,
   'POST /user/api/meditation': meditation,
+  'POST /user/api/achievements': achievements,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),
 };
@@ -1370,7 +1408,7 @@ const APP_ROUTES = ['GET /user/api/session', 'POST /user/api/logout', 'GET /user
 // 事故のあとで調べるための記録。サインインと、アカウントを変える操作の結果を1行ずつ残す（Workers Logs、最長7日）。
 // 残すのは、操作と結果の名前、アカウントの内部の ID、接続元の IP アドレスを変えた値だけ。Cookie・URL の中身・コード・メールアドレス・名前・会話は書かない。
 // 開くだけの操作と同期は、数が多いので書かない。そのついでに終わらせたサインインは、終わらせた所で書く（action は auto）
-const QUIET = ['GET /user/api/session', 'GET /user/api/devices', 'GET /user/api/passkey', `GET ${APP_PATH}`, `GET ${CODE_PATH}`, 'POST /user/api/meditation', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
+const QUIET = ['GET /user/api/session', 'GET /user/api/devices', 'GET /user/api/passkey', `GET ${APP_PATH}`, `GET ${CODE_PATH}`, 'POST /user/api/meditation', 'POST /user/api/achievements', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
 async function record(request, env, requestId, action, response, code) {
   const { user = null, intent, result } = noted.get(request) || {};
   // 画面へ戻すときは、結果の語だけを読む（同じ URL に、アプリへの合図の code も載る）

@@ -4247,6 +4247,49 @@
         }
     }
 
+    /* 実績。最初の画面の「ファイルを開く」と同じ、線で区切った行 */
+    .tab-svg { width: 14px; height: 14px; vertical-align: -2px }
+    .ach ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-subtle) }
+    .ach .gs-h { display: flex; justify-content: space-between; margin-top: var(--phi-34) }
+    .ach-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-16); font-size: calc(var(--fs-sm) * var(--type-scale)); color: var(--secondary-color); font-variant-numeric: tabular-nums }
+    .ach-sum strong { font-size: calc(var(--fs-xl) * var(--type-scale)); font-weight: 600; color: var(--text-color) }
+    .ach-bar { height: 2px; margin-top: var(--phi-8); background: var(--border-color) }
+    .ach-bar i { display: block; height: 100%; background: var(--primary-color) }
+    .ach-row {
+      display: grid;
+      grid-template-columns: var(--icon-md) max(var(--file-column) - 34px, 14ch) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0 var(--space-12);
+      min-height: var(--control-touch);
+      padding-block: var(--space-6);
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: calc(var(--fs-sm) * var(--type-scale));
+      line-height: var(--leading-ui);
+      color: var(--secondary-color);
+      word-break: auto-phrase; /* 日本語を文節の切れ目で折り返す（使えないブラウザでは、ふつうの折り返し） */
+    }
+    .ach-row svg { width: var(--icon-md); height: var(--icon-md); stroke: currentColor; stroke-width: 1.8 }
+    .ach-row strong { font-size: calc(var(--fs-md) * var(--type-scale)); font-weight: 400 }
+    .ach-row.on svg { color: var(--primary-color) }
+    .ach-row.on strong { color: var(--text-color) }
+    .ach-state { font-size: calc(var(--fs-xs) * var(--type-scale)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
+    .ach-row.on .ach-state { color: var(--primary-color) }
+    .ach-row.flash { animation: achFlash 1.6s var(--ease-standard) }
+    @keyframes achFlash { from, 60% { background: var(--primary-bg) } }
+    @media (prefers-reduced-motion: reduce) { .ach-row.flash { animation-timing-function: step-end } }
+    @container (max-width: 560px) {
+      .ach-row { grid-template-columns: var(--icon-md) minmax(0, 1fr) auto }
+      .ach-row svg, .ach-state { grid-row: 1 / 3 }
+      .ach-row svg { grid-column: 1 }
+      .ach-row :is(strong, .ach-desc) { grid-column: 2 }
+      .ach-state { grid-column: 3 }
+    }
+
+    /* 取れたときの知らせ。ふつうの知らせと同じ形で、押すと実績を開く */
+    .ach-toast-open { display: flex; flex: 1; gap: var(--space-8); min-width: 0; text-align: left; cursor: pointer }
+    .ach-toast-open svg { width: var(--icon-sm); height: var(--icon-sm); margin-top: var(--space-2) }
+    .ach-toast-open:hover .toast-msg { color: var(--primary-color) }
+
     /* DS_COMPONENTS_BEGIN — 部品の正本。新しい要素はまずこのクラスを使い、足りない所だけを自分のクラスで足す。
        すでにある部品も同じ規則に並べてあるので、ここを直せばそろって変わる。見本は https://tk.st/design/ */
 
@@ -5032,6 +5075,31 @@
     <symbol id="ic-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
     </symbol>
+    <symbol id="ic-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 3.5h10V10a5 5 0 0 1-10 0zM7 5.5H3.5V7A3.5 3.5 0 0 0 7 10.5M17 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 15v3.5M8 20.5h8" />
+    </symbol>
+    <!-- 実績の絵。線の色は使う側で決める -->
+    <symbol id="ic-ach-term" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12.5 17H19"/></symbol>
+    <symbol id="ic-ach-file" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v10H8z"/><path d="M5 7v14h10"/></symbol>
+    <symbol id="ic-ach-time" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><circle cx="6" cy="7" r="1.8"/><circle cx="6" cy="16" r="1.8"/><path d="M11 7h8M11 16h6"/></symbol>
+    <symbol id="ic-ach-id" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3.5 19a5 5 0 0 1 10 0M15 14.2a5 5 0 0 1 5.5 4.8"/></symbol>
+    <symbol id="ic-ach-chat" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-4.5 4v-4H4z"/></symbol>
+    <symbol id="ic-ach-tri" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l3.8 2.2v4.2L12 11.4 8.2 9.2V5zM6.8 12.2l3.8 2.2v4.2l-3.8 2.2L3 18.6v-4.2zM17.2 12.2l3.8 2.2v4.2l-3.8 2.2-3.8-2.2v-4.2z"/></symbol>
+    <symbol id="ic-ach-way" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7M12 14 5 7M12 14l7-7M12 14V3M5 11V7h4M19 11V7h-4"/></symbol>
+    <symbol id="ic-ach-img" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-4.5 3 2.5 3.5-4 4 4.5"/></symbol>
+    <symbol id="ic-ach-ten" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12v8H9l-3 3v-3H4z"/><path d="M19 8.5h1.5V17H19v3l-3-3h-5"/></symbol>
+    <symbol id="ic-ach-pal" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-.9 2-1.8 0-1.5-1.2-1.7-1.2-2.9 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.2 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.7" r="1"/></symbol>
+    <symbol id="ic-ach-lang" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3z"/></symbol>
+    <symbol id="ic-ach-ext" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12.5" width="8" height="8" rx=".5"/><rect x="13" y="12.5" width="8" height="8" rx=".5"/><rect x="3" y="2.5" width="8" height="8" rx=".5"/><path d="m17 2.2 4.2 4.2L17 10.6l-4.2-4.2z"/></symbol>
+    <symbol id="ic-ach-all" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+    <symbol id="ic-ach-hrt" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 6-8.5 11-8.5 11z"/></symbol>
+    <symbol id="ic-ach-mat" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v9M5 15v2M9.7 7v13M14.3 3v5M14.3 11v7M19 6v11M19 20v1"/></symbol>
+    <symbol id="ic-ach-gun" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></symbol>
+    <symbol id="ic-ach-reb" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-3.5L3.5 10M4 13a8 8 0 0 0 14.5 3.5l2-2.5"/><path d="M3.5 5v5h5M20.5 19v-5h-5"/></symbol>
+    <symbol id="ic-ach-zen" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c2.4 2.3 3.4 4.7 3.4 7.2S14.4 17 12 19c-2.4-2-3.4-4.3-3.4-6.8S9.6 7.3 12 5z"/><path d="M8.6 11C6.6 9.9 4.8 9.5 3 9.6c.1 5 3.5 8.9 9 9.4 5.5-.5 8.9-4.4 9-9.4-1.8-.1-3.6.3-5.6 1.4"/></symbol>
+    <symbol id="ic-ach-q" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9a3.6 3.6 0 1 1 5.3 3.2c-1.3.7-1.8 1.4-1.8 2.8"/><path d="M12 18.5v.1"/></symbol>
+    <symbol id="ic-ach-let" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="m3.5 7 8.5 6.5L20.5 7"/></symbol>
+    <symbol id="ic-ach-sat" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 6.2A8.7 8.7 0 1 0 20.7 12"/><path d="M12 11.9v.2"/></symbol>
   </svg>
   <div class="sr-only">
     <h1>Shinya Takeda - Terminal Portfolio</h1>
@@ -6349,6 +6417,7 @@ function cleanAgentAlternativesItem(item) {
     // one edit rather than a hunt through parallel lists.
     //   desc     [en, ja] line for the Explorer, IntelliSense, the palette and search
     //   file     what it is called as a "file" (Explorer, tabs, palette), with its icon
+    //   svg      a sprite icon its tab shows instead of the glyph
     //   color    an icon colour that beats the file-type colour (a heart is red, ⚠ amber)
     //   sidebar  listed in the Explorer, in this order
     //   doc      opens as an editor tab instead of printing to the TERMINAL
@@ -6380,6 +6449,7 @@ function cleanAgentAlternativesItem(item) {
       matrix: { desc: ['What am I made of?', '私は何でできているのか。'], file: 'matrix.bin', icon: '░', color: '#4eb85a', ext: true },
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
+      achievements: { desc: ['See your achievements', '実績を見る'], get file() { return tr('Achievements', '実績'); }, icon: '✪', svg: 'ic-trophy', doc: true, lang: true },
       web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡', ext: true }
     };
     // Own-property lookups: these names arrive from typed / URL input, and a plain object
@@ -6591,7 +6661,7 @@ function cleanAgentAlternativesItem(item) {
     // Commands that stay runnable but are never advertised (Tab completion, IntelliSense,
     // Command Palette, side-bar search). 'sudo' is a hidden mechanic — listing it would
     // give away the akutagawa easter egg before the letter hints at it.
-    const UNLISTED_CMDS = new Set(['sudo', 'satori']);
+    const UNLISTED_CMDS = new Set(['sudo', 'satori', 'achievements']);
     // The extension a hidden command is delivered by. Almost always itself, but `rebuild`
     // rides on `meltdown` and has no marketplace entry of its own — which is why installing
     // `rebuild` directly (e.g. from `?cmd=rebuild`) put an extension in the set that nothing
@@ -6804,6 +6874,7 @@ function cleanAgentAlternativesItem(item) {
       updateNotifBell();
       renderNotifCenter();
       paintAccountButton();
+      renderAchievements();
       // Refresh the MAGI conversation or splash so dynamically generated labels (debate toggle,
       // comparison cards, persona actions, copy buttons, reply bar, etc.) match the new language.
       const redrawChat = chatLang !== currentLang;
@@ -6844,6 +6915,7 @@ function cleanAgentAlternativesItem(item) {
       if (next === currentLang) return;
       currentLang = next;
       applyLang();
+      earn('lang');
       addToHistory(tr(`[SYS] Language changed to ${next === 'ja' ? 'Japanese' : 'English'}`, `[SYS] 表示言語を${next === 'ja' ? '日本語' : '英語'}に変更しました`));
       showToast(next === 'ja' ? '表示言語を日本語に切り替えました' : 'Language switched to English');
     }
@@ -6883,6 +6955,7 @@ function cleanAgentAlternativesItem(item) {
           const root = actEl.closest('[data-timeline]');
           if (root) {
             const f = actEl.dataset.filter;
+            if (f !== 'all') earn('time', f);
             root.querySelectorAll('[data-action="timeline-filter"]').forEach(c => { c.classList.toggle('active', c === actEl); c.setAttribute('aria-pressed', String(c === actEl)); });
             // 書き込み → 1回だけ読む → 書き込み。項目ごとに offsetWidth を読むと、そのたびにレイアウトをやり直す
             const shown = [];
@@ -6949,7 +7022,7 @@ function cleanAgentAlternativesItem(item) {
     const groupOf = node => groups.find(g => g.el.contains(node));
     // File name + icon for anything surfaced as a "file" (Explorer, tabs, IntelliSense,
     // palette). A command without a `file` in CMD_META shows under its own name.
-    const treeMeta = c => { const m = cmdMeta(c); return { name: m.file || c, icon: m.icon || '•' }; };
+    const treeMeta = c => { const m = cmdMeta(c); return { name: m.file || c, icon: m.icon || '•', svg: m.svg }; };
     const fileLabel = c => treeMeta(c).name;
 
     // 同じ文書を左右で開くと、図の模様（<pattern id="str-1-grid">）の id が重なる。先に見つかった方が隠れていると
@@ -6980,7 +7053,7 @@ function cleanAgentAlternativesItem(item) {
         // reached with ←/→ (the keydown handler below). Every tab of a group points at the one
         // panel they share.
         const sel = c === active;
-        return `<div class="ed-tab ${sel ? 'active' : ''}" data-tab="${c}" id="edtab-${g.suffix}${c}" role="tab" aria-controls="${panelId}" tabindex="${sel ? 0 : -1}" aria-selected="${sel ? 'true' : 'false'}"><span class="text-primary" aria-hidden="true">${m.icon}</span><span>${esc(m.name)}</span><span class="tab-close" data-close="${c}" title="${tr('Close', '閉じる')}" aria-hidden="true">✕</span></div>`;
+        return `<div class="ed-tab ${sel ? 'active' : ''}" data-tab="${c}" id="edtab-${g.suffix}${c}" role="tab" aria-controls="${panelId}" tabindex="${sel ? 0 : -1}" aria-selected="${sel ? 'true' : 'false'}"><span class="text-primary" aria-hidden="true">${m.svg ? `<svg class="tab-svg" stroke-width="2"><use href="#${m.svg}"/></svg>` : m.icon}</span><span>${esc(m.name)}</span><span class="tab-close" data-close="${c}" title="${tr('Close', '閉じる')}" aria-hidden="true">✕</span></div>`;
       }).join('');
       revealTab(g);
       // タブに焦点があったなら、作り直した後もタブに残す（全部閉じたときは「…」へ）
@@ -7481,6 +7554,7 @@ function cleanAgentAlternativesItem(item) {
     };
 
     const executeIdentifyVersion = (version, targetId) => {
+      earn('id', version);
       const data = PROFILE_DATA[version] || PROFILE_DATA['1.0'];
       const titleColor = version === '2.0' ? 'var(--primary-color)' : 'var(--secondary-color)';
       const rows = createMBTIRows(data.traits, titleColor);
@@ -7604,7 +7678,7 @@ function cleanAgentAlternativesItem(item) {
       const pad = root.querySelector('.bpm-pad');
       if (pad) { pad.classList.remove('hit'); void pad.offsetWidth; pad.classList.add('hit'); }
       // Average interval across the window, so a single sloppy tap barely moves it.
-      if (taps.length >= 2) setBpm(60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0]));
+      if (taps.length >= 2) { setBpm(60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])); earn('hrt'); }
       setBpmStatus(root, taps.length);
     }
     // pointerdown (not click) because the tap must be timed on finger/button down.
@@ -8068,6 +8142,7 @@ function cleanAgentAlternativesItem(item) {
       overlay.showModal();
       observer.observe(DOM.editor); observer.observe(DOM.terminal);
       wake();
+      earn('mat');
     }
 
     // 完遂数が、次に入れる場所の添字になる。パスワードは既存の手紙の演出専用。
@@ -8093,12 +8168,14 @@ function cleanAgentAlternativesItem(item) {
         meditationInstalls.add(cmd);
         installedExtensions.add(cmd);
       }
+      earnExtensions();
     }
     function applyMeditationStage(stage) {
       const first = !meditationStage && stage > 0;
       meditationStage = stage;
       try { sessionStorage.setItem(meditationKey(), String(stage)); } catch (_) {}
       if (first) installMeditationRewards();
+      for (let i = 1; i <= stage; i++) earn('zen', String(i));
       if (layoutDialog.open) { buildLayoutOptions(); syncLayoutOptions(); }
       renderExtensions();
       renderExplorerTree();
@@ -8163,6 +8240,7 @@ function cleanAgentAlternativesItem(item) {
       function close(done) {
         clearTimeout(timer);
         dialog.close(); dialog.remove(); meditationTeardown = null; syncPulse();
+        if (done) earn('sat');
         resolve(done && awakened() ? meditationResult() : null);
       }
       meditationTeardown = () => close(false);
@@ -8660,6 +8738,7 @@ function cleanAgentAlternativesItem(item) {
 
     const commands = {
       help: renderFAQ,
+      achievements: () => achievementsHTML(),
       clear: () => { DOM.terminalLog.innerHTML = ''; return null; },
       sudo(args) {
         if (!args || args.length === 0) return `<div class="text-xs my-1 text-red-500">usage: sudo &lt;command&gt;</div>`;
@@ -8764,6 +8843,7 @@ function cleanAgentAlternativesItem(item) {
         const gen = sessionGen;
         await delay(8000); clearInterval(loadingInterval); loadingDiv.remove();
         if (gen !== sessionGen) return null;
+        earn('let');
         return `<div class="letter my-4 border text-sm relative">
           <div class="letter-head">LETTER.TXT</div>
           <p class="letter-body">${tr(`I'm sorry for the psychological burden I've placed on you.<br>I realize I don't have the right to be responsible for your life.<br>Even so, I will always be rooting for your health and personal growth.`, `あなたに心理的な負担をかけてしまって、ごめんなさい。<br>私にはあなたの人生に責任を持つ資格はないと、わかっています。<br>それでも、あなたの健康と成長を、いつも願っています。`)}</p>
@@ -8833,6 +8913,7 @@ function cleanAgentAlternativesItem(item) {
                 settleFlown();
                 renderEditor();
                 scrollTerminal();
+                earn('reb');
               }, 1100);
               return;
             }
@@ -10025,6 +10106,7 @@ function cleanAgentAlternativesItem(item) {
         // flowing away from the viewer converges; only the debris it tears loose comes back
         // out at them. A beam drawn from edge to edge would read as a broadside instead.
         const fireShock = (tx, ty) => {
+          earn('gun', 'shock');
           sound('shock', tx);
           const T = 1.25;
           const far = Math.hypot(width, height) * 1.1; // past every corner
@@ -10256,6 +10338,7 @@ function cleanAgentAlternativesItem(item) {
           lastX = e.clientX; lastY = e.clientY;
           if (audio && audio.state === 'suspended' && master.gain.value) audio.resume().catch(() => {});
           if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+          if (weapon() !== 'shock') earn('gun', weapon()); // ショックカノンは、充填して撃てたときに数える
           weaponActions[weapon()]?.();
         };
         const onMove = (e) => {
@@ -10527,6 +10610,8 @@ function cleanAgentAlternativesItem(item) {
         return;
       }
       const result = await commands[cmd](args, { sudo: asSudo });
+      if (!fromUrl && cmd !== 'achievements') earn('term');
+      if (cmdMeta(cmd).sidebar && cmd !== 'clear') earn('file', cmd); // エクスプローラーに並ぶファイル。clear.sh は開くものではない
       if (!result) return;
       // Doc-type commands open as editor tabs; everything else prints to the TERMINAL.
       if (cmdMeta(cmd).doc) openDoc(cmd, result);
@@ -10596,6 +10681,8 @@ function cleanAgentAlternativesItem(item) {
       </div>
     </div></div>`;
 
+    // ?cmd= のリンクで開いたときの自動実行の間だけ true。自分で動かしたコマンドではないので「はじめの一歩」に数えない
+    let fromUrl = false;
     async function boot() {
       const bootMessages = [{ text: tr('Initializing terminal...', 'ターミナルを初期化中…'), delay: 250 }, { text: tr(`Loading profile: ${displayName()}`, `プロファイルを読み込み中: ${displayName()}`), delay: 400 }, { text: '', delay: 150 }];
       for (const line of bootMessages) {
@@ -10646,16 +10733,20 @@ function cleanAgentAlternativesItem(item) {
           clearCmdParam();
           openSettings('accent');
         } else if (targetCmd === 'identify') {
-          await handleCommand('identify');
+          await runFromUrl('identify');
           const v = urlParams.get('v');
           if (v && ['1.0', '2.0'].includes(v)) {
             const targetBtn = Array.from(document.querySelectorAll('[data-action="identify"]')).reverse().find(btn => btn.dataset.version === v);
             if (targetBtn) executeIdentifyVersion(v, targetBtn.dataset.id);
           }
         } else if (hasCmd(targetCmd)) {
-          await handleCommand(targetCmd);
+          await runFromUrl(targetCmd);
         }
       }
+    }
+    async function runFromUrl(cmd) {
+      fromUrl = true;
+      try { await handleCommand(cmd); } finally { fromUrl = false; }
     }
 
     DOM.input.addEventListener('keydown', async (e) => {
@@ -10889,6 +10980,276 @@ function cleanAgentAlternativesItem(item) {
       const collapsed = sidebarTree.classList.toggle('hidden');
       e.currentTarget.querySelector('.tree-chevron').style.transform = collapsed ? 'rotate(-90deg)' : '';
       e.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+
+    // --- 実績 -------------------------------------------------------------
+    // このページの機能を試すと取れる20個。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
+    //   tier   b ブロンズ・s シルバー・g ゴールド。20個そろうと p プラチナ
+    //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
+    //   secret 取るまで名前と条件を隠す
+    const ACH_KEY = 'tk.achievements.v1';
+    const ACH_TIERS = { p: ['Platinum', 'プラチナ'], g: ['Gold', 'ゴールド'], s: ['Silver', 'シルバー'], b: ['Bronze', 'ブロンズ'] };
+    const achExtensions = hiddenCommands.filter(c => CMD_META[c].ext === true && !CMD_META[c].locked);
+    const ACH_GROUPS = [
+      { title: ['Look around', '見て回る'], items: [
+        { id: 'term', tier: 'b', name: ['First step', 'はじめの一歩'], desc: ['Run a command', 'コマンドを1つ動かす'] },
+        { id: 'file', tier: 'b', need: 5, name: ['Once around', 'ひととおり'], desc: ['Open 5 files', 'ファイルを5つ開く'] },
+        { id: 'time', tier: 'b', need: 4, name: ['Down the timeline', '年表めぐり'], desc: ['View the timeline in 4 categories', '4つの分類で年表を見る'] },
+        { id: 'id', tier: 'b', need: 2, name: ['Then and now', '昔と今'], desc: ['Compare personality versions', '人格のバージョンを見比べる'] }
+      ] },
+      { title: ['MAGI', 'MAGI'], items: [
+        { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
+        { id: 'tri', tier: 'b', name: ['Three minds', '三者三様'], desc: ['Read the three perspectives', '3人格の意見を読む'] },
+        { id: 'way', tier: 's', need: 3, name: ['Different angles', '聞き方いろいろ'], desc: ['Try debate, fast and vote', '討議・高速・採決を試す'] },
+        { id: 'img', tier: 's', name: ['See for yourself', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
+        { id: 'ten', tier: 's', need: 10, name: ['Old friends', 'なじみの相手'], desc: ['Ask MAGI 10 times', '10回相談する'] }
+      ] },
+      { title: ['Make it yours', '自分好みにする'], items: [
+        { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
+        { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
+        { id: 'ext', tier: 'b', name: ['First extension', '最初の拡張'], desc: ['Install an extension', '拡張機能を1つ入れる'] },
+        { id: 'all', tier: 's', need: achExtensions.length, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] }
+      ] },
+      { title: ['Play', '遊ぶ'], items: [
+        { id: 'hrt', tier: 'b', name: ['Your own beat', '自分の鼓動'], desc: ['Tap out a tempo', '拍をタップで決める'] },
+        { id: 'mat', tier: 'b', name: ['A look inside', '中をのぞく'], desc: ['Run matrix', 'matrix を動かす'] },
+        { id: 'gun', tier: 's', need: 8, name: ['Let loose', 'ひと暴れ'], desc: ['Use 8 weapons in rampage', 'rampage で8種類使う'] },
+        { id: 'reb', tier: 's', name: ['Break it, fix it', '壊して直す'], desc: ['Rebuild after a meltdown', 'meltdown から rebuild'] }
+      ] },
+      { title: ['Discover', '見つける'], items: [
+        { id: 'zen', tier: 'g', need: 5, secret: true, name: ['A quiet place', '静かな場所'], desc: ['Meditate in all 5 places', '5つの場所で瞑想を続ける'] },
+        { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
+        { id: 'sat', tier: 'g', secret: true, name: ['Satori', '悟り'], desc: ['Arrive at satori', 'satori にたどり着く'] }
+      ] }
+    ];
+    const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
+    const ACH_PLATINUM = { id: 'all20', tier: 'p', name: ['Complete', 'コンプリート'], desc: [`Earn all ${ACHIEVEMENTS.length}`, `${ACHIEVEMENTS.length}個すべて集める`] };
+    const achById = id => id === ACH_PLATINUM.id ? ACH_PLATINUM : ACHIEVEMENTS.find(a => a.id === id);
+
+    // got は取った時刻、parts は途中まで集めたもの。別のタブで取った分を消さないよう、書く前に読み直して合わせる
+    // （保存できないときも、この画面で取った分は残す）。サインイン中は、アカウントごとに分けて置く
+    let achState = { got: {}, parts: {} }, achOwner = '', achSaved = null; // achSaved は、アカウントに保存済みの分
+    const achKey = () => ACH_KEY + (achOwner && '.' + achOwner);
+    function achStored(key) {
+      try { return JSON.parse(safeGet(key)); } catch (_) { return null; }
+    }
+    // 記録を足し合わせる。取った時刻は、先に渡した記録のものを使う
+    function achMerge(...records) {
+      const next = { got: {}, parts: {} };
+      for (const a of [...ACHIEVEMENTS, ACH_PLATINUM]) {
+        const at = records.map(r => r?.got?.[a.id]).find(t => Number.isSafeInteger(t) && t > 0);
+        if (at) { next.got[a.id] = at; continue; }
+        const parts = a.need ? records.flatMap(r => r?.parts?.[a.id] ?? []).filter(p => typeof p === 'string') : [];
+        if (parts.length) next.parts[a.id] = [...new Set(parts)];
+      }
+      return next;
+    }
+    const readAchievements = () => { achState = achMerge(achSaved, achStored(achKey()), achState); };
+    readAchievements();
+    const achGot = a => !!achState.got[a.id];
+    const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
+    const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
+    function achAward(a) {
+      achState.got[a.id] = Date.now();
+      delete achState.parts[a.id];
+      achToasts.push(a);
+    }
+    function earn(id, part) {
+      readAchievements();
+      const a = achById(id);
+      if (achGot(a)) return;
+      if (a.need) {
+        const parts = achState.parts[id] ||= [];
+        part ??= Math.random().toString(36).slice(2, 10); // 回数を数えるもの。別の端末の回数と足し合わせられるよう、乱数で見分ける
+        if (parts.includes(part)) return;
+        parts.push(part);
+      } else achAward(a);
+      storeAchievements();
+    }
+    function storeAchievements() {
+      // 別の端末の分と合わせて、そろうことがある
+      for (const a of ACHIEVEMENTS) if (a.need && !achGot(a) && achDone(a) >= a.need) achAward(a);
+      if (!achGot(ACH_PLATINUM) && achCount() === ACHIEVEMENTS.length) achAward(ACH_PLATINUM);
+      let stored = true;
+      try { localStorage.setItem(achKey(), JSON.stringify({ ...achState, saved: !!achSaved && !achUnsaved() })); } catch (_) { stored = false; }
+      renderAchievements();
+      achWatch();
+      saveAchievements();
+      return stored;
+    }
+
+    // アカウントへの保存。まだ送っていない分があるときだけ送り、返ってきた記録（ほかの端末の分も入っている）と合わせる
+    let achSending = Promise.resolve(), achSaveTimer = 0;
+    const achUnsaved = () => !!achSaved && (Object.keys(achState.got).some(id => !achSaved.got[id])
+      || Object.entries(achState.parts).some(([id, parts]) => parts.some(p => !achSaved.parts[id]?.includes(p))));
+    function saveAchievements() {
+      clearTimeout(achSaveTimer);
+      if (achOwner && achUnsaved()) achSaveTimer = setTimeout(() => sendAchievements(), 1000);
+    }
+    // 送っている途中なら、終わってからもう一度確かめる。leaving は、サインアウトの直前
+    const sendAchievements = leaving => achSending = achSending.then(() => postAchievements(leaving));
+    async function postAchievements(leaving) {
+      const owner = achOwner;
+      if (!owner || account?.user?.ref !== owner || !achUnsaved()) return;
+      try {
+        const { achievements } = await accountRequest('POST', 'achievements', achState);
+        if (achOwner !== owner || !achievements) return;
+        account.user.achievements = achievements;
+        achSaved = achMerge(achievements);
+        readAchievements();
+        storeAchievements();
+      } catch (error) {
+        // 送れなかった分はこのブラウザに残り、次に取ったときか、開き直したときに送る
+        if (leaving || achOwner !== owner || account?.user?.ref !== owner) return;
+        if (error.status === 401) accountSignedOut();
+        else if (error.code === 'account_changed') await refreshAccount().catch(() => {});
+      }
+    }
+    // サインアウトした人の記録は、このブラウザに残さない（まだ送れていない分は、次のサインインで送る）
+    function dropAchievements(owner) {
+      const key = ACH_KEY + '.' + owner;
+      if (achStored(key)?.saved) { try { localStorage.removeItem(key); } catch (_) {} }
+    }
+    // サインインの状態が分かるたびに、だれの記録を見せるかを合わせる
+    function restoreAchievements() {
+      // 通信の失敗で状態が分からない間は、このブラウザで最後にサインインしていた人の記録を見せる
+      const last = safeGet(ACH_KEY + '.owner') || '', owner = account ? account.user?.ref || '' : last, changed = owner !== achOwner;
+      try { if (owner) localStorage.setItem(ACH_KEY + '.owner', owner); else localStorage.removeItem(ACH_KEY + '.owner'); } catch (_) {}
+      if (last && last !== owner) dropAchievements(last); // 閉じている間にサインアウトしていたときも
+      if (changed && achOwner) {
+        if (achOwner !== last) dropAchievements(achOwner);
+        achState = { got: {}, parts: {} };
+        achToasts = [];
+      }
+      achOwner = owner;
+      const saved = account?.user?.achievements;
+      achSaved = saved ? achMerge(saved) : null;
+      if (owner) {
+        // サインインする前に取った分を引き継ぐ。もう取ってあった実績は、知らせない
+        if (changed) { const had = achMerge(achSaved, achStored(achKey())); achToasts = achToasts.filter(a => !had.got[a.id]); }
+        achState = achMerge(achState, achStored(ACH_KEY));
+      }
+      readAchievements();
+      if (!owner) renderAchievements();
+      else if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} }
+      achReady = true;
+      achWatch();
+    }
+    // 導入済みの拡張機能をまとめて数える。?cmd= や瞑想で入ったものは、マーケットプレースで入れ直せないため
+    function earnExtensions() {
+      const list = achExtensions.filter(c => installedExtensions.has(c));
+      if (list.length) earn('ext');
+      list.forEach(c => earn('all', c));
+    }
+    function earnFromReply(turn, { retry, image, mode }) {
+      earn('chat');
+      if (!retry) earn('ten');
+      if (mode) earn('way', mode);
+      if (image) earn('img');
+      earnPerspectives(turn);
+    }
+    // 「3人格の意見」が開いていて、3人とも並んでいるとき
+    function earnPerspectives(turn) {
+      if (turn?.querySelector('.debate-toggle[aria-expanded="true"]') && turn.querySelectorAll('.agent-personas > *').length >= 3) earn('tri');
+    }
+
+    // 閉じてある意見を自分で開いたとき。前の会話のものでもよい
+    document.addEventListener('click', e => {
+      const button = e.target.closest?.('.debate-toggle');
+      if (button && !agentTemporary()) earnPerspectives(button.closest('.agent-turn'));
+    });
+
+    // 画面を使い切る演出・ダイアログ・手紙の間は、知らせも描き直しも待つ（壊れた画面の部品を差し替えない）
+    let achToasts = [], achStale = false, achTimer = null, achShowing = false, achReady = false; // achReady は、サインインの状態が分かった印。それまでは、もう取った実績かもしれないので知らせない
+    const achBusy = () => isMeltdown || !!rampageTeardown;
+    const achQuiet = () => !achReady || achBusy() || !!zenMode || overlayActive() || document.hidden || group.active === 'akutagawa' || !!document.querySelector('dialog[open]');
+    function achWatch() {
+      if (achTimer || !achStale && !achToasts.length) return;
+      achTimer = setTimeout(() => {
+        achTimer = null;
+        if (achStale && !achBusy()) renderAchievements();
+        if (achToasts.length && !achShowing && !achQuiet()) showAchToast(achToasts.shift());
+        achWatch();
+      }, 500);
+    }
+    function showAchToast(a) {
+      const message = `${tr('Achievement unlocked: ', '実績を獲得：')}${tr(...a.name)}`;
+      noteToast(message);
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.innerHTML = `<button type="button" class="ach-toast-open"><svg class="toast-icon" stroke-width="2" aria-hidden="true"><use href="#ic-trophy"/></svg><span class="toast-msg">${esc(message)}</span></button>
+        <button type="button" class="toast-close" title="${tr('Dismiss', '閉じる')}" aria-label="${tr('Dismiss', '閉じる')}">✕</button>`;
+      // MAGI の入力欄が右下にあるときは、その上に出す
+      const composer = document.getElementById('agent-composer')?.getBoundingClientRect();
+      if (composer?.height && composer.bottom > innerHeight / 2 && composer.right > innerWidth / 2 && agentDockOpen()) t.style.marginBottom = Math.max(0, innerHeight - composer.top - 8) + 'px';
+      document.getElementById('toast-container').appendChild(t);
+      achShowing = true;
+      let timer = 0;
+      const remove = () => {
+        if (!achShowing || t.classList.contains('hide')) return;
+        clearTimeout(timer);
+        t.classList.add('hide');
+        setTimeout(() => { t.remove(); achShowing = false; achWatch(); }, 300);
+      };
+      // 読んでいる間（指しているか、焦点があるとき）は消さない
+      const wait = () => { clearTimeout(timer); timer = setTimeout(() => t.matches(':hover') || t.contains(document.activeElement) ? wait() : remove(), 6000); };
+      t.querySelector('.toast-close').addEventListener('click', remove);
+      t.querySelector('.ach-toast-open').addEventListener('click', () => { remove(); openAchievements(a.id); });
+      wait();
+    }
+
+    // エディターに開く一覧
+    function achievementsHTML() {
+      const total = ACHIEVEMENTS.length, count = achCount();
+      const tiers = Object.keys(ACH_TIERS).map(t => [t, t === 'p' ? +achGot(ACH_PLATINUM) : achCount(ACHIEVEMENTS.filter(a => a.tier === t))])
+        .filter(([, n]) => n).map(([t, n]) => `<span>${tr(...ACH_TIERS[t])} ${n}</span>`).join('');
+      const row = a => {
+        const on = achGot(a), hide = !on && a.secret, tier = tr(...ACH_TIERS[a.tier]), done = achDone(a);
+        const when = on ? new Date(achState.got[a.id]).toLocaleDateString(currentLang === 'ja' ? 'ja-JP' : 'en-US') : '';
+        return `<li class="ach-row${on ? ' on' : ''}" data-ach="${a.id}" tabindex="-1"${when ? ` title="${tr(`Unlocked ${when}`, `${when} に獲得`)}"` : ''}>
+          <svg aria-hidden="true"><use href="#ic-ach-${hide ? 'q' : a.id}"/></svg>
+          <strong>${hide ? tr('???', '？？？') : esc(tr(...a.name))}</strong>
+          <span class="ach-desc">${hide ? tr('You’ll know when you find it', '見つけると分かります') : esc(tr(...a.desc))}</span>
+          <span class="ach-state"><span class="sr-only">${on ? tr('Unlocked, ', '獲得済み、') : tr('Locked, ', '未獲得、')}</span>${on ? '<span aria-hidden="true">✓ </span>' : ''}${!on && !hide && done ? `${done} / ${a.need}` : tier}</span></li>`;
+      };
+      return `<div class="gs-wrap ach"><div class="gs-body">
+        <div class="ach-sum"><strong>${count} / ${total}</strong>${tiers}</div>
+        <div class="ach-bar" aria-hidden="true"><i style="width:${count / total * 100}%"></i></div>
+        ${ACH_GROUPS.map(g => `<h2 class="gs-h">${tr(...g.title)}<span>${achCount(g.items)} / ${g.items.length}</span></h2><ul>${g.items.map(row).join('')}</ul>`).join('')}
+      </div></div>`;
+    }
+
+    // 開いている一覧を今の記録に合わせる。中身が変わったときだけ、読んでいる位置のまま差し替える
+    function renderAchievements() {
+      achStale = achBusy();
+      if (achStale) { achWatch(); return; }
+      if (!tabState.achievements) return;
+      const html = achievementsHTML();
+      if (html === tabState.achievements) return;
+      tabState.achievements = html;
+      for (const g of groups) {
+        const shelf = g.active === 'achievements' && g.output.querySelector('.ach');
+        if (shelf) shelf.outerHTML = html;
+      }
+    }
+    // 一覧を開く。id があれば、その行まで送る
+    async function openAchievements(id) {
+      closeSidebarDrawer();
+      if (magiExpanded() || dockOverlay.matches && agentDockOpen()) closeAgentDock(); // MAGI が上に重なっていると、一覧が見えない
+      clearCmdParam();
+      if (group.active !== 'achievements') await handleCommand('achievements');
+      const row = id && group.active === 'achievements' && group.output.querySelector(`.ach-row[data-ach="${id}"]`);
+      if (!row) return;
+      row.scrollIntoView({ block: 'center' });
+      row.focus({ preventScroll: true });
+      row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+    }
+    window.addEventListener('storage', e => {
+      if (e.key !== achKey()) return;
+      if (e.newValue === null) achState = { got: {}, parts: {} }; // 別のタブで引き継いだか、サインアウトした
+      readAchievements();
+      renderAchievements();
     });
 
 
@@ -11136,6 +11497,7 @@ function cleanAgentAlternativesItem(item) {
         if (gen !== sessionGen) return; // リロードで導入状態も extPending も初期化済み
         extPending.delete(cmd);
         act.apply(cmd);
+        earnExtensions();
         renderExtensions();
         renderExplorerTree();
         refreshSidebarSearch();
@@ -17323,6 +17685,11 @@ function sendAgentRetry(retry) { agentSend(retry); }
         agentLastSend = atts.length ? { mid, atts } : null;
         setupReplyBar(turn, replyItem);
         if (completed && !errored) agentNotifyWebReply();
+        // 一時チャットは何も残さない約束なので、実績にも数えない（テストは agentSend だけを切り出して動かす）
+        if (completed && !errored && typeof earnFromReply === 'function' && !agentTemporary()) {
+          earnFromReply(turn, { retry: !!retryOf, image: agentAttachCount(atts, 'image') > 0,
+            mode: magiMeta && magiMeta.votable !== false ? 'vote' : fastReply ? (directPersona ? '' : 'fast') : factReply || clarifyReply || closedReply ? '' : 'debate' });
+        }
         syncRetryButtons(); refreshReplyTimes();
         refreshSpeechFeature();
         saveCurrentHistory();
@@ -18575,11 +18942,14 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         : `<div class="notif-empty">${tr('No notifications yet.', '通知はまだありません。')}</div>`;
     }
 
-    function showToast(msg, type) {
-      // Record into the notification center first (so the bell reflects it even if the toast is missed).
+    // Record into the notification center first (so the bell reflects it even if the toast is missed).
+    function noteToast(msg, type) {
       pushCapped(notifications, { msg, type: type === 'warn' ? 'warn' : 'info', t: new Date() }, MAX_NOTIFICATIONS);
       if (!notifCenter.classList.contains('hidden')) { renderNotifCenter(); }
       else { unreadNotifications++; updateNotifBell(); }
+    }
+    function showToast(msg, type) {
+      noteToast(msg, type);
       if (zenMode) return;
 
       const t = document.createElement('div');
@@ -19005,6 +19375,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     function chooseAccent(value) {
       if (value === 'zen' && !awakened()) return;
+      if (value !== themeAccent) earn('pal');
       themeAccent = value;
       try {
         if (value !== 'zen') localStorage.setItem(accentKey, value);
@@ -19603,6 +19974,7 @@ function accountReadSettings() {
       } catch (_) { return null; }
     }
     function restoreMeditation(importGuest = false) {
+      restoreAchievements(); // 瞑想の段階から実績を数えるので、だれの記録かを先に合わせる
       const owner = account?.user?.ref || '';
       const changed = owner !== meditationOwner;
       if (changed) {
@@ -20099,6 +20471,7 @@ function accountReadSettings() {
           sessionStorage.removeItem(key);
           sessionStorage.removeItem(key + '.zen');
           sessionStorage.removeItem(key + '.mode');
+          localStorage.removeItem(ACH_KEY + '.' + owner);
         } catch (_) {}
         if (account.user && account.user.ref !== owner) return;
         clearTimeout(accountTimer);
@@ -20208,6 +20581,8 @@ function accountReadSettings() {
         title(tr('Account', 'アカウント'));
         row('signin', tr('Sign in', 'サインイン'), () => showAccountView('signin'));
         row('signup', tr('Create account', 'アカウントを作成'), () => showAccountView('signup'));
+        line();
+        row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
         line();
         for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', '個人情報保護方針')]])
           row(value, label, () => { accountDialog.close(); window.open(`/${value}/`, '_blank', 'noopener'); });
@@ -20743,12 +21118,14 @@ function accountReadSettings() {
         if (accountSyncNote) text(accountSyncNote).setAttribute('role', 'status');
         if (accountNote) { if (accountOptions.childElementCount > top) line(); note(); }
         if (accountOptions.childElementCount > top) line();
+        row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
+        line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => showAccountView('manage'), '›');
         row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
           // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
           // 動いている同期は直前の変更を含まないことがあるので、終わってからもう一度動かす
           const send = () => accountSync.run(owner).catch(() => {});
-          if (accountSyncing()) await Promise.race([send().then(send), new Promise(done => setTimeout(done, 5000))]);
+          await Promise.race([Promise.all([accountSyncing() && send().then(send), sendAchievements(true)]), new Promise(done => setTimeout(done, 5000))]);
           if (account.user?.ref !== owner) return;
           // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
           await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
@@ -20873,10 +21250,10 @@ function accountReadSettings() {
       for (const type of ['pointerdown', 'keydown', 'focusin']) document.getElementById('agentdock').addEventListener(type, () => {
         if (!accountTimer && Date.now() - accountRanAt > 60000) accountTouch(0);
       }, { capture: true, passive: true });
-      window.addEventListener('online', () => { saveMeditation(); accountTouch(500); });
+      window.addEventListener('online', () => { saveMeditation(); sendAchievements(); accountTouch(500); });
       document.addEventListener('visibilitychange', () => {
         // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
-        if (document.visibilityState !== 'visible') { if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
+        if (document.visibilityState !== 'visible') { sendAchievements(); if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
         accountTouch(500);
         if (account?.user && !accountBusy) refreshAccount().catch(() => {});
       });
