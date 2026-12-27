@@ -3957,31 +3957,17 @@
     .gs-caption { display: flex; align-items: center; gap: var(--space-8); font-size: calc(var(--fs-2xs) * var(--type-scale)); color: var(--dim-color) }
     /* Web2 と Web3 の切り替え。VS Code の Radio（src/vs/base/browser/ui/radio/radio.css）と同じ、2つがつながった枠 */
     .gs-net { display: flex; flex: none }
-    .gs-net > * { position: relative; padding: var(--space-2) var(--space-6); border: 1px solid var(--border-color); line-height: var(--leading-tight); color: var(--secondary-color) }
-    .gs-net > span { border-radius: var(--radius-sm) 0 0 var(--radius-sm) }
-    .gs-net > a { margin-left: -1px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; text-decoration: none }
-    .gs-kind { display: grid; white-space: nowrap }
-    .gs-kind > * { grid-area: 1 / 1 }
-    .gs-net > span { z-index: 1; border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
-    .gs-kind > :last-child { visibility: hidden }
-    /* Web3 を指した時と、タッチで押してから移るまで（.go）は、選んだ印と右の言葉が Web3 に変わる。
-       タッチの :hover は離しても残ることがあるので、マウスのある端末だけで見る */
-    .gs-caption:is(.go, :has(.gs-net > a:focus-visible)) {
-      .gs-net > a { z-index: 2; border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
-      .gs-net > span { border-color: var(--border-color); background: none; color: var(--secondary-color) }
-      .gs-kind > :first-child { visibility: hidden }
-      .gs-kind > :last-child { visibility: visible }
-    }
-    @media (hover: hover) {
-      .gs-caption:has(.gs-net > a:hover) {
-        .gs-net > a { z-index: 2; border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
-        .gs-net > span { border-color: var(--border-color); background: none; color: var(--secondary-color) }
-        .gs-kind > :first-child { visibility: hidden }
-        .gs-kind > :last-child { visibility: visible }
-      }
-    }
+    .gs-net > button { position: relative; padding: var(--space-2) var(--space-6); border: 1px solid var(--border-color); font: inherit; line-height: var(--leading-tight); color: var(--secondary-color); transition: background-color var(--duration-fast) }
+    .gs-net > :first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm) }
+    .gs-net > :last-child { margin-left: -1px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0 }
+    .gs-net > button:hover { background: var(--surface-hover); color: var(--text-color) }
+    .gs-net > [aria-pressed="true"], .gs-net > [aria-pressed="true"]:hover { z-index: 1; border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
+    .gs-kind { white-space: nowrap }
+    .gs-kind > a { position: relative; color: inherit; text-decoration: none }
+    .gs-kind > a > :last-child { margin-left: var(--space-8); color: var(--primary-color) }
+    .gs-kind > a:hover > :last-child { text-decoration: underline; text-underline-offset: 2px }
     @media (pointer: coarse) {
-      .gs-net > a::after { content: ''; position: absolute; inset: calc(-1 * var(--space-12)) } /* 見た目は変えずに、押せる広さを足す */
+      .gs-net > button::after, .gs-kind > a::after { content: ''; position: absolute; inset: calc(-1 * var(--space-12)) 0 } /* 見た目は変えずに、押せる広さを足す */
     }
     .gs-h {
       margin: 0 0 var(--phi-8);
@@ -4030,10 +4016,14 @@
       .gs-hero pre { font-size: 10px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-sm) * var(--phi) * var(--type-scale)) }
       #header-job-title { font-size: calc(var(--fs-sm) * var(--type-scale)) }
-      .gs-caption { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
     }
     @container (max-width: 420px) {
       .gs-body { --file-column: 44% }
+      /* 「開く ↗」まで1行に収める。英語は system を省く */
+      .gs-caption { gap: var(--space-6) }
+      .gs-net > button { padding-inline: var(--space-4) }
+      .gs-kind > a > :last-child { margin-left: var(--space-4) }
+      .gs-long { display: none }
       .gs-hero { gap: var(--phi-13); margin-bottom: calc(var(--phi-13) * 2) }
       .gs-hero pre { font-size: 8px } /* ds-ok: アスキーアート */
       #display-name-el { font-size: calc(var(--fs-xl) * var(--type-scale)) }
@@ -4044,7 +4034,7 @@
     }
     @container (max-width: 300px) {
       .gs-body { --file-column: 48% }
-      .gs-caption:not(.go) > .gs-kind { display: none }
+      .gs-kind > span { display: none }
       .gs-file { font-size: calc(var(--fs-xs) * var(--type-scale)) }
       .gs-file small { font-size: calc(var(--fs-2xs) * var(--type-scale)) }
     }
@@ -4077,12 +4067,12 @@
         font-size: calc(var(--fs-sm) * var(--type-scale));
       }
       .gs-wrap .palette-launch::after { content: '›'; margin-left: auto; font-size: var(--fs-xl) }
-      /* 狭い画面では、4ファイルとパレットが隠れないよう、切り替えを「ファイルを開く」の行の右端に置く。言葉は、押してから移るまでの間だけ左に出す */
+      /* 狭い画面では、4ファイルとパレットが隠れないよう、切り替えを「ファイルを開く」の行の右端に置く。言葉は、Web3 を選んでいる間だけ左に出す */
       @container (max-width: 300px) {
         .gs-hero { position: relative }
         .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-6)); right: 0; flex-direction: row-reverse; background: var(--bg-color) }
-        .gs-caption.go { left: 0 } /* 見出しに重なるので、見出しごと覆う */
-        .gs-net > a::after { bottom: 0 }
+        .gs-caption:has(.gs-kind > a:not([hidden])) { left: 0 } /* 見出しに重なるので、見出しごと覆う */
+        .gs-net > button::after, .gs-kind > a::after { bottom: 0 }
       }
     }
     @media (max-width: 767px) and (max-height: 765px) {
@@ -4991,7 +4981,7 @@
               "name": "Is this site really stored on Bitcoin?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab, or run the web3 command, to visit it."
+                "text": "Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Press Web3 twice on the Welcome tab, or run the web3 command, to visit it."
               }
             }
           ]
@@ -6622,8 +6612,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'deep',
         question: 'Is this site really stored on Bitcoin?',
         question_ja: 'このサイトは本当にビットコイン上に記録されているのですか？',
-        answer: 'Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Switch from Web2 to Web3 on the Welcome tab, or run the web3 command, to visit it.',
-        answer_ja: 'はい。tk.st は1つの HTML ファイルで作られています。外部のフォント・画像・ライブラリを一切使わない自己完結型の版が、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。最初の画面で Web2 を Web3 に切り替えるか、`web3` コマンドで、その版へ移動できます。'
+        answer: 'Yes. tk.st is built as a single HTML file. A fully self-contained version, with no external fonts, images, or libraries, is inscribed in the Witness area of the Bitcoin blockchain as an Ordinals inscription. Press Web3 twice on the Welcome tab, or run the web3 command, to visit it.',
+        answer_ja: 'はい。tk.st は1つの HTML ファイルで作られています。外部のフォント・画像・ライブラリを一切使わない自己完結型の版が、ビットコインのブロックチェーン（Witness 領域）に Ordinals インスクリプションとして恒久的に刻まれています。最初の画面で Web3 を2回押すか、`web3` コマンドで、その版へ移動できます。'
       }
     ];
 
@@ -6979,24 +6969,18 @@ function cleanAgentAlternativesItem(item) {
     }
 
     editorRoot.addEventListener('click', async (e) => {
-      const web3 = e.target.closest('.gs-net > a');
+      // 1回目で選んだ側の言葉を見せ、Web3 は「開く」かもう一度押したときに移る
+      const net = e.target.closest('.gs-net > button');
+      if (net) {
+        const sides = [...net.parentElement.children], kinds = net.closest('.gs-caption').querySelector('.gs-kind').children, link = kinds[1];
+        if (net === sides[1] && !link.hidden) { link.click(); return; }
+        sides.forEach((side, i) => { side.setAttribute('aria-pressed', String(side === net)); kinds[i].hidden = side !== net; });
+        return;
+      }
+      // 一時チャット・回答の途中・書きかけは、このタブを離れると消えるので、新しいタブで開く
+      const web3 = e.target.closest('.gs-kind > a');
       if (web3) {
-        // 一時チャット・回答の途中・書きかけは、このタブを離れると消えるので、新しいタブで開く
-        const stay = () => agentBusy || agentTemporary() || !!agentInput.value.trim() || attachments.length > 0 || agentPrivacyState.attachmentJobs > 0;
-        web3.target = stay() ? '_blank' : '';
-        // タッチでは指した時の表示が無いので、言葉が変わるのを見せてから移る（iPhone は click の pointerType を mouse と返すことがあるので、画面の性質で見分ける。detail が 0 ならキーボード）
-        if (!web3.target && e.detail && !matchMedia('(hover: hover)').matches) {
-          e.preventDefault();
-          const caption = web3.closest('.gs-caption'), reset = () => caption.classList.remove('go');
-          if (caption.classList.contains('go')) return;
-          caption.classList.add('go');
-          setTimeout(() => {
-            if (stay() || !caption.checkVisibility()) return reset(); // 待つ間に、質問を送ったか別の文書を開いた
-            addEventListener('pagehide', reset, { once: true });
-            setTimeout(reset, 5000); // 移るのを途中でやめたとき
-            location.assign(web3.href);
-          }, 700);
-        }
+        web3.target = agentBusy || agentTemporary() || agentInput.value.trim() || attachments.length || agentPrivacyState.attachmentJobs ? '_blank' : '';
         return;
       }
       const file = e.target.closest('.gs-file');
@@ -10742,8 +10726,8 @@ function cleanAgentAlternativesItem(item) {
           <div id="display-name-el">${esc(displayName())}${verBadge()}</div>
           <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
           <div class="gs-caption">
-            <span class="gs-net" role="group" aria-label="${tr('Switch between Web2 and Web3', 'Web2 と Web3 の切り替え')}"><span aria-current="page">Web2</span><a href="${WEB3_URL}" aria-description="${tr('standalone system', '自己完結型システム')}">Web3</a></span>
-            <span class="gs-kind"><span>${tr('single HTML file', '単一HTMLシステム')}</span><span>${tr('standalone system', '自己完結型システム')}</span></span>
+            <span class="gs-net" role="group" aria-label="${tr('Switch between Web2 and Web3', 'Web2 と Web3 の切り替え')}"><button type="button" aria-pressed="true">Web2</button><button type="button" aria-pressed="false">Web3</button></span>
+            <span class="gs-kind" aria-live="polite"><span>${tr('single HTML file', '単一HTMLシステム')}</span><a href="${WEB3_URL}" hidden>${tr('standalone<span class="gs-long"> system</span>', '自己完結型システム')}<span>${tr('Open', '開く')}<span aria-hidden="true"> ↗</span></span></a></span>
           </div>
         </div>
       </div>
