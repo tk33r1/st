@@ -290,15 +290,19 @@ test('歯車の最初の一覧は見出しと×を見せず、名前と閉じ方
   const head = page.locator('#site-settings .layout-head');
   await page.click(gear);
   await page.getByRole('dialog', { name: '設定', exact: true }).waitFor();
+  await afterLayout(page);
   assert.equal((await head.boundingBox()).height, 1);
   await page.focus('#settings-close');
+  await afterLayout(page);
   assert.ok((await head.boundingBox()).height > 28);
   await page.keyboard.press('Enter');
   await page.waitForSelector(gear + ':focus');
   await page.click(gear);
   await page.click(setting('mode'));
+  await afterLayout(page);
   assert.ok((await head.boundingBox()).height > 28);
   await page.click('#settings-back');
+  await afterLayout(page);
   assert.equal((await head.boundingBox()).height, 1);
   await page.mouse.click(900, 300);
   await page.waitForSelector('#site-settings', { state: 'hidden' });
@@ -359,16 +363,27 @@ test('アカウント: 描き直しは一覧の外のフォーカスを奪わず
   await page.click('[data-act="account"]');
   assert.ok(await page.locator('#account-options').evaluate(el => el.contains(document.activeElement)));
   await page.getByRole('dialog', { name: 'Account', exact: true }).waitFor();
+  await afterLayout(page);
   assert.equal((await page.locator('#site-account .layout-head').boundingBox()).height, 1);
   await page.focus('#account-close');
+  await afterLayout(page);
   assert.ok((await page.locator('#site-account .layout-head').boundingBox()).height > 28);
   await page.evaluate(() => renderAccount());
   assert.equal(await page.evaluate(() => document.activeElement.id), 'account-close');
-  // 同期の説明は「アカウントの管理」にある
   await page.click('#account-options [data-value="manage"]');
   await page.getByRole('dialog', { name: 'Manage account', exact: true }).waitFor();
+  await afterLayout(page);
   assert.equal((await page.locator('#account-title').boundingBox()).height, 1);
-  assert.match(await page.textContent('#account-options'), /MAGI sync.*Your MAGI chats and settings are saved to your account/);
+  // 同期が停止しているときだけ、説明と再開ボタンを表示する。
+  const resume = page.locator('#account-options [data-value="sync"]');
+  assert.ok(await page.evaluate(() => accountSyncing()));
+  assert.doesNotMatch(await page.textContent('#account-options'), /MAGI sync/);
+  assert.equal(await resume.count(), 0);
+  await page.evaluate(() => { accountSync.turnOff(); renderAccount(true); });
+  assert.match(await page.textContent('#account-options'), /MAGI sync.*Stopped on this device/);
+  assert.equal(await resume.textContent(), 'Resume');
+  await page.evaluate(() => { accountSync.turnOn(account.user.ref, account.user.epoch); renderAccount(true); });
+  assert.equal(await resume.count(), 0);
   await page.click('#account-close');
   await page.click('[data-act="account"]');
   await page.click('#account-options [data-value="logout"]');
@@ -417,9 +432,12 @@ test('アカウント: 未サインインでは、左下で小さなメニュー
   await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
   await page.reload();
   await page.click('[data-act="account"]');
-  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'magi', 'terms', 'privacy']);
+  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'terms', 'privacy']);
   assert.equal(await page.locator('#site-account.centered').count(), 0);
-  await page.click('#account-options [data-value="magi"]');
+  await page.keyboard.press('Escape');
+  await page.click('#btn-toggle-agent');
+  await page.click('#btn-more-agent');
+  await page.click('#btn-settings-agent');
   await page.waitForSelector('#agent-settings-panel');
   await page.click('#btn-sign-in');
   assert.equal(await page.locator('#site-account.centered.sign-in').count(), 1);
@@ -819,7 +837,9 @@ test('MAGI の下までパネルを広げても、入力中の拡大・閉じる
   await reachable();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.fill('#agent-input', '');
+  // 入力欄が縮んだ後、ResizeObserver が余白を戻し、グリッドの高さが元に戻るまで待つ。
   await afterLayout(page);
+  await page.waitForFunction(height => document.getElementById('panel').getBoundingClientRect().height === height, savedHeight);
   assert.equal((await box('panel')).height, savedHeight);
   for (const [side, align] of [['left', 'right'], ['right', 'left']]) {
     await page.click('#btn-customize-layout');
