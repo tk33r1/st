@@ -254,7 +254,8 @@ test('ゲストの完遂を同じタブでサインインした本人へ移し�
     return route.fulfill({ json: { stage } });
   });
   await page.goto(url + '#account=signed-in');
-  await page.waitForFunction(() => meditationOwner === 'member' && !meditationSaving.size);
+  // 再接続（online）を見張り始めるのは、同期が始まるのと同時
+  await page.waitForFunction(() => meditationOwner === 'member' && !meditationSaving.size && accountSyncing());
   assert.deepEqual(writes, [1]);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForFunction(() => account.user.meditation === 2);
@@ -330,7 +331,8 @@ test('ZENモードは同じタブで復元し、別の利用者への切り替�
 test('別タブでアカウントが替わったら旧メニューと /account/ の削除確認を無効にする', async t => {
   const { page, api, home, manage } = await accountPage(t);
   await page.goto(home);
-  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  // 利用者が分かっても、会話の保存先が開くまではタブに戻ったことを見張っていない。同期が始まるまで待つ
+  await page.waitForFunction(() => account?.user?.ref === 'alice' && accountSyncing());
   await page.evaluate(() => {
     openAccount();
     window.oldLogout = accountOptions.querySelector('[data-value=logout]');
