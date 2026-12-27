@@ -28,6 +28,16 @@ async function start(t, width, height, query = '', locale = 'en-US') {
   return page;
 }
 
+test('起動演出中に Explorer で開いた文書を Welcome で覆わない', async t => {
+  const page = await start(t, 1440, 900);
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('#sidebar [data-cmd="about"]').click();
+  }));
+  await page.reload();
+  await page.waitForFunction(() => booted);
+  assert.equal(await page.locator('.ed-tab.active').getAttribute('data-tab'), 'about');
+});
+
 test('Welcome から既存のタブと連絡先を開き、パレットとショートカットを使える', async t => {
   const page = await start(t, 1440, 900);
   await afterLayout(page);

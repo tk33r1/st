@@ -1424,6 +1424,28 @@ test('同期: 画像つきの会話は送らず、回答中は待ち、途中で
   assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE id = 'chat:p'").get().n, 0);
 });
 
+test('同期: サインアウト・利用者の変更・同じ人の再開後に以前の応答や競合を反映しない', async () => {
+  for (const method of ['GET', 'POST']) for (const next of [null, 'other', 'me']) {
+    const { a, b } = await pair();
+    a.chats = [chat('x', ['remote'])]; a.settings.mode = 'fast';
+    await a.on();
+    if (method === 'POST') {
+      b.chats = [chat('x', ['local'])]; b.settings.mode = 'debate';
+    }
+    b.before = async verb => {
+      assert.equal(verb, method);
+      b.sync.leave('me');
+      if (next) b.sync.turnOn(next, 1);
+    };
+    await assert.rejects(b.on(), { code: 'off' });
+    assert.deepEqual(b.texts('x'), method === 'POST' ? ['local'] : undefined);
+    assert.equal(b.settings.mode, method === 'POST' ? 'debate' : undefined);
+    assert.equal(b.copies, 0);
+    assert.equal(b.sync.state().owner, next || 'me');
+    assert.equal(b.sync.state().on, !!next);
+  }
+});
+
 test('同期: 多くの会話を分けて受け取り、アカウント側を消しても端末の会話は残る', async () => {
   const { ctx, one, a, b } = await pair();
   a.chats = Array.from({ length: 30 }, (_, i) => chat('m' + i, ['M' + i], i + 1)); await a.on(); await b.on();

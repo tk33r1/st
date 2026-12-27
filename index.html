@@ -10624,7 +10624,8 @@ function cleanAgentAlternativesItem(item) {
         }
       }
 
-      openDoc('welcome', welcomeHTML());
+      // 起動演出の間に Explorer やパレットで開いた文書をそのまま見せる。
+      if (!group.active) openDoc('welcome', welcomeHTML());
       // 保存した言語と旧リンクの指定を、起動した各ビューに反映する。
       if (currentLang === 'ja') applyLang();
       DOM.inputLine.classList.remove('hidden'); DOM.inputLine.classList.add('flex', 'fade-in');
@@ -10640,6 +10641,7 @@ function cleanAgentAlternativesItem(item) {
         const gen = sessionGen;
         await delay(500);
         if (gen !== sessionGen) return; // 待つ間にソフトリロードした。前のセッションの ?cmd= を新しいセッションで動かさない
+        if (!new URLSearchParams(location.search).has('cmd')) return; // 待つ間に別のコマンドを選んだ
         if (targetCmd === 'theme') {
           clearCmdParam();
           openSettings('accent');
@@ -16955,6 +16957,22 @@ function agentRethinkKeep(mid) {
 }
 // AGENT_RETHINK_END
 
+// 復元・設定の確認を待つ前に、送信した本文と回答モードを確定する。
+// 待つ間の入力は次の下書き。添付を外したり確認質問の選択を変えたりしたら、再確認してもらう。
+function agentSubmission(retry) {
+  var fromInput = !retry || retry.rethink;
+  var draftText = fromInput ? agentInput.value : retry.text;
+  var text = retry ? (retry.rethink ? draftText.trim() : draftText) : agentClarifyAnswer(lastAgentTurn(), draftText.trim());
+  var atts = fromInput ? attachments.slice() : retry.atts;
+  return {
+    draftText, text, atts, replyMode: retry?.mode || agentReplyMode(),
+    changed() {
+      return fromInput && (atts.length !== attachments.length || atts.some((a, i) => a !== attachments[i])
+        || !retry && agentClarifyAnswer(lastAgentTurn(), draftText.trim()) !== text);
+    }
+  };
+}
+
 function sendAgentRetry(retry) { agentSend(retry); }
 
     // 生成中は送信ボタンを停止ボタン（■）に変える。押すと接続を切り、Worker も続きの呼び出しを止める
@@ -17022,6 +17040,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
       if (agentPrivacyState.preparing || agentPrivacyState.switching || agentTemporary() && agentPrivacyState.background) return;
       if (agentPrivacyState.attachmentJobs) return;
       if (agentBusy || agentClosed) return;
+      const submitted = agentSubmission(retry);
       var requestPrivacy = null, privacyGeneration = agentGen;
       agentPrivacyState.preparing = true; syncAgentPrivacyUI();
       try {
@@ -17043,9 +17062,9 @@ function sendAgentRetry(retry) { agentSend(retry); }
 
       if (agentBusy || agentClosed) return;
       if (agentSpeechPlayer) agentSpeechPlayer.stop();
-      // 考え直し（retry.rethink）は、まとめた質問を入力欄に置いてから呼ぶ。入力欄から読み、［もう一度］の置き換え（mid）だけを引き継ぐ
-      var draftText = retry && !retry.rethink ? retry.text : agentInput.value;
-      var text = retry ? (retry.rethink ? draftText.trim() : retry.text) : agentClarifyAnswer(lastAgentTurn(), draftText.trim());
+      if (submitted.changed()) { agentToast(tr('Attachments or answers changed. Review and send again.', '添付か回答が変わりました。確認してもう一度送信してください。')); return; }
+      const { draftText, atts, replyMode } = submitted;
+      var text = submitted.text;
       if (text === null) { announceAgent(tr('Keep the full answer within 1,000 characters and Other within 100.', '回答全体を1000文字以内、その他を100文字以内にしてください。')); return; }
       if (!retry && typeof agentStickyText === 'function') {
         // 続けて聞いている人格へは、宛先を足しても1000文字に収まる本文だけを送る。文字の無い送信（画像だけ）は宛先を付けられないので断る
@@ -17053,7 +17072,6 @@ function sendAgentRetry(retry) { agentSend(retry); }
         text = agentStickyText(text);
         if (text.length > 1000) { announceAgent(tr('Keep your message within 1,000 characters, including the persona name.', '人格名を含めて1000文字以内にしてください。')); return; }
       }
-      const atts = retry && !retry.rethink ? retry.atts : attachments.slice();
       if (!text && !atts.length) return;
       if (agentBareMention(text)) { agentToast(tr('Add a question after the name.', '人格名のあとに質問を書いてください。')); return; }
       const retryOf = retry ? retry.mid : null;
@@ -17063,12 +17081,14 @@ function sendAgentRetry(retry) { agentSend(retry); }
       const startedAt = Date.now();
       // 高速モード（AGENT_REPLY_MODE）は討議をしないので、採決（MAGI）の対応も送らない
       const directPersona = agentMention(text); let speaker = null;
-      const replyMode = retry?.mode || agentReplyMode();
       const fastReply = !!directPersona || replyMode === 'fast';
       const requestMagiPanel = replyMode === 'vote' && !fastReply;
       const setDraft = (v, a) => { agentInput.value = v; attachments = a; renderAttachTray(); fitAgentInput(); };
       setAgentSuggestion('');
-      if (!retry || retry.rethink) setDraft('', []);
+      if (!retry || retry.rethink) {
+        if (agentInput.value === draftText) { agentInput.value = ''; fitAgentInput(); }
+        attachments = []; renderAttachTray();
+      }
       // 送信は長辺1024の画像、履歴に残すのはサムネ。原寸を履歴に持つと
       // localStorage をすぐ食い潰すので、保存用と送信用で解像度を分ける。添付ファイルの文字はどちらも同じ。
       const partsOf = (key) => [
@@ -19218,12 +19238,13 @@ function createAccountSync(io) {
     s.items = table(s.items); s.full = table(s.full);
     return s;
   }
-  // 動いている間に本人がオフにした・アカウントを替えたなら、その状態を書き戻さずに止まる
-  function save(s) {
+  // 通信・保存を待つ間に同期を止めたり始め直したりしたら、古い応答を端末に反映しない。
+  function checkActive(s) {
     var now = state();
-    if (!now.on || now.owner !== s.owner || now.epoch !== s.epoch) throw stop('off');
-    write(STATE, s);
+    if (!now.on || now.owner !== s.owner || now.epoch !== s.epoch || now.generation !== s.generation) throw stop('off');
+    checkCleared(s);
   }
+  function save(s) { checkActive(s); write(STATE, s); }
   function choices() { return table(read(CHOICES, {})); }
   function deletions() { return table(read(DELETED, {})); }
   function forget(key) { var d = deletions(); if (key in d) { delete d[key]; write(DELETED, d); } }
@@ -19235,8 +19256,8 @@ function createAccountSync(io) {
   function checkCleared(s) { if (s.cleared !== io.storage.getItem(CLEARED)) { turnOff(); throw stop('cleared'); } }
   // 受け取った変更を端末に重ねる。読むところから書くところまで待たない（間に会話が進むと、古い一覧で上書きする）
   async function apply(s, items) {
+    checkActive(s);
     if (io.busy()) throw stop('busy');
-    checkCleared(s);
     var chats = io.readChats();
     if (!chats) throw stop('storage');
     var list = chats.slice(), touched = [], copies = 0, settings = io.readSettings(), changed = {}, asked = choices(), dropped = deletions();
@@ -19288,15 +19309,19 @@ function createAccountSync(io) {
       list[at] = remote; touched.push(id);
     });
     // 一覧の上限で外してよいのは、アカウントと同じ中身だと確かめた会話だけ
-    if (touched.length || copies) await io.writeChats(list, touched, function (row) {
-      var chat = io.cleanChat(row), known = chat && s.items['chat:' + chat.id];
-      return !!known && known.hash === io.hash(JSON.stringify(chat));
-    });
+    if (touched.length || copies) {
+      await io.writeChats(list, touched, function (row) {
+        var chat = io.cleanChat(row), known = chat && s.items['chat:' + chat.id];
+        return !!known && known.hash === io.hash(JSON.stringify(chat));
+      });
+      checkActive(s);
+    }
     if (Object.keys(changed).length) io.writeSettings(changed);
     if (copies) io.onCopies(copies);
   }
   async function pull(s) {
     for (;;) {
+      checkActive(s);
       var page = await io.request('GET', 'magi/sync?epoch=' + s.epoch + '&since=' + s.cursor);
       if (page.items.length) await apply(s, page.items);
       s.cursor = page.cursor;
@@ -19306,8 +19331,8 @@ function createAccountSync(io) {
   }
   // この端末の変更を送る。ほかの端末が先に書いていたら混ぜて、もう一度送る（戻り値 true）
   async function push(s, report) {
+    checkActive(s);
     if (io.busy()) throw stop('busy');
-    checkCleared(s);
     var chats = io.readChats(), queue = [], dropped = deletions(), settings = io.readSettings(), asked = choices(), retry = false;
     if (!chats) throw stop('storage');
     report.skipped = 0;
@@ -19333,6 +19358,7 @@ function createAccountSync(io) {
       var batch = [], bytes = 0;
       while (queue.length && batch.length < BATCH_ITEMS && (!batch.length || bytes + queue[0].bytes <= BATCH_BYTES)) { bytes += queue[0].bytes; batch.push(queue.shift()); }
       var answer = await io.request('POST', 'magi/sync', { epoch: s.epoch, items: batch.map(function (row) { return { id: row.id, base: row.base, body: row.body }; }) });
+      checkActive(s); // 削除の印を消す前に、送信時の同期が続いていることを確かめる
       var conflicts = [];
       answer.results.forEach(function (result) {
         var sent = batch.find(function (row) { return row.id === result.id; });
@@ -19376,10 +19402,11 @@ function createAccountSync(io) {
     state: state,
     turnOn: function (owner, epoch) {
       var s = state();
+      s.generation = (s.generation || 0) + 1;
       // 同じ人が戻ったら、続きから始める。サインアウト中の設定の変更を、アカウントの古い内容で上書きしないため
       if (s.left && s.owner === owner && s.epoch === epoch && s.cleared === io.storage.getItem(CLEARED)) { s.on = true; delete s.left; write(STATE, s); return; }
       io.startSettings();
-      write(STATE, { v: 1, owner: owner, epoch: epoch, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
+      write(STATE, { v: 1, owner: owner, epoch: epoch, generation: s.generation, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
       write(DELETED, {}); write(CHOICES, {});
     },
     turnOff: turnOff,

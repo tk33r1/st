@@ -5831,6 +5831,22 @@ function agentRethinkKeep(mid) {
 }
 // AGENT_RETHINK_END
 
+// 復元・設定の確認を待つ前に、送信した本文と回答モードを確定する。
+// 待つ間の入力は次の下書き。添付を外したり確認質問の選択を変えたりしたら、再確認してもらう。
+function agentSubmission(retry) {
+  var fromInput = !retry || retry.rethink;
+  var draftText = fromInput ? agentInput.value : retry.text;
+  var text = retry ? (retry.rethink ? draftText.trim() : draftText) : agentClarifyAnswer(lastAgentTurn(), draftText.trim());
+  var atts = fromInput ? attachments.slice() : retry.atts;
+  return {
+    draftText, text, atts, replyMode: retry?.mode || agentReplyMode(),
+    changed() {
+      return fromInput && (atts.length !== attachments.length || atts.some((a, i) => a !== attachments[i])
+        || !retry && agentClarifyAnswer(lastAgentTurn(), draftText.trim()) !== text);
+    }
+  };
+}
+
 function sendAgentRetry(retry) { agentSend(null, retry); }
 
 // While a reply is being generated the send button becomes a stop button (■). Pressing it drops the
@@ -5903,6 +5919,7 @@ async function agentSend(recovered, retry) {
       if (agentPrivacyState.preparing || agentPrivacyState.switching || agentTemporary() && agentPrivacyState.background) return;
       if (agentPrivacyState.attachmentJobs) return;
       if (agentBusy || agentClosed) return;
+      var submitted = recovered ? null : agentSubmission(retry);
       var requestPrivacy = null, privacyGeneration = agentGen;
       agentPrivacyState.preparing = true; syncAgentPrivacyUI();
       // 保存した会話（IndexedDB）からの復元を待ってから送る。待たずに送ると、欠けた履歴で組み立てて保存分を上書きする
@@ -5928,9 +5945,9 @@ async function agentSend(recovered, retry) {
   if (!recovered && !retry && nativeInput && nativeInput.listening()) { nativeInput.finishVoice(); return; }
   var savedUser = recovered ? agentHistory.at(-1) : null;
   if (recovered && (!nativeConversation || !savedUser || savedUser.role !== 'user' || savedUser.native_request !== recovered.id)) return;
-  // 考え直し（retry.rethink）は、まとめた質問を入力欄に置いてから呼ぶ。入力欄から読み、［もう一度］の置き換え（mid）だけを引き継ぐ
-  var draftText = recovered ? contentText(savedUser.content) : retry && !retry.rethink ? retry.text : agentInput.value;
-  var text = recovered || retry && !retry.rethink ? draftText : retry ? draftText.trim() : agentClarifyAnswer(lastAgentTurn(), draftText.trim());
+  if (submitted && submitted.changed()) { agentToast(tr('Attachments or answers changed. Review and send again.', '添付か回答が変わりました。確認してもう一度送信してください。')); return; }
+  var draftText = recovered ? contentText(savedUser.content) : submitted.draftText;
+  var text = recovered ? draftText : submitted.text;
   if (text === null) { announceAgent(document.documentElement.lang === 'ja' ? '回答全体を1000文字以内、その他を100文字以内にしてください。' : 'Keep the full answer within 1,000 characters and Other within 100.'); return; }
   if (!recovered && !retry && typeof agentStickyText === 'function') {
     // 続けて聞いている人格へは、宛先を足しても1000文字に収まる本文だけを送る。文字の無い送信（画像だけ）は宛先を付けられないので断る
@@ -5940,11 +5957,11 @@ async function agentSend(recovered, retry) {
   }
   // 復元は送信時の選択に従い、旧版の質問を個別対話として読み替えない。
   var directPersona = recovered ? savedUser.direct_persona : agentMention(text), speaker = null;
-  var replyMode = recovered ? null : retry?.mode || agentReplyMode();
+  var replyMode = recovered ? null : submitted.replyMode;
   var fastReply = recovered ? savedUser.reply_mode === 'fast' : !!directPersona || replyMode === 'fast';
   var requestMagiPanel = !fastReply && (recovered ? savedUser.magi_panel !== false : replyMode === 'vote');
   var atts = recovered ? contentImages(savedUser.content).map(function (p) { return { url: p.image_url.url, thumb: p.image_url.url, file: p.file }; })
-    .concat(agentAttachDraftItems(savedUser.content)) : retry && !retry.rethink ? retry.atts : attachments.slice();
+    .concat(agentAttachDraftItems(savedUser.content)) : submitted.atts;
   if (!text && !atts.length) return;
   if (!recovered && agentBareMention(text)) { agentToast(tr('Add a question after the name.', '人格名のあとに質問を書いてください。')); return; }
   var retryOf = retry ? retry.mid : recovered && typeof savedUser.retry_of === 'string' ? savedUser.retry_of : null;
@@ -5953,7 +5970,10 @@ async function agentSend(recovered, retry) {
   var clarifyDraft = retry ? null : freezeAgentClarify();
   var startedAt = recovered ? recovered.startedAt : Date.now();
   setAgentSuggestion('');
-  if (!retry || retry.rethink) { agentInput.value = ''; fitAgentInput(); attachments = []; renderAttachTray(); }
+  if (!retry || retry.rethink) {
+    if (recovered || agentInput.value === draftText) { agentInput.value = ''; fitAgentInput(); }
+    attachments = []; renderAttachTray();
+  }
   // 送信は長辺1024、履歴に残すのはサムネ（端末のストレージを食い潰さないため）。添付ファイルの文字はどちらも同じ
   var partsOf = function (key) {
     return (text ? [{ type: 'text', text: text }] : []).concat(atts.map(function (a) {

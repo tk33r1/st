@@ -25,12 +25,13 @@ function createAccountSync(io) {
     s.items = table(s.items); s.full = table(s.full);
     return s;
   }
-  // 動いている間に本人がオフにした・アカウントを替えたなら、その状態を書き戻さずに止まる
-  function save(s) {
+  // 通信・保存を待つ間に同期を止めたり始め直したりしたら、古い応答を端末に反映しない。
+  function checkActive(s) {
     var now = state();
-    if (!now.on || now.owner !== s.owner || now.epoch !== s.epoch) throw stop('off');
-    write(STATE, s);
+    if (!now.on || now.owner !== s.owner || now.epoch !== s.epoch || now.generation !== s.generation) throw stop('off');
+    checkCleared(s);
   }
+  function save(s) { checkActive(s); write(STATE, s); }
   function choices() { return table(read(CHOICES, {})); }
   function deletions() { return table(read(DELETED, {})); }
   function forget(key) { var d = deletions(); if (key in d) { delete d[key]; write(DELETED, d); } }
@@ -42,8 +43,8 @@ function createAccountSync(io) {
   function checkCleared(s) { if (s.cleared !== io.storage.getItem(CLEARED)) { turnOff(); throw stop('cleared'); } }
   // 受け取った変更を端末に重ねる。読むところから書くところまで待たない（間に会話が進むと、古い一覧で上書きする）
   async function apply(s, items) {
+    checkActive(s);
     if (io.busy()) throw stop('busy');
-    checkCleared(s);
     var chats = io.readChats();
     if (!chats) throw stop('storage');
     var list = chats.slice(), touched = [], copies = 0, settings = io.readSettings(), changed = {}, asked = choices(), dropped = deletions();
@@ -95,15 +96,19 @@ function createAccountSync(io) {
       list[at] = remote; touched.push(id);
     });
     // 一覧の上限で外してよいのは、アカウントと同じ中身だと確かめた会話だけ
-    if (touched.length || copies) await io.writeChats(list, touched, function (row) {
-      var chat = io.cleanChat(row), known = chat && s.items['chat:' + chat.id];
-      return !!known && known.hash === io.hash(JSON.stringify(chat));
-    });
+    if (touched.length || copies) {
+      await io.writeChats(list, touched, function (row) {
+        var chat = io.cleanChat(row), known = chat && s.items['chat:' + chat.id];
+        return !!known && known.hash === io.hash(JSON.stringify(chat));
+      });
+      checkActive(s);
+    }
     if (Object.keys(changed).length) io.writeSettings(changed);
     if (copies) io.onCopies(copies);
   }
   async function pull(s) {
     for (;;) {
+      checkActive(s);
       var page = await io.request('GET', 'magi/sync?epoch=' + s.epoch + '&since=' + s.cursor);
       if (page.items.length) await apply(s, page.items);
       s.cursor = page.cursor;
@@ -113,8 +118,8 @@ function createAccountSync(io) {
   }
   // この端末の変更を送る。ほかの端末が先に書いていたら混ぜて、もう一度送る（戻り値 true）
   async function push(s, report) {
+    checkActive(s);
     if (io.busy()) throw stop('busy');
-    checkCleared(s);
     var chats = io.readChats(), queue = [], dropped = deletions(), settings = io.readSettings(), asked = choices(), retry = false;
     if (!chats) throw stop('storage');
     report.skipped = 0;
@@ -140,6 +145,7 @@ function createAccountSync(io) {
       var batch = [], bytes = 0;
       while (queue.length && batch.length < BATCH_ITEMS && (!batch.length || bytes + queue[0].bytes <= BATCH_BYTES)) { bytes += queue[0].bytes; batch.push(queue.shift()); }
       var answer = await io.request('POST', 'magi/sync', { epoch: s.epoch, items: batch.map(function (row) { return { id: row.id, base: row.base, body: row.body }; }) });
+      checkActive(s); // 削除の印を消す前に、送信時の同期が続いていることを確かめる
       var conflicts = [];
       answer.results.forEach(function (result) {
         var sent = batch.find(function (row) { return row.id === result.id; });
@@ -183,10 +189,11 @@ function createAccountSync(io) {
     state: state,
     turnOn: function (owner, epoch) {
       var s = state();
+      s.generation = (s.generation || 0) + 1;
       // 同じ人が戻ったら、続きから始める。サインアウト中の設定の変更を、アカウントの古い内容で上書きしないため
       if (s.left && s.owner === owner && s.epoch === epoch && s.cleared === io.storage.getItem(CLEARED)) { s.on = true; delete s.left; write(STATE, s); return; }
       io.startSettings();
-      write(STATE, { v: 1, owner: owner, epoch: epoch, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
+      write(STATE, { v: 1, owner: owner, epoch: epoch, generation: s.generation, on: true, cursor: 0, items: {}, cleared: io.storage.getItem(CLEARED), at: s.owner === owner ? s.at : undefined });
       write(DELETED, {}); write(CHOICES, {});
     },
     turnOff: turnOff,

@@ -3108,6 +3108,49 @@ test('モバイルの新規会話と保存会話切り替えは古い回答を�
   }
 });
 
+test('両画面: 復元・設定の確認中に書いた下書きを送らず、送信時の質問とモードを使う', async () => {
+  for (const [src, isHome] of [[home, true], [mobile, false]]) for (const restoring of [true, false]) {
+    const { ctx } = client(src, isHome), sent = [];
+    const gate = Promise.withResolvers();
+    if (restoring) ctx.agentCurrentRestore = gate.promise;
+    else ctx.agentPrivacyRequest = () => gate.promise;
+    ctx.fetch = async (_, options) => { sent.push(JSON.parse(options.body)); return { ok: true, body: {} }; };
+    ctx.parseSSE = async (_, h) => { h.integrated({ delta: 'answer' }); h.done(); };
+    ctx.agentInput.value = 'submitted';
+    ctx.agentReplyMode = () => 'fast';
+    const pending = ctx.agentSend();
+    assert.equal(ctx.agentPrivacyState.preparing, true);
+    ctx.agentInput.value = 'next draft';
+    ctx.agentReplyMode = () => 'debate';
+    gate.resolve(null);
+    await pending;
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].messages.at(-1).content, 'submitted');
+    assert.equal(sent[0].reply_mode, 'fast');
+    assert.equal(ctx.agentInput.value, 'next draft');
+    assert.equal(ctx.agentHistory[0].content, 'submitted');
+  }
+});
+
+test('両画面: 設定の確認中に外した画像は送らず、下書きを残す', async () => {
+  for (const [src, isHome] of [[home, true], [mobile, false]]) {
+    const { ctx } = client(src, isHome), gate = Promise.withResolvers();
+    let sent = false, notice = '';
+    ctx.agentPrivacyRequest = () => gate.promise;
+    ctx.agentToast = text => { notice = text; };
+    ctx.fetch = async () => { sent = true; };
+    ctx.attachments.push({ url: 'data:image/jpeg;base64,AAAA' });
+    const pending = ctx.agentSend();
+    ctx.attachments.pop();
+    gate.resolve(null);
+    await pending;
+    assert.ok(notice);
+    assert.equal(sent, false);
+    assert.equal(ctx.agentInput.value, 'q');
+    assert.equal(ctx.agentPrivacyState.preparing, false);
+  }
+});
+
 test('両画面は接続前・受信途中の通信失敗で質問と画像を戻し、同じ履歴で再送できる', async () => {
   for (const [src, isHome] of [[mobile, false], [home, true]]) for (const duringStream of [false, true]) {
     const c = client(src, isHome);
