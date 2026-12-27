@@ -432,7 +432,7 @@ test('アカウント: 未サインインでは、左下で小さなメニュー
   await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
   await page.reload();
   await page.click('[data-act="account"]');
-  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'terms', 'privacy']);
+  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(el => el.dataset.value)), ['signin', 'signup', 'achievements', 'terms', 'privacy']);
   assert.equal(await page.locator('#site-account.centered').count(), 0);
   await page.keyboard.press('Escape');
   await page.click('#btn-toggle-agent');
