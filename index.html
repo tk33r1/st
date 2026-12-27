@@ -3856,15 +3856,20 @@
       min-width: 24px;
       margin-right: -4px;
     }
+    /* 件数は VS Code の小さい印（.badge.compact: 高さ 13px、文字 9px の 600）と同じ大きさで、帯の中でベルに重ねる */
+    #notif-bell #notif-count {
+      position: absolute;
+      bottom: 0;
+      right: -1px;
+      min-width: 13px;
+      height: 13px;
+      padding: 0 var(--space-2);
+      font-size: 9px; /* ds-ok: VS Code の小さい印と同じ */
+      font-weight: 600;
+    }
 
     #notif-bell svg { display: block }
     #notif-bell:hover, #notif-bell.has-unread { color: var(--text-color) }
-
-    #notif-count {
-      position: absolute;
-      top: -8px;
-      right: -8px;
-    }
 
     #notif-center {
       position: fixed;
