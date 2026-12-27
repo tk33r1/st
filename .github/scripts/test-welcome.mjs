@@ -979,5 +979,11 @@ test('最初の画面の Web3 を押すと同じタブで Web3 のページへ�
     assert.equal(page.context().pages().length, 1);
     await page.goBack();
     await page.waitForSelector('.gs-net');
+    // 一時チャットは離れると消えるので、新しいタブで開く
+    await page.waitForFunction(() => booted);
+    await page.evaluate(() => { agentPrivacyState.mode = 'temporary'; });
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), page.click('.gs-net > a')]);
+    await tab.waitForURL('https://web3.tk.st/');
+    assert.equal(page.url(), 'http://localhost/');
   }
 });

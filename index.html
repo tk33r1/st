@@ -4071,7 +4071,7 @@
       /* いちばん小さい画面では、4ファイルとパレットが隠れないよう、切り替えを「ファイルを開く」の行の右端に置く */
       @container (max-width: 300px) {
         .gs-hero { position: relative }
-        .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-2)); right: 0; margin: 0 }
+        .gs-caption { position: absolute; top: calc(100% + var(--phi-13) - var(--space-6)); right: 0 }
         .gs-net > a::after { bottom: 0 }
       }
     }
@@ -6470,7 +6470,7 @@ function cleanAgentAlternativesItem(item) {
       meditation: { desc: ['Clear your mind', '心を整える'], file: 'meditation.bin', icon: '○', color: '#4eb85a', ext: true },
       rampage: { desc: ['Wreck the screen', '画面を破壊'], file: 'rampage.exe', icon: '✶', color: '#e0524e', ext: true },
       achievements: { desc: ['See your achievements', '実績を見る'], get file() { return tr('Achievements', '実績'); }, icon: '✪', svg: 'ic-trophy', doc: true, lang: true },
-      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], file: 'web3.html', icon: '⬡' }
+      web3: { desc: ['Dive into my Web3 page', 'Web3ページへ'], icon: '⬡', color: '#d4703a' }
     };
     // Own-property lookups: these names arrive from typed / URL input, and a plain object
     // inherits constructor/__proto__/… from Object.prototype.
@@ -6710,7 +6710,6 @@ function cleanAgentAlternativesItem(item) {
       yaml: { c: '#a3a0e6', lang: 'YAML' },         // soft blue-violet
       py: { c: '#c79ad6', lang: 'Python' },        // soft red-violet
       exe: { c: '#b56a63', lang: 'Executable' },   // brick
-      html: { c: '#d4703a', lang: 'URL' },          // orange — web3.html opens a link, not a document
     };
     const extOf = name => (name && name.includes('.')) ? name.split('.').pop() : '';
     const fileTypeColor = name => (FILETYPE[extOf(name)] || {}).c || '#8a8f98';
@@ -6941,6 +6940,9 @@ function cleanAgentAlternativesItem(item) {
     }
 
     editorRoot.addEventListener('click', async (e) => {
+      // 一時チャットと回答の途中は、このタブを離れると消えるので、新しいタブで開く
+      const web3 = e.target.closest('.gs-net > a');
+      if (web3) web3.target = agentBusy || agentTemporary() ? '_blank' : '';
       const file = e.target.closest('.gs-file');
       if (file) {
         clearCmdParam();
@@ -11087,8 +11089,8 @@ function cleanAgentAlternativesItem(item) {
       if (a.need) {
         const parts = achState.parts[id] ||= [];
         part ??= Math.random().toString(36).slice(2, 10); // 回数を数えるもの。別の端末の回数と足し合わせられるよう、乱数で見分ける
-        if (parts.includes(part) && parts.length < a.need) return;
-        if (!parts.includes(part)) parts.push(part);
+        if (parts.includes(part)) return;
+        parts.push(part);
       } else achAward(a);
       storeAchievements();
     }
@@ -11156,8 +11158,9 @@ function cleanAgentAlternativesItem(item) {
         achState = achMerge(achState, achStored(ACH_KEY));
       }
       readAchievements();
-      if (!owner) renderAchievements();
-      else if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} }
+      if (owner) { if (storeAchievements()) { try { localStorage.removeItem(ACH_KEY); } catch (_) {} } }
+      else if (ACHIEVEMENTS.some(a => a.need && !achGot(a) && achDone(a) >= a.need)) storeAchievements(); // 要る数が減って、もうそろっている
+      else renderAchievements();
       achReady = true;
       achWatch();
     }
