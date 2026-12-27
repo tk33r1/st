@@ -141,6 +141,49 @@ try {
   assert.equal(await page.locator('#agent-shared-tray').isVisible(), false);
   await send('NORMAL-WITHOUT-DOCUMENT');
   assert.equal('shared' in normalRequests.at(-1), false);
+  // サインアウトで端末を消すのを待つ間に書いたものを残す。Android は Web と別の順で消すので、待つ所ごとに確かめる
+  await page.evaluate(() => {
+    let signed = true;
+    window.Capacitor.Plugins.MagiAccount = { request: async ({ path }) => {
+      if (path === 'session') return { status: 200, body: JSON.stringify({ enabled: true, methods: ['google'], user: signed ? { ref: 'tester', epoch: 1, name: 'T', methods: ['google'] } : null }) };
+      if (path === 'logout') { signed = false; return { status: 200, body: '{"user":null}' }; }
+      return { status: 503, body: '{}' };
+    } };
+    window.signOut = async (where, write) => {
+      signed = true; account = null; await refreshAccount();
+      agentHistory = [{ role: 'user', content: 'old question' }]; syncCurrentToSaved(); await nativeHistory.flush();
+      const target = where === 'conversation' ? nativeConversation : nativeHistory, clear = target.clear;
+      target.clear = async (...args) => { if (where === 'conversation') write(); const result = await clear.apply(target, args); if (where === 'history') write(); return result; };
+      try {
+        await accountLogout();
+        if (accountExit?.phase !== 'choose') throw new Error('should ask first');
+        await accountLogout('clear');
+      } finally { target.clear = clear; }
+      await nativeHistory.flush();
+      return { user: account.user, saved: agentStoredSessions().length, talk: agentHistory.length, input: agentInput.value, shared: agentShared?.title || '',
+        settings: document.querySelector('#agent-settings-panel textarea')?.value || '', temporary: agentTemporary(), note: accountNote };
+    };
+    window.writeSettings = () => {
+      showAgentSettings();
+      const area = document.querySelector('#agent-settings-panel textarea');
+      area.value = 'new instructions'; area.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+  });
+  const empty = { user: null, saved: 0, talk: 0, input: '', shared: '', settings: '', temporary: false };
+  const out = async (where, write, expected) => {
+    const { note, ...rest } = await page.evaluate(`signOut(${JSON.stringify(where)}, ${write})`);
+    assert.deepEqual(rest, { ...empty, ...expected }, where + ' ' + write);
+    if (Object.keys(expected).length) assert.match(note, /Local data may remain/);
+    else assert.match(note, /MAGI data saved on this device was cleared\.$/);
+    await page.evaluate(() => { closeAgentPanels(); resetAgent(); });
+  };
+  await out('history', '() => {}', {});
+  for (const where of ['conversation', 'history']) {
+    await out(where, "() => { agentInput.value = 'typed'; }", { input: 'typed' });
+    await out(where, '() => window.writeSettings()', { settings: 'new instructions' });
+  }
+  await out('history', "() => { agentShared = cleanAgentShared({ title: 'ARTICLE', text: 'body', url: '' }); persistSharedDocument(); }", { shared: 'ARTICLE' });
   assert.deepEqual(errors, []);
+  console.log('Android mock: input, settings and shared article written while signing out are kept PASS');
   console.log('Android mock: document visibility/removal, background preflight cancellation, explicit retry and no temporary file writes PASS');
 } finally { await browser.close(); }

@@ -1872,3 +1872,25 @@ test('静的セキュリティヘッダー（_headers）と英語規約ページ
     assert.doesNotMatch(html, /<script\b/i);
   }
 });
+
+test('ブラウザの信頼解除はこの利用者・このブラウザだけ。サインアウトとの同時実行もできる', async () => {
+  const ctx = setup(CODE), me = browser(ctx), other = browser(ctx);
+  const count = () => ctx.env.DB.db.prepare("SELECT count(*) n FROM sync_items WHERE app='browser'").get().n;
+  await me.signIn(google); await other.signIn(google);
+  await me.session(); await other.session();
+  assert.equal(count(), 2);
+  const forget = headers => me.send('POST', '/user/api/browser/forget', { body: {}, headers });
+  assert.equal((await forget({ 'X-ST-CSRF': 'wrong' })).status, 403);
+  assert.equal((await forget({ 'X-ST-Account': 'other' })).status, 409);
+  assert.equal(count(), 2);
+  assert.equal((await forget()).status, 200);
+  assert.equal(count(), 1); assert.ok((await me.session()).user);
+  await other.send('POST', '/user/api/logout', { body: { forget: true } });
+  assert.equal(count(), 0); assert.ok((await me.session()).user);
+  assert.equal((await other.session()).user, null);
+});
+
+test('サインアウトの判断はトップページとアプリで同一', () => {
+  const block = file => read(file).split('// ACCOUNT_LOGOUT_BEGIN')[1].split('// ACCOUNT_LOGOUT_END')[0].replaceAll('\r', '');
+  assert.equal(block('index.html'), block('magi-app/www/account.js'));
+});

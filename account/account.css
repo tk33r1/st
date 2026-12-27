@@ -591,3 +591,10 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 @media (prefers-reduced-motion: reduce) {
   .account-spinner { animation: none; border-top-color: currentColor; border-right-color: currentColor }
 }
+
+#account-options .has-last { border-color: var(--primary-color) }
+#account-options [data-value="email-signup"] { display: block; width: 100%; padding: 8px 4px; margin-top: 4px; border: 0; background: transparent; color: var(--primary-color); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: center; cursor: pointer; min-height: 44px }
+#account-options [data-value="email-signup"]:hover { text-decoration: underline }
+.account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: 1.65; text-align: left }
+.account-help summary { padding: 8px 0; cursor: pointer; text-align: center; list-style-position: inside }
+#account-options .account-help p { margin: 6px 0; text-align: left }

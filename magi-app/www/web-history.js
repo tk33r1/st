@@ -376,11 +376,13 @@
       },
       async flush() { await tail; if (pending.size && mode === 'idb' && loaded) { enqueue(); await tail; } if (lastError) throw lastError; },
       // 全削除。この端末で知っている会話をすべて削除の印にし、古いタブの書き戻しで復活させない。
-      async clear() {
+      async clear(unchanged) {
         if (mode !== 'idb' || !db) return;
         await tail;
         var data = readLegacy(), ids = [];
         await transact(async function (store, meta) {
+          // サインアウト直前に別タブが追加・変更した会話を巻き込まない。
+          if (unchanged && !unchanged(await done(store.getAll()))) throw new Error('history_changed');
           var keys = await done(store.getAllKeys());
           keys.concat(Object.keys(meta.imported), (data.rows || []).map(function (s) { return s && s.id; })).forEach(function (id) {
             if (typeof id === 'string' && sessionId.test(id)) { meta.tombstones[id] = Date.now(); ids.push(id); }

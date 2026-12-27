@@ -3392,6 +3392,23 @@
     #site-account.centered #account-options .account-spinner { position: absolute; right: 14px; width: var(--icon-sm); height: var(--icon-sm); border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: account-spin 0.7s linear infinite }
     @keyframes account-spin { to { transform: rotate(360deg) } }
     @media (prefers-reduced-motion: reduce) { #site-account.centered #account-options .account-spinner { animation: none; border-right-color: currentColor } }
+    #site-account.centered #account-options .has-last { border-color: var(--primary-color) }
+    #site-account.centered #account-options [data-value="email-signup"]:hover { text-decoration: underline }
+    .account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: var(--leading-body); text-align: left }
+    .account-help summary { padding: var(--space-8) 0; cursor: pointer; text-align: center; list-style-position: inside }
+    #site-account.centered #account-options .account-help p { margin: var(--space-6) 0; text-align: left }
+    .account-trust { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-10); font-size: var(--fs-xs); color: var(--secondary-color); cursor: pointer; line-height: var(--leading-ui) }
+    .account-trust small { display: block; font-size: inherit }
+    .account-trust input { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--primary-color) }
+    .account-provider { font-size: var(--fs-xs); color: var(--secondary-color); line-height: var(--leading-ui) }
+    #account-options [data-value="clear-logout"] { color: var(--error-color) }
+    #account-options .account-sync { color: var(--primary-color) }
+    #site-account:not(.centered) #account-options button svg { width: 16px; height: 16px; stroke-width: 1.6 }
+    #site-account.centered #account-options .account-button[data-value="email-signup"] { padding: var(--space-6); border-color: transparent; margin-top: var(--space-4); background: transparent; color: var(--primary-color) }
+    @media (max-width: 360px) {
+      #site-account.sign-in #account-options { padding-inline: var(--space-16) }
+      #site-account.sign-in #account-options .account-button.has-last { padding-right: 68px }
+    }
     /* 確認画面は、文が長いので左にそろえる */
     #site-account.centered:not(.sign-in) .layout-head { align-items: flex-start; padding-right: 52px; text-align: left }
     #site-account.centered:not(.sign-in) #account-options .account-lead { margin-top: var(--space-10); text-align: left; text-wrap: pretty }
@@ -4786,7 +4803,8 @@
     @media (prefers-reduced-motion: reduce) { .agent-camera-flash::after { animation: none; opacity: 0; } }
 
     /* DS_ON */
-</style>
+
+  </style>
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -5023,9 +5041,10 @@
     <symbol id="ic-github" viewBox="0 0 256 250"><path fill="currentColor" d="M128.001 0C57.317 0 0 57.307 0 128.001c0 56.554 36.676 104.535 87.535 121.46c6.397 1.185 8.746-2.777 8.746-6.158c0-3.052-.12-13.135-.174-23.83c-35.61 7.742-43.124-15.103-43.124-15.103c-5.823-14.795-14.213-18.73-14.213-18.73c-11.613-7.944.876-7.78.876-7.78c12.853.902 19.621 13.19 19.621 13.19c11.417 19.568 29.945 13.911 37.249 10.64c1.149-8.272 4.466-13.92 8.127-17.116c-28.431-3.236-58.318-14.212-58.318-63.258c0-13.975 5-25.394 13.188-34.358c-1.329-3.224-5.71-16.242 1.24-33.874c0 0 10.749-3.44 35.21 13.121c10.21-2.836 21.16-4.258 32.038-4.307c10.878.049 21.837 1.47 32.066 4.307c24.431-16.56 35.165-13.12 35.165-13.12c6.967 17.63 2.584 30.65 1.255 33.873c8.207 8.964 13.173 20.383 13.173 34.358c0 49.163-29.944 59.988-58.447 63.157c4.591 3.972 8.682 11.762 8.682 23.704c0 17.126-.148 30.91-.148 35.126c0 3.407 2.304 7.398 8.792 6.14C219.37 232.5 256 184.537 256 128.002C256 57.307 198.691 0 128.001 0m-80.06 182.34c-.282.636-1.283.827-2.194.39c-.929-.417-1.45-1.284-1.15-1.922c.276-.655 1.279-.838 2.205-.399c.93.418 1.46 1.293 1.139 1.931m6.296 5.618c-.61.566-1.804.303-2.614-.591c-.837-.892-.994-2.086-.375-2.66c.63-.566 1.787-.301 2.626.591c.838.903 1 2.088.363 2.66m4.32 7.188c-.785.545-2.067.034-2.86-1.104c-.784-1.138-.784-2.503.017-3.05c.795-.547 2.058-.055 2.861 1.075c.782 1.157.782 2.522-.019 3.08m7.304 8.325c-.701.774-2.196.566-3.29-.49c-1.119-1.032-1.43-2.496-.726-3.27c.71-.776 2.213-.558 3.315.49c1.11 1.03 1.45 2.505.701 3.27m9.442 2.81c-.31 1.003-1.75 1.459-3.199 1.033c-1.448-.439-2.395-1.613-2.103-2.626c.301-1.01 1.747-1.484 3.207-1.028c1.446.436 2.396 1.602 2.095 2.622m10.744 1.193c.036 1.055-1.193 1.93-2.715 1.95c-1.53.034-2.769-.82-2.786-1.86c0-1.065 1.202-1.932 2.733-1.958c1.522-.03 2.768.818 2.768 1.868m10.555-.405c.182 1.03-.875 2.088-2.387 2.37c-1.485.271-2.861-.365-3.05-1.386c-.184-1.056.893-2.114 2.376-2.387c1.514-.263 2.868.356 3.061 1.403"/></symbol>
     <symbol id="ic-line" viewBox="0 0 24 24"><rect x="3.4" y="6.2" width="17.2" height="8.6" rx="2" fill="#ffffff"/><path fill="#06c755" d="M19.365 9.863a.631.631 0 0 1 0 1.261H17.61v1.125h1.755a.63.63 0 1 1 0 1.259h-2.386a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63h2.386a.63.63 0 0 1-.003 1.26H17.61v1.125zm-3.855 3.016a.63.63 0 0 1-.631.627a.62.62 0 0 1-.51-.25l-2.443-3.317v2.94a.63.63 0 0 1-1.257 0V8.108a.627.627 0 0 1 .624-.628c.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63c.345 0 .63.285.63.63zm-5.741 0a.63.63 0 0 1-.631.629a.63.63 0 0 1-.627-.629V8.108c0-.345.282-.63.63-.63c.346 0 .628.285.628.63zm-2.466.629H4.917a.634.634 0 0 1-.63-.629V8.108c0-.345.285-.63.63-.63c.348 0 .63.285.63.63v4.141h1.756a.63.63 0 0 1 0 1.259M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608c.391.082.923.258 1.058.59c.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645c1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></symbol>
     <symbol id="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
-    <symbol id="ic-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="8" cy="15" r="4.5" /><path d="m11.3 11.7 8.7-8.7M16 7l3 3" />
+    <symbol id="ic-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 3H4v18h6m4-14 5 5-5 5m-6-5h11"/>
     </symbol>
+    <symbol id="ic-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3.5"/><path d="M13 20H2v-2a6 6 0 0 1 10-4"/><circle cx="18" cy="10" r="3.5"/><path d="M18 14v7l2-2-1-2 1-2-1-2"/></symbol>
     <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
     </symbol>
@@ -6131,11 +6150,13 @@ function cleanAgentAlternativesItem(item) {
       },
       async flush() { await tail; if (pending.size && mode === 'idb' && loaded) { enqueue(); await tail; } if (lastError) throw lastError; },
       // 全削除。この端末で知っている会話をすべて削除の印にし、古いタブの書き戻しで復活させない。
-      async clear() {
+      async clear(unchanged) {
         if (mode !== 'idb' || !db) return;
         await tail;
         var data = readLegacy(), ids = [];
         await transact(async function (store, meta) {
+          // サインアウト直前に別タブが追加・変更した会話を巻き込まない。
+          if (unchanged && !unchanged(await done(store.getAll()))) throw new Error('history_changed');
           var keys = await done(store.getAllKeys());
           keys.concat(Object.keys(meta.imported), (data.rows || []).map(function (s) { return s && s.id; })).forEach(function (id) {
             if (typeof id === 'string' && sessionId.test(id)) { meta.tombstones[id] = Date.now(); ids.push(id); }
@@ -12180,7 +12201,8 @@ function agentWebHistoryData() {
   return agentExportDocument({ exportedAt: new Date().toISOString(), sessions: withoutImages(saved.filter(function (row) { return row && row.mode !== 'temporary' && !(typeof row.id === 'string' && row.id.startsWith('temporary_')); })), current: withoutImages(current) });
 }
 // 全削除。localStorage の項目を消してから（失敗したら元に戻す）、新しい保存先を消す。途中で失敗しても正本を先に消さない。
-async function agentClearWebHistory() {
+async function agentClearWebHistory(unchanged) {
+  var before = unchanged ? accountScreen() : null, kept = false; // 待つ前に取る
   await agentWebHistoryReady();
   var keys = ['magi_saved_sessions', 'magi_current_history', 'magi_current_history_id', 'magi_current_session_id', 'magi_current_title', 'magi_current_language', 'magi_current_shared'];
   var previous = keys.map(function (key) { return localStorage.getItem(key); });
@@ -12188,15 +12210,16 @@ async function agentClearWebHistory() {
   try {
     keys.forEach(function (key) { localStorage.removeItem(key); });
     if (keys.some(function (key) { return localStorage.getItem(key) !== null; })) throw new Error('history_not_deleted');
-    if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) await webHistory.clear();
+    if (typeof webHistory !== 'undefined' && webHistory && webHistory.active) await webHistory.clear(unchanged);
     localStorage.setItem('magi_history_cleared', String(Date.now()) + '_' + Math.random().toString(36).slice(2));
   } catch (error) {
     keys.forEach(function (key, i) { try { if (previous[i] !== null) localStorage.setItem(key, previous[i]); } catch (_) {} });
     throw error;
   }
-  agentInvalidateSuspended(null);
-  if (!agentTemporary()) resetAgent(true);
+  if (before) kept = accountResetCleared(before); // サインアウト。待つ間に書いたものは残し、呼び出し側に知らせる
+  else { agentInvalidateSuspended(null); if (!agentTemporary()) resetAgent(true); }
   if (typeof renderSavedSessionsList === 'function') renderSavedSessionsList();
+  return kept;
 }
 // 書き出しファイルの形（Web・PWA・Androidで共通）。version 1 は設定を持たない旧形式で、読み込みは両方を受け付ける。
 // 所有者・端末を表す ID は書かない。画像は含めず、除いた数を omitted に書く。
@@ -12946,14 +12969,18 @@ function agentStoredSessions() {
   if (!Array.isArray(sessions)) throw new Error('invalid_history');
   return sessions;
 }
-function agentInvalidateSuspended(id) {
+// keepDraft は、別のタブの操作で会話が消えたとき。よけてある通常チャットの書きかけは、新しい会話の入力として残す（resetAgent と同じ）
+function agentInvalidateSuspended(id, keepDraft) {
   [agentPrivacyState.suspended, agentPrivacyState.recovery].forEach(function (saved) {
     if (!saved || id && saved.id !== id) return;
-    saved.deleted = true; saved.history = []; saved.attachments = []; saved.draft = ''; saved.shared = null; saved.lastSend = null;
+    var keep = !!keepDraft && !saved.deleted && !!(saved.draft || saved.attachments.length);
+    saved.history = []; saved.shared = null; saved.lastSend = null;
+    if (!keep) { saved.deleted = true; saved.attachments = []; saved.draft = ''; }
     // 一時中のcurrentSessionIdは別ID。保存先に残る通常会話の現在値も削除する。
     if (saved.id && safeGet('magi_current_session_id') === saved.id) agentNormalStorage(function () {
       ['magi_current_history','magi_current_history_id','magi_current_title','magi_current_language','magi_current_session_id','magi_current_shared'].forEach(safeRemove);
     });
+    if (keep) { saved.id = null; saved.persisted = false; saved.revision = null; saved.title = ''; saved.customTitle = false; saved.language = null; saved.closed = false; }
   });
 }
 // 一時中の通常履歴の明示削除。保存失敗を隠さず、容量回復用の履歴削減も使わない。
@@ -13111,7 +13138,7 @@ function agentHistoryConflictText(info) {
 function agentSavedSessionsChanged(ids) {
   var saved = typeof agentPrivacyState !== 'undefined' && agentPrivacyState && agentPrivacyState.suspended;
   if (saved && saved.persisted && typeof webHistory !== 'undefined' && webHistory && webHistory.loaded) {
-    try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id); } catch (_) {}
+    try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id, true); } catch (_) {}
   }
   // 別のタブで、いま開いている会話が削除された（ids はそのタブが変えた会話）。開いたままだと次の送信で、削除したやり取りごと
   // 同じ ID に書き戻すので、送信中の回答も止めて新しい会話にする。まだ保存していない会話（ID だけ先に作る）は ids に入らない
@@ -13119,7 +13146,7 @@ function agentSavedSessionsChanged(ids) {
     && typeof webHistory !== 'undefined' && webHistory && webHistory.loaded) {
     try {
       if (!agentStoredSessions().some(function (s) { return s.id === currentSessionId; })) {
-        resetAgent(true); announceAgent(tr('This chat was deleted in another tab.', 'この会話は別のタブで削除されました。'));
+        resetAgent(true, true); announceAgent(tr('This chat was deleted in another tab.', 'この会話は別のタブで削除されました。'));
       }
       // 別のタブで書き換えられたなら、変更の無い画面は表示をそちらに合わせる
       else if (typeof agentFollowStoredCurrent === 'function') agentFollowStoredCurrent();
@@ -13137,11 +13164,11 @@ function initAgentPrivacy() {
   });
   window.addEventListener('storage', function (event) {
     if (event.key === 'magi_personalization_v1' || event.key === null) refreshAgentPersonalization();
-    if (event.key === 'magi_history_cleared') { agentInvalidateSuspended(null); if (!agentTemporary()) resetAgent(true); }
+    if (event.key === 'magi_history_cleared') { agentInvalidateSuspended(null, true); if (!agentTemporary()) resetAgent(true, true); }
     var saved = agentPrivacyState.suspended;
     // 新しい保存先へ切り替えた後は、古い localStorage の変更ではなく agentSavedSessionsChanged で確かめる。
     if (saved && saved.persisted && (event.key === 'magi_saved_sessions' || event.key === null) && !(typeof webHistory !== 'undefined' && webHistory && webHistory.active)) {
-      try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id); } catch (_) {}
+      try { if (!agentStoredSessions().some(function (s) { return s.id === saved.id; })) agentInvalidateSuspended(saved.id, true); } catch (_) {}
     }
   });
   window.addEventListener('pagehide', function () { if (agentTemporary()) { agentEndTemporary(); agentPrivacyState.recovery = null; } });
@@ -13642,7 +13669,8 @@ function magiAcronymController(el) {
       // 予測は直前の会話に対するものなので、会話が替わったら捨てる
       setAgentSuggestion('');
     }
-    function resetAgent(keepOpen = false) {
+    // keepDraft は、別のタブの操作で会話が消えたとき。このタブの書きかけ（入力・添付・設定）は残す
+    function resetAgent(keepOpen = false, keepDraft = false) {
       closeAgentEmojiPicker(false);
       agentEndTemporary();
       dropAgentRequest();
@@ -13653,10 +13681,11 @@ function magiAcronymController(el) {
       safeRemove('magi_current_title');
       agentLog.innerHTML = '';
       announceAgent('');
-      setAgentInputEnabled(true); agentInput.value = ''; fitAgentInput();
-      attachments = []; attachNotice = ''; renderAttachTray();
+      setAgentInputEnabled(true);
+      if (!keepDraft) { agentInput.value = ''; attachments = []; attachNotice = ''; }
+      fitAgentInput(); renderAttachTray();
       agentInitialState(keepOpen); // also refreshes the share button
-      closeAgentPanels();
+      if (!keepDraft || !accountEditing()) closeAgentPanels();
     }
     // The log follows a streaming reply only while the reader is at its end. Scrolling up to
     // re-read stops the follow (each chunk no longer drags them back down); reaching the end
@@ -19915,6 +19944,228 @@ function accountReadSettings() {
   return out;
 }
 // ACCOUNT_DATA_END
+// ACCOUNT_LOGOUT_BEGIN（トップページとアプリで共通。同期の時刻だけで消さず、最後に保存できた内容と比較する）
+let accountExit = null, accountSyncRunning = 0, accountTrust = false;
+const accountNative = () => typeof nativeAndroid !== 'undefined' && nativeAndroid;
+const accountLogoutKeys = ['magi_sync_v1', 'magi_sync_deleted_v1', 'magi_sync_choices_v1'];
+const accountTabId = Math.random().toString(36).slice(2);
+const accountTabs = (() => { try { return accountNative() ? null : new BroadcastChannel('magi-tabs'); } catch (_) { return null; } })();
+function accountEditing() {
+  return !!document.querySelector('#agent-settings-panel .personal-actions:not([hidden])')
+    || [...document.querySelectorAll('#memory-editor textarea')].some(area => area.value !== area.defaultValue);
+}
+// 履歴を消すと失う、このタブの書きかけの印（中身は送らない）。一時チャットは消えないので数えないが、その間よけてある通常チャットの書きかけは数える
+function accountUnsent() {
+  const temporary = agentTemporary(), editing = accountEditing();
+  const drafts = [agentPrivacyState.suspended, agentPrivacyState.recovery].filter(saved => saved && !saved.deleted).map(saved => [saved.draft, saved.attachments]);
+  if (!temporary) drafts.push([agentInput.value, attachments]);
+  const written = drafts.filter(([draft, files]) => draft || files.length);
+  if (!written.length && !editing && (temporary || !agentBusy && !agentPrivacyState.preparing)) return '';
+  const edits = editing ? [...document.querySelectorAll('#agent-settings-panel textarea')].map(area => area.value) : [];
+  return accountTabId + ':' + window.MagiWebHistory.hash(JSON.stringify([written, edits]));
+}
+// 消すのを待つ間に変わったかを比べる、この画面の内容。一時チャットも含む。最後に確かめた直後、最初に待つ前に取る
+function accountScreen() {
+  return { talk: JSON.stringify([currentSessionId, agentHistory, agentBusy, agentPrivacyState.preparing]),
+    words: JSON.stringify([accountUnsent(), agentTemporary(), agentInput.value, attachments, typeof agentShared === 'undefined' ? null : agentShared]) };
+}
+// 保存先を消し終えた後、画面も空にする。待つ間に書き足したものがあれば残し、true を返す（会話が進んでいれば、画面ごと残す）
+function accountResetCleared(before) {
+  const now = accountScreen(), talked = now.talk !== before.talk, changed = talked || now.words !== before.words;
+  agentInvalidateSuspended(null, changed);
+  if (!changed) resetAgent(true);
+  else if (!talked && !agentTemporary()) resetAgent(true, true);
+  return changed;
+}
+accountTabs?.addEventListener('message', ({ data }) => {
+  // left は、消し終えた後の確かめ直し。画面に残っている一時チャットも知らせる
+  const unsent = accountUnsent() || data?.left && agentTemporary() && (agentInput.value || attachments.length || agentHistory.length) && accountTabId;
+  if (!unsent) return;
+  if (data?.ask) accountTabs.postMessage({ answer: data.ask, unsent });
+  // 本人が消すと決めた書きかけ。その後に変わっていれば残す。一時チャット中は、一時チャットには触らない
+  else if (Array.isArray(data?.discard) && data.discard.includes(unsent)) {
+    if (agentTemporary()) { agentInvalidateSuspended(null); closeAgentPanels(); } else resetAgent(true);
+  }
+});
+// ほかのタブの書きかけを集める。答えないタブ（休止中など）は分からないが、そのタブが自分で書きかけを残す（resetAgent・agentInvalidateSuspended の keepDraft）
+async function accountOtherTabs(left = false) {
+  if (!accountTabs) return [];
+  const ask = Math.random().toString(36).slice(2), found = [];
+  const listen = ({ data }) => { if (data?.answer === ask && typeof data.unsent === 'string') found.push(data.unsent); };
+  accountTabs.addEventListener('message', listen);
+  accountTabs.postMessage({ ask, left });
+  await new Promise(done => setTimeout(done, 300));
+  accountTabs.removeEventListener('message', listen);
+  return found.sort();
+}
+// data は利用者の内容、stamp は同期の状態も含めた印
+function accountLocalCopy(tabs) {
+  const chats = agentStoredSessions(), settings = ACCOUNT_SETTINGS.map(key => localStorage.getItem(key));
+  const current = ['magi_current_history', 'magi_current_history_id', 'magi_current_session_id', 'magi_current_shared'].map(key => safeGet(key));
+  // safeGet は新しい履歴を返すため、移行前の保存が残っていないかは直接調べる。
+  current.push(localStorage.getItem('magi_saved_sessions'));
+  const pending = [agentHistory, currentSessionId, agentInput.value, attachments.length, accountUnsent(), agentTemporary(), agentBusy, agentPrivacyState.preparing];
+  const data = JSON.stringify([chats, settings, current, pending, tabs]);
+  return { chats, settings, current, tabs, data, stamp: JSON.stringify([data, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
+}
+function accountCanClear(copy, owner, report) {
+  const { chats, settings, current } = copy;
+  const s = accountSync.state();
+  if (accountOtherOwner || s.owner && s.owner !== owner || copy.tabs.length || agentTemporary() || accountUnsent()) return false;
+  if (accountNative() ? !nativeHistory?.active || agentCurrentRestore || sharedLoading || historyLoading : !webHistory?.loaded || webHistory.mode !== 'idb') return false;
+  if (accountLogoutKeys.slice(1).some(key => Object.keys(JSON.parse(localStorage.getItem(key) || '{}')).length)) return false;
+  const matches = (id, history) => history == null || Array.isArray(history) && (!history.length || chats.some(chat => chat.id === id && JSON.stringify(chat.history) === JSON.stringify(history)));
+  const [history, historyId, sessionId, shared, legacy] = current, previous = JSON.parse(legacy || '[]');
+  if (!matches(currentSessionId, agentHistory) || !matches(historyId || sessionId, JSON.parse(history || '[]')) ||
+      JSON.parse(shared || 'null') || !Array.isArray(previous) || previous.length) return false;
+  if (!chats.length && settings.every(value => value === null)) return true;
+  if (!report || report.skipped || report.full || !s.on || s.owner !== owner || s.epoch !== account.user.epoch ||
+      s.cleared !== localStorage.getItem('magi_history_cleared')) return false;
+  const saved = (key, value) => value !== null && !s.items[key]?.skip && s.items[key]?.hash === window.MagiWebHistory.hash(value);
+  return chats.every(row => {
+    const chat = accountCleanChat(row);
+    return chat && saved('chat:' + chat.id, JSON.stringify(chat));
+  }) && settings.every((value, i) => value === null || saved('set:' + ACCOUNT_SETTINGS[i], accountCleanSetting(ACCOUNT_SETTINGS[i], value)));
+}
+function accountSyncLabel() {
+  if (!navigator.onLine) return tr('Offline', 'オフライン');
+  if (!accountSyncing()) return tr('Sync stopped', '同期停止中');
+  if (accountSyncRunning) return tr('Syncing…', '同期中…');
+  if (accountChoice() || accountSyncNote) return tr('Check sync status', '同期状況を確認してください');
+  if (accountTimer) return tr('Waiting to sync', '同期待ち');
+  const at = accountSync.state().at, day = new Date(at).toDateString() === new Date().toDateString() ? {} : { month: 'short', day: 'numeric' };
+  return at ? tr('Synced at ', '同期済み · ') + new Date(at).toLocaleString(tr('en', 'ja'), { ...day, hour: '2-digit', minute: '2-digit' })
+    : tr('Waiting to sync', '同期待ち');
+}
+function accountExitText() {
+  const phase = accountExit.phase;
+  if (phase === 'saving') return tr('Saving changes…', '変更を保存しています…');
+  if (phase === 'sending') return tr('Signing out…', 'サインアウトしています…');
+  if (phase === 'clearing') return tr('Removing local data…', 'この端末のデータを削除しています…');
+  if (phase === 'failed') return tr('Could not confirm sign-out. Check your connection and retry.', 'サインアウトを確認できませんでした。接続を確認して再試行してください。');
+  return (accountExit.changed ? tr('Something changed after you were asked. Please choose again. ', '確認の後に内容が変わりました。もう一度選んでください。') : '')
+    + tr('Some chats or settings may be on this device only. Deleting them also removes images, memories and unsent changes, including those in other tabs. You cannot undo this. Synced data stays in your account.',
+      'この端末にしかない会話や設定があるか、同期を確認できません。削除すると、画像・記憶・未送信の変更（ほかのタブの入力を含む）も消え、元に戻せません。同期済みのデータはアカウントに残ります。');
+}
+const accountClearNote = () => tr('Synced MAGI data will be removed from this device.', '同期済みの MAGI データはこの端末から削除します。');
+const accountProviderNote = () => tr('You may still be signed in to Google or other providers.', 'Google などの外部サービスにはサインインしたままの場合があります。');
+async function accountLogout(choice = '', all = false) {
+  if (accountBusy || !account?.user) return;
+  const owner = account.user.ref, before = accountExit?.owner === owner ? accountExit : null;
+  if (choice && !before) return;
+  if (choice) all = before.all;
+  // 再試行に引き継ぐもの。data は残すか消すかを聞いた時点の中身、safe はすべてアカウントにあると確かめた中身
+  const exit = { owner, all, choice, data: before?.data, safe: before?.safe };
+  const phase = value => { accountExit = { ...exit, phase: value }; renderAccount(); };
+  accountBusy = true; setAccountNote('');
+  let signedOut = false, cleared = false, failedClear = false, unconfirmed = false, elsewhere = false;
+  try {
+    phase('saving');
+    clearTimeout(accountTimer); accountTimer = 0;
+    const send = () => account?.user?.ref === owner ? accountSync.run(owner).catch(() => null) : null;
+    // 進行中の同期は直前の変更を含まない場合がある。終了後にもう一度だけ送る。
+    const results = await Promise.race([
+      Promise.all([accountSyncing() && send().then(send), typeof sendAchievements === 'function' && sendAchievements(true)]),
+      new Promise(done => setTimeout(done, 5000))
+    ]);
+    const tabs = await accountOtherTabs();
+    if (account?.user?.ref !== owner) return;
+    let copy = null, safe = false;
+    try {
+      copy = accountLocalCopy(tabs);
+      // セッションが先に終わっていると同期し直せない。前に確かめた中身のままなら、その結果を使う
+      safe = copy.data === before?.safe || accountCanClear(copy, owner, results?.[0]);
+    } catch (_) {} // 読めないものは未同期として扱う
+    // 「消す」は、聞いた時点の中身にだけ効く。その後に増えた・変わったものがあれば、もう一度聞く
+    const agreed = choice === 'clear' && !!copy && copy.data === before.data;
+    exit.data = copy?.data; exit.safe = safe ? copy.data : undefined;
+    if (choice !== 'keep' && !safe && !agreed) {
+      exit.changed = choice === 'clear' && !!copy; exit.choice = '';
+      phase('choose');
+      if (!copy) setAccountNote(tr('Storage unavailable. Keep local data and sign out, or retry later.', '保存先を読み込めません。データを残してサインアウトするか、後でやり直してください。'), 'error');
+      return;
+    }
+    const clear = choice !== 'keep';
+    phase('sending');
+    await accountRequest('POST', 'logout', { all, forget: !accountTrust || all }).catch(error => {
+      if (error.status !== 401) throw error;
+      unconfirmed = all; // この端末は終わっている。ほかの端末まで終わったかは、ここからは分からない
+    });
+    if (account?.user?.ref !== owner) return;
+    signedOut = true;
+    clearTimeout(accountTimer); accountTimer = 0;
+    // セッション失効が確定した後だけ消す。通信中に変化した場合は、消さずに知らせる。
+    let changed = false;
+    try {
+      if (clear) {
+        phase('clearing');
+        changed = copy.stamp !== accountLocalCopy(tabs).stamp;
+      }
+    } finally { accountSync.leave(owner); }
+    if (changed) throw new Error('local_changed');
+    if (clear) {
+      const rows = new Map(copy.chats.map(row => [row.id, JSON.stringify(row)]));
+      await accountClearLocalMagi(stored => stored.length === rows.size && stored.every(row => rows.get(row.id) === JSON.stringify(row)), copy.settings);
+      if (tabs.length) accountTabs.postMessage({ discard: tabs });
+      for (const key of accountLogoutKeys) localStorage.removeItem(key);
+      cleared = true;
+      // 通信中に書き始めた別のタブの内容は残る。共有端末で「消した」とだけ伝えない
+      elsewhere = (await accountOtherTabs(true)).length > 0;
+    }
+  } catch (_) {
+    if (account?.user?.ref !== owner) return;
+    if (!signedOut) { phase('failed'); return; }
+    failedClear = true;
+  } finally {
+    accountBusy = false;
+    if (account?.user?.ref !== owner) accountExit = null;
+    else if (signedOut) {
+      accountExit = null;
+      try { if (!accountNative() && (!accountTrust || all)) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
+      accountTrust = false;
+      const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
+        : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。') : tr('Signed out.', 'サインアウトしました。');
+      accountExitDone(result + ' ' + (failedClear ? tr('Local data may remain. Check this device before leaving.', '端末内のデータが残っている場合があります。離れる前にご確認ください。')
+        : elsewhere ? tr('Saved MAGI data was cleared, but another tab still has unsent input or a temporary chat. Close that tab before leaving.', '保存済みの MAGI データは削除しましたが、ほかのタブに入力中の内容か一時チャットが残っています。離れる前にそのタブを閉じてください。')
+        : cleared ? tr('MAGI data saved on this device was cleared.', 'この端末に保存した MAGI データを削除しました。')
+          + (accountTabs ? tr(' If MAGI is open in another tab, check it and close it.', 'ほかのタブで MAGI を開いているときは、内容を確認して閉じてください。') : '') : tr('Local data kept.', 'この端末のデータは残っています。')), failedClear || unconfirmed || elsewhere);
+    } else accountExitShow();
+    renderAccount();
+  }
+}
+// サーバーでは終わっていて、応答だけが届かなかったサインアウト。期限切れとして扱わず、選んだとおりに端末の片付けまで済ませる
+function accountExitFinish() {
+  if (accountBusy || accountExit?.phase !== 'failed' || accountExit.owner !== account?.user?.ref) return false;
+  accountLogout(accountExit.choice, accountExit.all);
+  return true;
+}
+function accountExitControls(container, addButton, cancel) {
+  const failed = accountExit.phase === 'failed';
+  const p = document.createElement('p');
+  p.className = failed ? 'account-alert is-error' : 'account-lead';
+  p.setAttribute('role', failed ? 'alert' : 'status');
+  p.textContent = accountExitText();
+  container.append(p);
+  if (accountBusy) return;
+  if (failed) addButton('retry-logout', tr('Retry', '再試行'), () => accountLogout(accountExit.choice, accountExit.all));
+  else {
+    addButton('keep-logout', tr('Keep local data and sign out', '端末に残してサインアウト'), () => accountLogout('keep'));
+    if (accountExit.data) addButton('clear-logout', tr('Delete local data and sign out', '端末から削除してサインアウト'), () => accountLogout('clear'));
+  }
+  addButton('cancel-logout', tr('Cancel', 'キャンセル'), () => { accountExit = null; setAccountNote(''); cancel(); });
+}
+function accountTrustOption(container) {
+  if (accountNative()) return;
+  const label = document.createElement('label'), input = document.createElement('input'), words = document.createElement('span'), hint = document.createElement('small');
+  input.type = 'checkbox'; input.checked = accountTrust;
+  input.addEventListener('change', () => { accountTrust = input.checked; });
+  label.className = 'account-trust';
+  hint.textContent = tr('Leave off on a shared device: your next password sign-in will need a code.', '共有端末ではオフに。次にパスワードで入るときに確認コードを求めます。');
+  words.append(tr('Keep this browser trusted after sign-out', 'サインアウト後もこのブラウザを信頼する'), hint);
+  label.append(input, words);
+  container.append(label);
+}
+// ACCOUNT_LOGOUT_END
     const accountButton = document.querySelector('[data-act="account"]'), signInButton = document.getElementById('btn-sign-in');
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
@@ -20008,7 +20259,9 @@ function accountReadSettings() {
       const before = account;
       const current = await accountRequest('GET', 'session');
       if (account !== before) return account;
+      if (!current.user && accountExitFinish()) return account;
       if (before && before.user?.ref !== current.user?.ref) {
+        accountExit = null; accountTrust = false;
         // 別タブで利用者が替わった。前の人のメニューや確認を引き継がない。
         clearTimeout(accountTimer);
         accountAsked = accountOtherOwner = false;
@@ -20051,8 +20304,7 @@ function accountReadSettings() {
       storage: localStorage, hash: window.MagiWebHistory.hash, now: () => Date.now(), request: accountRequest,
       newId: newSessionId,
       // 設定を書いている途中も待つ（受け取った設定で入力欄を書き直すと、下書きが消える）
-      busy: () => agentBusy || agentPrivacyState.preparing || agentTemporary() || !!document.querySelector('#agent-settings-panel .personal-actions:not([hidden])')
-        || [...document.querySelectorAll('#memory-editor textarea')].some(area => area.value !== area.defaultValue),
+      busy: () => agentBusy || agentPrivacyState.preparing || agentTemporary() || accountEditing(),
       cleanChat: accountCleanChat, cleanSetting: accountCleanSetting, mergeSetting: accountMergeSetting, takeSetting: accountTakeSetting, startSettings: accountOwnName,
       readChats() {
         // IndexedDB を開けていない間の空の一覧を、本物の一覧とみなさない
@@ -20107,13 +20359,19 @@ function accountReadSettings() {
       } catch (_) {}
       return false;
     }
-    async function accountClearLocalMagi() {
-      await agentClearWebHistory();
-      ACCOUNT_SETTINGS.forEach(key => { try { localStorage.removeItem(key); } catch (_) {} });
+    async function accountClearLocalMagi(unchanged, settings) {
+      let left = await agentClearWebHistory(unchanged);
+      const typed = left && accountEditing();
+      // 会話を消すのを待つ間に、別のタブが書いた設定は残す（settings は、消してよいと確かめた値）
+      ACCOUNT_SETTINGS.forEach((key, i) => {
+        const now = localStorage.getItem(key);
+        if (settings && now !== null && now !== settings[i]) left = true; else localStorage.removeItem(key);
+      });
       refreshAgentPersonalization();
       const panel = document.getElementById('agent-settings-panel');
-      if (panel) agentRefreshImportedSettings(panel, ACCOUNT_SETTINGS);
-      else { agentReplyModeValue = undefined; renderAgentReplyMode(); }
+      if (!panel) { agentReplyModeValue = undefined; renderAgentReplyMode(); }
+      else if (!typed) agentRefreshImportedSettings(panel, ACCOUNT_SETTINGS); // 書き始めた設定の欄は、空の値で上書きしない
+      if (left) throw new Error('settings_changed');
     }
     // 別のアカウントのデータが残っているときの確認後に同期を始める（clearLocal: true で端末側を消してから同期）
     async function accountResolveOtherOwner(clearLocal) {
@@ -20183,6 +20441,7 @@ function accountReadSettings() {
     }
     // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
     function accountSignedOut() {
+      if (accountExitFinish()) return;
       clearTimeout(accountTimer);
       account = { ...account, user: null }; accountOtherOwner = false; accountView = 'signin';
       restoreMeditation();
@@ -20208,7 +20467,7 @@ function accountReadSettings() {
     }
     async function runAccountSync() {
       accountTimer = 0; accountRanAt = Date.now();
-      if (!accountSyncing()) return;
+      if (!accountSyncing() || accountExit && accountBusy) return;
       const owner = account.user.ref;
       if (webHistory && !webHistory.loaded) { // 保存した会話を開いている途中。開き終わるか、開けないと分かるまで待つ
         await webHistory.ready;
@@ -20221,13 +20480,14 @@ function accountReadSettings() {
         accountTold = message;
       };
       try {
+        accountSyncRunning++; renderAccount();
         const report = await accountSync.run(owner);
         if (account.user?.ref !== owner) return;
         if (!report) accountTouch(); // 別のタブが同期していた。この画面の変化が入っていないことがあるので、あとでもう一度
         if (report && !report.full) accountTold = '';
         if (report && !accountChoice()) accountRename();
         if (report?.full) tell(tr('Your account storage is full. Newer chats stay on this device only.', 'アカウントの保存量が上限です。新しい会話はこの端末だけに残ります。'));
-        else if (report) accountSyncNote = ''; // 同期しない会話（画像つきなど）があることは、FAQ に書いてある
+        else if (report) accountSyncNote = report.skipped ? tr('Some chats stay on this device only.', 'この端末にだけ保存される会話があります。') : '';
         if (accountChoice() && !accountAsked) {
           accountAsked = true;
           if (!accountDialog.open) showToast(tr('Your custom instructions differ between this device and your account. Choose which to use from the account icon.', 'カスタム指示が、この端末とアカウントで違います。どちらを使うかを、アカウントのアイコンから選んでください。'), 'warn');
@@ -20248,7 +20508,7 @@ function accountReadSettings() {
           if (document.visibilityState === 'visible') accountTouch(60000);
         }
       } finally {
-        renderAccount();
+        accountSyncRunning--; renderAccount();
       }
     }
     async function accountStart(intent, method, more, buttonValue = '') {
@@ -20301,6 +20561,20 @@ function accountReadSettings() {
       accountView = view; setAccountNote('');
       renderAccount(true, focusKey);
     }
+    function accountHelp(container) {
+      const details = document.createElement('details'), summary = document.createElement('summary');
+      details.className = 'account-help';
+      summary.textContent = tr('Trouble signing in?', 'サインインできない場合');
+      details.append(summary);
+      for (const message of [
+        tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
+        tr('Lost your passkey? Try another device with the passkey or a linked sign-in method.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。'),
+        tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときは回復コードを使えます。')
+      ]) {
+        const p = document.createElement('p'); p.textContent = message; details.append(p);
+      }
+      container.append(details);
+    }
     // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
     function renderAccount(opened = false, focusKey = '') {
       paintAccountButton();
@@ -20309,7 +20583,8 @@ function accountReadSettings() {
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
       const switching = !!user && accountView === 'switch-account';
       const guest = !user && !accountView; // 未サインインのメニュー
-      const centered = !guest && (!user || switching);
+      const leaving = user && accountExit?.owner === owner;
+      const centered = !guest && (!user || switching || !!leaving);
       accountDialog.classList.toggle('centered', centered);
       accountDialog.classList.toggle('sign-in', !user && !guest);
       accountButton.setAttribute('aria-expanded', String(!centered));
@@ -20333,6 +20608,7 @@ function accountReadSettings() {
       function row(value, label, run, state, icon) {
         const button = document.createElement('button');
         button.type = 'button'; button.dataset.value = value; button.disabled = accountBusy;
+        if (!centered) icon = ({ achievements: 'trophy', manage: 'settings', logout: 'logout' })[value] || icon;
         button.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="setting-name"></span>' + (state === undefined ? '' : '<span class="setting-value"></span>');
         button.querySelector('.setting-name').textContent = label;
         if (state !== undefined) button.lastChild.textContent = state;
@@ -20358,7 +20634,7 @@ function accountReadSettings() {
         for (const [value, label, url] of [['privacy', tr('Privacy', '個人情報保護'), legalUrls[1]], ['terms', tr('Terms', '規約'), legalUrls[0]]]) // 言葉と順番は、下の帯（.copyright-text）と同じ
           row(value, label, () => { accountDialog.close(); window.open(url, '_blank', 'noopener'); });
       } else if (!user) {
-        title(tr('Sign in / Create account', 'サインイン / アカウント作成'));
+        title(tr('Sign in', 'サインイン'));
         text(tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
         note('account-alert');
         if (!account?.enabled) {
@@ -20387,14 +20663,20 @@ function accountReadSettings() {
             divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
             accountOptions.append(divider);
           }
-          const btn = big('email', tr('Sign in with email or passkey', 'メールアドレスかパスキーでサインイン'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
+          const btn = big('email', tr('Email or passkey', 'メール・パスキーで入る'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
           addBadge(btn, 'passkey');
-          big('email-signup', tr('Create account with email or passkey', 'メールアドレスかパスキーで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'), undefined, 'key');
+          big('email-signup', tr('Create an account with email or passkey', 'メール・パスキーで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
         }
+        accountHelp(accountOptions);
         // 「サインイン」でも、初めての人はアカウントができる。押す前に読めるようにする
         const terms = text('', 'account-small');
         terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
         terms.querySelectorAll('a').forEach((link, i) => { link.href = legalUrls[i]; link.target = '_blank'; link.rel = 'noopener'; });
+      } else if (leaving) {
+        title(accountExit.all ? tr('Sign out everywhere', 'すべての端末からサインアウト') : tr('Sign out', 'サインアウト'));
+        note('account-alert');
+        accountExitControls(accountOptions, big, () => showAccountView('', 'logout'));
+        text(accountProviderNote(), 'account-small');
       } else if (switching) {
         title(tr('Previous account data found', '別のアカウントのデータが残っています'));
         text(tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.',
@@ -20412,6 +20694,7 @@ function accountReadSettings() {
         head.querySelector('.account-name').textContent = user.name || tr('Signed in', 'サインイン中');
         head.querySelector('.account-name + p').textContent = user.methods.map(methodName).join(' · ');
         line();
+        if (accountSyncing()) text(accountSyncLabel(), 'account-sync').setAttribute('role', 'status');
         const top = accountOptions.childElementCount; // 同期について知らせることがあるときだけ、下に線を足す
         if (accountOtherOwner) {
           text(tr('This device has chats or settings from another account. Sync is paused until you choose.', 'この端末に別のアカウントの会話や設定が残っているため、同期を止めています。'));
@@ -20432,27 +20715,34 @@ function accountReadSettings() {
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
         line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => { accountDialog.close(); location.assign('/account/'); }, '›');
-        row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
-          // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
-          // 動いている同期は直前の変更を含まないことがあるので、終わってからもう一度動かす
-          const send = () => accountSync.run(owner).catch(() => {});
-          await Promise.race([Promise.all([accountSyncing() && send().then(send), sendAchievements(true)]), new Promise(done => setTimeout(done, 5000))]);
-          if (account.user?.ref !== owner) return;
-          // 別のタブで先にサインアウトしていれば 401。もう済んでいるので、成功として扱う
-          await accountRequest('POST', 'logout', {}).catch(error => { if (error.status !== 401) throw error; });
-          if (account.user?.ref !== owner) return;
-          clearTimeout(accountTimer);
-          accountSync.leave(owner);
-          accountOtherOwner = false;
-          account = { ...account, user: null };
-          restoreMeditation();
-          accountDialog.close();
-          showToast(tr('Signed out. Chats on this device are kept.', 'サインアウトしました。この端末の会話は残っています。'), 'info');
-        }));
+        line();
+        accountTrustOption(accountOptions);
+        row('logout', tr('Sign out', 'サインアウト'), () => accountLogout());
+        text(accountClearNote() + ' ' + accountProviderNote(), 'account-provider');
       }
       if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
     }
     // view は、未サインインで開く画面（'' はメニュー、'signin' は中央のサインイン）。伝えることが残っていれば、メニューでなくサインインの画面を開く
+    function accountExitShow() {
+      if (!accountDialog.open) {
+        openAccount('logout');
+        if (!accountDialog.open) showToast(accountExitText(), 'warn');
+      } else renderAccount(true);
+    }
+    function accountExitDone(message, warning) {
+      accountOtherOwner = false;
+      account = { ...account, user: null };
+      restoreMeditation();
+      paintAccountButton();
+      // 共有端末で見落とさないように、確かめてほしいことは閉じるまで出しておく
+      if (warning) {
+        setAccountNote(message, 'error'); accountView = 'signin';
+        if (accountDialog.open) renderAccount(true); else openAccount('signin');
+        if (accountDialog.open) return;
+      }
+      accountDialog.close();
+      showToast(message, warning ? 'warn' : 'info');
+    }
     function openAccount(view = '', opener = accountButton) {
       if (overlayActive() || accountDialog.open || magiExpanded()) return;
       closeSuggest();
@@ -20468,6 +20758,7 @@ function accountReadSettings() {
       button: accountButton, closeBtn: document.getElementById('account-close'), anchor: accountButton,
       onClose: () => {
         accountView = '';
+        if (!accountBusy) { accountExit = null; accountTrust = false; }
         if (!accountBusy || !account?.user) setAccountNote(''); // 一度見せた結果は、次に開いたメニューへ残さない
       },
       onFocusReturn: () => {
@@ -20489,6 +20780,7 @@ function accountReadSettings() {
       try { await refreshAccount(transfer); }
       catch (_) {
         restoreMeditation();
+        if (result === 'sign-out') showToast(tr('Sign-out is pending. Reconnect and check Account.', 'サインアウトはまだ完了していません。再接続してご確認ください。'), 'warn');
         // 読めなければボタンを出さず、再接続時かタブに戻ったときに初期化からやり直す。
         const retry = () => {
           if (document.visibilityState !== 'visible') return;
@@ -20504,7 +20796,7 @@ function accountReadSettings() {
       accountButton.hidden = false;
       // 外部リンクからの #account=... 偽装を防ぐため、sign-in 以外の結果は、このブラウザから開始した直後だけ扱う
       let started = false;
-      if (result && result !== 'sign-in') try {
+      if (result && !['sign-in', 'sign-out'].includes(result)) try {
         started = Date.now() - Number(localStorage.getItem(accountStartKey) || 0) < 3600000;
         localStorage.removeItem(accountStartKey);
         if (!started || !['signed-in', 'created'].includes(result)) localStorage.removeItem(accountPendingMethodKey);
@@ -20518,7 +20810,8 @@ function accountReadSettings() {
         } catch (_) {}
       }
       if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
-      accountAutoSync(arrived, true);
+      // 管理画面からのサインアウトで、停止中の同期や別の人のデータの取り込みを始めない。
+      if (result !== 'sign-out') accountAutoSync(arrived, true);
       paintAccountButton();
       const own = (table, key) => hasOwn(table, key) ? table[key] : undefined;
       const syncStarted = accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : '';
@@ -20545,11 +20838,23 @@ function accountReadSettings() {
         setAccountNote(msg, result === 'delete-finished' ? 'info' : 'error', result === 'password-off');
         openAccount('signin');
       }
-      accountTouch(1500);
+      // 管理画面からの操作は同じタブで一度だけ受け取り、URL だけでは実行しない。
+      if (result === 'sign-out') {
+        let action;
+        try {
+          action = JSON.parse(sessionStorage.getItem('tk.logout'));
+          sessionStorage.removeItem('tk.logout');
+        } catch (_) {}
+        if (account.user && action?.owner === account.user.ref && Date.now() - action.at < 60000) {
+          openAccount('logout');
+          accountLogout('', action.all === true);
+        } else showToast(tr('Sign-out not confirmed. Check Account.', 'サインアウトを確認できませんでした。アカウントをご確認ください。'), 'warn');
+      } else accountTouch(1500);
       // 開いたままで何もしていない間は、通信しない。ほかの端末の変更は、MAGI を触ったときに受け取る（続けて使っている間は、多くても1分に1回）
       for (const type of ['pointerdown', 'keydown', 'focusin']) document.getElementById('agentdock').addEventListener(type, () => {
         if (!accountTimer && Date.now() - accountRanAt > 60000) accountTouch(0);
       }, { capture: true, passive: true });
+      window.addEventListener('offline', () => { if (account?.user) renderAccount(); });
       window.addEventListener('online', () => { saveMeditation(); sendAchievements(); accountTouch(500); });
       document.addEventListener('visibilitychange', () => {
         // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る

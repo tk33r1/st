@@ -8,7 +8,8 @@
 //   GET  /user/api/app/start      Android アプリのサインインを始める（アプリが端末のブラウザで開く）
 //   GET  /user/app                アプリへ戻るページ。ふだんはアプリがこの URL を受け取り、開かなかったときだけボタンを出す
 //   POST /user/api/app/token      アプリが、戻ってきた1回限りの合図を、アプリ用の合い鍵に替える
-//   POST /user/api/logout         サインアウト（all: true で全端末）
+//   POST /user/api/logout         サインアウト（all: true で全端末、forget: true でこのブラウザの信頼も解除）
+//   POST /user/api/browser/forget セッションを保ったままこのブラウザの信頼を解除
 //   GET  /user/api/devices        サインイン中の端末の一覧
 //   POST /user/api/devices/sign-out ほかの端末を1つ（id）か、全部（others: true）サインアウトする
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
@@ -998,14 +999,28 @@ async function removeMethod(request, env, log, ctx) {
   return json({ result }, 200, [cookie(BROWSER, '', 0)]);
 }
 
+// Cookie は複数の利用者が共有しうる。現在のアカウントに対応する照合用の行だけを消す。
+async function forgetBrowserStatement(request, env, user) {
+  const token = readCookie(request, KNOWN);
+  return env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser' AND id = ?2")
+    .bind(user.id, token ? await sha256(token) : '');
+}
+async function forgetBrowser(request, env) {
+  const user = await requireSyncUser(request, env, { write: true });
+  const statement = await forgetBrowserStatement(request, env, user);
+  await statement.run();
+  return json({ done: true });
+}
+
 async function logout(request, env) {
   const user = await requireUser(request, env, { write: true });
-  const { all } = await readJson(request, 1000);
+  const { all, forget } = await readJson(request, 1000);
   // すべての端末のときは、入ったことのあるブラウザも忘れる（失くした端末に、パスワードが残っていることがある）
   await env.DB.batch(all === true
     ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id), env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser'").bind(user.id),
       env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id)]
-    : [env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(user.hash)]);
+    : [env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(user.hash),
+      ...(forget === true && !fromApp(request) ? [await forgetBrowserStatement(request, env, user)] : [])]);
   note(request, { result: all === true ? 'all-out' : 'this-out' });
   return json({ user: null }, 200, [cookie(SESSION, '', 0)]);
 }
@@ -1399,6 +1414,7 @@ const ROUTES = {
   [`POST ${CODE_PATH}`]: codeAnswer,
   'POST /user/api/app/token': appExchange,
   'POST /user/api/logout': logout,
+  'POST /user/api/browser/forget': forgetBrowser,
   'GET /user/api/devices': devices,
   'POST /user/api/devices/sign-out': signOutDevices,
   'POST /user/api/delete': removeAccount,
