@@ -3845,18 +3845,28 @@
         #remote-badge { align-self: stretch }
     }
 
-    /* 件数はベルの横に並べる。帯（22px）は VS Code と同じで上にはみ出す余地がなく、重ねると MAGI の入力欄の背景に隠れる */
     #notif-bell {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: var(--space-2);
-      padding-inline: var(--space-4);
       cursor: pointer;
       color: var(--secondary-color);
       justify-content: center;
       align-self: stretch;
       min-width: 24px;
       margin-right: -4px;
+    }
+    /* 未読の印は VS Code の bell-dot と同じ。16px の絵の (12, 4) に半径 3px の点を重ね、まわりのベルの線を 1px 空ける。件数は title に出す */
+    #notif-bell.has-unread svg { mask: radial-gradient(circle at 12px 4px, transparent 4px, #000 4.5px) } /* ds-ok: マスクの不透明 */
+    #notif-bell.has-unread::after {
+      content: '';
+      position: absolute;
+      top: calc(50% - 7px);
+      left: calc(50% + 1px);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
     }
 
     #notif-bell svg { display: block }
@@ -4475,7 +4485,7 @@
     .ds-actions, .account-actions { display: flex; justify-content: flex-end; gap: var(--space-8); margin-top: var(--space-20) }
 
     /* 小さい印 */
-    .ds-badge, .nav-badge, .panel-badge, #notif-count {
+    .ds-badge, .nav-badge, .panel-badge {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -5470,7 +5480,7 @@
           <span id="status-pos"><span data-ja="行 1,">Ln 1,</span> <span data-ja="列 1">Col 1</span></span>
           <span id="status-lang" class="text-primary"><span>Shell</span></span>
           <button id="notif-bell" title="No new notifications" data-ja-title="新しい通知はありません" data-ja-aria="通知"
-            aria-label="Notifications"><svg aria-hidden="true" width="16" height="16" stroke-width="1.8"><use href="#ic-bell" /></svg><span id="notif-count" class="hidden">0</span></button>
+            aria-label="Notifications"><svg aria-hidden="true" width="16" height="16" stroke-width="1.8"><use href="#ic-bell" /></svg></button>
         </div>
       </div>
       <span class="copyright-text text-dim whitespace-nowrap"><span>© <span
@@ -18915,13 +18925,10 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     const notifications = [];        // persisted history, most recent first
     let unreadNotifications = 0;
     const notifBell = document.getElementById('notif-bell');
-    const notifCount = document.getElementById('notif-count');
     const notifCenter = document.getElementById('notif-center');
     const notifList = document.getElementById('notif-center-list');
 
     function updateNotifBell() {
-      notifCount.textContent = unreadNotifications > 99 ? '99+' : String(unreadNotifications);
-      notifCount.classList.toggle('hidden', unreadNotifications === 0);
       notifBell.classList.toggle('has-unread', unreadNotifications > 0);
       // Write through the data-* cache applyChrome() reads, or a later language switch
       // would restore the stale title this function just replaced.
