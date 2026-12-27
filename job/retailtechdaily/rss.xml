@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Sun, 27 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Sun, 27 Dec 2026 05:37:52 +0900</lastBuildDate>
+    <pubDate>Mon, 28 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Mon, 28 Dec 2026 06:14:41 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月28日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261228/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261228/</guid>
+      <pubDate>Mon, 28 Dec 2026 08:00:00 +0900</pubDate>
+      <description>セルフレジやセルフオーダーの「使いやすさ」と「店員の関わり方」が生活者の賛否を呼んでおり、店舗DXはUXの設計まで含めて評価される段階に入っています。 AIによる需要予測は単体の予測から、在庫・生産・調達を横断した判断支援へと広がりつつあります。</description>
+    </item>
     <item>
       <title>2026年12月27日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261227/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261214/</guid>
       <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
       <description>無人店舗が「点」から「面」へ広がり始めた。三洋堂書店が41店舗でHOUSEIの無人店舗ソリューションを導入し、ローソンも広島で病院職員向けのレジなし店舗を開店する。 無人化には後方業務の自動化が欠かせない。イオン北海道は無人店舗への自動運転配送を実証し、日本気象協会は需要予測サービス「サキミル」の受付を終了して予測基盤の見直しを迫っている。</description>
-    </item>
-    <item>
-      <title>2026年12月13日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261213/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261213/</guid>
-      <pubDate>Sun, 13 Dec 2026 08:00:00 +0900</pubDate>
-      <description>ローソンが茨城・新潟の27店舗でモバイルオーダーの実証実験を開始し、コンビニの事前注文モデルの検証が始まった。 セルフレジをめぐる生活者の反応が漫画を通じて広がっており、機械化と接客のバランスが改めて問われている。</description>
     </item>
   </channel>
 </rss>
