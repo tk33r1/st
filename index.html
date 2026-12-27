@@ -20509,6 +20509,7 @@ function accountReadSettings() {
         row('signup', tr('Create account', 'アカウントを作成'), () => showAccountView('signup'));
         line();
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
+        line();
         for (const [value, label] of [['terms', tr('Terms of Use', '利用規約')], ['privacy', tr('Privacy Policy', '個人情報保護方針')]])
           row(value, label, () => { accountDialog.close(); window.open(`/${value}/`, '_blank', 'noopener'); });
       } else if (!user) {
@@ -21044,6 +21045,7 @@ function accountReadSettings() {
         if (accountNote) { if (accountOptions.childElementCount > top) line(); note(); }
         if (accountOptions.childElementCount > top) line();
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
+        line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => showAccountView('manage'), '›');
         row('logout', tr('Sign out', 'サインアウト'), () => accountAction(async () => {
           // 直前の変更（消した会話など）を送ってから出る。送れなくても、待つのは5秒まで（送れなかった分は、同じ人が戻ったときに送る）。
