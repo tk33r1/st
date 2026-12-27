@@ -11146,7 +11146,7 @@ function cleanAgentAlternativesItem(item) {
     }
     const readAchievements = () => { achState = achMerge(achSaved, achStored(achKey()), achState); };
     readAchievements();
-    for (const id of ['pal', 'thm', 'lang', 'ext', 'all', 'who']) achState.got[id] ||= Date.now(); // 見本だけ: 「自分好みにする」を、そろえた形で見せる
+    for (const id of ['pal', 'thm', 'lang', 'all', 'who', 'rej', 'pic']) achState.got[id] ||= Date.now(); // 見本だけ: そろえた区分と、入れ替えた2つを取った形で見せる
     const achGot = a => !!achState.got[a.id];
     const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;
     const achCount = (list = ACHIEVEMENTS) => list.filter(achGot).length;
