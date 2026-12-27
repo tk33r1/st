@@ -3768,6 +3768,9 @@
       pointer-events: none;
     }
 
+    /* 返答の右下に出る操作のメニューは、通知より手前に出す（通知が重なると押せない）。同じ段なので、あとから足されるメニューが上になる */
+    body > .agent-hover-reactions, body > .message-actions-menu { z-index: var(--z-modal) }
+
     /* 言語を変えた直後も歯車を押せるよう、通知はアイコン列の内側に収める。 */
     [data-side="right"] #toast-container { right: 3.5rem }
     .toast {
@@ -11028,17 +11031,17 @@ function cleanAgentAlternativesItem(item) {
       { title: ['MAGI', 'MAGI'], items: [
         { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
         { id: 'tri', tier: 'b', name: ['Three minds', '三者三様'], desc: ['Read the three perspectives', '3人格の意見を読む'] },
+        { id: 'rct', tier: 'b', name: ['A quick reaction', 'ひとこと返す'], desc: ['React to a MAGI reply', '返答にリアクションを付ける'] },
         { id: 'way', tier: 's', need: 3, name: ['Different angles', '聞き方いろいろ'], desc: ['Try debate, fast and vote', '討議・高速・採決を試す'] },
         { id: 'img', tier: 's', name: ['See for yourself', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
-        { id: 'ten', tier: 's', need: 10, name: ['Old friends', 'なじみの相手'], desc: ['Ask MAGI 10 times', '10回相談する'] },
-        { id: 'rct', tier: 'b', name: ['A quick reaction', 'ひとこと返す'], desc: ['React to a MAGI reply', '返答にリアクションを付ける'] }
+        { id: 'ten', tier: 's', need: 10, name: ['Old friends', 'なじみの相手'], desc: ['Ask MAGI 10 times', '10回相談する'] }
       ] },
       { title: ['Make it yours', '自分好みにする'], items: [
         { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
+        { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
         { id: 'ext', tier: 'b', name: ['First extension', '最初の拡張'], desc: ['Install an extension', '拡張機能を1つ入れる'] },
-        { id: 'all', tier: 's', need: achExtensions.length, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
-        { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] }
+        { id: 'all', tier: 's', need: achExtensions.length, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] }
       ] },
       { title: ['Account', 'アカウント'], items: [
         { id: 'in', tier: 'b', name: ['Your own seat', '自分の席'], desc: ['Sign in to your account', 'アカウントにサインインする'] },
