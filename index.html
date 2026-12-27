@@ -3943,7 +3943,7 @@
     }
     @container (max-width: 420px) {
       .gs-body { --file-column: 44% }
-      /* 「開く ↗」まで1行に収める。英語は system を省く */
+      /* 「起動 ↗」まで1行に収める。英語は system を省く */
       .gs-caption { flex-wrap: wrap; gap: var(--space-2) var(--space-6) }
       .gs-net > button { padding-inline: var(--space-4) }
       .gs-kind > a > :last-child { margin-left: var(--space-4) }
@@ -6904,7 +6904,7 @@ function cleanAgentAlternativesItem(item) {
       for (const side of net.parentElement.children) side.setAttribute('aria-pressed', String(side === net));
     }
     editorRoot.addEventListener('click', async (e) => {
-      // 1回目で選んだ側の言葉を見せ、Web3 は「開く」かもう一度押したときに移る
+      // 1回目で選んだ側の言葉を見せ、Web3 は「起動」かもう一度押したときに別タブで開く
       const net = e.target.closest('.gs-net > button');
       if (net) {
         const link = net.closest('.gs-caption').querySelector('.gs-kind > a');
@@ -6912,13 +6912,10 @@ function cleanAgentAlternativesItem(item) {
         else link.dispatchEvent(new MouseEvent('click', e)); // Ctrl や ⌘ を押していれば、それも伝わる
         return;
       }
-      // 一時チャット・回答の途中・書きかけは、このタブを離れると消えるので、新しいタブで開く
+      // 開いたら、この画面（Web2）を選んだ形に戻しておく
       const web3 = e.target.closest('.gs-kind > a');
       if (web3) {
-        web3.target = agentBusy || agentTemporary() || agentInput.value.trim() || attachments.length || agentPrivacyState.attachmentJobs ? '_blank' : '';
-        // 戻ってきたときに、この画面（Web2）を選んだ形にしておく
-        const back = () => selectNet(web3.closest('.gs-caption').querySelector('.gs-net > button'));
-        if (web3.target) setTimeout(back); else addEventListener('pagehide', back, { once: true });
+        setTimeout(() => selectNet(web3.closest('.gs-caption').querySelector('.gs-net > button')));
         return;
       }
       const file = e.target.closest('.gs-file');
@@ -10666,7 +10663,7 @@ function cleanAgentAlternativesItem(item) {
           <div id="header-job-title" class="text-secondary dynamic-job-title">${esc(config.job_title)}</div>
           <div class="gs-caption">
             <span class="gs-net" role="group" aria-label="${tr('Switch between Web2 and Web3', 'Web2 と Web3 の切り替え')}"><button type="button" aria-pressed="true">Web2</button><button type="button" aria-pressed="false">Web3</button></span>
-            <div class="gs-kind" aria-live="polite"><div>${tr('single HTML file', '単一HTMLシステム')}</div><a href="${WEB3_URL}">${tr('standalone<span class="gs-long"> system</span>', '自己完結型システム')}<span>${tr('Open', '開く')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a></div>
+            <div class="gs-kind" aria-live="polite"><div>${tr('single HTML file', '単一HTMLシステム')}</div><a href="${WEB3_URL}" target="_blank" rel="noopener noreferrer">${tr('standalone<span class="gs-long"> system</span>', '自己完結型システム')}<span>${tr('Launch', '起動')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="sr-only">${tr(' (opens in a new tab)', '（別タブで開く）')}</span></span></a></div>
           </div>
         </div>
       </div>

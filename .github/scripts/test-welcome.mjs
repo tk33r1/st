@@ -968,7 +968,7 @@ test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近く�
   }
 });
 
-test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で同じタブのまま移る。web3 は拡張機能を入れなくても使える', async t => {
+test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別タブに開く。web3 は拡張機能を入れなくても使える', async t => {
   for (const [width, lang] of [[1440, 'ja'], [390, 'ja'], [375, 'ja'], [375, 'en'], [320, 'ja'], [320, 'en']]) {
     const page = await start(t, width, 900, '', lang === 'ja' ? 'ja-JP' : 'en-US');
     const press = el => width === 1440 ? el.click() : el.tap();
@@ -988,27 +988,20 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で同
     await press(web3);
     assert.equal(await web3.getAttribute('aria-pressed'), 'true');
     assert.equal(await listTop(), top); // 言葉が変わっても、下の一覧はずれない
-    assert.match(await link.textContent(), lang === 'ja' ? /^自己完結型システム開く/ : /^standalone systemOpen/);
+    assert.match(await link.textContent(), lang === 'ja' ? /^自己完結型システム起動/ : /^standalone systemLaunch/);
     const box = await link.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width);
     await waitHidden(kind);
     await press(web2);
     await waitHidden(link);
     assert.equal(page.url(), 'http://localhost/');
-    // 一時チャットと書きかけは離れると消えるので、新しいタブで開く
-    for (const keep of [() => { agentInput.value = '書きかけ'; }, () => { agentInput.value = ''; agentPrivacyState.mode = 'temporary'; }]) {
-      await page.evaluate(keep);
+    for (const second of [web3, link]) {
       await press(web3);
-      const [tab] = await Promise.all([page.context().waitForEvent('page'), press(web3)]);
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), press(second)]);
       await tab.waitForURL('https://web3.tk.st/');
       assert.equal(page.url(), 'http://localhost/');
       await tab.close();
       assert.equal(await web2.getAttribute('aria-pressed'), 'true'); // 戻ると Web2 を選んだ形
     }
-    await page.evaluate(() => { agentPrivacyState.mode = 'normal'; });
-    await press(web3);
-    await press(width === 390 ? web3 : link);
-    await page.waitForURL('https://web3.tk.st/');
-    assert.equal(page.context().pages().length, 1);
   }
 });
