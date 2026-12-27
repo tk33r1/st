@@ -525,7 +525,7 @@ test('スマホは日本語でも4ファイルとパレットをタップでき�
   await page.tap(setting('language'));
   await page.tap(setting('ja'));
   await page.waitForSelector('html[lang="ja"] .gs-file');
-  for (const [width, height] of [[390, 844], [360, 740], [320, 640]]) {
+  for (const [width, height] of [[390, 844], [360, 740], [360, 600], [320, 640]]) {
     await page.setViewportSize({ width, height });
     await afterLayout(page);
     const editor = await page.locator('#editor').boundingBox();
@@ -969,7 +969,7 @@ test('黄金分割ガイドはドラッグ中だけ現れ、ガイドの近く�
 });
 
 test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別タブに開く。web3 は拡張機能を入れなくても使える', async t => {
-  for (const [width, lang] of [[1440, 'ja'], [390, 'ja'], [375, 'ja'], [375, 'en'], [360, 'ja'], [360, 'en'], [320, 'ja'], [320, 'en']]) {
+  for (const [width, lang] of [[1440, 'ja'], [390, 'ja'], [375, 'ja'], [375, 'en'], [360, 'ja'], [360, 'en'], [357, 'ja'], [356, 'en'], [340, 'ja'], [340, 'en'], [320, 'ja'], [320, 'en']]) {
     const page = await start(t, width, 900, '', lang === 'ja' ? 'ja-JP' : 'en-US');
     const press = el => width === 1440 ? el.click() : el.tap();
     const waitHidden = el => el.waitFor({ state: 'hidden' });
@@ -995,13 +995,22 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別
     await press(web3);
     assert.equal(await web3.getAttribute('aria-pressed'), 'true');
     assert.equal(await listTop(), top); // 言葉が変わっても、下の一覧はずれない
-    assert.match(await link.textContent(), lang === 'ja' ? /^自己完結型システム起動/ : /^standalone systemLaunch/);
+    await link.waitFor();
+    const words = (await link.innerText()).replace(/\s/g, '');
+    assert.equal(words, lang === 'ja' ? `自己完結型${width < 358 ? '' : 'システム'}起動（別タブで開く）` : `standalone${width < 358 ? '' : 'Launch'}(opensinanewtab)`);
     const box = await link.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width);
     await waitHidden(kind);
     await press(web2);
     await waitHidden(link);
     assert.equal(page.url(), 'http://localhost/');
+    // 文字を大きくして言葉が下の行に折れても、Web2 は Web2 のまま押せる
+    await page.evaluate(() => applyFontSize('editor', 140));
+    await press(web3);
+    await press(web2);
+    assert.equal(page.context().pages().length, 1);
+    assert.equal(await web2.getAttribute('aria-pressed'), 'true');
+    await page.evaluate(() => applyFontSize('editor', 100));
     for (const second of [web3, link]) {
       await press(web3);
       const [tab] = await Promise.all([page.context().waitForEvent('page'), press(second)]);
