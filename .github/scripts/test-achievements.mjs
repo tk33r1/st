@@ -213,6 +213,8 @@ test('30個あり、どれにもアイコンがある。見ただけのブラウ
   assert.equal(await page.evaluate(() => ACHIEVEMENTS.length), 30);
   assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => !document.getElementById('ic-ach-' + a.id)).map(a => a.id)), []);
   assert.equal(await stored(page, KEY), null);
+  // ゴールドは、取るまで条件を隠す
+  assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => (a.tier === 'g') !== !!a.secret).map(a => a.id)), []);
 });
 
 test('質問、ポート、明暗の切り替え、肩書き、choreomania で取れる', async t => {
