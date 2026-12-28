@@ -25,7 +25,7 @@ ${code}
 
 ${minutes}分以内に、サインインを始めた画面で入れてください。このコードは、だれにも教えないでください。
 
-心当たりが無ければ、${sure ? 'だれかがあなたのパスワードを知っています。' : ''}このコードが無いと入れないので、まだ入られてはいません。${sure ? '' : 'パスワードを使っている方は、'}https://tk.st/ のサインインの画面にある「アカウントにログインできませんか？」から、パスワードを決め直してください。サインインしたら、「アカウントの管理」で、覚えのないパスキーを外してください。
+心当たりが無ければ、${sure ? 'だれかがあなたのパスワードを知っています。' : ''}このコードが無いと入れないので、まだ入られてはいません。${sure ? '' : 'パスワードを使っている方は、'}https://tk.st/ のサインインの画面にある「アカウントにサインインできませんか？」から、パスワードを決め直してください。サインインしたら、「アカウントの管理」で、覚えのないパスキーを外してください。
 
 Your tk.st sign-in code is ${code}. It works for ${minutes} minutes. Do not share it. If this was not you, ${sure ? 'someone knows your password. T' : 't'}hey cannot sign in without this code. ${sure ? 'Choose' : 'If you use a password, choose'} a new password from the sign-in screen at https://tk.st/. Then open Manage account and remove any passkey you do not recognize.`);
 // 前のアドレスへの知らせ。新しいアドレスは書かない（このアドレスを、もう本人が使っていないことがある）
@@ -39,7 +39,7 @@ export const sendChanged = (env, to, maybe = false) => send(env, to, maybe ? 'tk
 ${maybe ? 'Someone asked to change the email address on your tk.st account from this one. It may not have changed.' : 'The email address on your tk.st account was changed from this one.'} If this was not you, contact us at https://tk.st/contact/ right away.`);
 // 認証アプリと回復コードの知らせ。だれかが本人になりすましたときに気付けるように、変えたときと使ったときに送る。
 // [件名, 本文, 心当たりが無いとき, 英語]
-const reset = 'https://tk.st/ のサインインの画面にある「アカウントにログインできませんか？」から、パスワードを決め直してください。', contact = 'https://tk.st/contact/ からすぐにご連絡ください。', manage = 'https://tk.st/ の「アカウントの管理」で';
+const reset = 'https://tk.st/ のサインインの画面にある「アカウントにサインインできませんか？」から、パスワードを決め直してください。', contact = 'https://tk.st/contact/ からすぐにご連絡ください。', manage = 'https://tk.st/ の「アカウントの管理」で';
 const METHODS = { google: ['Google', 'Google'], github: ['GitHub', 'GitHub'], line: ['LINE', 'LINE'], passkey: ['メールアドレス', 'Email'] };
 const NOTICES = {
   added: ['認証アプリを登録しました', 'tk.st のアカウントに、認証アプリを登録しました。初めてのブラウザからパスワードで入るときは、メールのコードの代わりに、アプリに出るコードを入れてください。', reset + 'そのうえで、' + contact, 'An authenticator app was added to your tk.st account. If this was not you, choose a new password and contact us at https://tk.st/contact/ right away.'],
