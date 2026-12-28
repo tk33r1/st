@@ -581,7 +581,7 @@
   function showNextCode(codes, now) {
     if (codes?.length) { accountCodes = codes; accountCodesFor = 'passkey'; accountView = 'totp-saved'; return; }
     const unseen = now?.codes > 0 && !now.totp?.on;
-    if (codes || unseen) setNote(accountNote + (unseen ? tr(' Your recovery code changed but could not be shown. Make a new one below.', '回復コードが替わりましたが、表示できませんでした。「回復コードを作り直す」から作ってください。')
+    if (codes || unseen || now?.codes === 0 && now.passkey && !now.totp?.on) setNote(accountNote + (unseen ? tr(' Your recovery code changed but could not be shown. Make a new one below.', '回復コードが替わりましたが、表示できませんでした。「回復コードを作り直す」から作ってください。')
       : tr(' Your old recovery code no longer works. You get a new one the next time you sign in with a passkey.', '前の回復コードは、もう使えません。新しいコードは、次にパスキーで入ったときに出ます。')), accountNoteKind);
   }
 
@@ -605,7 +605,7 @@
     forgetAuth0();
     const ok = hasOwn(removedNotes(), result);
     setNote({ ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again, ok ? 'info' : 'error');
-    if (what === 'passkey-remove') showNextCode(codes, now);
+    if (what === 'passkey-remove') showNextCode(codes, ok && now); // 済んだか分からないときは、前のコードがまだ使えるかもしれない
   }
 
   async function accountDelete() {

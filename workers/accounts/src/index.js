@@ -1050,10 +1050,9 @@ async function totpRemove(request, env, log, ctx) {
   try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), forgetBrowsers(env, user.id), dropWaiting(env, user.id)]); }
   catch (error) { await used.undo(); throw error; }
   // パスキーがある人には、パスキー用の1つを渡す。聞けなくても、外したことは変わらない。次にパスキーで入ったときに渡る
-  const keyed = guarded(env) && await methodsOf(env, user.id).then(([own]) => own?.method === 'passkey' && passkeysOf(env, own.sub)).then(found => found && found.list.length > 0).catch(() => false);
-  const next = keyed ? await nextCode(env, user.id, log) : {};
-  await later(ctx, notify(env, user.id, subs, 'removed', log, { code: next.codes?.length ? 'new' : '' }));
-  return json({ removed: true, ...next });
+  const next = !guarded(env) ? Promise.resolve({}) : methodsOf(env, user.id).then(([own]) => own?.method === 'passkey' && passkeysOf(env, own.sub)).then(found => found && found.list.length > 0).catch(() => false).then(keyed => keyed ? nextCode(env, user.id, log) : {});
+  await later(ctx, next.then(({ codes }) => notify(env, user.id, subs, 'removed', log, { code: codes?.length ? 'new' : '' }))); // 途中で画面を閉じられても、知らせは送る
+  return json({ removed: true, ...await next });
 }
 
 // 認証アプリの無い人の回復コード。パスキーがあると、パスワードだけでは入れないので、パスキーを失くしたときに、パスワードと一緒に使う（callback の rescue）。
@@ -1216,15 +1215,12 @@ async function removePasskeys(env, user, only, identity, log, seen) {
     if (count && count === list.length && !await hasPassword(env, user.id, found) && !await spare(env, user, 'passkey')) return 'last-method';
     // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする。消している間に入り直した端末もあるので、後でもう一度
     await signOutOthers(env, user.id, user.hash);
-    // 1つでも消えたら（返事が届かず、消えたか分からないときも）、回復コードも消す。失くした端末にコードも入っていたり、他人が作ったパスキーと一緒にコードを見られていたりするので、前のものを使えるままにしない。認証アプリのコードは残す。
-    // パスキーが残っていれば、代わりの1つを返事で渡す（nextCode）。「作り直す」と同じく、いちばん前からある方法より新しい、足して7日以内の方法で確かめた人には、いまは渡さない
-    try { await remove(only, () => { seen.gone++; }); } finally {
-      if (seen.gone) {
-        const { results: old } = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key') RETURNING 1").bind(user.id).all();
-        seen.dropped = old.length > 0; seen.left = list.length > count; seen.proven = !tooNew(results.reduce((first, row) => row.created_at < first.created_at ? row : first), proof);
-      }
-      await signOutOthers(env, user.id, user.hash);
-    }
+    // 回復コードも先に消す。失くした端末にコードも入っていたり、他人が作ったパスキーと一緒にコードを見られていたりするので、前のものを使えるままにしない。認証アプリのコードは残す。
+    // パスキーが残っていれば（途中で失敗したときも）、代わりの1つを返事で渡す（nextCode）。「作り直す」と同じく、いちばん前からある方法より新しい、足して7日以内の方法で確かめた人には、いまは渡さない
+    const { results: old } = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key') RETURNING 1").bind(user.id).all();
+    Object.assign(seen, { dropped: old.length > 0, left: true, proven: !tooNew(results.reduce((first, row) => row.created_at < first.created_at ? row : first), proof) });
+    try { await remove(only, () => { seen.gone++; }); } finally { await signOutOthers(env, user.id, user.hash); }
+    seen.left = list.length > count;
     await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok', 'passkey-told') AND id != '' AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
     // 1つも無くなったら、パスワードの入口の選択も忘れる。次にパスキーを作ると、また自動で閉じる
     if (count === list.length) await forgetGate(env, user.id);
@@ -1252,6 +1248,7 @@ async function removeMethod(request, env, log, ctx) {
   if (unlinking && had && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, email ? { email } : subs.slice(1), 'method-removed', log, { method: confirmed.method }));
   const next = !seen.left || await hasTotp(env, user.id).catch(() => true) ? {} : seen.proven ? await nextCode(env, user.id, log) : seen.dropped ? { codes: [] } : {};
   if (seen.gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log, { code: next.codes?.length ? 'new' : seen.dropped ? 'old' : '' }));
+  else if (seen.dropped) await later(ctx, notify(env, user.id, subs, 'codes', log)); // パスキーは外れなかったが、コードは替わった
   note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${seen.gone && result === 'passkey-kept' ? 'partly' : result}` });
   return json({ result, ...next }, 200, [cookie(BROWSER, '', 0)]);
 }
