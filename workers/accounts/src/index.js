@@ -46,10 +46,10 @@ const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000
 const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
 // Android アプリの合い鍵は、使うたびに期限を延ばす（設計書 4 の「MAGI のアプリ」）。ブラウザは上の2つのまま。
 // アプリの行は expires_at が created_at + SESSION_MAX より後になるので、列を足さずに見分けられる（APP_IDLE は SESSION_MAX より長くする）
-const APP_IDLE = 180 * DAY;
+const APP_IDLE = 365 * DAY;
 const lasting = table => `${table}.expires_at > ${table}.created_at + ${SESSION_MAX}`;
 const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。ブラウザのセッションの最長（90日）より長くする
-const DELETED_FOR = 180 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
+const DELETED_FOR = 365 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
@@ -126,7 +126,7 @@ async function currentUser(request, env, secret = fromApp(request) ? appToken(re
      WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND (s.used_at > ?3 OR ${lasting('s')}) AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
-  // アプリの合い鍵とブラウザの Cookie は、互いに使えない（ブラウザのセッションを、長いほうの期限にさせない）。端末の名前が無い行は、一覧を作る前からのもの
+  // アプリの合い鍵とブラウザの Cookie は、互いに使えない（ブラウザのセッションを、長いほうの期限にさせない）。端末の名前が無い行は、一覧を作る前（2026-12-26 より前）からのもので、どちらか分からない。30日使わなければ終わるので、2027年2月からは、名前が無ければアプリとして通さない形（: false）にしてよい
   const named = row.device ? JSON.parse(row.device).browser === 'app' : app;
   if ((row.lasting ? true : named) !== app) return null;
   if (!noted.get(request)?.user) note(request, { user: row.id }); // 途中の操作を始めた人のほうを残す（別のタブで人が替わっていることがある）
@@ -360,14 +360,14 @@ async function login(request, env, log, ctx) {
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
   const hint = connection && own && (passkey || body.method === 'passkey') ? await hintOf(env, user.id) : '';
   const proof = link || passkey ? await mayAdd(request, env, user, body, log) : null;
-  const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page, hint, lang },
+  const { url, browser } = await begin(env, { signup, connection, mark: page && '.' + page, hint, lang },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : one }).catch(async error => { await proof?.undo(); throw error; });
   if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
 }
 // 入る方法を足すと、次からはそれだけで入れる。開いたままの画面を使った他人が足せないように、先に本人だと確かめる（NIST SP 800-63B-4 の 4.1.2.1、800-63C-4 の 3.8.1）。
 // code 認証アプリを登録した人は、いまのコードか回復コード。confirm そのほかの人は、いまある方法でもう一度入る（add）。open 作ったばかりのアカウントなら、聞かない。
-// 「サインインしたばかり」では決めない。Auth0 にサインインが残っているブラウザでは、認証先の URL から prompt を外すと、何も入れずに入り直せる
+// 「サインインしたばかり」では決めない。ふつうのサインインは、どの方法で入ったかを問わない
 const JUST_MADE = 10 * 60_000;
 const askCode = async (env, userId) => asksCode(env) && await hasTotp(env, userId);
 const addingNeeds = async (env, user) => await askCode(env, user.id) ? 'code'
@@ -482,13 +482,13 @@ async function callback(request, env, log, ctx) {
   const verify = VERIFY.includes(transaction.intent);
   if (!allowed(env, transaction.intent)) return back('failed', done);
 
+  const started = transaction.expires_at - TRANSACTION;
   let identity;
-  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, fresh: verify }); }
+  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify }); }
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
   if (known) await learnPassword(env, known.user_id, identity, log);
-  const started = transaction.expires_at - TRANSACTION;
   // この操作で、パスワードの入口が新しく閉じたら、画面で知らせる
   const told = async (userId, result, hash) => await shutsNow(env, userId, hash, log) ? result + '-shut' : result;
   const tellNew = (userId, list) => tellKeys(env, userId, identity.sub, list, log, ctx, started);
@@ -1537,11 +1537,14 @@ export default {
     if (event.cron === RESET_CRON) return settleResets(env, now);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
+      // 延びる形になる前からのアプリの合い鍵を、次に使うのを待たずに移す（2027年2月には残っていないので、この文は外してよい）
+      env.DB.prepare(`UPDATE web_sessions SET expires_at = used_at + ${APP_IDLE} WHERE used_at > ?1 AND expires_at > ?2 AND NOT (${lasting('web_sessions')})
+        AND EXISTS (SELECT 1 FROM sync_items d WHERE d.user_id = web_sessions.user_id AND d.app = 'device' AND d.id = web_sessions.secret_hash AND json_extract(d.body, '$.browser') = 'app')`).bind(now - SESSION_IDLE, now),
       env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE),
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
-      // 消した会話の印は、半年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
+      // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE (body IS NULL OR app = 'app-browser') AND updated_at < ?1 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR),
+      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR, now - KNOWN_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();

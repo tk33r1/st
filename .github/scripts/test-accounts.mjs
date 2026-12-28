@@ -144,7 +144,7 @@ function browser(ctx, ip = '192.0.2.1') {
       return response.ok ? new URL((await response.json()).url) : response;
     },
     async finish(url, claims, code = 'code-' + Math.random()) {
-      ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...claims });
+      ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), auth_time: nowSeconds(), ...claims });
       const response = await self.send('GET', `/user/api/callback?code=${code}&state=${url.searchParams.get('state')}`, { site: 'cross-site' });
       assert.equal(response.status, 303);
       return response.headers.get('Location').replace(ORIGIN + '/#account=', '').replace(ORIGIN + '/user/code', '/user/code');
@@ -452,6 +452,29 @@ test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両�
   assert.equal((await phone.send('GET', '/user/api/magi/sync?epoch=1')).status, 401);
   assert.ok((await other.session()).user);
   assert.equal(await me.signIn(google), 'created');
+});
+
+test('どのサインインも、始めた後に Auth0 で入ったものだけを受け取る', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx);
+  assert.equal(await me.signIn(google), 'created');
+  for (const body of [{ intent: 'login' }, { intent: 'signup' }, { intent: 'login', method: 'google' }]) {
+    const url = await me.start(body); assert.deepEqual(['prompt', 'max_age'].map(key => url.searchParams.get(key)), ['login', '0'], JSON.stringify(body));
+  }
+  const other = browser(ctx), sessions = () => ctx.env.DB.db.prepare('SELECT COUNT(*) AS n FROM web_sessions').get().n, before = sessions();
+  for (const auth_time of [undefined, null, String(nowSeconds()), 0, nowSeconds() - 60, nowSeconds() - 86400]) assert.equal(await other.signIn({ ...google, auth_time }), 'failed', String(auth_time));
+  assert.equal(sessions(), before); assert.equal((await other.session()).user, null);
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), { ...passkey, auth_time: nowSeconds() - 60 }), 'failed');
+  assert.equal(await other.signIn({ ...google, auth_time: nowSeconds() - 5 }), 'signed-in'); // 時計の少しのずれは通す
+  // 止めたときも、本人確認では確かめる
+  ctx.env.SIGN_IN_TIME = 'false'; const off = browser(ctx); assert.equal(await off.signIn({ ...google, auth_time: undefined }), 'signed-in');
+  assert.equal(await confirmDelete(off, { ...google, auth_time: undefined }), 'failed'); delete ctx.env.SIGN_IN_TIME;
+  // 画面で時間がかかっても、始めた後に入っていれば通す
+  const slow = browser(ctx), url = await slow.start(); ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 500000 WHERE used = 0');
+  assert.equal(await slow.finish(url, { ...google, auth_time: nowSeconds() - 400 }), 'signed-in');
+  // 本人確認は、始めた後でも5分より前なら断る
+  assert.equal(await slow.signIn(google), 'signed-in'); const check = await slow.start({ intent: 'delete' });
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 500000 WHERE used = 0');
+  assert.equal(await slow.finish(check, { ...google, auth_time: nowSeconds() - 400 }), 'failed');
 });
 
 test('アカウントの削除: 本人確認が無い・古い・別の人・期限切れ・使い回し・ほかのブラウザなら消さない', async () => {
@@ -1493,7 +1516,7 @@ test('方法の追加: 作ったばかりのアカウントのほかは本人確
   assert.equal(await refusal(await browser(ctx).start({ intent: 'link', method: 'passkey' })), '401 signed_out');
   const next = await link('passkey'); assert.equal(next.searchParams.get('screen_hint'), 'signup'); assert.equal(await me.finish(next, PWD), 'linked');
   assert.equal(await refusal(await link('passkey')), '403 confirm_required'); // 1つの確認で足せるのは1回だけ
-  // 入り直しただけでは、確かめたことにしない（auth_time を見ていない）
+  // 入り直しただけでは、確かめたことにしない
   assert.equal(await me.signIn(google), 'signed-in'); assert.equal(await adding(), 'confirm');
   // 確かめた方法と違うものは足せず、時間が切れた確認も使えない
   db.exec("DELETE FROM identities WHERE method = 'passkey'"); await me.finish(await me.start({ intent: 'add', method: 'google' }), { ...google, ...now() }); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
@@ -1791,7 +1814,7 @@ async function appSignIn(ctx, claims, query = {}) {
   assert.equal(response.status, 303);
   const url = new URL(response.headers.get('Location'));
   if (url.origin === ORIGIN) return { back: url, web };
-  const code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...claims });
+  const code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), auth_time: nowSeconds(), ...claims });
   const done = await web.send('GET', `/user/api/callback?code=${code}&state=${encodeURIComponent(url.searchParams.get('state'))}`, { site: 'cross-site' });
   return { url, web, back: new URL(done.headers.get('Location')) };
 }
@@ -1864,7 +1887,7 @@ test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず
   ctx.env.APP_SIGN_IN = 'true'; assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user.ref, user.ref);
 });
 
-test('アプリ: 使っている限り続き、180日使わないと終わる。ブラウザは30日・90日のまま', async () => {
+test('アプリ: 使っている限り続き、1年使わないと終わる。ブラウザは30日・90日のまま', async () => {
   const ctx = setup(APP), db = ctx.env.DB.db, DAY = 864e5, web = browser(ctx); await web.signIn(google);
   const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
   const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json(), hash = await sha256(token);
@@ -1873,19 +1896,23 @@ test('アプリ: 使っている限り続き、180日使わないと終わる。
   // 日を進める代わりに、行の時刻をすべて前にずらす
   const pass = days => db.prepare('UPDATE web_sessions SET created_at = created_at - ?1, used_at = used_at - ?1, expires_at = expires_at - ?1').run(days * DAY);
   const left = () => Math.round((row().expires_at - Date.now()) / DAY);
-  assert.equal(left(), 180);
-  // 100日あいても続き、使うとまた180日。掃除でも消えない。3年使い続けても同じ
+  assert.equal(left(), 365);
+  // 300日あいても続き、使うとまた1年。掃除でも消えない。3年使い続けても同じ
   pass(31); await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 1); assert.equal((await web.session()).user, null);
-  for (let i = 0; i < 11; i++) { pass(100); await worker.scheduled({}, ctx.env); assert.ok(await user()); assert.equal(left(), 180); }
+  for (let i = 0; i < 4; i++) { pass(300); await worker.scheduled({}, ctx.env); assert.ok(await user()); assert.equal(left(), 365); }
   // 1時間以内は書かない
   const before = row(); await user(); assert.deepEqual(row(), before);
   // 端末の一覧にも出て、そこから終わらせられる
   await web.signIn(google); pass(29); const list = await devicesOf(web); assert.equal(list.length, 2); assert.equal((await signOut(web, { id: list.find(item => item.browser === 'app').id })).status, 200); assert.equal(await user(), null);
-  // 180日使わないと終わり、掃除で消える
+  // 1年使わないと終わり、掃除で消える
   const again = new URLSearchParams((await appSignIn(ctx, google)).back.hash.slice(1)).get('code'), next = (await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: again, verifier: VERIFIER } })).json()).token;
-  pass(179); assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { token: next, ref: list && (await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user.ref })).status, 200);
-  pass(180); assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user, null);
+  pass(364); assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { token: next, ref: list && (await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user.ref })).status, 200);
+  pass(365); assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user, null);
   await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
+  // 消した会話の印は、アプリの期限と同じ1年残す。認証アプリのコードを入れたブラウザの記録は180日のまま
+  const { id } = db.prepare('SELECT id FROM users').get(), put = (app, name, days) => db.prepare('INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(id, app, name, 1000 + days, app === 'magi' ? null : '1', Date.now() - days * DAY);
+  put('magi', 'chat:kept', 364); put('magi', 'chat:old', 366); put('app-browser', 'kept', 179); put('app-browser', 'old', 181); await worker.scheduled({}, ctx.env);
+  assert.deepEqual(db.prepare("SELECT app, id FROM sync_items WHERE app IN ('magi', 'app-browser') ORDER BY app").all().map(row => [row.app, row.id]), [['app-browser', 'kept'], ['magi', 'chat:kept']]);
   // ブラウザは、使っていても90日
   await web.signIn(google); for (const days of [29, 29, 29]) { pass(days); assert.ok((await web.session()).user); } pass(4); assert.equal((await web.session()).user, null);
 });
@@ -1901,8 +1928,11 @@ test('アプリ: 前からの合い鍵は、入り直さずに延びる形へ移
     old(); assert.equal(left(), 10);
     if (named) assert.equal(await user({ cookie: '__Host-st_session=' + token }), null); else db.prepare("DELETE FROM sync_items WHERE app = 'device' AND id = ?").run(hash);
     assert.equal(left(), 10);
-    assert.ok(await user({ token })); assert.equal(left(), 180); assert.equal(await user({ cookie: '__Host-st_session=' + token }), null);
+    assert.ok(await user({ token })); assert.equal(left(), 365); assert.equal(await user({ cookie: '__Host-st_session=' + token }), null);
   }
+  // 開かないままの分も、毎日の片付けで移る。使った日から1年。ブラウザの分は変えない
+  old(); db.prepare('UPDATE web_sessions SET used_at = used_at - ? WHERE secret_hash = ?').run(20 * DAY, hash); await worker.scheduled({}, ctx.env); assert.equal(left(), 345);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM web_sessions WHERE expires_at - created_at = 90 * 86400000').get().n, 1);
   // ブラウザの Cookie の値を合い鍵として送っても通らず、期限も延びない
   const secret = web.jar.get('__Host-st_session'), row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(secretHash), secretHash = await sha256(secret), before = row();
   assert.equal(await user({ token: secret }), null); assert.deepEqual(row(), before); assert.ok(await user({ cookie }));
@@ -1920,7 +1950,7 @@ test('アプリ: 始める入口は、ページの移動だけで開き、回数
 test('MAGI の Web アプリから始めたサインインは、MAGI の画面へ戻す', async () => {
   const ctx = setup(), me = browser(ctx);
   const finish = async (body, change = state => state) => {
-    const url = await me.start(body), code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...google });
+    const url = await me.start(body), code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), auth_time: nowSeconds(), ...google });
     return (await me.send('GET', `/user/api/callback?code=${code}&state=${change(url.searchParams.get('state'))}`, { site: 'cross-site' })).headers.get('Location');
   };
   assert.equal(await finish({ intent: 'login', method: 'google', page: 'magi' }), ORIGIN + '/magi-app/www/#account=created');
@@ -2018,7 +2048,7 @@ test('認証ハードニング: ui_locales と /user/code の言語同期・/acc
   // /account/ 戻り先 + ui_locales=ja
   const url = await me.start({ intent: 'login', method: 'google', page: 'account', lang: 'ja' });
   assert.equal(url.searchParams.get('ui_locales'), 'ja');
-  const code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), ...google });
+  const code = 'c' + Math.random(); ctx.codes.set(code, { nonce: url.searchParams.get('nonce'), auth_time: nowSeconds(), ...google });
   const done = await me.send('GET', `/user/api/callback?code=${code}&state=${encodeURIComponent(url.searchParams.get('state'))}`, { site: 'cross-site' });
   assert.equal(done.headers.get('Location'), ORIGIN + '/account/#account=created');
   // パスワードログイン時の /user/code にも選んだ言語（lang=en）を引き継ぐ（Accept-Language が ja でも英語になる）
@@ -2027,7 +2057,7 @@ test('認証ハードニング: ui_locales と /user/code の言語同期・/acc
   const second = browser(ctx);
   const u2 = await second.start({ intent: 'login', method: 'passkey', page: 'account', lang: 'en' });
   assert.equal(u2.searchParams.get('ui_locales'), 'en');
-  const c2 = 'c' + Math.random(); ctx.codes.set(c2, { nonce: u2.searchParams.get('nonce'), ...pwd });
+  const c2 = 'c' + Math.random(); ctx.codes.set(c2, { nonce: u2.searchParams.get('nonce'), auth_time: nowSeconds(), ...pwd });
   const asked = await second.send('GET', `/user/api/callback?code=${c2}&state=${encodeURIComponent(u2.searchParams.get('state'))}`, { site: 'cross-site' });
   assert.equal(asked.headers.get('Location'), ORIGIN + '/user/code?s=sent&p=account&l=en');
   const viewHtml = await (await second.send('GET', '/user/code?s=sent&p=account&l=en', { headers: { 'Accept-Language': 'ja' } })).text();

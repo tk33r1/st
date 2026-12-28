@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
@@ -36,31 +35,39 @@ final class MagiTokenStore {
     static final String PLAIN = "token", SEALED = "sealed";
     // 画面が作り直されると、前の画面の通信が残ったまま2つ目ができる。同じ保存先と鍵を使うので、まとめて1つずつにする
     private static final Object LOCK = new Object();
-    private static final int PATIENCE = 3;
+    private static final long[] WAITS = { 100, 300 }; // 一時の失敗のあと、もう一度試すまで（ミリ秒）
     private final SharedPreferences prefs;
     private final Vault vault;
-    private int misses;
+    private boolean moved; // 前の形から移すのを試すのは、起動ごとに1回
 
     MagiTokenStore(Context context, String name) { this(context.getSharedPreferences(name, Context.MODE_PRIVATE), new KeystoreVault(name)); }
     MagiTokenStore(SharedPreferences prefs, Vault vault) { this.prefs = prefs; this.vault = vault; }
 
     /**
-     * 合い鍵。無いときと、もう戻せないときは null（サインアウトしているのと同じに見え、入り直せる。会話は消えない）。
-     * 一時の失敗かもしれないときは IOException で、呼ぶ側は通信の失敗と同じに扱う。続けて PATIENCE 回を超えたら null にして、入り直せるようにする。
+     * 合い鍵。無いときと、読めないときは null（サインアウトしているのと同じに見え、入り直せる。会話は消えない）。
+     * 読めなくても置いたままにするので、次に読めれば続きから使える。画面のスレッドからは呼ばない（待つことがある）。
      */
-    String read() throws IOException {
+    String read() {
         synchronized (LOCK) {
-            String sealed = prefs.getString(SEALED, null), plain = prefs.getString(PLAIN, null);
+            String sealed = prefs.getString(SEALED, null);
             if (sealed == null) {
-                if (plain != null) save(plain); // 前の版の合い鍵を、入り直さずに暗号の形へ移す
+                String plain = prefs.getString(PLAIN, null);
+                if (plain != null && !moved) { // 前の版の合い鍵を、入り直さずに暗号の形へ移す
+                    moved = true;
+                    String next = seal(plain);
+                    if (next != null) prefs.edit().putString(SEALED, next).remove(PLAIN).commit();
+                }
                 return plain;
             }
-            try { String token = open(sealed); misses = 0; return token; }
-            catch (Lost error) { return null; }
-            catch (Exception error) { if (++misses > PATIENCE) return null; throw new IOException("keystore", error); }
+            for (int i = 0; ; i++) {
+                try { return open(sealed); }
+                catch (Lost error) { return null; }
+                catch (Exception error) { if (i == WAITS.length) return null; }
+                try { Thread.sleep(WAITS[i]); } catch (InterruptedException error) { Thread.currentThread().interrupt(); return null; }
+            }
         }
     }
-    /** 保存できたら true。暗号にできない端末では、アプリの保存領域にそのまま置く（ほかのアプリからは読めない）。次に読むときに、もう一度暗号にしてみる。 */
+    /** 保存できたら true。暗号にできない端末では、アプリの保存領域にそのまま置く（ほかのアプリからは読めない）。次に起動したときに、もう一度暗号にしてみる。 */
     boolean save(String token) {
         synchronized (LOCK) {
             String sealed = seal(token);
@@ -71,10 +78,11 @@ final class MagiTokenStore {
     }
     /** 渡した合い鍵が今のものなら捨てる（待っている間に入り直していたら、新しい方は残す）。いま読めなければ残し、次に使って断られたときに捨てる。 */
     void forget(String token) {
-        synchronized (LOCK) {
-            try { if (token.equals(read())) prefs.edit().remove(PLAIN).remove(SEALED).commit(); }
-            catch (IOException ignored) {}
-        }
+        synchronized (LOCK) { if (token.equals(read())) clear(); }
+    }
+    /** 読めるかに関わらず捨てる。 */
+    void clear() {
+        synchronized (LOCK) { prefs.edit().remove(PLAIN).remove(SEALED).commit(); }
     }
 
     private String seal(String token) {
@@ -85,7 +93,11 @@ final class MagiTokenStore {
         } catch (Exception ignored) {}
         return null;
     }
-    private String open(String sealed) throws Exception { return new String(vault.open(Base64.getDecoder().decode(sealed)), StandardCharsets.UTF_8); }
+    private String open(String sealed) throws Exception {
+        byte[] data;
+        try { data = Base64.getDecoder().decode(sealed); } catch (IllegalArgumentException error) { throw new Lost(); }
+        return new String(vault.open(data), StandardCharsets.UTF_8);
+    }
 
     /** 形は公式の KeyGenParameterSpec の AES/GCM の例のとおり。先頭の12バイトは、Keystore が毎回作る IV。 */
     private static final class KeystoreVault implements Vault {

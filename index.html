@@ -4811,7 +4811,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-28T11:58:26+09:00",
+          "dateModified": "2026-12-28T12:36:02+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -20091,8 +20091,7 @@ function accountExitText() {
     + tr('Some chats or settings may be on this device only. Deleting them also removes images, memories and unsent changes, including those in other tabs. You cannot undo this. Synced data stays in your account.',
       'この端末にしかない会話や設定があるか、同期を確認できません。削除すると、画像・記憶・未送信の変更（ほかのタブの入力を含む）も消え、元に戻せません。同期済みのデータはアカウントに残ります。');
 }
-const accountClearNote = () => tr('Synced MAGI data will be removed from this device.', '同期済みの MAGI データはこの端末から削除します。');
-const accountProviderNote = () => tr('You may still be signed in to Google or other providers.', 'Google などの外部サービスにはサインインしたままの場合があります。');
+const accountClearNote = () => tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します');
 async function accountLogout(choice = '', all = false) {
   if (accountBusy || !account?.user) return;
   const owner = account.user.ref, before = accountExit?.owner === owner ? accountExit : null;
@@ -20754,7 +20753,6 @@ function accountExitControls(container, addButton, cancel) {
         title(accountExit.all ? tr('Sign out everywhere', 'すべての端末からサインアウト') : tr('Sign out', 'サインアウト'));
         note('account-alert');
         accountExitControls(accountOptions, big, () => showAccountView('', 'logout'));
-        text(accountProviderNote(), 'account-small');
       } else if (switching) {
         const left = accountSync.state().owner, mixed = left === owner; // 同期を止めている間に、ほかの人が使っていた。本人の未同期の会話も残っているので、消すのを勧めない
         title(tr('Previous account data found', '別のアカウントのデータが残っています'));
@@ -20799,7 +20797,7 @@ function accountExitControls(container, addButton, cancel) {
         if (account.enabled) row('switch', tr('Switch account', 'アカウントの切り替え'), () => showAccountView('switch'), '›');
         line();
         row('logout', tr('Sign out', 'サインアウト'), () => accountLogout());
-        text(accountClearNote() + ' ' + accountProviderNote(), 'account-provider');
+        text(accountClearNote(), 'account-provider');
       }
       if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
     }
