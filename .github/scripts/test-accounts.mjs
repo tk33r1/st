@@ -2236,6 +2236,84 @@ async function appSignIn(ctx, claims, query = {}) {
   return { url, web, back: new URL(done.headers.get('Location')) };
 }
 
+test('Android の復旧: 照合中の時間切れと、コードの入れ替えに失敗したときは合図を出さず、前のコードでやり直せる', async t => {
+  const ctx = setup({ ...RESCUE, ...APP }), code = await withCode(ctx, browser(ctx)), db = ctx.env.DB.db;
+  ctx.auth0.methods[1].push(PASSWORD);
+  const begin = async () => {
+    const { web, back } = await appSignIn(ctx, PWD, { method: 'passkey' });
+    assert.equal(back.search, '?s=rescue&p=app');
+    return () => codeAnswer(web, { recovery: code }, { query: '?p=app&r=1' });
+  };
+  const grants = () => db.prepare('SELECT COUNT(*) AS n FROM login_transactions WHERE used = 3').get().n;
+  const slow = await begin();
+  const now = Date.now(), fetch = globalThis.fetch;
+  db.prepare("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', ?) WHERE used = 5").run(now + 181000);
+  t.mock.method(Date, 'now', () => now);
+  const delayed = t.mock.method(globalThis, 'fetch', (...args) => {
+    Date.now.mock.mockImplementation(() => now + 2000);
+    return fetch(...args);
+  });
+  assert.equal(where(await slow()), '/user/code?s=late&p=app');
+  delayed.mock.restore();
+  Date.now.mock.restore();
+  assert.equal(grants(), 0);
+  assert.equal(codeRows(ctx), 1);
+
+  const retry = await begin();
+  db.exec("CREATE TRIGGER fail_swap BEFORE UPDATE OF id ON sync_items WHEN OLD.app = 'totp' BEGIN SELECT RAISE(ABORT, 'down'); END");
+  assert.equal(where(await retry()), '/user/code?s=failed&p=app&r=1');
+  assert.equal(grants(), 0);
+  assert.equal(codeRows(ctx), 1);
+  db.exec('DROP TRIGGER fail_swap');
+  const signal = where(await retry()).split('&code=')[1];
+  assert.equal(grants(), 1);
+  assert.equal(codeRows(ctx), 1);
+  assert.equal((await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: signal, verifier: VERIFIER } })).status, 200);
+  assert.equal(where(await codeAnswer(await blocked(ctx), { recovery: code })), '/user/code?s=badrecovery&r=1');
+});
+
+test('Android の復旧: 照合中に別の端末が共用コードを使っても最後の1つを残す', async () => {
+  const ctx = setup({ ...RESCUE, ...APP }), me = browser(ctx), db = ctx.env.DB.db;
+  ctx.auth0.methods = [200, [PASSWORD]];
+  const { codes } = await withApp(ctx, me);
+  ctx.auth0.methods[1].push(OLDKEY());
+  await me.signIn(KEYED);
+  const { web, back } = await appSignIn(ctx, PWD, { method: 'passkey' });
+  assert.equal(back.search, '?s=rescue&p=app');
+  // 2つ残した状態で、最初の残数確認と確定の間に片方が使われる。
+  db.exec("DELETE FROM sync_items WHERE app = 'totp' AND id != 'key' AND rev > 3");
+  assert.equal(codeRows(ctx), 2);
+  const batch = ctx.env.DB.batch;
+  ctx.env.DB.batch = function (statements) {
+    db.exec("DELETE FROM sync_items WHERE app = 'totp' AND rev = 3");
+    this.batch = batch;
+    return batch.call(this, statements);
+  };
+  assert.equal(where(await codeAnswer(web, { recovery: codes[0] })), '/user/code?s=lastcode&p=app&r=1');
+  assert.equal(codeRows(ctx), 1);
+  assert.equal(db.prepare('SELECT 1 FROM login_transactions WHERE used = 3').get(), undefined);
+  assert.equal(where(await codeAnswer(await blocked(ctx), { recovery: codes[0] })), '/#account=signed-in-rescued');
+});
+
+test('サインインの停止: コード待ち・アプリへ戻る途中でも新しいセッションは作らず、既存の同期は続く', async () => {
+  const ctx = setup({ ...CODE, ...APP }), me = browser(ctx), pending = browser(ctx);
+  await me.signIn(PWD);
+  assert.equal(await pending.finish(await pending.start(), PWD), '/user/code?s=sent');
+  const code = /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  const { back } = await appSignIn(ctx, google);
+  const signal = new URLSearchParams(back.hash.slice(1)).get('code');
+  assert.ok(signal);
+  ctx.env.LOGIN_ENABLED = 'false';
+  assert.equal(where(await codeAnswer(pending, { send: '1' })), '/user/code?s=failed');
+  assert.equal(where(await codeAnswer(pending, { code })), '/user/code?s=failed');
+  assert.equal((await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: signal, verifier: VERIFIER } })).status, 503);
+  assert.equal(count(ctx, 'web_sessions'), 1);
+  assert.ok((await me.session()).user);
+  assert.equal((await pending.session()).user, null);
+  ctx.env.LOGIN_ENABLED = 'true';
+  assert.equal(where(await codeAnswer(pending, { code })), '/#account=signed-in');
+});
+
 test('アプリ: ブラウザで入り、1回限りの合図を合い鍵に替えて同期する', async () => {
   const ctx = setup(APP), { url, web, back } = await appSignIn(ctx, google);
   assert.equal(url.searchParams.get('connection'), 'google-oauth2'); assert.equal(back.pathname, '/user/app');

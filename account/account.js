@@ -380,8 +380,8 @@
         if (intent === 'login' || intent === 'signup') {
           if (accountManaging) sessionStorage.setItem(accountManageKey, accountAppRef || '1');
           else sessionStorage.removeItem(accountManageKey);
-          localStorage.setItem(accountStartKey, String(Date.now()));
-          if (method) localStorage.setItem(accountPendingMethodKey, method);
+          sessionStorage.setItem(accountStartKey, String(Date.now()));
+          if (method) sessionStorage.setItem(accountPendingMethodKey, method);
         }
       } catch (_) {}
       location.assign(url);
@@ -1349,11 +1349,9 @@
   function hasRecentFlow() {
     const now = Date.now();
     try {
-      const flow = Number(sessionStorage.getItem(accountFlowKey) || 0);
-      if (flow && now - flow < 3600000) return true;
+      return [accountFlowKey, accountStartKey].some(key => now - Number(sessionStorage.getItem(key) || 0) < 3600000);
     } catch (_) {}
-    const start = Number(safeGet(accountStartKey) || 0);
-    return !!start && now - start < 3600000;
+    return false;
   }
 
   async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash)) {
@@ -1369,22 +1367,20 @@
       return;
     }
     const recent = hasRecentFlow();
-    try { sessionStorage.removeItem(accountFlowKey); } catch (_) {}
-    if (result && !['sign-in', 'manage'].includes(result)) {
-      if (['signed-in', 'created'].includes(result) && account.user) {
-        const pending = safeGet(accountPendingMethodKey);
-        if (pending && hasOwn(ACCOUNT_METHODS, pending)) safeSet(accountLastMethodKey, pending);
-      }
-      safeSet(accountPendingMethodKey, null);
-      safeSet(accountStartKey, null);
-    }
     let manage = result === 'manage';
     accountAppRef = manage && hash[2] || '';
-    if (result && !manage) try {
+    try {
+      sessionStorage.removeItem(accountFlowKey);
+      const pending = sessionStorage.getItem(accountPendingMethodKey);
+      sessionStorage.removeItem(accountPendingMethodKey);
+      sessionStorage.removeItem(accountStartKey);
+      if (recent && ['signed-in', 'created'].includes(result) && account.user && pending && hasOwn(ACCOUNT_METHODS, pending)) safeSet(accountLastMethodKey, pending);
       const from = sessionStorage.getItem(accountManageKey);
       sessionStorage.removeItem(accountManageKey);
-      if (from) { manage = true; accountAppRef = from === '1' ? '' : from; }
+      if (!manage && recent && from) { manage = true; accountAppRef = from === '1' ? '' : from; }
     } catch (_) {}
+    // 取り消し・失敗からのやり直しでも、アプリと同じアカウントでの管理を続ける。
+    accountManaging = manage && !account.user;
 
     if (result && !['sign-in', 'manage'].includes(result) && (recent || (account.user && result.startsWith('confirm-')))) {
       const own = (table, key) => hasOwn(table, key) ? table[key] : undefined;
@@ -1429,7 +1425,6 @@
       accountDeleting = result === 'confirm-delete' && !!account.user;
       accountView = confirmViewName ? result : account.user ? 'manage' : 'signin';
     } else if (manage) {
-      accountManaging = !account.user;
       accountView = account.user ? 'manage' : 'signin';
     } else if (account.user && keptMail()) {
       accountMail = keptMail();

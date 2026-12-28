@@ -673,8 +673,10 @@ const accountAllowed = accountStorage && (nativeAndroid || location.protocol ===
 let account = null, accountBusy = false, accountBusyValue = '', accountNote = '', accountNoteKind = 'info', accountNoteContact = false, accountOtherOwner = false, accountSyncNote = '', accountTold = '', accountTimer = 0, accountRanAt = 0, accountCode = null;
 function setAccountNote(message, kind = 'info', contact = false) { accountNote = message || ''; accountNoteKind = kind; accountNoteContact = !!contact; }
 
-const accountStored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
-const accountStore = (key, value) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (_) {} };
+// Web の認証途中の情報だけをタブに閉じる。Android はブラウザから戻るまでにアプリが起動し直すことがある。
+const accountStorageFor = key => !nativeAndroid && (key === accountStartKey || key === accountPendingMethodKey) ? sessionStorage : localStorage;
+const accountStored = key => { try { return accountStorageFor(key).getItem(key); } catch (_) { return null; } };
+const accountStore = (key, value) => { try { const store = accountStorageFor(key); value === null ? store.removeItem(key) : store.setItem(key, value); } catch (_) {} };
 
 // 画面を閉じる・離れるときの送信は、小さければブラウザに最後まで送らせる（keepalive で送れるのは合わせて 64KB まで）
 const accountLeaving = text => document.visibilityState === 'hidden' && (!text || text.length < 20000);

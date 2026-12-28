@@ -521,7 +521,7 @@ async function appStart(request, env) {
 // アプリへの合図を渡した時刻。サインインした時刻はこれにする（受け取った時刻にすると、渡したあとのパスワードの決め直しで終わらせられない）
 const ISSUED = `CASE WHEN nonce LIKE 'issued:%' THEN CAST(substr(nonce, 8) AS INTEGER) ELSE expires_at - ${APP_CODE} END`;
 async function appExchange(request, env, log) {
-  if (!appOpen(env)) throw new HttpError(503, 'login_disabled');
+  if (!appOpen(env) || !configured(env)) throw new HttpError(503, 'login_disabled');
   const { code, verifier } = await readJson(request, 1000);
   if (!TOKEN.test(code) || !TOKEN.test(verifier)) throw new HttpError(400, 'invalid_code');
   // 合い鍵は合図と verifier から決まる。返事だけが届かなかったアプリが送り直すと、期限内は同じ合い鍵を返す（作るのは1回だけなので、サインアウトした後には戻らない）
@@ -595,7 +595,7 @@ async function callback(request, env, log, ctx) {
     return params.get('error') === 'access_denied' ? again('denied', 'rescue') : again('failed');
   }
   const verify = VERIFY.includes(transaction.intent);
-  if (!allowed(env, transaction.intent)) return back('failed', done);
+  if (!allowed(env, transaction.intent) || pageOf(state) === APP_PATH && !appOpen(env)) return back('failed', done);
 
   const started = transaction.expires_at - TRANSACTION;
   let identity;
@@ -884,10 +884,12 @@ async function toPasskey(request, env, key, { page, challenge, until }, browser,
 async function codeAnswer(request, env, log, ctx) {
   requireSameOrigin(request, env);
   const form = await readForm(request, 1000), keys = await waitingKeys(request), queryLang = langIn(request);
-  const row = await env.DB.prepare(`SELECT state_hash, user_id, verifier FROM login_transactions WHERE ${WAITING}`).bind(...keys).first();
+  const row = await env.DB.prepare(`SELECT state_hash, user_id, intent, verifier FROM login_transactions WHERE ${WAITING}`).bind(...keys).first();
   if (!row) return toCode(env, 'expired', pageIn(request), null, false, queryLang);
   note(request, { user: row.user_id });
   const key = row.state_hash, { page, totp, rescue, verify, lang: savedLang } = JSON.parse(row.verifier), lang = savedLang === 'ja' || savedLang === 'en' ? savedLang : queryLang, browser = readCookie(request, BROWSER), saved = !!(totp || rescue), recovery = !!rescue || !!totp && form.has('recovery'); // saved は、メールではなく、手元のコードで確かめる人
+  // コードを待つ間に公開を止めた場合も、再送やコードの消費より先に止める。削除の本人確認は続けられる。
+  if (!allowed(env, row.intent) || page === 'app' && !appOpen(env)) return toCode(env, 'failed', page, null, form.has('recovery'), lang);
   // 本人確認は、始めた人がこのブラウザでサインインしている間だけ
   if (verify && (await currentUser(request, env))?.id !== row.user_id) { await env.DB.prepare('DELETE FROM login_transactions WHERE state_hash = ?1 AND used = 5').bind(key).run(); return toCode(env, 'expired', page, null, false, lang); }
   if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, key, JSON.parse(row.verifier), browser, lang); }
@@ -908,7 +910,7 @@ async function codeAnswer(request, env, log, ctx) {
   const entry = JSON.parse(tried.verifier), { mail, tries } = entry;
   let used = null;
   if (saved) {
-    used = await useCode(request, env, row.user_id, form.get(recovery ? 'recovery' : 'code'), recovery ? 'recovery' : 'app', log);
+    used = await useCode(request, env, row.user_id, form.get(recovery ? 'recovery' : 'code'), recovery ? 'recovery' : 'app', log, rescue && page === 'app');
     if (!used.ok) {
       // 入る方法は合っているのに、コードが続けて違う。本人でなければ、パスワードなどを知られている
       if (tries === 5 || used.why === 'limit') await later(ctx, notify(env, row.user_id, await subsOf(env, row.user_id), verify ? 'tries-verify' : entry.via === 'password' ? 'tries' : entry.sub ? 'tries-passkey' : 'tries-method', log, { limit: 1, method: entry.method }));
@@ -924,28 +926,34 @@ async function codeAnswer(request, env, log, ctx) {
     const sub = entry.sub || (await methodsOf(env, row.user_id)).find(one => one.method === entry.method)?.sub, now = sub ? await userState(await management(env), sub) : {};
     if (!now || now.blocked || entry.sub && now.reset > entry.at) {
       await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5').bind(key).run();
-      await used?.undo();
+      await used?.undo?.();
       return toCode(env, 'expired', page, null, false, lang);
     }
   } catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); }
   // 同時に2つ届いても、進むのは1つだけ。待つ間にサインアウトされていたら、もう行が無い
   const mine = await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5 RETURNING user_id, intent, method').bind(key).first();
-  if (!mine) { await used?.undo(); return toCode(env, 'expired', page, null, false, lang); }
+  if (!mine) { await used?.undo?.(); return toCode(env, 'expired', page, null, false, lang); }
   let response;
   try {
     if (rescue) await dropBeforeReset(env, mine.user_id, entry.sub, log, ctx);
     // 本人確認では、新しくサインインさせない。コードが合ったので、使ったパスキーはサインインと同じく確かめたことにする
     if (verify) { await trustKeys(env, mine.user_id, entry, log); response = await finishVerify(env, key, readCookie(request, BROWSER), page, mine, entry.proven); }
+    else if (used?.pending) response = await recoverApp(request, env, mine.user_id, key, entry, used.pending, log);
     else response = await enter(request, env, mine.user_id, key, entry, log);
   } catch (error) {
     await env.DB.prepare("UPDATE login_transactions SET used = 5, verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') - 1) WHERE state_hash = ?1 AND used = 1").bind(key).run(); // 同じコードで、もう一度試せるように戻す
-    await used?.undo();
+    await used?.undo?.();
+    if (error instanceof HttpError && ['late', 'lastcode'].includes(error.code)) return toCode(env, error.code, page, null, error.code === 'lastcode', lang);
     log('sign_in_failed', String(error?.message).slice(0, 80));
     return toCode(env, 'failed', page, null, recovery, lang);
   }
   if (!response) return toCode(env, 'expired', page, null, false, lang); // 新しいリカバリーコードに替わっているので、使ったコードは戻さない
-  const shown = entry.sub && !verify ? await withCode(request, env, mine.user_id, response, { started: entry.started, limit: entry.until, lang, via: entry.via, used: rescue }, log) : response;
-  if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), verify ? 'recovery-verify' : !rescue ? 'recovery' : shown === response ? 'recovery-passkey' : 'recovery-renewed', log));
+  const shown = entry.sub && !verify && !used?.pending ? await withCode(request, env, mine.user_id, response, { started: entry.started, limit: entry.until, lang, via: entry.via, used: rescue }, log) : response;
+  if (recovery) {
+    const kind = verify ? 'recovery-verify' : !rescue ? 'recovery' : shown.status === 200 ? 'recovery-renewed' : 'recovery-passkey';
+    // 通知先を読めなくても、確定した新しいコードは必ず画面へ返す。
+    await later(ctx, subsOf(env, mine.user_id).then(subs => notify(env, mine.user_id, subs, kind, log)).catch(() => log('notice_failed', kind)));
+  }
   // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
   if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
   catch (error) { log('count_failed', String(error?.message).slice(0, 80)); }
@@ -958,20 +966,62 @@ async function codeAnswer(request, env, log, ctx) {
 const hasTotp = async (env, userId) => !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
 const recoveryHash = (env, userId, code) => hmac(env.IP_SALT, `recovery:${userId}:${code}`);
 const later = async (ctx, work) => ctx ? ctx.waitUntil(work) : work;
+
+// Android では失くした鍵を外すために、ブラウザでもう一度コードが要る。
+// 代わりのコードを見せる応答まで先に用意し、合図の発行と旧コードの入れ替えを同じ取引で行う。
+// 認証アプリと共用のときも、ほかの端末と同時に最後の1つを使い切らないよう、この取引で残数を見る。
+async function recoverApp(request, env, userId, key, entry, pending, log) {
+  const { ten, challenge, method, result, lang } = entry;
+  const signal = randomToken(), hash = await sha256(signal);
+  const [code] = ten ? [] : newRecoveryCodes(1);
+  const next = code && 'code:' + await recoveryHash(env, userId, cleanCode(code));
+  const now = Date.now(), until = ten ? now + APP_CODE : Math.min(now + SAVING, entry.until, entry.started + CODE_UNTIL.app);
+  if (!ten && until - now < 3 * 60_000) throw new HttpError(409, 'late');
+  const back = backToPage(env, '.app', result, [], signal);
+  const response = ten ? back : savePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), code, next: back.headers.get('Location'), used: true, left: until - now });
+  for (const line of [cookie(BROWSER, '', 0), ...dropKnown(request)]) response.headers.append('Set-Cookie', line);
+  const issued = 'EXISTS (SELECT 1 FROM login_transactions WHERE user_id = ?1 AND state_hash = ?2 AND used = 3)';
+  const [grant, changed] = await env.DB.batch([
+    env.DB.prepare(`UPDATE login_transactions SET used = 3, state_hash = ?2, verifier = ?3, expires_at = ?4, method = ?5, nonce = ?6
+      WHERE user_id = ?1 AND state_hash = ?7 AND used = 1 AND expires_at > ?8
+        AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND status = 'active')
+        AND EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?9)
+        AND EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key') = ?10
+        AND (?10 = 0 OR EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id NOT IN ('key', ?9))) RETURNING 1`)
+      .bind(userId, hash, challenge, until, method, 'issued:' + now, key, now, pending, ten ? 1 : 0),
+    ten ? env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?3 AND ${issued} RETURNING 1`).bind(userId, hash, pending)
+      : env.DB.prepare(`UPDATE sync_items SET id = ?4, body = '1', updated_at = ?5 WHERE user_id = ?1 AND app = 'totp' AND id = ?3 AND ${issued} RETURNING 1`).bind(userId, hash, pending, next, now),
+    ...ten ? [env.DB.prepare(`UPDATE sync_items SET body = '1' WHERE user_id = ?1 AND app = 'totp' AND id != 'key' AND body != '1' AND ${issued}`).bind(userId, hash)] : [],
+  ]);
+  if (!grant.results.length) {
+    if (ten && await recoveryLeft(env, userId) === 1) throw new HttpError(409, 'lastcode');
+    return null;
+  }
+  if (!changed.results.length) return null;
+  await trustKeys(env, userId, entry, log);
+  if (ten) {
+    for (const line of await rememberBrowser(request, env, userId, log, hash, true)) response.headers.append('Set-Cookie', line);
+  } else note(request, { result: 'code-renewed:' + result });
+  return response;
+}
 // 1日に試せるのは、認証アプリのコードが1人30回まで（1回に合うのは100万通りのうち3つ）。リカバリーコードは、同じ回線から20回まで（1つの回線だけで、アカウント全体の100回に1日では届かないように）。
 // 1人の1日の合計で止めると、パスワードを知った他人が使い切って、本人を締め出せる。アカウント全体では、連続100回まで（missed）
 const TOTP_DAILY = { app: 30, recovery: 20 };
 // コードを1回分使う。合えば ok と、使わなかったことに戻す undo を返す。kind は、受け付ける種類（無ければ、どちらでも）
-async function useCode(request, env, userId, text, kind, log) {
+async function useCode(request, env, userId, text, kind, log, defer = false) {
   const code = cleanCode(text), recovery = RECOVERY.test(code), wrong = { ok: false, why: 'wrong' };
   if (kind === 'app' && recovery || kind === 'recovery' && !recovery || !recovery && !/^\d{6}$/.test(code)) return wrong;
   if (!await counter(env)(recovery ? `${await ipKey(env, request, 'totp-recovery')}:${userId}` : `totp-app:${userId}`, TOTP_DAILY[recovery ? 'recovery' : 'app'])) { log('code_limit', 'totp'); return { ok: false, why: 'limit', recovery }; }
   if (recovery) {
-    // 消せた1回だけが通る
-    const row = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, updated_at").bind(userId, 'code:' + await recoveryHash(env, userId, code)).first();
+    // Android の復旧だけは、合図を渡すときに同じ行をもう一度照合して消費する（recoverApp）。
+    const id = 'code:' + await recoveryHash(env, userId, code);
+    const row = await env.DB.prepare(defer
+      ? "SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2"
+      : "DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, updated_at").bind(userId, id).first();
     if (!row) return await missed(env, userId, log) ? { ok: false, why: 'blocked' } : wrong;
+    if (defer) return { ok: true, pending: id };
     await env.DB.prepare("UPDATE sync_items SET body = '1' WHERE user_id = ?1 AND app = 'totp' AND id != 'key' AND body != '1'").bind(userId).run(); // 合ったら、数え直す
-    return { ok: true, recovery, undo: async () => putRow(env, userId, 'code:' + await recoveryHash(env, userId, code), row.rev, '1', row.updated_at).run() };
+    return { ok: true, recovery, undo: () => putRow(env, userId, id, row.rev, '1', row.updated_at).run() };
   }
   const row = await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
   if (!row) return wrong;
