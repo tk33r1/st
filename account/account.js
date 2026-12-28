@@ -761,7 +761,7 @@
           divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
           accountOptions.append(divider);
         }
-        const btn = hint(big('email', tr('Sign in with email', 'メールアドレスでサインイン'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
+        const btn = hint(big('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
         addBadge(btn, 'passkey');
         if (!accountManaging) hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
       }
@@ -815,7 +815,7 @@
       title(tr('Add a passkey', 'パスキーを追加'));
       text(tr('On the device you want to add:', '追加したい端末で、次の順に進みます。'), 'account-steps-title');
       const steps = document.createElement('ol'); steps.className = 'account-steps';
-      for (const step of [tr('Open tk.st, choose Sign in, then “Sign in with email”.', 'tk.st の「サインイン」で「メールアドレスでサインイン」を押します。'),
+      for (const step of [tr('Open tk.st, choose Sign in, then “Continue with email”.', 'tk.st の「サインイン」で「メールアドレスで続ける」を押します。'),
         tr('Continue with a passkey, choose another device, and scan the QR code with the device that has your passkey.', '「パスキーを使用して続行する」で別の端末を選び、QR コードを、パスキーがある端末で読み取ります。'),
         tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
       accountOptions.append(steps);

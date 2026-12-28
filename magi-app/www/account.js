@@ -1086,7 +1086,7 @@ function renderAccount() {
         divider.setAttribute('aria-hidden', 'true');
         add('span', '', tr('or', 'または'), divider);
       }
-      const btn = button('email', tr('Sign in with email', 'メールアドレスでサインイン'), () => accountStart('login', 'passkey', 'email'), view, 'key');
+      const btn = button('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', 'email'), view, 'key');
       add('small', '', tr('Password or passkey', 'パスワードまたはパスキー'), btn.querySelector('span'));
       addBadge(btn, 'passkey');
       const signup = button('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', 'email-signup'), view);
