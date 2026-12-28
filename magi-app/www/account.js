@@ -202,6 +202,7 @@ function createAccountSync(io) {
   }
   function turnOff() { var s = state(); s.on = false; delete s.left; write(STATE, s); }
   return {
+    maxBytes: MAX_BYTES,
     state: state,
     turnOn: function (owner, epoch) {
       var s = state();
@@ -335,8 +336,19 @@ accountTabs?.addEventListener('message', ({ data }) => {
   // 別のタブで人が替わったか、残っていた内容の扱いを選んだ。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
   if (data?.account) { if (account && (account.user?.ref !== data.account || accountOtherOwner)) refreshAccount().then(() => renderAccount(), () => {}); return; }
   // 別のタブでサインアウトした。書きかけと一時チャットも残さない。保存した会話は、そのタブが片付ける
+  if (data?.settle && account?.user?.ref === data.owner) {
+    const tab = Math.random();
+    accountTabs.postMessage({ settling: data.settle, tab });
+    (agentTemporary() ? Promise.resolve() : accountStopReply()).then(() => webHistory?.flush()).catch(() => {}).then(() => accountTabs.postMessage({ settled: data.settle, tab }));
+    return;
+  }
   if (data?.signedOut && account?.user?.ref === data.signedOut) {
     agentInvalidateSuspended(null); agentHistory = []; resetAgent(true); accountForget(data.signedOut);
+    // つながっていなくても、この後に書いた会話を前の人のものとして見せない
+    clearTimeout(accountTimer); accountTimer = 0; accountExit = null; accountOtherOwner = false;
+    account = { ...account, user: null };
+    if (typeof restoreMeditation === 'function') restoreMeditation();
+    renderAccount();
     refreshAccount().then(() => renderAccount(), () => {});
   }
 });
@@ -407,17 +419,47 @@ function accountUnsaved({ chats, settings, current }, owner) {
 const accountPause = ms => new Promise(done => setTimeout(done, ms));
 // 端末に、いまの人のものだと言えない内容があるか。サインアウトや切り替えでは、同期も削除もしない
 const accountOthers = owner => accountOtherOwner || accountForeign(accountSync.state(), owner);
-// 途中のことを終わらせて、送れる形にする。途中の回答は止め、一時チャットと設定の書きかけは閉じる（端末に残さない）
-async function accountSettle() {
-  if (agentBusy || agentPrivacyState.preparing) {
+// 途中の回答を止め、ふつうの会話を保存する。ほかのタブから頼まれたときも使う（accountSettleTabs）
+async function accountStopReply() {
+  const waiting = () => agentBusy || agentPrivacyState.preparing;
+  for (let i = 0; i < 20 && waiting(); i++) {
+    if (agentPrivacyState.preparing) cancelAgentPrivacyPreparation(); // 送る前の確認中。止めると、書いた文は入力欄に戻る
     agentStop();
-    for (let i = 0; i < 20 && (agentBusy || agentPrivacyState.preparing); i++) await accountPause(100);
-    if (agentBusy || agentPrivacyState.preparing) { dropAgentRequest(); agentBusy = false; if (!agentTemporary()) safeStore('magi_current_history', agentHistory); }
+    await accountPause(100);
   }
+  if (waiting()) {
+    const talk = agentHistory; // 止まらなければ手を離す。質問は会話に残す
+    dropAgentRequest(); agentBusy = false;
+    if (!agentTemporary()) { agentHistory = talk; safeStore('magi_current_history', agentHistory); }
+  }
+  syncCurrentToSaved();
+}
+// 途中のことを終わらせて、送れる形にする。一時チャットと設定の書きかけは閉じる（端末に残さない）
+async function accountSettle() {
+  await accountStopReply();
   if (agentTemporary()) await toggleAgentTemporary().catch(() => {});
   if (agentTemporary()) agentEndTemporary();
   if (accountEditing()) closeAgentPanels();
   syncCurrentToSaved();
+}
+// ほかのタブで途中の回答も止めて保存してもらい、終わるのを待つ。書きかけと一時チャットは、サインアウトが済むまで触らない
+async function accountSettleTabs(owner) {
+  if (!accountTabs) return;
+  const settle = Math.random().toString(36).slice(2), tabs = new Set();
+  let heard = false;
+  const listen = ({ data }) => { if (data?.settling === settle) { heard = true; tabs.add(data.tab); } else if (data?.settled === settle) tabs.delete(data.tab); };
+  accountTabs.addEventListener('message', listen);
+  accountTabs.postMessage({ settle, owner });
+  await accountPause(200);
+  for (let i = 0; i < 40 && tabs.size; i++) await accountPause(100);
+  accountTabs.removeEventListener('message', listen);
+  if (heard) await accountPause(100); // 保存した会話がこのタブに届くのを待つ
+}
+// 前の同期で送れないと分かっているもの。途中の回答や一時チャットに触る前にやめる
+function accountKnownBlock({ chats }) {
+  const s = accountSync.state(), rows = chats.filter(row => row && row.mode !== 'temporary').map(accountCleanChat);
+  if (rows.some(chat => !chat || new TextEncoder().encode(JSON.stringify(chat)).length > accountSync.maxBytes)) return 'large';
+  return rows.some(chat => s.full['chat:' + chat.id] === window.MagiWebHistory.hash(JSON.stringify(chat))) && Date.now() - s.fullAt < 86400000 ? 'full' : '';
 }
 // サインアウトや切り替えの前に、端末の内容を全部アカウントへ送り、あると確かめる。送り切れたら { copy }、送れないものがあれば { why }、待つ間に人が替わったら null
 async function accountSyncAll(owner) {
@@ -431,6 +473,9 @@ async function accountSyncAll(owner) {
   if (!ended && now.user.epoch !== account.user.epoch) account = now;
   // 移行前の保存（localStorage）は消さずに残っている。古い画面が後から書いた分があれば、先に取り込む
   if (!accountNative()) await webHistory?.importLegacy().catch(() => {});
+  const known = ended ? '' : ['choice', 'storage'].find(why => why === accountUnsaved(accountLocalCopy(), owner)) || accountKnownBlock(accountLocalCopy());
+  if (known) return { why: known };
+  await accountSettleTabs(owner);
   await accountSettle();
   if (!ended && !await accountSendRest(owner)) return gone() ? null : { why: 'failed' };
   if (gone()) return null;
@@ -445,6 +490,7 @@ async function accountSyncAll(owner) {
     }
     copy = accountLocalCopy(); // ここで確かめた中身を、そのまま返す。後から増えたものを、送ったものとして消さない
     why = accountUnsaved(copy, owner);
+    if (!why && ended && accountRestLeft()) return { why: 'ended' };
     if (!why) break;
     if (ended) return { why: 'ended' };
     if (why === 'choice') return { why };
@@ -462,8 +508,9 @@ async function accountSendRest(owner) {
   await sendAchievements(true);
   for (let i = 0; i < 50 && meditationSaving.has(owner); i++) await accountPause(100);
   await saveMeditation();
-  return account?.user?.ref === owner && !achUnsaved() && (account.user.meditation || 0) >= meditationStage;
+  return account?.user?.ref === owner && !accountRestLeft();
 }
+const accountRestLeft = () => typeof sendAchievements === 'function' && !!account?.user && (achUnsaved() || (account.user.meditation || 0) < meditationStage);
 // 確かめた中身と同じときだけ、端末から消す
 async function accountClearCopy(copy) {
   const rows = new Map(copy.chats.map(row => [row.id, JSON.stringify(row)]));
@@ -526,7 +573,7 @@ async function accountBeforeStart() {
 async function accountLogout(all = false, force = false) {
   if (accountBusy || !account?.user) return;
   const owner = account.user.ref;
-  const phase = (value, why) => { accountExit = { owner, all, force, phase: value, why }; renderAccount(); };
+  const phase = (value, why) => { accountExit = { owner, all, force, others, phase: value, why }; renderAccount(); };
   accountBusy = true; setAccountNote('');
   let sending = false, signedOut = false, failedClear = false, unconfirmed = false, pending = false, others = false;
   try {
@@ -538,7 +585,7 @@ async function accountLogout(all = false, force = false) {
       if (!synced) return;
       if (synced.why) { phase('blocked', synced.why); return; }
       copy = synced.copy;
-    } else if (!force && !await accountSendRest(owner)) { if (account?.user?.ref === owner) phase('blocked', 'failed'); return; }
+    } else if (!force && !await accountSendRest(owner)) { if (account?.user?.ref === owner) phase('blocked', navigator.onLine ? 'failed' : 'offline'); return; }
     phase('sending');
     sending = true;
     await accountRequest('POST', 'logout', { all }).catch(error => {
@@ -596,7 +643,7 @@ function accountExitFinish() {
   return true;
 }
 function accountExitControls(container, addButton, cancel) {
-  const { all, force, phase } = accountExit, blocked = phase === 'blocked', stopped = blocked || phase === 'failed';
+  const { all, force, others, phase } = accountExit, blocked = phase === 'blocked', stopped = blocked || phase === 'failed';
   const say = (text, name, role) => { const p = document.createElement('p'); p.className = name; if (role) p.setAttribute('role', role); p.textContent = text; container.append(p); };
   say(accountExitText(), stopped ? 'account-alert is-error' : 'account-lead', stopped ? 'alert' : 'status');
   if (accountBusy) return;
@@ -604,7 +651,7 @@ function accountExitControls(container, addButton, cancel) {
   addButton('cancel-logout', tr('Cancel', 'キャンセル'), () => { accountExit = null; setAccountNote(''); cancel(); });
   if (!blocked) return;
   addButton('force-logout', tr('Sign out without syncing', '同期せずにサインアウト'), () => accountLogout(all, true));
-  say(tr('Chats that are only on this device will be deleted.', 'この端末にしかない会話は消えます。'), 'account-small');
+  if (!others) say(tr('Chats that are only on this device will be deleted.', 'この端末にしかない会話は消えます。'), 'account-small');
 }
 // ACCOUNT_LOGOUT_END
 // サインインのボタンのマーク（Iconify の logos と simple-icons、CC0）

@@ -1299,6 +1299,55 @@ test('アカウント: 移行前の保存が残っていても、読めなくて
   }
 });
 
+test('アカウント: 送れないと分かっている会話があれば、一時チャットや書きかけに触る前に止まる', async t => {
+  const { page, click, api } = await logoutScreen(t);
+  await page.evaluate(async () => {
+    await agentStoreSessions([...agentStoredSessions(), { id: 'huge', timestamp: 44, title: 'Huge', history: [{ role: 'user', content: 'x'.repeat(1900000) }] }]);
+    accountDialog.close(); await toggleAgentTemporary(); agentHistory = [{ role: 'user', content: 'secret' }]; agentInput.value = 'draft'; openAccount();
+  });
+  await click('logout');
+  await page.waitForSelector('[data-value=force-logout]');
+  assert.match(await page.locator('#account-options .account-alert').innerText(), /too large to sync/);
+  await click('cancel-logout');
+  assert.deepEqual(await page.evaluate(() => [agentTemporary(), agentHistory.length, agentInput.value, !!account.user]), [true, 1, 'draft', true]);
+  assert.equal(api.logouts.length, 0);
+});
+
+test('アカウント: ほかのタブで途中の質問も、止めて保存し、送ってから終える', async t => {
+  const { page, api, click } = await logoutScreen(t);
+  await page.evaluate(() => webHistory.flush());
+  const tab = await page.context().newPage();
+  await tab.goto('http://localhost/');
+  await tab.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded && agentStoredSessions().length === 1);
+  await tab.evaluate(() => { resetAgent(true); agentHistory = [{ role: 'user', content: 'asked in another tab' }]; agentBusy = true; });
+  await page.bringToFront();
+  await click('logout');
+  await signedOut(page);
+  assert.ok(JSON.stringify(api.saved).includes('asked in another tab'));
+  await tab.waitForFunction(() => !account.user && !agentStoredSessions().length && !agentHistory.length && !agentBusy);
+  assert.deepEqual(await remains(page), NOTHING);
+});
+
+test('アカウント: つながらないままサインアウトしても、ほかのタブに前の人を残さない。期限切れなら、送れていない進みを黙って消さない', async t => {
+  const { page, api, click } = await logoutScreen(t);
+  await page.evaluate(async () => { await webHistory.flush(); await runAccountSync(); });
+  await page.evaluate(() => { meditationStage = 1; });
+  api.signed = false;
+  await click('logout');
+  await page.waitForSelector('[data-value=force-logout]');
+  assert.match(await page.locator('#account-options .account-alert').innerText(), /sign-in expired/);
+  await click('cancel-logout');
+  api.signed = true;
+  const tab = await page.context().newPage();
+  await tab.goto('http://localhost/magi-app/www/');
+  await tab.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
+  await page.bringToFront();
+  api.down = true;
+  await page.evaluate(() => { accountLogout(false, true); });
+  await signedOut(page);
+  await tab.waitForFunction(() => !account.user && !agentStoredSessions().length);
+});
+
 test('アカウント: 瞑想の進みと実績も送ってから消し、待つ間に別のタブが足した会話を、送ったものとして消さない', async t => {
   const { page, api, click } = await logoutScreen(t);
   await page.evaluate(() => webHistory.flush());
