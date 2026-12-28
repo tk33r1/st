@@ -20117,21 +20117,23 @@ async function accountSettle() {
 }
 // ほかのタブで途中の回答も止めて保存してもらい、終わるのを待つ。書きかけと一時チャットは、サインアウトが済むまで触らない
 async function accountSettleTabs(owner) {
-  if (!accountTabs) return;
+  if (!accountTabs) return true;
   const settle = Math.random().toString(36).slice(2), tabs = new Set();
   let heard = false;
   const listen = ({ data }) => { if (data?.settling === settle) { heard = true; tabs.add(data.tab); } else if (data?.settled === settle) tabs.delete(data.tab); };
   accountTabs.addEventListener('message', listen);
   accountTabs.postMessage({ settle, owner });
   await accountPause(200);
-  for (let i = 0; i < 40 && tabs.size; i++) await accountPause(100);
+  for (let i = 0; i < 250 && tabs.size; i++) await accountPause(100); // 見えていないタブは、待ち時間が延びる
   accountTabs.removeEventListener('message', listen);
   if (heard) await accountPause(100); // 保存した会話がこのタブに届くのを待つ
+  return !tabs.size;
 }
 // 前の同期で送れないと分かっているもの。途中の回答や一時チャットに触る前にやめる
 function accountKnownBlock({ chats }) {
   const s = accountSync.state(), rows = chats.filter(row => row && row.mode !== 'temporary').map(accountCleanChat);
   if (rows.some(chat => !chat || new TextEncoder().encode(JSON.stringify(chat)).length > accountSync.maxBytes)) return 'large';
+  if (Object.keys(JSON.parse(localStorage.getItem(accountLogoutKeys[1]) || '{}')).length) return ''; // 消した分を送れば、空きができる
   return rows.some(chat => s.full['chat:' + chat.id] === window.MagiWebHistory.hash(JSON.stringify(chat))) && Date.now() - s.fullAt < 86400000 ? 'full' : '';
 }
 // サインアウトや切り替えの前に、端末の内容を全部アカウントへ送り、あると確かめる。送り切れたら { copy }、送れないものがあれば { why }、待つ間に人が替わったら null
@@ -20148,7 +20150,7 @@ async function accountSyncAll(owner) {
   if (!accountNative()) await webHistory?.importLegacy().catch(() => {});
   const known = ended ? '' : ['choice', 'storage'].find(why => why === accountUnsaved(accountLocalCopy(), owner)) || accountKnownBlock(accountLocalCopy());
   if (known) return { why: known };
-  await accountSettleTabs(owner);
+  if (!await accountSettleTabs(owner)) return gone() ? null : { why: 'failed' };
   await accountSettle();
   if (!ended && !await accountSendRest(owner)) return gone() ? null : { why: 'failed' };
   if (gone()) return null;
