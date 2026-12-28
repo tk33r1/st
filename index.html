@@ -3398,9 +3398,6 @@
     .account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: var(--leading-body); text-align: left }
     .account-help summary { padding: var(--space-8) 0; cursor: pointer; text-align: center; list-style-position: inside }
     #site-account.centered #account-options .account-help p { margin: var(--space-6) 0; text-align: left }
-    .account-trust { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-10); font-size: var(--fs-xs); color: var(--secondary-color); cursor: pointer; line-height: var(--leading-ui) }
-    .account-trust small { display: block; font-size: inherit }
-    .account-trust input { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--primary-color) }
     .account-provider { font-size: var(--fs-xs); color: var(--secondary-color); line-height: var(--leading-ui) }
     #account-options [data-value="clear-logout"] { color: var(--error-color) }
     #account-options .account-sync { color: var(--primary-color) }
@@ -19947,7 +19944,7 @@ function accountReadSettings() {
 }
 // ACCOUNT_DATA_END
 // ACCOUNT_LOGOUT_BEGIN（トップページとアプリで共通。同期の時刻だけで消さず、最後に保存できた内容と比較する）
-let accountExit = null, accountSyncRunning = 0, accountTrust = false;
+let accountExit = null, accountSyncRunning = 0;
 const accountNative = () => typeof nativeAndroid !== 'undefined' && nativeAndroid;
 const accountLogoutKeys = ['magi_sync_v1', 'magi_sync_deleted_v1', 'magi_sync_choices_v1'];
 const accountTabId = Math.random().toString(36).slice(2);
@@ -20134,7 +20131,7 @@ async function accountLogout(choice = '', all = false) {
     }
     const clear = choice !== 'keep';
     phase('sending');
-    await accountRequest('POST', 'logout', { all, forget: !accountTrust || all }).catch(error => {
+    await accountRequest('POST', 'logout', { all }).catch(error => {
       if (error.status !== 401) throw error;
       unconfirmed = all; // この端末は終わっている。ほかの端末まで終わったかは、ここからは分からない
     });
@@ -20168,8 +20165,7 @@ async function accountLogout(choice = '', all = false) {
     if (account?.user?.ref !== owner) accountExit = null;
     else if (signedOut) {
       accountExit = null;
-      try { if (!accountNative() && (!accountTrust || all)) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
-      accountTrust = false;
+      try { if (!accountNative()) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
       const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
         : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。') : tr('Signed out.', 'サインアウトしました。');
       accountExitDone(result + ' ' + (failedClear ? tr('Local data may remain. Check this device before leaving.', '端末内のデータが残っている場合があります。離れる前にご確認ください。')
@@ -20200,17 +20196,6 @@ function accountExitControls(container, addButton, cancel) {
     if (accountExit.data) addButton('clear-logout', tr('Delete local data and sign out', '端末から削除してサインアウト'), () => accountLogout('clear'));
   }
   addButton('cancel-logout', tr('Cancel', 'キャンセル'), () => { accountExit = null; setAccountNote(''); cancel(); });
-}
-function accountTrustOption(container) {
-  if (accountNative()) return;
-  const label = document.createElement('label'), input = document.createElement('input'), words = document.createElement('span'), hint = document.createElement('small');
-  input.type = 'checkbox'; input.checked = accountTrust;
-  input.addEventListener('change', () => { accountTrust = input.checked; });
-  label.className = 'account-trust';
-  hint.textContent = tr('Leave off on a shared device: your next password sign-in will need a code.', '共有端末ではオフに。次にパスワードで入るときに確認コードを求めます。');
-  words.append(tr('Keep this browser trusted after sign-out', 'サインアウト後もこのブラウザを信頼する'), hint);
-  label.append(input, words);
-  container.append(label);
 }
 // ACCOUNT_LOGOUT_END
     const accountButton = document.querySelector('[data-act="account"]'), signInButton = document.getElementById('btn-sign-in');
@@ -20308,7 +20293,7 @@ function accountTrustOption(container) {
       if (account !== before) return account;
       if (!current.user && accountExitFinish()) return account;
       if (before && before.user?.ref !== current.user?.ref) {
-        accountExit = null; accountTrust = false;
+        accountExit = null;
         // 別タブで利用者が替わった。前の人のメニューや確認を引き継がない。
         clearTimeout(accountTimer);
         accountAsked = accountOtherOwner = false;
@@ -20813,7 +20798,6 @@ function accountTrustOption(container) {
         row('manage', tr('Manage account', 'アカウントの管理'), () => { accountDialog.close(); location.assign('/account/'); }, '›');
         if (account.enabled) row('switch', tr('Switch account', 'アカウントの切り替え'), () => showAccountView('switch'), '›');
         line();
-        accountTrustOption(accountOptions);
         row('logout', tr('Sign out', 'サインアウト'), () => accountLogout());
         text(accountClearNote() + ' ' + accountProviderNote(), 'account-provider');
       }
@@ -20856,7 +20840,7 @@ function accountTrustOption(container) {
       button: accountButton, closeBtn: document.getElementById('account-close'), anchor: accountButton,
       onClose: () => {
         accountView = accountSwitchAsked = ''; accountAttempt++;
-        if (!accountBusy) { accountExit = null; accountTrust = false; }
+        if (!accountBusy) accountExit = null;
         if (!accountBusy || !account?.user) setAccountNote(''); // 一度見せた結果は、次に開いたメニューへ残さない
       },
       onFocusReturn: () => {

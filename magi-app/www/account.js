@@ -272,7 +272,7 @@ function accountReadSettings() {
 }
 // ACCOUNT_DATA_END
 // ACCOUNT_LOGOUT_BEGIN（トップページとアプリで共通。同期の時刻だけで消さず、最後に保存できた内容と比較する）
-let accountExit = null, accountSyncRunning = 0, accountTrust = false;
+let accountExit = null, accountSyncRunning = 0;
 const accountNative = () => typeof nativeAndroid !== 'undefined' && nativeAndroid;
 const accountLogoutKeys = ['magi_sync_v1', 'magi_sync_deleted_v1', 'magi_sync_choices_v1'];
 const accountTabId = Math.random().toString(36).slice(2);
@@ -459,7 +459,7 @@ async function accountLogout(choice = '', all = false) {
     }
     const clear = choice !== 'keep';
     phase('sending');
-    await accountRequest('POST', 'logout', { all, forget: !accountTrust || all }).catch(error => {
+    await accountRequest('POST', 'logout', { all }).catch(error => {
       if (error.status !== 401) throw error;
       unconfirmed = all; // この端末は終わっている。ほかの端末まで終わったかは、ここからは分からない
     });
@@ -493,8 +493,7 @@ async function accountLogout(choice = '', all = false) {
     if (account?.user?.ref !== owner) accountExit = null;
     else if (signedOut) {
       accountExit = null;
-      try { if (!accountNative() && (!accountTrust || all)) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
-      accountTrust = false;
+      try { if (!accountNative()) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
       const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
         : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。') : tr('Signed out.', 'サインアウトしました。');
       accountExitDone(result + ' ' + (failedClear ? tr('Local data may remain. Check this device before leaving.', '端末内のデータが残っている場合があります。離れる前にご確認ください。')
@@ -525,17 +524,6 @@ function accountExitControls(container, addButton, cancel) {
     if (accountExit.data) addButton('clear-logout', tr('Delete local data and sign out', '端末から削除してサインアウト'), () => accountLogout('clear'));
   }
   addButton('cancel-logout', tr('Cancel', 'キャンセル'), () => { accountExit = null; setAccountNote(''); cancel(); });
-}
-function accountTrustOption(container) {
-  if (accountNative()) return;
-  const label = document.createElement('label'), input = document.createElement('input'), words = document.createElement('span'), hint = document.createElement('small');
-  input.type = 'checkbox'; input.checked = accountTrust;
-  input.addEventListener('change', () => { accountTrust = input.checked; });
-  label.className = 'account-trust';
-  hint.textContent = tr('Leave off on a shared device: your next password sign-in will need a code.', '共有端末ではオフに。次にパスワードで入るときに確認コードを求めます。');
-  words.append(tr('Keep this browser trusted after sign-out', 'サインアウト後もこのブラウザを信頼する'), hint);
-  label.append(input, words);
-  container.append(label);
 }
 // ACCOUNT_LOGOUT_END
 // サインインのボタンのマーク（Iconify の logos と simple-icons、CC0）
@@ -589,7 +577,7 @@ async function refreshAccount() {
   const before = account, current = await accountRequest('GET', 'session');
   if (account !== before) return account;
   if (!current.user && accountExitFinish()) return account;
-  if (before && before.user?.ref !== current.user?.ref) { accountExit = null; accountTrust = false; clearTimeout(accountTimer); accountTimer = 0; accountOtherOwner = false; setAccountNote(''); accountSyncNote = accountTold = ''; }
+  if (before && before.user?.ref !== current.user?.ref) { accountExit = null; clearTimeout(accountTimer); accountTimer = 0; accountOtherOwner = false; setAccountNote(''); accountSyncNote = accountTold = ''; }
   account = current;
   if (before) accountAutoSync(); // 開いたときは initAccount が始める
   renderAccount();
@@ -1134,7 +1122,6 @@ function renderAccount() {
     const rows = add('div', 'agent-about-card agent-about-rows');
     add('small', '', tr('Opens tk.st', 'tk.st が開きます'),
       button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
-    accountTrustOption(rows);
     button('logout', tr('Sign out', 'サインアウト'), () => accountLogout(), rows);
     add('p', 'account-provider', accountClearNote() + ' ' + accountProviderNote());
   }

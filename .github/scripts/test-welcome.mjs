@@ -1073,7 +1073,7 @@ test('アカウント: 同期済みなら端末だけ消し、次のサインイ
   const { page, api, click } = await logoutScreen(t);
   await click('logout');
   await page.waitForFunction(() => !accountBusy);
-  assert.deepEqual(api.logouts, [{ all: false, forget: true }], await page.locator('#site-account').innerText());
+  assert.deepEqual(api.logouts, [{ all: false }], await page.locator('#site-account').innerText());
   assert.deepEqual(await page.evaluate(() => [account.user, agentStoredSessions(), localStorage.getItem('magi_memory_v1'), localStorage.getItem('magi_sync_v1')]), [null, [], null, null]);
   assert.ok(api.saved.some(item => item.id === 'chat:test1' && item.body));
   api.signed = true;
@@ -1090,7 +1090,6 @@ test('アカウント: 同期失敗時は選択を待つ。閉じた後の通信
   await page.waitForSelector('[data-value=keep-logout]');
   assert.deepEqual(api.logouts, []);
   await click('cancel-logout');
-  await page.locator('.account-trust input').check();
   await click('logout');
   let resume;
   api.pause = new Promise(done => { resume = done; });
@@ -1105,7 +1104,6 @@ test('アカウント: 同期失敗時は選択を待つ。閉じた後の通信
   api.failed = false;
   await click('retry-logout');
   await page.waitForFunction(() => !account.user && !accountBusy);
-  assert.equal(api.logouts.at(-1).forget, false);
   assert.equal(await page.evaluate(() => agentStoredSessions().length), 0);
 });
 
@@ -1155,7 +1153,7 @@ test('アカウント: 管理画面で全端末を選んだときだけ全セッ
   await page.click('[data-value=all-out-confirm]');
   await page.waitForURL('http://localhost/');
   await page.waitForFunction(() => account && !account.user);
-  assert.deepEqual(api.logouts, [{ all: true, forget: true }]);
+  assert.deepEqual(api.logouts, [{ all: true }]);
   assert.deepEqual(await page.evaluate(() => agentStoredSessions()), []);
   api.signed = true;
   await page.goto('about:blank');

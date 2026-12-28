@@ -1,4 +1,4 @@
-// メールのコード（認証アプリを登録した人は、アプリのコードか回復コード）を入れるページ。初めてのブラウザから、パスワードで入った人と、認証アプリを登録した人が通る。
+// メールのコード（認証アプリを登録した人は、アプリのコードか回復コード）を入れるページ。パスワードで入った人と、認証アプリを登録した人が通る。
 // サイトからも、MAGI の Web アプリからも、Android アプリ（端末のブラウザ）からも、同じこのページを使う。
 // Auth0 の画面の続きなので、色と形はそちら（tk.st のライト）に合わせる。アクセス解析も外部の資産も読まない。
 import { randomToken } from './util.js';
@@ -27,7 +27,7 @@ body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh
 main { width: 100%; max-width: 400px; padding: 36px 32px 28px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(23, 35, 49, .1) }
 h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center; text-wrap: balance }
 p { margin: 0 0 16px }
-.lead { color: #505f70; text-align: center }
+.lead { color: #505f70; text-align: center; text-wrap: balance }
 .note { padding: 10px 14px; border-radius: 8px; background: #dcf4e8; font-size: 14px }
 .note.bad { background: #fdecec; color: #991b1b }
 label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600 }
@@ -57,7 +57,7 @@ export function codePage(headers, { ja, path, app, recovery, spent, waiting, cod
   // 同じページを、認証アプリの欄と回復コードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
   const body = waiting && app ? appBody({ tr, path, other, recovery, spent, note, back }) : waiting ? `
-<p class="lead">${tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
+<p class="lead">${tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1]).replace('{m}', minutes)}</p>` : ''}
 ${coded ? `<form method="post" action="${path}">
 <label for="code">${tr('6-digit code', '6桁のコード')}</label>
@@ -84,7 +84,7 @@ const appBody = ({ tr, path, other, recovery, spent, note, back }) => spent ? `
 <p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : `
 <p class="lead">${recovery ? tr('Use one of the codes you saved when you added your app.', '認証アプリの登録時に保存したコードを、1つ入れてください。')
-    : tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
+    : tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
 <form method="post" action="${path}">
 ${recovery ? `<label for="code">${tr('Recovery code', '回復コード')}</label>

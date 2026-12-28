@@ -665,7 +665,7 @@
     const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
     const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
     const adding = user && hasOwn(ACCOUNT_METHODS, addingMethod()) ? addingMethod() : '', coding = !!user && !confirmed && accountAdding === 'code' && (!!adding || accountView === 'passkey' && !accountPasskeys.length);
-    const confirming = user && !coding && (accountDeleting || removing || adding || ['delete', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out', 'all-out', 'forget-browser'].includes(accountView));
+    const confirming = user && !coding && (accountDeleting || removing || adding || ['delete', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out', 'all-out'].includes(accountView));
     const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
     const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
     const mailing = !!user && !confirming && accountView === 'confirm-email';
@@ -821,7 +821,7 @@
         ...verified(['password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true))], 'password-open-start', () => accountStart('password-open', undefined, undefined, 'password-open-start')));
     } else if (accountView === 'totp-add') {
       confirmView(tr('Add an authenticator app?', '認証アプリを登録しますか？'),
-        tr('When you sign in on a new browser, we ask for a code from an app such as Google Authenticator. We normally don’t ask when you use a passkey. Your other devices are signed out when you add it.', '初めてのブラウザからサインインするときに、Google Authenticator などのアプリに出るコードを聞きます。パスキーで入るときは、ふだんは聞きません。登録すると、ほかの端末はサインアウトします。'),
+        tr('Each time you sign in, we ask for a code from an app such as Google Authenticator. We normally don’t ask when you use a passkey. Your other devices are signed out when you add it.', 'サインインするたびに、Google Authenticator などのアプリに出るコードを聞きます。パスキーで入るときは、ふだんは聞きません。登録すると、ほかの端末はサインアウトします。'),
         () => showAccountView('manage'), 'totp-start', tr('Continue', '本人確認に進む'), () => accountStart('totp-add', undefined, undefined, 'totp-start'), false);
     } else if (accountView === 'password-reset') {
       const after = passwordless() ? tr('Setting it signs you out everywhere.', '決めると、すべての端末でサインアウトします。') : tr('Changing it signs you out everywhere.', '変えると、すべての端末でサインアウトします。');
@@ -847,22 +847,13 @@
       big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
     } else if (accountView === 'all-out') {
       confirmView(tr('Sign out everywhere?', 'すべての端末からサインアウトしますか？'),
-        tr('This includes this browser and all MAGI apps. All browsers will be forgotten. Data on other devices and sign-ins with providers like Google stay there.',
-          'このブラウザと MAGI アプリを含む全端末でサインアウトし、すべてのブラウザの信頼を解除します。他の端末内のデータや Google などのサインイン状態は残ります。'),
+        tr('This includes this browser and all MAGI apps. Data on other devices and sign-ins with providers like Google stay there.',
+          'このブラウザと MAGI アプリを含む全端末でサインアウトします。他の端末内のデータや Google などのサインイン状態は残ります。'),
         () => showDevices(), 'all-out-confirm', tr('Sign out everywhere', 'すべての端末からサインアウト'), () => accountAction(() => accountSignOut(true)), false);
-    } else if (accountView === 'forget-browser') {
-      confirmView(tr('Forget this browser?', 'このブラウザの信頼を解除しますか？'),
-        accountTotp?.on ? tr('You stay signed in. Next time you sign in, you’ll need a code.', '今のサインインは続きます。次に入るときは確認コードが必要になります。') : tr('You stay signed in. Next time you sign in with your password, you’ll need a code.', '今のサインインは続きます。次にパスワードで入るときは確認コードが必要になります。'),
-        () => showDevices(), 'forget-confirm', tr('Forget browser', '信頼を解除'), () => accountAction(async () => {
-          await accountRequest('POST', 'browser/forget', {});
-          if (account?.user?.ref !== owner) return;
-          accountView = 'devices';
-          setNote(tr('Browser trust removed.', 'このブラウザの信頼を解除しました。'), 'info');
-        }), false);
     } else if (accountView === 'device-out' || accountView === 'devices-out') {
       const one = accountView === 'device-out';
       confirmView(one ? tr(`Sign out ${deviceName(accountDevice)}?`, `「${deviceName(accountDevice)}」をサインアウトしますか？`) : tr('Sign out all other devices?', 'ほかの端末をすべてサインアウトしますか？'),
-        tr('Local chats stay on the device. Trust is removed from every other browser, even if you sign out just one device.', '端末内の会話は残ります。1台だけを選んだ場合も、このブラウザ以外のすべてのブラウザの信頼を解除します。'),
+        tr('Local chats stay on the device.', '端末内の会話は残ります。'),
         () => showDevices(),
         'device-out-confirm', tr('Sign out', 'サインアウト'), () => accountSignOutDevices(one && accountDevice.id));
     } else if (accountView === 'email') {
@@ -1220,7 +1211,6 @@
       else if (!list.length) card(tr('Checking…', '確認しています…'), '');
       for (const device of list) card(deviceName(device), device.here ? tr('This device', 'この端末') : tr('Last active around ', '最終通信の目安 ') + accountDay(device.used) + ' ' + new Date(device.used).toLocaleTimeString(currentLang, { hour: '2-digit', minute: '2-digit' }), '',
         !device.here && 'device-' + device.id, () => { accountDevice = device; showAccountView('device-out'); });
-      card(tr('Forget this browser', 'このブラウザの信頼を解除'), accountTotp?.on ? tr('Require a code next time you sign in', '次に入るときに確認コードを求めます') : tr('Require a code next time you use your password', '次回、パスワードで入るときに確認コードを求めます'), '', 'forget-browser', () => showAccountView('forget-browser'));
       if (list.length > 2) card(tr('Sign out all other devices', 'ほかの端末をすべてサインアウト'), '', '', 'devices-out', () => showAccountView('devices-out'), true);
       card(tr('Sign out everywhere', 'すべての端末からサインアウト'), tr('Includes this browser', 'このブラウザも含みます'), '', 'all-out', () => showAccountView('all-out'));
       big('back', tr('Back', '戻る'), () => showAccountView('manage', 'devices'));
@@ -1267,9 +1257,9 @@
       }
       if (accountTotp) {
         const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on;
-        accountOptions.lastChild.before(text(on ? tr('We ask for a code when you sign in on a new browser. We normally don’t ask when you use a passkey.', '初めてのブラウザからサインインするときに、コードを聞きます。パスキーで入るときは、ふだんは聞きません。')
-          : bare ? tr('Add an app, and we ask for a code when you sign in on a new browser.', '認証アプリを登録すると、初めてのブラウザからサインインするときに、コードを聞きます。')
-          : tr('We ask for a code only when you sign in with your password on a new browser. Add an app, and we also ask with other methods.', '初めてのブラウザから、パスワードでサインインするときだけ、コードを聞きます。認証アプリを登録すると、ほかの方法でも聞きます。'), 'account-when'));
+        accountOptions.lastChild.before(text(on ? tr('We ask for a code each time you sign in. We normally don’t ask when you use a passkey.', 'サインインするたびに、コードを聞きます。パスキーで入るときは、ふだんは聞きません。')
+          : bare ? tr('Add an app, and we ask for a code each time you sign in.', '認証アプリを登録すると、サインインするたびに、コードを聞きます。')
+          : tr('We ask for a code each time you sign in with your password. Add an app, and we also ask with other methods.', 'パスワードでサインインするたびに、コードを聞きます。認証アプリを登録すると、ほかの方法でも聞きます。'), 'account-when'));
         if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('In use', '使用中'));
         second(tr('Authenticator app', '認証アプリ'), on ? accountTotp.ready === false ? tr('Only recovery codes work · ', '回復コードだけ使えます・') + appCodes() : tr('Added', '登録済み') + (accountTotp.left < 3 ? tr(' · ', '・回復コードは') + appCodes() : '') : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
           : tr('Not added', '未登録'), '',
