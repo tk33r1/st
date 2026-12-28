@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS web_sessions (
   user_id     TEXT NOT NULL,
   created_at  INTEGER NOT NULL,
   used_at     INTEGER NOT NULL,
-  expires_at  INTEGER NOT NULL                 -- 絶対期限
+  expires_at  INTEGER NOT NULL                 -- 期限。ブラウザは作った日の90日後のまま。アプリは使うたびに延ばし、90日後より後になることで見分ける（src/index.js の lasting）
 );
 CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
 

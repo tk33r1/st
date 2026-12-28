@@ -21,14 +21,14 @@ public class MagiTokenStoreKeystoreTest {
     private void dropKey() throws Exception { KeyStore keys = KeyStore.getInstance("AndroidKeyStore"); keys.load(null); keys.deleteEntry(NAME); }
     @Before @After public void clean() throws Exception { prefs.edit().clear().commit(); dropKey(); }
 
-    @Test public void sealsAndOpensWithTheRealKeystore() {
+    @Test public void sealsAndOpensWithTheRealKeystore() throws Exception {
         assertTrue(store().save(TOKEN));
         String first = prefs.getString(MagiTokenStore.SEALED, null);
         assertNotNull(first); assertFalse(prefs.contains(MagiTokenStore.PLAIN));
         assertEquals(TOKEN, store().read());
         assertTrue(store().save(TOKEN)); assertNotEquals(first, prefs.getString(MagiTokenStore.SEALED, null));
     }
-    @Test public void movesTheOlderForm() {
+    @Test public void movesTheOlderForm() throws Exception {
         prefs.edit().putString(MagiTokenStore.PLAIN, TOKEN).commit();
         assertEquals(TOKEN, store().read());
         assertTrue(prefs.contains(MagiTokenStore.SEALED)); assertFalse(prefs.contains(MagiTokenStore.PLAIN));
