@@ -697,6 +697,8 @@
     const removableMethod = method => user.methods.includes(method) && account.enabled && account.deletable && user.methods.some(other => other !== method && accountOffered().includes(other));
     const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
     const big = (...args) => { const button = row(...args); button.className = 'account-button'; return button; };
+    // ボタンの文の下に小さく添える説明
+    const hint = (button, value) => { const small = document.createElement('small'); small.textContent = value; button.querySelector('.setting-name').append(small); return button; };
     const enterPresses = (input, button) => input.addEventListener('keydown', event => { if (event.key === 'Enter' && !isImeKey(event)) { event.preventDefault(); button.click(); } });
     const verified = (done, value, start) => confirmed ? done : [value, tr('Continue', '本人確認に進む'), start];
     const verifiedRemove = (value, start) => verified(['remove-confirm', tr('Remove', '外す'), () => accountAction(accountRemove)], value, start);
@@ -759,9 +761,9 @@
           divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
           accountOptions.append(divider);
         }
-        const btn = big('email', tr('Email or passkey', 'メール・パスキーで入る'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key');
+        const btn = hint(big('email', tr('Sign in with email', 'メールアドレスでサインイン'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
         addBadge(btn, 'passkey');
-        if (!accountManaging) big('email-signup', tr('Create an account with email or passkey', 'メール・パスキーで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
+        if (!accountManaging) hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
       }
       accountHelp(accountOptions);
       const terms = text('', 'account-small');
@@ -813,7 +815,7 @@
       title(tr('Add a passkey', 'パスキーを追加'));
       text(tr('On the device you want to add:', '追加したい端末で、次の順に進みます。'), 'account-steps-title');
       const steps = document.createElement('ol'); steps.className = 'account-steps';
-      for (const step of [tr('Open tk.st, choose Sign in, then “Sign in with email or passkey”.', 'tk.st の「サインイン」で「メールアドレスかパスキーでサインイン」を押します。'),
+      for (const step of [tr('Open tk.st, choose Sign in, then “Sign in with email”.', 'tk.st の「サインイン」で「メールアドレスでサインイン」を押します。'),
         tr('Continue with a passkey, choose another device, and scan the QR code with the device that has your passkey.', '「パスキーを使用して続行する」で別の端末を選び、QR コードを、パスキーがある端末で読み取ります。'),
         tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
       accountOptions.append(steps);
