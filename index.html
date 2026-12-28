@@ -20965,7 +20965,7 @@ function accountExitControls(container, addButton, cancel) {
       }
     });
     async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash), retried = false) {
-      const shut = /-shut$/.test(hash?.[1]), result = hash?.[1]?.replace(/-shut$/, '') || ''; // -shut は、この操作でパスワードの入口が閉じた印
+      const shut = /-shut$/.test(hash?.[1]), rescued = /-rescued$/.test(hash?.[1]), result = hash?.[1]?.replace(/-(shut|rescued)$/, '') || ''; // -shut は、この操作でパスワードの入口が閉じた印。-rescued は、パスキーの代わりに回復コードで入った印
       // 管理・本人確認の戻り先や旧アプリからの「アカウントの管理」は、計測無しの /account/ へ引き継ぐ
       if (!retried && result && (result === 'manage' || result.startsWith('confirm-') || ['linked', 'unlinked', 'unlinked-pending', 'passkey-done', 'passkey-removed', 'in-use', 'mismatch', 'too-new', 'too-new-email', 'too-new-password', 'too-new-totp', 'other-email', 'link-again', 'link-pending'].includes(result))) {
         location.replace('/account/' + location.hash);
@@ -21023,7 +21023,7 @@ function accountExitControls(container, addButton, cancel) {
         : !same ? tr(`Switched to ${account.user.name}. `, `${account.user.name} に切り替えました。`) + syncStarted
         : tr('This is the same account as before.', '前と同じアカウントです。')
           + (['google', 'github', 'line'].includes(again) ? tr(` To use another ${methodName(again)} account, switch accounts at ${methodName(again)} first.`, `別の ${methodName(again)} アカウントを使うには、先に ${methodName(again)} 側で切り替えてください。`) : '');
-      const told = shut ? ' ' + shutNote() : '';
+      const told = shut ? ' ' + shutNote() : rescued ? tr(' Your password stays on for 1 hour. In Manage account, remove the passkey you can’t use, then create a new one.', ' パスワードは1時間だけオンです。「アカウントの管理」で、使えなくなったパスキーを外してから、新しいパスキーを作ってください。') : '';
       if (good) showToast(done + told, 'info');
       if (result === 'sign-in' && !account.user) {
         setAccountNote('');

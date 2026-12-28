@@ -1528,7 +1528,7 @@ test('パスキーの回復コード: パスキーがある人だけが本人確
   assert.equal(await proveCodes(me, PWD), 'password-off'); assert.equal(await makeCodes(me), '403 confirm_required'); // パスワードでは確かめられない
   await proveCodes(me); const next = await makeCodes(me); assert.equal(codeRows(ctx), 10); assert.match(ctx.auth0.mails.at(-1).subject, /作り直しました/);
   const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), PWD), '/user/code?s=rescue&r=1');
-  assert.equal(where(await codeAnswer(pc, { recovery: codes[0] })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(pc, { recovery: next[0] })), '/account/#account=rescued');
+  assert.equal(where(await codeAnswer(pc, { recovery: codes[0] })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(pc, { recovery: next[0] })), '/#account=signed-in-rescued');
   // 足したばかりの方法では作れない。仕組みを動かしていなければ、出さない
   await me.session(); ctx.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000'); await me.signIn(KEYED);
   const add = await me.start({ intent: 'add', method: 'google' }); await me.finish(add, { ...KEYED, auth_time: nowSeconds() }); await me.finish(await me.start({ intent: 'link', method: 'google' }), google);
@@ -1545,7 +1545,7 @@ test('パスキーの回復コード: パスワードと合わせて入れ、1�
   // r を外した URL でも、同じ欄を出す。6桁のコードや、送り直しでは進めない
   assert.match(await (await pc.send('GET', '/user/code')).text(), /name="recovery"/);
   assert.equal(where(await codeAnswer(pc, { code: '123456' })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=app&r=1'); assert.equal(ctx.auth0.mails.filter(mail => /サインインのコード:/.test(mail.subject)).length, 0);
-  assert.equal(where(await codeAnswer(pc, { recovery: codes[3].toUpperCase() })), '/account/#account=rescued'); assert.ok((await pc.session()).user); assert.equal((await me.session()).user, null); // 決め直す前からの端末は、ここで終わる
+  assert.equal(where(await codeAnswer(pc, { recovery: codes[3].toUpperCase() })), '/#account=signed-in-rescued'); assert.ok((await pc.session()).user); assert.equal((await me.session()).user, null); // 決め直す前からの端末は、ここで終わる
   assert.match(gate(), /^open:/); assert.match(ctx.auth0.mails.find(mail => /パスキーの代わりに/.test(mail.text)).text, /残りは9個/);
   // 失くしたパスキーを、パスワードで確かめて外す。残りのコードは、次のパスキーでも使える
   assert.equal(await pc.through(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(gate(), undefined); assert.equal(codeRows(ctx), 9);
@@ -1560,10 +1560,17 @@ test('パスキーの回復コード: 無い人・使い切った人・まちが
   // 途中で失敗したら、コードも入口も元のまま
   const broken = await ask(), db = ctx.env.DB, prepare = db.prepare; db.prepare = sql => { if (/INSERT INTO web_sessions/.test(sql)) throw new Error('down'); return prepare(sql); };
   assert.equal(where(await codeAnswer(broken, { recovery: codes[1] })), '/user/code?s=failed&r=1'); db.prepare = prepare; assert.equal(gate(), 'shut'); assert.equal(codeRows(ctx), 10);
-  assert.equal(where(await codeAnswer(broken, { recovery: codes[1] })), '/account/#account=rescued');
+  assert.equal(where(await codeAnswer(broken, { recovery: codes[1] })), '/#account=signed-in-rescued');
+  // コードを確かめている間に、別のタブで認証アプリの登録が済んだら、入れず、入口も開けず、入ったとも知らせない
+  db.db.exec("UPDATE sync_items SET body = 'shut' WHERE id = 'gate'"); const stopped = await ask(), told = ctx.auth0.mails.length;
+  db.prepare = sql => { if (/INSERT INTO web_sessions/.test(sql)) db.db.exec('DELETE FROM login_transactions'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(stopped, { recovery: codes[4] })), '/user/code?s=expired'); db.prepare = prepare; assert.equal(gate(), 'shut'); assert.equal((await stopped.session()).user, null); assert.equal(ctx.auth0.mails.length, told);
+  // 入口を開けられなくても、サインインはできる
+  const plainly = await ask(); db.prepare = sql => { if (/'gate', 1, \?2/.test(sql)) throw new Error('down'); return prepare(sql); };
+  assert.equal(where(await codeAnswer(plainly, { recovery: codes[5] })), '/#account=signed-in-rescued'); db.prepare = prepare; assert.equal(gate(), 'shut'); assert.ok((await plainly.session()).user);
   // 待っている間にパスワードが決め直されたら、通さない。コードも減らない
   db.db.exec("UPDATE sync_items SET body = 'shut' WHERE id = 'gate'"); const late = await ask(); await new Promise(done => setTimeout(done, 5)); ctx.auth0.changed = new Date().toISOString();
-  assert.equal(where(await codeAnswer(late, { recovery: codes[2] })), '/user/code?s=expired'); assert.equal(codeRows(ctx), 9); assert.equal(gate(), 'shut');
+  assert.equal(where(await codeAnswer(late, { recovery: codes[2] })), '/user/code?s=expired'); assert.equal(codeRows(ctx), 7); assert.equal(gate(), 'shut');
   db.db.exec("DELETE FROM sync_items WHERE id LIKE 'code:%'"); assert.equal(await browser(ctx).signIn(PWD), 'password-off');
 });
 
@@ -1574,6 +1581,13 @@ test('パスキーの回復コード: 認証アプリと同じコードを使い
   assert.equal(await phone.finish(new URL(start.headers.get('Location')), PWD), '/user/code?s=rescue&p=app&r=1');
   assert.equal(where(await codeAnswer(phone, { code: appCode(secret) }, { query: '?p=app' })), '/user/code?s=badrecovery&p=app&r=1');
   assert.match(where(await codeAnswer(phone, { recovery: codes[0] }, { query: '?p=app' })), /^\/user\/app#account=signed-in&code=/); assert.equal(codeRows(ctx), 9);
+  // 認証アプリのある人は、回復コードを入れたブラウザを覚える。次に同じブラウザから入っても、コードを使わない
+  const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), PWD), '/user/code?s=app'); assert.equal(where(await codeAnswer(pc, { recovery: codes[1] })), '/#account=signed-in'); assert.equal(await pc.signIn(PWD), 'signed-in');
+  ctx.env.DB.db.exec("UPDATE sync_items SET body = 'shut' WHERE id = 'gate'"); const tab = browser(ctx); await tab.finish(await tab.start(), PWD); assert.equal(where(await codeAnswer(tab, { recovery: codes[2] })), '/#account=signed-in-rescued'); assert.equal(await tab.signIn(PWD), 'signed-in');
+  // 回復コードを作っている間に認証アプリを登録したら、そちらのコードを消さない
+  const both = setup(RESCUE), a = browser(both); both.auth0.methods = [200, [OLDKEY()]]; await a.signIn(KEYED); await proveCodes(a); const run = both.env.DB.batch;
+  both.env.DB.batch = async list => { both.env.DB.batch = run; both.env.DB.db.exec("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', 'key', 1, '{}', 2, 1 FROM users UNION ALL SELECT id, 'totp', 'code:app', 2, '1', 1, 1 FROM users"); return run.call(both.env.DB, list); };
+  assert.equal(await makeCodes(a), '409 totp_on'); assert.equal(codeRows(both), 1);
   // メールアドレスの登録を外したら、認証アプリの無い人の回復コードは残さない
   const other = setup(RESCUE), her = browser(other); await withCodes(other, her); other.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000');
   await her.finish(await her.start({ intent: 'link', method: 'google' }), google); assert.equal(codeRows(other), 10);

@@ -949,8 +949,8 @@ function accountAutoSync(arrived = false, waited = false) {
 // サインインの結果を知らせる
 // started は、この画面からサインインに進んだとき。止めた同期を始め直すのは、そのときだけ（だれでも作れる URL の #account=signed-in だけでは始めない）
 async function accountArrived(result, started = true) {
-  const shut = /-shut$/.test(result); // このサインインで、パスワードの入口が閉じた印
-  result = String(result).replace(/-shut$/, '');
+  const shut = /-shut$/.test(result), rescued = /-rescued$/.test(result); // このサインインで、パスワードの入口が閉じた印と、パスキーの代わりに回復コードで入った印
+  result = String(result).replace(/-(shut|rescued)$/, '');
   const signedIn = ['signed-in', 'created'].includes(result) && !!account?.user;
   if (signedIn && started) {
     const pending = accountStored(accountPendingMethodKey);
@@ -968,7 +968,8 @@ async function accountArrived(result, started = true) {
   if (signedIn) {
     if (!accountOtherOwner) {
       agentToast((result === 'created' ? tr('Your account is ready.', 'アカウントを作成しました') : tr('Signed in.', 'サインインしました'))
-        + (shut ? tr(' You now sign in with your passkey. Your password is off, and your other devices were signed out.', '。これからはパスキーで入ります。パスワードはオフにし、ほかの端末はサインアウトしました') : ''));
+        + (shut ? tr(' You now sign in with your passkey. Your password is off, and your other devices were signed out.', '。これからはパスキーで入ります。パスワードはオフにし、ほかの端末はサインアウトしました')
+          : rescued ? tr(' Your password stays on for 1 hour. In Manage account, remove the passkey you can’t use, then create a new one.', '。パスワードは1時間だけオンです。「アカウントの管理」で、使えなくなったパスキーを外してから、新しいパスキーを作ってください') : ''));
     }
     renderAccount(); return;
   }

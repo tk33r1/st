@@ -571,22 +571,24 @@ async function callback(request, env, log, ctx) {
     const notice = await mailSignIn(request, env, key, log); log('code_asked', notice);
     return toCode(env, notice, page, browser, false, lang);
   }
-  return enter(request, env, userId, key, entry, log, own);
+  return await enter(request, env, userId, key, entry, log, own) || toCode(env, 'expired', page, null, false, lang);
 }
 
-// サインインを済ませる。key は、途中の記録（login_transactions）の鍵
-async function enter(request, env, userId, key, { page, challenge, result, told, lang, ...entry }, log, own) {
+// サインインを済ませる。key は、途中の記録（login_transactions）の鍵。待つ間に、本人が認証アプリを登録して、途中のサインインを止めていたら null
+async function enter(request, env, userId, key, { page, challenge, result, told, lang, rescue, ...entry }, log, own) {
   if (entry.sub) await trustKeys(env, userId, entry, log);
-  const done = [cookie(BROWSER, '', 0), ...dropKnown(request)], known = await rememberBrowser(request, env, userId, log, key, !!entry.totp), back = '.' + page;
+  const done = [cookie(BROWSER, '', 0), ...dropKnown(request)], known = await rememberBrowser(request, env, userId, log, key, !!entry.totp || !!rescue && await hasTotp(env, userId)), back = '.' + page;
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
     const code = randomToken();
-    await env.DB.prepare('UPDATE login_transactions SET used = 3, state_hash = ?1, user_id = ?2, verifier = ?3, expires_at = ?4 WHERE state_hash = ?5')
-      .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, key).run();
-    return backToPage(env, back, result, [...done, ...known], code);
+    const kept = await env.DB.prepare('UPDATE login_transactions SET used = 3, state_hash = ?1, user_id = ?2, verifier = ?3, expires_at = ?4 WHERE state_hash = ?5 RETURNING 1')
+      .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, key).first();
+    return kept && backToPage(env, back, result, [...done, ...known], code);
   }
   const secret = await openSession(request, env, userId, readCookie(request, SESSION), key);
-  if (!secret) return toCode(env, 'expired', page, null, false, lang); // 待つ間に、本人が認証アプリを登録して、途中のサインインを止めた
+  if (!secret) return null;
+  // 回復コードで入った人の入口は、このあとで開ける（codeAnswer）。画面で、次にすることを伝える
+  if (rescue) return backToPage(env, back, result + '-rescued', [...done, ...known, cookie(SESSION, secret, SESSION_MAX / 1000)]);
   // パスワードで入った直後に、Auth0 の画面でパスキーを作ったときや、前からパスキーがある人が初めて来たとき
   const shut = told && await shutsNow(env, userId, await sha256(secret), log, undefined, own);
   // 閉じたときは、ほかのサインインと一緒に、覚えたブラウザも消えている。いまコードを確かめたか、前から覚えているこのブラウザは、覚え直す
@@ -759,23 +761,19 @@ async function codeAnswer(request, env, log, ctx) {
   // 同時に2つ届いても、進むのは1つだけ。待つ間にサインアウトされていたら、もう行が無い
   const mine = await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5 RETURNING user_id').bind(key).first();
   if (!mine) { await used?.undo(); return toCode(env, 'expired', page, null, false, lang); }
-  // パスキーの代わりに入った人は、失くしたパスキーを外して作り直せるように、パスワードの入口を、スイッチと同じ1時間だけ開ける
-  const gate = rescue ? await gateOf(env, mine.user_id) : '';
   let response;
   try {
-    if (rescue) {
-      await dropBeforeReset(env, mine.user_id, entry.sub, log, ctx);
-      await setGate(env, mine.user_id, 'open:' + (Date.now() + OPEN_FOR), true);
-    }
-    // 次にすることを出す「アカウントの管理」へ戻す。アプリは結果の名前が増えると失敗と出すので、そのまま
-    response = await enter(request, env, mine.user_id, key, rescue && page !== 'app' ? { ...entry, page: 'account', result: 'rescued' } : entry, log);
+    if (rescue) await dropBeforeReset(env, mine.user_id, entry.sub, log, ctx);
+    response = await enter(request, env, mine.user_id, key, entry, log);
   } catch (error) {
-    if (rescue) await (gate ? setGate(env, mine.user_id, gate, true) : forgetGate(env, mine.user_id));
     await env.DB.prepare("UPDATE login_transactions SET used = 5, verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') - 1) WHERE state_hash = ?1 AND used = 1").bind(key).run(); // 同じコードで、もう一度試せるように戻す
     await used?.undo();
     log('sign_in_failed', String(error?.message).slice(0, 80));
     return toCode(env, 'failed', page, null, recovery, lang);
   }
+  if (!response) return toCode(env, 'expired', page, null, false, lang); // 新しい回復コードに替わっているので、使ったコードは戻さない
+  // パスキーの代わりに入った人は、失くしたパスキーを外して作り直せるように、パスワードの入口を、スイッチと同じ1時間だけ開ける。入れたあとに開け、開けられなくても、サインインは止めない
+  if (rescue) await setGate(env, mine.user_id, 'open:' + (Date.now() + OPEN_FOR), true).catch(error => log('gate_unknown', String(error?.message).slice(0, 80)));
   if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), rescue ? 'recovery-passkey' : 'recovery', log));
   // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
   if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
@@ -963,11 +961,17 @@ async function makeCodes(request, env, log, ctx) {
   const [own] = await methodsOf(env, user.id), browser = readCookie(request, BROWSER);
   if (own?.method !== 'passkey' || !(await passkeysOf(env, own.sub)).list.length) throw new HttpError(409, 'no_passkey');
   const confirmed = browser && await env.DB.prepare(
-    "DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'codes' AND used = 2 AND expires_at > ?3 RETURNING 1"
+    "SELECT state_hash FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'codes' AND used = 2 AND expires_at > ?3"
   ).bind(await sha256(browser), user.id, Date.now()).first();
   if (!confirmed) throw new HttpError(403, 'confirm_required');
-  const again = await recoveryLeft(env, user.id) > 0, { codes, rows } = await recoveryRows(env, user.id);
-  await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(user.id), ...rows]);
+  // totpVerify と同じく、印（token）を付けられた1つだけが書ける。その間に認証アプリを登録していたら、そちらで渡したコードを消さない
+  const mark = { state: confirmed.state_hash, token: randomToken() }, again = await recoveryLeft(env, user.id) > 0, { codes, rows } = await recoveryRows(env, user.id, mark);
+  const [mine] = await env.DB.batch([
+    env.DB.prepare("UPDATE login_transactions SET used = 1, verifier = ?2 WHERE state_hash = ?1 AND used = 2 AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?3 AND app = 'totp' AND id = 'key') RETURNING 1").bind(mark.state, mark.token, user.id),
+    env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?2 AND verifier = ?3)").bind(user.id, mark.state, mark.token),
+    ...rows,
+  ]);
+  if (!mine.results.length) throw await hasTotp(env, user.id) ? new HttpError(409, 'totp_on') : new HttpError(403, 'confirm_required');
   await later(ctx, notify(env, user.id, await subsOf(env, user.id), again ? 'codes' : 'codes-new', log));
   return json({ codes }, 200, [cookie(BROWSER, '', 0)]);
 }
@@ -1385,7 +1389,7 @@ async function passkeyState(request, env, log, ctx) {
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const sure = await trustedKeys(env, user.id, list), closed = gate !== null && await noteGate(env, user.id, { list: sure, all: list }, password, user.hash);
       const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
-      return { passkey: list.length > 0, codes: guarded(env) && list.length ? await recoveryLeft(env, user.id) : null, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
+      return { passkey: list.length > 0, codes: guarded(env) && list.length && (asksCode(env) || !await hasTotp(env, user.id)) ? await recoveryLeft(env, user.id) : null, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない
         gate: gate === null ? null : !list.length || !sure.length && gate !== 'open' && gate !== 'shut' ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
         // sure が false のものが残っている間は、パスキーで入るときもコードを聞く。画面で、どれなのかを伝える
