@@ -563,7 +563,7 @@ async function callback(request, env, log, ctx) {
   if (!transaction) return back('expired', done);
   note(request, { intent: transaction.intent, ...transaction.user_id && { user: transaction.user_id } });
   // 「パスキーで続ける」から来た分には、最初に始めたときからの期限が付いている（toPasskey）
-  const resumed = transaction.intent === 'login' && /^\d+$/.test(transaction.method || ''), limit = resumed ? Number(transaction.method) : Infinity;
+  const due = transaction.intent === 'login' && parseInt(transaction.method, 10), resumed = due > 0, limit = resumed ? due : Infinity;
   if (Date.now() > limit) return back('expired', done);
   // Auth0 で取り消したか失敗したら、残してある前の画面に戻す。リカバリーコードも入れられる
   const again = async (result, notice = 'failed') => resumed && await env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first()

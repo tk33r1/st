@@ -20975,6 +20975,7 @@ function accountExitControls(container, addButton, cancel) {
       const transfer = pendingMeditationTransfer(retried ? undefined : result);
       // sign-in は、Auth0 が利用者を tk.st に返すときの入口（Auth0 の Login URI）。new-password は、パスワードを決め終わった人の入口（auth0-reset-action.js）。iss などを付けて来るので、一緒に消す
       const entry = ['sign-in', 'new-password'].includes(result);
+      if (result === 'new-password') hash.failed ??= new URLSearchParams(location.search).get('success') === 'false'; // 決められなかったとき
       if (result && !retried) history.replaceState(history.state, '', location.pathname + (entry ? '' : location.search));
       try { await refreshAccount(transfer); }
       catch (_) {
@@ -21028,10 +21029,14 @@ function accountExitControls(container, addButton, cancel) {
       const told = shut ? ' ' + shutNote() : rescued ? tr(' Within 1 hour, remove the passkey you lost and create a new one in Manage account.', ' 1時間以内に、「アカウントの管理」で失くしたパスキーを外して、新しいパスキーを作ってください。') : '';
       if (good) showToast(done + told, 'info');
       if (entry && !account.user) {
-        const fresh = result === 'new-password';
-        setAccountNote(fresh ? tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。') : '');
-        openAccount('signin');
+        const fresh = result === 'new-password' && !hash.failed;
+        setAccountNote(fresh ? tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。')
+          : hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。') : '', hash.failed ? 'error' : 'info');
+        if (accountDialog.open) { accountView = 'signin'; renderAccount(true); } else openAccount('signin');
         if (fresh) accountOptions.querySelector('[data-value="email"]')?.focus();
+      } else if (result === 'new-password') {
+        showToast(hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。')
+          : tr('Use your new password the next time you sign in.', '次のサインインからは、新しいパスワードを使ってください。'), hash.failed ? 'warn' : 'info');
       } else if (started && result && !good) {
         const msg = own({
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
