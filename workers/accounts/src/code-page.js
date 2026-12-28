@@ -1,4 +1,4 @@
-// メールのコード（認証アプリを登録した人は、アプリのコードかリカバリーコード。パスキーを使えない人は、リカバリーコード）を入れるページ。パスワードで入った人と、認証アプリを登録した人が通る。
+// メールのコード（認証アプリを登録した人は、アプリのコードかリカバリーコード。パスキーを使えない人は、リカバリーコード）を入れるページ。パスワードで入った人と、認証アプリを登録した人と、未確認のパスキーが残っている人（本人確認でも）が通る。
 // サイトからも、MAGI の Web アプリからも、Android アプリ（端末のブラウザ）からも、同じこのページを使う。
 // Auth0 の画面の続きなので、色と形はそちら（tk.st のライト）に合わせる。アクセス解析も外部の資産も読まない。
 import { randomToken } from './util.js';
@@ -24,6 +24,13 @@ const NOTES = {
   lastcode: ['This is your last recovery code. Use it at https://tk.st/ in your browser, not in the app, so you can remove the passkey you lost.', '残りのコードは1つです。失くしたパスキーを外せるように、アプリではなく、ブラウザで https://tk.st/ を開いて使ってください。', 'bad'],
   applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。リカバリーコードを使うか、明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
+};
+// 本人確認の途中のとき。もうサインインしているので、「入る」「サインインする」と言わない
+const VERIFY_NOTES = {
+  late: ['Time is almost up. Go back and start again.', '時間切れが近いので、送れません。戻って、始めからやり直してください。', 'bad'],
+  none: ['No more codes today. Confirm with another method, or try again tomorrow.', '今日はもう送れません。ほかの方法で確かめるか、明日お試しください。', 'bad'],
+  limit: ['Too many codes were tried today. Confirm with another method, or try again tomorrow.', '今日はもう試せません。ほかの方法で確かめるか、明日お試しください。', 'bad'],
+  blocked: ['Recovery codes were turned off after too many wrong entries. Confirm another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で確かめてください。', 'bad'],
 };
 
 const STYLE = `
@@ -65,14 +72,17 @@ addEventListener('submit', function (event) { if (busy) { event.preventDefault()
 addEventListener('pageshow', function () { busy = false; document.querySelectorAll('button').forEach(function (el) { el.removeAttribute('aria-disabled'); }); });`;
 
 // app は、認証アプリを登録した人。recovery は、その人がリカバリーコードを入れるとき。rescue は、パスキーがあるのに、パスワードで入ってきた人（app も付く）。先にパスキーをすすめ、「リカバリーコードを使う」を押したら recovery も付く。ten は、認証アプリの10個を使う人。spent は、まちがいが続いて、もう試せないとき
-// auth は、Auth0 のアドレス（「パスキーで続ける」の移る先）。notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
-export function codePage(headers, { ja, path, app, recovery, rescue, ten, spent, waiting, coded, minutes, notice, broken, back, auth, status = 200 }) {
-  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && (!(app && spent) || notice === 'blocked') && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue && !ten ? 'badonly' : notice] : null;
+// auth は、Auth0 のアドレス（「パスキーで続ける」の移る先）。notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき。
+// verify は、サインインではなく、本人確認の途中のとき（unsure は未確認のパスキーがある、unknown はあるか分からない）
+export function codePage(headers, { ja, path, app, recovery, rescue, ten, spent, waiting, coded, minutes, notice, broken, back, auth, verify, status = 200 }) {
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, named = waiting && (!(app && spent) || notice === 'blocked') && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue && !ten ? 'badonly' : notice : '';
+  const note = named ? verify && VERIFY_NOTES[named] || NOTES[named] : null, quit = verify ? tr('Cancel', 'やめる') : tr('Cancel', 'サインインをやめる');
+  const why = verify === 'unsure' ? tr('You have a passkey we haven’t confirmed. ', '未確認のパスキーがあるので、') : '';
   const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : rescue && !recovery ? tr('Verify your identity', '本人確認') : recovery ? tr('Enter a recovery code', 'リカバリーコードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄とリカバリーコードの欄で切り替える。戻る先の印（p）は残す
   const coding = path + (path.includes('?') ? '&' : '?') + 'r=1', other = recovery ? path : coding;
-  const body = waiting && app ? appBody({ tr, path: recovery ? coding : path, other, recovery, rescue, ten, spent, note, back }) : waiting ? `
-<p class="lead">${coded ? tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。') : tr('We need to confirm it is you.', 'ご本人か確かめる必要があります。')}</p>
+  const body = waiting && app ? appBody({ tr, path: recovery ? coding : path, other, recovery, rescue, ten, spent, note, back, verify, why, quit }) : waiting ? `
+<p class="lead">${why}${coded ? tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。') : tr('We need to confirm it is you.', 'ご本人か確かめる必要があります。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1]).replace('{m}', minutes)}</p>` : ''}
 ${coded ? `<form method="post" action="${path}">
 <label for="code">${tr('6-digit code', '6桁のコード')}</label>
@@ -82,8 +92,8 @@ ${coded ? `<form method="post" action="${path}">
 <form method="post" action="${path}"><input type="hidden" name="send" value="1"><button class="plain">${coded ? tr('Send a new code', 'コードを送り直す') : tr('Send a code', 'コードを送る')}</button></form>
 <p class="foot">${coded ? tr('Not there? Check your spam folder. ', '届かないときは、迷惑メールを見てください。') : ''}${tr('Can’t open your email? <a href="/contact/">Contact us</a>.',
     'メールを開けないときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>
-<p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
-<p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
+<p class="quit"><a href="${back}">${quit}</a></p>` : `
+<p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : verify ? tr('Start again.', '始めからやり直してください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
   return shell(headers, { ja, nonce, title, body, script: SCRIPT, status, to: waiting && rescue && auth ? ' ' + new URL(auth).origin : '' });
 }
@@ -139,17 +149,18 @@ export function savePage(headers, { ja, code, next, used, left }) {
 <p class="more"><a href="/account/#account=manage">${tr('Open Manage account', 'アカウントの管理を開く')}</a></p>` });
 }
 
-const appBody = ({ tr, path, other, recovery, rescue, ten, spent, note, back }) => spent ? `
+const appBody = ({ tr, path, other, recovery, rescue, ten, spent, note, back, verify, why, quit }) => spent ? `
 ${note ? `<p class="note bad" role="alert">${tr(note[0], note[1])}</p>` : ''}
-<p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
+<p class="lead">${verify ? tr('Go back and start again.', '戻って、始めからやり直してください。') : tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : rescue && !recovery ? `
 <p class="lead">${tr('Use your passkey to verify your identity.', 'パスキーで本人確認をしてください。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
 <form method="post" action="${path}"><button name="passkey" value="1">${tr('Continue with a passkey', 'パスキーで続ける')}</button></form>
 <p class="more"><a href="${other}">${tr('Use a recovery code', 'リカバリーコードを使う')}</a></p>
-<p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
+<p class="quit"><a href="${back}">${quit}</a></p>` : `
 <p class="lead">${rescue && !ten ? tr('Enter the code you saved when you created your passkey.', 'パスキーを作ったときに保存したコードを<wbr>入力してください。')
     : recovery ? tr('Use one of the codes you saved when you added your app.', '認証アプリの登録時に保存したコードを、1つ入れてください。')
+    : verify ? why + tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。')
     : tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
 <form method="post" action="${path}">
@@ -161,4 +172,4 @@ ${recovery ? `<label for="code">${tr('Recovery code', 'リカバリーコード'
 <p class="more"><a href="${other}">${rescue ? tr('Use a passkey', 'パスキーを使う') : recovery ? tr('Use your authenticator app', '認証アプリを使う') : tr('Use a recovery code', 'リカバリーコードを使う')}</a></p>
 ${recovery ? `<p class="foot">${tr('No recovery code? <a href="/contact/">Contact us</a>.', 'コードが無いときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>`
     : note ? `<p class="foot">${tr('Still not working? Check that your phone sets its time automatically.', '続くときは、スマートフォンの時刻が自動設定かを確かめてください。')}</p>` : ''}
-<p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>`;
+<p class="quit"><a href="${back}">${quit}</a></p>`;
