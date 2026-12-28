@@ -172,7 +172,7 @@ export async function resetAt(call, sub) {
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
   return Date.parse((await response.json()).last_password_reset) || 0;
 }
-// パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにログインできませんか？」と同じもの）
+// パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにサインインできませんか？」と同じもの）
 export async function mailReset(env, email) {
   const response = await fetch(new URL('dbconnections/change_password', issuerOf(env)), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),

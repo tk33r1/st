@@ -823,7 +823,7 @@
     } else if (accountView === 'all-out') {
       confirmView(tr('Sign out everywhere?', 'すべての端末からサインアウトしますか？'),
         tr('This includes this browser and all MAGI apps. All browsers will be forgotten. Data on other devices and sign-ins with providers like Google stay there.',
-          'このブラウザと MAGI アプリを含む全端末でサインアウトし、すべてのブラウザの信頼を解除します。他の端末内のデータや Google などのログイン状態は残ります。'),
+          'このブラウザと MAGI アプリを含む全端末でサインアウトし、すべてのブラウザの信頼を解除します。他の端末内のデータや Google などのサインイン状態は残ります。'),
         () => showDevices(), 'all-out-confirm', tr('Sign out everywhere', 'すべての端末からサインアウト'), () => accountAction(() => accountSignOut(true)), false);
     } else if (accountView === 'forget-browser') {
       confirmView(tr('Forget this browser?', 'このブラウザの信頼を解除しますか？'),
@@ -846,7 +846,7 @@
     } else if (accountView === 'passkey') {
       confirmView(tr('Add a passkey', 'パスキーを追加'),
         tr('On the next page, sign in with your email and password, not with “Continue with a passkey”.', '次の画面で、メールアドレスとパスワードを入れてください。「パスキーを使用して続行する」は押しません。')
-          + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t log in to your account?”.', 'パスワードが無いときは、「アカウントにログインできませんか？」から決めます。'))
+          + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
           + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : ''),
         () => showAccountView('manage'),
         'passkey-start', tr('Continue', '進む'), () => accountStart('passkey', undefined, undefined, 'passkey-start'), false);
@@ -859,7 +859,7 @@
         ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, { passkey: key.id }, 'passkey-remove-start')));
       else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
         tr('You sign in with your email and password instead. Your other devices are signed out.', 'メールアドレスとパスワードで入るようになります。ほかの端末はサインアウトします。')
-          + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t log in to your account?” on the sign-in page.', 'パスワードが無いときは、サインインの画面の「アカウントにログインできませんか？」から決めます。')),
+          + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?” on the sign-in page.', 'パスワードが無いときは、サインインの画面の「アカウントにサインインできませんか？」から決めます。')),
         () => showAccountView('manage'),
         ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, undefined, 'passkey-remove-start')));
     } else if (adjusting) {
@@ -1252,7 +1252,7 @@
       }
       const rest = section(tr('Account', 'アカウント'));
       rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
-      rest(tr('Sign out', 'サインアウト'), tr('Synced MAGI data will be removed from this browser. Google and other services may stay signed in.', '同期済みの MAGI データをこのブラウザから削除します。Google などのログイン状態は残る場合があります。'), '', 'logout', () => accountAction(() => accountSignOut()));
+      rest(tr('Sign out', 'サインアウト'), tr('Synced MAGI data will be removed from this browser. Google and other services may stay signed in.', '同期済みの MAGI データをこのブラウザから削除します。Google などのサインイン状態は残る場合があります。'), '', 'logout', () => accountAction(() => accountSignOut()));
       if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
     }
 
