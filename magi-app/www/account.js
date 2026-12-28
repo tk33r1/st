@@ -1211,8 +1211,7 @@ function renderAccount() {
       const btn = button('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', 'email'), view, 'key');
       add('small', '', tr('Password or passkey', 'パスワードまたはパスキー'), btn.querySelector('span'));
       addBadge(btn, 'passkey');
-      const signup = button('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', 'email-signup'), view);
-      add('small', '', tr('Set a password or passkey', 'パスワードまたはパスキーを設定'), signup.querySelector('span'));
+      button('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', 'email-signup'), view);
     }
     accountHelp(view);
     add('p', 'account-small', tr('Your chats, name, custom instructions, memory and settings on this device are also saved to your account and synced. Images are saved at a reduced size. Temporary chats are not saved.',
