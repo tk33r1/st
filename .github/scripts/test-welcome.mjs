@@ -430,6 +430,8 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     assert.match(await page.textContent('#account-options .account-lead'), /Save your AI chats and progress/);
     assert.equal(await page.locator('#account-options .account-divider').count(), 1);
     assert.equal(await page.locator('#account-options [data-value="google"] .account-last-badge').textContent(), 'Last used');
+    // メールアドレスのボタンは、パスワードも使えることを小さな行で伝える
+    assert.deepEqual(await page.locator('#account-options :is([data-value="email"], [data-value="email-signup"]) .setting-name').evaluateAll(all => all.map(el => [...el.childNodes].map(node => node.textContent))), [['Continue with email', 'Password or passkey'], ['Create an account with email', 'Set a password or passkey']]);
     for (const [value, intent, method] of [['google', 'login', 'google'], ['github', 'login', 'github'], ['line', 'login', 'line'], ['email', 'login', 'passkey'], ['email-signup', 'signup', 'passkey']]) {
       await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
@@ -1458,7 +1460,9 @@ test('アカウントの切り替え: 送り切ってから入れ替え、前の
   const { page, api, ready, press, open } = await switchScreen(t);
   await open();
   assert.equal(await page.textContent('#account-title'), 'Switch account');
-  assert.match(await page.textContent('#account-options .account-lead'), /stay signed in as alice/);
+  // 説明は消えるデータのことだけ。下はサインインの画面と同じ「サインインできない場合」
+  assert.equal(await page.textContent('#account-options .account-lead'), 'Synced data will be removed from this device.');
+  assert.equal(await page.locator('#account-options .account-help').count(), 1);
   assert.equal(await page.locator('#account-options .account-last-badge').count(), 0);
   await afterLayout(page); // 動きを減らす設定では、幅が次の描画で決まる
   const box = await page.locator('#site-account').evaluate(el => ({ name: el.className, scroll: el.scrollWidth, client: el.clientWidth, width: el.offsetWidth, bottom: el.getBoundingClientRect().bottom, screen: [innerWidth, innerHeight] }));
