@@ -46,10 +46,10 @@ const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000
 const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
 // Android アプリの合い鍵は、使うたびに期限を延ばす（設計書 4 の「MAGI のアプリ」）。ブラウザは上の2つのまま。
 // アプリの行は expires_at が created_at + SESSION_MAX より後になるので、列を足さずに見分けられる（APP_IDLE は SESSION_MAX より長くする）
-const APP_IDLE = 180 * DAY;
+const APP_IDLE = 365 * DAY;
 const lasting = table => `${table}.expires_at > ${table}.created_at + ${SESSION_MAX}`;
 const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。ブラウザのセッションの最長（90日）より長くする
-const DELETED_FOR = 180 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
+const DELETED_FOR = 365 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
@@ -1539,9 +1539,9 @@ export default {
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
       env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE),
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
-      // 消した会話の印は、半年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
+      // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE (body IS NULL OR app = 'app-browser') AND updated_at < ?1 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR),
+      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR, now - KNOWN_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();
