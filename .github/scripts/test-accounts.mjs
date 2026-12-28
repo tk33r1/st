@@ -1533,7 +1533,7 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   const ctx = setup(RESCUE), me = browser(ctx), code = await withCode(ctx, me); assert.match(code, /^[a-z2-7]{4}(-[a-z2-7]{4}){3}$/);
   assert.match(me.page, /保存しました|I saved it/); assert.doesNotMatch(me.page, /<script[^>]+src=|https?:\/\/(?!tk\.st)/); assert.ok((await me.session()).user);
   assert.doesNotMatch(JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM sync_items').all()), new RegExp(code.replaceAll('-', ''))); // hash だけを残す
-  const again = await me.send('GET', '/user/recovery', { headers: { 'Accept-Language': 'ja' } }), text = await again.text(); assert.equal(again.status, 200); assert.match(text, /もう表示できません/); assert.doesNotMatch(text, /<output/);
+  const again = await me.send('GET', '/user/recovery', { headers: { 'Accept-Language': 'ja' } }), text = await again.text(); assert.equal(again.status, 200); assert.match(text, /もう<wbr>表示できません/); assert.doesNotMatch(text, /<output/);
   // 入り直しても、もう1つパスキーを足しても、出さない
   me.saved = ''; assert.equal(await me.signIn(KEYED), 'signed-in'); ctx.auth0.methods[1].push(NEWKEY()); assert.match(await me.finish(await me.start({ intent: 'passkey' }), PWD), /^passkey-done/); assert.equal(me.saved, ''); assert.equal(codeRows(ctx), 1);
   // パスワードの人が、入ったあとにパスキーを足したときと、サインインの途中で作ったとき
@@ -1544,15 +1544,32 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   const answered = await codeAnswer(pc, { code: /\n(\d{6})\n/.exec(mid.auth0.mails.find(mail => /サインインのコード/.test(mail.subject)).text)[1] }); assert.equal(where(answered), '/#account=signed-in-shut'); assert.ok(pc.saved);
   // Google の人が、メールアドレスとパスキーを足したとき
   const g = setup(RESCUE), it = browser(g); await it.signIn(google); assert.equal(it.saved, undefined); const link = await it.start({ intent: 'link', method: 'passkey' }); g.auth0.methods = [200, [NEWKEY()]]; assert.match(await it.finish(link, KEYED), /^linked/); assert.ok(it.saved);
+  // 最後のパスキーを外すと、自動で渡したコードも消え、次に作ると新しいものを渡す
+  g.auth0.methods = [200, [OLDKEY('passkey|new')]]; await it.session(); g.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000'); assert.equal(codeRows(g), 1); const first = it.saved;
+  assert.equal(await it.through(await it.start({ intent: 'passkey-remove' }), { ...KEYED, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(codeRows(g), 0);
+  const more = await it.start({ intent: 'passkey' }); g.auth0.methods[1].push(NEWKEY('passkey|2')); assert.match(await it.finish(more, KEYED), /^passkey-done/); assert.ok(it.saved !== first); assert.equal(codeRows(g), 1);
 });
 
 test('パスキーの回復コード: 作れなくてもサインインは済み、Android アプリへの合図は保存する間も使える', async () => {
   const ctx = setup(RESCUE), me = browser(ctx), prepare = ctx.env.DB.prepare; ctx.auth0.methods = [200, [NEWKEY()]];
   ctx.env.DB.prepare = sql => { if (/'totp', \?2/.test(sql)) throw new Error('down'); return prepare(sql); }; assert.equal(await me.signIn(KEYED), 'created'); ctx.env.DB.prepare = prepare; assert.equal(me.saved, undefined); assert.ok((await me.session()).user);
+  // 確かめてから書くまでの間に、別の画面でコードか認証アプリができていたら、使えないコードを見せない
+  const race = setup(RESCUE), two = browser(race), run = race.env.DB.batch; race.auth0.methods = [200, [NEWKEY()]];
+  race.env.DB.batch = async list => { if (list.length === 1) race.env.DB.db.exec("INSERT OR IGNORE INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', 'code:other', 2, 'auto', 4, 1 FROM users"); return run.call(race.env.DB, list); };
+  assert.equal(await two.signIn(KEYED), 'created'); assert.equal(two.saved, undefined); assert.equal(codeRows(race), 1);
   const app = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), phone = browser(app); app.auth0.methods = [200, [NEWKEY()]];
   const start = await phone.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'signup', method: 'passkey', challenge: 'a'.repeat(43), lang: 'en' }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
   assert.match(await phone.finish(new URL(start.headers.get('Location')), KEYED), /\/user\/app#account=created&code=[A-Za-z0-9_-]{43}$/); assert.ok(phone.saved); assert.match(phone.page, /Save your recovery code/);
-  const left = app.env.DB.db.prepare('SELECT expires_at FROM login_transactions WHERE used = 3').get().expires_at - Date.now(); assert.ok(left > 9 * 60000 && left <= 10 * 60000);
+  const left = app.env.DB.db.prepare('SELECT expires_at FROM login_transactions WHERE used = 3').get().expires_at - Date.now(); assert.ok(left > 9 * 60000 && left <= 10 * 60000); assert.match(phone.page, /within (9|10) minutes/);
+  // 合図を延ばしていても、渡したあとにパスワードが決め直されたら使えない
+  const { user_id: id } = app.env.DB.db.prepare('SELECT user_id FROM login_transactions WHERE used = 3').get(), signals = () => app.env.DB.db.prepare('SELECT COUNT(*) AS n FROM login_transactions WHERE used = 3').get().n; assert.ok(id);
+  await pause(); app.auth0.changed = new Date(Date.now() - 3600000).toISOString(); app.env.DB.db.exec("DELETE FROM sync_items WHERE id = 'gate'"); await browser(app).signIn(PWD); assert.equal(signals(), 1); // 前からの決め直しでは消さない
+  app.auth0.changed = new Date().toISOString(); await pause(); await browser(app).signIn(PWD); assert.equal(signals(), 0);
+  // アプリが戻りを受け取る時間が残っていなければ、コードを出さずに戻す
+  const slow = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), tab = browser(slow); await tab.signIn(PWD); slow.auth0.methods = [200, [PASSWORD, OLDKEY('passkey|x')]]; slow.auth0.methods = [200, [PASSWORD]];
+  const begun = await tab.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } }); slow.auth0.methods[1].push(NEWKEY());
+  assert.equal(await tab.finish(new URL(begun.headers.get('Location')), PWD), '/user/code?s=sent&p=app'); slow.env.DB.db.exec("UPDATE login_transactions SET verifier = json_set(verifier, '$.started', json_extract(verifier, '$.started') - 720000) WHERE used = 5");
+  assert.match(where(await codeAnswer(tab, { code: /\n(\d{6})\n/.exec(slow.auth0.mails.find(mail => /サインインのコード/.test(mail.subject)).text)[1] }, { query: '?p=app' })), /^\/user\/app#account=signed-in&code=/); assert.equal(tab.saved, undefined); assert.equal(codeRows(slow), 0);
 });
 
 test('パスキーの回復コード: 前からパスキーがある人は、本人確認のあとに作れ、作り直すと前のものは使えない', async () => {

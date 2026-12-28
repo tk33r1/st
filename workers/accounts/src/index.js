@@ -994,13 +994,21 @@ async function withCode(request, env, userId, response, { started, lang, own, us
       const { list } = await trustedOf(env, userId, mine.sub, own || undefined);
       if (!list.some(({ created }) => created >= started)) return response;
     }
-    const { codes: [code], rows } = await recoveryRows(env, userId, undefined, 1), next = response.headers.get('Location');
-    await env.DB.batch(rows);
-    // アプリへの合図は、ふだん2分で切れる。保存する間は待つ（合図だけでは使えず、始めたアプリの verifier が要る）
-    const app = /&code=([A-Za-z0-9_-]{43})$/.exec(next)?.[1];
-    if (app) await env.DB.prepare('UPDATE login_transactions SET expires_at = ?2 WHERE state_hash = ?1 AND used = 3').bind(await sha256(app), Date.now() + SAVING).run();
+    // アプリへの合図は、ふだん2分で切れる。保存する間は待つ（合図だけでは使えず、始めたアプリの verifier が要る）。アプリが戻りを受け取る間（CODE_UNTIL）を過ぎそうなら、コードより先に戻ってもらう
+    const next = response.headers.get('Location'), app = /&code=([A-Za-z0-9_-]{43})$/.exec(next)?.[1], now = Date.now(), until = Math.min(now + SAVING, started + CODE_UNTIL.app);
+    if (app && until - now < 3 * 60_000) return response;
+    const [code] = newRecoveryCodes(1);
+    // 見せたのに残っていない（同時に2つ戻ってきた、間に認証アプリを登録した）ことも、残したのに見せていないことも無いように、書けたときだけ見せる。
+    // body の auto は、頼まれずに渡した印。最後のパスキーを外したら、一緒に消す（removePasskeys）
+    const [made] = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, 2, ?3, ?4, ?5 FROM users
+        WHERE id = ?1 AND status = 'active' AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp') RETURNING 1`).bind(userId, 'code:' + await recoveryHash(env, userId, cleanCode(code)), used ? '1' : 'auto', used ? 1 : 4, now),
+      // いつ渡した合図かは、ふだんは期限から分かる（endBefore）。延ばすので、書いておく
+      ...app ? [env.DB.prepare('UPDATE login_transactions SET expires_at = ?2, nonce = ?3 WHERE state_hash = ?1 AND used = 3').bind(await sha256(app), until, 'issued:' + now)] : [],
+    ]);
+    if (!made.results.length) return response;
     note(request, { result: (used ? 'code-renewed:' : 'code-made:') + /#account=([a-z-]+)/.exec(next)?.[1] });
-    const page = savePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), code, next, used });
+    const page = savePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), code, next, used, minutes: app && Math.floor((until - now) / 60_000) });
     for (const line of response.headers.getSetCookie()) page.headers.append('Set-Cookie', line);
     return page;
   } catch (error) { log('code_not_made', String(error?.message).slice(0, 80)); return response; }
@@ -1099,6 +1107,8 @@ async function removePasskeys(env, user, only, identity, log, gone) {
     await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok', 'passkey-told') AND id != '' AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
     // 1つも無くなったら、パスワードの入口の選択も忘れる。次にパスキーを作ると、また自動で閉じる
     if (count === list.length) await forgetGate(env, user.id);
+    // 頼まれずに渡した回復コードも消す。他人が作ったパスキーを外したのに、そのとき見たコードが使えるままにしない。次にパスキーを作ると、新しいものを渡す。本人が作ったものと、使って替えたものは残す
+    if (count === list.length) await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND body = 'auto'").bind(user.id).run();
     return 'passkey-removed';
   } catch (error) { log('passkey_kept', String(error?.message).slice(0, 80)); return 'passkey-kept'; }
 }
@@ -1345,7 +1355,7 @@ async function settleReset(env, userId, log, now = false, ctx) {
 const endBefore = async (env, userId, at) => {
   const [{ results }] = await env.DB.batch([
     env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND created_at < ?2 RETURNING 1').bind(userId, at),
-    env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND expires_at < ?2').bind(userId, at + APP_CODE),
+    env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND CASE WHEN nonce LIKE 'issued:%' THEN CAST(substr(nonce, 8) AS INTEGER) ELSE expires_at - ${APP_CODE} END < ?2`).bind(userId, at),
     // 前のパスワードで始めて、コードを待っている分。残すと、数え直したメールの枠をまた使える
     env.DB.prepare("DELETE FROM login_transactions WHERE user_id = ?1 AND used = 5 AND json_extract(verifier, '$.sub') IS NOT NULL AND json_extract(verifier, '$.at') < ?2").bind(userId, at),
     env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'app-browser' AND updated_at < ?2").bind(userId, at),
@@ -1537,7 +1547,7 @@ const ROUTES = {
   [`GET ${APP_PATH}`]: () => appPage(HEADERS),
   [`GET ${CODE_PATH}`]: codeView,
   [`POST ${CODE_PATH}`]: codeAnswer,
-  [`GET ${SAVE_PATH}`]: request => savePage(HEADERS, { ja: inJapanese(request) }),
+  [`GET ${SAVE_PATH}`]: request => savePage(HEADERS, { ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request) }),
   'POST /user/api/app/token': appExchange,
   'POST /user/api/logout': logout,
   'GET /user/api/devices': devices,

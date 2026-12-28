@@ -18,6 +18,7 @@ const NOTES = {
   spent: ['Too many wrong codes. Send a new one.', 'まちがいが続きました。新しいコードを送ってください。', 'bad'],
   badapp: ['That code is wrong or already used. Enter the next one.', 'コードが違うか、使用済みです。次のコードを入れてください。', 'bad'],
   badrecovery: ['That recovery code is wrong or already used. Enter another one.', 'コードが違うか、使用済みです。別のコードを入れてください。', 'bad'],
+  badonly: ['That recovery code is wrong or already used. Check it and enter it again.', 'コードが違うか、使用済みです。確かめて、もう一度入れてください。', 'bad'],
   limit: ['Too many codes were tried today. Use another sign-in method, or try again tomorrow.', '今日はもう試せません。ほかの方法で入るか、明日お試しください。', 'bad'],
   applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。回復コードを使うか、明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
@@ -28,7 +29,7 @@ const STYLE = `
 * { box-sizing: border-box }
 body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; margin: 0; padding: 24px 16px; background: #f5f7f8; color: #172331; font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif }
 main { width: 100%; max-width: 400px; padding: 36px 32px 28px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(23, 35, 49, .1) }
-h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center; text-wrap: balance }
+h1 { word-break: keep-all; overflow-wrap: anywhere; margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center; text-wrap: balance }
 p { margin: 0 0 16px }
 .lead { color: #505f70; text-align: center; word-break: keep-all; overflow-wrap: anywhere }
 .note { padding: 10px 14px; border-radius: 8px; background: #dcf4e8; font-size: 14px }
@@ -48,6 +49,7 @@ output { display: block; margin: 0 0 14px; padding: 16px 8px; border: 1px solid 
 .pair { display: flex; gap: 10px }
 .pair .plain { margin: 0; font-size: 14px }
 .next { margin-top: 20px }
+[hidden] { display: none }
 .quit { margin: 14px 0 0; text-align: center; font-size: 14px }
 .quit a { color: #505f70 }`;
 // 2度押しで、使い終わったコードをもう一度送らない（1度目の答えが捨てられ、期限切れに見える）。戻るで開き直したときは、また押せる
@@ -59,7 +61,7 @@ addEventListener('pageshow', function () { busy = false; document.querySelectorA
 // app は、認証アプリを登録した人。recovery は、その人が回復コードを入れるとき。rescue は、パスキーを使えず、パスワードと回復コードで入る人（app と recovery も付く）。spent は、まちがいが続いて、もう試せないとき
 // notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
 export function codePage(headers, { ja, path, app, recovery, rescue, spent, waiting, coded, minutes, notice, broken, back, status = 200 }) {
-  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice] : null;
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue ? 'badonly' : notice] : null;
   const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄と回復コードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
@@ -79,10 +81,10 @@ ${coded ? `<form method="post" action="${path}">
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
   return shell(headers, { ja, nonce, title, body, script: SCRIPT, status });
 }
-const shell = (headers, { ja, nonce, title, body, script, status = 200 }) => new Response(`<!doctype html>
+const shell = (headers, { ja, nonce, title, heading = title, body, script, status = 200 }) => new Response(`<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - tk.st</title>
 <style nonce="${nonce}">${STYLE}</style></head><body><main>
-<h1>${title}</h1>${body}
+<h1>${heading}</h1>${body}
 </main><script nonce="${nonce}">${script}</script></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8',
     // no-referrer のままだと、このフォームの Origin が null になり、送信元を確かめられない
     'Referrer-Policy': 'same-origin',
@@ -92,22 +94,34 @@ const shell = (headers, { ja, nonce, title, body, script, status = 200 }) => new
 // パスキーの回復コードを、1回だけ見せるページ。アクセス解析のあるトップページには出さない。コードはこの応答の中だけにあり、保存しないので、読み直すと出ない。
 // next は、保存したあとに進む先（サインインを始めた画面。アプリなら、合図の付いた戻り先）。used は、いま使ったコードの代わりに出すとき。code が無ければ、もう出せないことを伝える
 const escaped = text => text.replace(/[&<>"]/g, letter => `&#${letter.charCodeAt(0)};`);
+// 読み直しても、サインインの続き（始めた画面への戻り先）は、このタブの中に10分だけ控えてあるので進める。コードは控えない
 const SAVE_SCRIPT = `
-history.replaceState(null, '', '${SAVE_PATH}');
+history.replaceState(null, '', '${SAVE_PATH}?l=' + document.documentElement.lang);
+var key = 'tk.recovery.next', next = document.querySelector('.next'), leaving = false;
+if (next) {
+  try { sessionStorage.setItem(key, JSON.stringify({ url: next.href, at: Date.now() })); } catch (_) {}
+  next.addEventListener('click', function () { leaving = true; try { sessionStorage.removeItem(key); } catch (_) {} });
+  addEventListener('beforeunload', function (event) { if (!leaving) event.preventDefault(); });
+} else try {
+  var kept = JSON.parse(sessionStorage.getItem(key)), on = document.querySelector('.on');
+  if (kept && Date.now() - kept.at < 600000 && new URL(kept.url).origin === location.origin) { on.href = kept.url; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
+} catch (_) {}
 var code = document.querySelector('output'), copy = document.querySelector('.copy'), file = document.querySelector('.file');
 if (copy) copy.addEventListener('click', function () { var tell = function (key) { copy.textContent = copy.dataset[key]; }; (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(function () { tell('done'); }, function () { tell('failed'); }); });
 if (file) file.addEventListener('click', function () { var link = document.createElement('a'), url = URL.createObjectURL(new Blob([file.dataset.text], { type: 'text/plain;charset=utf-8' })); link.href = url; link.download = 'tk-st-recovery-codes.txt'; document.body.append(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 10000); });`;
-export function savePage(headers, { ja, code, next, used }) {
+// minutes は、アプリへ戻れる残りの分
+export function savePage(headers, { ja, code, next, used, minutes }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, title = code ? tr('Save your recovery code', '回復コードを保存してください') : tr('This code can’t be shown again', 'このコードは、もう表示できません');
   const how = tr('To use it, set a new password from “Can’t sign in to your account?”, sign in with it, then enter this code.', '使うときは、サインインの画面の「アカウントにサインインできませんか？」からパスワードを決め直して入り、このコードを入れます。');
-  return shell(headers, { ja, nonce, title, script: SAVE_SCRIPT, body: code ? `
+  return shell(headers, { ja, nonce, title, heading: title.replace('コードを保存', 'コードを<wbr>保存').replace('コードは、もう', 'コードは、<wbr>もう').replace('もう表示', 'もう<wbr>表示'), script: SAVE_SCRIPT, body: code ? `
 <p class="lead">${used ? tr('The code you just used no longer works. This is your new one.', 'いま使ったコードは、もう使えません。新しいコードに替えてください。') : tr('It gets you back in once if you lose your passkey.', 'パスキーを失くしたときに、1回だけ使えます。')}</p>
 <output class="code" translate="no">${escaped(code)}</output>
 <div class="pair"><button type="button" class="plain copy" data-done="${tr('Copied', 'コピーしました')}" data-failed="${tr('Could not copy', 'コピーできませんでした')}">${tr('Copy', 'コピー')}</button><button type="button" class="plain file" data-text="${escaped([tr('tk.st recovery code', 'tk.st の回復コード'), how, '', code, ''].join('\n'))}">${tr('Save as a file', 'ファイルに保存')}</button></div>
-<p class="foot">${tr('It is shown only now. Keep it somewhere other than the device that has your passkey. ', '表示は今回だけです。パスキーのある端末とは別の場所に保存してください。')}${how}</p>
+<p class="foot">${tr('It is shown only now. Keep it somewhere other than the device that has your passkey. ', '表示は今回だけです。パスキーのある端末とは別の場所に保存してください。')}${how}${minutes ? tr(` Return to the app within ${minutes} minutes.`, `アプリへは、${minutes}分以内に戻ってください。`) : ''}</p>
 <a class="button next" href="${escaped(next)}">${tr('I saved it', '保存しました')}</a>` : `
 <p class="lead">${tr('If you did not save it, make a new one in Manage account.', '保存していなければ、「アカウントの管理」で作り直してください。')}</p>
-<a class="button" href="/account/#account=manage">${tr('Open Manage account', 'アカウントの管理を開く')}</a>` });
+<a class="button on" hidden>${tr('Continue signing in', 'サインインを続ける')}</a>
+<p class="more"><a href="/account/#account=manage">${tr('Open Manage account', 'アカウントの管理を開く')}</a></p>` });
 }
 
 const appBody = ({ tr, path, other, recovery, rescue, spent, note, back }) => spent ? `
