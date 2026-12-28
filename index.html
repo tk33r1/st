@@ -20596,7 +20596,7 @@ function accountExitControls(container, addButton, cancel) {
     }
     // ほかのタブでのサインアウトや期限切れで、もうサインインしていない
     function accountSignedOut() {
-      if (accountExitFinish()) return;
+      if (accountExitFinish() || accountExit?.phase === 'blocked') return; // 止まって選んでもらっている間に閉じると、片付けないまま終わる
       clearTimeout(accountTimer);
       account = { ...account, user: null }; accountOtherOwner = false; accountView = 'signin';
       restoreMeditation();
@@ -20871,7 +20871,7 @@ function accountExitControls(container, addButton, cancel) {
       } else if (leaving) {
         title(accountExit.all ? tr('Sign out everywhere', 'すべての端末からサインアウト') : tr('Sign out', 'サインアウト'));
         note('account-alert');
-        accountExitControls(accountOptions, big, () => showAccountView('', 'logout'));
+        accountExitControls(accountOptions, big, () => { showAccountView('', 'logout'); accountRecheck(); });
       } else if (switching) {
         const left = accountSync.state().owner, mixed = left === owner; // 同期を止めている間に、ほかの人が使っていた。本人の未同期の会話も残っているので、消すのを勧めない
         title(tr('Previous account data found', '別のアカウントのデータが残っています'));
@@ -20926,6 +20926,13 @@ function accountExitControls(container, addButton, cancel) {
         if (!accountDialog.open) showToast(accountExitText(), 'warn');
       } else renderAccount(true);
     }
+    // 管理画面から引き継いだサインアウトをやめたとき。サインインはもう終わっているので、サインインしているように見せ続けない
+    let accountResumed = false;
+    function accountRecheck() {
+      if (!accountResumed) return;
+      accountResumed = false;
+      refreshAccount().then(() => renderAccount(), () => {});
+    }
     function accountExitDone(message, warning) {
       accountOtherOwner = false;
       account = { ...account, user: null };
@@ -20956,7 +20963,7 @@ function accountExitControls(container, addButton, cancel) {
       button: accountButton, closeBtn: document.getElementById('account-close'), anchor: accountButton,
       onClose: () => {
         accountView = ''; accountAttempt++;
-        if (!accountBusy) accountExit = null;
+        if (!accountBusy && accountExit) { accountExit = null; accountRecheck(); }
         if (!accountBusy || !account?.user) setAccountNote(''); // 一度見せた結果は、次に開いたメニューへ残さない
       },
       onFocusReturn: () => {
@@ -20965,6 +20972,25 @@ function accountExitControls(container, addButton, cancel) {
         if (document.activeElement === document.body && target && target.offsetWidth) target.focus({ preventScroll: true });
       }
     });
+    // 管理画面で「サインアウト」を押したときの引き継ぎ。URL だけでは実行せず、同じタブで一度だけ、60秒以内のものを受け取る
+    function accountTakeLogout() {
+      try {
+        const action = JSON.parse(sessionStorage.getItem('tk.logout'));
+        sessionStorage.removeItem('tk.logout');
+        return action?.owner && Date.now() - action.at < 60000 ? action : null;
+      } catch (_) { return null; }
+    }
+    // 押す前に、ほかの端末からのサインアウトや期限切れで、サインインが終わっていた。管理画面が最後に見ていた利用者として、端末の片付けまで進める
+    // （送れていないものがあれば、accountLogout が止まって本人に選んでもらう）。まだ送れていない実績と瞑想の進みも、見落とさないように読み直す
+    function accountResumeLogout({ owner, user }) {
+      accountResumed = true;
+      account = { ...account, user: { name: '', methods: [], ...user, ref: owner } };
+      achOwner = owner;
+      achSaved = account.user.achievements ? achMerge(account.user.achievements) : null;
+      achState = achMerge(achSaved, achStored(achKey()));
+      meditationOwner = owner;
+      meditationStage = Math.max(sessionStage(meditationKey()), account.user.meditation || 0);
+    }
     async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash), retried = false) {
       const shut = /-shut$/.test(hash?.[1]), rescued = /-rescued$/.test(hash?.[1]), result = hash?.[1]?.replace(/-(shut|rescued)$/, '') || ''; // -shut は、この操作でパスワードの入口が閉じた印。-rescued は、パスキーの代わりにリカバリーコードで入った印
       // 管理・本人確認の戻り先や旧アプリからの「アカウントの管理」は、計測無しの /account/ へ引き継ぐ
@@ -20992,6 +21018,8 @@ function accountExitControls(container, addButton, cancel) {
         document.addEventListener('visibilitychange', retry);
         return;
       }
+      const leaving = result === 'sign-out' ? accountTakeLogout() : null;
+      if (leaving && !account.user) accountResumeLogout(leaving);
       const out = account.ended ? tr('The password was changed, so you were signed out. ', 'パスワードが変更されたため、サインアウトしました。') : '';
       if (!account.enabled && !account.user) { if (out && entry) showToast(out, 'info'); return; }
       accountButton.hidden = false;
@@ -21055,16 +21083,10 @@ function accountExitControls(container, addButton, cancel) {
         setAccountNote(msg, result === 'delete-finished' ? 'info' : 'error', result === 'password-off');
         openAccount(account.user ? 'switch' : 'signin'); // 切り替えをやめたか、断られた。今のアカウントのまま
       }
-      // 管理画面からの操作は同じタブで一度だけ受け取り、URL だけでは実行しない。
       if (result === 'sign-out') {
-        let action;
-        try {
-          action = JSON.parse(sessionStorage.getItem('tk.logout'));
-          sessionStorage.removeItem('tk.logout');
-        } catch (_) {}
-        if (account.user && action?.owner === account.user.ref && Date.now() - action.at < 60000) {
+        if (account.user && leaving?.owner === account.user.ref) {
           openAccount('logout');
-          accountLogout(action.all === true);
+          accountLogout(leaving.all === true);
         } else showToast(tr('Sign-out not confirmed. Check Account.', 'サインアウトを確認できませんでした。アカウントをご確認ください。'), 'warn');
       } else accountTouch(1500);
       // 開いたままで何もしていない間は、通信しない。ほかの端末の変更は、MAGI を触ったときに受け取る（続けて使っている間は、多くても1分に1回）
@@ -21077,7 +21099,7 @@ function accountExitControls(container, addButton, cancel) {
         // 変えた直後に別のアプリやタブへ移っても、待っていた分をその場で送る。すぐに閉じて間に合わなかった分は、次に開いたときに送る
         if (document.visibilityState !== 'visible') { sendAchievements(); if (accountTimer) { clearTimeout(accountTimer); runAccountSync(); } return; }
         accountTouch(500); accountGoneSoon();
-        if (account?.user && !accountBusy) refreshAccount().catch(() => {});
+        if (account?.user && !accountBusy && !accountExit) refreshAccount().catch(() => {}); // サインアウトの途中で選んでもらっている画面は、閉じない
       });
     }
     // 認証の画面から「戻る」で復元されたページは、押せないままの状態で止まっている

@@ -1109,6 +1109,72 @@ test('アカウント: 管理画面で全端末を選んだときだけ全セッ
   assert.equal(api.logouts.length, 1);
 });
 
+// 管理ページを開いている間に、ほかの端末から全端末をサインアウトしたか、期限が切れた
+async function managedLogout(t, before) {
+  const { page, api } = await logoutScreen(t);
+  await before?.(page, api);
+  await page.route('http://localhost/account/**', route => {
+    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
+  });
+  await page.goto('http://localhost/account/');
+  await page.locator('[data-value=logout]').waitFor();
+  return { page, api, leave: async (value = 'logout') => { api.signed = false; await page.click(`[data-value=${value}]`); await page.waitForURL('http://localhost/'); } };
+}
+const synced = async page => { await page.evaluate(() => webHistory.flush()); await page.evaluate(() => runAccountSync()); };
+
+test('アカウント: 管理画面でサインアウトする前にサインインが終わっていても、端末のデータを片付ける', async t => {
+  const { page, leave } = await managedLogout(t, synced);
+  await leave();
+  await page.waitForFunction(() => account && !accountBusy && agentStoredSessions().length === 0);
+  await signedOut(page);
+  assert.deepEqual([await remains(page), await page.evaluate(() => [sessionStorage.getItem('tk.logout'), accountDialog.open, localStorage.getItem('tk.account.gone')])], [NOTHING, [null, false, null]]);
+  assert.match(await page.textContent('#toast-container'), /Signed out\./);
+  // 全端末を選んでいたら、ほかの端末までは確かめられていないと伝える
+  const other = await managedLogout(t, synced);
+  await other.page.click('[data-value=devices]'); await other.page.click('[data-value=all-out]'); await other.leave('all-out-confirm');
+  await other.page.waitForFunction(() => account && !accountBusy && accountNote);
+  assert.deepEqual(await remains(other.page), NOTHING);
+  assert.match(await other.page.locator('#account-options').innerText(), /To check your other devices/);
+});
+
+test('アカウント: 管理画面でサインアウトする前にサインインが終わっていて、送れていない会話や記録があれば、止まって選んでもらう', async t => {
+  const { page, leave } = await managedLogout(t, async (page, api) => { await synced(page); api.offline = true; await page.evaluate(PHOTO); });
+  await leave();
+  await page.waitForSelector('[data-value=force-logout]');
+  assert.match(await page.locator('#site-account .account-alert').innerText(), /sign-in expired/);
+  assert.deepEqual(await ids(page), ['photo1', 'test1']);
+  // ほかのタブを見て戻っても、選ぶ画面は残る
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); accountSignedOut(); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('[data-value=force-logout]').count(), 1);
+  // やめたら、会話は残り、サインインしているようには見せない
+  await page.click('[data-value=cancel-logout]');
+  await signedOut(page);
+  assert.deepEqual(await ids(page), ['photo1', 'test1']);
+  // 同期せずに終えれば、何も残さない
+  const forced = await managedLogout(t, async (page, api) => { await synced(page); api.offline = true; await page.evaluate(PHOTO); });
+  await forced.leave(); await forced.page.click('[data-value=force-logout]'); await signedOut(forced.page);
+  assert.deepEqual(await remains(forced.page), NOTHING);
+  // 送れていない瞑想の進みも、黙って消さない
+  const zen = await managedLogout(t, synced);
+  await zen.page.evaluate(() => sessionStorage.setItem('tk.meditation.v1.tester', '2'));
+  await zen.leave(); await zen.page.waitForSelector('[data-value=force-logout]');
+  assert.equal(await zen.page.evaluate(() => sessionStorage.getItem('tk.meditation.v1.tester')), '2');
+});
+
+test('アカウント: 管理画面からの引き継ぎでも、別の人のサインインと古い引き継ぎでは、何も消さない', async t => {
+  const { page, api } = await managedLogout(t, synced);
+  const handed = at => JSON.stringify({ owner: 'tester', at, all: false, user: { ref: 'tester', epoch: 1, name: 'T', methods: ['google'] } });
+  for (const [signed, ref, age] of [[true, 'other', 0], [false, 'tester', 61000]]) {
+    Object.assign(api, { signed, ref });
+    await page.evaluate(value => sessionStorage.setItem('tk.logout', value), handed(Date.now() - age));
+    await page.goto('about:blank'); await page.goto('http://localhost/#account=sign-out');
+    await page.waitForFunction(() => account && webHistory.loaded && /Sign-out not confirmed/.test(document.getElementById('toast-container').textContent));
+    assert.deepEqual([await ids(page), api.logouts], [['test1'], []]);
+  }
+});
+
 test('アカウント: MAGI アプリでもサインアウト後に日本語でサインイン・新規作成できる', async t => {
   const { page, api } = await logoutScreen(t);
   const logins = [];
@@ -1531,8 +1597,7 @@ async function switchScreen(t) {
   });
   const press = value => page.locator(`#account-options [data-value="${value}"]`).click();
   return { page, api, ready, press, async open() {
-    await page.waitForFunction(() => !accountDialog.open);
-    await page.evaluate(() => new Promise(done => setTimeout(done))); // 閉じた直後の後片付けを待つ
+    await page.waitForFunction(() => !accountDialog.open && !accountView); // 閉じた直後の後片付け（close イベント）まで待つ
     await page.evaluate(() => openAccount());
     await press('switch');
   } };

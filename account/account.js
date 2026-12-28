@@ -640,7 +640,9 @@
   // 履歴の保存・同期を担当する画面で、ほかの入口と同じ手順でサインアウトする。
   function accountSignOut(all = false) {
     if (!account?.user) return;
-    sessionStorage.setItem('tk.logout', JSON.stringify({ owner: account.user.ref, at: Date.now(), all }));
+    // サインインが先に終わっていると、トップページではだれのものか分からないので、最後に分かっていた状態も渡す（写真は大きいので除く）
+    const { icon, ...user } = account.user;
+    sessionStorage.setItem('tk.logout', JSON.stringify({ owner: user.ref, at: Date.now(), all, user }));
     setNote(tr('Signing out…', 'サインアウトしています…'), 'info');
     location.assign('/#account=sign-out');
   }
