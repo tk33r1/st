@@ -1223,7 +1223,7 @@ async function removePasskeys(env, user, only, identity, log, seen) {
     Object.assign(seen, { proven: !tooNew(results.reduce((first, row) => row.created_at < first.created_at ? row : first), proof) });
     try { await remove(only, () => { seen.gone++; }); seen.left = list.length > count; }
     catch (error) { seen.left = list.length > seen.gone; throw error; }
-    finally { await signOutOthers(env, user.id, user.hash); await drop(); }
+    finally { try { await signOutOthers(env, user.id, user.hash); } finally { await drop(); } }
     await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok', 'passkey-told') AND id != '' AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
     // 1つも無くなったら、パスワードの入口の選択も忘れる。次にパスキーを作ると、また自動で閉じる
     if (count === list.length) await forgetGate(env, user.id);
@@ -1250,6 +1250,7 @@ async function removeMethod(request, env, log, ctx) {
   // 先に聞けなかったときは、残った方法のアドレスに
   if (unlinking && had && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, email ? { email } : subs.slice(1), 'method-removed', log, { method: confirmed.method }));
   const next = !seen.left || await hasTotp(env, user.id).catch(() => true) ? {} : seen.proven ? await nextCode(env, user.id, log) : seen.dropped ? { codes: [] } : {};
+  if (seen.dropped && result === 'passkey-kept') next.codes ||= []; // 外れたか分からないまま、コードだけが消えた。画面で伝える
   if (seen.gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log, { code: next.codes?.length ? 'new' : seen.dropped ? 'old' : '' }));
   else if (seen.dropped || next.codes?.length) await later(ctx, notify(env, user.id, subs, !next.codes?.length ? 'codes-gone' : seen.dropped ? 'codes' : 'codes-new', log)); // パスキーは外れなかったが、コードは替わった
   note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${seen.gone && result === 'passkey-kept' ? 'partly' : result}` });

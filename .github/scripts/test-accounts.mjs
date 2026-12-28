@@ -1572,6 +1572,8 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   // 消している間に、外す端末でコードを受け取られても、残さない
   const slip = globalThis.fetch; globalThis.fetch = async (url, init) => { if (init?.method === 'DELETE') { g.env.DB.db.exec("INSERT OR IGNORE INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', 'code:slip', 2, '1', 1, 1 FROM users"); } return slip(url, init); };
   g.auth0.passkeyStatus = 502; assert.equal(await drop('passkey|4'), 'passkey-kept'); globalThis.fetch = slip; g.auth0.passkeyStatus = 0; assert.equal(it.codes.length, 1); assert.equal(codeRows(g), 1); assert.ok(!hash().includes('slip'));
+  // ただ1つのパスキーで、返事が届かず外れたか分からないときも、コードが消えたことは伝える
+  const all = g.auth0.methods; g.auth0.methods = [200, all[1].filter(key => key.id === 'passkey|4')]; g.auth0.passkeyStatus = 99; assert.equal(await drop('passkey|4'), 'passkey-kept'); assert.deepEqual(it.codes, []); assert.equal(codeRows(g), 0); g.auth0.passkeyStatus = 0; g.auth0.methods = all; g.env.DB.db.exec("INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', 'code:old', 2, '1', 1, 1 FROM users");
   g.env.DB.db.exec(`UPDATE identities SET created_at = ${Date.now() - 1000} WHERE method = 'passkey'; UPDATE identities SET created_at = 1 WHERE method = 'google'`); assert.equal(await drop('passkey|4'), 'passkey-removed'); assert.deepEqual(it.codes, []); assert.equal(codeRows(g), 0);
 });
 
@@ -2127,7 +2129,7 @@ test('アプリ: 使っている限り続き、1年使わないと終わる。�
   const again = new URLSearchParams((await appSignIn(ctx, google)).back.hash.slice(1)).get('code'), next = (await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: again, verifier: VERIFIER } })).json()).token;
   pass(364); assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { token: next, ref: list && (await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user.ref })).status, 200);
   pass(365); assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user, null);
-  await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
+  await pause(); await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
   // 消した会話の印は、アプリの期限と同じ1年残す。認証アプリのコードを入れたブラウザの記録は180日のまま
   const { id } = db.prepare('SELECT id FROM users').get(), put = (app, name, days) => db.prepare('INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(id, app, name, 1000 + days, app === 'magi' ? null : '1', Date.now() - days * DAY);
   put('magi', 'chat:kept', 364); put('magi', 'chat:old', 366); put('app-browser', 'kept', 179); put('app-browser', 'old', 181); await worker.scheduled({}, ctx.env);
