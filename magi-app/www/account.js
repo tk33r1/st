@@ -305,6 +305,8 @@ function accountResetCleared(before) {
   return changed;
 }
 accountTabs?.addEventListener('message', ({ data }) => {
+  // 別のタブで人が替わったか、残っていた内容の扱いを選んだ。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
+  if (data?.account) { if (account && (account.user?.ref !== data.account || accountOtherOwner)) refreshAccount().then(() => renderAccount(), () => {}); return; }
   // left は、消し終えた後の確かめ直し。画面に残っている一時チャットも知らせる
   const unsent = accountUnsent() || data?.left && agentTemporary() && (agentInput.value || attachments.length || agentHistory.length) && accountTabId;
   if (!unsent) return;
@@ -334,6 +336,49 @@ function accountLocalCopy(tabs) {
   const pending = [agentHistory, currentSessionId, agentInput.value, attachments.length, accountUnsent(), agentTemporary(), agentBusy, agentPrivacyState.preparing];
   const data = JSON.stringify([chats, settings, current, pending, tabs]);
   return { chats, settings, current, tabs, data, stamp: JSON.stringify([data, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
+}
+// 端末の会話と設定の中身の印
+const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats, settings,
+  chats.some(chat => JSON.stringify(chat.history) === current[0]) ? null : current[0]]));
+// 端末に残っている内容が、いまの人のものだと言えないか。別の人のものが残っていると分かったときに印を付け、その後に中身が変わっていれば、
+// 前の持ち主が戻っても確かめる（間に使った人の会話を、持ち主のアカウントへ送らない）
+const accountLeftKey = 'tk.account.left';
+function accountForeign(state, ref) {
+  if (!state.owner || state.owner !== ref) return !!state.owner;
+  const left = localStorage.getItem(accountLeftKey);
+  return left !== null && left !== accountMark(accountLocalCopy([]));
+}
+function accountMarkLeft() {
+  if (localStorage.getItem(accountLeftKey) !== null) return;
+  try { localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy([]))); }
+  catch (_) { // 容量が足りず印を残せない。だれのものか分からない端末として、持ち主が戻っても聞く
+    localStorage.setItem('magi_sync_v1', JSON.stringify({ v: 1, owner: '?', on: false, generation: accountSync.state().generation }));
+  }
+}
+// 端末の設定を消す。settings（消してよいと確かめた値）から変わっていたものは残し、true を返す
+function accountClearSettings(settings, typed) {
+  let left = false;
+  ACCOUNT_SETTINGS.forEach((key, i) => {
+    const now = localStorage.getItem(key);
+    if (settings && now !== null && now !== settings[i]) left = true; else localStorage.removeItem(key);
+  });
+  refreshAgentPersonalization();
+  const panel = document.getElementById('agent-settings-panel');
+  if (!panel) { agentReplyModeValue = undefined; renderAgentReplyMode(); }
+  else if (!typed) agentRefreshImportedSettings(panel, ACCOUNT_SETTINGS); // 書き始めた設定の欄は、空の値で上書きしない
+  return left;
+}
+// 同期を始める前に、別の人の内容が残っていないかを確かめる。残っていれば true（扱いを本人に聞く）、まだ読めなければ null。
+// 会話も記憶もなく、細かな設定だけが残っているときは、次の人に混ぜないように消す
+function accountLeftover(ref, waited) {
+  if (!accountForeign(accountSync.state(), ref)) return false;
+  const local = accountHasLocalData(waited);
+  if (local === null) return null;
+  if (local) accountMarkLeft();
+  const s = accountSync.state();
+  if (s.on || s.left && s.owner === ref) accountSync.turnOff(); // 間に使った人の変更を、持ち主の変更として続きから送らない
+  if (!local) accountClearSettings(null, accountEditing());
+  return local;
 }
 function accountCanClear(copy, owner, report) {
   const { chats, settings, current } = copy;
@@ -707,13 +752,14 @@ function accountHasLocalData(waited = false) {
     }
     if (agentStoredSessions().some(row => row && row.mode !== 'temporary')) return true;
     if (typeof agentTemporary === 'function' && !agentTemporary() && Array.isArray(agentHistory) && agentHistory.length) return true;
-    const cur = safeParse(localStorage.getItem('magi_current_history'), null);
+    const cur = JSON.parse(localStorage.getItem('magi_current_history') || 'null');
     if (Array.isArray(cur) && cur.length) return true;
+    if (localStorage.getItem('magi_current_shared')) return true;
     const personal = refreshAgentPersonalization();
     if (personal?.custom_instructions?.trim()) return true;
-    const mem = safeParse(localStorage.getItem('magi_memory_v1'), null);
+    const mem = JSON.parse(localStorage.getItem('magi_memory_v1') || 'null');
     if (Array.isArray(mem?.items) && mem.items.length) return true;
-  } catch (_) {}
+  } catch (_) { return true; } // 読めないものは、無いとみなさず本人に聞く
   return false;
 }
 async function accountClearLocalMagi(unchanged, settings) {
@@ -731,28 +777,23 @@ async function accountClearLocalMagi(unchanged, settings) {
     left = await agentClearWebHistory(unchanged);
   }
   const typed = left && accountEditing();
-  // 会話を消すのを待つ間に、別のタブが書いた設定は残す（settings は、消してよいと確かめた値）
-  ACCOUNT_SETTINGS.forEach((key, i) => {
-    const now = localStorage.getItem(key);
-    if (settings && now !== null && now !== settings[i]) left = true; else localStorage.removeItem(key);
-  });
-  refreshAgentPersonalization();
-  const panel = document.getElementById('agent-settings-panel');
-  if (!panel) { agentReplyModeValue = undefined; renderAgentReplyMode(); }
-  else if (!typed) agentRefreshImportedSettings(panel, ACCOUNT_SETTINGS); // 書き始めた設定の欄は、空の値で上書きしない
+  left = accountClearSettings(settings, typed) || left; // 会話を消すのを待つ間に、別のタブが書いた設定は残す
   if (nativeAndroid) await nativeHistory.flush(); // 画面を空にした分の書き込みまで確かめる。設定の欄を直した後なので、待つ間に書き始めても上書きしない
   if (left) throw new Error('settings_changed');
 }
 async function accountResolveOtherOwner(clearLocal) {
   if (accountBusy) return;
   const owner = account?.user?.ref;
-  if (!owner) return;
+  if (!owner || !accountOtherOwner) return; // 別のタブで選び終わっていた
   accountBusy = true; setAccountNote(''); renderAccount();
   try {
+    if (accountSyncing()) { accountOtherOwner = false; agentToast(tr('Another tab already chose. Sync has started and nothing was cleared.', 'ほかのタブで先に選んだので、同期を始めています。ここでは何も消していません。')); return; } // 別のタブが先に始めていた。混ぜ終えた会話を消さない
     if (clearLocal) await accountClearLocalMagi();
     if (account?.user?.ref !== owner) return;
     accountOtherOwner = false;
+    localStorage.removeItem(accountLeftKey);
     accountSync.turnOn(account.user.ref, account.user.epoch);
+    accountTabs?.postMessage({ account: owner });
     accountSyncNote = accountTold = '';
     accountTouch(0);
     agentToast(clearLocal ? tr('Local chats cleared and sync started.', 'この端末の履歴を消して同期を始めました') : tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました'));
@@ -765,24 +806,22 @@ async function accountResolveOtherOwner(clearLocal) {
 function accountAutoSync(arrived = false, waited = false) {
   if (!account?.user) return;
   try {
-    const state = accountSync.state(), { ref, epoch } = account.user, cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
-    if (state.owner && state.owner !== ref) {
-      const local = accountHasLocalData(waited);
-      if (local === null) {
-        if (!nativeAndroid && webHistory?.ready) webHistory.ready.then(() => accountAutoSync(arrived, true));
-        return;
-      }
-      if (local) {
-        if (state.on) accountSync.turnOff();
-        const firstNotice = !accountOtherOwner;
-        accountOtherOwner = true;
-        renderAccount();
-        if (arrived && !document.getElementById('agent-account-panel')) { closeAgentPanels(); showAccountPanel(); }
-        else if (firstNotice && !document.getElementById('agent-account-panel')) accountNotice(tr('Previous account data found. Open Account to choose how to sync.', '別アカウントの履歴が残っています。「アカウント」で同期方法を選んでください'));
-        return;
-      }
+    const { ref, epoch } = account.user, leftover = accountLeftover(ref, waited);
+    if (leftover === null) {
+      if (!nativeAndroid && webHistory?.ready) webHistory.ready.then(() => accountAutoSync(arrived, true));
+      return;
+    }
+    if (leftover) {
+      const firstNotice = !accountOtherOwner;
+      accountOtherOwner = true;
+      renderAccount();
+      if (arrived && !document.getElementById('agent-account-panel')) { closeAgentPanels(); showAccountPanel(); }
+      else if (firstNotice && !document.getElementById('agent-account-panel')) accountNotice(tr('Previous account data found. Open Account to choose how to sync.', '別アカウントの履歴が残っています。「アカウント」で同期方法を選んでください'));
+      return;
     }
     accountOtherOwner = false;
+    localStorage.removeItem(accountLeftKey);
+    const state = accountSync.state(), cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
     if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
     accountSync.turnOn(ref, epoch);
     accountSyncNote = accountTold = '';
@@ -804,6 +843,7 @@ function accountArrived(result, started = true) {
     accountStore(accountPendingMethodKey, null);
   }
   accountAutoSync(signedIn && started, true);
+  if (signedIn && started) accountTabs?.postMessage({ account: account.user.ref });
   accountTouch(500);
   setAccountNote('');
   if (signedIn) {
@@ -913,8 +953,9 @@ async function accountResume() {
     if (!owner || account.user?.ref !== owner) return renderAccount();
     if (!nativeAndroid && webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
     if (account.user?.ref !== owner) return renderAccount();
-    const state = accountSync.state();
-    if (state.owner && state.owner !== account.user.ref && accountHasLocalData(true)) {
+    const leftover = accountLeftover(account.user.ref, true);
+    if (leftover === null) throw new Error('loading');
+    if (leftover) {
       accountOtherOwner = true;
       renderAccount();
       return;
@@ -1072,9 +1113,11 @@ function renderAccount() {
       const sync = add('div', 'agent-about-card');
       add('span', 'agent-about-title', tr('Sync', '同期'), sync);
       if (accountOtherOwner) {
-        add('p', '', tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.', 'この端末に別のアカウントの会話や設定が残っています。同期を始める前に扱いを選んでください。'), sync);
+        const left = accountSync.state().owner, mixed = left === user.ref; // 同期を止めている間に、ほかの人が使っていた。本人の未同期の会話も残っているので、消すのを勧めない
+        add('p', '', mixed ? tr('Chats or settings on this device were changed while another account was in use. Clearing also removes your chats that are not saved to your account.', '別のアカウントで使っていた間に、この端末の会話や設定が変わっています。消すと、アカウントに保存していないあなたの会話も消えます。') : left === '?' ? tr('It is not certain whose MAGI chats or settings these are. Clearing also removes your chats that are not saved to your account.', 'この端末に残っている会話や設定が、だれのものか確かめられません。消すと、アカウントに保存していないあなたの会話も消えます。')
+          : tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.', 'この端末に別のアカウントの会話や設定が残っています。同期を始める前に扱いを選んでください。'), sync);
         const pick = add('div', 'agent-about-actions', '', sync);
-        button('switch-clear', tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountResolveOtherOwner(true), pick);
+        button('switch-clear', mixed || left === '?' ? tr('Clear local data and sync', 'この端末の履歴を消して同期') : tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountResolveOtherOwner(true), pick);
         button('switch-merge', tr('Merge local data', 'この端末の履歴も取り込んで同期'), () => accountResolveOtherOwner(false), pick);
       } else {
         if (!accountSyncing()) add('p', '', tr('Sync is stopped.', '同期は停止中です。'), sync);

@@ -5045,6 +5045,7 @@
     <symbol id="ic-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <path d="M10 3H4v18h6m4-14 5 5-5 5m-6-5h11"/>
     </symbol>
+    <symbol id="ic-switch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4 4-4-4 4-4"/></symbol>
     <symbol id="ic-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3.5"/><path d="M13 20H2v-2a6 6 0 0 1 10-4"/><circle cx="18" cy="10" r="3.5"/><path d="M18 14v7l2-2-1-2 1-2-1-2"/></symbol>
     <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
@@ -19979,6 +19980,8 @@ function accountResetCleared(before) {
   return changed;
 }
 accountTabs?.addEventListener('message', ({ data }) => {
+  // 別のタブで人が替わったか、残っていた内容の扱いを選んだ。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
+  if (data?.account) { if (account && (account.user?.ref !== data.account || accountOtherOwner)) refreshAccount().then(() => renderAccount(), () => {}); return; }
   // left は、消し終えた後の確かめ直し。画面に残っている一時チャットも知らせる
   const unsent = accountUnsent() || data?.left && agentTemporary() && (agentInput.value || attachments.length || agentHistory.length) && accountTabId;
   if (!unsent) return;
@@ -20008,6 +20011,49 @@ function accountLocalCopy(tabs) {
   const pending = [agentHistory, currentSessionId, agentInput.value, attachments.length, accountUnsent(), agentTemporary(), agentBusy, agentPrivacyState.preparing];
   const data = JSON.stringify([chats, settings, current, pending, tabs]);
   return { chats, settings, current, tabs, data, stamp: JSON.stringify([data, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
+}
+// 端末の会話と設定の中身の印
+const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats, settings,
+  chats.some(chat => JSON.stringify(chat.history) === current[0]) ? null : current[0]]));
+// 端末に残っている内容が、いまの人のものだと言えないか。別の人のものが残っていると分かったときに印を付け、その後に中身が変わっていれば、
+// 前の持ち主が戻っても確かめる（間に使った人の会話を、持ち主のアカウントへ送らない）
+const accountLeftKey = 'tk.account.left';
+function accountForeign(state, ref) {
+  if (!state.owner || state.owner !== ref) return !!state.owner;
+  const left = localStorage.getItem(accountLeftKey);
+  return left !== null && left !== accountMark(accountLocalCopy([]));
+}
+function accountMarkLeft() {
+  if (localStorage.getItem(accountLeftKey) !== null) return;
+  try { localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy([]))); }
+  catch (_) { // 容量が足りず印を残せない。だれのものか分からない端末として、持ち主が戻っても聞く
+    localStorage.setItem('magi_sync_v1', JSON.stringify({ v: 1, owner: '?', on: false, generation: accountSync.state().generation }));
+  }
+}
+// 端末の設定を消す。settings（消してよいと確かめた値）から変わっていたものは残し、true を返す
+function accountClearSettings(settings, typed) {
+  let left = false;
+  ACCOUNT_SETTINGS.forEach((key, i) => {
+    const now = localStorage.getItem(key);
+    if (settings && now !== null && now !== settings[i]) left = true; else localStorage.removeItem(key);
+  });
+  refreshAgentPersonalization();
+  const panel = document.getElementById('agent-settings-panel');
+  if (!panel) { agentReplyModeValue = undefined; renderAgentReplyMode(); }
+  else if (!typed) agentRefreshImportedSettings(panel, ACCOUNT_SETTINGS); // 書き始めた設定の欄は、空の値で上書きしない
+  return left;
+}
+// 同期を始める前に、別の人の内容が残っていないかを確かめる。残っていれば true（扱いを本人に聞く）、まだ読めなければ null。
+// 会話も記憶もなく、細かな設定だけが残っているときは、次の人に混ぜないように消す
+function accountLeftover(ref, waited) {
+  if (!accountForeign(accountSync.state(), ref)) return false;
+  const local = accountHasLocalData(waited);
+  if (local === null) return null;
+  if (local) accountMarkLeft();
+  const s = accountSync.state();
+  if (s.on || s.left && s.owner === ref) accountSync.turnOff(); // 間に使った人の変更を、持ち主の変更として続きから送らない
+  if (!local) accountClearSettings(null, accountEditing());
+  return local;
 }
 function accountCanClear(copy, owner, report) {
   const { chats, settings, current } = copy;
@@ -20174,9 +20220,9 @@ function accountTrustOption(container) {
     const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
     // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => hasOwn(ACCOUNT_METHODS, method));
-    const accountStartKey = 'tk.account.start', accountLastMethodKey = 'tk.account.last_method', accountPendingMethodKey = 'tk.account.pending_method';
-    // accountView: 未サインインなら ''（メニュー）か 'signin'（統合された中央モーダル）、サインイン中なら ''（メニュー）か 'switch-account'（別アカウント切替時の確認）
-    let account = null, accountBusy = false, accountBusyValue = '', accountNote = '', accountNoteKind = 'info', accountNoteContact = false, accountTimer = 0, accountView = '', accountOpener = null, accountOtherOwner = false, accountAsked = false, accountSyncNote = '', accountTold = '', accountRanAt = 0;
+    const accountStartKey = 'tk.account.start', accountLastMethodKey = 'tk.account.last_method', accountPendingMethodKey = 'tk.account.pending_method', accountSwitchKey = 'tk.account.switch';
+    // accountView: 未サインインなら ''（メニュー）か 'signin'（統合された中央モーダル）、サインイン中なら ''（メニュー）、'switch'（切り替える先のサインイン）、'switch-account'（前のアカウントのデータが残っていたときの確認）
+    let account = null, accountBusy = false, accountBusyValue = '', accountNote = '', accountNoteKind = 'info', accountNoteContact = false, accountTimer = 0, accountView = '', accountOpener = null, accountOtherOwner = false, accountAsked = false, accountSyncNote = '', accountTold = '', accountRanAt = 0, accountSwitchAsked = '', accountAttempt = 0;
 
     function setAccountNote(message, kind = 'info', contact = false) {
       accountNote = message || '';
@@ -20351,37 +20397,32 @@ function accountTrustOption(container) {
         }
         if (agentStoredSessions().some(row => row && row.mode !== 'temporary')) return true;
         if (typeof agentTemporary === 'function' && !agentTemporary() && Array.isArray(agentHistory) && agentHistory.length) return true;
-        const cur = safeParse(safeGet('magi_current_history'), null);
+        const cur = JSON.parse(localStorage.getItem('magi_current_history') || 'null');
         if (Array.isArray(cur) && cur.length) return true;
         const personal = refreshAgentPersonalization();
         if (personal?.custom_instructions?.trim()) return true;
         const mem = JSON.parse(localStorage.getItem('magi_memory_v1') || 'null');
         if (Array.isArray(mem?.items) && mem.items.length) return true;
-      } catch (_) {}
+      } catch (_) { return true; } // 読めないものは、無いとみなさず本人に聞く
       return false;
     }
     async function accountClearLocalMagi(unchanged, settings) {
       let left = await agentClearWebHistory(unchanged);
       const typed = left && accountEditing();
-      // 会話を消すのを待つ間に、別のタブが書いた設定は残す（settings は、消してよいと確かめた値）
-      ACCOUNT_SETTINGS.forEach((key, i) => {
-        const now = localStorage.getItem(key);
-        if (settings && now !== null && now !== settings[i]) left = true; else localStorage.removeItem(key);
-      });
-      refreshAgentPersonalization();
-      const panel = document.getElementById('agent-settings-panel');
-      if (!panel) { agentReplyModeValue = undefined; renderAgentReplyMode(); }
-      else if (!typed) agentRefreshImportedSettings(panel, ACCOUNT_SETTINGS); // 書き始めた設定の欄は、空の値で上書きしない
+      left = accountClearSettings(settings, typed) || left; // 会話を消すのを待つ間に、別のタブが書いた設定は残す
       if (left) throw new Error('settings_changed');
     }
     // 別のアカウントのデータが残っているときの確認後に同期を始める（clearLocal: true で端末側を消してから同期）
     async function accountResolveOtherOwner(clearLocal) {
       const owner = account?.user?.ref;
-      if (!owner) return;
+      if (!owner || !accountOtherOwner) return; // 別のタブで選び終わっていた
+      if (accountSyncing()) { accountOtherOwner = false; accountDialog.close(); paintAccountButton(); showToast(tr('Another tab already chose. Sync has started and nothing was cleared.', 'ほかのタブで先に選んだので、同期を始めています。ここでは何も消していません。'), 'info'); return; } // 別のタブが先に始めていた。混ぜ終えた会話を消さない
       if (clearLocal) await accountClearLocalMagi();
       if (account?.user?.ref !== owner) return;
       accountOtherOwner = false;
+      localStorage.removeItem(accountLeftKey);
       accountSync.turnOn(account.user.ref, account.user.epoch);
+      accountTabs?.postMessage({ account: owner });
       setAccountNote(''); accountSyncNote = accountTold = '';
       accountTouch(0);
       accountDialog.close();
@@ -20394,26 +20435,24 @@ function accountTrustOption(container) {
     function accountAutoSync(arrived = false, waited = false) {
       if (!account?.user) return;
       try {
-        const state = accountSync.state(), { ref, epoch } = account.user, cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
-        if (state.owner && state.owner !== ref) {
-          const local = accountHasLocalData(waited);
-          if (local === null) { webHistory.ready.then(() => accountAutoSync(arrived, true)); return; }
-          if (local) {
-            if (state.on) accountSync.turnOff();
-            const firstNotice = !accountOtherOwner;
-            accountOtherOwner = true;
-            paintAccountButton();
-            if (arrived) {
-              accountView = 'switch-account';
-              if (!accountDialog.open) openAccount('switch-account');
-              else renderAccount(true);
-            } else if (firstNotice && !accountDialog.open) {
-              showToast(tr('This device has MAGI chats or settings from another account. Open Account to choose how to sync.', 'この端末に別のアカウントの会話や設定が残っています。同期する前にアカウントのメニューから扱いを選んでください。'), 'warn');
-            }
-            return;
+        const { ref, epoch } = account.user, leftover = accountLeftover(ref, waited);
+        if (leftover === null) { webHistory.ready.then(() => accountAutoSync(arrived, true)); return; }
+        if (leftover) {
+          const firstNotice = !accountOtherOwner;
+          accountOtherOwner = true;
+          paintAccountButton();
+          if (arrived) {
+            accountView = 'switch-account';
+            if (!accountDialog.open) openAccount('switch-account');
+            else renderAccount(true);
+          } else if (firstNotice && !accountDialog.open) {
+            showToast(tr('This device has MAGI chats or settings from another account. Open Account to choose how to sync.', 'この端末に別のアカウントの会話や設定が残っています。同期する前にアカウントのメニューから扱いを選んでください。'), 'warn');
           }
+          return;
         }
         accountOtherOwner = false;
+        localStorage.removeItem(accountLeftKey);
+        const state = accountSync.state(), cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
         if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
         accountSync.turnOn(ref, epoch);
         accountSyncNote = accountTold = '';
@@ -20512,24 +20551,74 @@ function accountTrustOption(container) {
         accountSyncRunning--; renderAccount();
       }
     }
-    async function accountStart(intent, method, more, buttonValue = '') {
+    async function accountStart(intent, method, more, buttonValue = '', prepare = null) {
       if (accountBusy) return;
       accountBusy = true; accountBusyValue = buttonValue; setAccountNote(''); renderAccount();
+      safeRemove(accountSwitchKey);
+      const attempt = accountAttempt, stay = () => { safeRemove(accountSwitchKey); accountBusy = false; accountBusyValue = ''; accountTouch(); renderAccount(); };
       try {
         if (!agentTemporary()) syncCurrentToSaved(); // ページを離れるので、今の会話を保存しておく
+        if (prepare && !await prepare() || prepare && attempt !== accountAttempt) return stay();
         const { url } = await accountRequest('POST', 'login', { intent, method, lang: currentLang, ...more });
+        if (prepare && attempt !== accountAttempt) return stay(); // 待つ間に画面を閉じた
         try {
           localStorage.setItem(accountStartKey, String(Date.now()));
           if (method) localStorage.setItem(accountPendingMethodKey, method);
         } catch (_) {}
         location.assign(url);
       } catch (error) {
-        accountBusy = false; accountBusyValue = '';
+        stay();
         if (error.status === 401) accountSignedOut();
-        else setAccountNote(error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
+        else if (!prepare || attempt === accountAttempt) setAccountNote(error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
           : tr('Could not open the sign-in page. Try again later.', 'サインインの画面を開けませんでした。時間をおいてお試しください。'), 'error');
         renderAccount();
       }
+    }
+    // アカウントの切り替え。今のサインインは残したまま別のアカウントの画面へ進み、入れたらサーバーがセッションを入れ替える（取りやめれば、今のアカウントのまま）。
+    // 端末の MAGI の保存は1人分なので、進む前に今のアカウントへ送り切り、確かめた中身の印を残す。戻ったときに印と同じなら端末から消し、違えば扱いを本人に聞く
+    async function accountPrepareSwitch() {
+      const owner = account.user.ref, attempt = accountAttempt;
+      clearTimeout(accountTimer); accountTimer = 0;
+      const send = () => accountSyncing() && account.user.ref === owner ? accountSync.run(owner).catch(() => null) : null;
+      // サインアウトと同じ。進行中の同期は直前の変更を含まないことがあるので、終わってからもう一度だけ送る
+      const results = await Promise.race([Promise.all([Promise.resolve(send()).then(send), sendAchievements(true)]), new Promise(done => setTimeout(done, 5000))]);
+      const tabs = await accountOtherTabs(true);
+      if (account?.user?.ref !== owner || attempt !== accountAttempt) return false; // 待つ間に人が替わったか、画面を閉じた
+      let mark = '', data = 'unreadable', saved = false;
+      try {
+        const copy = accountLocalCopy(tabs);
+        data = copy.data;
+        saved = accountCanClear({ ...copy, tabs: [] }, owner, results?.[0]);
+        if (saved && !tabs.length) mark = accountMark(copy);
+      } catch (_) {} // 読めないものは未同期として扱う
+      if (!mark && accountSwitchAsked !== data) {
+        accountSwitchAsked = data;
+        setAccountNote(accountUnsent() || agentTemporary()
+          ? tr('Your draft, temporary chat or unfinished reply will be lost. Press again to continue.', '書きかけの入力、一時チャット、途中の回答は消えます。もう一度押すと進みます。')
+          : (tabs.length ? tr('Another tab has a draft or a temporary chat. Check and close it. ', 'ほかのタブに書きかけか一時チャットがあります。確認して閉じてください。') : '')
+            + (saved ? tr('Press again to continue as is.', 'このまま進むには、もう一度押してください。')
+              : tr('Some chats or settings may be on this device only. Press again to continue. After you switch, you can choose whether to delete them.',
+                'この端末にしかない会話や設定があるか、同期を確認できません。もう一度押すと進み、切り替えた後に、消すかどうかを選べます。')), 'error');
+        return false;
+      }
+      try { localStorage.setItem(accountSwitchKey, JSON.stringify({ owner, mark, at: Date.now() })); } catch (_) {} // 残せなければ、戻ったときに扱いを聞くだけ
+      return true;
+    }
+    function accountTakeSwitch() {
+      const from = safeParse(safeGet(accountSwitchKey), null);
+      safeRemove(accountSwitchKey);
+      return from && Date.now() - from.at < 3600000 ? from : null;
+    }
+    // 切り替えて戻ったとき、前のアカウントにあると確かめた内容だけを端末から消す。残したものは、accountAutoSync が扱いを聞く
+    async function accountFinishSwitch({ owner, mark }) {
+      if (!mark) return;
+      try {
+        const tabs = await accountOtherTabs(true), copy = accountLocalCopy(tabs);
+        if (tabs.length || accountUnsent() || accountSync.state().owner !== owner || accountMark(copy) !== mark) return;
+        const rows = new Map(copy.chats.map(row => [row.id, JSON.stringify(row)]));
+        await accountClearLocalMagi(stored => stored.length === rows.size && stored.every(row => rows.get(row.id) === JSON.stringify(row)), copy.settings);
+        for (const key of accountLogoutKeys) localStorage.removeItem(key);
+      } catch (_) {}
     }
     async function accountAction(work) {
       if (accountBusy) return;
@@ -20548,8 +20637,7 @@ function accountTrustOption(container) {
       if (!owner || account.user?.ref !== owner) return;
       if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
       if (account.user?.ref !== owner) return;
-      const state = accountSync.state();
-      if (state.owner && state.owner !== account.user.ref && accountHasLocalData(true)) {
+      if (accountLeftover(account.user.ref, true)) {
         accountOtherOwner = true;
         showAccountView('switch-account');
         return;
@@ -20582,12 +20670,12 @@ function accountTrustOption(container) {
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);
-      const switching = !!user && accountView === 'switch-account';
+      const switching = !!user && accountOtherOwner && accountView === 'switch-account', choosing = !!user && accountView === 'switch';
       const guest = !user && !accountView; // 未サインインのメニュー
       const leaving = user && accountExit?.owner === owner;
-      const centered = !guest && (!user || switching || !!leaving);
+      const centered = !guest && (!user || switching || choosing || !!leaving);
       accountDialog.classList.toggle('centered', centered);
-      accountDialog.classList.toggle('sign-in', !user && !guest);
+      accountDialog.classList.toggle('sign-in', choosing && !leaving || !user && !guest);
       accountButton.setAttribute('aria-expanded', String(!centered));
       const oldImage = accountOptions.querySelector('.account-avatar img');
       accountOptions.replaceChildren();
@@ -20609,7 +20697,7 @@ function accountTrustOption(container) {
       function row(value, label, run, state, icon) {
         const button = document.createElement('button');
         button.type = 'button'; button.dataset.value = value; button.disabled = accountBusy;
-        if (!centered) icon = ({ achievements: 'trophy', manage: 'settings', logout: 'logout' })[value] || icon;
+        if (!centered) icon = ({ achievements: 'trophy', manage: 'settings', switch: 'switch', logout: 'logout' })[value] || icon;
         button.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="setting-name"></span>' + (state === undefined ? '' : '<span class="setting-value"></span>');
         button.querySelector('.setting-name').textContent = label;
         if (state !== undefined) button.lastChild.textContent = state;
@@ -20636,15 +20724,17 @@ function accountTrustOption(container) {
         line();
         for (const [value, label, url] of [['privacy', tr('Privacy', '個人情報保護'), legalUrls[1]], ['terms', tr('Terms', '規約'), legalUrls[0]]]) // 言葉と順番は、下の帯（.copyright-text）と同じ
           row(value, label, () => { accountDialog.close(); window.open(url, '_blank', 'noopener'); });
-      } else if (!user) {
-        title(tr('Sign in', 'サインイン'));
-        text(tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
+      } else if (!user || choosing && !leaving) {
+        title(choosing ? tr('Switch account', 'アカウントの切り替え') : tr('Sign in', 'サインイン'));
+        text(choosing ? tr(`You stay signed in as ${user.name || 'this account'} until the other sign-in is done.`, `サインインが済むまでは、${user.name || '今のアカウント'} のままです`)
+          : tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
         note('account-alert');
         if (!account?.enabled) {
           text(tr('Sign-in is currently unavailable. Try again later.', '現在サインインを受け付けていません。時間をおいてお試しください。'), 'account-alert');
           return;
         }
-        const lastMethod = safeGet(accountLastMethodKey);
+        const lastMethod = choosing ? null : safeGet(accountLastMethodKey); // 切り替えでは、今のアカウントの方法を勧めない
+        const start = (intent, method, value) => accountStart(intent, method, undefined, value, choosing ? accountPrepareSwitch : null);
         const addBadge = (btn, method) => {
           if (lastMethod !== method || accountBusyValue === btn.dataset.value) return;
           btn.classList.add('has-last');
@@ -20655,7 +20745,7 @@ function accountTrustOption(container) {
         };
         const socials = accountOffered().filter(method => method !== 'passkey');
         for (const method of socials) {
-          const btn = big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => accountStart('login', method, undefined, method), undefined, method);
+          const btn = big(method, tr('Continue with ' + methodName(method), methodName(method) + ' で続ける'), () => start('login', method, method), undefined, method);
           addBadge(btn, method);
         }
         if (accountOffered().includes('passkey')) {
@@ -20666,11 +20756,12 @@ function accountTrustOption(container) {
             divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
             accountOptions.append(divider);
           }
-          const btn = hint(big('email', tr('Sign in with email', 'メールアドレスでサインイン'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
+          const btn = hint(big('email', tr('Sign in with email', 'メールアドレスでサインイン'), () => start('login', 'passkey', 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
           addBadge(btn, 'passkey');
-          hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
+          hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => start('signup', 'passkey', 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
         }
-        accountHelp(accountOptions);
+        if (choosing) text(accountClearNote(), 'account-small');
+        else accountHelp(accountOptions);
         // 「サインイン」でも、初めての人はアカウントができる。押す前に読めるようにする
         const terms = text('', 'account-small');
         terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
@@ -20681,12 +20772,15 @@ function accountTrustOption(container) {
         accountExitControls(accountOptions, big, () => showAccountView('', 'logout'));
         text(accountProviderNote(), 'account-small');
       } else if (switching) {
+        const left = accountSync.state().owner, mixed = left === owner; // 同期を止めている間に、ほかの人が使っていた。本人の未同期の会話も残っているので、消すのを勧めない
         title(tr('Previous account data found', '別のアカウントのデータが残っています'));
-        text(tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.',
+        text(mixed ? tr('Chats or settings on this device were changed while another account was in use. Clearing also removes your chats that are not saved to your account.',
+          '別のアカウントで使っていた間に、この端末の会話や設定が変わっています。消すと、アカウントに保存していないあなたの会話も消えます。') : left === '?' ? tr('It is not certain whose MAGI chats or settings these are. Clearing also removes your chats that are not saved to your account.', 'この端末に残っている会話や設定が、だれのものか確かめられません。消すと、アカウントに保存していないあなたの会話も消えます。')
+          : tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.',
           'この端末に、前に使っていた別アカウントの MAGI の会話や設定が残っています。同期を始める前に扱いを選んでください。'), 'account-lead');
         note('account-alert');
-        const clearBtn = big('switch-clear', tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountAction(() => accountResolveOtherOwner(true)));
-        clearBtn.classList.add('primary');
+        const keep = mixed || left === '?', clearBtn = big('switch-clear', keep ? tr('Clear local data and sync', 'この端末の履歴を消して同期') : tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountAction(() => accountResolveOtherOwner(true)));
+        if (!keep) clearBtn.classList.add('primary');
         big('switch-merge', tr('Merge local data into this account', 'この端末の履歴も取り込んで同期'), () => accountAction(() => accountResolveOtherOwner(false)));
         big('switch-off', tr('Don’t sync right now', '今は同期しない'), () => { accountDialog.close(); });
       } else {
@@ -20718,6 +20812,7 @@ function accountTrustOption(container) {
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
         line();
         row('manage', tr('Manage account', 'アカウントの管理'), () => { accountDialog.close(); location.assign('/account/'); }, '›');
+        if (account.enabled) row('switch', tr('Switch account', 'アカウントの切り替え'), () => showAccountView('switch'), '›');
         line();
         accountTrustOption(accountOptions);
         row('logout', tr('Sign out', 'サインアウト'), () => accountLogout());
@@ -20750,6 +20845,7 @@ function accountTrustOption(container) {
       if (overlayActive() || accountDialog.open || magiExpanded()) return;
       closeSuggest();
       accountOpener = opener || accountButton;
+      accountAttempt++; // 閉じる前に始めた切り替えは、開き直しても続けない
       if (!account?.user) accountView = view || (accountNote ? 'signin' : '');
       else if (view) accountView = view;
       positionAnchoredDialog(accountDialog, accountButton);
@@ -20760,7 +20856,7 @@ function accountTrustOption(container) {
     bindMenuDialog(accountDialog, accountOptions, {
       button: accountButton, closeBtn: document.getElementById('account-close'), anchor: accountButton,
       onClose: () => {
-        accountView = '';
+        accountView = accountSwitchAsked = ''; accountAttempt++;
         if (!accountBusy) { accountExit = null; accountTrust = false; }
         if (!accountBusy || !account?.user) setAccountNote(''); // 一度見せた結果は、次に開いたメニューへ残さない
       },
@@ -20813,8 +20909,11 @@ function accountTrustOption(container) {
         } catch (_) {}
       }
       if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
+      const switched = started ? accountTakeSwitch() : null, same = switched?.owner === account.user?.ref;
+      if (switched && arrived && account.user && !same) await accountFinishSwitch(switched);
       // 管理画面からのサインアウトで、停止中の同期や別の人のデータの取り込みを始めない。
       if (result !== 'sign-out') accountAutoSync(arrived, true);
+      if (arrived && account.user) accountTabs?.postMessage({ account: account.user.ref });
       paintAccountButton();
       const own = (table, key) => hasOwn(table, key) ? table[key] : undefined;
       const syncStarted = accountSyncing() ? tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました。') : '';
@@ -20822,8 +20921,12 @@ function accountTrustOption(container) {
         'signed-in': tr('Signed in. ', 'サインインしました。') + syncStarted,
         created: tr('Your account is ready. ', 'アカウントを作成しました。') + syncStarted
       }, result);
+      const again = safeGet(accountLastMethodKey), done = !good || !switched || result === 'created' ? good
+        : !same ? tr(`Switched to ${account.user.name}. `, `${account.user.name} に切り替えました。`) + syncStarted
+        : tr('This is the same account as before.', '前と同じアカウントです。')
+          + (['google', 'github', 'line'].includes(again) ? tr(` To use another ${methodName(again)} account, switch accounts at ${methodName(again)} first.`, `別の ${methodName(again)} アカウントを使うには、先に ${methodName(again)} 側で切り替えてください。`) : '');
       const told = shut ? ' ' + shutNote() : '';
-      if (good) showToast(good + told, 'info');
+      if (good) showToast(done + told, 'info');
       if (result === 'sign-in' && !account.user) {
         setAccountNote('');
         openAccount('signin');
@@ -20839,7 +20942,7 @@ function accountTrustOption(container) {
           'delete-finished': tr('Your old account was deleted. You can create a new one.', '前のアカウントの削除が終わりました。新しく作成できます。')
         }, result) ?? tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。');
         setAccountNote(msg, result === 'delete-finished' ? 'info' : 'error', result === 'password-off');
-        openAccount('signin');
+        openAccount(account.user ? 'switch' : 'signin'); // 切り替えをやめたか、断られた。今のアカウントのまま
       }
       // 管理画面からの操作は同じタブで一度だけ受け取り、URL だけでは実行しない。
       if (result === 'sign-out') {
@@ -20870,6 +20973,7 @@ function accountTrustOption(container) {
     window.addEventListener('pageshow', event => {
       if (!event.persisted || !account) return;
       accountBusy = false; accountBusyValue = '';
+      safeRemove(accountSwitchKey);
       refreshAccount().catch(() => {}).then(() => renderAccount());
     });
     if (accountAllowed) initAccount();
