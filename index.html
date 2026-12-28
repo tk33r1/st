@@ -19662,6 +19662,13 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       if (e.key === 'ArrowRight' && settingsBack.hidden && settingsOptions.contains(e.target)) { e.preventDefault(); e.target.click(); }
     });
 
+    // 見本だけの偽のサーバー（signup-hint-off-preview ブランチだけ。main に入れない）。いつもサインアウトの状態を返す
+    if (location.hostname.endsWith('.st-dmt.pages.dev')) {
+      const real = window.fetch;
+      window.fetch = (url, init) => String(url).startsWith('/user/api/')
+        ? Promise.resolve(Response.json(String(url).startsWith('/user/api/session') ? { enabled: true, deletable: true, csrf: 'c', methods: ['google', 'github', 'line', 'passkey'], user: null } : {}, { status: String(url).startsWith('/user/api/session') ? 200 : 503 }))
+        : real(url, init);
+    }
     // --- Accounts（歯車の上のボタン。設計は workers/accounts/ログイン設計書.md） ---
     // 止めるときは ACCOUNT_PUBLIC を false にする。その間も、https://tk.st/#account=preview を開いたブラウザには出る（やめるときは #account=preview-off）。
     // tk.st 以外（インスクリプション版など）では、ボタンを出さず通信もしない。
@@ -19673,7 +19680,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     // 保存を止めているブラウザでは使えない（読むだけで例外になる）
     const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return true; } catch (_) { return false; } })();
-    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost')
+    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost' || location.hostname.endsWith('.st-dmt.pages.dev'))
       && (ACCOUNT_PUBLIC || safeGet('tk.account.preview') === '1');
 // ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）
 /* - 端末の保存はそのまま使い、アカウントの内容と両方向に合わせる。どちらかを黙って捨てない。

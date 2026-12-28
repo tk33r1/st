@@ -1,0 +1,20 @@
+name: tmp welcome
+on:
+  push:
+    branches: [signup-hint-off-preview]
+permissions:
+  contents: read
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: signup-hint-off
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: bash .github/scripts/install-browser.sh
+      - run: node --test .github/scripts/test-welcome.mjs
