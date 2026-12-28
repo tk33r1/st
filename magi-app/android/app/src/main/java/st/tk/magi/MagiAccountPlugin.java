@@ -1,9 +1,7 @@
 package st.tk.magi;
 
 import android.content.ActivityNotFoundException;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import com.getcapacitor.JSObject;
@@ -28,14 +26,17 @@ import org.json.JSONObject;
  * tk.st のアカウント。サインインとアカウントの管理のページを端末のブラウザで開き、同期の通信を画面の代わりにする。
  * アプリの中の画面では Google に入れず、パスキーも使えないので、対応するブラウザでは Custom Tab としてアプリに重ねて開く
  * （androidx.browser は使わず、Custom Tab の印〔空の SESSION〕だけを付ける。対応しないブラウザでは、ふつうに開く）。
- * サインインした合い鍵はここだけに置き、画面（アクセス解析のスクリプトも動く）には渡さない。
+ * サインインした合い鍵はここ（MagiTokenStore）だけに置き、画面（アクセス解析のスクリプトも動く）には渡さない。
  */
 @CapacitorPlugin(name = "MagiAccount")
 public class MagiAccountPlugin extends Plugin {
     private static final String API = "https://tk.st/user/api/", TOKEN = "token";
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+    private MagiTokenStore tokens;
     private final OkHttpClient http = new OkHttpClient.Builder().cookieJar(CookieJar.NO_COOKIES).followRedirects(false).followSslRedirects(false)
         .callTimeout(30, TimeUnit.SECONDS).connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build();
+
+    @Override public void load() { tokens = new MagiTokenStore(getContext(), "magi_account"); }
 
     @PluginMethod public void open(PluginCall call) {
         Uri uri = Uri.parse(call.getString("url", ""));
@@ -52,7 +53,10 @@ public class MagiAccountPlugin extends Plugin {
         String method = call.getString("method", ""), path = call.getString("path", ""), ref = call.getString("ref"), body = call.getString("body");
         if (!callable(method, path) || ref != null && !ref.matches("[0-9a-zA-Z_-]{1,64}")) { call.reject("invalid_request"); return; }
         boolean exchange = path.equals("app/token");
-        String token = exchange ? null : store().getString(TOKEN, null);
+        String token = exchange ? null : tokens.read();
+        // 合い鍵が無ければ、送っても断られるだけ（サーバーは、合い鍵の無い POST をブラウザのものとして見る）。終わったサインインとして返す。
+        // 読めない合い鍵が残っているときのサインアウトでは、それも捨てる（あとで読めるようになって、サインインに戻らないように）
+        if (token == null && !exchange && method.equals("POST")) { if (path.equals("logout")) tokens.clear(); call.resolve(new JSObject().put("status", 401).put("body", "{\"error\":\"signed_out\"}")); return; }
         Request.Builder request = new Request.Builder().url(API + path).header("Accept", "application/json")
             .method(method, method.equals("GET") ? null : RequestBody.create(body == null ? "{}" : body, JSON));
         if (token != null) request.header("Authorization", "Bearer " + token);
@@ -64,19 +68,18 @@ public class MagiAccountPlugin extends Plugin {
                     int status = answer.code();
                     String text = answer.body().string();
                     if (exchange && answer.isSuccessful()) text = keep(text);
-                    // サインアウトした・期限が切れた合い鍵は捨てる（待っている間に入り直していたら、新しい方は残す）
-                    else if (token != null && (status == 401 || answer.isSuccessful() && (path.equals("logout") || path.equals("session") && new JSONObject(text).isNull("user"))) && token.equals(store().getString(TOKEN, null)))
-                        store().edit().remove(TOKEN).commit();
+                    // サインアウトした・期限が切れた合い鍵は捨てる
+                    else if (token != null && (status == 401 || answer.isSuccessful() && (path.equals("logout") || path.equals("session") && new JSONObject(text).isNull("user"))))
+                        tokens.forget(token);
                     call.resolve(new JSObject().put("status", status).put("body", text));
                 } catch (IOException | JSONException error) { call.reject("network"); }
             }
         });
     }
-    private SharedPreferences store() { return getContext().getSharedPreferences("magi_account", Context.MODE_PRIVATE); }
     /** 合い鍵を取り出してしまい、残りだけを画面に返す。 */
     private String keep(String text) throws JSONException, IOException {
         JSONObject data = new JSONObject(text);
-        if (!store().edit().putString(TOKEN, data.getString(TOKEN)).commit()) throw new IOException("storage");
+        if (!tokens.save(data.getString(TOKEN))) throw new IOException("storage");
         data.remove(TOKEN);
         return data.toString();
     }
