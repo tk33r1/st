@@ -1402,6 +1402,11 @@ test('認証アプリ: パスワードが無くても登録でき、登録した
   assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=app'); assert.equal(mails.length, 1);
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/#account=signed-in'); assert.ok((await pc.session()).user);
   assert.equal(await pc.signIn(google), 'signed-in'); // 次からは聞かない
+  // アカウントの切り替え。聞くのは、そのアカウントで初めてのブラウザだけ。入れるまでは今の人のまま
+  const two = browser(ctx), other = { sub: 'google-oauth2|7', name: 'B' }; await two.signIn(other); const first = (await two.session()).user.ref;
+  assert.equal(await two.finish(await two.start(), google), '/user/code?s=app'); assert.equal((await two.session()).user.ref, first);
+  assert.equal(where(await codeAnswer(two, { code: appCode(secret, 1) })), '/#account=signed-in'); const second = (await two.session()).user.ref; assert.notEqual(second, first);
+  for (const [who, ref] of [[other, first], [google, second]]) { assert.equal(await two.finish(await two.start(), who), 'signed-in'); assert.equal((await two.session()).user.ref, ref); }
   const [far] = await asked(); assert.equal(where(await codeAnswer(far, { recovery: codes[0] })), '/#account=signed-in'); assert.match(mails.at(-1).subject, /回復コードでサインイン/); assert.equal(mails.at(-1).to[0], 'g@example.com');
   // まちがいが続いたら、パスワードではなく、その方法のことを知らせる
   const [bad] = await asked(); for (let i = 0; i < 5; i++) await codeAnswer(bad, { code: appCode(secret, 9) });
