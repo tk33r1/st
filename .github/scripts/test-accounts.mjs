@@ -1089,6 +1089,8 @@ const home = read('index.html');
 const block = home.slice(home.indexOf('// ACCOUNT_SYNC_BEGIN'), home.indexOf('// ACCOUNT_SYNC_END'));
 const cyrb = text => { let h = 5381; for (const c of text) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(16) + text.length; };
 const chat = (id, texts, timestamp = 1, extra = {}) => ({ id, title: texts[0], timestamp, history: texts.map(content => ({ role: 'user', content })), ...extra });
+// 画面の accountCleanChat のうち、同期に要るところだけ（元の写真の名前は送らない）
+const withoutFiles = row => JSON.parse(JSON.stringify(row, (key, value) => key === 'file' ? undefined : value));
 function device(net, { max = 50, merge, take } = {}) {
   const store = new Map(), context = vm.createContext({ TextEncoder, Error, Promise });
   vm.runInContext(block + '\nthis.create = createAccountSync;', context);
@@ -1097,7 +1099,7 @@ function device(net, { max = 50, merge, take } = {}) {
   const sync = context.create({
     storage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) },
     hash: cyrb, now: () => 123, newId: () => 'copy_' + Math.random().toString(36).slice(2) + n++, busy: () => self.busy,
-    cleanChat: row => row && row.history && !JSON.stringify(row.history).includes('image_url') ? structuredClone(row) : null,
+    cleanChat: row => row?.history && !(self.old && /"type":"image_url"|"shared":\{/.test(JSON.stringify(row))) ? withoutFiles(row) : null,
     cleanSetting: (_name, value) => typeof value === 'string' ? value : null, takeSetting: take || ((_name, _own, theirs) => theirs),
     mergeSetting: merge || ((name, own, theirs) => name === 'memory' ? [...new Set([...theirs.split(','), ...own.split(',')])].join(',') : name === 'me' ? null : theirs),
     readChats: () => self.chats, readSettings: () => ({ ...self.settings }),
@@ -1110,7 +1112,7 @@ function device(net, { max = 50, merge, take } = {}) {
     writeSettings: values => Object.assign(self.settings, values), onCopies: many => { self.copies += many; }, startSettings: () => { self.started = (self.started || 0) + 1; },
     lock: work => work(), schedule: () => {},
     request: async (method, path, body) => {
-      self.requests.push(method + ' ' + path); if (self.before) await self.before(method);
+      if (self.old && body) delete body.v; self.requests.push(method + ' ' + path); if (self.before) await self.before(method);
       const response = await net.send(method, '/user/api/' + path, { body }), data = await response.json();
       if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status, code: data.error });
       return data;
@@ -1599,19 +1601,38 @@ test('同期: サインアウトから同じ人が戻ると、続きから合わ
   a.sync.leave('me'); a.sync.turnOn('you', 1); assert.deepEqual({ ...a.sync.state().items }, {});
 });
 
-test('同期: 画像つきの会話は送らず、回答中は待ち、途中でオフにした状態を書き戻さない', async () => {
-  const { ctx, a, b } = await pair(), image = chat('p', ['P'], 1); image.history[0].content = [{ type: 'image_url' }];
-  a.chats = [image, chat('q', ['Q'])]; const report = await a.on(); assert.equal(report.skipped, 1);
-  await b.on(); assert.deepEqual(ids(b), ['q']);
+test('同期: 画像つきの会話も送る。元の写真の名前は端末にだけ残し、回答中は待ち、途中でオフにした状態を書き戻さない', async () => {
+  const { ctx, a, b } = await pair(), part = file => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' }, ...file && { file } }), image = chat('p', ['P'], 1);
+  image.history[0].content = [part('abc.jpg')];
+  a.chats = [image, chat('q', ['Q'])]; const report = await a.on(); assert.equal(report.skipped, 0);
+  await b.on(); assert.deepEqual(ids(b), ['p', 'q']); assert.deepEqual({ ...b.texts('p')[0][0] }, part());
+  assert.ok(!ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE id = 'chat:p'").get().body.includes('abc.jpg'));
+  // ほかの端末で続きを書いても、元の写真とのつながりを失わない
+  b.chats = b.chats.map(row => row.id === 'p' ? { ...row, timestamp: 2, history: [...row.history, { role: 'assistant', content: 'cat' }] } : row); await b.run(); await a.run();
+  assert.equal(a.texts('p').length, 2); assert.equal(a.texts('p')[0][0].file, 'abc.jpg');
+  const count = a.requests.length; await a.run(); assert.ok(!a.requests.slice(count).some(row => row.startsWith('POST')));
   a.busy = true; await assert.rejects(a.run(), { code: 'busy' }); a.busy = false;
-  // 同期した会話に画像を足しても、文字だけの古い写しで上書きされない
-  a.chats = a.chats.map(row => row.id === 'q' ? { ...image, id: 'q', timestamp: 4 } : row);
-  b.chats = [chat('q', ['Q', 'more'], 5)]; await b.run(); await a.run();
-  assert.equal(a.texts('q')[0][0].type, 'image_url');
   b.chats.push(chat('r', ['R'])); b.before = async method => { if (method === 'POST') b.sync.turnOff(); };
   await assert.rejects(b.run(), { code: 'off' }); assert.equal(b.sync.state().on, false);
   assert.equal(await b.run(), null);
-  assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE id = 'chat:p'").get().n, 0);
+});
+
+test('同期: 画像や記事を読めない前の画面が、落とした写しで上書きしない。新しくなったら受け取り直す', async () => {
+  for (const add of [row => { row.history[0].content = [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }]; }, row => { row.shared = { title: 'T', url: '', text: 'body' }; }]) {
+    const { ctx, a, b } = await pair(), stored = id => JSON.parse(ctx.env.DB.db.prepare('SELECT body FROM sync_items WHERE id = ?').get('chat:' + id).body), media = row => /image_url|"shared"/.test(JSON.stringify(row));
+    b.old = true;
+    a.chats = [chat('q', ['Q'], 1)]; await a.on(); await b.on();
+    const more = chat('q', ['Q', 'A'], 5), only = chat('n', ['N'], 3); add(more); add(only); a.chats = [more, only]; await a.run();
+    await b.run(); assert.deepEqual(ids(b), ['q']);
+    b.chats = [chat('q', ['Q', 'B'], 9)]; b.sync.state(); await b.run();
+    assert.ok(media(stored('q')) && stored('q').history.length === 2); assert.deepEqual(b.texts('q'), ['Q', 'B']); // 端末の内容は残る
+    const count = b.requests.length; await b.run(); assert.ok(!b.requests.slice(count).some(row => row.startsWith('POST'))); // 送り直しを繰り返さない
+    // 前の画面でも、本人が消した会話は消える
+    b.old = false; const state = JSON.parse(b.store.get('magi_sync_v1')); delete state.media; b.store.set('magi_sync_v1', JSON.stringify(state));
+    await b.run(); await a.run();
+    assert.equal(b.chats.length, 3); assert.equal(a.chats.length, 3); assert.equal(b.copies, 1); // 枝分かれした会話は両方残す
+    assert.equal(b.chats.filter(media).length, 2);
+  }
 });
 
 test('同期: サインアウト・利用者の変更・同じ人の再開後に以前の応答や競合を反映しない', async () => {
@@ -1674,8 +1695,14 @@ test('同期の API: 他人のデータを混ぜず、版の合わない書き�
   assert.equal(stale.results[0].status, 'conflict'); assert.deepEqual(stale.results[0].body, { v: 1 });
   for (const items of [[], [{ id: 'other:a', base: 0, body: {} }], [{ id: 'chat:a/b', base: 0, body: {} }], [{ id: 'chat:a', base: -1, body: {} }], [{ id: 'chat:a', base: 0 }], [{ id: 'chat:a', base: 0, body: 1 }, { id: 'chat:a', base: 0, body: 1 }]])
     assert.equal((await post(me, items)).status, 400);
-  assert.equal((await post(me, [{ id: 'chat:big', base: 0, body: 'あ'.repeat(340000) }])).status, 413);
-  assert.equal((await post(me, [{ id: 'chat:big', base: 0, body: 'a'.repeat(1600000) }])).status, 413);
+  assert.equal((await post(me, [{ id: 'chat:big', base: 0, body: 'あ'.repeat(640000) }])).status, 413);
+  assert.equal((await post(me, [{ id: 'chat:big', base: 0, body: 'a'.repeat(2200000) }])).status, 413);
+  // 大きい会話は、1回の受け取りを小さく分ける
+  assert.deepEqual((await (await post(me, [{ id: 'chat:l1', base: 0, body: 'a'.repeat(1800000) }])).json()).results.map(row => row.status), ['ok']);
+  assert.deepEqual((await (await post(me, [{ id: 'chat:l2', base: 0, body: 'b'.repeat(1800000) }])).json()).results.map(row => row.status), ['ok']);
+  const got = []; let since = 0, more = true, pages = 0;
+  while (more) { const page = await (await me.send('GET', path + '&since=' + since)).json(); assert.ok(JSON.stringify(page).length < 3_000_000); got.push(...page.items.map(row => row.id)); since = page.cursor; more = page.more; pages++; }
+  assert.deepEqual(got.slice(-2), ['chat:l1', 'chat:l2']); assert.ok(pages > 1); assert.equal(new Set(got).size, got.length);
   ctx.env.DB.db.exec("UPDATE sync_items SET size = 50000000");
   assert.equal((await (await post(me, [{ id: 'chat:b', base: 0, body: 1 }])).json()).results[0].status, 'full');
   assert.equal((await me.send('GET', path + '&since=x')).status, 400);
@@ -1684,7 +1711,7 @@ test('同期の API: 他人のデータを混ぜず、版の合わない書き�
 test('同期: 上限いっぱいの端末でも、この端末にしか無い会話を送る前に外さない', async () => {
   const { ctx, a, b } = await pair();
   a.chats = Array.from({ length: 50 }, (_, i) => chat('new' + i, ['N' + i], 1000 + i)); await a.on();
-  const image = chat('image', ['I'], 1); image.history[0].content = [{ type: 'image_url' }];
+  const image = chat('image', ['I'.repeat(1900000)], 1); // 大きすぎて送れない
   b.chats = [...Array.from({ length: 49 }, (_, i) => chat('old' + i, ['O' + i], 10 + i)), image]; await b.on();
   assert.equal(ctx.env.DB.db.prepare('SELECT COUNT(body) AS n FROM sync_items WHERE app = \'magi\'').get().n, 99);
   assert.equal(b.chats.length, 50); assert.ok(ids(b).includes('image')); assert.equal(ids(b).filter(id => id.startsWith('new')).length, 49);

@@ -2,10 +2,13 @@
 // 混ぜ方・競合の残し方は画面（index.html の ACCOUNT_SYNC の区画）が決める。
 import { HttpError, readJson } from './util.js';
 
-export const LIMITS = { item: 1_000_000, request: 1_500_000, items: 400, bytes: 50_000_000, perRequest: 20, page: 8, dailyWrites: 3000 };
+// item は、D1 の1行の上限（2MB）に収める。pageBytes は、1回の受け取りで返す大きさの目安
+export const LIMITS = { item: 1_900_000, request: 2_100_000, items: 400, bytes: 50_000_000, perRequest: 20, page: 8, pageBytes: 2_500_000, dailyWrites: 3000 };
 const APP = 'magi';
 const ITEM_ID = /^(?:chat:[A-Za-z0-9_-]{1,160}|set:[a-z0-9_]{1,60})$/;
 const size = text => new TextEncoder().encode(text).byteLength;
+// 画像か共有した記事の付いた会話。2026-12-28 より前の画面（Android 7.8.2 まで）は読めず、落とした写しを送ってくることがある
+const hasMedia = body => !!body && (body.includes('"type":"image_url"') || body.includes('"shared":{'));
 const shape = row => ({ id: row.id, rev: row.rev, body: row.body === null ? null : JSON.parse(row.body) });
 
 // 前の世代の続きとして書き込ませない（送っている途中の端末・ほかの端末が、消したデータを戻さないように）
@@ -61,15 +64,22 @@ export async function pull(env, user, url) {
   requireEpoch(user, url.searchParams.get('epoch'));
   const since = Number(url.searchParams.get('since') || 0);
   if (!Number.isSafeInteger(since) || since < 0) throw new HttpError(400, 'invalid_cursor');
-  const { results } = await env.DB.prepare(
-    'SELECT id, rev, body FROM sync_items WHERE user_id = ?1 AND app = ?2 AND rev > ?3 ORDER BY rev LIMIT ?4'
+  // 画像の付いた会話は大きいので、先に大きさだけを見て、返す分を決める
+  const { results: next } = await env.DB.prepare(
+    'SELECT rev, size FROM sync_items WHERE user_id = ?1 AND app = ?2 AND rev > ?3 ORDER BY rev LIMIT ?4'
   ).bind(user.id, APP, since, LIMITS.page + 1).all();
-  const rows = results.slice(0, LIMITS.page);
-  return { items: rows.map(shape), cursor: rows.length ? rows.at(-1).rev : since, more: results.length > rows.length };
+  let count = 0, bytes = 0;
+  while (count < Math.min(next.length, LIMITS.page) && (!count || bytes + next[count].size <= LIMITS.pageBytes)) bytes += next[count++].size;
+  if (!count) return { items: [], cursor: since, more: false };
+  const cursor = next[count - 1].rev;
+  const { results: rows } = await env.DB.prepare(
+    'SELECT id, rev, body FROM sync_items WHERE user_id = ?1 AND app = ?2 AND rev > ?3 AND rev <= ?4 ORDER BY rev'
+  ).bind(user.id, APP, since, cursor).all();
+  return { items: rows.map(shape), cursor, more: next.length > count };
 }
 
 export async function push(env, user, request, countUp) {
-  const { items, epoch } = await readJson(request, LIMITS.request);
+  const { items, epoch, v } = await readJson(request, LIMITS.request);
   requireEpoch(user, epoch);
   if (!Array.isArray(items) || !items.length || items.length > LIMITS.perRequest) throw new HttpError(400, 'invalid_items');
   const seen = new Set();
@@ -92,7 +102,8 @@ export async function push(env, user, request, countUp) {
     const now = await env.DB.prepare('SELECT id, rev, body, size FROM sync_items WHERE user_id = ?1 AND app = ?2 AND id = ?3')
       .bind(user.id, APP, item.id).first();
     // ほかの端末が先に書いていた。今の版を返し、画面に混ぜてもらう
-    if (now && now.rev !== item.base) { results.push({ ...shape(now), status: 'conflict' }); continue; }
+    // 画像や記事を読めない前の画面が、落とした写しで上書きしようとしたときも（その画面は、端末の内容を残したまま送るのをやめる）
+    if (now && (now.rev !== item.base || !(v >= 2) && item.body !== null && hasMedia(now.body) && !hasMedia(item.body))) { results.push({ ...shape(now), status: 'conflict' }); continue; }
     if (item.body === null && !now) { results.push({ id: item.id, status: 'ok', rev: 0 }); continue; }
     const items = total.items + (item.body !== null && !now?.body ? 1 : 0), bytes = total.bytes + item.bytes - (now?.size || 0);
     if (item.body !== null && (items > LIMITS.items || bytes > LIMITS.bytes)) { results.push({ id: item.id, status: 'full' }); continue; }

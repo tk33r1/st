@@ -3910,7 +3910,7 @@ function syncCurrentToSaved() {
       announceAgent(tr('This chat was also changed in another tab. That version was kept as a separate saved chat.', 'この会話は別のタブでも変更されていました。別のタブの内容は、別の保存済みの会話として残しました。'));
     }
     // 読んだ版から何も変わっていなければ（開いただけ・離れるだけ）書かない。更新時刻と一覧の並びを変えず、別のタブの競合判定も誤らせない
-    else if (agentSavedUnchanged(stored, title) && JSON.stringify(stored.shared || null) === JSON.stringify(agentShared || null)) return;
+    else if (agentSavedUnchanged(stored, title) && (!nativeAndroid || JSON.stringify(stored.shared || null) === JSON.stringify(agentShared || null))) return;
     sessions = sessions.filter(function (s) { return s.id !== currentSessionId; });
   } else {
     currentSessionId = 'session_' + Date.now();
@@ -3918,7 +3918,7 @@ function syncCurrentToSaved() {
     safeStore('magi_current_history', agentHistory); // 本文を、この ID と組にし直す
   }
   var stamp = Date.now(), customTitle = !!(typeof agentTitleManual !== 'undefined' && agentTitleManual) || !!(stored && stored.custom_title === true);
-  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), ...(stored && stored.unread === true && agentReadLater !== currentSessionId ? { unread: true } : {}), ...(customTitle ? { custom_title: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : {}) });
+  sessions.unshift({ ...(stored && stored.pinned === true ? { pinned: true } : {}), ...(stored && stored.unread === true && agentReadLater !== currentSessionId ? { unread: true } : {}), ...(customTitle ? { custom_title: true } : {}), id: currentSessionId, timestamp: stamp, title: title, history: agentHistory.slice(), reply_language: cleanReplyLanguage(agentReplyLanguage), ...(agentShared ? { shared: agentShared } : !nativeAndroid && stored && stored.shared ? { shared: stored.shared } : {}) });
   if (agentReadLater === currentSessionId) agentReadLater = null;
   if (!nativeAndroid) trimAgentChats(sessions, 50);
   writeSavedSessions(sessions);
@@ -7106,7 +7106,7 @@ function showInfoPanel() {
   if (!panel) return;
   var list = panel.querySelector('.agent-privacy-list'), lang = isJa() ? 'ja' : 'en';
   var nativeRows = nativeAndroid ? [
-    { title: tr("Android storage", "Androidの保存"), text: tr("Conversations and original images are saved in this app. While sync is running with your tk.st account, conversations without images or shared articles are also saved in the account. Automatic backup is disabled; without sync, history does not transfer to a new device. Export a copy without images from Settings.", "会話と元の画像はアプリ内に保存します。tk.st のアカウントにサインインし、同期している間は、画像や共有した記事のない会話をアカウントにも保存します。自動バックアップは無効で、同期していなければ機種変更では引き継がれません。「設定」から画像を除く控えを書き出せます。") },
+    { title: tr("Android storage", "Androidの保存"), text: tr("Conversations and original images are saved in this app. While sync is running with your tk.st account, conversations are also saved in the account, with images at a reduced size. Signing out removes them from this device, including the original images. Automatic backup is disabled; without sync, history does not transfer to a new device. Export a copy without images from Settings.", "会話と元の画像はアプリ内に保存します。tk.st のアカウントにサインインし、同期している間は、会話をアカウントにも保存します（画像は縮小したもの）。サインアウトすると、元の画像も含めて端末から消えます。自動バックアップは無効で、同期していなければ機種変更では引き継がれません。「設定」から画像を除く控えを書き出せます。") },
     { title: tr("URLs and voice input", "URLと音声入力"), text: tr("Your device fetches shared URLs without cookies. Voice input uses the device’s recognition service (often Google), which may receive audio if on-device recognition is unavailable. Audio is not sent to MAGI servers.", "共有URLは端末がCookieなしで読み込みます。音声入力は端末の認識サービス（多くはGoogle）を使い、端末内で認識できない場合は音声をそのサービスへ送ることがあります。音声はMAGIのサーバーに送りません。") },
     { title: tr("Replies and notifications", "受信と通知"), text: tr("Replies continue arriving while you use another app or turn off the display, and stay on your device until saved to the chat. If allowed, notifications show the chat title. Stop a request from its ongoing notification.", "別のアプリの使用中や画面消灯中も回答を受信し、会話へ保存するまで端末に残します。許可した通知には会話のタイトルが出ます。進行中の通知から送信を止められます。") },
     { title: tr("Widgets", "ウィジェット"), text: tr("Home widgets open MAGI. They show no chat contents and make no network requests themselves.", "ホーム画面からMAGIを開く入口です。会話の内容は表示せず、ウィジェット自体は通信しません。") }
