@@ -708,6 +708,8 @@ async function refreshAccount() {
   if (!current.user && accountExitFinish()) return account;
   if (before && before.user?.ref !== current.user?.ref) { accountExit = null; clearTimeout(accountTimer); accountTimer = 0; accountOtherOwner = false; setAccountNote(''); accountSyncNote = accountTold = ''; }
   account = current;
+  if (current.ended) agentToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'));
+  else if (current.why === 'safety') agentToast(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。')); // 前の Cookie が使われたか、Auth0 で止まっていた
   if (before) accountAutoSync(); // 開いたときは initAccount が始める
   renderAccount();
   return account;

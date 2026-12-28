@@ -284,6 +284,7 @@
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
     if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
+    else if (current.why === 'safety') setNote(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info');
     return account;
   }
 

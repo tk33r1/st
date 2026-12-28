@@ -110,9 +110,11 @@ const CONNECTIONS = { google: 'AUTH0_GOOGLE_CONNECTION', github: 'AUTH0_GITHUB_C
 export const connectionOf = (env, method) => Object.hasOwn(CONNECTIONS, method) && env[CONNECTIONS[method]] || null;
 export const offered = env => Object.keys(CONNECTIONS).filter(method => connectionOf(env, method));
 
-// Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンは使うたびに取り、保存しない
+// Management API。独自ドメインではなく、テナントのドメインで呼ぶ。トークンはこの Worker のメモリにだけ置いて使い回し、保存しない
 // 無料プランで呼べるのは、全員分を合わせて1秒に2回まで（続けて2回まで。Auth0 の Rate Limit Configurations）。断られた（429）ら、間を空けてやり直す。
 // wait は、1つの用事の中で、やり直しを待ってよい時間の合計（ミリ秒）。通信そのものの時間は数えない
+// 使い回すのは長くて1時間（Auth0 の期限は24時間）。Auth0 で権限を足したときや、鍵を替えたときに、早く効くように
+const tokens = new Map(), KEEP = 3600;
 export async function management(env, { wait = 2000 } = {}) {
   const origin = `https://${env.AUTH0_TENANT_DOMAIN}`;
   let left = wait;
@@ -126,19 +128,35 @@ export async function management(env, { wait = 2000 } = {}) {
       await new Promise(done => setTimeout(done, pause));
     }
   };
-  const response = await patient(`${origin}/oauth/token`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      grant_type: 'client_credentials', client_id: env.AUTH0_MGMT_CLIENT_ID, client_secret: env.AUTH0_MGMT_CLIENT_SECRET,
-      audience: `${origin}/api/v2/`,
-    }),
-  });
-  if (!response.ok) throw new Error('mgmt_token_' + response.status);
-  const { access_token: token, scope = '' } = await response.json();
-  const call = (method, sub, path = '', body) => patient(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
-    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  return Object.assign(call, { can: name => scope.split(' ').includes(name) });
+  const key = `${origin} ${env.AUTH0_MGMT_CLIENT_ID}`;
+  const take = async () => {
+    const response = await patient(`${origin}/oauth/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'client_credentials', client_id: env.AUTH0_MGMT_CLIENT_ID, client_secret: env.AUTH0_MGMT_CLIENT_SECRET,
+        audience: `${origin}/api/v2/`,
+      }),
+    });
+    if (!response.ok) throw new Error('mgmt_token_' + response.status);
+    const { access_token: token, scope = '', expires_in: left = 0 } = await response.json(), got = { token, scope, until: Date.now() + Math.min(left - 60, KEEP) * 1000 };
+    if (got.until > Date.now()) tokens.set(key, got);
+    return got;
+  };
+  const kept = tokens.get(key), reused = kept?.until > Date.now();
+  let held = reused ? kept : await take(), renewed;
+  const call = async (method, sub, path = '', body) => {
+    const send = () => patient(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+      method, headers: { Authorization: `Bearer ${held.token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const sent = held, response = await send();
+    if (response.status !== 401 || !reused || sent !== kept) return response;
+    // 使い回したトークンが、もう使えなかった。1回だけ取り直す。同時に断られた分は、同じ1回を待つ
+    await response.body?.cancel();
+    if (tokens.get(key) === kept) tokens.delete(key);
+    held = await (renewed ||= take());
+    return send();
+  };
+  return Object.assign(call, { can: name => held.scope.split(' ').includes(name) });
 }
 // Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
 export async function deleteAuth0Users(env, subs) {
@@ -173,13 +191,16 @@ export async function changeEmail(env, call, sub, email) {
 }
 
 // パスワードを決め直した時刻（無ければ 0、もう居ない人は null）。登録のときに決めただけなら、記録は付かない
-export async function resetAt(call, sub) {
+export const resetAt = async (call, sub) => { const user = await userState(call, sub); return user && user.reset; };
+// Auth0 側の今の状態。もう居ない人は null。blocked は、管理画面で止めた人（Get a User の資料）
+export async function userState(call, sub) {
   // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けず、付けずに聞くと気付けた（2026-12-25）。絞ると返らないことは、資料には無い。
   // ほかの項目は使わず、保存も記録もしない
   const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
-  return Date.parse((await response.json()).last_password_reset) || 0;
+  const { blocked, last_password_reset: reset } = await response.json();
+  return { blocked: blocked === true, reset: Date.parse(reset) || 0 };
 }
 // パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにサインインできませんか？」と同じもの）
 export async function mailReset(env, email) {

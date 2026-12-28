@@ -45,9 +45,16 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 | --- | --- |
 | ボタン | `index.html` の `ACCOUNT_PUBLIC` を `false` にする |
 | 新しいサインイン | `wrangler.toml` の `LOGIN_ENABLED` を `"false"` にして出し直す。サインイン済みの人の同期・サインアウト・データとアカウントの削除は続く |
+| Cookie の入れ替え | `COOKIE_TURN` を `"false"` にして出し直す。本人が次々にサインアウトになるとき（ログの `old-cookie-out` が続く）。止めても、サインインは続く |
 | 入った時刻の確かめ | `SIGN_IN_TIME` を `"false"` にして出し直す。Auth0 か認証先が `auth_time` を返さず、入れない人が出たとき（ログの `redeem_failed` に `no_auth_time`）。本人確認では確かめ続ける。止めている間は、サインアウトの後の守りが弱くなるので、直ったらすぐ戻す |
 
 `ACCOUNT_PUBLIC` が `false` の間も、`https://tk.st/#account=preview` を開いたブラウザにだけボタンが出る（サーバーの準備が済んでいるとき。やめるときは `#account=preview-off`）。
+
+Cookie の入れ替えで困ったときは、前の版に戻さず、`COOKIE_TURN` で止める。前の版の Worker に戻すと、ブラウザの全員がサインアウトになる（2026-12-28 より前の版は、入れ替える形の Cookie を読めない）。アプリは続く。入り直せば使え、データは消えない。
+
+1人をすぐに止めるときは、`users.status` を `blocked` にする（次の通信から止まる）。Auth0 の管理画面で止めるだけだと、サインイン中の画面に効くのは、最長で約1日あとの、次に使ったとき。
+
+Auth0 で Management API の権限を足したときや、鍵を替えたときは、効くまで最長1時間かかる（トークンをメモリで使い回すため）。急ぐときは、Worker を出し直す。
 
 ## 記録
 
@@ -57,7 +64,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 {"event":"account","id":"…","action":"GET /user/api/callback","intent":"login","result":"signed-in","status":303,"user":"users.id","from":"IP アドレスを変えた値","app":false}
 ```
 
-- `action` が `auto` の行は、サーバーが自分で終わらせたもの（`password-changed-out` はパスワードが変わったとき、`password-shut` はパスワードの入口を閉じて、ほかの端末をサインアウトしたとき、`delete-finished` は残っていた Auth0 側の削除が済んだとき）。同じ通信の行は、Cloudflare が付ける `$metadata.requestId` でまとまる。
+- `action` が `auto` の行は、サーバーが自分で終わらせたもの（`password-changed-out` はパスワードが変わったとき、`password-shut` はパスワードの入口を閉じて、ほかの端末をサインアウトしたとき、`old-cookie-out` は入れ替えたあとの古い Cookie が使われたとき、`auth0-blocked-out` と `auth0-gone-out` は、入った方法が Auth0 で止められたか消えていたとき、`delete-finished` は残っていた Auth0 側の削除が済んだとき）。同じ通信の行は、Cloudflare が付ける `$metadata.requestId` でまとまる。
 - `intent` は、始めた目的（`login`・`link`・`delete` など）。`POST /user/code` では、通ったコードの種類（`mail`・`app`・`recovery`）。
 - `user` で1人の操作を、`from` で同じ接続元の操作をまとめて見る。`from` は `IP_SALT` を替えると、前とつながらない。
 - 開くだけの操作と同期は書かない。IP アドレス、URL の中身、Cookie、コード、メールアドレス、名前、会話も書かない。

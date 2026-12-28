@@ -35,8 +35,9 @@ import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, r
 import { appPage } from './app-page.js';
 import { codePage } from './code-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode } from './mail.js';
-import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, firstEmail, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt } from './oidc.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, firstEmail, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, seal, unseal } from './totp.js';
+import { issue, judge, partsOf, turnDue } from './turn.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin', KNOWN = '__Host-st_app_known', OLD_KNOWN = '__Host-st_known';
@@ -50,6 +51,8 @@ const APP_IDLE = 365 * DAY;
 const lasting = table => `${table}.expires_at > ${table}.created_at + ${SESSION_MAX}`;
 const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。ブラウザのセッションの最長（90日）より長くする
 const DELETED_FOR = 365 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
+const TOLD_FOR = 7 * DAY; // 安全のために終わらせた印（expires_at = 0）を、理由を知らせるために残す間
+const CHECK_EVERY = DAY, CHECK_AGAIN = 3600_000; // Auth0 側で止まっていないかを聞く間隔と、聞けなかったときに次に聞くまで
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
@@ -117,26 +120,111 @@ const note = (request, facts) => noted.set(request, { ...noted.get(request), ...
 // 残せなくても、操作は止めない
 const emit = facts => { try { console.log(JSON.stringify({ event: 'account', ...facts })); } catch (_) {} };
 
-async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
+// 通信ごとに、確かめたサインインの状態を置く。返事を作ったあとで care が使う
+const seats = new WeakMap();
+async function currentUser(request, env, token = null) {
+  seats.delete(request);
+  const app = byApp(request), [secret, turn] = app ? [token || appToken(request), ''] : partsOf(readCookie(request, SESSION));
   if (!secret) return null;
-  const hash = await sha256(secret), now = Date.now(), app = byApp(request);
+  const hash = await sha256(secret), now = Date.now();
   const row = await env.DB.prepare(
-    `SELECT u.id, u.name, u.sync_epoch, s.used_at, ${lasting('s')} AS lasting, d.body AS device
+    `SELECT u.id, u.name, u.sync_epoch, s.used_at, s.expires_at, ${lasting('s')} AS lasting, d.body AS device, t.body AS state
      FROM web_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN sync_items d ON d.user_id = s.user_id AND d.app = 'device' AND d.id = s.secret_hash
+       LEFT JOIN sync_items t ON t.user_id = s.user_id AND t.app = 'session' AND t.id = s.secret_hash
      WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND (s.used_at > ?3 OR ${lasting('s')}) AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
+  let raw = row.state, state = raw ? JSON.parse(raw) : {};
   // アプリの合い鍵とブラウザの Cookie は、互いに使えない（ブラウザのセッションを、長いほうの期限にさせない）。端末の名前が無い行は、一覧を作る前（2026-12-26 より前）からのもので、どちらか分からない。30日使わなければ終わるので、2027年2月からは、名前が無ければアプリとして通さない形（: false）にしてよい
-  const named = row.device ? JSON.parse(row.device).browser === 'app' : app;
+  const named = row.device ? JSON.parse(row.device).browser === 'app' : app && !state.cur;
   if ((row.lasting ? true : named) !== app) return null;
+  if (!app && turning(env)) {
+    // Cookie の後ろ半分を確かめる（turn.js）。どれとも合わなければ、同じ Cookie が2か所で使われているので、このサインインを終わらせる
+    const { ok, state: next } = judge(state, turn && await sha256(turn), now);
+    if (!ok) {
+      await env.DB.prepare('UPDATE web_sessions SET expires_at = 0 WHERE secret_hash = ?1').bind(hash).run(); // 0 は、安全のために終わらせた印（outOf）
+      emit({ action: 'auto', result: 'old-cookie-out', user: row.id });
+      return null;
+    }
+    // 書けないのは、同時に届いた通信が先に書いたとき。この通信はそのまま通し、続きは次の通信に任せる
+    if (next) { state = next; raw = await putState(env, row.id, hash, raw, state); }
+  }
   if (!noted.get(request)?.user) note(request, { user: row.id }); // 途中の操作を始めた人のほうを残す（別のタブで人が替わっていることがある）
   // 使った時刻は1時間に1回だけ書く（開くたびに書き込まない）
   // 延びる形になる前からのアプリの合い鍵は、次に使ったときに延びる形にする（入り直しは要らない）
   if (now - row.used_at > 3600_000 || app && !row.lasting) await env.DB.batch([
-    env.DB.prepare('UPDATE web_sessions SET used_at = ?1, expires_at = CASE WHEN ?3 THEN ?4 ELSE expires_at END WHERE secret_hash = ?2').bind(now, hash, app ? 1 : 0, now + APP_IDLE),
+    env.DB.prepare('UPDATE web_sessions SET used_at = ?1, expires_at = CASE WHEN ?3 THEN ?4 ELSE expires_at END WHERE secret_hash = ?2 AND expires_at > ?1').bind(now, hash, app ? 1 : 0, now + APP_IDLE),
     putDevice(env, row.id, hash, request),
   ]);
+  seats.set(request, { user: row.id, hash, secret, app, raw, state, until: row.expires_at, late: raw === null && !!row.state });
   return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash };
+}
+// サインイン1つごとの状態（sync_items の app = 'session'、id は web_sessions の secret_hash）。Cookie の後ろ半分の hash と、入った方法、Auth0 に聞いた時刻を置く。
+// 読んだときの中身（from）のままのときだけ書き、書いた中身を返す。先に書かれていたか、サインインが終わっていれば null
+async function putState(env, userId, hash, from, state) {
+  const body = JSON.stringify(state), alive = 'EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = ?2 AND user_id = ?1 AND expires_at > 0)';
+  const row = await (from
+    ? env.DB.prepare(`UPDATE sync_items SET body = ?3, size = ?4, updated_at = ?5 WHERE user_id = ?1 AND app = 'session' AND id = ?2 AND body = ?6 AND ${alive} RETURNING 1`).bind(userId, hash, body, body.length, Date.now(), from)
+    : newState(env, userId, hash, body)).first();
+  return row ? body : null;
+}
+const newState = (env, userId, hash, body) => env.DB.prepare(
+  `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
+   SELECT user_id, 'session', secret_hash, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'session'), 0), ?3, ?4, ?5 FROM web_sessions WHERE secret_hash = ?2 AND user_id = ?1
+   ON CONFLICT (user_id, app, id) DO NOTHING RETURNING 1`
+).bind(userId, hash, body, body.length, Date.now());
+
+// 守りに関わる変更。済んだら、1日を待たずに Cookie を入れ替える（OWASP の Session Management Cheat Sheet）
+const turning = env => env.COOKIE_TURN !== 'false';
+const TURN_AFTER = ['POST /user/api/remove', 'POST /user/api/totp/verify', 'POST /user/api/totp/codes', 'POST /user/api/totp/remove', 'POST /user/api/password', 'POST /user/api/email/verify', 'POST /user/api/devices/sign-out'];
+// 返事を作ったあとに、1日1回の2つをする。Cookie の後ろ半分の入れ替え（ブラウザだけ）と、Auth0 側で止まっていないかの確認（画面は待たせない）。
+// Cookie を渡すのは、画面が開くときに待つ返事（session）と、守りに関わる変更の返事だけ。裏の同期の返事に付けると、遅れて届いたときに、別のタブで入り直した新しい Cookie を上書きしてしまう。
+// 失敗しても、済んだ操作の返事は変えない
+async function care(request, env, action, response, log, ctx) {
+  const seat = seats.get(request);
+  if (!seat || response.headers.getSetCookie().some(line => line.startsWith(SESSION + '='))) return; // サインインか、サインアウトをしたところ
+  const changed = !seat.app && response.status < 400 && (TURN_AFTER.includes(action) || action === `GET ${CALLBACK_PATH}` && /#account=(?:linked|passkey-done)/.test(response.headers.get('Location') || ''));
+  try {
+    // 書けないのは、同時に届いた通信が先に書いたとき。入れ替えは次の通信に任せるが、変更のあとは、読み直してもう一度だけ
+    if (!seat.late && await careOnce(request, env, seat, changed, action, response, log, ctx) || !changed) return;
+    const row = await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'session' AND id = ?2").bind(seat.user, seat.hash).first();
+    if (row) await careOnce(request, env, { ...seat, raw: row.body, state: JSON.parse(row.body) }, changed, action, response, log, ctx);
+  } catch (error) { log('care_failed', String(error?.message).slice(0, 80)); }
+}
+async function careOnce(request, env, seat, changed, action, response, log, ctx) {
+  const now = Date.now();
+  let state = { ...seat.state }, fresh = '';
+  if (changed) state.at = 0; // 前の値をまだ通していて、いま替えられなくても、次に画面が開いたときに替える
+  if (!seat.app && turning(env) && (changed || action === 'GET /user/api/session') && turnDue(state, now)) { fresh = randomToken(); state = issue(state, await sha256(fresh), now); }
+  // 先に次に聞く時刻を書いておく。同時に届いた通信が重ねて聞かず、途中で切れても、また聞ける
+  const check = deletable(env) && now - (state.seen || 0) >= CHECK_EVERY;
+  if (check) state.seen = now - CHECK_EVERY + CHECK_AGAIN;
+  if (!fresh && !check && !changed) return true;
+  if (!await putState(env, seat.user, seat.hash, seat.raw, state)) return false;
+  if (fresh) response.headers.append('Set-Cookie', cookie(SESSION, seat.secret + fresh, Math.max(1, Math.floor((seat.until - now) / 1000))));
+  if (check) await later(ctx, checkAuth0(env, seat, log));
+  return true;
+}
+// Auth0 で止めた人（blocked）と、消えた人（404）のサインインを、コードを待っている途中の分も含めて終わらせる。
+// 見るのは入った方法だけ（1人が方法をいくつも持てる）。どれで入ったか分からない前からのものは、どの方法も止まっているときだけ終わらせる。
+// パスワードを変えていて、変える前からのサインインがあれば、印を付ける。次に画面が開いたときか、1時間ごとの片付けで終わり、画面で理由を知らせる（settleReset）。
+// 聞けなかったときは終わらせず、1時間たってから、次の通信でもう一度聞く
+async function checkAuth0(env, { user, hash, state }, log) {
+  try {
+    const own = await methodsOf(env, user), entered = own.filter(row => row.method === state.by), asked = entered.length ? entered : own, call = await management(env), found = [];
+    for (const { sub } of asked) found.push(await userState(call, sub));
+    const reset = found.find((one, i) => asked[i].method === 'passkey')?.reset;
+    if (reset && await env.DB.prepare('SELECT 1 FROM web_sessions WHERE user_id = ?1 AND created_at < ?2 LIMIT 1').bind(user, reset).first()) await markReset(env, user);
+    // 聞いている間に本人が外した方法は、Auth0 からも消えて 404 になる。まだ本人の方法のときだけ終わらせる
+    if (found.length && found.every(one => !one || one.blocked) && await (async subs => asked.every(row => subs.includes(row.sub)))(await subsOf(env, user))) {
+      const by = entered.length ? state.by : null, [{ results }] = await env.DB.batch([
+        env.DB.prepare("UPDATE web_sessions SET expires_at = 0 WHERE user_id = ?1 AND expires_at > 0 AND (secret_hash = ?2 OR ?3 IS NOT NULL AND secret_hash IN (SELECT id FROM sync_items WHERE user_id = ?1 AND app = 'session' AND json_extract(body, '$.by') = ?3)) RETURNING 1").bind(user, hash, by),
+        env.DB.prepare("DELETE FROM login_transactions WHERE user_id = ?1 AND (used = 3 AND (?2 IS NULL OR method = ?2) OR used = 5 AND (?2 IS NULL OR json_extract(verifier, '$.method') = ?2))").bind(user, by),
+      ]);
+      if (results.length) emit({ action: 'auto', result: found.some(one => one) ? 'auth0-blocked-out' : 'auth0-gone-out', user });
+    }
+    await env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.seen', ?3) WHERE user_id = ?1 AND app = 'session' AND id = ?2").bind(user, hash, Date.now()).run();
+  } catch (error) { log('auth0_unknown', String(error?.message).slice(0, 80)); }
 }
 // サインイン中の端末の名前（一覧に出す）。ブラウザの名乗りから分かる、端末とブラウザの種類だけを置く（sync_items の app = 'device'、id は web_sessions の secret_hash）。
 // 名乗りの全文、版、IP アドレス、場所は残さない。名乗りは変えられるので、見分ける助けにだけ使う（MDN の Browser detection using the user agent）。
@@ -204,6 +292,10 @@ async function requireSyncUser(request, env, options) {
   return user;
 }
 
+async function outOf(env, request) {
+  const [secret] = partsOf(readCookie(request, SESSION));
+  return secret && await env.DB.prepare('SELECT 1 FROM web_sessions WHERE secret_hash = ?1 AND expires_at = 0').bind(await sha256(secret)).first() ? 'safety' : null;
+}
 async function session(request, env, log, ctx) {
   let user = await currentUser(request, env), ended = false;
   if (user) {
@@ -216,7 +308,9 @@ async function session(request, env, log, ctx) {
     if (settled) { user = await currentUser(request, env); ended = !user; }
   }
   // ended は、パスワードを変えたので終わらせたとき。画面で理由を知らせる
-  if (!user) return json({ enabled: configured(env), methods: offered(env), user: null, ...ended && { ended } }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
+  // why は、安全のために終わらせたとき（前の Cookie が使われた、Auth0 で止められたか消えた）
+  const why = !user && !ended && !byApp(request) && await outOf(env, request);
+  if (!user) return json({ enabled: configured(env), methods: offered(env), user: null, ...ended && { ended }, ...why && { why } }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
   return json(await sessionOf(env, user), 200, dropKnown(request));
 }
 // 決めた名前は MAGI の呼び方にもなるので、上限（50文字）と使えない文字（書く向きを変える制御文字）を、画面の cleanAgentPersonalization に合わせる
@@ -427,24 +521,26 @@ async function appExchange(request, env, log) {
        SELECT ?4, u.id, ?3, ?3, ?5 FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE ${mine} AND t.used = 3 AND u.status = 'active'`
     ).bind(...keys, await sha256(token), now + APP_IDLE),
     env.DB.prepare(`UPDATE login_transactions SET used = 4 WHERE ${mine} AND used = 3`).bind(...keys),
-    env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${mine} AND used = 4`).bind(...keys),
+    env.DB.prepare(`SELECT method FROM login_transactions WHERE ${mine} AND used = 4`).bind(...keys),
   ]);
   const user = found.results.length ? await currentUser(request, env, token) : null;
   if (!user) throw new HttpError(403, 'invalid_code');
-  await putDevice(env, user.id, user.hash, request).run();
+  await env.DB.batch([putDevice(env, user.id, user.hash, request), newState(env, user.id, user.hash, JSON.stringify({ seen: now, by: found.results[0].method }))]);
+  seats.delete(request); // 状態は、いま作ったところ
   // アプリのブラウザの画面でパスキーを作ったとき。古いアプリは知らない結果を失敗と出すので、結果の名前は変えない
   return json({ token, shut: await shutsNow(env, user.id, user.hash, log, keys[0]), ...await sessionOf(env, user) });
 }
-// 使っている人のセッションを1つ足し、合い鍵を返す。old は、同じブラウザの前の合い鍵（残さない）
-async function openSession(request, env, userId, old = null, key = null) {
-  const secret = randomToken(), now = Date.now(), hash = await sha256(secret);
+// 使っている人のセッションを1つ足し、Cookie の値と hash を返す。by は入った方法。同じブラウザの前のサインインは残さない
+async function openSession(request, env, userId, by, key = null) {
+  const secret = randomToken(), turn = turning(env) ? randomToken() : '', now = Date.now(), hash = await sha256(secret), [old] = partsOf(readCookie(request, SESSION));
   const [, opened] = await env.DB.batch([
     env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(old ? await sha256(old) : ''),
     env.DB.prepare("INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at) SELECT ?1, id, ?3, ?3, ?4 FROM users WHERE id = ?2 AND status = 'active' AND (?5 IS NULL OR EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?5)) RETURNING 1")
       .bind(hash, userId, now, now + SESSION_MAX, key),
     putDevice(env, userId, hash, request),
+    newState(env, userId, hash, JSON.stringify({ ...turn && { cur: await sha256(turn), at: now }, seen: now, by })), // Auth0 には、いま入ったところ
   ]);
-  return key && !opened.results.length ? null : secret;
+  return key && !opened.results.length ? null : { value: secret + turn, hash };
 }
 
 // パスワードの有無を聞くトークンのせいで断られたときの名前。本人の操作では出ない。許可が無いとき（access_denied のことがある）は、画面を出さずにすぐ断られる（2026-12-25 に本物で確認）
@@ -575,16 +671,16 @@ async function enter(request, env, userId, key, { page, challenge, result, told,
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
     const code = randomToken();
-    await env.DB.prepare('UPDATE login_transactions SET used = 3, state_hash = ?1, user_id = ?2, verifier = ?3, expires_at = ?4 WHERE state_hash = ?5')
-      .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, key).run();
+    await env.DB.prepare('UPDATE login_transactions SET used = 3, state_hash = ?1, user_id = ?2, verifier = ?3, expires_at = ?4, method = ?6 WHERE state_hash = ?5')
+      .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, key, entry.method).run();
     return backToPage(env, back, result, [...done, ...known], code);
   }
-  const secret = await openSession(request, env, userId, readCookie(request, SESSION), key);
-  if (!secret) return toCode(env, 'expired', page, null, false, lang); // 待つ間に、本人が認証アプリを登録して、途中のサインインを止めた
+  const opened = await openSession(request, env, userId, entry.method, key);
+  if (!opened) return toCode(env, 'expired', page, null, false, lang); // 待つ間に、本人が認証アプリを登録して、途中のサインインを止めた
   // パスワードで入った直後に、Auth0 の画面でパスキーを作ったときや、前からパスキーがある人が初めて来たとき
-  const shut = told && await shutsNow(env, userId, await sha256(secret), log, undefined, own);
+  const shut = told && await shutsNow(env, userId, opened.hash, log, undefined, own);
   // 閉じたときは、ほかのサインインと一緒に、覚えたブラウザも消えている。いまコードを確かめたか、前から覚えているこのブラウザは、覚え直す
-  return backToPage(env, back, shut ? result + '-shut' : result, [...done, ...shut && known.length ? await rememberBrowser(request, env, userId, log, null, true) : known, cookie(SESSION, secret, SESSION_MAX / 1000)]);
+  return backToPage(env, back, shut ? result + '-shut' : result, [...done, ...shut && known.length ? await rememberBrowser(request, env, userId, log, null, true) : known, cookie(SESSION, opened.value, SESSION_MAX / 1000)]);
 }
 
 // 認証アプリのコード（か回復コード）を入れたことのあるブラウザ。ブラウザにはランダムな値の Cookie だけを持たせ、その hash を sync_items に1行ずつ置く（app = 'app-browser'）。
@@ -741,10 +837,10 @@ async function codeAnswer(request, env, log, ctx) {
     if (!mail || code.length !== 6 || !timingSafeEqual(mail, await signInHash(env, key, code))) return toCode(env, tries < 5 ? 'wrong' : 'spent', page, null, false, lang);
   }
   note(request, { intent: !totp ? 'mail' : recovery ? 'recovery' : 'app' }); // 何のコードで通ったか
-  // 待っている間に、パスワードが決め直された（知らせのメールを見た本人など）。前のパスワードで始めた分は、ここで終わらせる。聞けないときは、メールを開けた人か、認証アプリを持っている人なので通す
-  if (entry.sub) try {
-    const at = await resetAt(await management(env), entry.sub);
-    if (at === null || at > entry.at) {
+  // 待っている間に、Auth0 で止められたか消えた。または、パスワードが決め直された（知らせのメールを見た本人など）。前のパスワードで始めた分は、ここで終わらせる。聞けないときは、メールを開けた人か、認証アプリを持っている人なので通す
+  if (entry.sub || deletable(env)) try {
+    const sub = entry.sub || (await methodsOf(env, row.user_id)).find(one => one.method === entry.method)?.sub, now = sub ? await userState(await management(env), sub) : {};
+    if (!now || now.blocked || entry.sub && now.reset > entry.at) {
       await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5').bind(key).run();
       await used?.undo();
       return toCode(env, 'expired', page, null, false, lang);
@@ -1526,6 +1622,7 @@ async function handle(request, env, pathname, ctx) {
       : route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)])
       : json({ error: code }, 500);
   }
+  await care(request, env, action, response, log, ctx);
   if (!QUIET.includes(action)) await record(request, env, requestId, action, response, code);
   return response;
 }
@@ -1540,11 +1637,11 @@ export default {
       // 延びる形になる前からのアプリの合い鍵を、次に使うのを待たずに移す（2027年2月には残っていないので、この文は外してよい）
       env.DB.prepare(`UPDATE web_sessions SET expires_at = used_at + ${APP_IDLE} WHERE used_at > ?1 AND expires_at > ?2 AND NOT (${lasting('web_sessions')})
         AND EXISTS (SELECT 1 FROM sync_items d WHERE d.user_id = web_sessions.user_id AND d.app = 'device' AND d.id = web_sessions.secret_hash AND json_extract(d.body, '$.browser') = 'app')`).bind(now - SESSION_IDLE, now),
-      env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE),
+      env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 AND (expires_at > 0 OR used_at < ?3) OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE, now - TOLD_FOR),
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
       // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
-      // 端末の名前は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR, now - KNOWN_FOR),
+      // 端末の名前と、サインインの状態は、サインインが終わっていたら片付ける
+      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app IN ('device', 'session') AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id AND expires_at > 0)").bind(now - DELETED_FOR, now - KNOWN_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();
