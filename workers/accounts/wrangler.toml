@@ -36,7 +36,7 @@ AUTH0_ACCOUNT_API = "true"
 PASSWORD_CODE = "2026-12-25T22:30:00+09:00"
 # "false" で、ブラウザの Cookie の入れ替えと、前の Cookie が使われたときのサインアウトを止める（README「止め方」）。
 # 初めて出すときも、先に "false" で出し、行き渡ってから "true" にする（前の版は、入れ替える形の Cookie を読めない）
-COOKIE_TURN = "false"
+COOKIE_TURN = "true"
 
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret
