@@ -19992,7 +19992,7 @@ function accountLocalCopy() {
   return { chats, settings, current, stamp: JSON.stringify([chats, settings, current, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
 }
 // 端末の会話と設定の中身の印。一覧の並びは、開き直すと変わることがあるので問わない
-const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats.slice().sort((a, b) => a.id < b.id ? -1 : 1), settings,
+const accountMark = ({ chats, settings, current }, sort = true) => window.MagiWebHistory.hash(JSON.stringify([sort ? chats.slice().sort((a, b) => a.id < b.id ? -1 : 1) : chats, settings,
   chats.some(chat => JSON.stringify(chat.history) === current[0]) ? null : current[0]]));
 // 端末に残っている内容が、いまの人のものだと言えないか。別の人のものが残っていると分かったときに印を付け、その後に中身が変わっていれば、
 // 前の持ち主が戻っても確かめる（間に使った人の会話を、持ち主のアカウントへ送らない）
@@ -20000,7 +20000,9 @@ const accountLeftKey = 'tk.account.left';
 function accountForeign(state, ref) {
   if (!state.owner || state.owner !== ref) return !!state.owner;
   const left = localStorage.getItem(accountLeftKey);
-  return left !== null && left !== accountMark(accountLocalCopy());
+  if (left === null) return false;
+  const copy = accountLocalCopy();
+  return left !== accountMark(copy) && left !== accountMark(copy, false); // 後ろは、2026-12-28 までの印
 }
 function accountMarkLeft() {
   if (localStorage.getItem(accountLeftKey) !== null) return;
@@ -20064,10 +20066,14 @@ async function accountSeal(key, bytes) {
 const accountUnseal = async (key, row) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv }, key, row.data));
 // 1人分の置き場。本文は ref、Android の写真の元のファイルは ref/ファイル名 に置く
 const accountKeptRange = ref => IDBKeyRange.bound(ref, ref + '/\uffff');
-async function accountKeep(owner, left) {
+// 置くのと戻すのは、ほかのタブとも重ねない
+const accountKeptLock = work => navigator.locks ? navigator.locks.request('st-account-kept', work) : work();
+const accountKeep = (owner, left) => accountKeptLock(() => accountKeepNow(owner, left));
+async function accountKeepNow(owner, left) {
   const key = await accountKeptCipher();
   // 前に残した分を戻せていなければ、合わせて残す
-  const before = accountKept(owner) ? await accountKeptRead(owner).catch(() => null) : null;
+  // 読めなければ、上書きせずに失敗させる。鍵が替わってもう開けないもの（OperationError）だけは、置き換える
+  const before = accountKept(owner) ? await accountKeptRead(owner).catch(error => { if (error?.name !== 'OperationError') throw error; return null; }) : null;
   const all = !before ? left : { ...left, chats: accountJoinChats(left.chats, before.chats), settings: { ...before.settings, ...left.settings }, state: left.state || before.state, deleted: { ...before.deleted, ...left.deleted }, choices: { ...before.choices, ...left.choices } };
   if (accountNative()) for (const name of new Set(left.chats.flatMap(chat => nativeHistory.imagesIn(chat)))) {
     const file = await nativeHistory.readImage(name);
@@ -20093,8 +20099,9 @@ function accountJoinChats(rows, more) {
   return list;
 }
 // 残しておいた内容を、同期を始める前に戻す。戻せなければ置いたままにして、次に開いたときにやり直す
-async function accountRestoreKept(ref) {
-  if (!accountKept(ref) || accountKeptFailed.has(ref)) return;
+const accountRestoreKept = async ref => { if (accountKept(ref) && !accountKeptFailed.has(ref)) await accountKeptLock(() => accountRestoreNow(ref)); };
+async function accountRestoreNow(ref) {
+  if (!accountKept(ref) || accountKeptFailed.has(ref) || account?.user?.ref !== ref) return; // 待つ間に、ほかのタブが戻した
   try {
     const left = await accountKeptRead(ref);
     if (account?.user?.ref !== ref) return;
@@ -20112,7 +20119,12 @@ async function accountRestoreKept(ref) {
         if (list.some(row => !now.some(one => one.id === row.id))) throw new Error('not_stored');
       }
       if (account?.user?.ref !== ref) return;
-      for (const [name, value] of Object.entries(left.settings)) if (ACCOUNT_SETTINGS.includes(name)) localStorage.setItem(name, value);
+      for (const [name, value] of Object.entries(left.settings)) {
+        if (!ACCOUNT_SETTINGS.includes(name)) continue;
+        // サインアウト中に変えた設定があれば、記憶は合わせ、ほかは今の端末のものを使う
+        const now = localStorage.getItem(name), clean = now === null ? null : accountCleanSetting(name, now), both = clean === null ? value : accountMergeSetting(name, value, clean);
+        localStorage.setItem(name, typeof both === 'string' ? both : both.own);
+      }
       refreshAgentPersonalization(); agentReplyModeValue = undefined; renderAgentReplyMode();
       // 同期の続きも戻す。消したことや、選んでもらう途中のことを、アカウントの古い内容で元に戻さない。
       // 端末に残っている同期の状態は、この人が続けているときだけ使う（別の人や、止めたままのものは turnOn が始め直す）
@@ -20153,8 +20165,8 @@ function accountUnsaved(copy, owner) {
   });
   const [deleted, choices] = accountLogoutKeys.slice(1).map(key => live && parse(localStorage.getItem(key)) || {});
   if (!chats.length && ![left, deleted, choices].some(one => Object.keys(one).length)) return null;
-  // 端末から消える会話は、アカウントから受け取り直す
-  const items = Object.fromEntries(Object.entries(s.items).filter(([key]) => key.startsWith('set:') || key in deleted || chats.some(row => 'chat:' + row.id === key)));
+  // 端末から消える会話と設定は、アカウントから受け取り直す。前に合わせた版も残さない（サインアウト中に変えた設定が、続きの変更としてアカウントの内容を上書きしないように）
+  const items = Object.fromEntries(Object.entries(s.items).filter(([key]) => key.startsWith('set:') && (key.slice(4) in left || key.slice(4) in choices) || key in deleted || chats.some(row => 'chat:' + row.id === key)));
   return { v: 1, chats, settings: left, state: live ? { ...s, on: false, left: true, cursor: 0, full: {}, items } : null, deleted, choices };
 }
 // 開いている会話を一覧に入れる。入力欄の書きかけと一時チャットは残さない
@@ -20240,7 +20252,7 @@ async function accountLogout(all = false) {
       try { if (!accountNative()) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
       const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
         : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。') : tr('Signed out.', 'サインアウトしました。');
-      const stays = failedClear || left === undefined;
+      const stays = failedClear || left === undefined && accountHasLocalData(true) !== false;
       accountExitDone(result + (stays ? tr(' MAGI data is still on this device.', 'この端末に MAGI のデータが残っています。')
         : left?.chats.length ? tr(' Chats that are not synced will be back when you sign in again.', '同期していない会話は、次にサインインすると戻ります。') : ''), stays || unconfirmed);
     } else accountExitShow();

@@ -1046,8 +1046,9 @@ async function logoutScreen(t) {
     }
     if (url.pathname.endsWith('/magi/sync')) {
       if (api.offline) return route.abort();
-      if (req.method() === 'POST') return send({ results: req.postDataJSON().items.map(({ id, body }) => {
-        const rev = api.saved.length + 1;
+      if (req.method() === 'POST') return send({ results: req.postDataJSON().items.map(({ id, base, body }) => {
+        const rev = api.saved.length + 1, now = api.saved.filter(item => item.id === id).at(-1);
+        if (now && now.rev !== base) return { ...now, status: 'conflict' };
         api.saved.push({ id, body, rev });
         return { id, rev, status: 'ok' };
       }) });
@@ -1230,6 +1231,37 @@ test('アカウント: 送れなかった変更も残し、次のサインイン
   assert.deepEqual(await page.evaluate(() => [agentStoredSessions().find(row => row.id === 'test1').history.length, localStorage.getItem('magi_reply_mode')]), [2, 'debate']);
   const last = id => api.saved.filter(item => item.id === id).at(-1).body;
   assert.equal(last('chat:gone'), null); assert.equal(last('chat:late').history[0].content, 'not sent'); assert.equal(last('chat:test1').history.length, 2);
+});
+
+for (const offline of [false, true]) test(`アカウント: サインアウト中に足した記憶で、${offline ? '残した記憶' : 'アカウントの記憶'}を消さない`, async t => {
+  const { page, api } = await logoutScreen(t);
+  await page.evaluate(PHOTO); // 残すものがある
+  await page.evaluate(() => runAccountSync());
+  api.offline = offline;
+  if (offline) await page.evaluate(() => localStorage.setItem('magi_memory_v1', JSON.stringify({ version: 1, enabled: true, items: [{ text: 'test', at: 10 }, { text: 'unsent', at: 11 }] })));
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  api.offline = false;
+  await page.evaluate(() => localStorage.setItem('magi_memory_v1', JSON.stringify({ version: 1, enabled: true, items: [{ text: 'as guest', at: 30 }] })));
+  await back(page, api);
+  await page.evaluate(() => runAccountSync());
+  const texts = body => JSON.parse(body).items.map(item => item.text).sort(), all = ['as guest', 'test', ...offline ? ['unsent'] : []];
+  assert.deepEqual(texts(await page.evaluate(() => localStorage.getItem('magi_memory_v1'))), all);
+  assert.deepEqual(texts(api.saved.filter(item => item.id === 'set:magi_memory_v1').at(-1).body), all);
+});
+
+test('アカウント: 2つのタブが同時に戻しても、1回だけ戻す', async t => {
+  const { page, api } = await logoutScreen(t);
+  await page.evaluate(PHOTO);
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  const tab = await page.context().newPage();
+  await tab.goto('http://localhost/magi-app/www/');
+  await tab.waitForFunction(() => account && webHistory.loaded);
+  api.signed = true;
+  await Promise.all([page, tab].map(one => one.evaluate(() => refreshAccount())));
+  for (const one of [page, tab]) await one.waitForFunction(() => accountSyncing() && agentStoredSessions().length === 2);
+  assert.deepEqual([await ids(page), await ids(tab), await page.evaluate(() => accountKeptList())], [['photo1', 'test1'], ['photo1', 'test1'], []]);
 });
 
 test('アカウント: 通信中に変えた設定も残し、次のサインインで戻す', async t => {

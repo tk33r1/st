@@ -7964,7 +7964,7 @@ function initWebHistory() {
 function loadNativeScripts() {
   // 履歴以外は個別に利用可否を判定する。任意の機能の読み込み失敗で保存済みの会話を開けなくしない。
   return Promise.allSettled([
-    'native-history.js?v=20261025_2', 'vendor/Readability.js?v=0.6.0',
+    'native-history.js?v=20261228_1', 'vendor/Readability.js?v=0.6.0',
     'native-input.js?v=20261220_3', 'native-widget.js?v=20261022_1',
     'native-background.js?v=20261025_4', 'native-location.js?v=20261025_2'
   ].map(function (src) {

@@ -3,7 +3,7 @@
 var CACHE = 'magi-shell-v264';
 // Shell files, icons included (they are committed in www/).
 var CORE = [
-  './', './index.html', './app.js?v=20261228_1', './account.js?v=20261228_5', './web-history.js?v=20261228_1', './share-image.js?v=20261102_2', './app-theme.js?v=20261220_1', './manifest.webmanifest',
+  './', './index.html', './app.js?v=20261228_2', './account.js?v=20261228_5', './web-history.js?v=20261228_1', './share-image.js?v=20261102_2', './app-theme.js?v=20261220_1', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'
 ];
 
