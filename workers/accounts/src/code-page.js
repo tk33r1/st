@@ -22,6 +22,7 @@ const NOTES = {
   limit: ['Too many codes were tried today. Use another sign-in method, or try again tomorrow.', '今日はもう試せません。ほかの方法で入るか、明日お試しください。', 'bad'],
   blocked: ['Recovery codes were turned off after too many wrong entries. Sign in another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で入ってください。', 'bad'],
   applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。リカバリーコードを使うか、明日お試しください。', 'bad'],
+  busy: ['Too many sign-ins today. Try again tomorrow.', '今日はもうサインインを試せません。明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
 };
 
@@ -63,14 +64,14 @@ var busy = false;
 addEventListener('submit', function (event) { if (busy) { event.preventDefault(); return; } busy = true; document.querySelectorAll('button').forEach(function (el) { el.setAttribute('aria-disabled', 'true'); }); });
 addEventListener('pageshow', function () { busy = false; document.querySelectorAll('button').forEach(function (el) { el.removeAttribute('aria-disabled'); }); });`;
 
-// app は、認証アプリを登録した人。recovery は、その人がリカバリーコードを入れるとき。rescue は、パスキーを使えず、パスワードとリカバリーコードで入る人（app と recovery も付く）。spent は、まちがいが続いて、もう試せないとき
-// notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
-export function codePage(headers, { ja, path, app, recovery, rescue, spent, waiting, coded, minutes, notice, broken, back, status = 200 }) {
+// app は、認証アプリを登録した人。recovery は、その人がリカバリーコードを入れるとき。rescue は、パスキーがあるのに、パスワードで入ってきた人（app も付く）。先にパスキーをすすめ、「リカバリーコードを使う」を押したら recovery も付く。ten は、認証アプリの10個を使う人。spent は、まちがいが続いて、もう試せないとき
+// auth は、Auth0 のアドレス（「パスキーで続ける」の移る先）。notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
+export function codePage(headers, { ja, path, app, recovery, rescue, ten, spent, waiting, coded, minutes, notice, broken, back, auth, status = 200 }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && (!(app && spent) || notice === 'blocked') && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue ? 'badonly' : notice] : null;
-  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', 'リカバリーコードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
+  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : rescue && !recovery ? tr('Verify your identity', '本人確認') : recovery ? tr('Enter a recovery code', 'リカバリーコードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄とリカバリーコードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
-  const body = waiting && app ? appBody({ tr, path, other, recovery, rescue, spent, note, back }) : waiting ? `
+  const body = waiting && app ? appBody({ tr, path, other, recovery, rescue, ten, spent, note, back }) : waiting ? `
 <p class="lead">${coded ? tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。') : tr('We need to confirm it is you.', 'ご本人か確かめる必要があります。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1]).replace('{m}', minutes)}</p>` : ''}
 ${coded ? `<form method="post" action="${path}">
@@ -84,16 +85,17 @@ ${coded ? `<form method="post" action="${path}">
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
 <p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
-  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status });
+  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status, to: waiting && rescue && auth ? ' ' + new URL(auth).origin : '' });
 }
-const shell = (headers, { ja, nonce, title, heading = title, body, script, status = 200 }) => new Response(`<!doctype html>
+// to は、フォームのあとに移る先。Chrome は、form-action に無い先への移動を止める
+const shell = (headers, { ja, nonce, title, heading = title, body, script, status = 200, to = '' }) => new Response(`<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - tk.st</title>
 <style nonce="${nonce}">${STYLE}</style></head><body><main>
 <h1>${heading}</h1>${body}
 </main><script nonce="${nonce}">${script}</script></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8',
     // no-referrer のままだと、このフォームの Origin が null になり、送信元を確かめられない
     'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
+    'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'self'${to}; frame-ancestors 'none'` } });
 
 
 // パスキーのリカバリーコードを、1回だけ見せるページ。アクセス解析のあるトップページには出さない。コードはこの応答の中だけにあり、保存しないので、読み直すと出ない。
@@ -137,11 +139,16 @@ export function savePage(headers, { ja, code, next, used, left }) {
 <p class="more"><a href="/account/#account=manage">${tr('Open Manage account', 'アカウントの管理を開く')}</a></p>` });
 }
 
-const appBody = ({ tr, path, other, recovery, rescue, spent, note, back }) => spent ? `
+const appBody = ({ tr, path, other, recovery, rescue, ten, spent, note, back }) => spent ? `
 ${note ? `<p class="note bad" role="alert">${tr(note[0], note[1])}</p>` : ''}
 <p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
-<a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : `
-<p class="lead">${rescue ? tr('Enter your saved recovery code instead of using your passkey.', 'パスキーの代わりに、<wbr>保存したコードを入れてください。')
+<a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : rescue && !recovery ? `
+<p class="lead">${tr('Use your passkey to verify your identity.', 'パスキーで本人確認をしてください。')}</p>
+${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
+<form method="post" action="${path}"><button name="passkey" value="1">${tr('Continue with a passkey', 'パスキーで続ける')}</button></form>
+<p class="more"><a href="${other}">${tr('Use a recovery code', 'リカバリーコードを使う')}</a></p>
+<p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
+<p class="lead">${rescue && !ten ? tr('Enter the code you saved when you created your passkey.', 'パスキーを作ったときに保存したコードを<wbr>入力してください。')
     : recovery ? tr('Use one of the codes you saved when you added your app.', '認証アプリの登録時に保存したコードを、1つ入れてください。')
     : tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
@@ -151,7 +158,7 @@ ${recovery ? `<label for="code">${tr('Recovery code', 'リカバリーコード'
 <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>`}
 <button>${tr('Continue', '続ける')}</button>
 </form>
-${rescue ? '' : `<p class="more"><a href="${other}">${recovery ? tr('Use your authenticator app', '認証アプリを使う') : tr('Use a recovery code', 'リカバリーコードを使う')}</a></p>`}
+<p class="more"><a href="${other}">${rescue ? tr('Use a passkey', 'パスキーを使う') : recovery ? tr('Use your authenticator app', '認証アプリを使う') : tr('Use a recovery code', 'リカバリーコードを使う')}</a></p>
 ${recovery ? `<p class="foot">${tr('No recovery code? <a href="/contact/">Contact us</a>.', 'コードが無いときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>`
     : note ? `<p class="foot">${tr('Still not working? Check that your phone sets its time automatically.', '続くときは、スマートフォンの時刻が自動設定かを確かめてください。')}</p>` : ''}
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>`;

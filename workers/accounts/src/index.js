@@ -37,7 +37,7 @@ import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, r
 import { appPage } from './app-page.js';
 import { codePage, SAVE_PATH, savePage } from './code-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode } from './mail.js';
-import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, firstEmail, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState } from './oidc.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, seal, unseal } from './totp.js';
 import { issue, judge, partsOf, turnDue } from './turn.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
@@ -484,8 +484,8 @@ async function mayAdd(request, env, user, { intent, method, code }, log) {
   return { undo: () => env.DB.prepare('UPDATE login_transactions SET used = 2 WHERE state_hash = ?1 AND used = 1').bind(confirmed.state_hash).run() };
 }
 // 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
-async function begin(env, options, { intent, userId = null, method = null }) {
-  const start = await authorizeRequest(env, options), browser = randomToken();
+async function begin(env, options, { intent, userId = null, method = null, browser = randomToken() }) {
+  const start = await authorizeRequest(env, options);
   await env.DB.prepare(
     `INSERT INTO login_transactions (state_hash, browser_hash, intent, user_id, method, nonce, verifier, expires_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
@@ -660,9 +660,12 @@ async function callback(request, env, log, ctx) {
   // メールのコードは、前に入ったブラウザでも毎回聞く。認証アプリのコードは、初めてのブラウザのときだけ聞く（2026-12-28 の本人の決定。設計書「2つのコードの聞き方」）
   // Google などで入る人には、認証アプリを登録したときだけ聞く（2026-12-28 の本人の希望）。登録していない人にメールで送っても、その Google のアドレスに届くことが多く、LINE にはアドレスが無いことがある
   const until = started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web);
-  const wait = extra => env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
-    .bind(userId, JSON.stringify({ ...entry, until, mail: null, tries: 0, ...extra }), Math.min(until, Date.now() + MAIL_CODE), key).run();
-  if (rescue) { await wait({ rescue }); log('code_asked', 'rescue'); return toCode(env, 'rescue', page, browser, true, lang); }
+  // 「パスキーで続ける」から、またパスワードで入ってきた人の、前の分は残さない（toPasskey は、同じブラウザの印を使い続ける）
+  const wait = async extra => env.DB.batch([
+    env.DB.prepare('DELETE FROM login_transactions WHERE browser_hash = ?1 AND used = 5').bind(await sha256(browser)),
+    env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
+      .bind(userId, JSON.stringify({ ...entry, until, mail: null, tries: 0, ...extra }), Math.min(until, Date.now() + MAIL_CODE), key)]);
+  if (rescue) { await wait({ rescue, ten: await hasTotp(env, userId) }); log('code_asked', 'rescue'); return toCode(env, 'rescue', page, browser, false, lang); }
   const app = known && asksCode(env) && await hasTotp(env, userId), totp = !known || !asksCode(env) || app && await knownBrowser(request, env, userId) ? null : app; // null は、聞かない人
   if (totp !== null && (identity.method === 'passkey' ? identity.via !== 'passkey' || !own || (await trustedKeys(env, userId, own.list)).length < own.list.length : totp)) {
     await wait(totp && { totp });
@@ -811,16 +814,24 @@ async function mailSignIn(request, env, key, log) {
 const inJapanese = request => /^ja\b/i.test(request.headers.get('Accept-Language') || '');
 async function codeView(request, env) {
   const page = pageIn(request), query = new URL(request.url).searchParams, queryLang = langIn(request);
-  const waiting = await env.DB.prepare(`SELECT expires_at, json_extract(verifier, '$.mail') AS mail, json_extract(verifier, '$.tries') AS tries, json_extract(verifier, '$.totp') AS totp, json_extract(verifier, '$.rescue') AS rescue, json_extract(verifier, '$.lang') AS lang FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
+  const waiting = await env.DB.prepare(`SELECT expires_at, json_extract(verifier, '$.mail') AS mail, json_extract(verifier, '$.tries') AS tries, json_extract(verifier, '$.totp') AS totp, json_extract(verifier, '$.rescue') AS rescue, json_extract(verifier, '$.ten') AS ten, json_extract(verifier, '$.lang') AS lang FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
   const lang = waiting?.lang === 'ja' || waiting?.lang === 'en' ? waiting.lang : queryLang;
   const params = new URLSearchParams();
   if (page) params.set('p', page);
   if (lang) params.set('l', lang);
   const qs = params.toString();
   return codePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), path: CODE_PATH + (qs ? '?' + qs : ''), waiting: !!waiting, coded: !!waiting?.mail && waiting.tries < 5, minutes: waiting && Math.max(1, Math.floor((waiting.expires_at - Date.now() + 30_000) / 60_000)), notice: query.get('s'),
-    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, recovery: query.has('r') || !!waiting?.rescue, spent: !!waiting && waiting.tries >= 5,
+    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), spent: !!waiting && waiting.tries >= 5,
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面に戻して、ほかの方法を選べるようにする
     back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : '#account=sign-in'), status: waiting ? 200 : 410 });
+}
+// パスキーがあるのに、パスワードで入ってきた人の「パスキーで続ける」。Auth0 の画面を、メールアドレスを入れた形で開き直す（パスキーの画面だけを直接開く方法は、Auth0 に無い）。
+// パスワードで入ってきた分は残すので、パスキーが使えずに前の画面へ戻っても、リカバリーコードを入れられる
+async function toPasskey(request, env, { page, challenge, sub }, browser, lang) {
+  if (!await counter(env)(await ipKey(env, request, page === 'app' ? 'app-login' : 'login'), DAILY.login)) return toCode(env, 'busy', page, null, false, lang);
+  const hint = await management(env).then(call => emailOf(call, [sub])).catch(() => '');
+  const { url, browser: kept } = await begin(env, { connection: connectionOf(env, 'passkey'), mark: page && '.' + page + (challenge && '.' + challenge), hint, lang }, { intent: 'login', browser });
+  return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': kept } });
 }
 async function codeAnswer(request, env, log, ctx) {
   requireSameOrigin(request, env);
@@ -829,6 +840,7 @@ async function codeAnswer(request, env, log, ctx) {
   if (!row) return toCode(env, 'expired', pageIn(request), null, false, queryLang);
   note(request, { user: row.user_id });
   const key = row.state_hash, { page, totp, rescue, lang: savedLang } = JSON.parse(row.verifier), lang = savedLang === 'ja' || savedLang === 'en' ? savedLang : queryLang, browser = readCookie(request, BROWSER), saved = !!(totp || rescue), recovery = !!rescue || !!totp && form.has('recovery'); // saved は、メールではなく、手元のコードで確かめる人
+  if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, JSON.parse(row.verifier), browser, lang); }
   if (form.has('send')) return saved ? toCode(env, 'app', page, null, recovery, lang) : toCode(env, await mailSignIn(request, env, key, log), page, browser, false, lang);
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
   const tried = await env.DB.prepare(

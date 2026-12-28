@@ -700,7 +700,7 @@
     details.append(summary);
     for (const message of [
       tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
-      tr('Lost your passkey? Try another device with the passkey or a linked sign-in method. If you saved a recovery code, set a new password, sign in with it, then enter the code.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。リカバリーコードがあれば、パスワードを決め直して入り、コードを入れると戻れます。'),
+      tr('Can’t use your passkey? Try another device that has it or a linked sign-in method. You can also continue with your password and use a recovery code. No password? Set one from “Can't sign in to your account?”.', 'パスキーが使えないときは、保存した別の端末か、連携済みの方法でお試しください。パスワードで進むと、リカバリーコードも使えます。パスワードが無いか忘れたときは、「アカウントにサインインできませんか？」から決められます。'),
       tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときはリカバリーコードを使えます。')
     ]) {
       const p = document.createElement('p'); p.textContent = message; details.append(p);
