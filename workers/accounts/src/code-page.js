@@ -94,23 +94,24 @@ const shell = (headers, { ja, nonce, title, heading = title, body, script, statu
 // パスキーの回復コードを、1回だけ見せるページ。アクセス解析のあるトップページには出さない。コードはこの応答の中だけにあり、保存しないので、読み直すと出ない。
 // next は、保存したあとに進む先（サインインを始めた画面。アプリなら、合図の付いた戻り先）。used は、いま使ったコードの代わりに出すとき。code が無ければ、もう出せないことを伝える
 const escaped = text => text.replace(/[&<>"]/g, letter => `&#${letter.charCodeAt(0)};`);
-// 読み直しても、サインインの続き（始めた画面への戻り先）は、このタブの中に10分だけ控えてあるので進める。コードは控えない
+// 読み直しても、サインインの続き（始めた画面への戻り先）は、このタブの中に、合図が切れるまで控えてあるので進める。コードは控えない
 const SAVE_SCRIPT = `
 history.replaceState(null, '', '${SAVE_PATH}?l=' + document.documentElement.lang);
 var key = 'tk.recovery.next', next = document.querySelector('.next'), leaving = false;
 if (next) {
-  try { sessionStorage.setItem(key, JSON.stringify({ url: next.href, at: Date.now() })); } catch (_) {}
+  try { sessionStorage.setItem(key, JSON.stringify({ url: next.href, until: Date.now() + Number(next.dataset.left) })); } catch (_) {}
   next.addEventListener('click', function () { leaving = true; try { sessionStorage.removeItem(key); } catch (_) {} });
   addEventListener('beforeunload', function (event) { if (!leaving) event.preventDefault(); });
 } else try {
   var kept = JSON.parse(sessionStorage.getItem(key)), on = document.querySelector('.on');
-  if (kept && Date.now() - kept.at < 600000 && new URL(kept.url).origin === location.origin) { on.href = kept.url; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
+  if (kept && Date.now() < kept.until && new URL(kept.url).origin === location.origin) { on.href = kept.url; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
 } catch (_) {}
 var code = document.querySelector('output'), copy = document.querySelector('.copy'), file = document.querySelector('.file');
 if (copy) copy.addEventListener('click', function () { var tell = function (key) { copy.textContent = copy.dataset[key]; }; (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(function () { tell('done'); }, function () { tell('failed'); }); });
 if (file) file.addEventListener('click', function () { var link = document.createElement('a'), url = URL.createObjectURL(new Blob([file.dataset.text], { type: 'text/plain;charset=utf-8' })); link.href = url; link.download = 'tk-st-recovery-codes.txt'; document.body.append(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 10000); });`;
-// minutes は、アプリへ戻れる残りの分
-export function savePage(headers, { ja, code, next, used, minutes }) {
+// left は、アプリへ戻れる残りの時間（ミリ秒）
+export function savePage(headers, { ja, code, next, used, left }) {
+  const minutes = left && Math.floor(left / 60_000);
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, title = code ? tr('Save your recovery code', '回復コードを保存してください') : tr('This code can’t be shown again', 'このコードは、もう表示できません');
   const how = tr('To use it, set a new password from “Can’t sign in to your account?”, sign in with it, then enter this code.', '使うときは、サインインの画面の「アカウントにサインインできませんか？」からパスワードを決め直して入り、このコードを入れます。');
   return shell(headers, { ja, nonce, title, heading: title.replace('コードを保存', 'コードを<wbr>保存').replace('コードは、もう', 'コードは、<wbr>もう').replace('もう表示', 'もう<wbr>表示'), script: SAVE_SCRIPT, body: code ? `
@@ -118,7 +119,7 @@ export function savePage(headers, { ja, code, next, used, minutes }) {
 <output class="code" translate="no">${escaped(code)}</output>
 <div class="pair"><button type="button" class="plain copy" data-done="${tr('Copied', 'コピーしました')}" data-failed="${tr('Could not copy', 'コピーできませんでした')}">${tr('Copy', 'コピー')}</button><button type="button" class="plain file" data-text="${escaped([tr('tk.st recovery code', 'tk.st の回復コード'), how, '', code, ''].join('\n'))}">${tr('Save as a file', 'ファイルに保存')}</button></div>
 <p class="foot">${tr('It is shown only now. Keep it somewhere other than the device that has your passkey. ', '表示は今回だけです。パスキーのある端末とは別の場所に保存してください。')}${how}${minutes ? tr(` Return to the app within ${minutes} minutes.`, `アプリへは、${minutes}分以内に戻ってください。`) : ''}</p>
-<a class="button next" href="${escaped(next)}">${tr('I saved it', '保存しました')}</a>` : `
+<a class="button next" data-left="${left || 600_000}" href="${escaped(next)}">${tr('I saved it', '保存しました')}</a>` : `
 <p class="lead">${tr('If you did not save it, make a new one in Manage account.', '保存していなければ、「アカウントの管理」で作り直してください。')}</p>
 <a class="button on" hidden>${tr('Continue signing in', 'サインインを続ける')}</a>
 <p class="more"><a href="/account/#account=manage">${tr('Open Manage account', 'アカウントの管理を開く')}</a></p>` });

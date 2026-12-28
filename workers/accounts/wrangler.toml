@@ -34,6 +34,9 @@ PASSWORD_GUARD = "true"
 AUTH0_ACCOUNT_API = "true"
 # 日時を入れると、パスワードで入った人に、メールのコードを聞く。公開する日時にする（それより前に作ってあったパスキーは、確かめたものとして扱う。空にすると止まる。RESEND_API_KEY と read:users が要る。README「パスワードで入る人へのメールのコード」）
 PASSWORD_CODE = "2026-12-25T22:30:00+09:00"
+# "false" で、ブラウザの Cookie の入れ替えと、前の Cookie が使われたときのサインアウトを止める（README「止め方」）。
+# 初めて出すときも、先に "false" で出し、行き渡ってから "true" にする（前の版は、入れ替える形の Cookie を読めない）
+COOKIE_TURN = "false"
 
 # secret は本人が wrangler secret put で直接入れる（コミットしない。README.md）:
 #   AUTH0_CLIENT_SECRET … Auth0 のアプリ（一般的な Web アプリ）の Client Secret

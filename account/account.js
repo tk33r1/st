@@ -284,6 +284,7 @@
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
     if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
+    else if (current.why === 'safety') setNote(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info');
     return account;
   }
 
@@ -910,7 +911,7 @@
       const key = savedPasskey();
       if (key?.id) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
         tr(`You can’t sign in with ${passkeyName(key)} anymore.`, `「${passkeyName(key)}」では入れなくなります。`)
-          + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
+          + (!accountCodesLeft || accountTotp?.on ? '' : key.others ? tr(' If your recovery code came with it, that stops working too.', '一緒に出た回復コードも、使えなくなります。') : tr(' Your recovery code stops working too.', '回復コードも、使えなくなります。')) + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
         () => showAccountView('manage'),
         ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, { passkey: key.id }, 'passkey-remove-start')));
       else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),

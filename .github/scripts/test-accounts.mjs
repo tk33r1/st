@@ -15,6 +15,7 @@ const { SignJWT, exportJWK, generateKeyPair } = await import(pathToFileURL(creat
 const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
 const totp = await import(new URL('workers/accounts/src/totp.js', root));
 const { ipGroup, sha256 } = await import(new URL('workers/accounts/src/util.js', root));
+const { management, userState } = await import(new URL('workers/accounts/src/oidc.js', root));
 console.log = console.error = () => {};
 
 const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1', TENANT = 'tenant.example.test';
@@ -100,6 +101,12 @@ function setup(overrides = {}) {
       if (auth0.mailStatus) return Response.json({}, { status: auth0.mailStatus });
       auth0.mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' });
     }
+    // 1日1回の確認で聞く、その人の今の状態。states に入れた人だけ
+    const whose = init?.method === 'GET' && url.startsWith(`https://${TENANT}/api/v2/users/`) && decodeURIComponent(url.split('/users/')[1]);
+    if (whose && auth0.states && whose in auth0.states) {
+      auth0.seen = [...auth0.seen || [], whose]; const one = auth0.states[whose];
+      return typeof one === 'number' ? Response.json({}, { status: one }) : Response.json({ user_id: whose, ...one });
+    }
     // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（設計書の 7）
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) return Response.json({});
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}`) {
@@ -139,7 +146,7 @@ function browser(ctx, ip = '192.0.2.1') {
       // 回復コードを見せるページが挟まったら、コードを控えて、「保存しました」で進む先へ戻ったことにする
       if (response.status === 200 && (path.startsWith('/user/api/callback') || method === 'POST' && path.startsWith('/user/code'))) {
         self.page = await response.text(); self.saved = /<output[^>]*>([a-z2-7-]{19})<\/output>/.exec(self.page)[1];
-        return new Response(null, { status: 303, headers: { Location: /class="button next" href="([^"]+)"/.exec(self.page)[1].replaceAll('&#38;', '&') } });
+        return new Response(null, { status: 303, headers: { Location: /class="button next"[^>]* href="([^"]+)"/.exec(self.page)[1].replaceAll('&#38;', '&') } });
       }
       return response;
     },
@@ -178,8 +185,8 @@ const signInByMail = async (ctx, who, claims) => {
 };
 const where = response => { assert.equal(response.status, 303); return response.headers.get('Location').replace(ORIGIN, ''); };
 const plain = ({ passkeys, codes, gate, left, closed, totp, adding, ...rest }) => rest;
-// 端末の名前（app = 'device'）は、サインインのたびに1行できるので数えない
-const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}${table === 'sync_items' ? " WHERE app != 'device'" : ''}`).get().n;
+// 端末の名前（app = 'device'）とサインインの状態（app = 'session'）は、サインインのたびに1行できるので数えない
+const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}${table === 'sync_items' ? " WHERE app NOT IN ('device', 'session')" : ''}`).get().n;
 
 test('サインイン: PKCE・state・nonce を付けて送り、戻ると HttpOnly の Cookie だけを渡す', async () => {
   const ctx = setup(), me = browser(ctx);
@@ -453,6 +460,7 @@ test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両�
   assert.deepEqual(await response.json(), { deleted: true, pending: false }); assert.equal(me.jar.size, 0);
   assert.deepEqual(ctx.removed.sort(), ['auth0|1', 'google-oauth2|1']);
   for (const table of ['users', 'identities', 'web_sessions', 'sync_items']) assert.equal(count(ctx, table), 1, table);
+  assert.equal(ctx.env.DB.db.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM sync_items').get().n, 1); // サインインの状態や端末の名前も残さない
   assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM counters WHERE key LIKE 'sync:%'").get().n, 1);
   assert.equal((await phone.send('GET', '/user/api/magi/sync?epoch=1')).status, 401);
   assert.ok((await other.session()).user);
@@ -605,7 +613,8 @@ test('パスキーを足す: メールアドレスの接続で入り直し、本
   const url = await start(), session = me.jar.get('__Host-st_session');
   assert.deepEqual(['connection', 'prompt', 'screen_hint'].map(key => url.searchParams.get(key)), ['db', 'login', null]);
   assert.equal(await me.finish(url, passkey), 'passkey-done');
-  assert.equal(me.jar.get('__Host-st_session'), session);
+  assert.equal(me.jar.get(NAME), session); // 方法を足して替えたばかりなので、1分は待つ
+  shiftSeats(ctx, 2 * MINUTE); await me.session(); assert.equal(me.jar.get(NAME).slice(0, 43), session.slice(0, 43)); assert.notEqual(me.jar.get(NAME), session); // 同じサインインのまま、後ろ半分だけが替わる
   assert.equal(await me.finish(await start(), { sub: 'auth0|77' }), 'mismatch'); assert.deepEqual(ctx.removed, ['auth0|77']);
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
 });
@@ -1428,7 +1437,7 @@ test('認証アプリ: 登録はどれか1つだけが済み、途中で失敗�
   db.db.prepare(`INSERT INTO login_transactions (${Object.keys(kept)}) VALUES (${Object.keys(kept).map(() => '?')})`).run(...Object.values(kept)); assert.equal(where(await codeAnswer(late, { code: mailed })), '/user/code?s=expired'); assert.equal((await late.session()).user, null);
   // コードが合ったあと、サインインを書く直前に登録が済んだとき
   const race = setup(TOTP), owner = browser(race); await owner.signIn(PWD); const thief = browser(race); assert.equal(await thief.finish(await thief.start(), PWD), '/user/code?s=sent'); const digits = /\n(\d{6})\n/.exec(race.auth0.mails.at(-1).text)[1], secret = await ready(owner), send = race.env.DB.batch;
-  race.env.DB.batch = async list => { if (list.length !== 3) return send(list); race.env.DB.batch = send; assert.equal((await post(owner, '/verify', { code: appCode(secret, -1) })).codes.length, 10); return send(list); };
+  race.env.DB.batch = async list => { if (list.length !== 4) return send(list); race.env.DB.batch = send; assert.equal((await post(owner, '/verify', { code: appCode(secret, -1) })).codes.length, 10); return send(list); };
   assert.equal(where(await codeAnswer(thief, { code: digits })), '/user/code?s=expired'); assert.equal(race.env.DB.batch, send); assert.equal((await thief.session()).user, null);
   // 2つの画面で同時に登録しても、済むのは1つ
   const both = setup(TOTP), x = browser(both), y = browser(both); await x.signIn(PWD); for (const [name, value] of x.jar) y.jar.set(name, value); await y.session();
@@ -1548,6 +1557,12 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   g.auth0.methods = [200, [OLDKEY('passkey|new')]]; await it.session(); g.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000'); assert.equal(codeRows(g), 1); const first = it.saved;
   assert.equal(await it.through(await it.start({ intent: 'passkey-remove' }), { ...KEYED, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(codeRows(g), 0);
   const more = await it.start({ intent: 'passkey' }); g.auth0.methods[1].push(NEWKEY('passkey|2')); assert.match(await it.finish(more, KEYED), /^passkey-done/); assert.ok(it.saved !== first); assert.equal(codeRows(g), 1);
+  // ほかのパスキーがあっても、一緒に出たパスキーを外したらコードは消える。ほかのものを外しても消えない
+  const body = () => g.env.DB.db.prepare("SELECT body FROM sync_items WHERE id LIKE 'code:%'").get()?.body; assert.equal(body(), 'key:passkey|2');
+  g.auth0.methods = [200, [OLDKEY('passkey|2'), OLDKEY('passkey|3')]]; g.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000');
+  const drop = async id => { await it.finish(await it.start({ intent: 'passkey-remove', passkey: id }), { ...KEYED, auth_time: nowSeconds() }); return it.remove('passkey-remove-' + id); };
+  assert.equal(await drop('passkey|3'), 'passkey-removed'); assert.equal(codeRows(g), 1);
+  g.auth0.methods = [200, [OLDKEY('passkey|2'), OLDKEY('passkey|4')]]; assert.equal(await drop('passkey|2'), 'passkey-removed'); assert.equal(codeRows(g), 0);
 });
 
 test('パスキーの回復コード: 作れなくてもサインインは済み、Android アプリへの合図は保存する間も使える', async () => {
@@ -1565,6 +1580,11 @@ test('パスキーの回復コード: 作れなくてもサインインは済み
   const { user_id: id } = app.env.DB.db.prepare('SELECT user_id FROM login_transactions WHERE used = 3').get(), signals = () => app.env.DB.db.prepare('SELECT COUNT(*) AS n FROM login_transactions WHERE used = 3').get().n; assert.ok(id);
   await pause(); app.auth0.changed = new Date(Date.now() - 3600000).toISOString(); app.env.DB.db.exec("DELETE FROM sync_items WHERE id = 'gate'"); await browser(app).signIn(PWD); assert.equal(signals(), 1); // 前からの決め直しでは消さない
   app.auth0.changed = new Date().toISOString(); await pause(); await browser(app).signIn(PWD); assert.equal(signals(), 0);
+  // 渡したあとに決め直され、そのあとでアプリが受け取っても、サインインした時刻は渡したときのまま（決め直しで終わらせられる）
+  const kept = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), hand = browser(kept), proof = 'v'.repeat(43); kept.auth0.methods = [200, [NEWKEY()]];
+  const go = await hand.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'signup', method: 'passkey', challenge: Buffer.from(await crypto.subtle.digest('SHA-256', Buffer.from(proof))).toString('base64url') }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
+  const signal = /&code=(.+)$/.exec(await hand.finish(new URL(go.headers.get('Location')), KEYED))[1], gave = Number(kept.env.DB.db.prepare('SELECT nonce FROM login_transactions WHERE used = 3').get().nonce.slice(7)); await pause();
+  assert.equal((await appCall(kept, 'POST', '/user/api/app/token', { body: { code: signal, verifier: proof } })).status, 200); assert.equal(kept.env.DB.db.prepare('SELECT created_at FROM web_sessions').get().created_at, gave);
   // アプリが戻りを受け取る時間が残っていなければ、コードを出さずに戻す
   const slow = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), tab = browser(slow); await tab.signIn(PWD); slow.auth0.methods = [200, [PASSWORD, OLDKEY('passkey|x')]]; slow.auth0.methods = [200, [PASSWORD]];
   const begun = await tab.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } }); slow.auth0.methods[1].push(NEWKEY());
@@ -1601,11 +1621,11 @@ test('パスキーの回復コード: パスワードと合わせて入れ、新
   assert.equal(where(await codeAnswer(pc, { recovery: code.toUpperCase() })), '/#account=signed-in-rescued'); assert.ok((await pc.session()).user); assert.equal((await me.session()).user, null); // 決め直す前からの端末は、ここで終わる
   assert.ok(pc.saved && pc.saved !== code); assert.match(pc.page, /no longer works|もう使えません/); assert.equal(codeRows(ctx), 1);
   assert.match(gateIn(ctx), /^open:/); assert.match(ctx.auth0.mails.find(mail => /パスキーの代わりに/.test(mail.text)).text, /新しいコードを1つ/);
-  // 失くしたパスキーを、パスワードで確かめて外す。替わった1つは、次のパスキーでも使える
-  const next = pc.saved; pc.saved = '';
-  assert.equal(await pc.through(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(gateIn(ctx), undefined); assert.equal(codeRows(ctx), 1);
-  const add = await pc.start({ intent: 'passkey' }); ctx.auth0.methods[1].push(NEWKEY()); assert.equal(await pc.finish(add, PWD), 'passkey-done-shut'); assert.equal(pc.saved, '');
-  const again = await blocked(ctx); assert.equal(where(await codeAnswer(again, { recovery: code })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(again, { recovery: next })), '/#account=signed-in-rescued');
+  // 失くしたパスキーを、パスワードで確かめて外す。替わった1つも一緒に消え、次のパスキーで新しいものを渡す
+  const next = pc.saved; pc.saved = ''; assert.equal(ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE id LIKE 'code:%'").get().body, 'key:passkey|a');
+  assert.equal(await pc.through(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(gateIn(ctx), undefined); assert.equal(codeRows(ctx), 0);
+  const add = await pc.start({ intent: 'passkey' }); ctx.auth0.methods[1].push(NEWKEY()); assert.equal(await pc.finish(add, PWD), 'passkey-done-shut'); assert.ok(pc.saved && pc.saved !== next);
+  const again = await blocked(ctx); for (const old of [code, next]) assert.equal(where(await codeAnswer(again, { recovery: old })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(again, { recovery: pc.saved })), '/#account=signed-in-rescued');
 });
 
 test('パスキーの回復コード: 無い人とまちがいが続いた人は入れず、失敗したら元に戻す', async () => {
@@ -1618,7 +1638,7 @@ test('パスキーの回復コード: 無い人とまちがいが続いた人は
   assert.equal(where(await codeAnswer(broken, { recovery: code })), '/#account=signed-in-rescued');
   // 待っている間にパスワードが決め直されたら、通さない。コードも減らない
   shutAgain(ctx); const late = await blocked(ctx); await pause(); ctx.auth0.changed = new Date().toISOString();
-  assert.equal(where(await codeAnswer(late, { recovery: broken.saved })), '/user/code?s=expired'); assert.equal(codeRows(ctx), 1); assert.equal(gateIn(ctx), 'shut');
+  assert.equal(where(await codeAnswer(late, { recovery: broken.saved })), '/user/code?s=expired'); assert.equal(codeRows(ctx), 1); assert.equal(gateIn(ctx), 'shut'); assert.equal(db.db.prepare("SELECT body FROM sync_items WHERE id LIKE 'code:%'").get().body, 'key:passkey|a'); // 戻したコードも、どのパスキーのものかを忘れない
   // 入口を開けられなくても、サインインはできる
   await pause(); const plainly = await blocked(ctx); db.prepare = sql => { if (/'gate', 1, \?2/.test(sql)) throw new Error('down'); return prepare(sql); };
   assert.equal(where(await codeAnswer(plainly, { recovery: broken.saved })), '/#account=signed-in-rescued'); db.prepare = prepare; assert.equal(gateIn(ctx), 'shut'); assert.ok((await plainly.session()).user);
@@ -2106,6 +2126,171 @@ test('アプリ: 前からの合い鍵は、入り直さずに延びる形へ移
   // ブラウザの Cookie の値を合い鍵として送っても通らず、期限も延びない
   const secret = web.jar.get('__Host-st_session'), row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(secretHash), secretHash = await sha256(secret), before = row();
   assert.equal(await user({ token: secret }), null); assert.deepEqual(row(), before); assert.ok(await user({ cookie }));
+  // 前半だけ（サインインを表すほう）を取り出しても同じ。端末の名前の行が無くても、アプリとは見なさない
+  db.exec("DELETE FROM sync_items WHERE app = 'device'"); assert.equal(await user({ token: secret.slice(0, 43) }), null); assert.ok(await user({ cookie })); assert.equal(await user({ cookie: '__Host-st_session=' + secret.slice(0, 43) }), null);
+});
+
+const NAME = '__Host-st_session';
+// サインイン1つごとの状態（sync_items の app = 'session'）を見て、時刻を前にずらす
+const seatOf = async (ctx, value) => { const row = ctx.env.DB.db.prepare("SELECT body FROM sync_items WHERE app = 'session' AND id = ?").get(await sha256(value.slice(0, 43))); return row && JSON.parse(row.body); };
+const shiftSeats = (ctx, ms, keys = ['at', 'nextAt', 'until', 'seen']) => { for (const key of keys) ctx.env.DB.db.prepare(`UPDATE sync_items SET body = json_set(body, '$.${key}', json_extract(body, '$.${key}') - ?1) WHERE app = 'session' AND json_extract(body, '$.${key}') IS NOT NULL`).run(ms); };
+const eventsOf = async run => { const lines = [], log = console.log; console.log = line => lines.push(line); try { await run(); } finally { console.log = log; } return lines.map(line => { try { return JSON.parse(line); } catch (_) { return {}; } }).filter(row => row.action === 'auto').map(row => row.result); };
+const MINUTE = 60_000, HOUR = 60 * MINUTE;
+
+test('Cookie の入れ替え: 1日たつと後ろ半分だけが替わり、期限と CSRF は変わらず、前の値が使われたらサインインを終わらせる', async () => {
+  const ctx = setup(), me = browser(ctx), at = who => who.jar.get(NAME), db = ctx.env.DB.db; await me.signIn(google);
+  const row = () => ({ ...db.prepare('SELECT secret_hash, created_at, expires_at FROM web_sessions').get() }), before = row(), first = at(me), { csrf } = me; assert.equal(first.length, 86);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM sync_items').all()).includes(first.slice(43)));
+  // 1日たつまでは替えない
+  shiftSeats(ctx, 23 * HOUR); await me.session(); assert.equal(at(me), first);
+  // 替える。Cookie の期限は、作った日からの残り
+  db.prepare('UPDATE web_sessions SET created_at = created_at - ?1, expires_at = expires_at - ?1').run(24 * HOUR); shiftSeats(ctx, 2 * HOUR); const moved = row(), old = browser(ctx); old.jar.set(NAME, first);
+  const response = await me.send('GET', '/user/api/session'), second = at(me), left = Number(/Max-Age=(\d+)/.exec(response.headers.getSetCookie()[0])[1]);
+  assert.equal(second.slice(0, 43), first.slice(0, 43)); assert.notEqual(second, first); assert.ok(Math.abs(left - 89 * 86400) < 5, String(left)); assert.equal((await response.json()).csrf, csrf);
+  assert.deepEqual(row(), moved); assert.equal(moved.secret_hash, before.secret_hash);
+  // 渡して1分は、使われても切り替えず、前の値も通す（同時に出た通信や、ディスクに書く前にブラウザが落ちた人。渡し直さない）
+  assert.ok((await me.session()).user); await old.session(); assert.equal(at(old), first); assert.ok(old.csrf);
+  // 1分たってから使われたら切り替わり、前の値はもう1分だけ通る。開いたままのタブの CSRF も通る
+  shiftSeats(ctx, 1.5 * MINUTE); assert.ok((await me.session()).user); assert.equal(at(me), second); assert.ok((await old.session()).user); assert.equal(at(old), first);
+  assert.equal((await me.send('POST', '/user/api/magi/sync', { body: { epoch: 1, items: [{ id: 'chat:a', base: 0, body: { a: 1 } }] } })).status, 200);
+  shiftSeats(ctx, 2 * MINUTE); assert.ok((await me.session()).user);
+  // 1分より後に前の値が来たら、どちらも終わる
+  assert.deepEqual(await eventsOf(async () => assert.equal((await old.session()).user, null)), ['old-cookie-out']); assert.equal(old.jar.has(NAME), false);
+  const told = await me.session(); assert.deepEqual([told.user, told.why, told.ended], [null, 'safety', undefined]); assert.equal((await me.session()).why, undefined); // 理由を1回だけ知らせる
+  // 印だけが、最後に使ってから7日残る。状態と端末の名前は、その日のうちに消える
+  const kept = () => [count(ctx, 'web_sessions'), db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app IN ('session', 'device')").get().n]; await worker.scheduled({}, ctx.env); assert.deepEqual(kept(), [1, 0]);
+  db.prepare('UPDATE web_sessions SET used_at = used_at - ?').run(8 * 24 * HOUR); await worker.scheduled({}, ctx.env); assert.deepEqual(kept(), [0, 0]);
+  // 入り直せる。残った状態は、毎日の片付けで消える
+  assert.equal(await me.signIn(google), 'signed-in'); await worker.scheduled({}, ctx.env); assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'session'").get().n, 1); assert.ok((await me.session()).user);
+});
+
+test('Cookie の入れ替え: 返事が届かなくても締め出さず、同時の通信には1つだけ渡し、知らない値は断る', async () => {
+  const ctx = setup(), me = browser(ctx), at = who => who.jar.get(NAME); await me.signIn(google); const first = at(me), keep = value => { const one = browser(ctx); one.jar.set(NAME, value); return one; };
+  // 返事が届かなかった人は、前の値のまま使い続け、1分たつと別の値を受け取る
+  shiftSeats(ctx, 25 * HOUR); const lost = keep(first); assert.ok((await lost.session()).user); const never = at(lost); assert.notEqual(never, first);
+  assert.ok((await me.session()).user); assert.equal(at(me), first); shiftSeats(ctx, 2 * MINUTE); assert.ok((await me.session()).user); const second = at(me); assert.ok(second !== first && second !== never);
+  // 新しい値を使ったあとに、前の値に戻っても続く（ブラウザが落ちて、新しい値が残らなかったとき）
+  { const back = keep(first); assert.ok((await back.session()).user); assert.equal(at(back), first); }
+  // 替えたすぐあとなら、前に渡した値が遅れて届いて使われても、終わらせない
+  assert.ok((await keep(never).session()).user); assert.ok((await me.session()).user); shiftSeats(ctx, 2 * MINUTE); assert.ok((await me.session()).user); assert.equal(at(me), second);
+  // 何日も届かなくても続く
+  shiftSeats(ctx, 25 * HOUR); const slow = keep(second); for (let i = 0; i < 3; i++) { const one = keep(second); assert.ok((await one.session()).user); assert.notEqual(at(one), second); shiftSeats(ctx, 26 * HOUR); }
+  // 同時に5つ届いたら、新しい値を受け取るのは1つ。どれも通る
+  const many = Array.from({ length: 5 }, () => keep(second)), users = await Promise.all(many.map(one => one.session())); assert.ok(users.every(one => one.user)); const got = many.map(at).filter(value => value !== second); assert.equal(got.length, 1);
+  const wins = Array.from({ length: 5 }, () => keep(got[0])); assert.ok((await Promise.all(wins.map(one => one.session()))).every(one => one.user)); assert.ok((await slow.session()).user);
+  // 後ろ半分が違う値・長さが違う値
+  for (const value of [got[0] + 'x', got[0].slice(0, 60)]) assert.equal((await keep(value).session()).user, null); assert.ok((await keep(got[0]).session()).user);
+  assert.equal((await keep(got[0].slice(0, 43) + 'x'.repeat(43)).session()).user, null); assert.equal((await keep(got[0]).session()).user, null);
+});
+
+test('Cookie の入れ替え: 入れ替えを始める前の Cookie も、入り直さずに新しい形へ移る', async () => {
+  const ctx = setup(), me = browser(ctx); await me.signIn(google); const first = me.jar.get(NAME).slice(0, 43), { csrf } = me;
+  ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'session'"); me.jar.set(NAME, first);
+  const other = browser(ctx); other.jar.set(NAME, first); const [a, b] = await Promise.all([me.session(), other.session()]); assert.ok(a.user && b.user);
+  assert.deepEqual([me, other].map(one => one.jar.get(NAME).length).sort(), [43, 86]); const [ahead, behind] = me.jar.get(NAME).length === 86 ? [me, other] : [other, me];
+  shiftSeats(ctx, 1.5 * MINUTE); assert.ok((await ahead.session()).user); assert.equal(ahead.csrf, csrf); assert.ok((await behind.session()).user); // 切り替えてすぐは、前の形も通る
+  shiftSeats(ctx, 2 * MINUTE); assert.equal((await behind.session()).user, null); assert.equal((await ahead.session()).user, null);
+});
+
+test('Cookie の入れ替え: 守りに関わる変更のあとは1日を待たずに替え、裏の同期の返事では替えず、続けて替えても遅れた通信を締め出さない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), at = () => me.jar.get(NAME), db = ctx.env.DB; await me.signIn(google); let value = at();
+  const moved = () => { const now = at() !== value; value = at(); return now; }, link = async (method, claims) => assert.equal(await me.finish(await me.start({ intent: 'link', method }), claims), 'linked');
+  shiftSeats(ctx, 25 * HOUR, ['at']); assert.equal((await me.send('GET', '/user/api/magi/sync?epoch=1')).status, 200); assert.equal(moved(), false); await me.session(); assert.equal(moved(), true);
+  // 替えてすぐの変更では、2つ前の値が残らないように、1分待ってから替える
+  const early = browser(ctx); early.jar.set(NAME, value); await me.session(); await link('passkey', passkey); assert.equal(moved(), false); await me.session(); assert.equal(moved(), false); assert.ok((await early.session()).user);
+  shiftSeats(ctx, 2 * MINUTE); await me.session(); assert.equal(moved(), true); await me.session(); shiftSeats(ctx, 2 * MINUTE);
+  // 変更している間に、裏の確認が状態を書き換えていても替える
+  const prepare = db.prepare; let once = true; db.prepare = sql => { if (once && sql.startsWith('INSERT INTO identities')) { once = false; db.db.exec("UPDATE sync_items SET body = json_set(body, '$.seen', 1 + json_extract(body, '$.seen')) WHERE app = 'session'"); } return prepare(sql); };
+  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey), 'linked'); ctx.env.AUTH0_GITHUB_CONNECTION = 'gh'; value = at(); shiftSeats(ctx, 2 * MINUTE); await me.session(); shiftSeats(ctx, 2 * MINUTE); value = at(); once = true;
+  await link('github', { sub: 'github|7', name: 'x' }); db.prepare = prepare; assert.equal(once, false); assert.equal(moved(), true); assert.ok((await me.session()).user);
+  // 新しい値を初めて使う通信が変更で、切り替えを書く前に状態が変わっても替える
+  shiftSeats(ctx, 25 * HOUR); await me.session(); value = at(); once = true; shiftSeats(ctx, 2 * MINUTE);
+  db.prepare = sql => { if (once && sql.startsWith('UPDATE sync_items SET body = ?3')) { once = false; db.db.exec("UPDATE sync_items SET body = json_set(body, '$.seen', 1 + json_extract(body, '$.seen')) WHERE app = 'session'"); } return prepare(sql); };
+  assert.equal((await me.send('POST', '/user/api/devices/sign-out', { body: { all: true } })).status, 200); db.prepare = prepare; assert.equal(once, false); assert.equal(moved(), true); assert.ok((await me.session()).user); assert.ok((await me.session()).user);
+});
+
+test('Cookie の入れ替え: 止めると、替えず、前の値でも終わらせない。戻せば続きから', async () => {
+  const ctx = setup(), me = browser(ctx); await me.signIn(google); const first = me.jar.get(NAME), old = browser(ctx); old.jar.set(NAME, first);
+  shiftSeats(ctx, 25 * HOUR); await me.session(); shiftSeats(ctx, 1.5 * MINUTE); await me.session(); const second = me.jar.get(NAME); assert.notEqual(second, first); shiftSeats(ctx, 25 * HOUR);
+  ctx.env.COOKIE_TURN = 'false'; assert.ok((await old.session()).user); assert.ok((await me.session()).user); assert.equal(me.jar.get(NAME), second); assert.equal(old.jar.get(NAME), first);
+  delete ctx.env.COOKIE_TURN; assert.ok((await me.session()).user); assert.notEqual(me.jar.get(NAME), second); assert.equal((await old.session()).user, null);
+  // 止めている間に入った人は、前の版でも読める形。動かすと、入り直さずに移る
+  ctx.env.COOKIE_TURN = 'false'; const plain = browser(ctx); await plain.signIn(google); const value = plain.jar.get(NAME); assert.equal(value.length, 43); assert.ok((await plain.session()).user); assert.equal(plain.jar.get(NAME), value);
+  delete ctx.env.COOKIE_TURN; assert.ok((await plain.session()).user); assert.equal(plain.jar.get(NAME).length, 86); assert.ok((await plain.session()).user);
+});
+
+test('Cookie の入れ替え: 30日・90日の期限は延びず、アプリの合い鍵は入れ替えない', async () => {
+  const ctx = setup(APP), db = ctx.env.DB.db, me = browser(ctx); await me.signIn(google);
+  const pass = days => { db.prepare('UPDATE web_sessions SET created_at = created_at - ?1, used_at = used_at - ?1, expires_at = expires_at - ?1').run(days * 24 * HOUR); shiftSeats(ctx, days * 24 * HOUR); };
+  for (let i = 0, value = ''; i < 8; i++) { pass(11); assert.ok((await me.session()).user, String(i)); assert.notEqual(me.jar.get(NAME), value); value = me.jar.get(NAME); }
+  pass(3); assert.equal((await me.session()).user, null);
+  await me.signIn(google); pass(31); assert.equal((await me.session()).user, null);
+  const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code'), { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json();
+  assert.equal((await seatOf(ctx, token)).by, 'google'); shiftSeats(ctx, 48 * HOUR); const response = await appCall(ctx, 'GET', '/user/api/session', { token }); assert.ok((await response.json()).user); assert.deepEqual(response.headers.getSetCookie(), []); assert.equal((await seatOf(ctx, token)).cur, undefined);
+});
+
+test('Auth0 への1日1回の確認: 止めた人・消えた人のサインインを終わらせ、入った方法だけを見て、聞けなければ終わらせない', async () => {
+  const start = async (claims = google) => { const ctx = setup({ ...MANAGEMENT, ...APP }), me = browser(ctx); await me.signIn(google); await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey); const pc = browser(ctx); await pc.signIn(claims); ctx.auth0.states = { 'google-oauth2|1': {}, 'auth0|1': {} }; ctx.auth0.seen = []; return [ctx, pc, me]; };
+  const user = async who => (await who.session()).user;
+  { // 1日たつまで聞かず、たったら1回だけ聞く
+    const [ctx, pc] = await start(); assert.ok(await user(pc)); shiftSeats(ctx, 23 * HOUR, ['seen']); assert.ok(await user(pc)); assert.deepEqual(ctx.auth0.seen, []);
+    shiftSeats(ctx, 2 * HOUR, ['seen']); assert.ok(await user(pc)); assert.ok(await user(pc)); assert.deepEqual(ctx.auth0.seen, ['google-oauth2|1']);
+    shiftSeats(ctx, 25 * HOUR, ['seen']); const others = Array.from({ length: 4 }, () => { const one = browser(ctx); one.jar.set(NAME, pc.jar.get(NAME)); return one; }); await Promise.all(others.map(user)); assert.equal(ctx.auth0.seen.length, 2); // 同時に開いても1回
+  }
+  for (const [state, result] of [[{ blocked: true }, 'auth0-blocked-out'], [404, 'auth0-gone-out']]) { // その方法で入った端末だけが終わる
+    const [ctx, pc, me] = await start(passkey), other = browser(ctx); await other.signIn(passkey); ctx.auth0.states['auth0|1'] = state; shiftSeats(ctx, 25 * HOUR, ['seen']);
+    assert.ok(await user(me)); assert.deepEqual(ctx.auth0.seen, ['google-oauth2|1']); // Google で入った画面は、そのまま
+    assert.deepEqual(await eventsOf(() => user(pc)), [result]); { const { user: now, why } = await pc.session(); assert.deepEqual([now, why], [null, 'safety']); } assert.equal(await user(other), null); assert.ok(await user(me)); assert.equal(count(ctx, 'users'), 1); assert.equal(count(ctx, 'identities'), 2);
+  }
+  { // アプリも同じ
+    const [ctx] = await start(), { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code'), { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json(), ask = async () => (await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user;
+    assert.ok(await ask()); assert.deepEqual(ctx.auth0.seen, []); ctx.auth0.states['google-oauth2|1'] = { blocked: true }; shiftSeats(ctx, 25 * HOUR, ['seen']); await ask(); assert.equal(await ask(), null);
+  }
+  for (const failed of [500, 429, 401]) { // 聞けなければ、そのまま。1時間たってから、もう一度聞く
+    const [ctx, pc] = await start(); ctx.auth0.states['google-oauth2|1'] = failed; shiftSeats(ctx, 25 * HOUR, ['seen']); assert.ok(await user(pc)); const asked = ctx.auth0.seen.length; assert.ok(asked > 0); assert.ok(await user(pc)); assert.equal(ctx.auth0.seen.length, asked);
+    ctx.auth0.states['google-oauth2|1'] = { blocked: true }; shiftSeats(ctx, 59 * MINUTE, ['seen']); assert.ok(await user(pc)); assert.equal(ctx.auth0.seen.length, asked); shiftSeats(ctx, 2 * MINUTE, ['seen']); await user(pc); assert.equal(await user(pc), null);
+  }
+  { // 聞いている間に本人が外した方法の404では、終わらせない
+    const [ctx, pc] = await start(), real = globalThis.fetch; shiftSeats(ctx, 25 * HOUR, ['seen']); ctx.auth0.states['google-oauth2|1'] = 404;
+    globalThis.fetch = async (...args) => { const response = await real(...args); if (String(args[0]).includes('/users/google')) ctx.env.DB.db.exec("DELETE FROM identities WHERE method = 'google'"); return response; };
+    assert.ok(await user(pc)); globalThis.fetch = real; assert.deepEqual(ctx.auth0.seen, ['google-oauth2|1']); assert.ok(await user(pc));
+  }
+  { // どれで入ったか分からない前からの分は、どの方法も止まっているときだけ
+    const [ctx, pc] = await start(), forget = () => ctx.env.DB.db.exec("UPDATE sync_items SET body = json_remove(body, '$.by', '$.seen') WHERE app = 'session'");
+    ctx.auth0.states['google-oauth2|1'] = { blocked: true }; forget(); assert.ok(await user(pc)); assert.ok(await user(pc)); assert.deepEqual(ctx.auth0.seen.sort(), ['auth0|1', 'google-oauth2|1']);
+    ctx.auth0.states['auth0|1'] = 404; forget(); await user(pc); assert.equal(await user(pc), null);
+  }
+  { // パスワードを変えていれば、変える前からのサインインが終わる。変えたあとに入った分は残る
+    const [ctx, pc] = await start(passkey), changed = Date.now() - HOUR, old = browser(ctx); await old.signIn(passkey); ctx.env.DB.db.prepare('UPDATE web_sessions SET created_at = created_at - ?1, expires_at = expires_at - ?1 WHERE secret_hash = ?2').run(2 * HOUR, await sha256(old.jar.get(NAME).slice(0, 43)));
+    ctx.auth0.states['auth0|1'] = { last_password_reset: new Date(changed).toISOString() }; shiftSeats(ctx, 25 * HOUR, ['seen']); assert.ok(await user(pc)); assert.ok(await user(pc));
+    ctx.env.DB.db.exec("UPDATE sync_items SET updated_at = updated_at - 60000 WHERE app = 'password' AND id = 'reset'"); assert.deepEqual(await old.session().then(({ user, ended }) => [user, ended]), [null, true]); assert.ok(await user(pc)); // 画面で理由を知らせる
+    const marks = () => ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'password' AND id = 'reset'").get().n; assert.equal(marks(), 0); shiftSeats(ctx, 25 * HOUR, ['seen']); await user(pc); assert.equal(marks(), 0); // 済んだら、もう聞き直さない
+  }
+  { // 止めた人が、コードを待っている途中の分からも入れない
+    const ctx = setup({ ...CODE, TOTP_KEY: '1'.repeat(64) }), me = browser(ctx), half = async () => { const one = browser(ctx); assert.equal(await one.finish(await one.start(), PWD), '/user/code?s=sent'); return [one, { code: /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1] }]; }; await me.signIn(PWD);
+    const [a, first] = await half(); ctx.auth0.states = { 'auth0|1': { blocked: true } }; assert.equal(where(await codeAnswer(a, first)), '/user/code?s=expired');
+    ctx.auth0.states = null; const [b, second] = await half(); ctx.auth0.states = { 'auth0|1': { blocked: true } }; shiftSeats(ctx, 25 * HOUR, ['seen']); await user(me); assert.equal(await user(me), null); ctx.auth0.states = null; assert.equal(where(await codeAnswer(b, second)), '/user/code?s=expired');
+    // 認証アプリを登録した、Google の人も同じ
+    const app = setup(TOTP), him = browser(app); app.auth0.emails['google-oauth2|1'] = 'g@example.com'; const { secret } = await withGoogleApp(app, him), pc = browser(app); assert.equal(await pc.finish(await pc.start(), google), '/user/code?s=app');
+    app.auth0.states = { 'google-oauth2|1': { blocked: true } }; assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/user/code?s=expired'); assert.equal((await pc.session()).user, null);
+  }
+  { // Management API の鍵が無ければ聞かない。画面は、返事を待たない
+    const plain = setup(), one = browser(plain); await one.signIn(google); shiftSeats(plain, 25 * HOUR, ['seen']); assert.ok(await user(one));
+    const [ctx, pc] = await start(), waits = []; shiftSeats(ctx, 25 * HOUR, ['seen']); let free; const gate = new Promise(done => { free = done; }), real = globalThis.fetch; globalThis.fetch = async (...args) => { await gate; return real(...args); };
+    const response = await worker.fetch(new Request(ORIGIN + '/user/api/session', { headers: { Cookie: `${NAME}=${pc.jar.get(NAME)}`, 'Sec-Fetch-Site': 'same-origin' } }), ctx.env, { waitUntil: work => waits.push(work) });
+    assert.ok((await response.json()).user); assert.ok(waits.length); assert.deepEqual(ctx.auth0.seen, []); free(); await Promise.all(waits); assert.deepEqual(ctx.auth0.seen, ['google-oauth2|1']); globalThis.fetch = real;
+  }
+});
+
+test('Management API のトークンは、メモリで使い回し、使えなくなっていたら1回だけ取り直す', async () => {
+  const env = { AUTH0_TENANT_DOMAIN: 'kept.example.test', AUTH0_MGMT_CLIENT_ID: 'k', AUTH0_MGMT_CLIENT_SECRET: 's' }, real = globalThis.fetch; let made = 0, good = 1; const used = [];
+  globalThis.fetch = async (url, init) => { if (String(url).endsWith('/oauth/token')) return Response.json({ access_token: 't' + ++made, scope: 'read:users', expires_in: 86400 }); used.push(init.headers.Authorization); return init.headers.Authorization === 'Bearer t' + good ? Response.json({}) : new Response('x', { status: 401 }); };
+  try {
+    for (let i = 0; i < 3; i++) { const call = await management(env); assert.ok(call.can('read:users')); assert.deepEqual(await userState(call, 'a|1'), { blocked: false, reset: 0 }); } assert.equal(made, 1);
+    good = 2; assert.equal((await (await management(env))('GET', 'a|1')).status, 200); assert.equal(made, 2); assert.equal((await (await management(env))('GET', 'a|1')).status, 200); assert.equal(made, 2);
+    good = 3; const call = await management(env); assert.deepEqual((await Promise.all([1, 2, 3].map(n => call('GET', 'a|' + n)))).map(one => one.status), [200, 200, 200]); assert.equal(made, 3); // 同時に断られても、取り直すのは1回
+    used.length = 0; good = 9; assert.equal((await (await management(env))('GET', 'a|1')).status, 401); assert.equal(made, 4); assert.equal(used.length, 2); // 取り直しても断られたら、そのまま返す
+  } finally { globalThis.fetch = real; }
 });
 
 test('アプリ: 始める入口は、ページの移動だけで開き、回数はブラウザのサインインと分ける', async () => {

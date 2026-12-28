@@ -4810,7 +4810,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-28T18:19:16+09:00",
+          "dateModified": "2026-12-28T18:25:00+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -20432,6 +20432,7 @@ function accountExitControls(container, addButton, cancel) {
       account = current;
       // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる
       if (current.ended) showToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
+      else if (current.why === 'safety') showToast(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info'); // 前の Cookie が使われたか、Auth0 で止まっていた
       if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
