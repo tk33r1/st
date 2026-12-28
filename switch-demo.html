@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>見本のサインイン画面</title>
+<style>:root{color-scheme:light dark}body{max-width:360px;margin:12vh auto;padding:0 20px;font:15px/1.7 system-ui,sans-serif}button{display:block;width:100%;min-height:44px;margin:10px 0;font:inherit;cursor:pointer}</style></head>
+<body><h1 style="font-size:18px">見本のサインイン画面</h1><p>本物では、ここで <span id="m"></span> の画面が開きます。</p>
+<button data-ref="test3">test3 で入る（別のアカウント）</button><button data-ref="shinya">Shinya で入る（同じアカウント）</button><button data-ref="">取りやめる</button>
+<script>
+const names={google:'Google',github:'GitHub',line:'LINE',passkey:'メールアドレスかパスキー'};document.getElementById('m').textContent=names[new URLSearchParams(location.search).get('method')]||'選んだ方法';
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ref=b.dataset.ref;
+  if(ref){const db=JSON.parse(localStorage.getItem('demo.switch')||'null');if(db){db.ref=ref;localStorage.setItem('demo.switch',JSON.stringify(db));}}
+  location.assign('/?sample='+Date.now()+'#account='+(ref?'signed-in':'denied'));});
+</script></body></html>

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 
-<head>
+<head><meta name="robots" content="noindex">
   <meta charset="UTF-8">
   <!-- ^ Keep first: ignored unless it lands within the first 1024 bytes (→ mojibake). -->
   <!-- Ahrefs -->
@@ -5594,7 +5594,7 @@
     // 手動で選んだ言語だけを保存し、未設定なら読み込みごとにブラウザの優先言語に合わせる。
     const savedLanguage = safeGet(languageKey);
     const browserLanguage = /^ja(?:-|$)/i.test(navigator.language) ? 'ja' : 'en';
-    let currentLang = savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
+    let currentLang = location.hostname.endsWith('.pages.dev') && !savedLanguage ? 'ja' : savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : browserLanguage;
     // Inline translator: tr('English', '日本語'). Falls back to English when the
     // Japanese argument is omitted, so partially-translated strings stay safe.
     const tr = (en, ja) => (currentLang === 'ja' && ja != null) ? ja : en;
@@ -19668,6 +19668,33 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     // 止めるときは ACCOUNT_PUBLIC を false にする。その間も、https://tk.st/#account=preview を開いたブラウザには出る（やめるときは #account=preview-off）。
     // tk.st 以外（インスクリプション版など）では、ボタンを出さず通信もしない。
     const ACCOUNT_PUBLIC = true;
+    // 見本だけの偽のサーバー（account-switch-preview ブランチだけ。main に入れない）。2人分の記録を、このブラウザの中だけに置く
+    if (location.hostname.endsWith('.pages.dev')) {
+      const chat = (id, title, ask, reply, at) => ({ id, title, timestamp: at, history: [{ role: 'user', content: ask }, { role: 'assistant', content: reply }] });
+      const seed = { ref: 'shinya', users: {
+        shinya: { name: 'Shinya', methods: ['google'], rows: [chat('demoa1', '新宿のセットリスト', '新宿のセットリストを考えて', '最初の30分は落ち着いた曲から始めるのがおすすめです。', 1798300000000), chat('demoa2', 'ツーリングの行き先', '日帰りで行けるところは？', '奥多摩はどうでしょう。', 1798200000000)] },
+        test3: { name: 'test3', methods: ['passkey'], rows: [chat('demob1', '試しの会話', 'これは test3 の会話？', 'はい、test3 のアカウントにある会話です。', 1798250000000)] } } };
+      for (const user of Object.values(seed.users)) user.rows = user.rows.map((body, i) => ({ id: 'chat:' + body.id, body, rev: i + 1 }));
+      const db = () => JSON.parse(localStorage.getItem('demo.switch') || 'null') || seed, keep = data => localStorage.setItem('demo.switch', JSON.stringify(data));
+      keep(db());
+      const real = window.fetch;
+      window.fetch = async (url, init = {}) => {
+        if (!String(url).startsWith('/user/api/')) return real(url, init);
+        const [path, query] = String(url).slice(10).split('?'), body = init.body ? JSON.parse(init.body) : {}, reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+        await new Promise(done => setTimeout(done, 200));
+        const data = db(), me = data.users[data.ref];
+        if (path === 'session') return reply({ enabled: true, deletable: true, csrf: 'c', methods: ['google', 'github', 'line', 'passkey'], user: me ? { ref: data.ref, epoch: 1, name: me.name, called: true, methods: me.methods, icon: '', meditation: 0, achievements: me.ach || { got: {}, parts: {} } } : null });
+        if (path === 'login') return reply({ url: '/switch-demo.html?method=' + body.method });
+        if (!me) return reply({ error: 'signed_out' }, 401);
+        if (path === 'logout') { data.ref = ''; keep(data); return reply({ user: null }); }
+        if (init.headers?.['X-ST-Account'] !== data.ref) return reply({ error: 'account_changed' }, 409);
+        if (path === 'achievements') { const old = me.ach || { got: {}, parts: {} }; me.ach = { got: { ...body.got, ...old.got }, parts: { ...old.parts, ...body.parts } }; keep(data); return reply({ achievements: me.ach }); }
+        if (path !== 'magi/sync') return reply({ stage: body.stage });
+        const last = () => me.rows.reduce((max, row) => Math.max(max, row.rev), 0);
+        if (init.method === 'POST') { const results = body.items.map(({ id, body }) => { const rev = last() + 1; me.rows = me.rows.filter(row => row.id !== id).concat({ id, body, rev }); return { id, rev, status: 'ok' }; }); keep(data); return reply({ results }); }
+        return reply({ items: me.rows.filter(row => row.rev > Number(new URLSearchParams(query).get('since'))), cursor: last(), more: false });
+      };
+    }
     const accountPreview = /^#account=preview(-off)?$/.exec(location.hash);
     if (accountPreview) {
       try { accountPreview[1] ? localStorage.removeItem('tk.account.preview') : localStorage.setItem('tk.account.preview', '1'); } catch (_) {}
@@ -19675,7 +19702,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
     }
     // 保存を止めているブラウザでは使えない（読むだけで例外になる）
     const accountStorage = (() => { try { localStorage.getItem('magi_sync_v1'); return true; } catch (_) { return false; } })();
-    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname === 'localhost')
+    const accountAllowed = accountStorage && (location.protocol === 'https:' && location.hostname === 'tk.st' || location.hostname.endsWith('.st-dmt.pages.dev') || location.hostname === 'localhost')
       && (ACCOUNT_PUBLIC || safeGet('tk.account.preview') === '1');
 // ACCOUNT_SYNC_BEGIN（会話と設定の同期。画面・通信・保存先は外から渡す。test-accounts.mjs がここだけを取り出して確かめる）
 /* - 端末の保存はそのまま使い、アカウントの内容と両方向に合わせる。どちらかを黙って捨てない。

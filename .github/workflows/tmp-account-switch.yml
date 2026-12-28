@@ -1,0 +1,29 @@
+name: Temporary account switch tests
+on:
+  push:
+    branches: [account-switch-preview]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: switch, file: welcome, args: '--test-name-pattern=アカウントの切り替え' }
+          - { name: account, file: welcome, args: '--test-name-pattern=^アカウント:' }
+          - { name: other, file: welcome, args: '--test-skip-pattern=^アカウント' }
+          - { name: meditation, file: meditation, args: '' }
+          - { name: titlebar-main, file: welcome, args: '--test-name-pattern=タイトルバーの部品', ref: main }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: bash .github/scripts/install-browser.sh
+      - run: node --test --test-force-exit ${{ matrix.args }} .github/scripts/test-${{ matrix.file }}.mjs

@@ -3,10 +3,10 @@
 # tools/ 側の <meta http-equiv="Content-Security-Policy"> は通信先（fetch 等）を制限し、
 # ここの frame-ancestors 'none' と AND で組み合わさるため安全設計カードと競合しない。
 /*
-  X-Frame-Options: DENY
+  X-Frame-Options: SAMEORIGIN
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy: frame-ancestors 'self'
 
 # アカウント管理専用ページ（計測タグ・インラインスクリプト・インラインスタイルなし）
 # Referrer-Policy は same-origin にする（no-referrer だと一部ブラウザで同一オリジン POST の Origin が null になるため）
