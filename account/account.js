@@ -831,7 +831,7 @@
     } else if (adding && !coding) {
       if (accountPasskey === undefined) askPasskey(); // 本人確認から戻ったときは、まだメールアドレスを知らない
       const ready = confirmed || accountAdding === 'open';
-      confirmView(addTitle(), ready ? addGuide() : tr('First, sign in again with a method you already use, so we know it’s you.', '先に、いま使っている方法でもう一度サインインして、本人確認をします。'), () => showAccountView('manage'),
+      confirmView(addTitle(), ready ? (confirmed ? tr('Thanks, that’s confirmed. ', '本人確認ができました。') : '') + addGuide() : tr('First, sign in again with a method you already use, so we know it’s you.', '先に、いま使っている方法でもう一度サインインして、本人確認をします。'), () => showAccountView('manage'),
         ...ready ? ['add-start', tr('Continue', '進む'), () => accountStart('link', adding, undefined, 'add-start')]
           : ['add-confirm', tr('Continue', '本人確認に進む'), () => accountStart('add', adding, undefined, 'add-confirm')], false);
     } else if (accountView === 'passkey' && accountPasskeys.length) {
