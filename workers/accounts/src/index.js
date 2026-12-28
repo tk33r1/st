@@ -346,14 +346,14 @@ async function login(request, env, log, ctx) {
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
   const hint = connection && own && (passkey || body.method === 'passkey') ? await hintOf(env, user.id) : '';
   const proof = link || passkey ? await mayAdd(request, env, user, body, log) : null;
-  const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page, hint, lang },
+  const { url, browser } = await begin(env, { signup, connection, mark: page && '.' + page, hint, lang },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : one }).catch(async error => { await proof?.undo(); throw error; });
   if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
 }
 // 入る方法を足すと、次からはそれだけで入れる。開いたままの画面を使った他人が足せないように、先に本人だと確かめる（NIST SP 800-63B-4 の 4.1.2.1、800-63C-4 の 3.8.1）。
 // code 認証アプリを登録した人は、いまのコードか回復コード。confirm そのほかの人は、いまある方法でもう一度入る（add）。open 作ったばかりのアカウントなら、聞かない。
-// 「サインインしたばかり」では決めない。Auth0 にサインインが残っているブラウザでは、認証先の URL から prompt を外すと、何も入れずに入り直せる
+// 「サインインしたばかり」では決めない。ふつうのサインインは、どの方法で入ったかを問わない
 const JUST_MADE = 10 * 60_000;
 const askCode = async (env, userId) => asksCode(env) && await hasTotp(env, userId);
 const addingNeeds = async (env, user) => await askCode(env, user.id) ? 'code'
@@ -468,13 +468,13 @@ async function callback(request, env, log, ctx) {
   const verify = VERIFY.includes(transaction.intent);
   if (!allowed(env, transaction.intent)) return back('failed', done);
 
+  const started = transaction.expires_at - TRANSACTION;
   let identity;
-  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, fresh: verify }); }
+  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify }); }
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
   if (known) await learnPassword(env, known.user_id, identity, log);
-  const started = transaction.expires_at - TRANSACTION;
   // この操作で、パスワードの入口が新しく閉じたら、画面で知らせる
   const told = async (userId, result, hash) => await shutsNow(env, userId, hash, log) ? result + '-shut' : result;
   const tellNew = (userId, list) => tellKeys(env, userId, identity.sub, list, log, ctx, started);
