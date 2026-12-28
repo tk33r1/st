@@ -1442,7 +1442,12 @@ async function switchScreen(t) {
     localStorage.setItem('magi_memory_v1', JSON.stringify({ version: 1, enabled: true, items: [{ text: 'alice memory', at: 10 }] }));
   });
   const press = value => page.locator(`#account-options [data-value="${value}"]`).click();
-  return { page, api, ready, press, async open() { await page.evaluate(() => openAccount()); await press('switch'); } };
+  return { page, api, ready, press, async open() {
+    await page.waitForFunction(() => !accountDialog.open);
+    await page.evaluate(() => new Promise(done => setTimeout(done))); // 閉じた直後の後片付けを待つ
+    await page.evaluate(() => openAccount());
+    await press('switch');
+  } };
 }
 const local = page => page.evaluate(() => [agentStoredSessions().map(row => row.id), localStorage.getItem('magi_memory_v1')]);
 const holds = (rows, text) => JSON.stringify(rows).includes(text);
@@ -1453,8 +1458,8 @@ test('アカウントの切り替え: 送り切ってから入れ替え、前の
   assert.equal(await page.textContent('#account-title'), 'Switch account');
   assert.match(await page.textContent('#account-options .account-lead'), /stay signed in as alice/);
   assert.equal(await page.locator('#account-options .account-last-badge').count(), 0);
-  const [wide, room, bottom, height] = await page.locator('#site-account').evaluate(el => [el.scrollWidth, el.clientWidth, el.getBoundingClientRect().bottom, document.documentElement.clientHeight]);
-  assert.ok(wide <= room && bottom <= height, JSON.stringify([wide, room, bottom, height]));
+  const box = await page.locator('#site-account').evaluate(el => ({ name: el.className, scroll: el.scrollWidth, client: el.clientWidth, width: el.offsetWidth, bottom: el.getBoundingClientRect().bottom, screen: [innerWidth, innerHeight] }));
+  assert.ok(box.scroll <= box.client && box.width === 336 && box.bottom <= 740, JSON.stringify(box));
   await press('github');
   await page.waitForURL('**/?auth=1');
   await ready('bob');
@@ -1589,7 +1594,7 @@ test('アカウントの切り替え: 同期を止めたまま使った人の会
 });
 
 for (const [name, url] of [['トップページ', 'http://localhost/?tab'], ['MAGI アプリ', 'http://localhost/magi-app/www/']]) test(`アカウントの切り替え: 見えたままの別のタブ（${name}）も次の人に替わり、途中で開いた別のタブは切り替えの控えを消さない`, async t => {
-  const { page, ready, press, open } = await switchScreen(t);
+  const { page, api, ready, press, open } = await switchScreen(t);
   await page.context().route('http://localhost/magi-app/www/**', route => {
     const file = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
     if (!['index.html', 'app.js', 'account.js', 'app-theme.js', 'share-image.js', 'web-history.js'].includes(file)) return route.abort();
@@ -1601,6 +1606,7 @@ for (const [name, url] of [['トップページ', 'http://localhost/?tab'], ['MA
   await page.evaluate(() => webHistory.flush());
   await open();
   await press('google');
+  while (!api.logins.length) await page.waitForTimeout(50); // 切り替えの控えが残ってから、別のタブを開く
   const tab = await page.context().newPage();
   await tab.goto(url);
   await tab.waitForFunction(() => account?.user?.ref === 'alice' && webHistory.loaded && accountSyncing() && accountSync.state().at);

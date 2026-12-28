@@ -305,8 +305,8 @@ function accountResetCleared(before) {
   return changed;
 }
 accountTabs?.addEventListener('message', ({ data }) => {
-  // 別のタブで人が替わった。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
-  if (data?.account) { if (account && account.user?.ref !== data.account) refreshAccount().catch(() => {}); return; }
+  // 別のタブで人が替わったか、残っていた内容の扱いを選んだ。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
+  if (data?.account) { if (account && (account.user?.ref !== data.account || accountOtherOwner)) refreshAccount().then(() => renderAccount(), () => {}); return; }
   // left は、消し終えた後の確かめ直し。画面に残っている一時チャットも知らせる
   const unsent = accountUnsent() || data?.left && agentTemporary() && (agentInput.value || attachments.length || agentHistory.length) && accountTabId;
   if (!unsent) return;
@@ -337,8 +337,8 @@ function accountLocalCopy(tabs) {
   const data = JSON.stringify([chats, settings, current, pending, tabs]);
   return { chats, settings, current, tabs, data, stamp: JSON.stringify([data, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
 }
-// 端末の会話と、名前・記憶の中身の印
-const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats, settings.slice(0, 2),
+// 端末の会話と設定の中身の印
+const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats, settings,
   chats.some(chat => JSON.stringify(chat.history) === current[0]) ? null : current[0]]));
 // 端末に残っている内容が、いまの人のものだと言えないか。別の人のものが残っていると分かったときに印を付け、その後に中身が変わっていれば、
 // 前の持ち主が戻っても確かめる（間に使った人の会話を、持ち主のアカウントへ送らない）
@@ -348,7 +348,9 @@ function accountForeign(state, ref) {
   const left = localStorage.getItem(accountLeftKey);
   return left !== null && left !== accountMark(accountLocalCopy([]));
 }
-function accountMarkLeft() { if (localStorage.getItem(accountLeftKey) === null) localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy([]))); }
+function accountMarkLeft() {
+  try { if (localStorage.getItem(accountLeftKey) === null) localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy([]))); } catch (_) {} // 残せなくても、扱いは聞く
+}
 function accountCanClear(copy, owner, report) {
   const { chats, settings, current } = copy;
   const s = accountSync.state();
@@ -760,7 +762,7 @@ async function accountClearLocalMagi(unchanged, settings) {
 async function accountResolveOtherOwner(clearLocal) {
   if (accountBusy) return;
   const owner = account?.user?.ref;
-  if (!owner) return;
+  if (!owner || !accountOtherOwner) return; // 別のタブで選び終わっていた
   accountBusy = true; setAccountNote(''); renderAccount();
   try {
     if (clearLocal) await accountClearLocalMagi();
@@ -1090,9 +1092,11 @@ function renderAccount() {
       const sync = add('div', 'agent-about-card');
       add('span', 'agent-about-title', tr('Sync', '同期'), sync);
       if (accountOtherOwner) {
-        add('p', '', tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.', 'この端末に別のアカウントの会話や設定が残っています。同期を始める前に扱いを選んでください。'), sync);
+        const mixed = accountSync.state().owner === user.ref; // 同期を止めている間に、ほかの人が使っていた。本人の未同期の会話も残っているので、消すのを勧めない
+        add('p', '', mixed ? tr('Chats or settings on this device were changed while another account was in use. Clearing also removes your chats that are not saved to your account.', '別のアカウントで使っていた間に、この端末の会話や設定が変わっています。消すと、アカウントに保存していないあなたの会話も消えます。')
+          : tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.', 'この端末に別のアカウントの会話や設定が残っています。同期を始める前に扱いを選んでください。'), sync);
         const pick = add('div', 'agent-about-actions', '', sync);
-        button('switch-clear', tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountResolveOtherOwner(true), pick);
+        button('switch-clear', mixed ? tr('Clear local data and sync', 'この端末の履歴を消して同期') : tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountResolveOtherOwner(true), pick);
         button('switch-merge', tr('Merge local data', 'この端末の履歴も取り込んで同期'), () => accountResolveOtherOwner(false), pick);
       } else {
         if (!accountSyncing()) add('p', '', tr('Sync is stopped.', '同期は停止中です。'), sync);
