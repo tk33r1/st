@@ -20415,10 +20415,10 @@ function accountExitControls(container, addButton, cancel) {
         else showToast(tr('Progress is saved in this tab. Reconnect or reload to retry.', '進捗はこのタブに保存しました。再接続時か再読み込み時にアカウントへの保存を再試行します。'), 'warn');
       } finally { meditationSaving.delete(owner); }
     }
-    async function refreshAccount(transfer = null) {
+    async function refreshAccount(transfer = null, after = '') {
       // タブに戻った時の読み込みが、直後に行ったサインアウトを巻き戻さないようにする。
       const before = account;
-      const current = await accountFinishGone(await accountRequest('GET', 'session'));
+      const current = await accountFinishGone(await accountRequest('GET', 'session' + after));
       if (account !== before) return account;
       if (!current.user && accountExitFinish()) return account;
       if (before && before.user?.ref !== current.user?.ref) {
@@ -20430,8 +20430,8 @@ function accountExitControls(container, addButton, cancel) {
         accountDialog.close();
       }
       account = current;
-      // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる
-      if (current.ended) showToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
+      // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる（決めて戻ってきたとき（after）は、initAccount が次にすることと一緒に出す）
+      if (current.ended) after || showToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
       else if (current.why === 'safety') showToast(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info'); // 前の Cookie が使われたか、Auth0 で止まっていた
       if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
@@ -20977,7 +20977,7 @@ function accountExitControls(container, addButton, cancel) {
       const entry = ['sign-in', 'new-password'].includes(result);
       if (result === 'new-password') hash.failed ??= new URLSearchParams(location.search).get('success') === 'false'; // 決められなかったとき
       if (result && !retried) history.replaceState(history.state, '', location.pathname + (entry ? '' : location.search));
-      try { await refreshAccount(transfer); }
+      try { await refreshAccount(transfer, result === 'new-password' && !hash.failed ? '?after=new-password' : ''); }
       catch (_) {
         restoreMeditation();
         if (result === 'sign-out') showToast(tr('Sign-out is pending. Reconnect and check Account.', 'サインアウトはまだ完了していません。再接続してご確認ください。'), 'warn');
@@ -21030,7 +21030,7 @@ function accountExitControls(container, addButton, cancel) {
       if (good) showToast(done + told, 'info');
       if (entry && !account.user) {
         const fresh = result === 'new-password' && !hash.failed;
-        setAccountNote(fresh ? tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。')
+        setAccountNote(fresh ? (account.ended ? tr('The password was changed, so you were signed out. ', 'パスワードが変更されたため、サインアウトしました。') : '') + tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。')
           : hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。') : '', hash.failed ? 'error' : 'info');
         if (accountDialog.open) { accountView = 'signin'; renderAccount(true); } else openAccount('signin');
         if (fresh) accountOptions.querySelector('[data-value="email"]')?.focus();

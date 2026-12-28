@@ -301,11 +301,14 @@ async function outOf(env, request) {
 async function session(request, env, log, ctx) {
   let user = await currentUser(request, env), ended = false;
   if (user) {
-    // Auth0 が遅くても、画面は3秒までしか待たせない。残りは裏で済ませ、次に開いたときに効く
-    const work = settleReset(env, user.id, log, false, ctx);
+    // パスワードを決めて戻ってきた画面（after）では、間を空けずに聞く。あとでサインアウトすると、できたのかが分からない。だれでも開ける URL なので、回数に上限を置く
+    const back = new URL(request.url).searchParams.get('after') === 'new-password' && deletable(env) && await counter(env)('password-back:' + user.id, 20);
+    if (back) await markReset(env, user.id); // サインインの画面の「忘れたとき」から決めた人には、印が無い
+    // Auth0 が遅くても、画面は3秒（戻ってきた画面は8秒）までしか待たせない。残りは裏で済ませ、次に開いたときに効く
+    const work = settleReset(env, user.id, log, back, ctx);
     ctx?.waitUntil(work);
     let timer;
-    const settled = await Promise.race([work, new Promise(done => { timer = setTimeout(done, 3000); })]);
+    const settled = await Promise.race([work, new Promise(done => { timer = setTimeout(done, back ? 8000 : 3000); })]);
     clearTimeout(timer);
     if (settled) { user = await currentUser(request, env); ended = !user; }
   }

@@ -909,6 +909,26 @@ test('パスワードを変えたら、変える前からのサインインを�
   ctx.auth0.changed = null; await hourly(); assert.equal(row(), undefined);
 });
 
+test('パスワードを決めて戻ってきた画面では、変わったかをすぐに聞く', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), db = ctx.env.DB.db, row = () => db.prepare("SELECT body FROM sync_items WHERE app = 'password' AND id = 'reset'").get();
+  const back = async () => (await me.send('GET', '/user/api/session?after=new-password')).json(), soon = () => { ctx.auth0.changed = new Date(Date.now() + 5).toISOString(); return new Promise(done => setTimeout(done, 10)); };
+  const mail = async () => { db.prepare('DELETE FROM counters').run(); assert.equal((await me.send('POST', '/user/api/password/mail', { body: {} })).status, 200); };
+  ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  assert.equal((await back()).user, null); // サインインしていない人
+  // メールを頼んだ直後に聞いたばかりでも、待たせない
+  await me.signIn(by('pwd')); await me.session(); await mail(); await soon(); assert.ok((await me.session()).user);
+  let now = await back(); assert.deepEqual([now.user, now.ended], [null, true]); assert.equal(row(), undefined);
+  // 「忘れたとき」から決めた人は、印が無くても気付く。変わっていなければ、そのまま残し、印も残さない
+  await me.signIn(by('pwd')); await me.session(); assert.ok((await back()).user); assert.equal(row(), undefined);
+  await soon(); now = await back(); assert.deepEqual([now.user, now.ended], [null, true]);
+  // 聞けなければ、印を残してあとで
+  await me.signIn(by('pwd')); await me.session(); await soon(); const at = ctx.auth0.changed; ctx.auth0.changed = ''; assert.ok((await back()).user); assert.match(row().body, /:once$/);
+  ctx.auth0.changed = at; assert.equal((await back()).user, null);
+  // だれでも開ける URL なので、聞くのは1日20回まで
+  await me.signIn(by('pwd')); await me.session(); db.prepare("UPDATE counters SET count = 20 WHERE key LIKE 'password-back:%'").run(); await soon(); assert.ok((await back()).user); assert.equal(row(), undefined);
+  assert.match(home, /account\.ended \? tr\(/); assert.match(home, /'\?after=new-password'/);
+});
+
 const AGENTS = { pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
   phone: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
   mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:138.0) Gecko/20100101 Firefox/138.0', linux: 'Mozilla/5.0 (X11; Linux x86_64; rv:138.0) Gecko/20100101 Firefox/138.0' };
