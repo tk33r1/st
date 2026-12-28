@@ -3388,7 +3388,7 @@
     #site-account.centered #account-options :is(.account-button, .account-alert):first-child { margin-top: var(--space-16) }
     #site-account.centered #account-options .account-button svg { position: absolute; left: 15px; width: var(--icon-md); height: var(--icon-md) }
     #site-account.centered #account-options .account-button:not([data-value^="email"]) svg { stroke: none }
-    #site-account.centered #account-options .account-button small { display: block; color: var(--secondary-color); font-size: var(--fs-xs); font-weight: 400 }
+    #site-account.centered #account-options .account-button small { display: inline-block; width: 100%; color: var(--secondary-color); font-size: var(--fs-xs); font-weight: 400 }
     #site-account.centered #account-options .account-last-badge { position: absolute; right: 10px; padding: var(--space-2) var(--space-6); border-radius: var(--radius-pill); background: var(--primary-bg); color: var(--primary-color); font-size: var(--fs-2xs); font-weight: 600; line-height: var(--leading-tight); white-space: nowrap }
     #site-account.centered #account-options .account-spinner { position: absolute; right: 14px; width: var(--icon-sm); height: var(--icon-sm); border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: account-spin 0.7s linear infinite }
     @keyframes account-spin { to { transform: rotate(360deg) } }
@@ -3406,7 +3406,7 @@
     #account-options .account-sync { color: var(--primary-color) }
     #site-account:not(.centered) #account-options button svg { width: 16px; height: 16px; stroke-width: 1.6 }
     #site-account.centered #account-options .account-button[data-value="email-signup"] { padding: var(--space-6); border-color: transparent; margin-top: var(--space-4); background: transparent; color: var(--primary-color) }
-    @media (max-width: 360px) {
+    @media (max-width: 389px) {
       #site-account.sign-in #account-options { padding-inline: var(--space-16) }
       #site-account.sign-in #account-options .account-button.has-last { padding-right: 68px }
     }

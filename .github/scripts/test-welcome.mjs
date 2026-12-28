@@ -430,7 +430,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     assert.equal(await page.locator('#account-options .account-divider').count(), 1);
     assert.equal(await page.locator('#account-options [data-value="google"] .account-last-badge').textContent(), 'Last used');
     // メールアドレスのボタンは、パスワードも使えることを小さな行で伝える
-    assert.deepEqual(await page.locator('#account-options :is([data-value="email"], [data-value="email-signup"]) .setting-name').allInnerTexts(), ['Sign in with email\nPassword or passkey', 'Create an account with email\nSet a password or passkey']);
+    assert.deepEqual(await page.locator('#account-options :is([data-value="email"], [data-value="email-signup"]) .setting-name').evaluateAll(all => all.map(el => [...el.childNodes].map(node => node.textContent))), [['Sign in with email', 'Password or passkey'], ['Create an account with email', 'Set a password or passkey']]);
     for (const [value, intent, method] of [['google', 'login', 'google'], ['github', 'login', 'github'], ['line', 'login', 'line'], ['email', 'login', 'passkey'], ['email-signup', 'signup', 'passkey']]) {
       await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
