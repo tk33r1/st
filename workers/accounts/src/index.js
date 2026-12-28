@@ -341,7 +341,7 @@ async function login(request, env, log, ctx) {
   if (page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   const lang = body.lang === undefined ? '' : String(body.lang);
   if (lang && !['ja', 'en'].includes(lang)) throw new HttpError(400, 'invalid_lang');
-  // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「ログイン」から進める）
+  // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「サインイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
   const hint = connection && own && (passkey || body.method === 'passkey') ? await hintOf(env, user.id) : '';
