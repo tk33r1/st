@@ -14,7 +14,7 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const { SignJWT, exportJWK, generateKeyPair } = await import(pathToFileURL(createRequire(new URL('workers/package.json', root)).resolve('jose')));
 const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
 const totp = await import(new URL('workers/accounts/src/totp.js', root));
-const { ipGroup } = await import(new URL('workers/accounts/src/util.js', root));
+const { ipGroup, sha256 } = await import(new URL('workers/accounts/src/util.js', root));
 console.log = console.error = () => {};
 
 const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1', TENANT = 'tenant.example.test';
@@ -1862,6 +1862,50 @@ test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず
   assert.equal((await appCall(ctx, 'GET', '/user/api/session', { token })).status, 503); assert.equal((await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).status, 503);
   assert.equal((await appSignIn(ctx, google)).back.hash, '#account=failed');
   ctx.env.APP_SIGN_IN = 'true'; assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user.ref, user.ref);
+});
+
+test('アプリ: 使っている限り続き、180日使わないと終わる。ブラウザは30日・90日のまま', async () => {
+  const ctx = setup(APP), db = ctx.env.DB.db, DAY = 864e5, web = browser(ctx); await web.signIn(google);
+  const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
+  const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json(), hash = await sha256(token);
+  const user = async () => (await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user;
+  const row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(hash);
+  // 日を進める代わりに、行の時刻をすべて前にずらす
+  const pass = days => db.prepare('UPDATE web_sessions SET created_at = created_at - ?1, used_at = used_at - ?1, expires_at = expires_at - ?1').run(days * DAY);
+  const left = () => Math.round((row().expires_at - Date.now()) / DAY);
+  assert.equal(left(), 180);
+  // 100日あいても続き、使うとまた180日。掃除でも消えない。3年使い続けても同じ
+  pass(31); await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 1); assert.equal((await web.session()).user, null);
+  for (let i = 0; i < 11; i++) { pass(100); await worker.scheduled({}, ctx.env); assert.ok(await user()); assert.equal(left(), 180); }
+  // 1時間以内は書かない
+  const before = row(); await user(); assert.deepEqual(row(), before);
+  // 端末の一覧にも出て、そこから終わらせられる
+  await web.signIn(google); pass(29); const list = await devicesOf(web); assert.equal(list.length, 2); assert.equal((await signOut(web, { id: list.find(item => item.browser === 'app').id })).status, 200); assert.equal(await user(), null);
+  // 180日使わないと終わり、掃除で消える
+  const again = new URLSearchParams((await appSignIn(ctx, google)).back.hash.slice(1)).get('code'), next = (await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: again, verifier: VERIFIER } })).json()).token;
+  pass(179); assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { token: next, ref: list && (await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user.ref })).status, 200);
+  pass(180); assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user, null);
+  await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
+  // ブラウザは、使っていても90日
+  await web.signIn(google); for (const days of [29, 29, 29]) { pass(days); assert.ok((await web.session()).user); } pass(4); assert.equal((await web.session()).user, null);
+});
+
+test('アプリ: 前からの合い鍵は、入り直さずに延びる形へ移る。ブラウザの Cookie とは互いに使えない', async () => {
+  const ctx = setup(APP), db = ctx.env.DB.db, DAY = 864e5, web = browser(ctx); await web.signIn(google); const cookie = '__Host-st_session=' + web.jar.get('__Host-st_session');
+  const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
+  const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json(), hash = await sha256(token);
+  const user = async options => (await (await appCall(ctx, 'GET', '/user/api/session', options)).json()).user, left = () => Math.round((db.prepare('SELECT expires_at FROM web_sessions WHERE secret_hash = ?').get(hash).expires_at - Date.now()) / DAY);
+  const old = () => db.prepare('UPDATE web_sessions SET created_at = ?1, used_at = ?2, expires_at = ?1 + 90 * 86400000 WHERE secret_hash = ?3').run(Date.now() - 80 * DAY, Date.now(), hash);
+  // いま使ったばかりでも、次の1回で移る。端末の名前が無い行も同じ
+  for (const named of [true, false]) {
+    old(); assert.equal(left(), 10);
+    if (named) assert.equal(await user({ cookie: '__Host-st_session=' + token }), null); else db.prepare("DELETE FROM sync_items WHERE app = 'device' AND id = ?").run(hash);
+    assert.equal(left(), 10);
+    assert.ok(await user({ token })); assert.equal(left(), 180); assert.equal(await user({ cookie: '__Host-st_session=' + token }), null);
+  }
+  // ブラウザの Cookie の値を合い鍵として送っても通らず、期限も延びない
+  const secret = web.jar.get('__Host-st_session'), row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(secretHash), secretHash = await sha256(secret), before = row();
+  assert.equal(await user({ token: secret }), null); assert.deepEqual(row(), before); assert.ok(await user({ cookie }));
 });
 
 test('アプリ: 始める入口は、ページの移動だけで開き、回数はブラウザのサインインと分ける', async () => {
