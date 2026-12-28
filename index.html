@@ -20860,7 +20860,7 @@ function accountExitControls(container, addButton, cancel) {
           }
           const btn = hint(big('email', tr('Continue with email', 'メールアドレスで続ける'), () => start('login', 'passkey', 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
           addBadge(btn, 'passkey');
-          hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => start('signup', 'passkey', 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
+          big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => start('signup', 'passkey', 'email-signup'));
         }
         accountHelp(accountOptions);
         // 「サインイン」でも、初めての人はアカウントができる。押す前に読めるようにする
