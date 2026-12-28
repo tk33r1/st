@@ -28,7 +28,7 @@ body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh
 main { width: 100%; max-width: 400px; padding: 36px 32px 28px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(23, 35, 49, .1) }
 h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.4; text-align: center; text-wrap: balance }
 p { margin: 0 0 16px }
-.lead { color: #505f70; text-align: center; text-wrap: balance }
+.lead { color: #505f70; text-align: center; word-break: keep-all; overflow-wrap: anywhere }
 .note { padding: 10px 14px; border-radius: 8px; background: #dcf4e8; font-size: 14px }
 .note.bad { background: #fdecec; color: #991b1b }
 label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600 }

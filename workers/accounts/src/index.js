@@ -557,19 +557,20 @@ async function callback(request, env, log, ctx) {
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵
 async function enter(request, env, userId, key, { page, challenge, result, told, lang, ...entry }, log, own) {
   if (entry.sub) await trustKeys(env, userId, entry, log);
-  const done = [cookie(BROWSER, '', 0), ...dropKnown(request), ...await rememberBrowser(request, env, userId, log, key, !!entry.totp)], back = '.' + page;
+  const done = [cookie(BROWSER, '', 0), ...dropKnown(request)], known = await rememberBrowser(request, env, userId, log, key, !!entry.totp), back = '.' + page;
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
     const code = randomToken();
     await env.DB.prepare('UPDATE login_transactions SET used = 3, state_hash = ?1, user_id = ?2, verifier = ?3, expires_at = ?4 WHERE state_hash = ?5')
       .bind(await sha256(code), userId, challenge, Date.now() + APP_CODE, key).run();
-    return backToPage(env, back, result, done, code);
+    return backToPage(env, back, result, [...done, ...known], code);
   }
   const secret = await openSession(request, env, userId, readCookie(request, SESSION), key);
   if (!secret) return toCode(env, 'expired', page, null, false, lang); // 待つ間に、本人が認証アプリを登録して、途中のサインインを止めた
   // パスワードで入った直後に、Auth0 の画面でパスキーを作ったときや、前からパスキーがある人が初めて来たとき
   const shut = told && await shutsNow(env, userId, await sha256(secret), log, undefined, own);
-  return backToPage(env, back, shut ? result + '-shut' : result, [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
+  // 閉じたときは、ほかのサインインと一緒に、覚えたブラウザも消えている。いまコードを確かめたか、前から覚えているこのブラウザは、覚え直す
+  return backToPage(env, back, shut ? result + '-shut' : result, [...done, ...shut && known.length ? await rememberBrowser(request, env, userId, log, null, true) : known, cookie(SESSION, secret, SESSION_MAX / 1000)]);
 }
 
 // 認証アプリのコード（か回復コード）を入れたことのあるブラウザ。ブラウザにはランダムな値の Cookie だけを持たせ、その hash を sync_items に1行ずつ置く（app = 'app-browser'）。
@@ -649,10 +650,10 @@ const langIn = request => { const lang = new URL(request.url).searchParams.get('
 const signInHash = (env, key, code) => hmac(env.IP_SALT, `signin:${key}:${code}`);
 const WAITING = 'browser_hash = ?1 AND used = 5 AND expires_at > ?2';
 const waitingKeys = async request => { const browser = readCookie(request, BROWSER); return [browser ? await sha256(browser) : '', Date.now()]; };
-// 送れるのは1日に、1人が同じ回線で入れないまま5通、どの回線からでも入れないまま10通、入れた分も合わせて20通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。
-// 入れないままの2つは、入れたら数え直す（何度も入り直す本人を止めない）。回線ごとに分けるのは、パスワードを知った他人が使い切っても、本人がほかの回線から入れるように。新しいパスワードを決めると、1人の分は全部数え直す（freshCodes）。
+// 送れるのは1日に、1人が同じ回線で入れないまま5通、どの回線からでも合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。
+// 5通のほうは、入れたら数え直す。回線ごとに分けるのは、パスワードを知った他人が使い切っても、本人がほかの回線から入れるように。新しいパスワードを決めると、その人の分は全部数え直す（freshCodes）。
 // Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
-const CODE_DAILY = { person: 5, day: 10, sum: 20, line: 20, young: 20, all: 70 };
+const CODE_DAILY = { person: 5, day: 10, line: 20, young: 20, all: 70 };
 // コードを送り、画面に出す知らせの名前を返す
 async function mailSignIn(request, env, key, log) {
   const before = await env.DB.prepare('SELECT t.user_id, t.verifier, t.expires_at, u.created_at FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE t.state_hash = ?1 AND t.used = 5').bind(key).first();
@@ -660,19 +661,19 @@ async function mailSignIn(request, env, key, log) {
   const id = before.user_id, day = new Date().toISOString().slice(0, 10);
   // はっきり断られた分は数えないので、試す回数にも別の上限を置く
   const line = async kind => `${await ipKey(env, request, kind)}:${id}`;
-  if (!await counter(env)(await line('code-try'), 30) || !await counter(env)('code-tries:' + id, 100)) return 'own';
+  if (!await counter(env)(await line('code-try'), 30) || !await counter(env)('code-tries:' + id, 100)) { log('code_limit', 'code-try'); return 'many'; }
   const { sub, until, via } = JSON.parse(before.verifier);
   if (until - Date.now() < 3 * 60_000) return 'late'; // 送っても、入れる時間が無い
-  const mine = await line('code'), used = [[mine, CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], ['code-sum:' + id, CODE_DAILY.sum], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
+  const used = [[await line('code'), CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
     ...Date.now() - before.created_at < 7 * DAY ? [['code-young', CODE_DAILY.young]] : [], ['code-all', CODE_DAILY.all]];
   let email = '';
   try { email = await emailOf(await management(env), [sub]); } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
   if (!email) return 'unsent';
   const forget = names => env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
-  for (const [at, [name, limit]] of used.entries()) if (!await counter(env)(name, limit)) { if (at) { log('code_limit', name.split(':')[0]); await forget(used.slice(0, at)); } return at < 3 ? 'own' : 'many'; } // own は、この人の分だけを使い切ったとき
+  for (const [at, [name, limit]] of used.entries()) if (!await counter(env)(name, limit)) { if (at) { log('code_limit', name.split(':')[0]); await forget(used.slice(0, at)); } return at < 2 && via === 'password' ? 'own' : 'many'; } // own は、この人の分だけを使い切り、パスワードを決め直せば戻るとき
   // 送る前に置く。前のコードは、ここで使えなくなる
   const code = sixDigits(), hash = await signInHash(env, key, code), expires = Math.min(until, Date.now() + MAIL_CODE);
-  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0, '$.counted', ?4) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash, mine).run();
+  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash).run();
   try { await sendSignInCode(env, email, code, { minutes: Math.floor((expires - Date.now() + 1000) / 60_000), password: via === 'password' }); return 'sent'; }
   catch (error) {
     log('mail_failed', String(error?.message).slice(0, 80));
@@ -747,8 +748,8 @@ async function codeAnswer(request, env, log, ctx) {
     return toCode(env, 'failed', page, null, recovery, lang);
   }
   if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), 'recovery', log));
-  // メールを開けた本人なので、入れないままの数を戻す（mailSignIn の上限）。送ったときと回線が違っても、送ったときの分を戻す。戻せなくても、サインインは止めない
-  if (!totp) try { await env.DB.prepare('UPDATE counters SET count = 0 WHERE key IN (?1, ?2) AND day = ?3').bind(entry.counted || '', 'code-day:' + mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
+  // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
+  if (!totp) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
   catch (error) { log('count_failed', String(error?.message).slice(0, 80)); }
   return response;
 }
@@ -1271,7 +1272,7 @@ async function freshCodes(env, userId, at, log) {
   const day = new Date().toISOString().slice(0, 10), done = `code-reset:${at}:${userId}`;
   if (at < Date.parse(day)) return; // 数は日ごとなので、昨日までの決め直しでは要らない
   try { await env.DB.batch([
-    env.DB.prepare("DELETE FROM counters WHERE (key IN ('code-day:' || ?1, 'code-sum:' || ?1, 'code-tries:' || ?1) OR key LIKE 'code:%:' || ?1 OR key LIKE 'code-try:%:' || ?1) AND NOT EXISTS (SELECT 1 FROM counters WHERE key = ?2 AND day = ?3)").bind(userId, done, day),
+    env.DB.prepare("DELETE FROM counters WHERE (key IN ('code-day:' || ?1, 'code-tries:' || ?1) OR key LIKE 'code:%:' || ?1 OR key LIKE 'code-try:%:' || ?1) AND NOT EXISTS (SELECT 1 FROM counters WHERE key = ?2 AND day = ?3)").bind(userId, done, day),
     env.DB.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, 1) ON CONFLICT (key, day) DO NOTHING').bind(done, day),
   ]); } catch (error) { log('count_failed', String(error?.message).slice(0, 80)); } // 知らせは止めない
 }
