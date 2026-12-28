@@ -419,8 +419,7 @@ function accountExitText() {
     + tr('Some chats or settings may be on this device only. Deleting them also removes images, memories and unsent changes, including those in other tabs. You cannot undo this. Synced data stays in your account.',
       'この端末にしかない会話や設定があるか、同期を確認できません。削除すると、画像・記憶・未送信の変更（ほかのタブの入力を含む）も消え、元に戻せません。同期済みのデータはアカウントに残ります。');
 }
-const accountClearNote = () => tr('Synced MAGI data will be removed from this device.', '同期済みの MAGI データはこの端末から削除します。');
-const accountProviderNote = () => tr('You may still be signed in to Google or other providers.', 'Google などの外部サービスにはサインインしたままの場合があります。');
+const accountClearNote = () => tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します');
 async function accountLogout(choice = '', all = false) {
   if (accountBusy || !account?.user) return;
   const owner = account.user.ref, before = accountExit?.owner === owner ? accountExit : null;
@@ -1047,7 +1046,6 @@ function renderAccount() {
     add('h3', '', tr('Sign out', 'サインアウト'), view);
     alert(view);
     accountExitControls(view, (key, label, run) => { button(key, label, run, view).className = 'account-method'; }, renderAccount);
-    add('p', 'account-small', accountProviderNote(), view);
   } else if (!user) {
     const view = add('div', 'account-sign-in');
     add('h3', '', tr('Sign in', 'サインイン'), view);
@@ -1123,7 +1121,7 @@ function renderAccount() {
     add('small', '', tr('Opens tk.st', 'tk.st が開きます'),
       button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
     button('logout', tr('Sign out', 'サインアウト'), () => accountLogout(), rows);
-    add('p', 'account-provider', accountClearNote() + ' ' + accountProviderNote());
+    add('p', 'account-provider', accountClearNote());
   }
   if (focus) (box.querySelector(`[data-value="${focus}"]:not(:disabled)`) || panel.querySelector('.agent-page-back')).focus({ preventScroll: true });
 }

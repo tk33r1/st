@@ -22,7 +22,7 @@ function keySet(issuer) {
 const accountApi = env => env.AUTH0_ACCOUNT_API === 'true' ? issuerOf(env) + 'me/' : null;
 export const ASKED = /^(?:(?:ja|en)\.)?me(-signup)?\./; // このトークンも頼んだ1回分の nonce の印。断られたら、頼まずにやり直す（index.js の callback）
 export const langOfNonce = nonce => /^(ja|en)\./.exec(String(nonce || ''))?.[1] || '';
-export async function authorizeRequest(env, { signup = false, connection = null, fresh = false, mark = '', hint = '', ask = true, lang = '' } = {}) {
+export async function authorizeRequest(env, { signup = false, connection = null, mark = '', hint = '', ask = true, lang = '' } = {}) {
   // mark は、戻るページの印（index.js の pageOf）
   const audience = ask && connection && connection === env.AUTH0_PASSKEY_CONNECTION ? accountApi(env) : null;
   const locale = lang === 'ja' || lang === 'en' ? lang : '';
@@ -39,8 +39,8 @@ export async function authorizeRequest(env, { signup = false, connection = null,
     code_challenge_method: 'S256',
     // Auth0 側に残ったセッションで、確認なしにサインインさせない（アプリ間の SSO はしない）
     prompt: 'login',
-    // いま確かめ直したこと（auth_time）を ID トークンに入れてもらう。prompt は、URL を書き換えれば外せてしまう
-    ...(fresh ? { max_age: '0' } : {}),
+    // いま入ったこと（auth_time）を ID トークンに入れてもらい、戻ったところで確かめる（redeemCode）
+    max_age: '0',
     ...(signup ? { screen_hint: 'signup' } : {}),
     ...(connection ? { connection } : {}),
     // メールアドレスの欄に、最初から入れておく
@@ -51,8 +51,11 @@ export async function authorizeRequest(env, { signup = false, connection = null,
   return { url: url.toString(), state, nonce, verifier };
 }
 
+// started は、このサインインを始めた時刻。それより前に入ったままのものは受け取らない（Auth0 の Force Reauthentication の資料の形）。
+// 時計のずれは10秒まで許す
+const CLOCK = 10_000;
 // 認可コードを ID トークンに替えて検証する。トークンは確かめたら捨て、どこにも保存しない。token は、パスワードの有無を1回聞くためだけに返す
-export async function redeemCode(env, { code, nonce, verifier, fresh = false }) {
+export async function redeemCode(env, { code, nonce, verifier, started, fresh = false }) {
   const issuer = issuerOf(env);
   const response = await fetch(new URL('oauth/token', issuer), {
     method: 'POST',
@@ -70,7 +73,8 @@ export async function redeemCode(env, { code, nonce, verifier, fresh = false }) 
     requiredClaims: ['sub', 'nonce', 'exp'],
   });
   if (payload.nonce !== nonce) throw new Error('nonce_mismatch');
-  if (fresh && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
+  if (typeof payload.auth_time !== 'number') throw new Error('no_auth_time');
+  if (!(payload.auth_time * 1000 >= started - CLOCK)) throw new Error('stale_auth');
   const method = methodOf(payload.sub);
   // 出すのをやめた方法の人も、アカウントの削除（fresh）はできるようにする
   if (!method || !fresh && !connectionOf(env, method)) throw new Error('unknown_connection');
