@@ -4814,7 +4814,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-28T08:28:16+09:00",
+          "dateModified": "2026-12-28T11:08:05+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -20726,7 +20726,7 @@ function accountTrustOption(container) {
           row(value, label, () => { accountDialog.close(); window.open(url, '_blank', 'noopener'); });
       } else if (!user || choosing && !leaving) {
         title(choosing ? tr('Switch account', 'アカウントの切り替え') : tr('Sign in', 'サインイン'));
-        text(choosing ? tr(`You stay signed in as ${user.name || 'this account'} until the other sign-in is done.`, `サインインが済むまでは、${user.name || '今のアカウント'} のままです`)
+        text(choosing ? tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します')
           : tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
         note('account-alert');
         if (!account?.enabled) {
@@ -20760,8 +20760,7 @@ function accountTrustOption(container) {
           addBadge(btn, 'passkey');
           hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => start('signup', 'passkey', 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
         }
-        if (choosing) text(accountClearNote(), 'account-small');
-        else accountHelp(accountOptions);
+        accountHelp(accountOptions);
         // 「サインイン」でも、初めての人はアカウントができる。押す前に読めるようにする
         const terms = text('', 'account-small');
         terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
