@@ -1250,6 +1250,30 @@ for (const offline of [false, true]) test(`アカウント: サインアウト�
   assert.deepEqual(texts(api.saved.filter(item => item.id === 'set:magi_memory_v1').at(-1).body), all);
 });
 
+test('アカウント: 残した設定と後の設定を合わせるとき、残した記憶を上限で落とさない', async t => {
+  const { page } = await logoutScreen(t);
+  const got = await page.evaluate(() => {
+    const memory = (from, n) => JSON.stringify({ version: 1, enabled: true, items: Array.from({ length: n }, (_, i) => ({ text: from + i, at: i + 1 })) });
+    const joined = JSON.parse(accountJoinSetting('magi_memory_v1', memory('kept', 30), memory('late', 2))).items.map(item => item.text);
+    const personal = text => JSON.stringify({ version: 1, enabled: true, preferred_name: '', custom_instructions: text });
+    return [joined.length, joined.filter(text => text.startsWith('kept')).length, JSON.parse(accountJoinSetting('magi_personalization_v1', personal('mine'), personal('later'))).custom_instructions, JSON.parse(accountJoinSetting('magi_personalization_v1', personal(''), personal('later'))).custom_instructions, accountJoinSetting('magi_reply_mode', 'fast', 'debate')];
+  });
+  assert.deepEqual(got, [30, 30, 'mine', 'later', 'debate']);
+});
+
+test('アカウント: 開いた直後でも、保存した会話を確かめてから消す', async t => {
+  const { page, api } = await logoutScreen(t);
+  await page.evaluate(async () => { await webHistory.flush(); await runAccountSync(); });
+  await page.evaluate(() => {
+    let open; const ready = new Promise(done => { open = done; }), real = webHistory; let loaded = false;
+    webHistory = new Proxy(real, { get: (one, key) => key === 'loaded' ? loaded : key === 'ready' ? ready : typeof one[key] === 'function' ? one[key].bind(one) : one[key] });
+    accountLogout(); setTimeout(() => { loaded = true; open(); }, 200);
+  });
+  await signedOut(page);
+  assert.equal(api.logouts.length, 1);
+  assert.deepEqual([await ids(page), await page.evaluate(() => localStorage.getItem('magi_memory_v1'))], [[], null]);
+});
+
 test('アカウント: 2つのタブが同時に戻しても、1回だけ戻す', async t => {
   const { page, api } = await logoutScreen(t);
   await page.evaluate(PHOTO);
