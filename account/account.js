@@ -864,7 +864,7 @@
       confirmView(again ? tr('Make a new recovery code?', '回復コードを作り直しますか？') : tr('Make a recovery code?', '回復コードを作りますか？'),
         tr('If you lose your passkey, set a new password from “Can’t sign in to your account?”, sign in with it, and enter this code to get back in.', 'パスキーを失くしたときは、「アカウントにサインインできませんか？」からパスワードを決め直して入り、このコードを入れると戻れます。')
           + (again ? tr(' Your current code will stop working.', 'いまのコードは使えなくなります。') : accountCodesLeft === null ? tr(' Any code you made before will stop working.', '前に作ったコードがあれば、使えなくなります。') : ''),
-        () => showAccountView('manage', 'codes'),
+        () => again && savedPasskey()?.id ? showAccountView('passkey-edit', 'codes') : showAccountView('manage', 'codes'),
         ...verified(['codes-make', tr('Show code', 'コードを表示'), accountMakeCodes], 'codes-start', () => accountStart('codes', undefined, undefined, 'codes-start')), false);
     } else if (accountView === 'password-reset') {
       const after = passwordless() ? tr('Setting it signs you out everywhere.', '決めると、すべての端末でサインアウトします。') : tr('Changing it signs you out everywhere.', '変えると、すべての端末でサインアウトします。');
@@ -995,6 +995,7 @@
       text([key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
       if (key.sure === false) text(accountTotp?.on ? tr('Not confirmed yet. Until it is, we ask for a code on a new browser even when you sign in with a passkey. If it is yours, sign in with it once to confirm it. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、初めてのブラウザでは、パスキーで入るときもコードを聞きます。ご自分のものなら、これで1回サインインすると、確認が済みます。覚えがなければ、外してください。') : tr('Not confirmed yet. Until it is, we ask for a code even when you sign in with a passkey. If it is yours, sign in with it once and enter the code. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、パスキーで入るときもコードを聞きます。ご自分のものなら、これで1回サインインして、コードを入れてください。覚えがなければ、外してください。'));
       if (!accountPasskeyRemovable && accountPasskey === true && !accountPassword && user.methods.length === 1) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'));
+      if (accountCodesLeft && !accountTotp?.on) row('codes', tr('Make a new recovery code', '回復コードを作り直す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('codes'); } });
       if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
       actions.className = 'account-actions';
       const leave = () => { accountKeyDraft = null; showAccountView('manage'); };
@@ -1148,7 +1149,7 @@
         const link = document.createElement('a'), url = URL.createObjectURL(new Blob([whole()], { type: 'text/plain;charset=utf-8' }));
         link.href = url; link.download = 'tk-st-recovery-codes.txt'; accountOptions.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
       }));
-      actions.append(big('totp-done', accountCodesFor === 'passkey' ? tr('I saved it', '保存しました') : tr('I saved them', '保存しました'), () => { accountCodes = null; showAccountView('manage', accountCodesFor === 'passkey' ? 'codes' : 'totp'); })); actions.lastChild.classList.add('primary');
+      actions.append(big('totp-done', accountCodesFor === 'passkey' ? tr('I saved it', '保存しました') : tr('I saved them', '保存しました'), () => { accountCodes = null; showAccountView('manage', accountCodesFor !== 'passkey' ? 'totp' : accountPasskeys.length ? 'passkey-edit-' + accountPasskeys[0].id : 'passkey'); })); actions.lastChild.classList.add('primary');
       accountOptions.append(list, tools, actions);
     } else if (accountView === 'totp') {
       if (accountPasskey === undefined) askPasskey();
@@ -1302,8 +1303,8 @@
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
         keys(tr('Add a passkey', 'パスキーを追加'), '', '', 'passkey', () => showAccountView('passkey'));
-        if (accountCodesLeft !== null) keys(tr('Recovery code', '回復コード'), !accountCodesLeft ? tr('Not made yet. Get back in if you lose your passkey.', '未作成。パスキーを失くしたときに使います。') : accountTotp?.on ? appCodes() : tr('Made. If you lost it, make a new one.', '作成済み。失くしたら作り直してください。'), '', account.enabled && !(accountTotp?.on && accountTotp.ready === false) && 'codes',
-          () => accountTotp?.on ? showAccountView('totp-codes', 'totp-proof') : showAccountView('codes')).classList.toggle('account-warn', accountCodesLeft < (accountTotp?.on ? 3 : 1));
+        // 作ったあとは、パスキーを開いた画面（passkey-edit）で作り直す。認証アプリのある人は、認証アプリの欄で作り直す
+        if (accountCodesLeft === 0 && !accountTotp?.on) keys(tr('Recovery code', '回復コード'), tr('Not made yet. Get back in if you lose your passkey.', '未作成。パスキーを失くしたときに使います。'), '', account.enabled && 'codes', () => showAccountView('codes')).classList.add('account-warn');
       }
       if (accountTotp) {
         const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on;
