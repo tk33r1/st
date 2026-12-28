@@ -1,7 +1,6 @@
 package st.tk.magi;
 
 import android.content.SharedPreferences;
-import java.io.IOException;
 import java.security.UnrecoverableKeyException;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -57,13 +56,21 @@ public class MagiTokenStoreTest {
         assertTrue(store().save(OTHER));
         assertEquals(Set.of(MagiTokenStore.SEALED), prefs.values.keySet()); assertEquals(OTHER, store().read());
     }
-    @Test public void aBusyKeystoreIsNotASignOutUntilItKeepsFailing() throws Exception {
-        MagiTokenStore store = store(); store.save(TOKEN);
-        vault.fails = 1; assertThrows(IOException.class, store::read); assertEquals(TOKEN, store.read());
-        vault.broken = true;
-        for (int i = 0; i < 3; i++) assertThrows(IOException.class, store::read);
-        assertNull(store.read()); assertTrue(prefs.values.containsKey(MagiTokenStore.SEALED));
-        vault.broken = false; assertEquals(TOKEN, store.read());
+    @Test public void waitsForABusyKeystoreAndKeepsWhatItCannotRead() throws Exception {
+        store().save(TOKEN);
+        vault.fails = 2; assertEquals(TOKEN, store().read());
+        vault.broken = true; assertNull(store().read()); assertTrue(prefs.values.containsKey(MagiTokenStore.SEALED));
+        store().forget(TOKEN); assertTrue(prefs.values.containsKey(MagiTokenStore.SEALED));
+        vault.broken = false; assertEquals(TOKEN, store().read());
+        // サインアウトしたら、読めないものも残さない
+        vault.broken = true; store().clear(); assertTrue(prefs.values.isEmpty());
+        prefs.values.put(MagiTokenStore.SEALED, "?"); vault.broken = false; assertNull(store().read());
+    }
+    @Test public void triesToMoveOnlyOncePerStart() throws Exception {
+        prefs.values.put(MagiTokenStore.PLAIN, TOKEN); vault.broken = true;
+        MagiTokenStore store = store(); assertEquals(TOKEN, store.read());
+        vault.broken = false; assertEquals(TOKEN, store.read()); assertEquals(Set.of(MagiTokenStore.PLAIN), prefs.values.keySet());
+        assertEquals(TOKEN, store().read()); assertEquals(Set.of(MagiTokenStore.SEALED), prefs.values.keySet());
     }
     @Test public void unreadableTokenLooksSignedOutButIsKept() throws Exception {
         store().save(TOKEN); byte key = vault.key;

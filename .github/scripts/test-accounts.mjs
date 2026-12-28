@@ -1910,7 +1910,7 @@ test('アプリ: 使っている限り続き、1年使わないと終わる。�
   pass(365); assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user, null);
   await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
   // 消した会話の印は、アプリの期限と同じ1年残す。認証アプリのコードを入れたブラウザの記録は180日のまま
-  const { id } = db.prepare('SELECT id FROM users').get(), put = (app, name, days) => db.prepare('INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) VALUES (?, ?, ?, 1, ?, 0, ?)').run(id, app, name, app === 'magi' ? null : '1', Date.now() - days * DAY);
+  const { id } = db.prepare('SELECT id FROM users').get(), put = (app, name, days) => db.prepare('INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(id, app, name, 1000 + days, app === 'magi' ? null : '1', Date.now() - days * DAY);
   put('magi', 'chat:kept', 364); put('magi', 'chat:old', 366); put('app-browser', 'kept', 179); put('app-browser', 'old', 181); await worker.scheduled({}, ctx.env);
   assert.deepEqual(db.prepare("SELECT app, id FROM sync_items WHERE app IN ('magi', 'app-browser') ORDER BY app").all().map(row => [row.app, row.id]), [['app-browser', 'kept'], ['magi', 'chat:kept']]);
   // ブラウザは、使っていても90日
@@ -1930,6 +1930,9 @@ test('アプリ: 前からの合い鍵は、入り直さずに延びる形へ移
     assert.equal(left(), 10);
     assert.ok(await user({ token })); assert.equal(left(), 365); assert.equal(await user({ cookie: '__Host-st_session=' + token }), null);
   }
+  // 開かないままの分も、毎日の片付けで移る。使った日から1年。ブラウザの分は変えない
+  old(); db.prepare('UPDATE web_sessions SET used_at = used_at - ? WHERE secret_hash = ?').run(20 * DAY, hash); await worker.scheduled({}, ctx.env); assert.equal(left(), 345);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM web_sessions WHERE expires_at - created_at = 90 * 86400000').get().n, 1);
   // ブラウザの Cookie の値を合い鍵として送っても通らず、期限も延びない
   const secret = web.jar.get('__Host-st_session'), row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(secretHash), secretHash = await sha256(secret), before = row();
   assert.equal(await user({ token: secret }), null); assert.deepEqual(row(), before); assert.ok(await user({ cookie }));

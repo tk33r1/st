@@ -126,7 +126,7 @@ async function currentUser(request, env, secret = fromApp(request) ? appToken(re
      WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND (s.used_at > ?3 OR ${lasting('s')}) AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
-  // アプリの合い鍵とブラウザの Cookie は、互いに使えない（ブラウザのセッションを、長いほうの期限にさせない）。端末の名前が無い行は、一覧を作る前からのもの
+  // アプリの合い鍵とブラウザの Cookie は、互いに使えない（ブラウザのセッションを、長いほうの期限にさせない）。端末の名前が無い行は、一覧を作る前（2026-12-26 より前）からのもので、どちらか分からない。30日使わなければ終わるので、2027年2月からは、名前が無ければアプリとして通さない形（: false）にしてよい
   const named = row.device ? JSON.parse(row.device).browser === 'app' : app;
   if ((row.lasting ? true : named) !== app) return null;
   if (!noted.get(request)?.user) note(request, { user: row.id }); // 途中の操作を始めた人のほうを残す（別のタブで人が替わっていることがある）
@@ -1537,6 +1537,9 @@ export default {
     if (event.cron === RESET_CRON) return settleResets(env, now);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
+      // 延びる形になる前からのアプリの合い鍵を、次に使うのを待たずに移す（2027年2月には残っていないので、この文は外してよい）
+      env.DB.prepare(`UPDATE web_sessions SET expires_at = used_at + ${APP_IDLE} WHERE used_at > ?1 AND expires_at > ?2 AND NOT (${lasting('web_sessions')})
+        AND EXISTS (SELECT 1 FROM sync_items d WHERE d.user_id = web_sessions.user_id AND d.app = 'device' AND d.id = web_sessions.secret_hash AND json_extract(d.body, '$.browser') = 'app')`).bind(now - SESSION_IDLE, now),
       env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE),
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
       // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
