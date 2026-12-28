@@ -66,7 +66,7 @@ addEventListener('pageshow', function () { busy = false; document.querySelectorA
 // app は、認証アプリを登録した人。recovery は、その人がリカバリーコードを入れるとき。rescue は、パスキーを使えず、パスワードとリカバリーコードで入る人（app と recovery も付く）。spent は、まちがいが続いて、もう試せないとき
 // notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
 export function codePage(headers, { ja, path, app, recovery, rescue, spent, waiting, coded, minutes, notice, broken, back, status = 200 }) {
-  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue ? 'badonly' : notice] : null;
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && (!(app && spent) || notice === 'blocked') && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue ? 'badonly' : notice] : null;
   const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', 'リカバリーコードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄とリカバリーコードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
@@ -113,7 +113,7 @@ if (next) {
 } catch (_) {}
 // アプリへ戻れる残りが3分になったら出す。裏にいる間はタイマーが止まることがあるので、戻ったときにも見直す
 var limit = document.querySelector('.limit'), end = limit && Date.now() + Number(next.dataset.left);
-function remain() { var left = end - Date.now(); limit.hidden = left > 180000; limit.textContent = left > 0 ? limit.dataset.left.replace('{m}', Math.max(1, Math.floor(left / 60000))) : limit.dataset.over; }
+function remain() { var left = end - Date.now(); limit.hidden = left > 180000; var text = left >= 60000 ? limit.dataset.left.replace('{m}', Math.floor(left / 60000)) : left > 0 ? limit.dataset.soon : limit.dataset.over; if (limit.textContent !== text) limit.textContent = text; }
 if (limit) { remain(); setInterval(remain, 10000); addEventListener('visibilitychange', remain); addEventListener('pageshow', remain); }
 var code = document.querySelector('output'), copy = document.querySelector('.copy'), told = document.querySelector('.told'), back;
 if (copy) copy.addEventListener('click', function () {
@@ -130,7 +130,7 @@ export function savePage(headers, { ja, code, next, used, left }) {
 <div class="code"><output translate="no">${escaped(code)}</output><button type="button" class="copy" aria-label="${tr('Copy recovery code', 'リカバリーコードをコピー')}" data-done="${tr('Copied', 'コピーしました')}" data-failed="${tr('Could not copy. Select the code to copy it.', 'コピーできませんでした。コードを選んでコピーしてください。')}">
 <svg class="off" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></button></div>
 <p class="told" role="status"></p>${left ? `
-<p class="lead limit" role="status" data-left="${tr('Continue within {m} min.', '{m}分以内に続けてください。')}" data-over="${tr('Time is up. Go back to the app and sign in again.', '時間切れです。アプリに戻って、もう一度サインインしてください。')}" hidden></p>` : ''}
+<p class="lead limit" role="status" data-left="${tr('Continue within {m} min.', '{m}分以内に続けてください。')}" data-soon="${tr('Continue now. Less than 1 min left.', 'あと1分もありません。続けてください。')}" data-over="${tr('Time is up. Go back to the app and sign in again.', '時間切れです。アプリに戻って、もう一度サインインしてください。')}" hidden></p>` : ''}
 <a class="button next" data-left="${left || 600_000}" href="${escaped(next)}">${tr('Continue', '続ける')}</a>` : `
 <p class="lead">${tr('If you did not save it, make a new one in Manage account.', '保存していなければ、「アカウントの管理」で作り直してください。')}</p>
 <a class="button on" hidden>${tr('Continue signing in', 'サインインを続ける')}</a>
@@ -138,6 +138,7 @@ export function savePage(headers, { ja, code, next, used, left }) {
 }
 
 const appBody = ({ tr, path, other, recovery, rescue, spent, note, back }) => spent ? `
+${note ? `<p class="note bad" role="alert">${tr(note[0], note[1])}</p>` : ''}
 <p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : `
 <p class="lead">${rescue ? tr('Enter your saved recovery code instead of using your passkey.', 'パスキーの代わりに、<wbr>保存したコードを入れてください。')

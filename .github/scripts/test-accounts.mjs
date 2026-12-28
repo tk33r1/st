@@ -1602,6 +1602,10 @@ test('パスキーのリカバリーコード: 回線を変えても、アカウ
   const pc = await blocked(ctx); assert.equal(where(await codeAnswer(pc, { recovery: code })), '/#account=signed-in-rescued'); assert.equal(at(), 1); // 合えば、新しいコードは 1 から
   shutAgain(ctx); db.exec("UPDATE sync_items SET body = '100' WHERE id LIKE 'code:%'"); ctx.auth0.mails.length = 0; ctx.env.DB.db.exec("INSERT OR REPLACE INTO counters (key, day, count) VALUES ('notice-all', date('now'), 15)"); { const pc = await blocked(ctx); assert.equal(where(await codeAnswer(pc, { recovery: 'aaaa-aaaa-aaaa-aaaa' })), '/user/code?s=blocked&r=1'); } assert.equal(codeRows(ctx), 0); assert.equal(ctx.auth0.mails.length, 1); assert.doesNotMatch(ctx.auth0.mails.at(-1).text, /何もしなくて/); assert.match(ctx.auth0.mails.at(-1).subject, /リカバリーコードを止めました/);
   shutAgain(ctx); assert.equal(await browser(ctx).signIn(PWD), 'password-off'); me.saved = ''; await me.signIn(KEYED); assert.ok(me.saved); assert.equal(at(), 1); // パスキーで入ると、新しいものが渡る
+  // 5回目のまちがいで止まっても、止めたことを画面に出す。専用の枠が一杯でも、ほかの枠で知らせる
+  shutAgain(ctx); db.exec("UPDATE sync_items SET body = '96' WHERE id LIKE 'code:%'"); db.exec('DELETE FROM counters'); db.exec("INSERT INTO counters (key, day, count) VALUES ('notice-blocked', date('now'), 5)"); ctx.auth0.mails.length = 0;
+  const last = await blocked(ctx); let end; for (let i = 0; i < 5; i++) end = where(await codeAnswer(last, { recovery: 'aaaa-aaaa-aaaa-aaaa' })); assert.equal(end, '/user/code?s=blocked&r=1'); assert.equal(codeRows(ctx), 0); assert.match(ctx.auth0.mails[0].subject, /リカバリーコードを止めました/);
+  assert.match(await (await last.send('GET', end, { headers: { 'Accept-Language': 'ja' } })).text(), /リカバリーコードを止めました/);
 });
 
 test('パスキーのリカバリーコード: 作れなくてもサインインは済み、Android アプリへの合図は保存する間も使える', async () => {

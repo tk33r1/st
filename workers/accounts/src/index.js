@@ -927,7 +927,9 @@ async function missed(env, userId, log) {
   const gone = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key' AND CAST(body AS INTEGER) > ?2 RETURNING 1").bind(userId, MISSES).first();
   if (!gone) return true; // 同時に届いた、もう片方が消した
   log('codes_blocked', 'totp');
-  await notify(env, userId, await subsOf(env, userId), 'codes-blocked', log);
+  // 専用の枠が一杯なら、ほかの知らせの枠で送る
+  const subs = await subsOf(env, userId);
+  if (!await notify(env, userId, subs, 'codes-blocked', log, { own: true })) await notify(env, userId, subs, 'codes-blocked', log);
   return true;
 }
 const putRow = (env, userId, id, rev, body, at = Date.now(), mark = null) => env.DB.prepare(
@@ -943,7 +945,7 @@ async function recoveryRows(env, userId, mark, count) {
 // メールの枠はサインインのコードと分ける（一緒にすると、登録と解除を繰り返すだけで、みんなのコードが止まる）。1人は合わせて5通、作って7日たたないアカウントは全部で5通まで
 const NOTICE_DAILY = { person: 5, all: 15, young: 5, blocked: 5 };
 // to は、アドレスを聞く方法（Auth0 の sub）を、先に見る順に。もう消えていて聞けないときは、先に聞いておいたアドレス（{ email }）
-async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person, method, code } = {}) {
+async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person, method, code, own } = {}) {
   if (!deletable(env) || !env.RESEND_API_KEY || !(to.email || to.length)) return;
   const counted = [], day = new Date().toISOString().slice(0, 10);
   let sending = false;
@@ -952,7 +954,7 @@ async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person,
   try {
     const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
     // コードを止めた知らせは、ほかの知らせの枠に入れない（送れないと、本人が使えないコードを持ち続ける）。1人1日1通、全員で5通まで
-    const used = kind === 'codes-blocked' ? [[`notice-blocked:${userId}`, 1], ['notice-blocked', NOTICE_DAILY.blocked]] : [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
+    const used = own ? [[`notice-blocked:${userId}`, 1], ['notice-blocked', NOTICE_DAILY.blocked]] : [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
     for (const [name, most] of used) {
       if (!await counter(env)(name, most)) { log('code_limit', name.split(':')[0]); return void await forget(); }
       counted.push(name);
