@@ -1567,7 +1567,7 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   // 消えたのに返事が届かなくても、前のコードは使えない。足したばかりの方法で確かめた人には、いまは渡さない
   g.auth0.methods[1].push(OLDKEY('passkey|5')); const kept = hash(); g.auth0.passkeyStatus = 99; assert.equal(await drop('passkey|4'), 'passkey-kept'); g.auth0.passkeyStatus = 0; assert.equal(it.codes.length, 1); assert.equal(codeRows(g), 1); assert.notEqual(hash(), kept);
   // 返事が失敗でも、代わりを渡す。やり直しで一覧にもう無いとき、全部を外す途中で止まったときも同じ
-  g.auth0.passkeyStatus = 502; const was = hash(); assert.equal(await drop('passkey|4'), 'passkey-kept'); assert.equal(it.codes.length, 1); assert.notEqual(hash(), was); assert.match(g.auth0.mails.at(-1).subject, /回復コードを作り直しました/);
+  g.env.DB.db.exec('DELETE FROM counters'); g.auth0.passkeyStatus = 502; const was = hash(); assert.equal(await drop('passkey|4'), 'passkey-kept'); assert.equal(it.codes.length, 1); assert.notEqual(hash(), was); assert.match(g.auth0.mails.at(-1).subject, /回復コードを作り直しました/);
   await it.finish(await it.start({ intent: 'passkey-remove' }), { ...KEYED, auth_time: nowSeconds() }); assert.equal(await it.remove('passkey-remove'), 'passkey-kept'); assert.equal(it.codes.length, 1); g.auth0.passkeyStatus = 0;
   g.env.DB.db.exec(`UPDATE identities SET created_at = ${Date.now() - 1000} WHERE method = 'passkey'; UPDATE identities SET created_at = 1 WHERE method = 'google'`); assert.equal(await drop('passkey|4'), 'passkey-removed'); assert.deepEqual(it.codes, []); assert.equal(codeRows(g), 0);
 });
