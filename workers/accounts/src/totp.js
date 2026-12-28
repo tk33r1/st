@@ -1,9 +1,9 @@
-// 認証アプリのコード（TOTP、RFC 6238）と回復コード。I/O は持たない。
+// 認証アプリのコード（TOTP、RFC 6238）とリカバリーコード。I/O は持たない。
 // コードは SHA-1・6桁・30秒。Google Authenticator は、ほかの指定を読まない（google-authenticator の Key Uri Format）
 import { base64url, timingSafeEqual } from './util.js';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', STEP = 30_000, encoder = new TextEncoder();
-const SECRET_BYTES = 20, RECOVERY_BYTES = 10; // 鍵は160ビット（RFC 4226 の勧め）、回復コードは80ビット（NIST SP 800-63B-4 は64ビット以上）
+const SECRET_BYTES = 20, RECOVERY_BYTES = 10; // 鍵は160ビット（RFC 4226 の勧め）、リカバリーコードは80ビット（NIST SP 800-63B-4 は64ビット以上）
 // 認証アプリの予備は、スマートフォンが無いたびに使うので10個。パスキーの復旧だけに使う人は1個（NIST SP 800-63B-4 の 4.2.1.1 は、登録のときに1つ渡し、使ったら新しいものに替えるよう求める）
 export const RECOVERY_CODES = 10;
 
