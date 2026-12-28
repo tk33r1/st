@@ -332,7 +332,7 @@ the size limit while reading. Public HTTP URLs are supported through the app's n
 (`res/xml/network_security_config.xml`, since 7.4); chat still uses its fixed HTTPS endpoint. Native builds do
 not register the PWA service worker and remove old app-shell registrations.
 
-Speech uses `@capacitor-community/speech-recognition` 8.0.0 (its Java source is identical to 7.0.1, so the same patch applies). The deterministic
+Speech uses `@capacitor-community/speech-recognition` 9.0.0 (its Java source is identical to 8.0.0 and 7.0.1, so the same patch applies). The deterministic
 `postinstall` script `scripts/patch-speech.cjs` adds final-result and error events,
 tags events with the recognition session ID, and resolves the stop promise
 in its Android implementation; run it after any install that used
