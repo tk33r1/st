@@ -562,8 +562,8 @@ async function callback(request, env, log, ctx) {
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
   note(request, { intent: transaction.intent, ...transaction.user_id && { user: transaction.user_id } });
-  // 「パスキーで続ける」から来た分には、最初に始めたときからの期限と、入り直す人の Auth0 側の ID が付いている（toPasskey）
-  const [, due, resumed] = transaction.intent === 'login' && /^(\d+) (.+)$/.exec(transaction.method || '') || [], limit = due ? Number(due) : Infinity;
+  // 「パスキーで続ける」から来た分には、最初に始めたときからの期限が付いている（toPasskey）
+  const due = transaction.intent === 'login' && parseInt(transaction.method, 10), resumed = due > 0, limit = resumed ? due : Infinity;
   if (Date.now() > limit) return back('expired', done);
   // Auth0 で取り消したか失敗したら、残してある前の画面に戻す。リカバリーコードも入れられる
   const again = async (result, notice = 'failed') => resumed && await env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first()
@@ -575,7 +575,7 @@ async function callback(request, env, log, ctx) {
   const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
     log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
-    const { url, browser: fresh } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await (resumed ? addressOf(env, resumed) : hintOf(env, transaction.user_id)), lang },
+    const { url, browser: fresh } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id), lang },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method, ...resumed && { browser } });
     note(request, { result: 'retry' });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': fresh } });
@@ -831,15 +831,15 @@ async function codeView(request, env) {
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面に戻して、ほかの方法を選べるようにする
     back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : '#account=sign-in'), status: waiting ? 200 : 410 });
 }
-// パスキーがあるのに、パスワードで入ってきた人の「パスキーで続ける」。Auth0 の画面を、メールアドレスを入れた形で開き直す（パスキーの画面だけを直接開く方法は、Auth0 に無い）。
+// パスキーがあるのに、パスワードで入ってきた人の「パスキーで続ける」。Auth0 のサインインの画面を開き直す（パスキーの画面だけを直接開く方法は、Auth0 に無い）。
+// メールアドレス（login_hint）は渡さない。渡すと Auth0 は、パスキーのボタンがある画面を飛ばして、パスワードの画面を出す
 // パスワードで入ってきた分は残し、待つ時間も延ばすので、パスキーが使えずに前の画面へ戻っても、リカバリーコードを入れられる。
 // until は、最初に始めたときからの期限。アプリは、始めて15分を過ぎた戻りを受け取らないので、入り直しても延ばさない
-const addressOf = (env, sub) => management(env).then(call => emailOf(call, [sub])).catch(() => '');
-async function toPasskey(request, env, key, { page, challenge, sub, until }, browser, lang) {
+async function toPasskey(request, env, key, { page, challenge, until }, browser, lang) {
   if (!allowed(env, 'login') || page === 'app' && !appOpen(env)) return toCode(env, 'failed', page, null, false, lang);
   if (until - Date.now() < 60_000) { await env.DB.prepare('DELETE FROM login_transactions WHERE state_hash = ?1 AND used = 5').bind(key).run(); return toCode(env, 'expired', page, null, false, lang); } // 進んでも、戻るまでに切れる
   if (!await counter(env)(await ipKey(env, request, page === 'app' ? 'app-login' : 'login'), DAILY.login)) return toCode(env, 'limit', page, null, false, lang);
-  const { url, browser: kept } = await begin(env, { connection: connectionOf(env, 'passkey'), mark: page && '.' + page + (challenge && '.' + challenge), hint: await addressOf(env, sub), lang }, { intent: 'login', method: until + ' ' + sub, browser });
+  const { url, browser: kept } = await begin(env, { connection: connectionOf(env, 'passkey'), mark: page && '.' + page + (challenge && '.' + challenge), lang }, { intent: 'login', method: String(until), browser });
   await env.DB.prepare('UPDATE login_transactions SET expires_at = ?2 WHERE state_hash = ?1 AND used = 5').bind(key, Math.min(until, Date.now() + MAIL_CODE)).run();
   return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': kept } });
 }
