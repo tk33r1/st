@@ -20051,7 +20051,7 @@ function accountLeftover(ref, waited) {
   if (local) accountMarkLeft();
   const s = accountSync.state();
   if (s.on || s.left && s.owner === ref) accountSync.turnOff(); // 間に使った人の変更を、持ち主の変更として続きから送らない
-  if (!local) accountClearSettings();
+  if (!local) accountClearSettings(null, accountEditing());
   return local;
 }
 function accountCanClear(copy, owner, report) {
@@ -20402,7 +20402,7 @@ function accountTrustOption(container) {
         if (personal?.custom_instructions?.trim()) return true;
         const mem = JSON.parse(localStorage.getItem('magi_memory_v1') || 'null');
         if (Array.isArray(mem?.items) && mem.items.length) return true;
-      } catch (_) {}
+      } catch (_) { return true; } // 読めないものは、無いとみなさず本人に聞く
       return false;
     }
     async function accountClearLocalMagi(unchanged, settings) {
@@ -20415,7 +20415,7 @@ function accountTrustOption(container) {
     async function accountResolveOtherOwner(clearLocal) {
       const owner = account?.user?.ref;
       if (!owner || !accountOtherOwner) return; // 別のタブで選び終わっていた
-      if (accountSyncing()) { accountOtherOwner = false; accountDialog.close(); paintAccountButton(); return; } // 別のタブが先に始めていた。混ぜ終えた会話を消さない
+      if (accountSyncing()) { accountOtherOwner = false; accountDialog.close(); paintAccountButton(); showToast(tr('Another tab already chose. Sync has started and nothing was cleared.', 'ほかのタブで先に選んだので、同期を始めています。ここでは何も消していません。'), 'info'); return; } // 別のタブが先に始めていた。混ぜ終えた会話を消さない
       if (clearLocal) await accountClearLocalMagi();
       if (account?.user?.ref !== owner) return;
       accountOtherOwner = false;
@@ -20772,7 +20772,8 @@ function accountTrustOption(container) {
         const left = accountSync.state().owner, mixed = left === owner; // 同期を止めている間に、ほかの人が使っていた。本人の未同期の会話も残っているので、消すのを勧めない
         title(tr('Previous account data found', '別のアカウントのデータが残っています'));
         text(mixed ? tr('Chats or settings on this device were changed while another account was in use. Clearing also removes your chats that are not saved to your account.',
-          '別のアカウントで使っていた間に、この端末の会話や設定が変わっています。消すと、アカウントに保存していないあなたの会話も消えます。') : tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.',
+          '別のアカウントで使っていた間に、この端末の会話や設定が変わっています。消すと、アカウントに保存していないあなたの会話も消えます。') : left === '?' ? tr('It is not certain whose MAGI chats or settings these are. Clearing also removes your chats that are not saved to your account.', 'この端末に残っている会話や設定が、だれのものか確かめられません。消すと、アカウントに保存していないあなたの会話も消えます。')
+          : tr('This device still has MAGI chats or settings from a different account. Choose how to proceed before syncing.',
           'この端末に、前に使っていた別アカウントの MAGI の会話や設定が残っています。同期を始める前に扱いを選んでください。'), 'account-lead');
         note('account-alert');
         const keep = mixed || left === '?', clearBtn = big('switch-clear', keep ? tr('Clear local data and sync', 'この端末の履歴を消して同期') : tr('Clear local data and sync (Recommended)', 'この端末の履歴を消して同期（推奨）'), () => accountAction(() => accountResolveOtherOwner(true)));
@@ -20841,6 +20842,7 @@ function accountTrustOption(container) {
       if (overlayActive() || accountDialog.open || magiExpanded()) return;
       closeSuggest();
       accountOpener = opener || accountButton;
+      accountAttempt++; // 閉じる前に始めた切り替えは、開き直しても続けない
       if (!account?.user) accountView = view || (accountNote ? 'signin' : '');
       else if (view) accountView = view;
       positionAnchoredDialog(accountDialog, accountButton);
