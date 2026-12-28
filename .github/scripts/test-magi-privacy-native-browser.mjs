@@ -144,20 +144,27 @@ try {
   // サインアウトで端末を消すのを待つ間に書いたものを残す。Android は Web と別の順で消すので、待つ所ごとに確かめる
   await page.evaluate(() => {
     let signed = true;
-    window.Capacitor.Plugins.MagiAccount = { request: async ({ path }) => {
+    window.syncItems = new Map(); window.syncRev = 0; // 偽の同期サーバー
+    window.Capacitor.Plugins.MagiAccount = { request: async ({ path, body }) => {
       if (path === 'session') return { status: 200, body: JSON.stringify({ enabled: true, methods: ['google'], user: signed ? { ref: 'tester', epoch: 1, name: 'T', methods: ['google'] } : null }) };
       if (path === 'logout') { signed = false; return { status: 200, body: '{"user":null}' }; }
+      if (path === 'magi/sync') return { status: 200, body: JSON.stringify({ results: JSON.parse(body).items.map(item => {
+        const now = syncItems.get(item.id);
+        if (now && now.rev !== item.base) return { ...now, status: 'conflict' };
+        syncItems.set(item.id, { id: item.id, rev: ++syncRev, body: item.body });
+        return { id: item.id, rev: syncRev, status: 'ok' };
+      }) }) };
+      if (path.startsWith('magi/sync?')) return { status: 200, body: JSON.stringify({ items: [...syncItems.values()].filter(item => item.rev > Number(new URLSearchParams(path.split('?')[1]).get('since'))).sort((a, b) => a.rev - b.rev), cursor: syncRev, more: false }) };
       return { status: 503, body: '{}' };
     } };
+    window.signIn = async () => { signed = true; account = null; await refreshAccount(); };
     window.signOut = async (where, write) => {
-      signed = true; account = null; await refreshAccount();
+      await signIn();
       agentHistory = [{ role: 'user', content: 'old question' }]; syncCurrentToSaved(); await nativeHistory.flush();
       const target = where === 'conversation' ? nativeConversation : nativeHistory, clear = target.clear;
       target.clear = async (...args) => { if (where === 'conversation') write(); const result = await clear.apply(target, args); if (where === 'history') write(); return result; };
       try {
         await accountLogout();
-        if (accountExit?.phase !== 'choose') throw new Error('should ask first');
-        await accountLogout('clear');
       } finally { target.clear = clear; }
       await nativeHistory.flush();
       return { user: account.user, saved: agentStoredSessions().length, talk: agentHistory.length, input: agentInput.value, shared: agentShared?.title || '',
@@ -173,8 +180,8 @@ try {
   const out = async (where, write, expected) => {
     const { note, ...rest } = await page.evaluate(`signOut(${JSON.stringify(where)}, ${write})`);
     assert.deepEqual(rest, { ...empty, ...expected }, where + ' ' + write);
-    if (Object.keys(expected).length) assert.match(note, /Local data may remain/);
-    else assert.match(note, /MAGI data saved on this device was cleared\.$/);
+    if (Object.keys(expected).length) assert.match(note, /MAGI data is still on this device/);
+    else assert.equal(note, 'Signed out.');
     await page.evaluate(() => { closeAgentPanels(); resetAgent(); });
   };
   await out('history', '() => {}', {});
@@ -183,6 +190,30 @@ try {
     await out(where, '() => window.writeSettings()', { settings: 'new instructions' });
   }
   await out('history', "() => { agentShared = cleanAgentShared({ title: 'ARTICLE', text: 'body', url: '' }); persistSharedDocument(); }", { shared: 'ARTICLE' });
+  // 写真は、履歴の小さい画像と共有した記事だけを送り、元のファイルは名前も送らずに消す
+  const photo = 'a'.repeat(64) + '.jpg';
+  disk.files.set('DATA:magi/images/' + photo, Buffer.from([255, 216, 0, 1, 2, 250]).toString('base64'));
+  const left = await page.evaluate(async photo => {
+    await signIn();
+    await agentStoreSessions([{ id: 'photo', timestamp: 43, title: 'Photo', shared: { title: 'ARTICLE', text: 'body', url: '' }, history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' }, file: photo }] }] }]);
+    await accountLogout(); await nativeHistory.flush();
+    return [account.user, agentStoredSessions().length];
+  }, photo);
+  assert.deepEqual([left, disk.files.has('DATA:magi/images/' + photo)], [[null, 0], false]);
+  const sent = await page.evaluate(() => syncItems.get('chat:photo').body);
+  assert.deepEqual([sent.shared.title, sent.history[0].content[0]], ['ARTICLE', { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }]);
+  // 同期で続きを受け取っても、元の写真とのつながりを失わない
+  assert.deepEqual(await page.evaluate(async photo => {
+    closeAgentPanels();
+    await signIn(); await accountAutoSync(false, true); await runAccountSync();
+    const row = agentStoredSessions().find(row => row.id === 'photo');
+    await agentStoreSessions([{ ...row, history: [{ ...row.history[0], content: [{ ...row.history[0].content[0], file: photo }] }] }]);
+    const at = syncItems.get('chat:photo');
+    syncItems.set('chat:photo', { ...at, rev: ++syncRev, body: { ...at.body, timestamp: 90, history: [...at.body.history, { role: 'assistant', content: 'cat' }] } });
+    await runAccountSync();
+    const now = agentStoredSessions().find(row => row.id === 'photo');
+    return [now.history.length, now.history[0].content[0].file, now.shared.title];
+  }, photo), [2, photo, 'ARTICLE']);
   assert.deepEqual(errors, []);
   console.log('Android mock: input, settings and shared article written while signing out are kept PASS');
   console.log('Android mock: document visibility/removal, background preflight cancellation, explicit retry and no temporary file writes PASS');

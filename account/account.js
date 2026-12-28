@@ -255,9 +255,26 @@
     renderAccount(true);
   }
 
+  // トップページや MAGI で、つながらないままサインアウトした（ACCOUNT_LOGOUT の accountFinishGone と同じ）。残りを終わらせ、サインインしていないものとして見せる
+  async function accountFinishGone(current) {
+    const key = 'tk.account.gone';
+    let gone = null;
+    try { gone = localStorage.getItem(key); } catch (_) {}
+    if (gone === null) return current;
+    if (current.user?.ref === gone) {
+      const before = account;
+      account = current;
+      const sent = accountRequest('POST', 'logout', { all: false }, true);
+      account = before;
+      try { await sent; } catch (error) { if (error.status !== 401) return { ...current, user: null }; }
+      current = { ...current, user: null };
+    }
+    if (localStorage.getItem(key) === gone) localStorage.removeItem(key);
+    return current;
+  }
   async function refreshAccount() {
     const before = account;
-    const current = await accountRequest('GET', 'session');
+    const current = await accountFinishGone(await accountRequest('GET', 'session'));
     if (account !== before) return account;
     if (before && before.user?.ref !== current.user?.ref) {
       accountDeleting = false;
@@ -353,6 +370,8 @@
     accountBusy = true; accountBusyValue = buttonValue; setNote(''); renderAccount();
     try { passwordless() ? sessionStorage.setItem(accountBareKey, account.user.ref) : sessionStorage.removeItem(accountBareKey); } catch (_) {}
     try {
+      if (!account?.user) await refreshAccount(); // 終わっていないサインアウトを、先に終わらせる
+      if (localStorage.getItem('tk.account.gone') !== null) throw new Error('sign_out_pending');
       const { url } = await accountRequest('POST', 'login', { intent, method, page: 'account', lang: currentLang, ...more });
       try {
         sessionStorage.setItem(accountFlowKey, String(Date.now()));
@@ -590,7 +609,7 @@
   function accountSignOut(all = false) {
     if (!account?.user) return;
     sessionStorage.setItem('tk.logout', JSON.stringify({ owner: account.user.ref, at: Date.now(), all }));
-    setNote(tr('Checking local chats before signing out…', 'サインアウト前に端末の会話を確認しています…'), 'info');
+    setNote(tr('Signing out…', 'サインアウトしています…'), 'info');
     location.assign('/#account=sign-out');
   }
 
