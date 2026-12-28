@@ -1204,7 +1204,8 @@ for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI �
     await page.waitForFunction(() => account && webHistory.loaded);
     assert.deepEqual(await page.evaluate(() => [account.user, localStorage.getItem('tk.account.gone')]), [null, 'tester']);
     api.failed = false;
-    await page.evaluate(() => refreshAccount());
+    await page.evaluate(() => window.dispatchEvent(new Event('online'))); // 開いたままでも、つながったら終わらせる
+    await page.waitForFunction(() => localStorage.getItem('tk.account.gone') === null);
     assert.deepEqual([api.signed, await page.evaluate(() => [account.user, localStorage.getItem('tk.account.gone'), agentStoredSessions().length])], [false, [null, null, 0]]);
     // 入り直したサインインは終わらせない
     await back(page, api);
@@ -1281,6 +1282,43 @@ test('アカウント: 履歴をすべて削除して同期が止まっていて
   await signedOut(page);
   assert.deepEqual(await remains(page), NOTHING);
   assert.ok(api.saved.some(item => item.id === 'chat:after') && api.saved.every(item => item.body !== null)); // アカウントの会話は消さない
+});
+
+test('アカウント: 移行前の保存が残っていても、読めなくても、サインアウトを止めない', async t => {
+  for (const kind of ['取り込み済み', '古い画面が後から書いた', '壊れている']) {
+    const { page, api, click } = await logoutScreen(t);
+    await page.evaluate(async kind => {
+      await webHistory.flush();
+      const rows = kind === '取り込み済み' ? agentStoredSessions() : [{ id: 'older', timestamp: 7, title: 'Older', history: [{ role: 'user', content: 'from an older tab' }] }];
+      localStorage.setItem('magi_saved_sessions', kind === '壊れている' ? '[{"id":"x"' : JSON.stringify(rows));
+    }, kind);
+    await click('logout');
+    await signedOut(page);
+    assert.deepEqual([await remains(page), await page.evaluate(() => localStorage.getItem('magi_saved_sessions'))], [NOTHING, null], kind);
+    assert.equal(api.saved.some(item => item.id === 'chat:older'), kind === '古い画面が後から書いた');
+  }
+});
+
+test('アカウント: 瞑想の進みと実績も送ってから消し、待つ間に別のタブが足した会話を、送ったものとして消さない', async t => {
+  const { page, api, click } = await logoutScreen(t);
+  await page.evaluate(() => webHistory.flush());
+  const tab = await page.context().newPage();
+  await tab.goto('http://localhost/');
+  await tab.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded && agentStoredSessions().length === 1);
+  await page.bringToFront();
+  const calls = [];
+  let release, gate = new Promise(done => { release = done; });
+  for (const name of ['meditation', 'achievements']) await page.route('**/user/api/' + name, async route => { calls.push(name); if (name === 'meditation') await gate; return route.fulfill({ json: name === 'meditation' ? { stage: 1 } : { achievements: route.request().postDataJSON() } }); });
+  await page.evaluate(() => { applyMeditationStage(1); });
+  const asked = page.waitForRequest('**/user/api/meditation');
+  await click('logout');
+  await asked;
+  await tab.evaluate(async () => { await agentStoreSessions([...agentStoredSessions(), { id: 'other', timestamp: 80, title: 'Other', history: [{ role: 'user', content: 'from another tab' }] }]); await webHistory.flush(); });
+  release();
+  await signedOut(page);
+  assert.ok(calls.includes('meditation'));
+  assert.ok(api.saved.some(item => item.id === 'chat:other'));
+  assert.deepEqual(await remains(page), NOTHING);
 });
 
 test('アカウント: 開いた直後でも、保存した会話を確かめてから消す', async t => {

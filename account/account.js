@@ -371,6 +371,7 @@
     try { passwordless() ? sessionStorage.setItem(accountBareKey, account.user.ref) : sessionStorage.removeItem(accountBareKey); } catch (_) {}
     try {
       if (!account?.user) await refreshAccount(); // 終わっていないサインアウトを、先に終わらせる
+      if (localStorage.getItem('tk.account.gone') !== null) throw new Error('sign_out_pending');
       const { url } = await accountRequest('POST', 'login', { intent, method, page: 'account', lang: currentLang, ...more });
       try {
         sessionStorage.setItem(accountFlowKey, String(Date.now()));
