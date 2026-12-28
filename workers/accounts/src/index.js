@@ -226,7 +226,8 @@ async function sessionOf(env, user, again = false) {
   }
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
+    // kept は、同期できない内容をサインアウトのときに端末へ残すための鍵。サインインしている本人にだけ渡し、保存はしない
+    user: { ref: await refOf(user.id), kept: await hmac(env.IP_SALT, 'kept:' + user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
       meditation: progress.results[0]?.rev ?? 0, achievements: JSON.parse(achieved.results[0]?.body || NO_ACHIEVEMENTS) },
   };
 }

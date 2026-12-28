@@ -214,6 +214,21 @@
     } catch (_) {}
   }
 
+  // サインアウトのときに、同期できずに暗号化して残した内容。アカウントが無くなると開けないので、一緒に消す（トップページの ACCOUNT_LOGOUT）
+  function clearKept(owner) {
+    try {
+      const list = (JSON.parse(localStorage.getItem('tk.account.kept') || '[]') || []).filter(ref => ref !== owner);
+      if (list.length) localStorage.setItem('tk.account.kept', JSON.stringify(list)); else localStorage.removeItem('tk.account.kept');
+      const request = indexedDB.open('magi-kept', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('kept');
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction('kept', 'readwrite');
+        tx.objectStore('kept').delete(IDBKeyRange.bound(owner, owner + '/\uffff'));
+        tx.oncomplete = tx.onabort = () => db.close();
+      };
+    } catch (_) {}
+  }
+
   function markSyncLeft(owner, deleted = false) {
     try {
       const raw = localStorage.getItem('magi_sync_v1');
@@ -569,6 +584,7 @@
       clearAccountAchievements(owner, true);
       if (account?.user && account.user.ref !== owner) return;
       markSyncLeft(owner, true);
+      clearKept(owner);
       account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
       setNote(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
           'アカウントのデータを削除しました。サインインに使う外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。この端末の会話は残っています。')
@@ -590,7 +606,7 @@
   function accountSignOut(all = false) {
     if (!account?.user) return;
     sessionStorage.setItem('tk.logout', JSON.stringify({ owner: account.user.ref, at: Date.now(), all }));
-    setNote(tr('Checking local chats before signing out…', 'サインアウト前に端末の会話を確認しています…'), 'info');
+    setNote(tr('Signing out…', 'サインアウトしています…'), 'info');
     location.assign('/#account=sign-out');
   }
 

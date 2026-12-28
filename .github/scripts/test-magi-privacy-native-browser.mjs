@@ -145,19 +145,18 @@ try {
   await page.evaluate(() => {
     let signed = true;
     window.Capacitor.Plugins.MagiAccount = { request: async ({ path }) => {
-      if (path === 'session') return { status: 200, body: JSON.stringify({ enabled: true, methods: ['google'], user: signed ? { ref: 'tester', epoch: 1, name: 'T', methods: ['google'] } : null }) };
+      if (path === 'session') return { status: 200, body: JSON.stringify({ enabled: true, methods: ['google'], user: signed ? { ref: 'tester', kept: 'dGVzdGVyLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4', epoch: 1, name: 'T', methods: ['google'] } : null }) };
       if (path === 'logout') { signed = false; return { status: 200, body: '{"user":null}' }; }
       return { status: 503, body: '{}' };
     } };
+    window.signIn = async () => { signed = true; account = null; await refreshAccount(); };
     window.signOut = async (where, write) => {
-      signed = true; account = null; await refreshAccount();
+      await signIn();
       agentHistory = [{ role: 'user', content: 'old question' }]; syncCurrentToSaved(); await nativeHistory.flush();
       const target = where === 'conversation' ? nativeConversation : nativeHistory, clear = target.clear;
       target.clear = async (...args) => { if (where === 'conversation') write(); const result = await clear.apply(target, args); if (where === 'history') write(); return result; };
       try {
         await accountLogout();
-        if (accountExit?.phase !== 'choose') throw new Error('should ask first');
-        await accountLogout('clear');
       } finally { target.clear = clear; }
       await nativeHistory.flush();
       return { user: account.user, saved: agentStoredSessions().length, talk: agentHistory.length, input: agentInput.value, shared: agentShared?.title || '',
@@ -173,8 +172,8 @@ try {
   const out = async (where, write, expected) => {
     const { note, ...rest } = await page.evaluate(`signOut(${JSON.stringify(where)}, ${write})`);
     assert.deepEqual(rest, { ...empty, ...expected }, where + ' ' + write);
-    if (Object.keys(expected).length) assert.match(note, /Local data may remain/);
-    else assert.match(note, /MAGI data saved on this device was cleared\.$/);
+    if (Object.keys(expected).length) assert.match(note, /MAGI data is still on this device/);
+    else assert.equal(note, 'Signed out. Chats that are not synced will be back when you sign in again.'); // この偽のサーバーは同期を受け付けない
     await page.evaluate(() => { closeAgentPanels(); resetAgent(); });
   };
   await out('history', '() => {}', {});
@@ -183,6 +182,21 @@ try {
     await out(where, '() => window.writeSettings()', { settings: 'new instructions' });
   }
   await out('history', "() => { agentShared = cleanAgentShared({ title: 'ARTICLE', text: 'body', url: '' }); persistSharedDocument(); }", { shared: 'ARTICLE' });
+  // 残した写真は、元のファイルごと戻る。戻すときに一時チャットを開いていても失わない
+  const photo = 'a'.repeat(64) + '.jpg', original = Buffer.from([255, 216, 0, 1, 2, 250]).toString('base64');
+  disk.files.set('DATA:magi/images/' + photo, original);
+  await page.evaluate(async photo => {
+    await signIn();
+    await agentStoreSessions([{ id: 'photo', timestamp: 43, title: 'Photo', history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' }, file: photo }] }] }]);
+    await accountLogout(); await nativeHistory.flush();
+  }, photo);
+  assert.deepEqual([await page.evaluate(() => [agentStoredSessions().length, accountKeptList()]), disk.files.has('DATA:magi/images/' + photo)], [[0, ['tester']], false]);
+  assert.deepEqual(await page.evaluate(async () => {
+    closeAgentPanels(); await toggleAgentTemporary();
+    await signIn(); await accountAutoSync(false, true); await nativeHistory.flush();
+    return [agentTemporary(), agentStoredSessions().map(row => row.id).filter(id => id === 'photo'), accountKeptList(), await accountKeptStore('readonly', store => store.count())];
+  }), [true, ['photo'], [], 0]);
+  assert.equal(disk.files.get('DATA:magi/images/' + photo), original);
   assert.deepEqual(errors, []);
   console.log('Android mock: input, settings and shared article written while signing out are kept PASS');
   console.log('Android mock: document visibility/removal, background preflight cancellation, explicit retry and no temporary file writes PASS');

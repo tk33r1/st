@@ -1025,15 +1025,17 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別
   }
 });
 
+// 本人ごとに違う、残した内容の鍵（サーバーは32バイトを base64url で渡す）
+const keptKey = ref => Buffer.from(ref.padEnd(32, '.')).toString('base64url');
 // 認証先・計測・同期サーバーを使わず、実際の IndexedDB とメニューで往復する。
 async function logoutScreen(t) {
   const page = await start(t, 390, 844);
-  const api = { logouts: [], saved: [], signed: true };
+  const api = { logouts: [], saved: [], signed: true, ref: 'tester' };
   await page.context().route('**/user/api/**', async route => {
     const req = route.request(), url = new URL(req.url());
     const send = json => route.fulfill({ json });
     if (!api.signed && !url.pathname.endsWith('/session')) return route.fulfill({ status: 401, json: { error: 'signed_out' } });
-    if (url.pathname.endsWith('/session')) return send({ enabled: true, csrf: 'token', user: api.signed ? { ref: 'tester', epoch: 1, name: 'T', methods: ['google'] } : null });
+    if (url.pathname.endsWith('/session')) return send({ enabled: true, csrf: 'token', user: api.signed ? { ref: api.ref, kept: keptKey(api.ref), epoch: 1, name: 'T', methods: ['google'] } : null });
     if (url.pathname.endsWith('/logout')) {
       api.logouts.push(req.postDataJSON());
       if (api.pause) await api.pause;
@@ -1083,62 +1085,6 @@ test('アカウント: 同期済みなら端末だけ消し、次のサインイ
   assert.equal(await page.evaluate(() => agentStoredSessions()[0]?.history[0].content), 'hello');
 });
 
-test('アカウント: 同期失敗時は選択を待つ。閉じた後の通信失敗も再試行できる', async t => {
-  const { page, api, click } = await logoutScreen(t);
-  api.offline = true;
-  await click('logout');
-  await page.waitForSelector('[data-value=keep-logout]');
-  assert.deepEqual(api.logouts, []);
-  await click('cancel-logout');
-  await click('logout');
-  let resume;
-  api.pause = new Promise(done => { resume = done; });
-  api.failed = true;
-  const sent = page.waitForRequest('**/user/api/logout');
-  await click('clear-logout');
-  await sent;
-  await page.keyboard.press('Escape');
-  resume();
-  await page.waitForSelector('[data-value=retry-logout]');
-  assert.equal(await page.evaluate(() => agentStoredSessions().length), 1);
-  api.failed = false;
-  await click('retry-logout');
-  await page.waitForFunction(() => !account.user && !accountBusy);
-  assert.equal(await page.evaluate(() => agentStoredSessions().length), 0);
-});
-
-test('アカウント: 画像付きの会話は同期せず、端末から消すときだけ明示的に選ぶ', async t => {
-  const { page, api, click } = await logoutScreen(t);
-  await page.evaluate(async () => {
-    const image = { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } };
-    await agentStoreSessions([...agentStoredSessions(), { id: 'photo', timestamp: 43, title: 'Photo', history: [{ role: 'user', content: [image] }] }]);
-  });
-  await click('logout');
-  await page.waitForSelector('[data-value=clear-logout]');
-  assert.equal(api.logouts.length, 0);
-  assert.ok(!api.saved.some(item => item.id === 'chat:photo'));
-  await click('clear-logout');
-  await page.waitForFunction(() => !account.user);
-  assert.deepEqual(await page.evaluate(() => agentStoredSessions()), []);
-  assert.ok(api.saved.every(item => item.body !== null));
-});
-
-test('アカウント: サインアウト通信中の追記を消さず、削除失敗を明示する', async t => {
-  const { page, api, click } = await logoutScreen(t);
-  let resume;
-  api.pause = new Promise(done => { resume = done; });
-  const sent = page.waitForRequest('**/user/api/logout');
-  await click('logout');
-  await sent;
-  await page.evaluate(() => localStorage.setItem('magi_reply_mode', 'debate'));
-  resume();
-  await page.waitForFunction(() => !account.user && !accountBusy);
-  assert.equal(await page.evaluate(() => localStorage.getItem('magi_reply_mode')), 'debate');
-  // 共有端末で見落とさないように、閉じるまで残る画面で知らせる
-  await page.waitForTimeout(300);
-  assert.match(await page.locator('#site-account .account-alert').innerText(), /Local data may remain/);
-});
-
 test('アカウント: 管理画面で全端末を選んだときだけ全セッションを終了する', async t => {
   const { page, api } = await logoutScreen(t);
   await page.route('http://localhost/account/**', route => {
@@ -1160,6 +1106,30 @@ test('アカウント: 管理画面で全端末を選んだときだけ全セッ
   await page.goto('http://localhost/#account=sign-out');
   await page.waitForFunction(() => account?.user && webHistory.loaded);
   assert.equal(api.logouts.length, 1);
+});
+
+test('アカウント: アカウントを削除すると、サインアウトのときに残した内容も端末から消す', async t => {
+  const { page, api } = await logoutScreen(t);
+  await page.evaluate(PHOTO);
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  assert.equal((await remains(page)).rows.length, 1);
+  await page.route('http://localhost/account/**', route => {
+    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
+  });
+  api.signed = true;
+  await page.route('**/user/api/session', route => route.fulfill({ json: { enabled: true, deletable: true, csrf: 'token', methods: ['google'], user: { ref: 'tester', kept: keptKey('tester'), epoch: 1, name: 'T', methods: ['google'] } } }));
+  await page.route('**/user/api/delete', route => { api.signed = false; return route.fulfill({ json: { deleted: true, pending: false } }); });
+  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.goto('http://localhost/account/#account=confirm-delete');
+  await page.click('[data-value=delete-confirm]');
+  await page.waitForFunction(() => /account was deleted/.test(document.body.innerText));
+  await page.unroute('**/user/api/session');
+  await page.goto('http://localhost/');
+  await page.waitForFunction(() => account && webHistory.loaded);
+  const { kept, rows } = await remains(page);
+  assert.deepEqual([kept, rows], [[], []]);
 });
 
 test('アカウント: MAGI アプリでもサインアウト後に日本語でサインイン・新規作成できる', async t => {
@@ -1185,69 +1155,214 @@ test('アカウント: MAGI アプリでもサインアウト後に日本語で�
 });
 
 const PHOTO = `(async () => agentStoreSessions([...agentStoredSessions(), { id: 'photo' + agentStoredSessions().length, timestamp: 43, title: 'Photo',
-  history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }] }] }]).then(() => webHistory.flush()))()`;
-async function otherTab(page, url) {
-  const tab = await page.context().newPage();
-  await tab.goto(url);
-  await tab.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded && agentStoredSessions().length === 1);
-  await tab.evaluate(() => { loadSavedSession('test1'); agentInput.value = 'half-written question'; });
-  await page.bringToFront();
-  return tab;
+  history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }] }] }]).then(() => (webHistory || nativeHistory).flush()))()`;
+const signedOut = page => page.waitForFunction(() => account && !account.user && !accountBusy);
+const ids = page => page.evaluate(() => agentStoredSessions().map(row => row.id).sort());
+// サインアウトした後の端末。画面に出るものと、暗号化して残したもの
+const remains = page => page.evaluate(async () => ({
+  chats: agentStoredSessions().length, talk: agentHistory.length, memory: localStorage.getItem('magi_memory_v1'), mode: localStorage.getItem('magi_reply_mode'), sync: localStorage.getItem('magi_sync_v1'),
+  kept: accountKeptList(), rows: await accountKeptStore('readonly', store => store.getAll()).then(rows => rows.map(row => new TextDecoder('latin1').decode(row.data)))
+}));
+const NOTHING = { chats: 0, talk: 0, memory: null, mode: null, sync: null };
+async function back(page, api, ref = 'tester') {
+  api.signed = true; api.ref = ref;
+  await page.reload();
+  await page.waitForFunction(ref => account?.user?.ref === ref && accountSyncing() && webHistory.loaded, ref);
+  await page.evaluate(() => runAccountSync());
 }
+
 for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI アプリ', 'http://localhost/magi-app/www/']]) {
-  test(`アカウント: 別タブ（${name}）の書きかけがあれば自動で消さず、消すと決めたときだけ一緒に消す`, async t => {
-    const { page, api, click } = await logoutScreen(t);
-    await page.evaluate(() => webHistory.flush());
-    const tab = await otherTab(page, url);
-    await click('logout');
-    await page.waitForSelector('[data-value=clear-logout]');
-    assert.equal(api.logouts.length, 0);
-    assert.equal(await tab.evaluate(() => agentInput.value), 'half-written question');
-    // 確認の後に書き足したら、もう一度聞く
-    await tab.evaluate(() => { agentInput.value += ' and more'; });
-    await click('clear-logout');
-    await page.waitForFunction(() => accountExit?.changed && !accountBusy);
-    assert.equal(api.logouts.length, 0);
-    await click('clear-logout');
-    await page.waitForFunction(() => !account.user && !accountBusy);
-    await tab.waitForFunction(() => agentInput.value === '' && !agentStoredSessions().length);
-  });
-  test(`アカウント: 問い合わせに答えない別タブ（${name}）も、会話だけを消して書きかけを残す`, async t => {
-    const { page, api, click } = await logoutScreen(t);
-    await page.evaluate(() => webHistory.flush());
-    const tab = await otherTab(page, url);
-    await tab.evaluate(() => { accountTabs.close(); attachments = [{ kind: 'attachment', name: 'a.txt', text: 'x' }]; });
-    await click('logout');
-    await page.waitForFunction(() => !account.user && !accountBusy);
-    assert.equal(api.logouts.length, 1);
-    // 答えないタブに何が残っているかは分からない。消したのは保存した分だけだと伝え、ほかのタブの確認を頼む
-    assert.match(await page.locator('#toast-container').innerText(), /MAGI data saved on this device was cleared\. If MAGI is open in another tab, check it and close it\./);
-    await tab.waitForFunction(() => !agentStoredSessions().length && !agentHistory.length);
-    await tab.waitForTimeout(300);
-    assert.deepEqual(await tab.evaluate(() => [agentInput.value, attachments.length]), ['half-written question', 1]);
+  test(`アカウント: 画像付きの会話があっても聞かずにサインアウトし、本人にだけ戻す（${name}）`, async t => {
+    const { page, api } = await logoutScreen(t);
+    await page.evaluate(PHOTO);
+    if (url !== page.url()) { await page.goto(url); await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded); }
+    await page.evaluate(() => { accountLogout(); });
+    await signedOut(page);
+    assert.deepEqual(api.logouts, [{ all: false }]);
+    const { rows, kept, ...left } = await remains(page);
+    assert.deepEqual([left, kept, rows.length], [NOTHING, ['tester'], 1]);
+    assert.doesNotMatch(rows[0], /Photo|image|tester|hello/); // 開発者ツールで見ても、中身は読めない
+    // サインアウト中も、別の人が入っても、出さず、送らない
+    await page.reload();
+    await page.waitForFunction(() => account && webHistory.loaded);
+    assert.deepEqual(await ids(page), []);
+    const before = api.saved.length;
+    await back(page, api, 'someone');
+    assert.equal(await page.evaluate(() => accountRestoreKept('tester').then(() => accountKept('tester'))), true); // 別の人の鍵では開けない
+    assert.deepEqual([(await ids(page)).filter(id => id !== 'test1'), JSON.stringify(api.saved.slice(before)).includes('hoto')], [[], false]); // test1 は、この偽のサーバーが誰にでも返す分
+    await page.evaluate(() => { accountLogout(); });
+    await signedOut(page);
+    await back(page, api);
+    assert.deepEqual(await ids(page), ['photo1', 'test1']);
+    assert.deepEqual(await page.evaluate(() => [accountKeptList(), localStorage.getItem('magi_reply_mode'), JSON.parse(localStorage.getItem('magi_memory_v1')).items.length]), [[], 'fast', 1]);
+    assert.ok(!api.saved.some(item => item.id === 'chat:photo1') && api.saved.every(item => item.body !== null));
+    // 開き直しても増えない
+    await back(page, api);
+    assert.deepEqual(await ids(page), ['photo1', 'test1']);
   });
 }
 
-test('アカウント: 削除の確認中に別タブで増えた会話は、もう一度聞くまで消さない', async t => {
+test('アカウント: 送れなかった変更も残し、次のサインインで続きから送る。消した会話は戻さない', async t => {
+  const { page, api, click } = await logoutScreen(t);
+  await page.evaluate(async () => { await agentStoreSessions([...agentStoredSessions(), { id: 'gone', timestamp: 41, title: 'Gone', history: [{ role: 'user', content: 'delete me' }] }]); await runAccountSync(); });
+  assert.ok(api.saved.some(item => item.id === 'chat:gone'));
+  api.offline = true;
+  await page.evaluate(async () => {
+    accountSync.deleted('gone');
+    await agentStoreSessions([...agentStoredSessions().filter(row => row.id === 'test1').map(row => ({ ...row, timestamp: 50, history: [...row.history, { role: 'assistant', content: 'hi' }] })),
+      { id: 'late', timestamp: 60, title: 'Late', history: [{ role: 'user', content: 'not sent' }] }]);
+    localStorage.setItem('magi_reply_mode', 'debate');
+  });
+  // サインアウトの通信が届かなければ、もう一度か、やめるかだけを選ぶ
+  api.failed = true;
+  await click('logout');
+  await page.waitForSelector('[data-value=retry-logout]');
+  assert.deepEqual(await page.locator('#account-options button').evaluateAll(all => all.map(one => one.dataset.value)), ['retry-logout', 'cancel-logout']);
+  assert.deepEqual([await ids(page), await page.evaluate(() => accountKeptList())], [['late', 'test1'], []]); // やめれば、何も変わらない
+  api.failed = false;
+  await click('retry-logout');
+  await signedOut(page);
+  const { kept, rows, ...left } = await remains(page);
+  assert.deepEqual([left, kept], [NOTHING, ['tester']]);
+  api.offline = false;
+  await back(page, api);
+  assert.deepEqual(await ids(page), ['late', 'test1']);
+  assert.deepEqual(await page.evaluate(() => [agentStoredSessions().find(row => row.id === 'test1').history.length, localStorage.getItem('magi_reply_mode')]), [2, 'debate']);
+  const last = id => api.saved.filter(item => item.id === id).at(-1).body;
+  assert.equal(last('chat:gone'), null); assert.equal(last('chat:late').history[0].content, 'not sent'); assert.equal(last('chat:test1').history.length, 2);
+});
+
+test('アカウント: 通信中に変えた設定も残し、次のサインインで戻す', async t => {
+  const { page, api, click } = await logoutScreen(t);
+  let resume;
+  api.pause = new Promise(done => { resume = done; });
+  const sent = page.waitForRequest('**/user/api/logout');
+  await click('logout');
+  await sent;
+  await page.evaluate(() => localStorage.setItem('magi_reply_mode', 'debate'));
+  resume();
+  await signedOut(page);
+  assert.equal((await remains(page)).mode, null);
+  await back(page, api);
+  assert.equal(await page.evaluate(() => localStorage.getItem('magi_reply_mode')), 'debate');
+});
+
+test('アカウント: 戻せなかった内容は置いたままにし、次に開いたときとサインアウトでも失わない', async t => {
+  const { page, api } = await logoutScreen(t);
+  await page.evaluate(PHOTO);
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  api.signed = true;
+  await page.evaluate(async () => { const store = webHistory.setSessions; webHistory.setSessions = () => { throw new Error('full'); }; await refreshAccount(); await accountAutoSync(false, true); webHistory.setSessions = store; });
+  await page.waitForFunction(() => accountSyncing());
+  assert.deepEqual(await page.evaluate(() => accountKeptList()), ['tester']);
+  await page.evaluate(() => agentStoreSessions([...agentStoredSessions(), { id: 'photo9', timestamp: 44, title: 'Photo 2', history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,BBBB' } }] }] }]));
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  await back(page, api);
+  assert.deepEqual(await ids(page), ['photo1', 'photo9', 'test1']);
+});
+
+test('アカウント: 間に使った人の会話を、持ち主の未同期の会話として残さない', async t => {
+  const { page, api } = await logoutScreen(t);
+  // tester の内容が残った端末を別の人が同期せずに使い、tester が戻った（管理画面からのサインアウトは、扱いを聞く前に来る）
+  await page.evaluate(async () => { localStorage.setItem('tk.account.left', accountMark(accountLocalCopy())); await agentStoreSessions([...agentStoredSessions(), { id: 'theirs', timestamp: 70, title: 'Theirs', history: [{ role: 'user', content: 'someone else' }] }]); });
+  assert.equal(await page.evaluate(() => accountOtherOwner), false);
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  assert.deepEqual([await page.evaluate(() => accountKeptList()), (await ids(page)).includes('theirs')], [[], true]);
+  assert.equal(api.logouts.length, 1);
+});
+
+test('アカウント: 消した会話は、間に別の人が使った端末で扱いを選んでから戻しても、よみがえらない', async t => {
+  const { page, api } = await logoutScreen(t);
+  await page.evaluate(() => runAccountSync());
+  api.offline = true;
+  await page.evaluate(async () => { accountSync.deleted('test1'); await agentStoreSessions([]); });
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  api.offline = false;
+  // 別の人の期限が切れて、その人の内容が残っている
+  await page.evaluate(async () => { await agentStoreSessions([{ id: 'his', timestamp: 5, title: 'His', history: [{ role: 'user', content: 'his' }] }]); localStorage.setItem('magi_sync_v1', JSON.stringify({ v: 1, owner: 'someone', epoch: 1, generation: 3, on: true, cursor: 0, items: {}, cleared: localStorage.getItem('magi_history_cleared') })); });
+  api.signed = true;
+  await page.reload();
+  await page.waitForFunction(() => account?.user && accountOtherOwner);
+  await page.evaluate(() => accountResolveOtherOwner(true));
+  await page.evaluate(() => runAccountSync());
+  assert.deepEqual([await ids(page), await page.evaluate(() => accountKeptList())], [[], []]);
+  assert.equal(api.saved.filter(item => item.id === 'chat:test1').at(-1).body, null);
+});
+
+test('アカウント: サインアウトが届かずにやめたら、途中の質問も回答も失わない。届いたら、質問は題名付きで残す', async t => {
+  const { page, api, click } = await logoutScreen(t);
+  await page.evaluate(() => {
+    accountDialog.close(); resetAgent(true);
+    agentHistory = [{ role: 'user', content: 'first question' }]; agentBusy = true; safeStore('magi_current_history', agentHistory);
+    window.dropped = 0; const drop = dropAgentRequest; dropAgentRequest = () => { window.dropped++; drop(); };
+    openAccount();
+  });
+  api.failed = true;
+  await click('logout');
+  await click('cancel-logout');
+  assert.deepEqual(await page.evaluate(() => [window.dropped, agentBusy, agentHistory.length]), [0, true, 1]);
+  api.failed = false;
+  await page.evaluate(() => { accountLogout(); });
+  await signedOut(page);
+  await back(page, api);
+  assert.deepEqual(await page.evaluate(() => agentStoredSessions().map(row => row.title).sort()), ['Example', 'first question']);
+});
+
+test('アカウント: 残す場所が使えなければ、端末の内容に触らずに終え、残っていると知らせる', async t => {
   const { page, api, click } = await logoutScreen(t);
   await page.evaluate(PHOTO);
-  const tab = await page.context().newPage();
-  await tab.goto('http://localhost/');
-  await tab.waitForFunction(() => account?.user && webHistory.loaded && agentStoredSessions().length === 2);
-  await page.bringToFront();
+  await page.evaluate(() => { delete account.user.kept; });
   await click('logout');
-  await page.waitForSelector('[data-value=clear-logout]');
-  await tab.evaluate(PHOTO);
-  await page.waitForFunction(() => agentStoredSessions().length === 3);
-  await click('clear-logout');
-  await page.waitForFunction(() => accountExit?.changed && !accountBusy);
-  assert.equal(api.logouts.length, 0);
-  assert.equal(await page.evaluate(() => agentStoredSessions().length), 3);
-  assert.match(await page.locator('#site-account').innerText(), /choose again/);
-  await click('clear-logout');
-  await page.waitForFunction(() => !account.user && !accountBusy);
-  assert.equal(await page.evaluate(() => agentStoredSessions().length), 0);
+  await signedOut(page);
+  assert.equal(api.logouts.length, 1);
+  assert.deepEqual([await ids(page), await page.evaluate(() => accountKeptList())], [['photo1', 'test1'], []]);
+  await page.waitForTimeout(300);
+  assert.match(await page.locator('#site-account .account-alert').innerText(), /MAGI data is still on this device/);
 });
+
+test('アカウント: 途中の回答、書きかけ、一時チャットがあっても聞かずに終える', async t => {
+  for (const kind of ['回答', '書きかけ', '一時チャット']) {
+    const { page, api, click } = await logoutScreen(t);
+    await page.evaluate(async kind => {
+      if (kind === '一時チャット') { accountDialog.close(); await toggleAgentTemporary(); agentHistory = [{ role: 'user', content: 'secret' }]; openAccount(); }
+      if (kind === '回答') { loadSavedSession('test1'); agentBusy = true; }
+      agentInput.value = 'draft';
+    }, kind);
+    await click('logout');
+    await signedOut(page);
+    assert.equal(api.logouts.length, 1);
+    const { rows, kept, ...left } = await remains(page);
+    // 回答の途中と一時チャットの間は同期が止まるので、送れていない通常の会話は残すほうに入る
+    assert.deepEqual([left, kept], [NOTHING, kind === '書きかけ' ? [] : ['tester']], kind);
+    if (rows.length) { await back(page, api); assert.deepEqual([await ids(page), await page.evaluate(() => JSON.stringify([agentStoredSessions(), agentHistory]).includes('secret'))], [['test1'], false]); }
+    assert.deepEqual(await page.evaluate(() => [agentBusy, agentTemporary(), agentInput.value]), [false, false, ''], kind);
+  }
+});
+
+for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI アプリ', 'http://localhost/magi-app/www/']]) for (const temporary of [false, true]) {
+  test(`アカウント: 別タブ（${name}）の${temporary ? '一時チャット' : '書きかけ'}も一緒に片付ける`, async t => {
+    const { page, click } = await logoutScreen(t);
+    await page.evaluate(() => webHistory.flush());
+    const tab = await page.context().newPage();
+    await tab.goto(url);
+    await tab.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded && agentStoredSessions().length === 1);
+    await tab.evaluate(async temporary => {
+      loadSavedSession('test1'); agentInput.value = 'half-written question';
+      if (temporary) { await toggleAgentTemporary(); agentHistory = [{ role: 'user', content: 'secret' }]; agentInput.value = 'temporary words'; }
+    }, temporary);
+    await page.bringToFront();
+    await click('logout');
+    await signedOut(page);
+    await tab.waitForFunction(() => !account.user && !agentStoredSessions().length);
+    await tab.waitForTimeout(300);
+    assert.deepEqual(await tab.evaluate(() => [agentTemporary(), agentHistory.length, agentInput.value, localStorage.getItem('magi_current_history')]), [false, 0, '', null]);
+    assert.deepEqual(await ids(page), []);
+  });
+}
 
 test('アカウント: 会話を消している間に書かれた記憶は残し、消し切れていないと知らせる', async t => {
   const { page, click } = await logoutScreen(t);
@@ -1257,147 +1372,48 @@ test('アカウント: 会話を消している間に書かれた記憶は残し
     webHistory.clear = async unchanged => { await clear(unchanged); localStorage.setItem('magi_memory_v1', value); };
   }, memory);
   await click('logout');
-  await page.waitForFunction(() => !account.user && !accountBusy);
+  await signedOut(page);
   await page.waitForTimeout(300);
-  assert.match(await page.locator('#site-account .account-alert').innerText(), /Local data may remain/);
+  assert.match(await page.locator('#site-account .account-alert').innerText(), /MAGI data is still on this device/);
   // 変わっていない設定は消し、次に別の人が入ったときに確かめられるよう、持ち主の印は残す
   assert.deepEqual(await page.evaluate(() => [localStorage.getItem('magi_memory_v1'), localStorage.getItem('magi_reply_mode'), accountSync.state().owner, accountSync.state().on]), [memory, null, 'tester', false]);
 });
 
-test('アカウント: 「端末に残す」は、通信が戻った後の再試行でも守る', async t => {
-  const { page, api, click } = await logoutScreen(t);
-  api.offline = api.failed = true;
-  await click('logout');
-  await click('keep-logout');
-  await page.waitForSelector('[data-value=retry-logout]');
-  api.offline = api.failed = false;
-  await click('retry-logout');
-  await page.waitForFunction(() => !account.user && !accountBusy);
-  assert.deepEqual(await page.evaluate(() => [agentStoredSessions().length, localStorage.getItem('magi_reply_mode')]), [1, 'fast']);
-  assert.match(await page.locator('#toast-container').innerText(), /Local data kept/);
-});
-
-for (const back of ['再試行', 'タブに戻る']) test(`アカウント: 全端末のサインアウトの応答だけが届かなくても、${back}で終えられる`, async t => {
+for (const how of ['再試行', 'タブに戻る']) test(`アカウント: 全端末のサインアウトの応答だけが届かなくても、${how}で終えられる`, async t => {
   const { page, api } = await logoutScreen(t);
   api.lost = true;
-  await page.evaluate(() => { accountLogout('', true); });
+  await page.evaluate(() => { accountLogout(true); });
   await page.waitForSelector('[data-value=retry-logout]');
   assert.equal(await page.evaluate(() => agentStoredSessions().length), 1);
-  if (back === '再試行') await page.click('#account-options [data-value=retry-logout]');
+  if (how === '再試行') await page.click('#account-options [data-value=retry-logout]');
   else await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await page.waitForFunction(() => !account.user && !accountBusy);
+  await signedOut(page);
   await page.waitForTimeout(300);
-  const note = await page.locator('#site-account .account-alert').innerText();
-  assert.match(note, /Signed out on this device\. To check your other devices, sign in again\./);
-  assert.match(note, /MAGI data saved on this device was cleared/);
+  assert.match(await page.locator('#site-account .account-alert').innerText(), /^Signed out on this device\. To check your other devices, sign in again\.$/);
   assert.equal(await page.evaluate(() => agentStoredSessions().length), 0);
 });
 
-for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI アプリ', 'http://localhost/magi-app/www/']]) for (const answers of [true, false]) {
-  test(`アカウント: 別タブ（${name}）が一時チャット中でも、よけてある通常チャットの書きかけを勝手に消さない（問い合わせに${answers ? '答える' : '答えない'}）`, async t => {
-    const { page, api, click } = await logoutScreen(t);
-    await page.evaluate(() => webHistory.flush());
-    const tab = await otherTab(page, url);
-    await tab.evaluate(async answers => {
-      if (!answers) accountTabs.close();
-      attachments = [{ kind: 'attachment', name: 'a.txt', text: 'x' }];
-      await toggleAgentTemporary(); agentInput.value = 'temporary words';
-    }, answers);
-    await click('logout');
-    if (answers) {
-      await page.waitForSelector('[data-value=clear-logout]');
-      assert.equal(api.logouts.length, 0);
-      await click('clear-logout');
-    }
-    await page.waitForFunction(() => !account.user && !accountBusy);
-    await tab.waitForFunction(() => !agentStoredSessions().length);
-    await tab.waitForTimeout(300);
-    // 一時チャットには触らない。消すと決めたときだけ、通常チャットの書きかけも消える
-    assert.deepEqual(await tab.evaluate(() => [agentTemporary(), agentInput.value]), [true, 'temporary words']);
-    await tab.evaluate(() => toggleAgentTemporary());
-    assert.deepEqual(await tab.evaluate(() => [agentTemporary(), agentHistory.length, agentInput.value, attachments.length]), [false, 0, answers ? '' : 'half-written question', answers ? 0 : 1]);
-  });
-}
-
-for (const url of ['http://localhost/', 'http://localhost/magi-app/www/']) for (const when of ['通信中', '履歴の保存待ち中', '端末の消去中']) for (const typed of ['', 'new question']) {
-  test(`アカウント: サインアウトの${when}に書き始めた${typed ? '設定と入力' : '設定'}を残す（${new URL(url).pathname}）`, async t => {
-    const { page, api } = await logoutScreen(t);
-    await page.evaluate(() => webHistory.flush());
-    await page.goto(url);
-    await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
-    await page.evaluate(typed => {
-      window.write = () => {
-        showAgentSettings();
-        const area = document.querySelector('#agent-settings-panel textarea');
-        area.closest('details')?.setAttribute('open', '');
-        area.value = 'my new instructions'; area.dispatchEvent(new Event('input', { bubbles: true }));
-        window.wrote = accountEditing(); agentInput.value = typed;
-      };
-    }, typed);
-    let resume;
-    if (when === '通信中') api.pause = new Promise(done => { resume = done; });
-    else if (when === '履歴の保存待ち中') await page.evaluate(() => {
-      const flush = webHistory.flush;
-      webHistory.flush = async () => { if (accountExit?.phase === 'clearing' && !window.wrote) window.write(); return flush(); };
-    });
-    else await page.evaluate(() => { const clear = webHistory.clear; webHistory.clear = async unchanged => { await clear(unchanged); window.write(); }; });
-    const sent = page.waitForRequest('**/user/api/logout');
-    await page.evaluate(() => { accountLogout(); });
-    await sent;
-    if (resume) { await page.evaluate(() => window.write()); resume(); }
-    await page.waitForFunction(() => !account.user && !accountBusy);
-    assert.equal(await page.evaluate(() => window.wrote), true);
-    assert.deepEqual(await page.evaluate(() => [document.querySelector('#agent-settings-panel textarea')?.value, agentInput.value]), ['my new instructions', typed]);
-    assert.match(await page.locator('.account-alert').innerText(), /Local data may remain/);
-  });
-}
-
-for (const kind of ['書きかけ', '一時チャット']) test(`アカウント: 別タブに${kind}が残るときは「削除しました」とだけ伝えない`, async t => {
-  const { page, api, click } = await logoutScreen(t);
-  await page.evaluate(() => webHistory.flush());
-  const tab = await page.context().newPage();
-  await tab.goto('http://localhost/');
-  await tab.waitForFunction(() => account?.user && webHistory.loaded && agentStoredSessions().length === 1);
-  if (kind === '一時チャット') await tab.evaluate(async () => { await toggleAgentTemporary(); agentHistory = [{ role: 'user', content: 'secret' }]; });
-  await page.bringToFront();
-  let resume;
-  api.pause = new Promise(done => { resume = done; });
-  const sent = page.waitForRequest('**/user/api/logout');
-  await click('logout');
-  await sent;
-  if (kind === '書きかけ') await tab.evaluate(() => { agentInput.value = 'typed late'; });
-  resume();
-  await page.waitForFunction(() => !account.user && !accountBusy);
-  await page.waitForTimeout(300);
-  const note = await page.locator('#site-account .account-alert').innerText();
-  assert.match(note, /another tab still has unsent input or a temporary chat/);
-  assert.doesNotMatch(note, /saved on this device was cleared/);
-  assert.deepEqual(await page.evaluate(() => agentStoredSessions()), []);
-  assert.deepEqual(await tab.evaluate(() => [agentInput.value, agentHistory.length]), kind === '書きかけ' ? ['typed late', 0] : ['', 1]);
-});
-
-for (const url of ['http://localhost/', 'http://localhost/magi-app/www/']) for (const change of ['', '入力', '会話']) {
-  test(`アカウント: 一時チャットは、消すと決めた後に${change ? change + 'が増えたら残す' : '変わっていなければ閉じる'}（${new URL(url).pathname}）`, async t => {
+for (const url of ['http://localhost/', 'http://localhost/magi-app/www/']) for (const typed of ['', 'new question']) {
+  test(`アカウント: 端末の消去中に書き始めた${typed ? '設定と入力' : '設定'}を残す（${new URL(url).pathname}）`, async t => {
     const { page } = await logoutScreen(t);
     await page.evaluate(() => webHistory.flush());
     await page.goto(url);
     await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
-    await page.evaluate(async change => {
-      await toggleAgentTemporary();
-      agentHistory = [{ role: 'user', content: 'secret' }]; agentInput.value = 'draft';
+    await page.evaluate(typed => {
       const clear = webHistory.clear;
       webHistory.clear = async unchanged => {
         await clear(unchanged);
-        if (change === '入力') agentInput.value += ' more';
-        if (change === '会話') agentHistory.push({ role: 'user', content: 'next' });
+        showAgentSettings();
+        const area = document.querySelector('#agent-settings-panel textarea');
+        area.closest('details')?.setAttribute('open', '');
+        area.value = 'my new instructions'; area.dispatchEvent(new Event('input', { bubbles: true }));
+        agentInput.value = typed;
       };
       accountLogout();
-    }, change);
-    await page.click('[data-value=clear-logout]');
-    await page.waitForFunction(() => !account.user && !accountBusy);
-    assert.deepEqual(await page.evaluate(() => [agentTemporary(), agentHistory.length, agentInput.value, agentStoredSessions().length]),
-      { '': [false, 0, '', 0], 入力: [true, 1, 'draft more', 0], 会話: [true, 2, 'draft', 0] }[change]);
-    if (change) assert.match(await page.locator('.account-alert').innerText(), /Local data may remain/);
+    }, typed);
+    await signedOut(page);
+    assert.deepEqual(await page.evaluate(() => [document.querySelector('#agent-settings-panel textarea')?.value, agentInput.value]), ['my new instructions', typed]);
+    assert.match(await page.locator('.account-alert').innerText(), /MAGI data is still on this device/);
   });
 }
 
@@ -1408,16 +1424,16 @@ test('アカウント: 消している間に送った質問は、会話ごと画
     webHistory.clear = async unchanged => { await clear(unchanged); agentHistory.push({ role: 'user', content: 'sent now' }); agentBusy = true; };
   });
   await click('logout');
-  await page.waitForFunction(() => !account.user && !accountBusy);
+  await signedOut(page);
   assert.deepEqual(await page.evaluate(() => [agentBusy, agentHistory.at(-1)?.content]), [true, 'sent now']);
   await page.waitForTimeout(300);
-  assert.match(await page.locator('#site-account .account-alert').innerText(), /Local data may remain/);
+  assert.match(await page.locator('#site-account .account-alert').innerText(), /MAGI data is still on this device/);
 });
 
 // アカウントの切り替え。2人分の保存先を持つ偽のサーバーで、前の人の内容が次の人に混ざらないことを確かめる。
 async function switchScreen(t) {
   const page = await start(t, 360, 740);
-  const api = { ref: 'alice', next: 'bob', result: 'signed-in', saved: { alice: [], bob: [] }, logins: [], logouts: 0 };
+  const api = { kept: true, ref: 'alice', next: 'bob', result: 'signed-in', saved: { alice: [], bob: [] }, logins: [], logouts: 0 };
   await page.context().route('http://localhost/?*', route => {
     if (new URL(route.request().url()).searchParams.has('auth') && api.result === 'signed-in') api.ref = api.next; // 認証から戻ったところで、サーバーがセッションを入れ替える
     return route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' });
@@ -1425,7 +1441,7 @@ async function switchScreen(t) {
   await page.context().route('**/user/api/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname.split('/user/api/')[1], ref = req.headers()['x-st-account'];
     const send = (json, status = 200) => route.fulfill({ json, status });
-    if (path === 'session') return send({ enabled: true, csrf: 'token', methods: ['google', 'github', 'passkey'], user: { ref: api.ref, epoch: 1, name: api.ref, methods: ['google'] } });
+    if (path === 'session') return send({ enabled: true, csrf: 'token', methods: ['google', 'github', 'passkey'], user: { ref: api.ref, ...api.kept && { kept: keptKey(api.ref) }, epoch: 1, name: api.ref, methods: ['google'] } });
     if (path === 'login') { api.logins.push(req.postDataJSON()); return send({ url: '/?auth=' + api.logins.length + '#account=' + api.result }); }
     if (path === 'logout') { api.logouts++; return send({ user: null }); }
     if (ref !== api.ref) return send({ error: 'account_changed' }, 409);
@@ -1513,33 +1529,36 @@ test('アカウントの切り替え: 同じアカウントで戻ったら、何
   assert.deepEqual((await local(page))[0], ['hers']);
 });
 
-for (const kind of ['画像つきの会話', '同期の失敗', '別のタブの書きかけ']) test(`アカウントの切り替え: ${kind}があれば先に知らせ、進んだ後も、選ぶまで消さず混ぜない`, async t => {
-  const { page, api, press, open } = await switchScreen(t);
-  if (kind === '画像つきの会話') await page.evaluate(() => agentStoreSessions([...agentStoredSessions(), { id: 'photo', timestamp: 43, title: 'Photo', history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }] }] }]));
+for (const kind of ['画像つきの会話', '同期の失敗', '別のタブの書きかけ']) test(`アカウントの切り替え: ${kind}があっても聞かずに進み、次の人に混ぜず、戻れば元どおりになる`, async t => {
+  const { page, api, ready, press, open } = await switchScreen(t);
+  if (kind === '画像つきの会話') await page.evaluate(PHOTO);
   if (kind === '同期の失敗') api.offline = true;
+  let tab;
   if (kind === '別のタブの書きかけ') {
     await page.evaluate(() => webHistory.flush());
-    const tab = await page.context().newPage();
+    tab = await page.context().newPage();
     await tab.goto('http://localhost/?tab');
     await tab.waitForFunction(() => account?.user && webHistory.loaded);
     await tab.evaluate(() => { agentInput.value = 'half-written question'; });
+    await page.bringToFront();
   }
+  const mine = await ids(page);
   await open();
-  await press('google');
-  await page.waitForFunction(() => !accountBusy && accountNote);
-  assert.match(await page.textContent('#account-options .account-alert.is-error'), kind === '別のタブの書きかけ' ? /Another tab has a draft/ : /on this device only/);
-  assert.equal(api.logins.length, 0);
   await press('google');
   await page.waitForURL('**/?auth=1');
   api.offline = false;
-  await page.waitForFunction(() => account?.user?.ref === 'bob' && accountOtherOwner && accountDialog.open);
-  assert.equal(await page.textContent('#account-title'), 'Previous account data found');
-  assert.ok((await local(page))[0].includes('hers'));
-  assert.deepEqual(api.saved.bob, []);
-  await press('switch-clear');
-  await page.waitForFunction(() => accountSyncing() && accountSync.state().at);
-  assert.deepEqual((await local(page))[0], []);
-  assert.ok(!holds(api.saved.bob, 'alice'));
+  await ready('bob');
+  await page.waitForFunction(() => accountSync.state().at);
+  assert.deepEqual([await local(page), api.saved.bob, await page.evaluate(() => accountDialog.open)], [[[], null], [], false]);
+  await tab?.waitForFunction(() => account.user.ref === 'bob' && agentInput.value === '' && !agentStoredSessions().length);
+  api.next = 'alice';
+  await open();
+  await press('google');
+  await page.waitForURL('**/?auth=2');
+  await ready('alice');
+  await page.evaluate(() => runAccountSync());
+  assert.deepEqual([await ids(page), await page.evaluate(() => accountKeptList())], [mine, []]);
+  assert.ok(holds(await local(page), 'alice memory') && !holds(api.saved.bob, 'alice'));
 });
 
 test('アカウントの切り替え: 認証の画面にいる間に別のタブで会話が増えたら、消さずに聞く。開いたままの別のタブも、次の人に混ぜない', async t => {
@@ -1571,11 +1590,12 @@ test('アカウントの切り替え: 認証の画面にいる間に別のタブ
 
 test('アカウントの切り替え: 同期を止めたまま使った人の会話を、前の持ち主が戻っても確かめずに送らない', async t => {
   const { page, api, press, open } = await switchScreen(t);
+  api.kept = false; // 残す場所が使えない
+  await page.reload();
+  await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
   const away = async (next, n) => {
     api.next = next;
     await open();
-    await press('google');
-    await page.waitForFunction(() => !accountBusy && accountNote);
     await press('google');
     await page.waitForURL('**/?auth=' + n);
   };
@@ -1600,13 +1620,14 @@ test('アカウントの切り替え: 同期を止めたまま使った人の会
 
 test('アカウントの切り替え: 印を残せない端末でも、間に使った人の会話を、戻った持ち主へ確かめずに送らない', async t => {
   const { page, api, press, open } = await switchScreen(t);
+  api.kept = false; // 残す場所が使えない
+  await page.reload();
+  await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
   await page.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'tk.account.left') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, key, value); }; });
   api.offline = true;
   for (const [i, next] of ['bob', 'alice'].entries()) {
     api.next = next;
     await open();
-    await press('google');
-    await page.waitForFunction(() => !accountBusy && accountNote);
     await press('google');
     await page.waitForURL('**/?auth=' + (i + 1));
     api.offline = false;
@@ -1624,8 +1645,6 @@ test('アカウントの切り替え: 会話が無く細かな設定だけが残
   api.offline = true;
   await page.evaluate(async () => { await agentStoreSessions([]); localStorage.removeItem('magi_memory_v1'); localStorage.setItem('magi_mode_enabled', '1'); localStorage.setItem('magi_debate_open', '1'); });
   await open();
-  await press('google');
-  await page.waitForFunction(() => !accountBusy && accountNote);
   await press('google');
   await page.waitForURL('**/?auth=1');
   api.offline = false;

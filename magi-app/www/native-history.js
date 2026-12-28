@@ -227,6 +227,20 @@
         });
         return name;
       },
+      imagesIn(session) { return imagesIn(session, []); },
+      // サインアウトで残す写真の元のファイル（account.js の accountKeep）。中身はバイト列でやりとりする。無ければ null
+      async readImage(name) {
+        if (!imageName.test(name)) throw new Error('invalid_image');
+        await tail;
+        if (!(await exists('images/' + name))) return null;
+        return Uint8Array.from(atob((await fs.readFile(args('images/' + name))).data), function (c) { return c.charCodeAt(0); });
+      },
+      async putImage(name, bytes) {
+        if (!imageName.test(name)) throw new Error('invalid_image');
+        var text = '';
+        for (var i = 0; i < bytes.length; i += 32768) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+        await run(async function () { pendingImages.add(name); if (!(await exists('images/' + name))) await atomicRaw('images/' + name, btoa(text)); });
+      },
       async imageUri(name) {
         if (!imageName.test(name)) throw new Error('invalid_image');
         return (await fs.getUri(args('images/' + name))).uri;

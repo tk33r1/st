@@ -275,13 +275,12 @@ function accountReadSettings() {
 let accountExit = null, accountSyncRunning = 0;
 const accountNative = () => typeof nativeAndroid !== 'undefined' && nativeAndroid;
 const accountLogoutKeys = ['magi_sync_v1', 'magi_sync_deleted_v1', 'magi_sync_choices_v1'];
-const accountTabId = Math.random().toString(36).slice(2);
 const accountTabs = (() => { try { return accountNative() ? null : new BroadcastChannel('magi-tabs'); } catch (_) { return null; } })();
 function accountEditing() {
   return !!document.querySelector('#agent-settings-panel .personal-actions:not([hidden])')
     || [...document.querySelectorAll('#memory-editor textarea')].some(area => area.value !== area.defaultValue);
 }
-// 履歴を消すと失う、このタブの書きかけの印（中身は送らない）。一時チャットは消えないので数えないが、その間よけてある通常チャットの書きかけは数える
+// このタブの書きかけの印。一時チャットの間よけてある通常チャットの書きかけも数える
 function accountUnsent() {
   const temporary = agentTemporary(), editing = accountEditing();
   const drafts = [agentPrivacyState.suspended, agentPrivacyState.recovery].filter(saved => saved && !saved.deleted).map(saved => [saved.draft, saved.attachments]);
@@ -289,7 +288,7 @@ function accountUnsent() {
   const written = drafts.filter(([draft, files]) => draft || files.length);
   if (!written.length && !editing && (temporary || !agentBusy && !agentPrivacyState.preparing)) return '';
   const edits = editing ? [...document.querySelectorAll('#agent-settings-panel textarea')].map(area => area.value) : [];
-  return accountTabId + ':' + window.MagiWebHistory.hash(JSON.stringify([written, edits]));
+  return window.MagiWebHistory.hash(JSON.stringify([written, edits]));
 }
 // 消すのを待つ間に変わったかを比べる、この画面の内容。一時チャットも含む。最後に確かめた直後、最初に待つ前に取る
 function accountScreen() {
@@ -307,38 +306,22 @@ function accountResetCleared(before) {
 accountTabs?.addEventListener('message', ({ data }) => {
   // 別のタブで人が替わったか、残っていた内容の扱いを選んだ。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
   if (data?.account) { if (account && (account.user?.ref !== data.account || accountOtherOwner)) refreshAccount().then(() => renderAccount(), () => {}); return; }
-  // left は、消し終えた後の確かめ直し。画面に残っている一時チャットも知らせる
-  const unsent = accountUnsent() || data?.left && agentTemporary() && (agentInput.value || attachments.length || agentHistory.length) && accountTabId;
-  if (!unsent) return;
-  if (data?.ask) accountTabs.postMessage({ answer: data.ask, unsent });
-  // 本人が消すと決めた書きかけ。その後に変わっていれば残す。一時チャット中は、一時チャットには触らない
-  else if (Array.isArray(data?.discard) && data.discard.includes(unsent)) {
-    if (agentTemporary()) { agentInvalidateSuspended(null); closeAgentPanels(); } else resetAgent(true);
+  // 別のタブでサインアウトした。書きかけと一時チャットも残さない。保存した会話は、そのタブが片付ける
+  if (data?.signedOut && account?.user?.ref === data.signedOut) {
+    agentInvalidateSuspended(null); agentHistory = []; resetAgent(true);
+    refreshAccount().then(() => renderAccount(), () => {});
   }
 });
-// ほかのタブの書きかけを集める。答えないタブ（休止中など）は分からないが、そのタブが自分で書きかけを残す（resetAgent・agentInvalidateSuspended の keepDraft）
-async function accountOtherTabs(left = false) {
-  if (!accountTabs) return [];
-  const ask = Math.random().toString(36).slice(2), found = [];
-  const listen = ({ data }) => { if (data?.answer === ask && typeof data.unsent === 'string') found.push(data.unsent); };
-  accountTabs.addEventListener('message', listen);
-  accountTabs.postMessage({ ask, left });
-  await new Promise(done => setTimeout(done, 300));
-  accountTabs.removeEventListener('message', listen);
-  return found.sort();
-}
-// data は利用者の内容、stamp は同期の状態も含めた印
-function accountLocalCopy(tabs) {
+// 端末の内容。stamp は、同期の状態も含めた印
+function accountLocalCopy() {
   const chats = agentStoredSessions(), settings = ACCOUNT_SETTINGS.map(key => localStorage.getItem(key));
   const current = ['magi_current_history', 'magi_current_history_id', 'magi_current_session_id', 'magi_current_shared'].map(key => safeGet(key));
   // safeGet は新しい履歴を返すため、移行前の保存が残っていないかは直接調べる。
   current.push(localStorage.getItem('magi_saved_sessions'));
-  const pending = [agentHistory, currentSessionId, agentInput.value, attachments.length, accountUnsent(), agentTemporary(), agentBusy, agentPrivacyState.preparing];
-  const data = JSON.stringify([chats, settings, current, pending, tabs]);
-  return { chats, settings, current, tabs, data, stamp: JSON.stringify([data, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
+  return { chats, settings, current, stamp: JSON.stringify([chats, settings, current, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
 }
-// 端末の会話と設定の中身の印
-const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats, settings,
+// 端末の会話と設定の中身の印。一覧の並びは、開き直すと変わることがあるので問わない
+const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats.slice().sort((a, b) => a.id < b.id ? -1 : 1), settings,
   chats.some(chat => JSON.stringify(chat.history) === current[0]) ? null : current[0]]));
 // 端末に残っている内容が、いまの人のものだと言えないか。別の人のものが残っていると分かったときに印を付け、その後に中身が変わっていれば、
 // 前の持ち主が戻っても確かめる（間に使った人の会話を、持ち主のアカウントへ送らない）
@@ -346,11 +329,11 @@ const accountLeftKey = 'tk.account.left';
 function accountForeign(state, ref) {
   if (!state.owner || state.owner !== ref) return !!state.owner;
   const left = localStorage.getItem(accountLeftKey);
-  return left !== null && left !== accountMark(accountLocalCopy([]));
+  return left !== null && left !== accountMark(accountLocalCopy());
 }
 function accountMarkLeft() {
   if (localStorage.getItem(accountLeftKey) !== null) return;
-  try { localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy([]))); }
+  try { localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy())); }
   catch (_) { // 容量が足りず印を残せない。だれのものか分からない端末として、持ち主が戻っても聞く
     localStorage.setItem('magi_sync_v1', JSON.stringify({ v: 1, owner: '?', on: false, generation: accountSync.state().generation }));
   }
@@ -380,24 +363,142 @@ function accountLeftover(ref, waited) {
   if (!local) accountClearSettings(null, accountEditing());
   return local;
 }
-function accountCanClear(copy, owner, report) {
-  const { chats, settings, current } = copy;
-  const s = accountSync.state();
-  if (accountOtherOwner || s.owner && s.owner !== owner || copy.tabs.length || agentTemporary() || accountUnsent()) return false;
-  if (accountNative() ? !nativeHistory?.active || agentCurrentRestore || sharedLoading || historyLoading : !webHistory?.loaded || webHistory.mode !== 'idb') return false;
-  if (accountLogoutKeys.slice(1).some(key => Object.keys(JSON.parse(localStorage.getItem(key) || '{}')).length)) return false;
-  const matches = (id, history) => history == null || Array.isArray(history) && (!history.length || chats.some(chat => chat.id === id && JSON.stringify(chat.history) === JSON.stringify(history)));
-  const [history, historyId, sessionId, shared, legacy] = current, previous = JSON.parse(legacy || '[]');
-  if (!matches(currentSessionId, agentHistory) || !matches(historyId || sessionId, JSON.parse(history || '[]')) ||
-      JSON.parse(shared || 'null') || !Array.isArray(previous) || previous.length) return false;
-  if (!chats.length && settings.every(value => value === null)) return true;
-  if (!report || report.skipped || report.full || !s.on || s.owner !== owner || s.epoch !== account.user.epoch ||
-      s.cleared !== localStorage.getItem('magi_history_cleared')) return false;
-  const saved = (key, value) => value !== null && !s.items[key]?.skip && s.items[key]?.hash === window.MagiWebHistory.hash(value);
-  return chats.every(row => {
+// 同期できていない内容の置き場。本人がサインインしている間だけ受け取れる鍵（user.kept）で暗号化するので、サインアウト中や別の人のサインインでは開けない。
+// 印（accountKeptKey）は、端末から消して、ここだけに残したときに付ける。次に本人がサインインしたときに戻す
+const accountKeptKey = 'tk.account.kept', accountKeptFailed = new Set();
+const accountKeptList = () => { try { const list = JSON.parse(localStorage.getItem(accountKeptKey)); return Array.isArray(list) ? list : []; } catch (_) { return []; } };
+const accountKept = ref => accountKeptList().includes(ref);
+function accountKeptMark(ref, on) {
+  const list = accountKeptList().filter(one => one !== ref);
+  if (on) list.push(ref);
+  if (list.length) localStorage.setItem(accountKeptKey, JSON.stringify(list)); else localStorage.removeItem(accountKeptKey);
+}
+async function accountKeptStore(mode, work) {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('magi-kept', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('kept');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = request.onblocked = () => reject(request.error || new Error('blocked'));
+  });
+  try {
+    const tx = db.transaction('kept', mode), request = work(tx.objectStore('kept'));
+    return await new Promise((resolve, reject) => { tx.oncomplete = () => resolve(request.result); tx.onerror = tx.onabort = () => reject(tx.error || new Error('aborted')); });
+  } finally { db.close(); }
+}
+const accountKeptCipher = async () => crypto.subtle.importKey('raw', Uint8Array.from(atob(account.user.kept.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function accountSeal(key, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return { iv, data: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes), at: Date.now() };
+}
+const accountUnseal = async (key, row) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv }, key, row.data));
+// 1人分の置き場。本文は ref、Android の写真の元のファイルは ref/ファイル名 に置く
+const accountKeptRange = ref => IDBKeyRange.bound(ref, ref + '/\uffff');
+async function accountKeep(owner, left) {
+  const key = await accountKeptCipher();
+  // 前に残した分を戻せていなければ、合わせて残す
+  const before = accountKept(owner) ? await accountKeptRead(owner).catch(() => null) : null;
+  const all = !before ? left : { ...left, chats: accountJoinChats(left.chats, before.chats), settings: { ...before.settings, ...left.settings }, state: left.state || before.state, deleted: { ...before.deleted, ...left.deleted }, choices: { ...before.choices, ...left.choices } };
+  if (accountNative()) for (const name of new Set(left.chats.flatMap(chat => nativeHistory.imagesIn(chat)))) {
+    const file = await nativeHistory.readImage(name);
+    if (!file) continue; // もう無い
+    const row = await accountSeal(key, file);
+    await accountKeptStore('readwrite', store => store.put(row, owner + '/' + name));
+  }
+  const row = await accountSeal(key, new TextEncoder().encode(JSON.stringify(all)));
+  await accountKeptStore('readwrite', store => store.put(row, owner));
+}
+async function accountKeptRead(owner) {
+  const key = await accountKeptCipher(), row = await accountKeptStore('readonly', store => store.get(owner));
+  return row ? JSON.parse(new TextDecoder().decode(await accountUnseal(key, row))) : null;
+}
+// 同じ会話は1つにし、同じ ID で中身が違うものは両方を残す
+function accountJoinChats(rows, more) {
+  const list = rows.slice();
+  for (const row of more) {
+    const same = list.find(one => one.id === row.id);
+    if (!same) list.push(row);
+    else if (JSON.stringify(same.history) !== JSON.stringify(row.history)) list.push({ ...row, id: 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) });
+  }
+  return list;
+}
+// 残しておいた内容を、同期を始める前に戻す。戻せなければ置いたままにして、次に開いたときにやり直す
+async function accountRestoreKept(ref) {
+  if (!accountKept(ref) || accountKeptFailed.has(ref)) return;
+  try {
+    const left = await accountKeptRead(ref);
+    if (account?.user?.ref !== ref) return;
+    if (left) {
+      if (accountNative() ? !nativeHistory?.active : !webHistory?.loaded || webHistory.mode !== 'idb') throw new Error('storage');
+      if (accountNative()) for (const name of await accountKeptStore('readonly', store => store.getAllKeys(accountKeptRange(ref)))) if (name !== ref) {
+        await nativeHistory.putImage(name.slice(ref.length + 1), await accountUnseal(await accountKeptCipher(), await accountKeptStore('readonly', store => store.get(name))));
+      }
+      const rows = agentStoredSessions().filter(row => row && row.mode !== 'temporary'), list = accountJoinChats(rows, left.chats), store = accountNative() ? nativeHistory : webHistory;
+      if (list.length > rows.length) {
+        list.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        agentNormalStorage(() => store.setSessions(list)); // 一時チャットの間は、ふつうの書き込みが止まっている
+        await store.flush();
+        const now = agentStoredSessions();
+        if (list.some(row => !now.some(one => one.id === row.id))) throw new Error('not_stored');
+      }
+      if (account?.user?.ref !== ref) return;
+      for (const [name, value] of Object.entries(left.settings)) if (ACCOUNT_SETTINGS.includes(name)) localStorage.setItem(name, value);
+      refreshAgentPersonalization(); agentReplyModeValue = undefined; renderAgentReplyMode();
+      // 同期の続きも戻す。消したことや、選んでもらう途中のことを、アカウントの古い内容で元に戻さない。
+      // 端末に残っている同期の状態は、この人が続けているときだけ使う（別の人や、止めたままのものは turnOn が始め直す）
+      const s = accountSync.state(), going = s.owner === ref && (s.on || s.left);
+      if (left.state) {
+        const read = key => going && JSON.parse(localStorage.getItem(key) || 'null') || {};
+        localStorage.setItem(accountLogoutKeys[1], JSON.stringify({ ...left.deleted, ...read(accountLogoutKeys[1]) }));
+        localStorage.setItem(accountLogoutKeys[2], JSON.stringify({ ...left.choices, ...read(accountLogoutKeys[2]) }));
+        if (!going) localStorage.setItem(accountLogoutKeys[0], JSON.stringify({ ...left.state, generation: s.generation || 0, cleared: localStorage.getItem('magi_history_cleared') }));
+      }
+      if (typeof renderSavedSessionsList === 'function') renderSavedSessionsList();
+    }
+    accountKeptMark(ref, false);
+    await accountKeptStore('readwrite', store => store.delete(accountKeptRange(ref))).catch(() => {}); // 印が無ければ読まないので、消せなくても戻し直さない
+  } catch (_) { accountKeptFailed.add(ref); }
+}
+// アカウントにあると確かめられない内容を集める。何も無ければ null、読めないか、この人のものだと言えなければ undefined
+function accountUnsaved(copy, owner) {
+  const { settings, current } = copy, s = accountSync.state(), parse = value => JSON.parse(value || 'null');
+  if (accountOtherOwner || s.owner && s.owner !== owner || accountForeign(s, owner)) return undefined;
+  if (accountNative() ? !nativeHistory?.active || agentCurrentRestore || sharedLoading || historyLoading : !webHistory?.loaded || webHistory.mode !== 'idb') return undefined;
+  const legacy = parse(current[4]) || [];
+  if (!Array.isArray(legacy) || legacy.length) return undefined;
+  const live = s.owner === owner && s.epoch === account.user.epoch && s.cleared === localStorage.getItem('magi_history_cleared');
+  const saved = (key, value) => { const item = live && s.items[key]; return !!item && !item.skip && item.hash === window.MagiWebHistory.hash(value); };
+  const all = copy.chats.filter(row => row && row.mode !== 'temporary'), chats = all.filter(row => {
     const chat = accountCleanChat(row);
-    return chat && saved('chat:' + chat.id, JSON.stringify(chat));
-  }) && settings.every((value, i) => value === null || saved('set:' + ACCOUNT_SETTINGS[i], accountCleanSetting(ACCOUNT_SETTINGS[i], value)));
+    return !chat || !saved('chat:' + chat.id, JSON.stringify(chat));
+  });
+  // 開いている会話が、まだ一覧に入っていない
+  const talk = parse(current[0]);
+  const talkId = current[1] || current[2] || 'session_' + Date.now();
+  if (Array.isArray(talk) && talk.length && !all.some(row => row.id === talkId)) chats.push({ id: talkId, timestamp: Date.now(), title: safeGet('magi_current_title') || contentText(talk.find(row => row.role === 'user')?.content).slice(0, 30), history: talk });
+  const left = {};
+  ACCOUNT_SETTINGS.forEach((name, i) => {
+    const value = settings[i] === null ? null : accountCleanSetting(name, settings[i]);
+    if (value !== null && !saved('set:' + name, value)) left[name] = value;
+  });
+  const [deleted, choices] = accountLogoutKeys.slice(1).map(key => live && parse(localStorage.getItem(key)) || {});
+  if (!chats.length && ![left, deleted, choices].some(one => Object.keys(one).length)) return null;
+  // 端末から消える会話は、アカウントから受け取り直す
+  const items = Object.fromEntries(Object.entries(s.items).filter(([key]) => key.startsWith('set:') || key in deleted || chats.some(row => 'chat:' + row.id === key)));
+  return { v: 1, chats, settings: left, state: live ? { ...s, on: false, left: true, cursor: 0, full: {}, items } : null, deleted, choices };
+}
+// 開いている会話を一覧に入れる。入力欄の書きかけと一時チャットは残さない
+function accountSettle() { if (!agentTemporary()) syncCurrentToSaved(); }
+// 直前の変更をアカウントへ送る。進行中の同期は直前の変更を含まない場合があるので、終わってからもう一度だけ送る
+function accountSendLast(owner) {
+  clearTimeout(accountTimer); accountTimer = 0;
+  const send = () => accountSyncing() && account?.user?.ref === owner ? accountSync.run(owner).catch(() => null) : null;
+  return Promise.race([Promise.all([Promise.resolve(send()).then(send), typeof sendAchievements === 'function' && sendAchievements(true)]), new Promise(done => setTimeout(done, 5000))]);
+}
+// 確かめた中身と同じときだけ、端末から消す
+async function accountClearCopy(copy) {
+  const rows = new Map(copy.chats.map(row => [row.id, JSON.stringify(row)]));
+  await accountClearLocalMagi(stored => stored.length === rows.size && stored.every(row => rows.get(row.id) === JSON.stringify(row)), copy.settings);
+  for (const key of accountLogoutKeys) localStorage.removeItem(key);
 }
 function accountSyncLabel() {
   if (!navigator.onLine) return tr('Offline', 'オフライン');
@@ -411,52 +512,31 @@ function accountSyncLabel() {
 }
 function accountExitText() {
   const phase = accountExit.phase;
-  if (phase === 'saving') return tr('Saving changes…', '変更を保存しています…');
-  if (phase === 'sending') return tr('Signing out…', 'サインアウトしています…');
-  if (phase === 'clearing') return tr('Removing local data…', 'この端末のデータを削除しています…');
-  if (phase === 'failed') return tr('Could not confirm sign-out. Check your connection and retry.', 'サインアウトを確認できませんでした。接続を確認して再試行してください。');
-  return (accountExit.changed ? tr('Something changed after you were asked. Please choose again. ', '確認の後に内容が変わりました。もう一度選んでください。') : '')
-    + tr('Some chats or settings may be on this device only. Deleting them also removes images, memories and unsent changes, including those in other tabs. You cannot undo this. Synced data stays in your account.',
-      'この端末にしかない会話や設定があるか、同期を確認できません。削除すると、画像・記憶・未送信の変更（ほかのタブの入力を含む）も消え、元に戻せません。同期済みのデータはアカウントに残ります。');
+  return phase === 'failed' ? tr('Could not confirm sign-out. Check your connection and retry.', 'サインアウトを確認できませんでした。接続を確認して再試行してください。') : tr('Signing out…', 'サインアウトしています…');
 }
 const accountClearNote = () => tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します');
-async function accountLogout(choice = '', all = false) {
+// 何も聞かずに終える（2026-12-28 の本人の希望）。アカウントにあると確かめた内容は端末から消し、確かめられない内容は accountKeep で残す
+async function accountLogout(all = false) {
   if (accountBusy || !account?.user) return;
-  const owner = account.user.ref, before = accountExit?.owner === owner ? accountExit : null;
-  if (choice && !before) return;
-  if (choice) all = before.all;
-  // 再試行に引き継ぐもの。data は残すか消すかを聞いた時点の中身、safe はすべてアカウントにあると確かめた中身
-  const exit = { owner, all, choice, data: before?.data, safe: before?.safe };
-  const phase = value => { accountExit = { ...exit, phase: value }; renderAccount(); };
+  const owner = account.user.ref;
+  const phase = value => { accountExit = { owner, all, phase: value }; renderAccount(); };
   accountBusy = true; setAccountNote('');
-  let signedOut = false, cleared = false, failedClear = false, unconfirmed = false, elsewhere = false;
+  let signedOut = false, failedClear = false, unconfirmed = false, copy = null, left;
+  // left が undefined なら、端末の内容に触らない。置けないものを消さない
+  const gather = async () => {
+    left = undefined;
+    copy = accountLocalCopy();
+    const found = accountUnsaved(copy, owner);
+    if (found) await accountKeep(owner, found);
+    left = found;
+  };
   try {
     phase('saving');
-    clearTimeout(accountTimer); accountTimer = 0;
-    const send = () => account?.user?.ref === owner ? accountSync.run(owner).catch(() => null) : null;
-    // 進行中の同期は直前の変更を含まない場合がある。終了後にもう一度だけ送る。
-    const results = await Promise.race([
-      Promise.all([accountSyncing() && send().then(send), typeof sendAchievements === 'function' && sendAchievements(true)]),
-      new Promise(done => setTimeout(done, 5000))
-    ]);
-    const tabs = await accountOtherTabs();
+    accountSettle();
+    await accountSendLast(owner);
     if (account?.user?.ref !== owner) return;
-    let copy = null, safe = false;
-    try {
-      copy = accountLocalCopy(tabs);
-      // セッションが先に終わっていると同期し直せない。前に確かめた中身のままなら、その結果を使う
-      safe = copy.data === before?.safe || accountCanClear(copy, owner, results?.[0]);
-    } catch (_) {} // 読めないものは未同期として扱う
-    // 「消す」は、聞いた時点の中身にだけ効く。その後に増えた・変わったものがあれば、もう一度聞く
-    const agreed = choice === 'clear' && !!copy && copy.data === before.data;
-    exit.data = copy?.data; exit.safe = safe ? copy.data : undefined;
-    if (choice !== 'keep' && !safe && !agreed) {
-      exit.changed = choice === 'clear' && !!copy; exit.choice = '';
-      phase('choose');
-      if (!copy) setAccountNote(tr('Storage unavailable. Keep local data and sign out, or retry later.', '保存先を読み込めません。データを残してサインアウトするか、後でやり直してください。'), 'error');
-      return;
-    }
-    const clear = choice !== 'keep';
+    accountSettle();
+    await gather().catch(() => {});
     phase('sending');
     await accountRequest('POST', 'logout', { all }).catch(error => {
       if (error.status !== 401) throw error;
@@ -465,27 +545,21 @@ async function accountLogout(choice = '', all = false) {
     if (account?.user?.ref !== owner) return;
     signedOut = true;
     clearTimeout(accountTimer); accountTimer = 0;
-    // セッション失効が確定した後だけ消す。通信中に変化した場合は、消さずに知らせる。
-    let changed = false;
-    try {
-      if (clear) {
-        phase('clearing');
-        changed = copy.stamp !== accountLocalCopy(tabs).stamp;
-      }
-    } finally { accountSync.leave(owner); }
-    if (changed) throw new Error('local_changed');
-    if (clear) {
-      const rows = new Map(copy.chats.map(row => [row.id, JSON.stringify(row)]));
-      await accountClearLocalMagi(stored => stored.length === rows.size && stored.every(row => rows.get(row.id) === JSON.stringify(row)), copy.settings);
-      if (tabs.length) accountTabs.postMessage({ discard: tabs });
-      for (const key of accountLogoutKeys) localStorage.removeItem(key);
-      cleared = true;
-      // 通信中に書き始めた別のタブの内容は残る。共有端末で「消した」とだけ伝えない
-      elsewhere = (await accountOtherTabs(true)).length > 0;
+    accountTabs?.postMessage({ signedOut: owner }); // ほかのタブの書きかけと一時チャットも片付ける
+    phase('clearing');
+    // 途中の回答は、サインアウトが確定してから止める（届かずにやめたときに、質問も回答も失わないように）
+    if (agentBusy) { dropAgentRequest(); agentBusy = false; if (!agentTemporary()) safeStore('magi_current_history', agentHistory); }
+    // 通信中に変わった内容も集め直す。セッション失効が確定した後だけ消す
+    for (let i = 0; left !== undefined && i < 3 && copy.stamp !== accountLocalCopy().stamp; i++) await gather();
+    accountSync.leave(owner);
+    if (left !== undefined) {
+      if (left) accountKeptMark(owner, true);
+      await accountClearCopy(copy);
     }
   } catch (_) {
     if (account?.user?.ref !== owner) return;
     if (!signedOut) { phase('failed'); return; }
+    accountSync.leave(owner);
     failedClear = true;
   } finally {
     accountBusy = false;
@@ -495,18 +569,17 @@ async function accountLogout(choice = '', all = false) {
       try { if (!accountNative()) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
       const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
         : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。') : tr('Signed out.', 'サインアウトしました。');
-      accountExitDone(result + ' ' + (failedClear ? tr('Local data may remain. Check this device before leaving.', '端末内のデータが残っている場合があります。離れる前にご確認ください。')
-        : elsewhere ? tr('Saved MAGI data was cleared, but another tab still has unsent input or a temporary chat. Close that tab before leaving.', '保存済みの MAGI データは削除しましたが、ほかのタブに入力中の内容か一時チャットが残っています。離れる前にそのタブを閉じてください。')
-        : cleared ? tr('MAGI data saved on this device was cleared.', 'この端末に保存した MAGI データを削除しました。')
-          + (accountTabs ? tr(' If MAGI is open in another tab, check it and close it.', 'ほかのタブで MAGI を開いているときは、内容を確認して閉じてください。') : '') : tr('Local data kept.', 'この端末のデータは残っています。')), failedClear || unconfirmed || elsewhere);
+      const stays = failedClear || left === undefined;
+      accountExitDone(result + (stays ? tr(' MAGI data is still on this device.', 'この端末に MAGI のデータが残っています。')
+        : left?.chats.length ? tr(' Chats that are not synced will be back when you sign in again.', '同期していない会話は、次にサインインすると戻ります。') : ''), stays || unconfirmed);
     } else accountExitShow();
     renderAccount();
   }
 }
-// サーバーでは終わっていて、応答だけが届かなかったサインアウト。期限切れとして扱わず、選んだとおりに端末の片付けまで済ませる
+// サーバーでは終わっていて、応答だけが届かなかったサインアウト。期限切れとして扱わず、端末の片付けまで済ませる
 function accountExitFinish() {
   if (accountBusy || accountExit?.phase !== 'failed' || accountExit.owner !== account?.user?.ref) return false;
-  accountLogout(accountExit.choice, accountExit.all);
+  accountLogout(accountExit.all);
   return true;
 }
 function accountExitControls(container, addButton, cancel) {
@@ -517,11 +590,7 @@ function accountExitControls(container, addButton, cancel) {
   p.textContent = accountExitText();
   container.append(p);
   if (accountBusy) return;
-  if (failed) addButton('retry-logout', tr('Retry', '再試行'), () => accountLogout(accountExit.choice, accountExit.all));
-  else {
-    addButton('keep-logout', tr('Keep local data and sign out', '端末に残してサインアウト'), () => accountLogout('keep'));
-    if (accountExit.data) addButton('clear-logout', tr('Delete local data and sign out', '端末から削除してサインアウト'), () => accountLogout('clear'));
-  }
+  addButton('retry-logout', tr('Retry', '再試行'), () => accountLogout(accountExit.all));
   addButton('cancel-logout', tr('Cancel', 'キャンセル'), () => { accountExit = null; setAccountNote(''); cancel(); });
 }
 // ACCOUNT_LOGOUT_END
@@ -776,6 +845,7 @@ async function accountResolveOtherOwner(clearLocal) {
   try {
     if (accountSyncing()) { accountOtherOwner = false; agentToast(tr('Another tab already chose. Sync has started and nothing was cleared.', 'ほかのタブで先に選んだので、同期を始めています。ここでは何も消していません。')); return; } // 別のタブが先に始めていた。混ぜ終えた会話を消さない
     if (clearLocal) await accountClearLocalMagi();
+    await accountRestoreKept(owner);
     if (account?.user?.ref !== owner) return;
     accountOtherOwner = false;
     localStorage.removeItem(accountLeftKey);
@@ -807,6 +877,8 @@ function accountAutoSync(arrived = false, waited = false) {
       return;
     }
     accountOtherOwner = false;
+    // 前のサインアウトで残した内容を、先に戻す
+    if (accountKept(ref) && !accountKeptFailed.has(ref)) return accountRestoreKept(ref).then(() => accountAutoSync(arrived, waited));
     localStorage.removeItem(accountLeftKey);
     const state = accountSync.state(), cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
     if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
@@ -929,7 +1001,7 @@ function accountExitDone(message, warning) {
   accountSignedOut(message, warning ? 'error' : 'info');
   if (!document.getElementById('agent-account-panel')) {
     if (warning) showAccountPanel();
-    else accountNotice(tr('Signed out.', 'サインアウトしました。'));
+    else accountNotice(message);
   }
 }
 async function accountResume() {
@@ -947,6 +1019,8 @@ async function accountResume() {
       renderAccount();
       return;
     }
+    await accountRestoreKept(owner);
+    if (account.user?.ref !== owner) return renderAccount();
     accountOtherOwner = false;
     accountSync.turnOn(owner, account.user.epoch); accountSyncNote = accountTold = '';
     accountTouch(0);

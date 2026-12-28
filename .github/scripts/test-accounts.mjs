@@ -454,6 +454,15 @@ test('アカウントの削除: 本人確認のあと、tk.st と Auth0 の両�
   assert.equal(await me.signIn(google), 'created');
 });
 
+test('サインアウトのときに残す内容の鍵は、本人のサインイン中だけ、同じ人にはいつも同じものを渡す', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), phone = browser(ctx), other = browser(ctx);
+  await me.signIn(google); await phone.signIn(google); await other.signIn({ sub: 'auth0|2', nickname: 'x' });
+  const keys = await Promise.all([me, phone, other].map(async who => (await who.session()).user.kept));
+  assert.equal(Buffer.from(keys[0], 'base64url').length, 32); assert.equal(keys[0], keys[1]); assert.notEqual(keys[0], keys[2]);
+  assert.equal((await browser(ctx).session()).user, null);
+  const dump = JSON.stringify(ctx.env.DB.db.prepare('SELECT * FROM users').all()); assert.ok(!dump.includes(keys[0]));
+});
+
 test('どのサインインも、始めた後に Auth0 で入ったものだけを受け取る', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx);
   assert.equal(await me.signIn(google), 'created');
