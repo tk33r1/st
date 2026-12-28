@@ -313,11 +313,13 @@ async function session(request, env, log, ctx) {
     let timer;
     const settled = await Promise.race([work, new Promise(done => { timer = setTimeout(done, back ? 8000 : 3000); })]);
     clearTimeout(timer);
-    if (settled || back) { user = await currentUser(request, env); ended = !user; } // 戻ってきた画面では、同時に開いた別の画面が先に終わらせていることもある
+    if (settled || back) user = await currentUser(request, env); // 戻ってきた画面では、同時に開いた別の画面が先に終わらせていることもある
+    ended = !user;
   }
   // ended は、パスワードを変えたので終わらせたとき。画面で理由を知らせる
   // why は、安全のために終わらせたとき（前の Cookie が使われた、Auth0 で止められたか消えた）
-  const why = !user && !ended && !byApp(request) && await outOf(env, request);
+  const why = !user && !byApp(request) && await outOf(env, request);
+  if (why) ended = false;
   if (!user) return json({ enabled: configured(env), methods: offered(env), user: null, ...ended && { ended }, ...why && { why } }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
   return json(await sessionOf(env, user), 200, dropKnown(request));
 }
@@ -625,8 +627,9 @@ async function callback(request, env, log, ctx) {
     if (transaction.intent !== 'delete' && identity.method === 'passkey') await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, via: identity.via }, log));
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
     if (transaction.intent === 'passkey') return withCode(request, env, user.id, back(await told(user.id, 'passkey-done', user.hash), done), { started, lang }, log);
-    // リカバリーコードで入ったばかりの画面では、失くしたパスキーを外すときだけ、パスワードでも確かめられる
-    if (await refused(env, user.id, identity, started, log) && !(transaction.intent === 'passkey-remove' && await rescuedHere(env, user))) return back('password-off', done);
+    // リカバリーコードで入ったばかりの画面では、失くしたパスキーを外すときだけ、パスワードでも確かめられる。過ぎていても、コードがあれば入り直せるので、そう伝える
+    const removing = transaction.intent === 'passkey-remove';
+    if (await refused(env, user.id, identity, started, log) && !(removing && await rescuedHere(env, user))) return back(removing && await recoveryLeft(env, user.id) ? 'use-code' : 'password-off', done);
     if (transaction.intent !== 'add') {
       const unlinking = transaction.intent === 'unlink', email = transaction.intent === 'email', open = transaction.intent === 'password-open', totp = ['totp-add', 'codes'].includes(transaction.intent);
       const { results, target: chosen, proof } = await removal(env, user, unlinking ? transaction.method : 'passkey', identity);
@@ -860,6 +863,12 @@ async function codeAnswer(request, env, log, ctx) {
   const key = row.state_hash, { page, totp, rescue, lang: savedLang } = JSON.parse(row.verifier), lang = savedLang === 'ja' || savedLang === 'en' ? savedLang : queryLang, browser = readCookie(request, BROWSER), saved = !!(totp || rescue), recovery = !!rescue || !!totp && form.has('recovery'); // saved は、メールではなく、手元のコードで確かめる人
   if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, key, JSON.parse(row.verifier), browser, lang); }
   if (form.has('send')) return saved ? toCode(env, 'app', page, null, recovery, lang) : toCode(env, await mailSignIn(request, env, key, log), page, browser, false, lang);
+  // アプリで入ると、パスキーを外すのはブラウザで入り直してからになり、もう1つコードが要る。渡す時間が無いか、認証アプリの10個の最後なら、使わせない
+  if (rescue && page === 'app') {
+    const { ten, until } = JSON.parse(row.verifier);
+    if (!ten && until - Date.now() < 3 * 60_000) return toCode(env, 'late', page, null, false, lang);
+    if (ten && await recoveryLeft(env, row.user_id) === 1) return toCode(env, 'lastcode', page, null, recovery, lang);
+  }
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
   const tried = await env.DB.prepare(
     `UPDATE login_transactions SET verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') + 1) WHERE ${WAITING} AND state_hash = ?3 AND json_extract(verifier, '$.tries') < 5 RETURNING verifier`
@@ -1362,7 +1371,8 @@ const setGate = async (env, userId, value, own = false) => !!await env.DB.prepar
    ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at
      WHERE sync_items.body != excluded.body AND (?5 OR sync_items.body = 'seen') RETURNING 1`
 ).bind(userId, value, value.length, Date.now(), own ? 1 : 0).first();
-const forgetGate = (env, userId) => env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'gate'").bind(userId).run();
+// 失くしたパスキーを外し終わったので、リカバリーコードで入った印（rescue）も消す。残すと、次に作るパスキーまで、パスワードで外せる
+const forgetGate = (env, userId) => env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id IN ('gate', 'rescue')").bind(userId).run();
 // パスキーの代わりにリカバリーコードで入ったサインインの印（id = 'rescue'、body は web_sessions の secret_hash、updated_at は入った時刻）。1時間、失くしたパスキーを外すときの本人確認にだけ、パスワードを使える。
 // パスワードの入口（gate）は開けない。開けると、その間、パスワードを知った他人や、メールで決め直した他人が、コード無しで入れる（2026-12-29 の本人の指摘）
 const markRescue = (env, userId, hash) => env.DB.prepare(
@@ -1802,7 +1812,7 @@ export default {
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
       // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前と、サインインの状態は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app IN ('device', 'session') AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id AND expires_at > 0)").bind(now - DELETED_FOR, now - KNOWN_FOR),
+      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app IN ('device', 'session') AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id AND expires_at > 0) OR app = 'password' AND id = 'rescue' AND updated_at < ?3").bind(now - DELETED_FOR, now - KNOWN_FOR, now - OPEN_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();

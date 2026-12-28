@@ -1691,16 +1691,32 @@ test('パスキーのリカバリーコード: パスワードと合わせて入
   // 入口は閉じたまま。ほかの画面では、パスワードを知っていても、コードが要る。この画面でも、パスキーを外すほかには使えず、1時間で終わる
   assert.equal(gateIn(ctx), 'shut'); await blocked(ctx); const saved = pc.saved, side = await blocked(ctx); assert.equal(where(await codeAnswer(side, { recovery: saved })), '/#account=signed-in-rescued'); pc.saved = side.saved;
   const mark = () => ctx.env.DB.db.prepare("SELECT body, updated_at FROM sync_items WHERE id = 'rescue'").get(), fresh = { ...PWD, auth_time: nowSeconds() }, held = mark(), use = (body, at) => ctx.env.DB.db.prepare("UPDATE sync_items SET body = ?, updated_at = ? WHERE id = 'rescue'").run(body, at);
-  await pc.session(); assert.equal(await pc.finish(await pc.start({ intent: 'passkey-remove' }), fresh), 'password-off'); // 印は、あとからコードで入った画面に移った
+  await pc.session(); assert.equal(await pc.finish(await pc.start({ intent: 'passkey-remove' }), fresh), 'use-code'); // 印は、あとからコードで入った画面に移った
   await side.session(); for (const intent of ['password-open', 'delete', 'codes', 'email']) assert.equal(await side.finish(await side.start({ intent }), { ...fresh, auth_time: nowSeconds() }), 'password-off', intent);
-  use(held.body, held.updated_at - 3600001); assert.equal(await side.finish(await side.start({ intent: 'passkey-remove' }), { ...fresh, auth_time: nowSeconds() }), 'password-off'); use(held.body, held.updated_at);
+  use(held.body, held.updated_at - 3600001); assert.equal(await side.finish(await side.start({ intent: 'passkey-remove' }), { ...fresh, auth_time: nowSeconds() }), 'use-code'); use(held.body, held.updated_at);
   assert.equal(await side.finish(await side.start({ intent: 'passkey-remove' }), { ...fresh, auth_time: nowSeconds() }), 'confirm-passkey-remove');
   use([...ctx.env.DB.db.prepare('SELECT secret_hash FROM web_sessions').all()].map(row => row.secret_hash).find(hash => hash !== held.body), Date.now()); assert.equal(gateIn(ctx), 'shut'); assert.match(ctx.auth0.mails.find(mail => /パスキーの代わりに/.test(mail.text)).text, /新しいコードを1つ/);
   // 失くしたパスキーを、パスワードで確かめて外す。替わった1つも一緒に消え、次のパスキーで新しいものを渡す
   const next = pc.saved; pc.saved = '';
-  assert.equal(await pc.through(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(gateIn(ctx), undefined); assert.equal(codeRows(ctx), 0);
+  assert.equal(await pc.through(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(gateIn(ctx), undefined); assert.equal(mark(), undefined); assert.equal(codeRows(ctx), 0);
   const add = await pc.start({ intent: 'passkey' }); ctx.auth0.methods[1].push(NEWKEY()); assert.equal(await pc.finish(add, PWD), 'passkey-done-shut'); assert.ok(pc.saved && pc.saved !== next);
   const again = await blocked(ctx); for (const old of [code, next]) assert.equal(where(await codeAnswer(again, { recovery: old })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(again, { recovery: pc.saved })), '/#account=signed-in-rescued');
+});
+
+test('パスキーのリカバリーコード: アプリで入るときは、次のコードを渡せないなら使わせない。入った印は1時間で片付ける', async () => {
+  const go = async (ctx, tab) => { const start = await tab.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } }); assert.equal(await tab.finish(new URL(start.headers.get('Location')), PWD), '/user/code?s=rescue&p=app'); };
+  const ctx = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), me = browser(ctx), code = await withCode(ctx, me), db = ctx.env.DB.db; ctx.auth0.methods[1].push(PASSWORD);
+  const slow = browser(ctx); await go(ctx, slow); db.exec("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', json_extract(verifier, '$.until') - 720000) WHERE used = 5");
+  assert.equal(where(await codeAnswer(slow, { recovery: code }, { query: '?p=app' })), '/user/code?s=late&p=app'); assert.equal(codeRows(ctx), 1);
+  const phone = browser(ctx); await go(ctx, phone); assert.match(where(await codeAnswer(phone, { recovery: code }, { query: '?p=app' })), /^\/user\/app#account=signed-in&code=/); assert.ok(phone.saved); assert.equal(gateIn(ctx), 'shut'); assert.equal(db.prepare("SELECT 1 FROM sync_items WHERE id = 'rescue'").get(), undefined);
+  // 渡したコードで、ブラウザから入り直すと外せる
+  const pc = await blocked(ctx); assert.equal(where(await codeAnswer(pc, { recovery: phone.saved })), '/#account=signed-in-rescued'); await pc.session(); assert.equal(await pc.finish(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-passkey-remove');
+  const left = () => db.prepare("SELECT 1 FROM sync_items WHERE id = 'rescue'").get(), clean = () => worker.scheduled({ cron: '27 15 * * *' }, ctx.env); await clean(); assert.ok(left()); db.exec("UPDATE sync_items SET updated_at = updated_at - 3600001 WHERE id = 'rescue'"); await clean(); assert.equal(left(), undefined);
+  // 認証アプリの10個の最後の1つは、ブラウザで使ってもらう
+  const ten = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), her = browser(ten); ten.auth0.methods = [200, [PASSWORD]]; const { codes } = await withApp(ten, her); ten.auth0.methods[1].push(OLDKEY()); await her.signIn(KEYED);
+  while (codeRows(ten) > 1) { ten.env.DB.db.exec("DELETE FROM counters"); shutAgain(ten); const tab = await blocked(ten); assert.equal(where(await codeAnswer(tab, { recovery: codes.shift() })), '/#account=signed-in-rescued'); }
+  const app = browser(ten); await go(ten, app); assert.equal(where(await codeAnswer(app, { recovery: codes[0] }, { query: '?p=app' })), '/user/code?s=lastcode&p=app&r=1'); assert.equal(codeRows(ten), 1);
+  assert.match(await (await app.send('GET', '/user/code?s=lastcode&p=app&r=1&l=ja')).text(), /残りのコードは1つです/);
 });
 
 test('パスキーのリカバリーコード: パスキーを忘れていた人は「パスキーで続ける」で入り、コードは減らない。戻れば、コードも入れられる', async () => {

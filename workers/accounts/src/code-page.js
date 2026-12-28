@@ -21,6 +21,7 @@ const NOTES = {
   badonly: ['That recovery code is wrong or already used. Check it and enter it again.', 'コードが違うか、使用済みです。確かめて、もう一度入れてください。', 'bad'],
   limit: ['Too many codes were tried today. Use another sign-in method, or try again tomorrow.', '今日はもう試せません。ほかの方法で入るか、明日お試しください。', 'bad'],
   blocked: ['Recovery codes were turned off after too many wrong entries. Sign in another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で入ってください。', 'bad'],
+  lastcode: ['This is your last recovery code. Use it at https://tk.st/ in your browser, not in the app, so you can remove the passkey you lost.', '残りのコードは1つです。失くしたパスキーを外せるように、アプリではなく、ブラウザで https://tk.st/ を開いて使ってください。', 'bad'],
   applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。リカバリーコードを使うか、明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
 };
