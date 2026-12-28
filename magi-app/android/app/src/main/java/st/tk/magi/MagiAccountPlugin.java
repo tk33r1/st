@@ -53,7 +53,10 @@ public class MagiAccountPlugin extends Plugin {
         String method = call.getString("method", ""), path = call.getString("path", ""), ref = call.getString("ref"), body = call.getString("body");
         if (!callable(method, path) || ref != null && !ref.matches("[0-9a-zA-Z_-]{1,64}")) { call.reject("invalid_request"); return; }
         boolean exchange = path.equals("app/token");
-        String token = exchange ? null : tokens.read();
+        String token;
+        try { token = exchange ? null : tokens.read(); } catch (IOException error) { call.reject("network"); return; }
+        // 合い鍵が無ければ、送っても断られるだけ（サーバーは、合い鍵の無い POST をブラウザのものとして見る）。終わったサインインとして返す
+        if (token == null && !exchange && method.equals("POST")) { call.resolve(new JSObject().put("status", 401).put("body", "{\"error\":\"signed_out\"}")); return; }
         Request.Builder request = new Request.Builder().url(API + path).header("Accept", "application/json")
             .method(method, method.equals("GET") ? null : RequestBody.create(body == null ? "{}" : body, JSON));
         if (token != null) request.header("Authorization", "Bearer " + token);

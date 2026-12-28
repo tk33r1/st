@@ -49,7 +49,7 @@ const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
 const APP_IDLE = 180 * DAY;
 const lasting = table => `${table}.expires_at > ${table}.created_at + ${SESSION_MAX}`;
 const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。ブラウザのセッションの最長（90日）より長くする
-const DELETED_FOR = 180 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（久しぶりに開いたアプリに、消した会話が残る）
+const DELETED_FOR = 180 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
