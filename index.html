@@ -20973,8 +20973,9 @@ function accountExitControls(container, addButton, cancel) {
         return;
       }
       const transfer = pendingMeditationTransfer(retried ? undefined : result);
-      // sign-in は、Auth0 が利用者を tk.st に返すときの入口（Auth0 の Login URI）。iss を付けて来るので、一緒に消す
-      if (result && !retried) history.replaceState(history.state, '', location.pathname + (result === 'sign-in' ? '' : location.search));
+      // sign-in は、Auth0 が利用者を tk.st に返すときの入口（Auth0 の Login URI）。new-password は、パスワードを決め終わった人の入口（auth0-reset-action.js）。iss などを付けて来るので、一緒に消す
+      const entry = ['sign-in', 'new-password'].includes(result);
+      if (result && !retried) history.replaceState(history.state, '', location.pathname + (entry ? '' : location.search));
       try { await refreshAccount(transfer); }
       catch (_) {
         restoreMeditation();
@@ -20992,9 +20993,9 @@ function accountExitControls(container, addButton, cancel) {
       }
       if (!account.enabled && !account.user) return;
       accountButton.hidden = false;
-      // 外部リンクからの #account=... 偽装を防ぐため、sign-in 以外の結果は、このブラウザから開始した直後だけ扱う
+      // 外部リンクからの #account=... 偽装を防ぐため、入口（entry）以外の結果は、このブラウザから開始した直後だけ扱う。入口では、何かが済んだとは言わない
       let started = false;
-      if (result && !['sign-in', 'sign-out'].includes(result)) try {
+      if (result && !entry && result !== 'sign-out') try {
         started = Date.now() - Number(localStorage.getItem(accountStartKey) || 0) < 3600000;
         localStorage.removeItem(accountStartKey);
         if (!started || !['signed-in', 'created'].includes(result)) localStorage.removeItem(accountPendingMethodKey);
@@ -21026,9 +21027,11 @@ function accountExitControls(container, addButton, cancel) {
           + (['google', 'github', 'line'].includes(again) ? tr(` To use another ${methodName(again)} account, switch accounts at ${methodName(again)} first.`, `別の ${methodName(again)} アカウントを使うには、先に ${methodName(again)} 側で切り替えてください。`) : '');
       const told = shut ? ' ' + shutNote() : rescued ? tr(' Within 1 hour, remove the passkey you lost and create a new one in Manage account.', ' 1時間以内に、「アカウントの管理」で失くしたパスキーを外して、新しいパスキーを作ってください。') : '';
       if (good) showToast(done + told, 'info');
-      if (result === 'sign-in' && !account.user) {
-        setAccountNote('');
+      if (entry && !account.user) {
+        const fresh = result === 'new-password';
+        setAccountNote(fresh ? tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。') : '');
         openAccount('signin');
+        if (fresh) accountOptions.querySelector('[data-value="email"]')?.focus();
       } else if (started && result && !good) {
         const msg = own({
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),

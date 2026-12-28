@@ -112,6 +112,7 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
     npx wrangler secret put TOTP_KEY --config accounts/wrangler.toml
     ```
 13. `https://tk.st/#account=preview` で確かめる
+14. パスワードを決めたあとの案内: Auth0 の Actions > Library で「Password Reset / Post Challenge」の Action を作り、`auth0-reset-action.js` の中身を貼って Deploy する。Actions > Triggers > password-reset-post-challenge に置いて Apply を押す。画面を公開してから行う（先にすると、サインインの画面が開かない）。無料プランで使えるかは、資料に書いていない
 
 利用者ができたあとに `auth.tk.st` を変えると、issuer（`identities` の鍵）が変わり、パスキーも登録し直しになる。
 
