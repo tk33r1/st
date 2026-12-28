@@ -422,6 +422,7 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     await page.reload();
     await page.waitForFunction(() => account);
     await page.evaluate(() => openAccount('signin'));
+    await afterLayout(page); // 動きを減らす設定では、幅が次の描画で決まる
     const box = await page.locator('#site-account').boundingBox();
     assert.ok(Math.abs(2 * box.x + box.width - width) < 2 && box.y >= 0 && box.y + box.height <= height);
     assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth), true);
@@ -1429,6 +1430,7 @@ async function switchScreen(t) {
     if (path === 'logout') { api.logouts++; return send({ user: null }); }
     if (ref !== api.ref) return send({ error: 'account_changed' }, 409);
     if (path !== 'magi/sync') return send({});
+    await api.gate;
     if (api.offline) return route.abort();
     const rows = api.saved[ref];
     if (req.method() === 'POST') return send({ results: req.postDataJSON().items.map(({ id, body }) => { rows.push({ id, body, rev: rows.length + 1 }); return { id, rev: rows.length, status: 'ok' }; }) });
@@ -1458,6 +1460,7 @@ test('アカウントの切り替え: 送り切ってから入れ替え、前の
   assert.equal(await page.textContent('#account-title'), 'Switch account');
   assert.match(await page.textContent('#account-options .account-lead'), /stay signed in as alice/);
   assert.equal(await page.locator('#account-options .account-last-badge').count(), 0);
+  await afterLayout(page); // 動きを減らす設定では、幅が次の描画で決まる
   const box = await page.locator('#site-account').evaluate(el => ({ name: el.className, scroll: el.scrollWidth, client: el.clientWidth, width: el.offsetWidth, bottom: el.getBoundingClientRect().bottom, screen: [innerWidth, innerHeight] }));
   assert.ok(box.scroll <= box.client && box.width === 336 && box.bottom <= 740, JSON.stringify(box));
   await press('github');
@@ -1658,8 +1661,11 @@ for (const [name, url] of [['トップページ', 'http://localhost/?tab'], ['MA
 test('アカウントの切り替え: 待つ間に閉じたら進まない。保存先がいっぱいでも進める', async t => {
   const { page, api, ready, press, open } = await switchScreen(t);
   await open();
+  let release;
+  api.gate = new Promise(done => { release = done; });
   await press('google');
   await page.evaluate(() => { accountDialog.close(); openAccount(); });
+  release();
   await page.waitForFunction(() => !accountBusy);
   await page.waitForTimeout(300);
   assert.equal(new URL(page.url()).search, '');
