@@ -562,6 +562,9 @@ async function callback(request, env, log, ctx) {
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
   if (!transaction) return back('expired', done);
   note(request, { intent: transaction.intent, ...transaction.user_id && { user: transaction.user_id } });
+  // 「パスキーで続ける」から来た分には、最初に始めたときからの期限と、入り直す人の Auth0 側の ID が付いている（toPasskey）
+  const [, due, resumed] = transaction.intent === 'login' && /^(\d+) (.+)$/.exec(transaction.method || '') || [], limit = due ? Number(due) : Infinity;
+  if (Date.now() > limit) return back('expired', done);
   // そのトークンも頼んだ1回分なら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
   // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる（短い間に本人が断られたときは、もう1回だけ画面が出る）
   const refusal = params.get('error'), took = Date.now() - transaction.expires_at + TRANSACTION;
@@ -569,8 +572,8 @@ async function callback(request, env, log, ctx) {
   const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
     log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
-    const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id), lang },
-      { intent: transaction.intent, userId: transaction.user_id, method: transaction.method });
+    const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await (resumed ? addressOf(env, resumed) : hintOf(env, transaction.user_id)), lang },
+      { intent: transaction.intent, userId: transaction.user_id, method: transaction.method, ...resumed && { browser } });
     note(request, { result: 'retry' });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
   }
@@ -659,7 +662,7 @@ async function callback(request, env, log, ctx) {
   // パスワードを知った他人は、Auth0 の画面で、コードを聞かれる前に自分のパスキーを作れる。確かめていないパスキーが1つでもあれば（聞けないときも）、パスキーで入った人にも聞く
   // メールのコードは、前に入ったブラウザでも毎回聞く。認証アプリのコードは、初めてのブラウザのときだけ聞く（2026-12-28 の本人の決定。設計書「2つのコードの聞き方」）
   // Google などで入る人には、認証アプリを登録したときだけ聞く（2026-12-28 の本人の希望）。登録していない人にメールで送っても、その Google のアドレスに届くことが多く、LINE にはアドレスが無いことがある
-  const until = started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web);
+  const until = Math.min(limit, started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web));
   // 「パスキーで続ける」から、またパスワードで入ってきた人の、前の分は残さない（toPasskey は、同じブラウザの印を使い続ける）
   const wait = async extra => env.DB.batch([
     env.DB.prepare('DELETE FROM login_transactions WHERE browser_hash = ?1 AND used = 5').bind(await sha256(browser)),
@@ -676,7 +679,7 @@ async function callback(request, env, log, ctx) {
   }
   const entered = await enter(request, env, userId, key, entry, log, own);
   if (!entered) return toCode(env, 'expired', page, null, false, lang);
-  return entry.sub ? withCode(request, env, userId, entered, { started, lang, own, via: identity.via }, log) : entered;
+  return entry.sub ? withCode(request, env, userId, entered, { started, limit, lang, own, via: identity.via }, log) : entered;
 }
 
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵。待つ間に、本人が認証アプリを登録して、途中のサインインを止めていたら null
@@ -826,11 +829,14 @@ async function codeView(request, env) {
     back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : '#account=sign-in'), status: waiting ? 200 : 410 });
 }
 // パスキーがあるのに、パスワードで入ってきた人の「パスキーで続ける」。Auth0 の画面を、メールアドレスを入れた形で開き直す（パスキーの画面だけを直接開く方法は、Auth0 に無い）。
-// パスワードで入ってきた分は残すので、パスキーが使えずに前の画面へ戻っても、リカバリーコードを入れられる
-async function toPasskey(request, env, { page, challenge, sub }, browser, lang) {
-  if (!await counter(env)(await ipKey(env, request, page === 'app' ? 'app-login' : 'login'), DAILY.login)) return toCode(env, 'busy', page, null, false, lang);
-  const hint = await management(env).then(call => emailOf(call, [sub])).catch(() => '');
-  const { url, browser: kept } = await begin(env, { connection: connectionOf(env, 'passkey'), mark: page && '.' + page + (challenge && '.' + challenge), hint, lang }, { intent: 'login', browser });
+// パスワードで入ってきた分は残し、待つ時間も延ばすので、パスキーが使えずに前の画面へ戻っても、リカバリーコードを入れられる。
+// until は、最初に始めたときからの期限。アプリは、始めて15分を過ぎた戻りを受け取らないので、入り直しても延ばさない
+const addressOf = (env, sub) => management(env).then(call => emailOf(call, [sub])).catch(() => '');
+async function toPasskey(request, env, key, { page, challenge, sub, until }, browser, lang) {
+  if (!allowed(env, 'login') || page === 'app' && !appOpen(env)) return toCode(env, 'failed', page, null, false, lang);
+  if (!await counter(env)(await ipKey(env, request, page === 'app' ? 'app-login' : 'login'), DAILY.login)) return toCode(env, 'limit', page, null, false, lang);
+  const { url, browser: kept } = await begin(env, { connection: connectionOf(env, 'passkey'), mark: page && '.' + page + (challenge && '.' + challenge), hint: await addressOf(env, sub), lang }, { intent: 'login', method: until + ' ' + sub, browser });
+  await env.DB.prepare('UPDATE login_transactions SET expires_at = ?2 WHERE state_hash = ?1 AND used = 5').bind(key, Math.min(until, Date.now() + MAIL_CODE)).run();
   return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': kept } });
 }
 async function codeAnswer(request, env, log, ctx) {
@@ -840,7 +846,7 @@ async function codeAnswer(request, env, log, ctx) {
   if (!row) return toCode(env, 'expired', pageIn(request), null, false, queryLang);
   note(request, { user: row.user_id });
   const key = row.state_hash, { page, totp, rescue, lang: savedLang } = JSON.parse(row.verifier), lang = savedLang === 'ja' || savedLang === 'en' ? savedLang : queryLang, browser = readCookie(request, BROWSER), saved = !!(totp || rescue), recovery = !!rescue || !!totp && form.has('recovery'); // saved は、メールではなく、手元のコードで確かめる人
-  if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, JSON.parse(row.verifier), browser, lang); }
+  if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, key, JSON.parse(row.verifier), browser, lang); }
   if (form.has('send')) return saved ? toCode(env, 'app', page, null, recovery, lang) : toCode(env, await mailSignIn(request, env, key, log), page, browser, false, lang);
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
   const tried = await env.DB.prepare(
@@ -888,7 +894,7 @@ async function codeAnswer(request, env, log, ctx) {
   if (!response) return toCode(env, 'expired', page, null, false, lang); // 新しいリカバリーコードに替わっているので、使ったコードは戻さない
   // パスキーの代わりに入った人は、失くしたパスキーを外して作り直せるように、パスワードの入口を、スイッチと同じ1時間だけ開ける。入れたあとに開け、開けられなくても、サインインは止めない
   if (rescue) await setGate(env, mine.user_id, 'open:' + (Date.now() + OPEN_FOR), true).catch(error => log('gate_unknown', String(error?.message).slice(0, 80)));
-  const shown = entry.sub ? await withCode(request, env, mine.user_id, response, { started: entry.started, lang, via: entry.via, used: rescue }, log) : response;
+  const shown = entry.sub ? await withCode(request, env, mine.user_id, response, { started: entry.started, limit: entry.until, lang, via: entry.via, used: rescue }, log) : response;
   if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), !rescue ? 'recovery' : shown === response ? 'recovery-passkey' : 'recovery-renewed', log));
   // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
   if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
@@ -1128,7 +1134,7 @@ async function nextCode(env, userId, log) {
 // いま Auth0 で確かめたばかりなので、本人確認はもう1回求めない。渡すのは、パスキーで入り終わったときと、この1回の途中で作ったパスキーが確かめたものになったとき（コードを入れずに他人が作ったものでは渡さない）。
 // 前からあるコードは替えない（保存してあるものを、黙って使えなくしない）。認証アプリのある人は、そちらの10個を使う。used は、いま使ったコードの代わり。
 // 作れなくても、サインインや追加は止めない。次にパスキーで入ったときに渡る
-async function withCode(request, env, userId, response, { started, lang, own, via, used }, log) {
+async function withCode(request, env, userId, response, { started, limit = Infinity, lang, own, via, used }, log) {
   try {
     if (!guarded(env) || await hasTotp(env, userId) || await recoveryLeft(env, userId)) return response;
     // パスキーで入った人は、確かめ終わっている（前からパスキーがある人にも、ここで渡る）。ほかの入り方では、この1回の途中で作ったパスキーがあるときだけ
@@ -1139,7 +1145,7 @@ async function withCode(request, env, userId, response, { started, lang, own, vi
       if (!list.some(({ created }) => created >= started)) return response;
     }
     // アプリへの合図は、ふだん2分で切れる。保存する間は待つ（合図だけでは使えず、始めたアプリの verifier が要る）。アプリが戻りを受け取る間（CODE_UNTIL）を過ぎそうなら、コードより先に戻ってもらう
-    const next = response.headers.get('Location'), app = /&code=([A-Za-z0-9_-]{43})$/.exec(next)?.[1], now = Date.now(), until = Math.min(now + SAVING, started + CODE_UNTIL.app);
+    const next = response.headers.get('Location'), app = /&code=([A-Za-z0-9_-]{43})$/.exec(next)?.[1], now = Date.now(), until = Math.min(now + SAVING, limit, started + CODE_UNTIL.app);
     if (app && until - now < 3 * 60_000) return response;
     // 見せたのに残っていない（同時に2つ戻ってきた、間に認証アプリを登録した）ことも、残したのに見せていないことも無いように、書けたときだけ見せる
     const { code, row, insert } = await firstCode(env, userId), [made] = await env.DB.batch([
@@ -1754,7 +1760,7 @@ async function handle(request, env, pathname, ctx) {
     const known = error instanceof HttpError;
     code = known ? error.code : 'internal';
     if (!known) console.error(requestId, pathname, String(error?.message).slice(0, 200));
-    response = route === codeAnswer ? toCode(env, 'failed', pageIn(request), null, false, langIn(request))
+    response = route === codeAnswer ? toCode(env, 'failed', pageIn(request), null, new URL(request.url).searchParams.has('r'), langIn(request))
       : known ? json({ error: code }, error.status)
       : route === codeView ? codePage(HEADERS, { ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request), broken: true, back: '', status: 500 })
       : route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)])

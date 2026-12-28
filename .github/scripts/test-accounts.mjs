@@ -1690,10 +1690,31 @@ test('パスキーのリカバリーコード: パスキーを忘れていた人
   shutAgain(ctx); const phone = browser(ctx), start = await phone.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
   assert.equal(await phone.finish(new URL(start.headers.get('Location')), PWD), '/user/code?s=rescue&p=app'); const app = await go(phone, '?p=app'); assert.match(app.searchParams.get('state'), /\.app\.a{43}$/); assert.match(await phone.finish(app, KEYED), /signed-in/);
   // アドレスを読めなくても進める。回数を使い切ったら、同じ画面で知らせる
-  const last = await blocked(ctx); const emails = ctx.auth0.emails; ctx.auth0.emails = {}; assert.equal((await go(last)).searchParams.get('login_hint'), null); ctx.auth0.emails = emails; ctx.env.DB.db.exec("UPDATE counters SET count = 1000 WHERE key LIKE 'login:%'"); assert.equal(where(await codeAnswer(last, { passkey: '1' })), '/user/code?s=busy');
-  assert.match(await (await last.send('GET', '/user/code?s=busy&l=ja')).text(), /明日お試しください/);
-  // よそのサイトからは始められず、メールのコードを待つ人には効かない
-  assert.notEqual((await codeAnswer(last, { passkey: '1' }, { origin: 'https://evil.example', site: 'cross-site' })).headers.get('Location')?.includes('/authorize'), true);
+  const last = await blocked(ctx); const emails = ctx.auth0.emails; ctx.auth0.emails = {}; assert.equal((await go(last)).searchParams.get('login_hint'), null); ctx.auth0.emails = emails; ctx.env.DB.db.exec("UPDATE counters SET count = 1000 WHERE key LIKE 'login:%'"); assert.equal(where(await codeAnswer(last, { passkey: '1' })), '/user/code?s=limit');
+  assert.match(await (await last.send('GET', '/user/code?s=limit&l=ja')).text(), /リカバリーコードを使うか、明日お試しください/); ctx.env.DB.db.exec("UPDATE counters SET count = 0 WHERE key LIKE 'login:%'");
+  // よそのサイトからと、サインインを止めている間は、始められない
+  assert.doesNotMatch((await codeAnswer(last, { passkey: '1' }, { origin: 'https://evil.example', site: 'cross-site' })).headers.get('Location') || '', /authorize/);
+  ctx.env.LOGIN_ENABLED = 'false'; assert.equal(where(await codeAnswer(last, { passkey: '1' })), '/user/code?s=failed'); ctx.env.LOGIN_ENABLED = 'true';
+  // コードを入れて途中で失敗しても、コードの欄に戻す
+  const db = ctx.env.DB, prepare = db.prepare; db.prepare = sql => { if (/'\$\.tries'\) \+ 1/.test(sql)) throw new Error('D1'); return prepare.call(db, sql); };
+  assert.match(await (await last.send('GET', '/user/code?r=1')).text(), /action="\/user\/code\?r=1"/); assert.equal(where(await codeAnswer(last, { recovery: code }, { query: '?r=1' })), '/user/code?s=failed&r=1'); db.prepare = prepare;
+  // メールのコードを待つ人には効かない
+  const mail = setup(CODE), her = browser(mail); await her.signIn(PWD); const him = browser(mail); assert.equal(await him.finish(await him.start(), PWD), '/user/code?s=sent'); assert.equal(where(await codeAnswer(him, { passkey: '1' })), '/user/code?s=wrong');
+});
+
+test('パスキーのリカバリーコード: 「パスキーで続ける」でも、最初に始めたときからの期限は延ばさず、待つ間は戻れる', async () => {
+  const ctx = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), me = browser(ctx); await withCode(ctx, me); ctx.auth0.methods[1].push(PASSWORD);
+  const row = () => ctx.env.DB.db.prepare('SELECT state_hash, verifier, expires_at FROM login_transactions WHERE used = 5').get(), go = async (who, query) => new URL((await codeAnswer(who, { passkey: '1' }, { query })).headers.get('Location'));
+  // 待つ時間は、押したところから10分に延びる
+  const pc = await blocked(ctx); ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 400000 WHERE used = 5'); await go(pc); assert.ok(row().expires_at > Date.now() + 590_000);
+  // Auth0 が My Account API のトークンを断ってやり直すときも、同じ人のアドレスと、戻れる印を引き継ぐ
+  ctx.env.AUTH0_ACCOUNT_API = 'true'; const url = await go(pc), refused = await pc.send('GET', '/user/api/callback?' + new URLSearchParams({ state: url.searchParams.get('state'), error: 'access_denied' })), again = new URL(refused.headers.get('Location'));
+  assert.equal(again.pathname, '/authorize'); assert.equal(again.searchParams.get('login_hint'), 'me@example.com'); assert.match(await (await pc.send('GET', '/user/code?r=1')).text(), /name="recovery"/); assert.equal(await pc.finish(again, KEYED), 'signed-in'); ctx.env.AUTH0_ACCOUNT_API = undefined;
+  // アプリの14分を過ぎたら、合図を渡さず、期限切れと知らせる
+  ctx.env.DB.db.exec('DELETE FROM login_transactions'); const phone = browser(ctx), start = await phone.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
+  assert.equal(await phone.finish(new URL(start.headers.get('Location')), PWD), '/user/code?s=rescue&p=app');
+  const near = Date.now() + 40; ctx.env.DB.db.prepare("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', ?) WHERE used = 5").run(near); const app = await go(phone, '?p=app'); await new Promise(done => setTimeout(done, 60));
+  assert.match(await phone.finish(app, KEYED), /expired/);
 });
 
 test('パスキーのリカバリーコード: 無い人とまちがいが続いた人は入れず、失敗したら元に戻す', async () => {

@@ -22,7 +22,6 @@ const NOTES = {
   limit: ['Too many codes were tried today. Use another sign-in method, or try again tomorrow.', '今日はもう試せません。ほかの方法で入るか、明日お試しください。', 'bad'],
   blocked: ['Recovery codes were turned off after too many wrong entries. Sign in another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で入ってください。', 'bad'],
   applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。リカバリーコードを使うか、明日お試しください。', 'bad'],
-  busy: ['Too many sign-ins today. Try again tomorrow.', '今日はもうサインインを試せません。明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
 };
 
@@ -70,8 +69,8 @@ export function codePage(headers, { ja, path, app, recovery, rescue, ten, spent,
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && (!(app && spent) || notice === 'blocked') && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue ? 'badonly' : notice] : null;
   const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : rescue && !recovery ? tr('Verify your identity', '本人確認') : recovery ? tr('Enter a recovery code', 'リカバリーコードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄とリカバリーコードの欄で切り替える。戻る先の印（p）は残す
-  const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
-  const body = waiting && app ? appBody({ tr, path, other, recovery, rescue, ten, spent, note, back }) : waiting ? `
+  const coding = path + (path.includes('?') ? '&' : '?') + 'r=1', other = recovery ? path : coding;
+  const body = waiting && app ? appBody({ tr, path: recovery ? coding : path, other, recovery, rescue, ten, spent, note, back }) : waiting ? `
 <p class="lead">${coded ? tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。') : tr('We need to confirm it is you.', 'ご本人か確かめる必要があります。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1]).replace('{m}', minutes)}</p>` : ''}
 ${coded ? `<form method="post" action="${path}">
