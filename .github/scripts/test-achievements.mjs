@@ -194,6 +194,30 @@ test('閉じている間にサインアウトした人の記録は残さず、�
   assert.equal(await page.evaluate(() => availableCmdKeys().includes('achievements')), false);
 });
 
+test('管理の画面でサインアウトする前にサインインが終わっていても端末を片付け、送れていない記録は黙って消さない', async t => {
+  const { api, open } = await start(t), keys = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('tk.achievements')));
+  const leave = async page => { await page.goto(manageUrl); const out = page.locator('[data-value="logout"]'); await out.waitFor(); api.ref = null; await out.click(); await page.waitForURL(home); };
+  api.ref = 'alice';
+  const page = await open();
+  await page.evaluate(() => earn('mat')); await page.waitForFunction(() => !!achSaved.got.mat && !achUnsaved());
+  await leave(page);
+  await page.waitForFunction(() => /サインアウトしました/.test(document.getElementById('toast-container').textContent));
+  assert.deepEqual([await keys(page), await got(page), await page.evaluate(() => [account.user, localStorage.getItem('magi_sync_v1'), accountDialog.open])], [[], [], [null, null, false]]);
+  // 送れていない実績があるときは止まる。やめれば残り、次のサインインで送る
+  api.ref = 'alice'; api.fail = true;
+  await page.reload(); await page.waitForFunction(() => booted && achReady && account?.user);
+  await page.evaluate(() => earn('hrt'));
+  await leave(page);
+  await page.locator('[data-value="force-logout"]').waitFor();
+  assert.deepEqual([await keys(page), !!api.records.alice.got.hrt], [['tk.achievements.v1.alice'], false]);
+  await page.locator('[data-value="cancel-logout"]').click();
+  await page.waitForFunction(() => !account.user);
+  assert.deepEqual([await keys(page), await got(page)], [['tk.achievements.v1.alice'], []]);
+  api.ref = 'alice'; api.fail = false;
+  await page.reload(); await page.waitForFunction(() => booted && achReady && achSaved?.got.hrt);
+  assert.ok(api.records.alice.got.hrt);
+});
+
 test('サーバーがまだ対応していなければ送らず、サインアウトしても記録を消さない', async t => {
   const { api, open } = await start(t, { old: true });
   api.ref = 'alice';

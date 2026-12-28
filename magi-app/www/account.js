@@ -707,7 +707,7 @@ async function refreshAccount() {
   // 戻ってきたときの読み込みが、直後に行ったサインアウトを巻き戻さないようにする
   const before = account, current = await accountFinishGone(await accountRequest('GET', 'session'));
   if (account !== before) return account;
-  if (!current.user && accountExitFinish()) return account;
+  if (!current.user && (accountExitFinish() || accountExit?.phase === 'blocked')) return account; // 止まって選んでもらっている間に閉じると、片付けないまま終わる
   if (before && before.user?.ref !== current.user?.ref) { accountExit = null; clearTimeout(accountTimer); accountTimer = 0; accountOtherOwner = false; setAccountNote(''); accountSyncNote = accountTold = ''; }
   account = current;
   if (current.ended) agentToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'));
@@ -805,7 +805,7 @@ function accountSignedOut(note, kind = 'info') {
   setAccountNote(note, kind);
   renderAccount();
 }
-const accountExpired = () => accountExitFinish() || accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'), 'error');
+const accountExpired = () => accountExitFinish() || accountExit?.phase === 'blocked' || accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'), 'error');
 // MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
 // アカウントの状態がまだ分からない間は、保存してあるもの（最後に同期で受け取った名前）を使う
 function accountCalledName(stored) {
@@ -1191,7 +1191,7 @@ function renderAccount() {
     const view = add('div', 'account-sign-in');
     add('h3', '', tr('Sign out', 'サインアウト'), view);
     alert(view);
-    accountExitControls(view, (key, label, run) => { button(key, label, run, view).className = 'account-method'; }, renderAccount);
+    accountExitControls(view, (key, label, run) => { button(key, label, run, view).className = 'account-method'; }, () => { renderAccount(); refreshAccount().catch(() => {}); }); // やめたとき、サインインが先に終わっていれば、サインインしているように見せ続けない
   } else if (!user) {
     const view = add('div', 'account-sign-in');
     add('h3', '', tr('Sign in', 'サインイン'), view);

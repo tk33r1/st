@@ -640,7 +640,9 @@
   // 履歴の保存・同期を担当する画面で、ほかの入口と同じ手順でサインアウトする。
   function accountSignOut(all = false) {
     if (!account?.user) return;
-    sessionStorage.setItem('tk.logout', JSON.stringify({ owner: account.user.ref, at: Date.now(), all }));
+    // サインインが先に終わっていると、トップページではだれのものか分からないので、最後に分かっていた状態も渡す（写真は大きいので除く）
+    const { icon, ...user } = account.user;
+    sessionStorage.setItem('tk.logout', JSON.stringify({ owner: user.ref, at: Date.now(), all, user }));
     setNote(tr('Signing out…', 'サインアウトしています…'), 'info');
     location.assign('/#account=sign-out');
   }
@@ -1007,7 +1009,7 @@
       input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
       input.addEventListener('input', () => { draft.name = input.value; });
       text([key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
-      if (key.sure === false) text(accountTotp?.on ? tr('Not confirmed yet. Until it is, we ask for a code on a new browser even when you sign in with a passkey. If it is yours, sign in with it once to confirm it. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、初めてのブラウザでは、パスキーで入るときもコードを聞きます。ご自分のものなら、これで1回サインインすると、確認が済みます。覚えがなければ、外してください。') : tr('Not confirmed yet. Until it is, we ask for a code even when you sign in with a passkey. If it is yours, sign in with it once and enter the code. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、パスキーで入るときもコードを聞きます。ご自分のものなら、これで1回サインインして、コードを入れてください。覚えがなければ、外してください。'));
+      if (key.sure === false) text(accountTotp?.on ? tr('Not confirmed yet. Until it is, we ask for a code when you confirm it is you with a passkey, and when you sign in with one on a new browser. If it is yours, sign in with it once to confirm it. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、パスキーで本人確認をするときと、初めてのブラウザで入るときに、コードを聞きます。ご自分のものなら、これで1回サインインすると、確認が済みます。覚えがなければ、外してください。') : tr('Not confirmed yet. Until it is, we ask for a code when you sign in or confirm it is you with a passkey. If it is yours, sign in with it once and enter the code. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、パスキーで入るときと、本人確認をするときに、コードを聞きます。ご自分のものなら、これで1回サインインして、コードを入れてください。覚えがなければ、外してください。'));
       if (!accountPasskeyRemovable && accountPasskey === true && !accountPassword && user.methods.length === 1) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'));
       if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
       actions.className = 'account-actions';

@@ -248,11 +248,30 @@ try {
     await runAccountSync(); await nativeHistory.flush();
     return [!!at, agentStoredSessions().some(row => row.id === id), agentHistory.length, agentInput.value, agentShared, !!document.querySelector('.agent-toast')];
   }), [true, false, 0, 'still typing', null, true]);
+  // サインインが先に終わっていて、送れていない会話があれば止まる。戻ってきたときの読み直しで閉じず、選ぶと片付け、やめるとサインアウトの表示にする
+  const ended = choice => page.evaluate(async choice => {
+    closeAgentPanels(); resetAgent(); await signIn(); await accountAutoSync(false, true); await runAccountSync();
+    agentHistory = [{ role: 'user', content: 'not sent' }]; syncCurrentToSaved(); await nativeHistory.flush();
+    const plugin = Capacitor.Plugins.MagiAccount, request = plugin.request;
+    plugin.request = async ({ path }) => path === 'session' ? { status: 200, body: JSON.stringify({ enabled: true, methods: ['google'], user: null }) } : { status: 401, body: '{"error":"signed_out"}' };
+    try {
+      await accountLogout(); await refreshAccount();
+      const held = [accountExit?.phase, accountExit?.why, !!account.user, agentStoredSessions().some(row => row.history[0].content === 'not sent')];
+      if (!document.getElementById('agent-account-panel')) showAccountPanel();
+      document.querySelector(`#agent-account-panel [data-value="${choice}"]`).click();
+      for (let i = 0; i < 100 && account.user; i++) await new Promise(done => setTimeout(done, 50));
+      await nativeHistory.flush();
+      return [held, account.user, accountExit, agentStoredSessions().length > 0];
+    } finally { plugin.request = request; }
+  }, choice);
+  assert.deepEqual(await ended('force-logout'), [['blocked', 'ended', true, true], null, null, false]);
+  assert.deepEqual(await ended('cancel-logout'), [['blocked', 'ended', true, true], null, null, true]);
   // 「アカウントの管理」は、アプリが開ける URL を渡す。開けなければ知らせる
   const java = readFileSync(resolve(root, 'magi-app/android/app/src/main/java/st/tk/magi/MagiAccountPlugin.java'), 'utf8');
   const paths = [...java.match(/static boolean allowed[\s\S]*?\n    }/)[0].matchAll(/"(\/[^"]*)"\.equals\(path\)/g)].map(row => row[1]);
   assert.deepEqual(await page.evaluate(async paths => {
     const plugin = Capacitor.Plugins.MagiAccount, opened = [];
+    await signIn();
     plugin.open = async ({ url }) => { opened.push(paths.includes(new URL(url).pathname) && new URL(url).origin === 'https://tk.st'); };
     accountManage(); await new Promise(done => setTimeout(done));
     plugin.open = async () => { throw new Error('no_browser'); };
