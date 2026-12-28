@@ -48,6 +48,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 | --- | --- |
 | ボタン | `index.html` の `ACCOUNT_PUBLIC` を `false` にする |
 | 新しいサインイン | `wrangler.toml` の `LOGIN_ENABLED` を `"false"` にして出し直す。サインイン済みの人の同期・サインアウト・データとアカウントの削除は続く |
+| 入った時刻の確かめ | `SIGN_IN_TIME` を `"false"` にして出し直す。Auth0 か認証先が `auth_time` を返さず、入れない人が出たとき（ログの `redeem_failed` に `no_auth_time`）。本人確認では確かめ続ける |
 
 `ACCOUNT_PUBLIC` が `false` の間も、`https://tk.st/#account=preview` を開いたブラウザにだけボタンが出る（サーバーの準備が済んでいるとき。やめるときは `#account=preview-off`）。
 

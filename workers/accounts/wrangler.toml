@@ -11,6 +11,8 @@ zone_name = "tk.st"
 [vars]
 # "true" で、下の secret が2つともあるときだけサインインを受け付ける。止めても、同期とサインアウトは動く
 LOGIN_ENABLED = "true"
+# "true" で、どのサインインも、始めた後に Auth0 で入った時刻かを確かめる。"false" は、認証先が時刻を返さなくなったときの戻し方
+SIGN_IN_TIME  = "true"
 PUBLIC_ORIGIN = "https://tk.st"
 # "true" で、Android アプリからのサインインと同期を受け付ける
 APP_SIGN_IN   = "true"

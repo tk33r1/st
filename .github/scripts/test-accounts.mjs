@@ -474,6 +474,9 @@ test('どのサインインも、始めた後に Auth0 で入ったものだけ�
   assert.equal(sessions(), before); assert.equal((await other.session()).user, null);
   assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), { ...passkey, auth_time: nowSeconds() - 60 }), 'failed');
   assert.equal(await other.signIn({ ...google, auth_time: nowSeconds() - 5 }), 'signed-in'); // 時計の少しのずれは通す
+  // 止めたときも、本人確認では確かめる
+  ctx.env.SIGN_IN_TIME = 'false'; const off = browser(ctx); assert.equal(await off.signIn({ ...google, auth_time: undefined }), 'signed-in');
+  assert.equal(await confirmDelete(off, { ...google, auth_time: undefined }), 'failed'); delete ctx.env.SIGN_IN_TIME;
   // 画面で時間がかかっても、始めた後に入っていれば通す
   const slow = browser(ctx), url = await slow.start(); ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 500000 WHERE used = 0');
   assert.equal(await slow.finish(url, { ...google, auth_time: nowSeconds() - 400 }), 'signed-in');

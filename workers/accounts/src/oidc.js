@@ -73,8 +73,11 @@ export async function redeemCode(env, { code, nonce, verifier, started, fresh = 
     requiredClaims: ['sub', 'nonce', 'exp'],
   });
   if (payload.nonce !== nonce) throw new Error('nonce_mismatch');
-  if (typeof payload.auth_time !== 'number') throw new Error('no_auth_time');
-  if (!(payload.auth_time * 1000 >= started - CLOCK)) throw new Error('stale_auth');
+  // SIGN_IN_TIME を "false" にすると、本人確認（fresh）だけで確かめる。認証先が時刻を返さず、だれも入れなくなったときの戻し方（README）
+  if (fresh || env.SIGN_IN_TIME !== 'false') {
+    if (typeof payload.auth_time !== 'number') throw new Error('no_auth_time');
+    if (!(payload.auth_time * 1000 >= started - CLOCK)) throw new Error('stale_auth');
+  }
   const method = methodOf(payload.sub);
   // 出すのをやめた方法の人も、アカウントの削除（fresh）はできるようにする
   if (!method || !fresh && !connectionOf(env, method)) throw new Error('unknown_connection');
