@@ -172,7 +172,7 @@ const signInByMail = async (ctx, who, claims) => {
   return where(await codeAnswer(who, { code: /\n(\d{6})\n/.exec(ctx.auth0.mails.pop().text)[1] })).replace('/#account=', '');
 };
 const where = response => { assert.equal(response.status, 303); return response.headers.get('Location').replace(ORIGIN, ''); };
-const plain = ({ passkeys, gate, left, closed, totp, adding, ...rest }) => rest;
+const plain = ({ passkeys, codes, gate, left, closed, totp, adding, ...rest }) => rest;
 // 端末の名前（app = 'device'）は、サインインのたびに1行できるので数えない
 const count = (ctx, table) => ctx.env.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${table}${table === 'sync_items' ? " WHERE app != 'device'" : ''}`).get().n;
 
