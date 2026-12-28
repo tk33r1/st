@@ -88,7 +88,7 @@
     return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? ' ' + device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : '',
       key.synced === false ? tr('Not synced', '同期なし') : ''].filter(Boolean).join(tr(' · ', '・'));
   };
-  const passkeyDetail = key => [key.name && key.store ? passkeyStore(key) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : ''].filter(Boolean).join(tr(' · ', '・'));
+  const passkeyDetail = key => [key.sure === false ? tr('Not confirmed', '未確認') : '', key.name && key.store ? passkeyStore(key) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : ''].filter(Boolean).join(tr(' · ', '・'));
   const deviceName = ({ device, browser }) => {
     const place = device === 'Mac' ? tr('Mac or iPad', 'Mac か iPad') : device, app = browser === 'app' ? tr('MAGI app', 'MAGI アプリ') : browser;
     return place && app ? tr(`${app} on ${place}`, `${place} の ${app}`) : place || app || tr('Unknown device', '不明な端末');
@@ -949,6 +949,7 @@
       input.previousElementSibling.textContent = tr('Name', '名前'); input.value = draft.name; input.disabled = accountBusy;
       input.addEventListener('input', () => { draft.name = input.value; });
       text([key.store ? passkeyStore(key) : '', passkeyFacts(key)].filter(Boolean).join(tr(' · ', '・')));
+      if (key.sure === false) text(tr('Not confirmed yet. Until it is, we ask for a code even when you sign in with a passkey. If it is yours, sign in with it once and enter the code. If you do not recognize it, remove it.', '未確認のパスキーです。残っている間は、パスキーで入るときもコードを聞きます。ご自分のものなら、これで1回サインインして、コードを入れてください。覚えがなければ、外してください。'));
       if (!accountPasskeyRemovable && accountPasskey === true && !accountPassword && user.methods.length === 1) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'));
       if (accountPasskeyRemovable) row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) { accountKeyDraft = null; showAccountView('passkey-remove'); } }).classList.add('account-remove');
       actions.className = 'account-actions';

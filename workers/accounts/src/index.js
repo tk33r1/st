@@ -199,7 +199,7 @@ async function session(request, env, log, ctx) {
   }
   // ended は、パスワードを変えたので終わらせたとき。画面で理由を知らせる
   if (!user) return json({ enabled: configured(env), methods: offered(env), user: null, ...ended && { ended } }, 200, readCookie(request, SESSION) ? [cookie(SESSION, '', 0)] : []);
-  return json(await sessionOf(env, user));
+  return json(await sessionOf(env, user), 200, dropKnown(request));
 }
 // 決めた名前は MAGI の呼び方にもなるので、上限（50文字）と使えない文字（書く向きを変える制御文字）を、画面の cleanAgentPersonalization に合わせる
 const cleanName = name => typeof name === 'string' ? name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim() : '';
@@ -622,18 +622,19 @@ const langIn = request => { const lang = new URL(request.url).searchParams.get('
 const signInHash = (env, key, code) => hmac(env.IP_SALT, `signin:${key}:${code}`);
 const WAITING = 'browser_hash = ?1 AND used = 5 AND expires_at > ?2';
 const waitingKeys = async request => { const browser = readCookie(request, BROWSER); return [browser ? await sha256(browser) : '', Date.now()]; };
-// 送れるのは、1人1日、入れないまま5通（入れたら数え直す。1日に何度も入り直す本人を止めないため。それでも合わせて15通まで）、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
-const CODE_DAILY = { person: 5, day: 15, line: 20, young: 20, all: 70 };
+// 送れるのは、1人が同じ回線で1日に、入れないまま5通（入れたら数え直す。何度も入り直す本人と、パスワードを知った他人に使い切られた本人を、止めないため）、1人は合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
+const CODE_DAILY = { person: 5, day: 10, line: 20, young: 20, all: 70 };
 // コードを送り、画面に出す知らせの名前を返す
 async function mailSignIn(request, env, key, log) {
   const before = await env.DB.prepare('SELECT t.user_id, t.verifier, t.expires_at, u.created_at FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE t.state_hash = ?1 AND t.used = 5').bind(key).first();
   if (!before) return 'failed';
   const id = before.user_id, day = new Date().toISOString().slice(0, 10);
   // はっきり断られた分は数えないので、試す回数にも別の上限を置く
-  if (!await counter(env)('code-try:' + id, 30)) return 'many';
+  const line = async kind => `${await ipKey(env, request, kind)}:${id}`;
+  if (!await counter(env)(await line('code-try'), 30)) return 'many';
   const { sub, until, via } = JSON.parse(before.verifier);
   if (until - Date.now() < 3 * 60_000) return 'late'; // 送っても、入れる時間が無い
-  const used = [['code:' + id, CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
+  const used = [[await line('code'), CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
     ...Date.now() - before.created_at < 7 * DAY ? [['code-young', CODE_DAILY.young]] : [], ['code-all', CODE_DAILY.all]];
   let email = '';
   try { email = await emailOf(await management(env), [sub]); } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
@@ -718,7 +719,7 @@ async function codeAnswer(request, env, log, ctx) {
   }
   if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), 'recovery', log));
   // メールを開けた本人なので、今日の数を戻す（mailSignIn の上限）。戻せなくても、サインインは止めない
-  if (!totp) try { await env.DB.prepare('UPDATE counters SET count = 0 WHERE key = ?1 AND day = ?2').bind('code:' + mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
+  if (!totp) try { await env.DB.prepare('UPDATE counters SET count = 0 WHERE key = ?1 AND day = ?2').bind(`${await ipKey(env, request, 'code')}:${mine.user_id}`, new Date().toISOString().slice(0, 10)).run(); }
   catch (error) { log('count_failed', String(error?.message).slice(0, 80)); }
   return response;
 }
@@ -1237,6 +1238,8 @@ async function tellPassword(env, userId, sub, at, log, ctx) {
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'told', 5, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
      ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at WHERE CAST(sync_items.body AS INTEGER) < CAST(excluded.body AS INTEGER) RETURNING 1`
   ).bind(userId, String(at), String(at).length, Date.now()).first();
+  // 前のパスワードを知っていた他人が、メールのコードの枠を使い切っていることがある。決め直した本人が、すぐに入れるように数え直す
+  if (fresh) await env.DB.prepare("DELETE FROM counters WHERE key = 'code-day:' || ?1 OR key LIKE 'code:%:' || ?1 OR key LIKE 'code-try:%:' || ?1").bind(userId).run();
   // 送れなければ、知らせた印を消して聞く印を付け直し、あとでもう一度（長くて7日）
   if (fresh) await later(ctx, notify(env, userId, [sub], 'password', log).then(async sent => {
     if (sent) return;
@@ -1290,7 +1293,8 @@ async function passkeyState(request, env, log, ctx) {
       return { passkey: list.length > 0, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない
         gate: gate === null ? null : !list.length || !sure.length && gate !== 'open' && gate !== 'shut' ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
-        passkeys: list.map(row => ({ ...row, name: names.find(({ id }) => id === row.id)?.body || '' })) };
+        // sure が false のものが残っている間は、パスキーで入るときもコードを聞く。画面で、どれなのかを伝える
+        passkeys: list.map(row => ({ ...row, sure: sure.includes(row), name: names.find(({ id }) => id === row.id)?.body || '' })) };
     }).catch(failed('passkey_unknown', unknown)) : unknown,
     emailsOf(call, results.map(row => row.sub)).then(found => ({ email: firstEmail(found), emails: Object.fromEntries(results.flatMap(({ method }, at) => found[at].value ? [[method, found[at].value]] : [])) }))
       .catch(failed('email_unknown', { email: null, emails: {} })),
