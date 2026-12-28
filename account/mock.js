@@ -1,8 +1,10 @@
 // 見本だけの偽のサーバー。main には入れない。?who= google（Google だけ） / app（認証アプリを登録済み） / pwd（パスワード）で始める
 (() => {
+  if (new URLSearchParams(location.search).has('narrow')) sessionStorage.setItem('preview.narrow', '1');
+  if (sessionStorage.getItem('preview.narrow')) document.documentElement.style.zoom = innerWidth / 360; // 500px までしか狭くできないブラウザで、幅360pxと同じ組み方を見る
   const KEY = 'preview.two-step', q = new URLSearchParams(location.search), who = q.get('who');
   const start = { google: { methods: ['google'] }, app: { methods: ['google'], totp: true }, pwd: { methods: ['passkey'], password: true } };
-  if (who && start[who]) { sessionStorage.clear(); sessionStorage.setItem(KEY, JSON.stringify(start[who])); }
+  if (who && start[who]) { sessionStorage.setItem(KEY, JSON.stringify(start[who])); }
   const read = () => JSON.parse(sessionStorage.getItem(KEY) || JSON.stringify(start.google)), write = next => sessionStorage.setItem(KEY, JSON.stringify(next));
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const go = result => reply({ url: `/account/?t=${Date.now()}#account=${result}` });
