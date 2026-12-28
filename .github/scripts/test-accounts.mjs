@@ -1237,6 +1237,18 @@ test('メールのコード: 待つ間にパスワードが決め直されたか
   const unknown = browser(ctx); await unknown.finish(await unknown.start(), passkey); assert.doesNotMatch(ctx.auth0.mails.at(-1).text, /知っています/);
 });
 
+test('途中の Cookie: 2つのタブで始めても後のタブは入れ、古い戻りがコードの入力待ちを消さない', async () => {
+  const ctx = setup(), me = browser(ctx), first = await me.start(), second = await me.start();
+  assert.equal(await me.finish(first, google), 'expired'); assert.equal((await me.session()).user, null);
+  assert.equal(await me.finish(second, google), 'created'); assert.ok((await me.session()).user); assert.equal(me.jar.has('__Host-st_signin'), false); // 済んだら消す
+  assert.equal(await me.finish(second, google), 'expired'); // 同じ戻りは、2度は使えない
+  const mail = setup(CODE), pc = browser(mail); mail.auth0.methods = [200, [PASSWORD]]; await browser(mail).signIn(PWD);
+  const old = await pc.start(), url = await pc.start(); assert.equal(await pc.finish(url, PWD), '/user/code?s=sent'); const code = /\n(\d{6})\n/.exec(mail.auth0.mails.at(-1).text)[1];
+  for (const stale of [old, url]) assert.equal(await pc.finish(stale, PWD), 'expired');
+  await pc.send('GET', '/user/api/callback', { site: 'cross-site' }); // state の無い戻り
+  assert.equal(where(await codeAnswer(pc, { code })), '/#account=signed-in'); assert.ok((await pc.session()).user);
+});
+
 test('メールのコード: コードを入れずに作ったパスキーでは抜けられず、本人のパスワードも閉じない', async () => {
   const ctx = setup({ ...CODE, PASSWORD_GUARD: 'true' }), me = browser(ctx), thief = browser(ctx), by = via => ({ ...passkey, [VIA]: via }), code = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1]; noCodes(ctx);
   const enter = async (who, via, meanwhile) => { const url = await who.start(); meanwhile?.(); return who.finish(url, by(via)); }, keys = () => ctx.auth0.methods[1], ok = () => ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(row => row.id);
@@ -1562,6 +1574,31 @@ async function withCode(ctx, who) {
   ctx.auth0.methods = [200, [NEWKEY('passkey|a')]]; assert.equal(await who.signIn(KEYED), 'created'); assert.ok(who.saved); assert.equal(codeRows(ctx), 1);
   ctx.auth0.methods[1][0].created_at = '2025-06-01T00:00:00.000Z'; return who.saved;
 }
+
+test('本人確認の途中で作ったか使ったパスキーは、確かめたことにせず、次に入るときにコードを聞く', async () => {
+  const ok = ctx => ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(row => row.id), fresh = claims => ({ ...claims, auth_time: nowSeconds() });
+  const far = async ctx => { await pause(); const who = browser(ctx, '203.0.113.9'); return who.finish(await who.start(), KEYED); };
+  // パスワードがオフの人の、開いたままの画面で、パスワードで入ってパスキーを作る。操作は断られ、パスキーは未確認のまま、本人には知らせる
+  for (const [intent, result] of [['email', 'password-off'], ['codes', 'password-off'], ['add', 'password-off'], ['passkey', 'passkey-done']]) {
+    const ctx = setup(RESCUE), me = browser(ctx); await withCode(ctx, me);
+    const url = await me.start({ intent, ...intent === 'add' && { method: 'google' } }); ctx.auth0.methods[1].push(NEWKEY('passkey|bad'));
+    assert.equal(gateIn(ctx), 'shut'); assert.equal(await me.finish(url, fresh(PWD)), result, intent); assert.ok(!ok(ctx).includes('passkey|bad'), intent);
+    assert.match(ctx.auth0.mails.at(-1).subject, /パスキーが追加/); assert.equal(await far(ctx), '/user/code?s=sent', intent);
+  }
+  // 認証アプリを登録した人は、パスキーがまだ無くても、作ったパスキーでアプリのコードを抜けられない
+  const app = setup(RESCUE), her = browser(app); app.auth0.methods = [200, [PASSWORD]]; await withApp(app, her); await her.session();
+  const url = await her.start({ intent: 'email' }); app.auth0.methods[1].push(NEWKEY('passkey|bad'));
+  assert.equal(await her.finish(url, fresh(PWD)), 'confirm-email'); assert.deepEqual(ok(app), []); assert.equal(await far(app), '/user/code?s=app');
+  // 前に作られた未確認のパスキーを使っても、確かめたことにしない
+  for (const intent of ['email', 'passkey']) {
+    const ctx = setup(RESCUE), me = browser(ctx); await withCode(ctx, me); const start = await me.start({ intent });
+    ctx.auth0.methods[1].push({ ...KEY('passkey|bad', Date.now() - 60000), last_auth_at: new Date(Date.now() + 500).toISOString() });
+    await me.finish(start, fresh(KEYED)); assert.ok(!ok(ctx).includes('passkey|bad'), intent); assert.equal(await far(ctx), '/user/code?s=sent', intent);
+  }
+  // パスワードの人が「パスキーを追加」で作ったものは、これまでどおり確かめたことにする
+  const own = setup(RESCUE), him = browser(own); own.auth0.methods = [200, [PASSWORD]]; await him.signIn(PWD);
+  const add = await him.start({ intent: 'passkey' }); own.auth0.methods[1].push(NEWKEY('passkey|mine')); assert.equal(await him.finish(add, PWD), 'passkey-done-shut'); assert.deepEqual(ok(own), ['passkey|mine']); assert.equal(await far(own), 'signed-in');
+});
 
 test('パスキーのリカバリーコード: パスキーを作って戻ったところで1つだけ見せ、2つ目のパスキーでは替えない', async () => {
   const ctx = setup(RESCUE), me = browser(ctx), code = await withCode(ctx, me); assert.match(code, /^[a-z2-7]{4}(-[a-z2-7]{4}){3}$/);
