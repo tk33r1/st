@@ -110,14 +110,15 @@ if (next) {
   var kept = JSON.parse(sessionStorage.getItem(key)), on = document.querySelector('.on');
   if (kept && Date.now() < kept.until && new URL(kept.url).origin === location.origin) { on.href = kept.url; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
 } catch (_) {}
+var limit = document.querySelector('.limit');
+if (limit) setTimeout(function () { limit.hidden = false; }, Math.max(0, Number(next.dataset.left) - 180000)); // アプリへ戻れる残りが3分になったら出す
 var code = document.querySelector('output'), copy = document.querySelector('.copy'), told = document.querySelector('.told'), back;
 if (copy) copy.addEventListener('click', function () {
-  var tell = function (state) { clearTimeout(back); copy.dataset.state = state; told.textContent = copy.dataset[state]; back = setTimeout(function () { delete copy.dataset.state; told.textContent = ''; }, 2000); };
+  var tell = function (state) { clearTimeout(back); copy.dataset.state = state; told.textContent = copy.dataset[state]; if (state === 'done') back = setTimeout(function () { delete copy.dataset.state; told.textContent = ''; }, 2000); };
   (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(function () { tell('done'); }, function () { getSelection().selectAllChildren(code); tell('failed'); });
 });`;
 // left は、アプリへ戻れる残りの時間（ミリ秒）
 export function savePage(headers, { ja, code, next, used, left }) {
-  const minutes = left && Math.floor(left / 60_000);
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, title = code ? tr('Your recovery code', 'リカバリーコード') : tr('This code can’t be shown again', 'このコードは、もう表示できません');
   // 形は、Auth0 などのリカバリーコードの画面に合わせる。短い説明、コードと、その横のコピーのアイコン、続けるボタン
   return shell(headers, { ja, nonce, title, heading: title.replace('コードは、もう', 'コードは、<wbr>もう').replace('もう表示', 'もう<wbr>表示'), script: SAVE_SCRIPT, body: code ? `
@@ -125,8 +126,8 @@ export function savePage(headers, { ja, code, next, used, left }) {
     : tr('Use it if you lose your passkey. It won’t be shown again, so save it somewhere safe.', 'パスキーを失くしたときに使います。<wbr>再表示できないので、<wbr>安全な場所に保存してください。')}</p>
 <div class="code"><output translate="no">${escaped(code)}</output><button type="button" class="copy" aria-label="${tr('Copy recovery code', 'リカバリーコードをコピー')}" data-done="${tr('Copied', 'コピーしました')}" data-failed="${tr('Could not copy. Select the code to copy it.', 'コピーできませんでした。コードを選んでコピーしてください。')}">
 <svg class="off" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></button></div>
-<p class="told" role="status"></p>${minutes && minutes <= 5 ? `
-<p class="lead">${tr(`Continue within ${minutes} minutes.`, `${minutes}分以内に続けてください。`)}</p>` : ''}
+<p class="told" role="status"></p>${left ? `
+<p class="lead limit" role="status" hidden>${tr('Continue within 3 minutes.', '3分以内に続けてください。')}</p>` : ''}
 <a class="button next" data-left="${left || 600_000}" href="${escaped(next)}">${tr('Continue', '続ける')}</a>` : `
 <p class="lead">${tr('If you did not save it, make a new one in Manage account.', '保存していなければ、「アカウントの管理」で作り直してください。')}</p>
 <a class="button on" hidden>${tr('Continue signing in', 'サインインを続ける')}</a>

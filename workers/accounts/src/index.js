@@ -890,9 +890,9 @@ async function codeAnswer(request, env, log, ctx) {
 const hasTotp = async (env, userId) => !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
 const recoveryHash = (env, userId, code) => hmac(env.IP_SALT, `recovery:${userId}:${code}`);
 const later = async (ctx, work) => ctx ? ctx.waitUntil(work) : work;
-// 1日に試せるのは、認証アプリのコードが1人30回まで（1回に合うのは100万通りのうち3つ）。リカバリーコードは、同じ回線から100回まで。
+// 1日に試せるのは、認証アプリのコードが1人30回まで（1回に合うのは100万通りのうち3つ）。リカバリーコードは、同じ回線から20回まで（1つの回線だけで、アカウント全体の100回に届かないように）。
 // 1人の1日の合計で止めると、パスワードを知った他人が使い切って、本人を締め出せる。アカウント全体では、連続100回まで（missed）
-const TOTP_DAILY = { app: 30, recovery: 100 };
+const TOTP_DAILY = { app: 30, recovery: 20 };
 // コードを1回分使う。合えば ok と、使わなかったことに戻す undo を返す。kind は、受け付ける種類（無ければ、どちらでも）
 async function useCode(request, env, userId, text, kind, log) {
   const code = cleanCode(text), recovery = RECOVERY.test(code), wrong = { ok: false, why: 'wrong' };
@@ -901,7 +901,7 @@ async function useCode(request, env, userId, text, kind, log) {
   if (recovery) {
     // 消せた1回だけが通る
     const row = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, updated_at").bind(userId, 'code:' + await recoveryHash(env, userId, code)).first();
-    if (!row) { await missed(env, userId, log); return wrong; }
+    if (!row) return await missed(env, userId, log) ? { ok: false, why: 'limit', recovery } : wrong;
     await env.DB.prepare("UPDATE sync_items SET body = '1' WHERE user_id = ?1 AND app = 'totp' AND id != 'key' AND body != '1'").bind(userId).run(); // 合ったら、数え直す
     return { ok: true, recovery, undo: async () => putRow(env, userId, 'code:' + await recoveryHash(env, userId, code), row.rev, '1', row.updated_at).run() };
   }
@@ -919,14 +919,16 @@ async function useCode(request, env, userId, text, kind, log) {
   return mine ? { ok: true, recovery, undo: () => env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.step', ?2) WHERE user_id = ?1 AND app = 'totp' AND id = 'key' AND json_extract(body, '$.step') = ?3").bind(userId, last, step).run() } : wrong;
 }
 // リカバリーコードのまちがいを、アカウント全体で数える。続けて100回で、残りのコードを消して知らせる（NIST SP 800-63B-4 の 3.2.2 は、1つの認証手段の連続した失敗を100回までとし、超えたら使えなくするよう求める）。
-// 数はコードの行の body に置く（渡したときが 1）。新しいコードは、また 1 から始まる。欄を出すのはパスワードが合った人だけなので、他人が本人のコードを止めるには、パスワードも要る
+// 数はコードの行の body に置く（渡したときが 1）。新しいコードは、また 1 から始まる。欄を出すのは、パスワードや Google などが合った人だけなので、他人が本人のコードを止めるには、それも要る
 const MISSES = 100;
 async function missed(env, userId, log) {
   const { results } = await env.DB.prepare("UPDATE sync_items SET body = CAST(CAST(body AS INTEGER) + 1 AS TEXT) WHERE user_id = ?1 AND app = 'totp' AND id != 'key' RETURNING body").bind(userId).all();
-  if (!results.some(row => Number(row.body) > MISSES)) return;
-  await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key' AND CAST(body AS INTEGER) > ?2").bind(userId, MISSES).run();
+  if (!results.some(row => Number(row.body) > MISSES)) return false;
+  const gone = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key' AND CAST(body AS INTEGER) > ?2 RETURNING 1").bind(userId, MISSES).first();
+  if (!gone) return true; // 同時に届いた、もう片方が消した
   log('codes_blocked', 'totp');
   await notify(env, userId, await subsOf(env, userId), 'codes-blocked', log);
+  return true;
 }
 const putRow = (env, userId, id, rev, body, at = Date.now(), mark = null) => env.DB.prepare(
   `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND status = 'active'
@@ -949,7 +951,8 @@ async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person,
   const forget = async () => counted.length && env.DB.batch(counted.map(name => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
   try {
     const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
-    const used = [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
+    // コードを止めた知らせは、ほかの知らせの枠に入れない（送れないと、本人が使えないコードを持ち続ける）。100回まちがえるごとに1通だけ
+    const used = kind === 'codes-blocked' ? [['notice-blocked', NOTICE_DAILY.all]] : [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
     for (const [name, most] of used) {
       if (!await counter(env)(name, most)) { log('code_limit', name.split(':')[0]); return void await forget(); }
       counted.push(name);
