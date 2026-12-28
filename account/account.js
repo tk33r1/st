@@ -371,7 +371,7 @@
         // 画面を開いてから時間がたったか、ほかの画面で認証アプリを登録した。要るものに合わせて、同じ画面を出し直す
         accountAdding = error.code === 'code_required' ? 'code' : 'confirm'; accountAppCode = '';
         accountView = accountView.replace(/^confirm-add-/, 'add-');
-        setNote(accountAdding === 'code' ? tr('Enter a code to continue.', '進むには、コードが要ります。') : tr('Too much time passed. Confirm it’s you first.', '時間がたったので、先に本人確認をしてください。'), 'error');
+        setNote(accountAdding === 'code' ? tr('Enter a code to continue.', '進むには、コードが要ります。') : tr('Confirm it’s you once more.', 'もう一度、本人確認をしてください。'), 'error');
       } else if (['wrong_code', 'too_many_codes', 'too_many_recovery'].includes(error.code)) return accountAppFailed(error, 'totp-proof');
       else if (error.status === 409) {
         forgetAuth0();

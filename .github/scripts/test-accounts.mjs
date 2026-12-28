@@ -1415,10 +1415,10 @@ test('認証アプリ: パスワードが無くても登録でき、登録した
   assert.equal(await phone.finish(new URL(start.headers.get('Location')), google), '/user/code?s=app&p=app'); assert.match(where(await codeAnswer(phone, { recovery: kept.codes[0] }, { query: '?p=app' })), /^\/user\/app#account=signed-in&code=/);
 });
 
-test('方法の追加: サインインしてから時間がたっていたら本人確認が要り、認証アプリの人はコードが要る', async () => {
-  const ctx = setup(TOTP), me = browser(ctx), db = ctx.env.DB.db, old = () => db.exec('UPDATE web_sessions SET created_at = created_at - 700000'), adding = async () => (await (await me.send('GET', '/user/api/passkey')).json()).adding;
+test('方法の追加: 作ったばかりのアカウントのほかは本人確認が要り、認証アプリの人はコードが要る', async () => {
+  const ctx = setup(TOTP), me = browser(ctx), db = ctx.env.DB.db, old = () => db.exec('UPDATE users SET created_at = created_at - 700000'), adding = async () => (await (await me.send('GET', '/user/api/passkey')).json()).adding;
   const link = (method, more) => me.start({ intent: 'link', method, ...more }), refusal = async response => response.status + ' ' + (await response.json()).error, now = () => ({ auth_time: nowSeconds() });
-  await me.signIn(google); assert.equal(await adding(), 'open'); assert.ok((await link('passkey')).searchParams); // 入ったばかりなら聞かない
+  await me.signIn(google); assert.equal(await adding(), 'open'); assert.ok((await link('passkey')).searchParams); // 作ったばかりなら聞かない
   old(); assert.equal(await adding(), 'confirm'); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
   for (const method of [undefined, 'nothing']) assert.equal((await me.start({ intent: 'add', method })).status, 400);
   const url = await me.start({ intent: 'add', method: 'passkey' }); assert.equal(url.searchParams.get('max_age'), '0'); assert.equal(url.searchParams.has('connection'), false);
@@ -1427,9 +1427,14 @@ test('方法の追加: サインインしてから時間がたっていたら本
   assert.equal(await refusal(await browser(ctx).start({ intent: 'link', method: 'passkey' })), '401 signed_out');
   const next = await link('passkey'); assert.equal(next.searchParams.get('screen_hint'), 'signup'); assert.equal(await me.finish(next, PWD), 'linked');
   assert.equal(await refusal(await link('passkey')), '403 confirm_required'); // 1つの確認で足せるのは1回だけ
+  // 入り直しただけでは、確かめたことにしない（auth_time を見ていない）
+  assert.equal(await me.signIn(google), 'signed-in'); assert.equal(await adding(), 'confirm');
   // 確かめた方法と違うものは足せず、時間が切れた確認も使えない
   db.exec("DELETE FROM identities WHERE method = 'passkey'"); await me.finish(await me.start({ intent: 'add', method: 'google' }), { ...google, ...now() }); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
   await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }); db.exec('UPDATE login_transactions SET expires_at = 1'); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
+  // 進めなかったら、確かめたことに戻す
+  const real = ctx.env.DB.prepare; await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }); ctx.env.DB.prepare = sql => { if (sql.includes('INSERT INTO login_transactions')) throw new Error('d1'); return real(sql); };
+  assert.equal((await link('passkey')).status, 500); ctx.env.DB.prepare = real; assert.ok((await link('passkey')).searchParams);
   // 認証アプリの人は、入ったばかりでも、本人確認をしても、コードが無ければ足せない
   const app = setup(TOTP), him = browser(app), { secret, codes } = await withApp(app, him), ask = more => him.start({ intent: 'link', method: 'google', ...more });
   assert.equal((await (await him.send('GET', '/user/api/passkey')).json()).adding, 'code');
@@ -1438,6 +1443,7 @@ test('方法の追加: サインインしてから時間がたっていたら本
   assert.equal(await refusal(await him.start({ intent: 'passkey' })), '403 code_required'); assert.ok((await him.start({ intent: 'passkey', code: codes[0] })).searchParams);
   assert.equal(await him.finish(await ask({ code: appCode(secret) }), google), 'linked'); assert.equal(await refusal(await ask({ code: appCode(secret) })), '400 wrong_code');
   // 進めなかったら、使わなかったことに戻す
+  assert.match(app.auth0.mails.findLast(mail => /回復コードが使われ/.test(mail.subject)).text, /残りは9個/);
   const prepare = app.env.DB.prepare; app.env.DB.prepare = sql => { if (sql.includes('INSERT INTO login_transactions')) throw new Error('d1'); return prepare(sql); };
   assert.equal((await ask({ code: codes[1] })).status, 500); app.env.DB.prepare = prepare; assert.ok((await ask({ code: codes[1] })).searchParams);
 });

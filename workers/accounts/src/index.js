@@ -316,7 +316,7 @@ async function achievements(request, env) {
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
 const hintOf = async (env, userId) => userId && deletable(env) ? management(env).then(call => emailOfUser(env, call, userId)).catch(() => '') : '';
-async function login(request, env, log) {
+async function login(request, env, log, ctx) {
   requireSameOrigin(request, env);
   const body = await readJson(request, 1000);
   const link = body.intent === 'link', unlink = body.intent === 'unlink', verify = VERIFY.includes(body.intent);
@@ -348,14 +348,16 @@ async function login(request, env, log) {
   const proof = link || passkey ? await mayAdd(request, env, user, body, log) : null;
   const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page, hint, lang },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : one }).catch(async error => { await proof?.undo(); throw error; });
+  if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
 }
 // 入る方法を足すと、次からはそれだけで入れる。開いたままの画面を使った他人が足せないように、先に本人だと確かめる（NIST SP 800-63B-4 の 4.1.2.1、800-63C-4 の 3.8.1）。
-// code 認証アプリを登録した人は、いまのコードか回復コード。confirm そのほかの人は、いまある方法でもう一度入る（add）。open サインインしたばかりなら、聞かない
-const JUST_IN = 10 * 60_000;
+// code 認証アプリを登録した人は、いまのコードか回復コード。confirm そのほかの人は、いまある方法でもう一度入る（add）。open 作ったばかりのアカウントなら、聞かない。
+// 「サインインしたばかり」では決めない。Auth0 にサインインが残っているブラウザでは、認証先の URL から prompt を外すと、何も入れずに入り直せる
+const JUST_MADE = 10 * 60_000;
 const askCode = async (env, userId) => asksCode(env) && await hasTotp(env, userId);
 const addingNeeds = async (env, user) => await askCode(env, user.id) ? 'code'
-  : await env.DB.prepare('SELECT 1 FROM web_sessions WHERE secret_hash = ?1 AND created_at > ?2').bind(user.hash, Date.now() - JUST_IN).first() ? 'open' : 'confirm';
+  : await env.DB.prepare('SELECT 1 FROM users WHERE id = ?1 AND created_at > ?2').bind(user.id, Date.now() - JUST_MADE).first() ? 'open' : 'confirm';
 async function mayAdd(request, env, user, { intent, method, code }, log) {
   const needs = await addingNeeds(env, user);
   if (needs === 'code') {
@@ -366,10 +368,10 @@ async function mayAdd(request, env, user, { intent, method, code }, log) {
   if (needs === 'open' || intent === 'passkey') return null;
   const browser = readCookie(request, BROWSER);
   const confirmed = browser && await env.DB.prepare(
-    "DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'add' AND method = ?3 AND used = 2 AND expires_at > ?4 RETURNING 1"
+    "UPDATE login_transactions SET used = 1 WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'add' AND method = ?3 AND used = 2 AND expires_at > ?4 RETURNING state_hash"
   ).bind(await sha256(browser), user.id, String(method), Date.now()).first();
   if (!confirmed) throw new HttpError(403, 'confirm_required');
-  return null;
+  return { undo: () => env.DB.prepare('UPDATE login_transactions SET used = 2 WHERE state_hash = ?1 AND used = 1').bind(confirmed.state_hash).run() };
 }
 // 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
 async function begin(env, options, { intent, userId = null, method = null }) {
@@ -796,7 +798,7 @@ async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person,
     }
     const email = to.email || await emailOf(await management(env), [].concat(to));
     if (!email) return void await forget();
-    const left = kind === 'recovery' ? await recoveryLeft(env, userId) : 0;
+    const left = kind.startsWith('recovery') ? await recoveryLeft(env, userId) : 0;
     sending = true;
     await sendNotice(env, email, kind, { left, method });
     return true;
