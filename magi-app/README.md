@@ -523,3 +523,5 @@ The dotted speech bubble starts an empty temporary conversation and restores the
 `www/account.js` が、サインイン・同期・サインアウトを受け持つ。仕組みは [`ログイン設計書.md`](../workers/accounts/ログイン設計書.md) の「MAGI のアプリ」。
 同期の区画（`ACCOUNT_SYNC`・`ACCOUNT_DATA`）はトップページと同じ中身で、`test-accounts.mjs` が照合する。
 Android は `MagiAccountPlugin` が端末のブラウザを開き、`https://tk.st/user/app` の App Link で戻る。サインインには、この変更を含む APK が要る。
+合い鍵は `MagiTokenStore` が Android Keystore の鍵で暗号にして置く。前の版の合い鍵は、最初に読むときに移す。本物の Keystore での試験は、端末かエミュレーターをつないで
+`./gradlew connectedDebugAndroidTest -PmagiB3Probe=true -Pandroid.testInstrumentationRunnerArguments.class=st.tk.magi.MagiTokenStoreKeystoreTest`（`-PmagiB3Probe=true` を外さない。外すと、つないだ端末の本番のアプリに触る）。

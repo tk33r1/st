@@ -44,8 +44,12 @@ const DAY = 86_400_000;
 const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000, MAIL_CODE = 10 * 60_000;
 // メールのコードを待つ間は、送り直しても、サインインを始めてからここまで。アプリは、始めて15分を過ぎた戻りを受け取らない（magi-app/www/account.js）
 const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
-const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。セッションの最長（90日）より長くする
-const DELETED_FOR = 180 * DAY; // 消した会話の印を残す間
+// Android アプリの合い鍵は、使うたびに期限を延ばす（設計書 4 の「MAGI のアプリ」）。ブラウザは上の2つのまま。
+// アプリの行は expires_at が created_at + SESSION_MAX より後になるので、列を足さずに見分けられる（APP_IDLE は SESSION_MAX より長くする）
+const APP_IDLE = 365 * DAY;
+const lasting = table => `${table}.expires_at > ${table}.created_at + ${SESSION_MAX}`;
+const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。ブラウザのセッションの最長（90日）より長くする
+const DELETED_FOR = 365 * DAY; // 消した会話の印を残す間。APP_IDLE より短くしない（サインインが続いているアプリに、消した会話が残る）
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
@@ -88,6 +92,8 @@ const refOf = async id => (await sha256('ref:' + id)).slice(0, 16);
 
 // Android アプリの合い鍵。Authorization が付いていれば、形が違っても Cookie には戻らない
 const fromApp = request => request.headers.has('Authorization');
+// 合い鍵を受け取るとき（app/token）は、まだ Authorization が無い
+const byApp = request => fromApp(request) || new URL(request.url).pathname === '/user/api/app/token';
 const appToken = request => { const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization'))?.[1]; return token && TOKEN.test(token) ? token : null; };
 
 // もう一度サインインして、本人だと確かめてから行う操作
@@ -113,15 +119,23 @@ const emit = facts => { try { console.log(JSON.stringify({ event: 'account', ...
 
 async function currentUser(request, env, secret = fromApp(request) ? appToken(request) : readCookie(request, SESSION)) {
   if (!secret) return null;
-  const hash = await sha256(secret), now = Date.now();
+  const hash = await sha256(secret), now = Date.now(), app = byApp(request);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.name, u.sync_epoch, s.used_at FROM web_sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND s.used_at > ?3 AND u.status = 'active'`
+    `SELECT u.id, u.name, u.sync_epoch, s.used_at, ${lasting('s')} AS lasting, d.body AS device
+     FROM web_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN sync_items d ON d.user_id = s.user_id AND d.app = 'device' AND d.id = s.secret_hash
+     WHERE s.secret_hash = ?1 AND s.expires_at > ?2 AND (s.used_at > ?3 OR ${lasting('s')}) AND u.status = 'active'`
   ).bind(hash, now, now - SESSION_IDLE).first();
   if (!row) return null;
+  // アプリの合い鍵とブラウザの Cookie は、互いに使えない（ブラウザのセッションを、長いほうの期限にさせない）。端末の名前が無い行は、一覧を作る前（2026-12-26 より前）からのもので、どちらか分からない。30日使わなければ終わるので、2027年2月からは、名前が無ければアプリとして通さない形（: false）にしてよい
+  const named = row.device ? JSON.parse(row.device).browser === 'app' : app;
+  if ((row.lasting ? true : named) !== app) return null;
   if (!noted.get(request)?.user) note(request, { user: row.id }); // 途中の操作を始めた人のほうを残す（別のタブで人が替わっていることがある）
   // 使った時刻は1時間に1回だけ書く（開くたびに書き込まない）
-  if (now - row.used_at > 3600_000) await env.DB.batch([env.DB.prepare('UPDATE web_sessions SET used_at = ?1 WHERE secret_hash = ?2').bind(now, hash), putDevice(env, row.id, hash, request)]);
+  // 延びる形になる前からのアプリの合い鍵は、次に使ったときに延びる形にする（入り直しは要らない）
+  if (now - row.used_at > 3600_000 || app && !row.lasting) await env.DB.batch([
+    env.DB.prepare('UPDATE web_sessions SET used_at = ?1, expires_at = CASE WHEN ?3 THEN ?4 ELSE expires_at END WHERE secret_hash = ?2').bind(now, hash, app ? 1 : 0, now + APP_IDLE),
+    putDevice(env, row.id, hash, request),
+  ]);
   return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash };
 }
 // サインイン中の端末の名前（一覧に出す）。ブラウザの名乗りから分かる、端末とブラウザの種類だけを置く（sync_items の app = 'device'、id は web_sessions の secret_hash）。
@@ -129,7 +143,7 @@ async function currentUser(request, env, secret = fromApp(request) ? appToken(re
 // サインインが終わったあとの行は、一覧に出ず、毎日の片付けで消える
 const BROWSERS = [[/Edg(?:A|iOS)?\//, 'Edge'], [/OPR\/|OPT\//, 'Opera'], [/SamsungBrowser\//, 'Samsung Internet'], [/Firefox\/|FxiOS\//, 'Firefox'], [/Chrome\/|CriOS\//, 'Chrome'], [/Safari\//, 'Safari']];
 const deviceIn = request => {
-  if (fromApp(request) || new URL(request.url).pathname === '/user/api/app/token') return { device: 'Android', browser: 'app' };
+  if (byApp(request)) return { device: 'Android', browser: 'app' };
   const agent = request.headers.get('User-Agent') || '';
   return { device: deviceOf(agent) || (/Linux/.test(agent) ? 'Linux' : ''), browser: BROWSERS.find(([word]) => word.test(agent))?.[1] || '' };
 };
@@ -144,7 +158,7 @@ const putDevice = (env, userId, hash, request) => {
 const deviceId = async hash => (await sha256('device:' + hash)).slice(0, 22);
 const sessionsOf = async (env, userId, now = Date.now()) => (await env.DB.prepare(
   `SELECT s.secret_hash AS hash, s.used_at, d.body FROM web_sessions s LEFT JOIN sync_items d ON d.user_id = s.user_id AND d.app = 'device' AND d.id = s.secret_hash
-   WHERE s.user_id = ?1 AND s.expires_at > ?2 AND s.used_at > ?3 ORDER BY s.used_at DESC, s.created_at DESC`
+   WHERE s.user_id = ?1 AND s.expires_at > ?2 AND (s.used_at > ?3 OR ${lasting('s')}) ORDER BY s.used_at DESC, s.created_at DESC`
 ).bind(userId, now, now - SESSION_IDLE).all()).results;
 async function devices(request, env) {
   const user = await requireSyncUser(request, env);
@@ -411,7 +425,7 @@ async function appExchange(request, env, log) {
     env.DB.prepare(
       `INSERT INTO web_sessions (secret_hash, user_id, created_at, used_at, expires_at)
        SELECT ?4, u.id, ?3, ?3, ?5 FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE ${mine} AND t.used = 3 AND u.status = 'active'`
-    ).bind(...keys, await sha256(token), now + SESSION_MAX),
+    ).bind(...keys, await sha256(token), now + APP_IDLE),
     env.DB.prepare(`UPDATE login_transactions SET used = 4 WHERE ${mine} AND used = 3`).bind(...keys),
     env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${mine} AND used = 4`).bind(...keys),
   ]);
@@ -1523,11 +1537,14 @@ export default {
     if (event.cron === RESET_CRON) return settleResets(env, now);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
-      env.DB.prepare('DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2').bind(now, now - SESSION_IDLE),
+      // 延びる形になる前からのアプリの合い鍵を、次に使うのを待たずに移す（2027年2月には残っていないので、この文は外してよい）
+      env.DB.prepare(`UPDATE web_sessions SET expires_at = used_at + ${APP_IDLE} WHERE used_at > ?1 AND expires_at > ?2 AND NOT (${lasting('web_sessions')})
+        AND EXISTS (SELECT 1 FROM sync_items d WHERE d.user_id = web_sessions.user_id AND d.app = 'device' AND d.id = web_sessions.secret_hash AND json_extract(d.body, '$.browser') = 'app')`).bind(now - SESSION_IDLE, now),
+      env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE),
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
-      // 消した会話の印は、半年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
+      // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE (body IS NULL OR app = 'app-browser') AND updated_at < ?1 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR),
+      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR, now - KNOWN_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();

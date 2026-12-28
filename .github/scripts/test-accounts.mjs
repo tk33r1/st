@@ -14,7 +14,7 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const { SignJWT, exportJWK, generateKeyPair } = await import(pathToFileURL(createRequire(new URL('workers/package.json', root)).resolve('jose')));
 const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
 const totp = await import(new URL('workers/accounts/src/totp.js', root));
-const { ipGroup } = await import(new URL('workers/accounts/src/util.js', root));
+const { ipGroup, sha256 } = await import(new URL('workers/accounts/src/util.js', root));
 console.log = console.error = () => {};
 
 const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1', TENANT = 'tenant.example.test';
@@ -1912,6 +1912,57 @@ test('アプリ: 合い鍵で呼べる API を絞り、Cookie では名乗れず
   assert.equal((await appCall(ctx, 'GET', '/user/api/session', { token })).status, 503); assert.equal((await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).status, 503);
   assert.equal((await appSignIn(ctx, google)).back.hash, '#account=failed');
   ctx.env.APP_SIGN_IN = 'true'; assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user.ref, user.ref);
+});
+
+test('アプリ: 使っている限り続き、1年使わないと終わる。ブラウザは30日・90日のまま', async () => {
+  const ctx = setup(APP), db = ctx.env.DB.db, DAY = 864e5, web = browser(ctx); await web.signIn(google);
+  const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
+  const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json(), hash = await sha256(token);
+  const user = async () => (await (await appCall(ctx, 'GET', '/user/api/session', { token })).json()).user;
+  const row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(hash);
+  // 日を進める代わりに、行の時刻をすべて前にずらす
+  const pass = days => db.prepare('UPDATE web_sessions SET created_at = created_at - ?1, used_at = used_at - ?1, expires_at = expires_at - ?1').run(days * DAY);
+  const left = () => Math.round((row().expires_at - Date.now()) / DAY);
+  assert.equal(left(), 365);
+  // 300日あいても続き、使うとまた1年。掃除でも消えない。3年使い続けても同じ
+  pass(31); await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 1); assert.equal((await web.session()).user, null);
+  for (let i = 0; i < 4; i++) { pass(300); await worker.scheduled({}, ctx.env); assert.ok(await user()); assert.equal(left(), 365); }
+  // 1時間以内は書かない
+  const before = row(); await user(); assert.deepEqual(row(), before);
+  // 端末の一覧にも出て、そこから終わらせられる
+  await web.signIn(google); pass(29); const list = await devicesOf(web); assert.equal(list.length, 2); assert.equal((await signOut(web, { id: list.find(item => item.browser === 'app').id })).status, 200); assert.equal(await user(), null);
+  // 1年使わないと終わり、掃除で消える
+  const again = new URLSearchParams((await appSignIn(ctx, google)).back.hash.slice(1)).get('code'), next = (await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code: again, verifier: VERIFIER } })).json()).token;
+  pass(364); assert.equal((await appCall(ctx, 'GET', '/user/api/magi/sync?epoch=1', { token: next, ref: list && (await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user.ref })).status, 200);
+  pass(365); assert.equal((await (await appCall(ctx, 'GET', '/user/api/session', { token: next })).json()).user, null);
+  await worker.scheduled({}, ctx.env); assert.equal(count(ctx, 'web_sessions'), 0);
+  // 消した会話の印は、アプリの期限と同じ1年残す。認証アプリのコードを入れたブラウザの記録は180日のまま
+  const { id } = db.prepare('SELECT id FROM users').get(), put = (app, name, days) => db.prepare('INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(id, app, name, 1000 + days, app === 'magi' ? null : '1', Date.now() - days * DAY);
+  put('magi', 'chat:kept', 364); put('magi', 'chat:old', 366); put('app-browser', 'kept', 179); put('app-browser', 'old', 181); await worker.scheduled({}, ctx.env);
+  assert.deepEqual(db.prepare("SELECT app, id FROM sync_items WHERE app IN ('magi', 'app-browser') ORDER BY app").all().map(row => [row.app, row.id]), [['app-browser', 'kept'], ['magi', 'chat:kept']]);
+  // ブラウザは、使っていても90日
+  await web.signIn(google); for (const days of [29, 29, 29]) { pass(days); assert.ok((await web.session()).user); } pass(4); assert.equal((await web.session()).user, null);
+});
+
+test('アプリ: 前からの合い鍵は、入り直さずに延びる形へ移る。ブラウザの Cookie とは互いに使えない', async () => {
+  const ctx = setup(APP), db = ctx.env.DB.db, DAY = 864e5, web = browser(ctx); await web.signIn(google); const cookie = '__Host-st_session=' + web.jar.get('__Host-st_session');
+  const { back } = await appSignIn(ctx, google), code = new URLSearchParams(back.hash.slice(1)).get('code');
+  const { token } = await (await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } })).json(), hash = await sha256(token);
+  const user = async options => (await (await appCall(ctx, 'GET', '/user/api/session', options)).json()).user, left = () => Math.round((db.prepare('SELECT expires_at FROM web_sessions WHERE secret_hash = ?').get(hash).expires_at - Date.now()) / DAY);
+  const old = () => db.prepare('UPDATE web_sessions SET created_at = ?1, used_at = ?2, expires_at = ?1 + 90 * 86400000 WHERE secret_hash = ?3').run(Date.now() - 80 * DAY, Date.now(), hash);
+  // いま使ったばかりでも、次の1回で移る。端末の名前が無い行も同じ
+  for (const named of [true, false]) {
+    old(); assert.equal(left(), 10);
+    if (named) assert.equal(await user({ cookie: '__Host-st_session=' + token }), null); else db.prepare("DELETE FROM sync_items WHERE app = 'device' AND id = ?").run(hash);
+    assert.equal(left(), 10);
+    assert.ok(await user({ token })); assert.equal(left(), 365); assert.equal(await user({ cookie: '__Host-st_session=' + token }), null);
+  }
+  // 開かないままの分も、毎日の片付けで移る。使った日から1年。ブラウザの分は変えない
+  old(); db.prepare('UPDATE web_sessions SET used_at = used_at - ? WHERE secret_hash = ?').run(20 * DAY, hash); await worker.scheduled({}, ctx.env); assert.equal(left(), 345);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM web_sessions WHERE expires_at - created_at = 90 * 86400000').get().n, 1);
+  // ブラウザの Cookie の値を合い鍵として送っても通らず、期限も延びない
+  const secret = web.jar.get('__Host-st_session'), row = () => db.prepare('SELECT used_at, expires_at FROM web_sessions WHERE secret_hash = ?').get(secretHash), secretHash = await sha256(secret), before = row();
+  assert.equal(await user({ token: secret }), null); assert.deepEqual(row(), before); assert.ok(await user({ cookie }));
 });
 
 test('アプリ: 始める入口は、ページの移動だけで開き、回数はブラウザのサインインと分ける', async () => {
