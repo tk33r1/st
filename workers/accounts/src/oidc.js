@@ -77,6 +77,8 @@ export async function redeemCode(env, { code, nonce, verifier, started, fresh = 
   if (fresh || env.SIGN_IN_TIME !== 'false') {
     if (typeof payload.auth_time !== 'number') throw new Error('no_auth_time');
     if (!(payload.auth_time * 1000 >= started - CLOCK)) throw new Error('stale_auth');
+    // 本人確認は、始めた後でも5分より前なら受け取らない
+    if (fresh && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
   }
   const method = methodOf(payload.sub);
   // 出すのをやめた方法の人も、アカウントの削除（fresh）はできるようにする

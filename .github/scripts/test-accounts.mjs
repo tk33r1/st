@@ -471,6 +471,10 @@ test('どのサインインも、始めた後に Auth0 で入ったものだけ�
   // 画面で時間がかかっても、始めた後に入っていれば通す
   const slow = browser(ctx), url = await slow.start(); ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 500000 WHERE used = 0');
   assert.equal(await slow.finish(url, { ...google, auth_time: nowSeconds() - 400 }), 'signed-in');
+  // 本人確認は、始めた後でも5分より前なら断る
+  assert.equal(await slow.signIn(google), 'signed-in'); const check = await slow.start({ intent: 'delete' });
+  ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 500000 WHERE used = 0');
+  assert.equal(await slow.finish(check, { ...google, auth_time: nowSeconds() - 400 }), 'failed');
 });
 
 test('アカウントの削除: 本人確認が無い・古い・別の人・期限切れ・使い回し・ほかのブラウザなら消さない', async () => {
