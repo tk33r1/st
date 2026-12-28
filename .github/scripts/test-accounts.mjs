@@ -2209,6 +2209,12 @@ test('Cookie の入れ替え: 守りに関わる変更のあとは1日を待た�
   assert.equal((await me.send('POST', '/user/api/devices/sign-out', { body: { all: true } })).status, 200); db.prepare = prepare; assert.equal(once, false); assert.equal(moved(), true); assert.ok((await me.session()).user); assert.ok((await me.session()).user);
 });
 
+test('Cookie の入れ替え: 回復コードを見せるページでも、回復コードを作ったあとでも替える', async () => {
+  const ctx = setup(RESCUE), me = browser(ctx), at = () => me.jar.get(NAME); await me.signIn(google); shiftSeats(ctx, 2 * MINUTE); let value = at();
+  ctx.auth0.methods = [200, [NEWKEY()]]; assert.match(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), KEYED), /^linked/); assert.ok(me.saved); assert.notEqual(at(), value); assert.ok((await me.session()).user);
+  shiftSeats(ctx, 2 * MINUTE); await me.session(); shiftSeats(ctx, 2 * MINUTE); value = at(); await proveCodes(me, google); assert.equal(at(), value); await makeCodes(me); assert.notEqual(at(), value); assert.ok((await me.session()).user);
+});
+
 test('Cookie の入れ替え: 止めると、替えず、前の値でも終わらせない。戻せば続きから', async () => {
   const ctx = setup(), me = browser(ctx); await me.signIn(google); const first = me.jar.get(NAME), old = browser(ctx); old.jar.set(NAME, first);
   shiftSeats(ctx, 25 * HOUR); await me.session(); shiftSeats(ctx, 1.5 * MINUTE); await me.session(); const second = me.jar.get(NAME); assert.notEqual(second, first); shiftSeats(ctx, 25 * HOUR);

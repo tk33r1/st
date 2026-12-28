@@ -845,8 +845,8 @@
     } else if (removing) {
       const name = removing === 'passkey' && passwordless() ? methodName(removing) : rowName(removing), ja = name + (removing === 'passkey' ? '' : ' ');
       confirmView(tr(`Remove ${name}?`, `${ja}を外しますか？`),
-        tr(`You can’t sign in with ${name} anymore.${removing === 'passkey' ? ' Any passkey is deleted too.' : ''} Your other devices are signed out.`,
-          `${ja}では入れなくなります。${removing === 'passkey' ? 'パスキーがあれば、それも消えます。' : ''}ほかの端末はサインアウトします。`),
+        tr(`You can’t sign in with ${name} anymore.${removing === 'passkey' ? accountTotp?.on ? ' Any passkey is deleted too.' : ' Any passkey and recovery code are deleted too.' : ''} Your other devices are signed out.`,
+          `${ja}では入れなくなります。${removing === 'passkey' ? accountTotp?.on ? 'パスキーがあれば、それも消えます。' : 'パスキーと回復コードがあれば、それも消えます。' : ''}ほかの端末はサインアウトします。`),
         () => showAccountView(removing === 'passkey' ? 'password-settings' : 'method-' + removing, 'unlink-' + removing),
         ...verifiedRemove('unlink-start', () => accountStart('unlink', removing, undefined, 'unlink-start')));
     } else if (accountView === 'password-open' || accountView === 'confirm-password-open') {
@@ -908,14 +908,15 @@
         () => showAccountView('manage'),
         'passkey-start', tr('Continue', '進む'), () => accountStart('passkey', undefined, undefined, 'passkey-start'), false);
     } else if (accountView === 'passkey-remove' || accountView === 'confirm-passkey-remove') {
-      const key = savedPasskey();
+      const key = savedPasskey(), code = !accountCodesLeft || accountTotp?.on ? '' : tr(' Your recovery code stops working too.', '回復コードも、使えなくなります。');
+      if (accountPasskey === undefined) askPasskey(); // 本人確認から戻ったときは、まだ回復コードの有無を知らない
       if (key?.id) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
         tr(`You can’t sign in with ${passkeyName(key)} anymore.`, `「${passkeyName(key)}」では入れなくなります。`)
-          + (!accountCodesLeft || accountTotp?.on ? '' : key.others ? tr(' If your recovery code came with it, that stops working too.', '一緒に出た回復コードも、使えなくなります。') : tr(' Your recovery code stops working too.', '回復コードも、使えなくなります。')) + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
+          + (code && key.others ? tr(' If your recovery code came with it, that stops working too.', '一緒に出た回復コードも、使えなくなります。') : code) + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
         () => showAccountView('manage'),
         ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, { passkey: key.id }, 'passkey-remove-start')));
       else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
-        tr('You sign in with your email and password instead. Your other devices are signed out.', 'メールアドレスとパスワードで入るようになります。ほかの端末はサインアウトします。')
+        tr('You sign in with your email and password instead. Your other devices are signed out.', 'メールアドレスとパスワードで入るようになります。ほかの端末はサインアウトします。') + code
           + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?” on the sign-in page.', 'パスワードが無いときは、サインインの画面の「アカウントにサインインできませんか？」から決めます。')),
         () => showAccountView('manage'),
         ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, undefined, 'passkey-remove-start')));

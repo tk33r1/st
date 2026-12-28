@@ -178,14 +178,14 @@ const newState = (env, userId, hash, body) => env.DB.prepare(
 
 // 守りに関わる変更。済んだら、1日を待たずに Cookie を入れ替える（OWASP の Session Management Cheat Sheet）
 const turning = env => env.COOKIE_TURN !== 'false';
-const TURN_AFTER = ['POST /user/api/remove', 'POST /user/api/totp/verify', 'POST /user/api/totp/codes', 'POST /user/api/totp/remove', 'POST /user/api/password', 'POST /user/api/email/verify', 'POST /user/api/devices/sign-out'];
+const TURN_AFTER = ['POST /user/api/remove', 'POST /user/api/totp/verify', 'POST /user/api/totp/codes', 'POST /user/api/totp/remove', 'POST /user/api/codes', 'POST /user/api/password', 'POST /user/api/email/verify', 'POST /user/api/devices/sign-out'];
 // 返事を作ったあとに、1日1回の2つをする。Cookie の後ろ半分の入れ替え（ブラウザだけ）と、Auth0 側で止まっていないかの確認（画面は待たせない）。
 // Cookie を渡すのは、画面が開くときに待つ返事（session）と、守りに関わる変更の返事だけ。裏の同期の返事に付けると、遅れて届いたときに、別のタブで入り直した新しい Cookie を上書きしてしまう。
 // 失敗しても、済んだ操作の返事は変えない
 async function care(request, env, action, response, log, ctx) {
   const seat = seats.get(request);
   if (!seat || response.headers.getSetCookie().some(line => line.startsWith(SESSION + '='))) return; // サインインか、サインアウトをしたところ
-  const changed = !seat.app && response.status < 400 && (TURN_AFTER.includes(action) || action === `GET ${CALLBACK_PATH}` && /#account=(?:linked|passkey-done)/.test(response.headers.get('Location') || ''));
+  const changed = !seat.app && response.status < 400 && (TURN_AFTER.includes(action) || action === `GET ${CALLBACK_PATH}` && (/#account=(?:linked|passkey-done)/.test(response.headers.get('Location') || '') || /^code-made:(?:linked|passkey-done)/.test(noted.get(request)?.result))); // 回復コードを見せるページ（withCode）には Location が無い
   try {
     // 書けないのは、同時に届いた通信が先に書いたとき。入れ替えは次の通信に任せるが、変更のあとは、読み直してもう一度だけ
     if (!seat.late && await careOnce(request, env, seat, changed, action, response, log, ctx) || !changed) return;
