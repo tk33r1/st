@@ -16,10 +16,10 @@ ${code}
 心当たりが無ければ、このメールは無視してください。何も変わりません。
 
 Your tk.st confirmation code is ${code}. It works for 10 minutes. Do not share it. If you did not ask for this, ignore this email.`);
-// パスワードで、初めてのブラウザから入る人へ。心当たりが無い人には、パスワードを知られていることと、その直し方を伝える
+// パスワードで入る人へ。心当たりが無い人には、パスワードを知られていることと、その直し方を伝える
 // minutes は、使える時間。sure は、パスワードで入ったと確かに分かるとき。分からないとき（パスキーで入ったか、Auth0 の Action が外れている）は、知られているとは言わない
 export const sendSignInCode = (env, to, code, { minutes, password: sure }) => send(env, to, `tk.st のサインインのコード: ${code}`,
-  `${sure ? 'あなたのパスワードで、' : ''}初めてのブラウザから tk.st にサインインしようとしています。ご本人なら、このコードを入れてください。
+  `${sure ? 'あなたのパスワードで、' : ''}tk.st にサインインしようとしています。ご本人なら、このコードを入れてください。
 
 ${code}
 
@@ -45,7 +45,7 @@ const METHODS = { google: ['Google', 'Google'], github: ['GitHub', 'GitHub'], li
 const NOTICES = {
   added: ['認証アプリを登録しました', 'tk.st のアカウントに、認証アプリを登録しました。初めてのブラウザから、パスワードか、Google などの方法で入るときは、アプリに出るコードを入れてください。', users + reset + 'そのうえで、' + contact, 'An authenticator app was added to your tk.st account. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   replaced: ['認証アプリを登録し直しました', 'tk.st のアカウントの認証アプリを、登録し直しました。前の登録と回復コードは、もう使えません。', users + reset + 'そのうえで、' + contact, 'The authenticator app on your tk.st account was set up again. The old recovery codes no longer work. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
-  removed: ['認証アプリを外しました', 'tk.st のアカウントから、認証アプリと回復コードを外しました。初めてのブラウザからパスワードで入るときは、メールのコードを入れてください。ほかの方法では、コードを聞きません。', users + reset + 'そのうえで、' + contact, 'The authenticator app and recovery codes were removed from your tk.st account. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
+  removed: ['認証アプリを外しました', 'tk.st のアカウントから、認証アプリと回復コードを外しました。パスワードで入るときは、メールのコードを入れてください。ほかの方法では、コードを聞きません。', users + reset + 'そのうえで、' + contact, 'The authenticator app and recovery codes were removed from your tk.st account. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   codes: ['回復コードを作り直しました', 'tk.st のアカウントの回復コードを、新しく作り直しました。前の回復コードは、もう使えません。', users + reset + 'そのうえで、' + contact, 'New recovery codes were made for your tk.st account. The old ones no longer work. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   recovery: ['回復コードでサインインしました', 'tk.st のアカウントに、回復コードを使ってサインインしました。使ったコードは、もう使えません。残りは{n}個です。\n認証アプリを使えなくなったときは、「アカウントの管理」で登録し直してください。そのときに、回復コードをもう1つ使います。', users + reset + 'そのうえで、' + contact, 'Someone signed in to your tk.st account with a recovery code. {n} codes are left. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   'recovery-add': ['回復コードが使われました', 'tk.st のアカウントで、サインインの方法を足すために、回復コードが使われました。使ったコードは、もう使えません。残りは{n}個です。', manage + '、覚えのないサインインの方法を外し、回復コードを作り直してください。できないときは、' + contact, 'A recovery code was used on your tk.st account to add a sign-in method. {n} codes are left. If this was not you, remove any method you do not recognize in Manage account at https://tk.st/ and make new recovery codes, or contact us at https://tk.st/contact/ right away.'],
