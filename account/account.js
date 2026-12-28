@@ -1287,7 +1287,7 @@
       }
       const rest = section(tr('Account', 'アカウント'));
       rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
-      rest(tr('Sign out', 'サインアウト'), tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します'), '', 'logout', () => accountAction(() => accountSignOut()));
+      rest(tr('Sign out', 'サインアウト'), '', '', 'logout', () => accountAction(() => accountSignOut()));
       if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => showAccountView('delete'), true);
     }
 

@@ -3399,7 +3399,6 @@
     .account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: var(--leading-body); text-align: left }
     .account-help summary { padding: var(--space-8) 0; cursor: pointer; text-align: center; list-style-position: inside }
     #site-account.centered #account-options .account-help p { margin: var(--space-6) 0; text-align: left }
-    .account-provider { font-size: var(--fs-xs); color: var(--secondary-color); line-height: var(--leading-ui) }
     #account-options .account-sync { color: var(--primary-color) }
     #site-account:not(.centered) #account-options button svg { width: 16px; height: 16px; stroke-width: 1.6 }
     #site-account.centered #account-options .account-button[data-value="email-signup"] { padding: var(--space-6); border-color: transparent; margin-top: var(--space-4); background: transparent; color: var(--primary-color) }
@@ -20215,7 +20214,6 @@ function accountExitText() {
   return phase === 'blocked' ? accountWhy(why) : phase === 'saving' ? tr('Syncing…', '同期しています…')
     : phase === 'failed' ? tr('Could not confirm sign-out. Check your connection and retry.', 'サインアウトを確認できませんでした。接続を確認して再試行してください。') : tr('Signing out…', 'サインアウトしています…');
 }
-const accountClearNote = () => tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します');
 // 端末を片付けたが、サーバーに届いていないサインアウト。次につながったときに終わらせ、それまではサインインしていないものとして見せる
 const accountGoneKey = 'tk.account.gone';
 async function accountFinishGone(current) {
@@ -20831,8 +20829,7 @@ function accountExitControls(container, addButton, cancel) {
           row(value, label, () => { accountDialog.close(); window.open(url, '_blank', 'noopener'); });
       } else if (!user || choosing && !leaving) {
         title(choosing ? tr('Switch account', 'アカウントの切り替え') : tr('Sign in', 'サインイン'));
-        text(choosing ? tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します')
-          : tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
+        if (!choosing) text(tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
         note('account-alert');
         if (!account?.enabled) {
           text(tr('Sign-in is currently unavailable. Try again later.', '現在サインインを受け付けていません。時間をおいてお試しください。'), 'account-alert');
@@ -20918,7 +20915,6 @@ function accountExitControls(container, addButton, cancel) {
         if (account.enabled) row('switch', tr('Switch account', 'アカウントの切り替え'), () => showAccountView('switch'), '›');
         line();
         row('logout', tr('Sign out', 'サインアウト'), () => accountLogout());
-        text(accountClearNote(), 'account-provider');
       }
       if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
     }
