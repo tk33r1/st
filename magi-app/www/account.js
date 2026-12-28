@@ -305,6 +305,8 @@ function accountResetCleared(before) {
   return changed;
 }
 accountTabs?.addEventListener('message', ({ data }) => {
+  // 別のタブで人が替わった。見えたままのタブも読み直し、前の人のつもりで書いた会話を次の人に混ぜない
+  if (data?.account) { if (account && account.user?.ref !== data.account) refreshAccount().catch(() => {}); return; }
   // left は、消し終えた後の確かめ直し。画面に残っている一時チャットも知らせる
   const unsent = accountUnsent() || data?.left && agentTemporary() && (agentInput.value || attachments.length || agentHistory.length) && accountTabId;
   if (!unsent) return;
@@ -335,6 +337,18 @@ function accountLocalCopy(tabs) {
   const data = JSON.stringify([chats, settings, current, pending, tabs]);
   return { chats, settings, current, tabs, data, stamp: JSON.stringify([data, accountLogoutKeys.map(key => localStorage.getItem(key))]) };
 }
+// 端末の会話と、名前・記憶の中身の印
+const accountMark = ({ chats, settings, current }) => window.MagiWebHistory.hash(JSON.stringify([chats, settings.slice(0, 2),
+  chats.some(chat => JSON.stringify(chat.history) === current[0]) ? null : current[0]]));
+// 端末に残っている内容が、いまの人のものだと言えないか。別の人のものが残っていると分かったときに印を付け、その後に中身が変わっていれば、
+// 前の持ち主が戻っても確かめる（間に使った人の会話を、持ち主のアカウントへ送らない）
+const accountLeftKey = 'tk.account.left';
+function accountForeign(state, ref) {
+  if (!state.owner || state.owner !== ref) return !!state.owner;
+  const left = localStorage.getItem(accountLeftKey);
+  return left !== null && left !== accountMark(accountLocalCopy([]));
+}
+function accountMarkLeft() { if (localStorage.getItem(accountLeftKey) === null) localStorage.setItem(accountLeftKey, accountMark(accountLocalCopy([]))); }
 function accountCanClear(copy, owner, report) {
   const { chats, settings, current } = copy;
   const s = accountSync.state();
@@ -752,7 +766,9 @@ async function accountResolveOtherOwner(clearLocal) {
     if (clearLocal) await accountClearLocalMagi();
     if (account?.user?.ref !== owner) return;
     accountOtherOwner = false;
+    localStorage.removeItem(accountLeftKey);
     accountSync.turnOn(account.user.ref, account.user.epoch);
+    accountTabs?.postMessage({ account: owner });
     accountSyncNote = accountTold = '';
     accountTouch(0);
     agentToast(clearLocal ? tr('Local chats cleared and sync started.', 'この端末の履歴を消して同期を始めました') : tr('Syncing your MAGI chats has started.', 'MAGI の会話の同期を始めました'));
@@ -766,13 +782,14 @@ function accountAutoSync(arrived = false, waited = false) {
   if (!account?.user) return;
   try {
     const state = accountSync.state(), { ref, epoch } = account.user, cleared = state.cleared !== localStorage.getItem('magi_history_cleared');
-    if (state.owner && state.owner !== ref) {
+    if (accountForeign(state, ref)) {
       const local = accountHasLocalData(waited);
       if (local === null) {
         if (!nativeAndroid && webHistory?.ready) webHistory.ready.then(() => accountAutoSync(arrived, true));
         return;
       }
       if (local) {
+        accountMarkLeft();
         if (state.on) accountSync.turnOff();
         const firstNotice = !accountOtherOwner;
         accountOtherOwner = true;
@@ -783,6 +800,7 @@ function accountAutoSync(arrived = false, waited = false) {
       }
     }
     accountOtherOwner = false;
+    localStorage.removeItem(accountLeftKey);
     if (state.owner === ref && state.epoch === epoch && !state.left && (state.on ? !(arrived && cleared) : cleared && !arrived)) return;
     accountSync.turnOn(ref, epoch);
     accountSyncNote = accountTold = '';
@@ -804,6 +822,7 @@ function accountArrived(result, started = true) {
     accountStore(accountPendingMethodKey, null);
   }
   accountAutoSync(signedIn && started, true);
+  if (signedIn && started) accountTabs?.postMessage({ account: account.user.ref });
   accountTouch(500);
   setAccountNote('');
   if (signedIn) {
@@ -914,7 +933,8 @@ async function accountResume() {
     if (!nativeAndroid && webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
     if (account.user?.ref !== owner) return renderAccount();
     const state = accountSync.state();
-    if (state.owner && state.owner !== account.user.ref && accountHasLocalData(true)) {
+    if (accountForeign(state, account.user.ref) && accountHasLocalData(true)) {
+      accountMarkLeft();
       accountOtherOwner = true;
       renderAccount();
       return;

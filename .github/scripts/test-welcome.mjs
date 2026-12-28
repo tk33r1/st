@@ -1453,7 +1453,8 @@ test('アカウントの切り替え: 送り切ってから入れ替え、前の
   assert.equal(await page.textContent('#account-title'), 'Switch account');
   assert.match(await page.textContent('#account-options .account-lead'), /stay signed in as alice/);
   assert.equal(await page.locator('#account-options .account-last-badge').count(), 0);
-  assert.equal(await page.locator('#site-account').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight), true);
+  const [wide, room, bottom, height] = await page.locator('#site-account').evaluate(el => [el.scrollWidth, el.clientWidth, el.getBoundingClientRect().bottom, document.documentElement.clientHeight]);
+  assert.ok(wide <= room && bottom <= height, JSON.stringify([wide, room, bottom, height]));
   await press('github');
   await page.waitForURL('**/?auth=1');
   await ready('bob');
@@ -1556,4 +1557,75 @@ test('アカウントの切り替え: 認証の画面にいる間に別のタブ
   await tab.waitForFunction(() => account.user.ref === 'bob' && !agentStoredSessions().length);
   await tab.evaluate(() => runAccountSync());
   assert.ok(!holds(api.saved.bob, 'alice'));
+});
+
+test('アカウントの切り替え: 同期を止めたまま使った人の会話を、前の持ち主が戻っても確かめずに送らない', async t => {
+  const { page, api, press, open } = await switchScreen(t);
+  const away = async (next, n) => {
+    api.next = next;
+    await open();
+    await press('google');
+    await page.waitForFunction(() => !accountBusy && accountNote);
+    await press('google');
+    await page.waitForURL('**/?auth=' + n);
+  };
+  await page.evaluate(() => agentStoreSessions([...agentStoredSessions(), { id: 'photo', timestamp: 43, title: 'Photo', history: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }] }] }]));
+  await away('bob', 1);
+  await page.waitForFunction(() => account?.user?.ref === 'bob' && accountOtherOwner && accountDialog.open);
+  await press('switch-off');
+  // 何も変えずに戻れば、聞かずに続きから同期する
+  await away('alice', 2);
+  await page.waitForFunction(() => account?.user?.ref === 'alice' && accountSyncing());
+  assert.equal(await page.evaluate(() => accountOtherOwner), false);
+  await away('bob', 3);
+  await page.waitForFunction(() => account?.user?.ref === 'bob' && accountOtherOwner && accountDialog.open);
+  await press('switch-off');
+  await page.evaluate(() => agentStoreSessions([...agentStoredSessions(), { id: 'his', timestamp: 44, title: 'His', history: [{ role: 'user', content: 'bob only' }] }]));
+  await away('alice', 4);
+  await page.waitForFunction(() => account?.user?.ref === 'alice' && accountOtherOwner && accountDialog.open);
+  await page.reload();
+  await page.waitForFunction(() => account?.user?.ref === 'alice' && accountOtherOwner);
+  assert.ok(!holds(api.saved.alice, 'bob only') && !holds(api.saved.bob, 'alice'));
+});
+
+for (const [name, url] of [['トップページ', 'http://localhost/?tab'], ['MAGI アプリ', 'http://localhost/magi-app/www/']]) test(`アカウントの切り替え: 見えたままの別のタブ（${name}）も次の人に替わり、途中で開いた別のタブは切り替えの控えを消さない`, async t => {
+  const { page, ready, press, open } = await switchScreen(t);
+  await page.context().route('http://localhost/magi-app/www/**', route => {
+    const file = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+    if (!['index.html', 'app.js', 'account.js', 'app-theme.js', 'share-image.js', 'web-history.js'].includes(file)) return route.abort();
+    return route.fulfill({ path: fileURLToPath(new URL('../../magi-app/www/' + file, import.meta.url)) });
+  });
+  let resume;
+  const gate = new Promise(done => { resume = done; });
+  await page.context().route('http://localhost/?auth=1', async route => { await gate; return route.fallback(); });
+  await page.evaluate(() => webHistory.flush());
+  await open();
+  await press('google');
+  const tab = await page.context().newPage();
+  await tab.goto(url);
+  await tab.waitForFunction(() => account?.user?.ref === 'alice' && webHistory.loaded && accountSyncing() && accountSync.state().at);
+  assert.ok(await tab.evaluate(() => localStorage.getItem('tk.account.switch')));
+  resume();
+  await page.waitForURL('**/?auth=1');
+  await ready('bob');
+  assert.deepEqual(await local(page), [[], null]);
+  await tab.waitForFunction(() => account?.user?.ref === 'bob' && accountSyncing() && !agentStoredSessions().length);
+});
+
+test('アカウントの切り替え: 待つ間に閉じたら進まない。保存先がいっぱいでも進める', async t => {
+  const { page, api, ready, press, open } = await switchScreen(t);
+  await open();
+  await press('google');
+  await page.evaluate(() => { accountDialog.close(); openAccount(); });
+  await page.waitForFunction(() => !accountBusy);
+  await page.waitForTimeout(300);
+  assert.equal(new URL(page.url()).search, '');
+  assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.switch')), null);
+  assert.equal(api.logins.length, 0);
+  await page.evaluate(() => { accountDialog.close(); const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'tk.account.switch') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, key, value); }; });
+  await open();
+  await press('google');
+  await page.waitForURL('**/?auth=1');
+  await page.waitForFunction(() => account?.user?.ref === 'bob' && accountOtherOwner && accountDialog.open);
+  assert.deepEqual(api.saved.bob, []);
 });
