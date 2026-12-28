@@ -809,7 +809,7 @@
         }
         const btn = hint(big('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
         addBadge(btn, 'passkey');
-        if (!accountManaging) hint(big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup')), tr('Set a password or passkey', 'パスワードまたはパスキーを設定'));
+        if (!accountManaging) big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
       }
       accountHelp(accountOptions);
       const terms = text('', 'account-small');

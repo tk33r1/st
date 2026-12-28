@@ -430,8 +430,8 @@ for (const [width, height] of [[1440, 900], [320, 640]]) {
     assert.match(await page.textContent('#account-options .account-lead'), /Save your AI chats and progress/);
     assert.equal(await page.locator('#account-options .account-divider').count(), 1);
     assert.equal(await page.locator('#account-options [data-value="google"] .account-last-badge').textContent(), 'Last used');
-    // メールアドレスのボタンは、パスワードも使えることを小さな行で伝える
-    assert.deepEqual(await page.locator('#account-options :is([data-value="email"], [data-value="email-signup"]) .setting-name').evaluateAll(all => all.map(el => [...el.childNodes].map(node => node.textContent))), [['Continue with email', 'Password or passkey'], ['Create an account with email', 'Set a password or passkey']]);
+    // 「メールアドレスで続ける」だけ、パスワードも使えることを小さな行で伝える（新規作成には添えない）
+    assert.deepEqual(await page.locator('#account-options :is([data-value="email"], [data-value="email-signup"]) .setting-name').evaluateAll(all => all.map(el => [...el.childNodes].map(node => node.textContent))), [['Continue with email', 'Password or passkey'], ['Create an account with email']]);
     for (const [value, intent, method] of [['google', 'login', 'google'], ['github', 'login', 'github'], ['line', 'login', 'line'], ['email', 'login', 'passkey'], ['email-signup', 'signup', 'passkey']]) {
       await page.click(`#account-options [data-value="${value}"]`);
       await page.waitForFunction(() => !accountBusy);
