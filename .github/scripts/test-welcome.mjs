@@ -1544,8 +1544,8 @@ test('アカウントの切り替え: 送り切ってから入れ替え、前の
   const { page, api, ready, press, open } = await switchScreen(t);
   await open();
   assert.equal(await page.textContent('#account-title'), 'Switch account');
-  // 説明は消えるデータのことだけ。下はサインインの画面と同じ「サインインできない場合」
-  assert.equal(await page.textContent('#account-options .account-lead'), 'Synced data will be removed from this device.');
+  // 説明は付けない（先に全部同期するので、知らせることがない）。下はサインインの画面と同じ「サインインできない場合」
+  assert.equal(await page.locator('#account-options .account-lead').count(), 0);
   assert.equal(await page.locator('#account-options .account-help').count(), 1);
   assert.equal(await page.locator('#account-options .account-last-badge').count(), 0);
   await afterLayout(page); // 動きを減らす設定では、幅が次の描画で決まる

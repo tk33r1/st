@@ -542,7 +542,6 @@ function accountExitText() {
   return phase === 'blocked' ? accountWhy(why) : phase === 'saving' ? tr('Syncing…', '同期しています…')
     : phase === 'failed' ? tr('Could not confirm sign-out. Check your connection and retry.', 'サインアウトを確認できませんでした。接続を確認して再試行してください。') : tr('Signing out…', 'サインアウトしています…');
 }
-const accountClearNote = () => tr('Synced data will be removed from this device.', '同期済みのデータはこの端末から削除します');
 // 端末を片付けたが、サーバーに届いていないサインアウト。次につながったときに終わらせ、それまではサインインしていないものとして見せる
 const accountGoneKey = 'tk.account.gone';
 async function accountFinishGone(current) {
@@ -1257,7 +1256,6 @@ function renderAccount() {
     add('small', '', tr('Opens tk.st', 'tk.st が開きます'),
       button('manage', tr('Manage account', 'アカウントの管理'), accountManage, rows));
     button('logout', tr('Sign out', 'サインアウト'), () => accountLogout(), rows);
-    add('p', 'account-provider', accountClearNote());
   }
   if (focus) (box.querySelector(`[data-value="${focus}"]:not(:disabled)`) || panel.querySelector('.agent-page-back')).focus({ preventScroll: true });
 }
