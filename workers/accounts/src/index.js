@@ -3,7 +3,7 @@
 //   GET  /user/api/session        いまの状態（未サインインなら user は null）
 //   POST /user/api/login          サインイン・サインアップ・方法の追加・方法を外すかアカウントを削除する前の本人確認を始める。認証先の URL を返す
 //   GET  /user/api/callback       Auth0 から戻る先
-//   GET  /user/code              メールか認証アプリのコードを入れるページ（パスワードで、初めてのブラウザから入る人だけ）
+//   GET  /user/code              メールか認証アプリのコードを入れるページ（初めてのブラウザから、パスワードで入る人と、認証アプリを登録した人だけ）
 //   POST /user/code              コードを確かめてサインインを済ませるか（code、回復コードは recovery）、メールを送り直す（send）
 //   GET  /user/api/app/start      Android アプリのサインインを始める（アプリが端末のブラウザで開く）
 //   GET  /user/app                アプリへ戻るページ。ふだんはアプリがこの URL を受け取り、開かなかったときだけボタンを出す
@@ -91,10 +91,11 @@ const fromApp = request => request.headers.has('Authorization');
 const appToken = request => { const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization'))?.[1]; return token && TOKEN.test(token) ? token : null; };
 
 // もう一度サインインして、本人だと確かめてから行う操作
-const VERIFY = ['delete', 'unlink', 'passkey-remove', 'email', 'password-open', 'totp-add'];
+// add は、方法を足す前の本人確認（mayAdd）
+const VERIFY = ['delete', 'unlink', 'passkey-remove', 'email', 'password-open', 'totp-add', 'add'];
 // メールアドレスの変更は、確認のコードを送れるときだけ。
 // 方法を外すのは、Auth0 からも消せて、ほかの方法で入れるときだけ。アカウントの削除は、新しいサインインを止めている間も受け付ける
-const allowed = (env, intent) => (intent === 'delete' || configured(env)) && (!VERIFY.includes(intent) || deletable(env)) && (intent !== 'email' || !!env.RESEND_API_KEY) && (intent !== 'password-open' || guarded(env)) && (intent !== 'totp-add' || totpOpen(env));
+const allowed = (env, intent) => (intent === 'delete' || configured(env)) && (!VERIFY.includes(intent) || intent === 'add' || deletable(env)) && (intent !== 'email' || !!env.RESEND_API_KEY) && (intent !== 'password-open' || guarded(env)) && (intent !== 'totp-add' || totpOpen(env));
 // パスキーがある人のパスワードを閉じるか。Auth0 の Action（README）が「何で入ったか」を伝えるようになってから "true" にする
 const guarded = env => env.PASSWORD_GUARD === 'true' && deletable(env);
 // パスワードで入った人に、初めてのブラウザのときだけ、メールのコードを聞くか。メールアドレスを読めて、送れるときだけ。
@@ -315,16 +316,16 @@ async function achievements(request, env) {
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
 const hintOf = async (env, userId) => userId && deletable(env) ? management(env).then(call => emailOfUser(env, call, userId)).catch(() => '') : '';
-async function login(request, env) {
+async function login(request, env, log) {
   requireSameOrigin(request, env);
   const body = await readJson(request, 1000);
   const link = body.intent === 'link', unlink = body.intent === 'unlink', verify = VERIFY.includes(body.intent);
   // パスキーは、Auth0 の画面でパスワードで入った後にだけ作れる（tk.st のページからは auth.tk.st のパスキーを作れない）。本人の接続で入り直してもらう
-  const passkey = body.intent === 'passkey', email = passkey || ['passkey-remove', 'email', 'password-open', 'totp-add'].includes(body.intent);
+  const passkey = body.intent === 'passkey', email = passkey || ['passkey-remove', 'email', 'password-open'].includes(body.intent);
   if (!allowed(env, body.intent)) throw new HttpError(503, 'login_disabled');
   // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
   const connection = passkey ? connectionOf(env, 'passkey') : !verify && body.method !== undefined ? connectionOf(env, String(body.method)) : null;
-  if (!['login', 'signup', 'link', 'passkey', ...VERIFY].includes(body.intent) || !verify && !connection && (link || passkey || body.method !== undefined)) throw new HttpError(400, 'invalid_intent');
+  if (!['login', 'signup', 'link', 'passkey', ...VERIFY].includes(body.intent) || !verify && !connection && (link || passkey || body.method !== undefined) || body.intent === 'add' && !connectionOf(env, String(body.method))) throw new HttpError(400, 'invalid_intent');
   note(request, { intent: body.intent });
   // 外すパスキー。無ければ全部（画面の更新前のページ）
   const one = body.intent === 'passkey-remove' && body.passkey !== undefined ? body.passkey : null;
@@ -344,9 +345,31 @@ async function login(request, env) {
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
   const hint = connection && own && (passkey || body.method === 'passkey') ? await hintOf(env, user.id) : '';
+  const proof = link || passkey ? await mayAdd(request, env, user, body, log) : null;
   const { url, browser } = await begin(env, { signup, connection, fresh: verify, mark: page && '.' + page, hint, lang },
-    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink ? body.method : one });
+    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : one }).catch(async error => { await proof?.undo(); throw error; });
   return json({ url }, 200, [browser]);
+}
+// 入る方法を足すと、次からはそれだけで入れる。開いたままの画面を使った他人が足せないように、先に本人だと確かめる（NIST SP 800-63B-4 の 4.1.2.1、800-63C-4 の 3.8.1）。
+// code 認証アプリを登録した人は、いまのコードか回復コード。confirm そのほかの人は、いまある方法でもう一度入る（add）。open サインインしたばかりなら、聞かない
+const JUST_IN = 10 * 60_000;
+const askCode = async (env, userId) => asksCode(env) && await hasTotp(env, userId);
+const addingNeeds = async (env, user) => await askCode(env, user.id) ? 'code'
+  : await env.DB.prepare('SELECT 1 FROM web_sessions WHERE secret_hash = ?1 AND created_at > ?2').bind(user.hash, Date.now() - JUST_IN).first() ? 'open' : 'confirm';
+async function mayAdd(request, env, user, { intent, method, code }, log) {
+  const needs = await addingNeeds(env, user);
+  if (needs === 'code') {
+    if (typeof code !== 'string') throw new HttpError(403, 'code_required');
+    return (await proven(request, env, { user, code }, log)).used;
+  }
+  // メールアドレスの登録がある人のパスキーは、Auth0 の画面で本人の接続に入り直さないと作れない
+  if (needs === 'open' || intent === 'passkey') return null;
+  const browser = readCookie(request, BROWSER);
+  const confirmed = browser && await env.DB.prepare(
+    "DELETE FROM login_transactions WHERE browser_hash = ?1 AND user_id = ?2 AND intent = 'add' AND method = ?3 AND used = 2 AND expires_at > ?4 RETURNING 1"
+  ).bind(await sha256(browser), user.id, String(method), Date.now()).first();
+  if (!confirmed) throw new HttpError(403, 'confirm_required');
+  return null;
 }
 // 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
 async function begin(env, options, { intent, userId = null, method = null }) {
@@ -459,7 +482,7 @@ async function callback(request, env, log, ctx) {
     if (result === 'linked' && !known) await firstPassword(env, transaction.user_id, identity, log);
     const all = result === 'linked' && identity.method === 'passkey' ? await trustKeys(env, transaction.user_id, { sub: identity.sub, started, via: identity.via }, log) : null;
     // 足した人が本人とは限らないので、前からある方法のアドレスに知らせる
-    if (result === 'linked') await (known ? tellNew(transaction.user_id, all) : later(ctx, notify(env, transaction.user_id, (await methodsOf(env, transaction.user_id)).map(row => row.sub).filter(sub => sub !== identity.sub), 'method-added', log, { method: identity.method })));
+    if (result === 'linked') await (known ? tellNew(transaction.user_id, all) : later(ctx, notify(env, transaction.user_id, (await subsOf(env, transaction.user_id)).filter(sub => sub !== identity.sub), 'method-added', log, { method: identity.method })));
     return back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
   }
 
@@ -474,16 +497,18 @@ async function callback(request, env, log, ctx) {
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
     if (transaction.intent === 'passkey') return back(await told(user.id, 'passkey-done', user.hash), done);
     if (await refused(env, user.id, identity, started, log)) return back('password-off', done);
-    if (transaction.intent !== 'delete') {
+    if (transaction.intent !== 'add') {
       const unlinking = transaction.intent === 'unlink', email = transaction.intent === 'email', open = transaction.intent === 'password-open', totp = transaction.intent === 'totp-add';
-      const { target, proof } = await removal(env, user, unlinking ? transaction.method : 'passkey', identity);
+      const { results, target: chosen, proof } = await removal(env, user, unlinking ? transaction.method : 'passkey', identity);
+      // 削除と認証アプリは、どの方法のものでもないので、いちばん前からある方法と比べる
+      const target = totp || transaction.intent === 'delete' ? results.reduce((first, row) => row.created_at < first.created_at ? row : first) : chosen;
       if (!target) return back(unlinking ? 'unlinked' : email || open || totp ? 'failed' : 'passkey-removed', done); // ほかの画面で、もう外れていた
       if (tooNew(target, proof)) return back(email ? 'too-new-email' : open ? 'too-new-password' : totp ? 'too-new-totp' : 'too-new', done);
     }
     // 確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき。どの方法で確かめたかは、要らなくなった verifier に置き換えて残す
     await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1, verifier = ?3 WHERE state_hash = ?2')
       .bind(Date.now() + CONFIRM, await sha256(state), JSON.stringify({ issuer: identity.issuer, sub: identity.sub, name: identity.name })).run();
-    return back('confirm-' + transaction.intent + (transaction.intent === 'unlink' ? '-' + transaction.method : ''), [cookie(BROWSER, browser, CONFIRM / 1000)]);
+    return back('confirm-' + transaction.intent + (['unlink', 'add'].includes(transaction.intent) ? '-' + transaction.method : ''), [cookie(BROWSER, browser, CONFIRM / 1000)]);
   }
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
@@ -508,13 +533,14 @@ async function callback(request, env, log, ctx) {
   if (known && identity.via === 'password') await dropBeforeReset(env, userId, identity.sub, log, ctx);
   // 名前の出どころだった方法を外すと空になる。次に入った方法の名前を使う
   if (!user.name && identity.name) await env.DB.prepare("UPDATE users SET name = ?1 WHERE id = ?2 AND name = '' AND status = 'active'").bind(identity.name, userId).run();
-  const [, page = '', challenge = ''] = markOf(state), key = await sha256(state), entry = { page, challenge, result: known ? 'signed-in' : 'created', told: !!identity.via, started, at: Date.now(), ...lang && { lang }, ...identity.method === 'passkey' && { sub: identity.sub, via: identity.via } };
+  const [, page = '', challenge = ''] = markOf(state), key = await sha256(state), entry = { page, challenge, result: known ? 'signed-in' : 'created', told: !!identity.via, started, at: Date.now(), method: identity.method, ...lang && { lang }, ...identity.method === 'passkey' && { sub: identity.sub, via: identity.via } };
   if (own) entry.keys = keysIn(own.list, entry, await trustedKeys(env, userId, own.list)); // コードを待つ間に他人が作ったものを混ぜないように、いま決めておく
   // 登録したばかりの人は、いまメールのコードを入れて登録したところなので聞かない。何で入ったか分からない（Action が外れている）ときは、聞くほうにする
   // パスワードを知った他人は、Auth0 の画面で、コードを聞かれる前に自分のパスキーを作れる。確かめていないパスキーが1つでもあれば（聞けないときも）、パスキーで入った人にも聞く
-  if (known && asksCode(env) && identity.method === 'passkey' && !await knownBrowser(request, env, userId)
-    && (identity.via !== 'passkey' || !own || (await trustedKeys(env, userId, own.list)).length < own.list.length)) {
-    const until = started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web), totp = await hasTotp(env, userId);
+  // Google などで入る人には、認証アプリを登録したときだけ聞く（2026-12-28 の本人の希望）。登録していない人にメールで送っても、その Google のアドレスに届くことが多く、LINE にはアドレスが無いことがある
+  const totp = known && asksCode(env) && !await knownBrowser(request, env, userId) ? await hasTotp(env, userId) : null; // null は、聞かない人
+  if (totp !== null && (identity.method === 'passkey' ? identity.via !== 'passkey' || !own || (await trustedKeys(env, userId, own.list)).length < own.list.length : totp)) {
+    const until = started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web);
     await env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
       .bind(userId, JSON.stringify({ ...entry, until, mail: null, tries: 0, ...totp && { totp } }), Math.min(until, Date.now() + MAIL_CODE), key).run();
     // 認証アプリを登録した人には、メールは送らない。メールだけで入れると、登録した意味が無くなる
@@ -678,8 +704,8 @@ async function codeAnswer(request, env, log, ctx) {
   if (totp) {
     used = await useCode(request, env, row.user_id, form.get(recovery ? 'recovery' : 'code'), recovery ? 'recovery' : 'app', log);
     if (!used.ok) {
-      // パスワードは合っているのに、コードが続けて違う。本人でなければ、パスワードを知られている
-      if (tries === 5 || used.why === 'limit') await later(ctx, notify(env, row.user_id, entry.sub, entry.via === 'password' ? 'tries' : 'tries-passkey', log, { limit: 1 }));
+      // 入る方法は合っているのに、コードが続けて違う。本人でなければ、パスワードなどを知られている
+      if (tries === 5 || used.why === 'limit') await later(ctx, notify(env, row.user_id, await subsOf(env, row.user_id), entry.via === 'password' ? 'tries' : entry.sub ? 'tries-passkey' : 'tries-method', log, { limit: 1, method: entry.method }));
       return toCode(env, used.why === 'limit' ? 'limit' : tries < 5 ? recovery ? 'badrecovery' : 'badapp' : 'spent', page, null, recovery, lang);
     }
   } else {
@@ -688,7 +714,7 @@ async function codeAnswer(request, env, log, ctx) {
   }
   note(request, { intent: !totp ? 'mail' : recovery ? 'recovery' : 'app' }); // 何のコードで通ったか
   // 待っている間に、パスワードが決め直された（知らせのメールを見た本人など）。前のパスワードで始めた分は、ここで終わらせる。聞けないときは、メールを開けた人か、認証アプリを持っている人なので通す
-  try {
+  if (entry.sub) try {
     const at = await resetAt(await management(env), entry.sub);
     if (at === null || at > entry.at) {
       await env.DB.prepare('UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND used = 5').bind(key).run();
@@ -707,11 +733,11 @@ async function codeAnswer(request, env, log, ctx) {
     log('sign_in_failed', String(error?.message).slice(0, 80));
     return toCode(env, 'failed', page, null, recovery, lang);
   }
-  if (recovery) await later(ctx, notify(env, mine.user_id, entry.sub, 'recovery', log));
+  if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), 'recovery', log));
   return response;
 }
 
-// 認証アプリ（TOTP）と回復コード。登録するかは本人が選び、登録した人には、メールのコードを聞くところで、代わりにこちらを聞く。
+// 認証アプリ（TOTP）と回復コード。登録するかは本人が選び、登録した人には、メールのコードを聞くところと、Google などで初めてのブラウザから入るところで、こちらを聞く。
 // sync_items の app = 'totp' に置く。id = 'key' は、暗号にした鍵と、最後に受け付けたコードの番号（step）。id = 'code:…' は、まだ使っていない回復コードの hash（1行に1つ）
 const hasTotp = async (env, userId) => !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
 const recoveryHash = (env, userId, code) => hmac(env.IP_SALT, `recovery:${userId}:${code}`);
@@ -801,12 +827,11 @@ async function tellKeys(env, userId, sub, list, log, ctx, since = Date.now()) {
   } catch (error) { log('notice_failed', String(error?.message).slice(0, 80)); }
 }
 const recoveryLeft = async (env, userId) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(userId).first()).n;
-// 画面に出す状態。null は、この仕組みを動かしていないか、メールアドレスの登録が無い人
-async function totpState(env, userId, own) {
+// 画面に出す状態。null は、この仕組みを動かしていないとき
+async function totpState(env, userId) {
   if (!asksCode(env)) return null;
   // 使えない人にも、画面で理由を出す。ready が false なのは、TOTP_KEY が無いか短いとき。登録した人には、そのときも回復コードを聞くので、オンのまま伝える
   const ready = totpOpen(env);
-  if (!own) return { on: false, ready };
   const row = await env.DB.prepare("SELECT updated_at FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
   return row ? { on: true, at: row.updated_at, left: await recoveryLeft(env, userId), ready } : { on: false, ready };
 }
@@ -814,9 +839,8 @@ const ADDING = "browser_hash = ?1 AND user_id = ?2 AND intent = 'totp-add' AND u
 async function totpUser(request, env) {
   const user = await requireSyncUser(request, env, { write: true });
   if (!totpOpen(env)) throw new HttpError(503, 'login_disabled');
-  const { code } = await readJson(request, 1000), [own] = await methodsOf(env, user.id), browser = readCookie(request, BROWSER);
-  if (own?.method !== 'passkey') throw new HttpError(409, 'no_password');
-  return { user, code, sub: own.sub, browser, keys: [browser ? await sha256(browser) : '', user.id, Date.now()] };
+  const { code } = await readJson(request, 1000), browser = readCookie(request, BROWSER);
+  return { user, code, subs: await subsOf(env, user.id), browser, keys: [browser ? await sha256(browser) : '', user.id, Date.now()] };
 }
 // 登録を外すか替えるときと、回復コードを作り直すときは、いまの認証アプリか回復コードで確かめる。パスワードだけで外せると、2つ目の確認の意味が無くなる
 async function proven(request, env, it, log) {
@@ -841,10 +865,10 @@ async function totpStart(request, env, log) {
     secret = await unseal(env, user.id, JSON.parse(row.verifier).key);
   }
   const account = await hintOf(env, user.id);
-  return json({ secret, uri: otpauth(secret, account || 'account') }, 200, [cookie(BROWSER, browser, TRANSACTION / 1000)]);
+  return json({ secret, uri: otpauth(secret, account || user.name || 'account') }, 200, [cookie(BROWSER, browser, TRANSACTION / 1000)]);
 }
 async function totpVerify(request, env, log, ctx) {
-  const { user, code, keys, sub } = await totpUser(request, env);
+  const { user, code, keys, subs } = await totpUser(request, env);
   const row = await env.DB.prepare(`SELECT state_hash, verifier FROM login_transactions WHERE ${ADDING} AND json_extract(verifier, '$.key') IS NOT NULL`).bind(...keys).first();
   if (!row) throw new HttpError(403, 'confirm_required');
   const { key, over } = JSON.parse(row.verifier), step = await matchStep(await unseal(env, user.id, key), cleanCode(code));
@@ -861,23 +885,23 @@ async function totpVerify(request, env, log, ctx) {
     env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'browser' AND ${marked}`).bind(user.id, mark.state, mark.token),
   ]);
   if (!mine.results.length) throw await hasTotp(env, user.id) && !over ? new HttpError(409, 'totp_on') : new HttpError(403, 'confirm_required'); // ほかの画面で、先に登録した
-  await later(ctx, notify(env, user.id, sub, over ? 'replaced' : 'added', log));
+  await later(ctx, notify(env, user.id, subs, over ? 'replaced' : 'added', log));
   return json({ codes }, 200, [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, user.id, log)]); // このブラウザは、いま確かめたところ
 }
 // メールか、前の認証アプリのコードを待っているサインインは、始めからやり直してもらう
 const dropWaiting = (env, userId) => env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used = 5').bind(userId);
 async function totpCodes(request, env, log, ctx) {
-  const { user, sub, used } = await proven(request, env, await totpUser(request, env), log);
+  const { user, subs, used } = await proven(request, env, await totpUser(request, env), log);
   const { codes, rows } = await recoveryRows(env, user.id);
   try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id != 'key'").bind(user.id), ...rows]); } catch (error) { await used.undo(); throw error; }
-  await later(ctx, notify(env, user.id, sub, 'codes', log));
+  await later(ctx, notify(env, user.id, subs, 'codes', log));
   return json({ codes });
 }
 async function totpRemove(request, env, log, ctx) {
-  const { user, sub, used } = await proven(request, env, await totpUser(request, env), log);
+  const { user, subs, used } = await proven(request, env, await totpUser(request, env), log);
   try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), dropWaiting(env, user.id)]); }
   catch (error) { await used.undo(); throw error; }
-  await later(ctx, notify(env, user.id, sub, 'removed', log));
+  await later(ctx, notify(env, user.id, subs, 'removed', log));
   return json({ removed: true });
 }
 
@@ -948,7 +972,7 @@ async function unlink(env, user, method, identity, log) {
     env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?2 AND secret_hash != ?3 AND ${moved}`).bind(id, user.id, user.hash),
     env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?2 AND used >= 3 AND ${moved}`).bind(id, user.id),
     env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?2 AND app = 'browser' AND ${moved}`).bind(id, user.id),
-    ...(method === 'passkey' ? [env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?2 AND app IN ('passkey', 'passkey-ok', 'passkey-told', 'password', 'totp') AND ${moved}`).bind(id, user.id)] : []),
+    ...(method === 'passkey' ? [env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?2 AND app IN ('passkey', 'passkey-ok', 'passkey-told', 'password') AND ${moved}`).bind(id, user.id)] : []),
   ]);
   if (!made.results.length) return await env.DB.prepare('SELECT 1 FROM identities WHERE user_id = ?1 AND method = ?2').bind(user.id, method).first() ? 'last-method' : 'unlinked';
   return await finishDeletion(env, id, log) ? 'unlinked' : 'unlinked-pending';
@@ -1278,11 +1302,12 @@ async function settleResets(env, now) {
 // パスキーの有無とメールアドレスは Auth0 だけが持つ。「アカウントの管理」を開いたときに聞き、保存しない。分からないときは null（画面は、どちらでも通じる案内にするか、出さない）
 // メールアドレスで登録した方法を先に見る
 const methodsOf = async (env, userId) => (await env.DB.prepare("SELECT sub, method FROM identities WHERE user_id = ?1 ORDER BY method <> 'passkey', created_at").bind(userId).all()).results;
-const emailOfUser = async (env, call, userId) => emailOf(call, (await methodsOf(env, userId)).map(row => row.sub), { sure: true });
+const subsOf = async (env, userId) => (await methodsOf(env, userId)).map(row => row.sub);
+const emailOfUser = async (env, call, userId) => emailOf(call, await subsOf(env, userId), { sure: true });
 async function passkeyState(request, env, log, ctx) {
   const user = await requireSyncUser(request, env);
   const results = await methodsOf(env, user.id);
-  const own = results[0]?.method === 'passkey' ? results[0].sub : null, unknown = { passkey: own ? null : false }, totp = await totpState(env, user.id, own), off = { ...unknown, totp, email: null };
+  const own = results[0]?.method === 'passkey' ? results[0].sub : null, unknown = { passkey: own ? null : false }, totp = await totpState(env, user.id), adding = await addingNeeds(env, user), off = { ...unknown, totp, adding, email: null };
   if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json(off);
   const failed = (event, value) => error => { log(event, String(error?.message).slice(0, 80)); return value; };
   let call;
@@ -1303,7 +1328,7 @@ async function passkeyState(request, env, log, ctx) {
     emailsOf(call, results.map(row => row.sub)).then(found => ({ email: firstEmail(found), emails: Object.fromEntries(results.flatMap(({ method }, at) => found[at].value ? [[method, found[at].value]] : [])) }))
       .catch(failed('email_unknown', { email: null, emails: {} })),
   ]);
-  return json({ ...passkey, totp, email, emails, mail: !!own && !!email && allowed(env, 'email') && call.can('update:users') });
+  return json({ ...passkey, totp, adding, email, emails, mail: !!own && !!email && allowed(env, 'email') && call.can('update:users') });
 }
 
 // パスキーに、本人が見分けるための名前を付ける。Auth0 には送らず、sync_items に置く（app = 'passkey'、id はパスキーの ID）。空なら、保存先の名前に戻す
