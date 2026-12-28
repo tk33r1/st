@@ -278,6 +278,12 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 #account-options .account-button.primary:hover:not(:disabled) { background: var(--primary-color); border-color: var(--primary-color) }
 #account-options .account-button.danger:hover:not(:disabled) { background: var(--error-color); border-color: var(--error-color) }
 #account-options .account-button.has-last { padding-right: 78px }
+@media (max-width: 360px) {
+  #site-account.sign-in #account-options { padding-inline: var(--space-16) }
+  #site-account.sign-in #account-options .account-button.has-last { padding-right: 68px }
+}
+
+#account-options .account-button small { display: inline-block; width: 100%; color: var(--secondary-color); font-size: var(--fs-xs); font-weight: 400 }
 
 .account-last-badge {
   position: absolute;
