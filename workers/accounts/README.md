@@ -71,6 +71,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 2. Auth0: 独自ドメイン `auth.tk.st` を付ける（2026-12-23 に確認済み）。Cloudflare の DNS の CNAME はプロキシを切ったまま（DNS のみ）、消さずに残す（証明書の更新に要る）
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）。GitHub の接続には、GitHub の Settings > Developer settings > OAuth Apps で作ったアプリを設定する。Authorization callback URL は同じ `https://auth.tk.st/login/callback`、Permissions は何も選ばない（公開プロフィールだけを受け取る）。LINE の接続には、LINE Developers で作った LINE ログインのチャネルを設定する。コールバック URL は同じで、チャネルを「公開」にするまで作った本人しか入れない
 4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。Attributes の Email で「Verify email on sign up」をオン、方法を OTP にする（コードを入れるまで利用者ができない。切ると、他人のアドレスで先に作れてしまうので切らない）。ほかの接続はこのアプリで切る
+   - 画面の文言は、Branding > Universal Login > Edit text and translations で、日本語も英語も「サインイン」（Sign in）にそろえる。`login-id` の `forgotPasswordText`（「アカウントにサインインできませんか？」/ Can't sign in to your account?）は、`/account/` とメールの文が名前で引用しているので、変えたら `account/account.js` と `src/mail.js` も直す。既定に戻すと「ログイン」になる
 5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
    npx wrangler d1 create tk-st-accounts-db
