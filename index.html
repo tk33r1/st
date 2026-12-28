@@ -20992,9 +20992,10 @@ function accountExitControls(container, addButton, cancel) {
         document.addEventListener('visibilitychange', retry);
         return;
       }
-      if (!account.enabled && !account.user) return;
+      const out = account.ended ? tr('The password was changed, so you were signed out. ', 'パスワードが変更されたため、サインアウトしました。') : '';
+      if (!account.enabled && !account.user) { if (out && entry) showToast(out, 'info'); return; }
       accountButton.hidden = false;
-      // 外部リンクからの #account=... 偽装を防ぐため、入口（entry）以外の結果は、このブラウザから開始した直後だけ扱う。入口では、何かが済んだとは言わない
+      // 外部リンクからの #account=... 偽装を防ぐため、入口（entry）以外の結果は、このブラウザから開始した直後だけ扱う。入口は、だれでも開ける。言ってよいのは、うそでも困らないことだけ
       let started = false;
       if (result && !entry && result !== 'sign-out') try {
         started = Date.now() - Number(localStorage.getItem(accountStartKey) || 0) < 3600000;
@@ -21030,13 +21031,16 @@ function accountExitControls(container, addButton, cancel) {
       if (good) showToast(done + told, 'info');
       if (entry && !account.user) {
         const fresh = result === 'new-password' && !hash.failed;
-        setAccountNote(fresh ? (account.ended ? tr('The password was changed, so you were signed out. ', 'パスワードが変更されたため、サインアウトしました。') : '') + tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。')
-          : hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。') : '', hash.failed ? 'error' : 'info');
+        // Auth0 は、決め終わると完了の画面を出さずにここへ戻すので、できたことも伝える
+        const note = fresh ? (out || tr('Your password is set. ', 'パスワードを設定しました。')) + tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。')
+          : hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。') : '';
+        setAccountNote(note, hash.failed ? 'error' : 'info');
         if (accountDialog.open) { accountView = 'signin'; renderAccount(true); } else openAccount('signin');
+        if (note && !accountDialog.open) showToast(note, hash.failed ? 'warn' : 'info'); // MAGI を全画面にしているときなど
         if (fresh) accountOptions.querySelector('[data-value="email"]')?.focus();
       } else if (result === 'new-password') {
         showToast(hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。')
-          : tr('Use your new password the next time you sign in.', '次のサインインからは、新しいパスワードを使ってください。'), hash.failed ? 'warn' : 'info');
+          : tr('Your password is set. Use it the next time you sign in.', 'パスワードを設定しました。次のサインインからは、新しいパスワードを使ってください。'), hash.failed ? 'warn' : 'info');
       } else if (started && result && !good) {
         const msg = own({
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),
