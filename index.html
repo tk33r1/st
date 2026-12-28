@@ -20396,7 +20396,7 @@ function accountTrustOption(container) {
         }
         if (agentStoredSessions().some(row => row && row.mode !== 'temporary')) return true;
         if (typeof agentTemporary === 'function' && !agentTemporary() && Array.isArray(agentHistory) && agentHistory.length) return true;
-        const cur = safeParse(safeGet('magi_current_history'), null);
+        const cur = JSON.parse(localStorage.getItem('magi_current_history') || 'null');
         if (Array.isArray(cur) && cur.length) return true;
         const personal = refreshAgentPersonalization();
         if (personal?.custom_instructions?.trim()) return true;

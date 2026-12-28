@@ -752,12 +752,12 @@ function accountHasLocalData(waited = false) {
     }
     if (agentStoredSessions().some(row => row && row.mode !== 'temporary')) return true;
     if (typeof agentTemporary === 'function' && !agentTemporary() && Array.isArray(agentHistory) && agentHistory.length) return true;
-    const cur = safeParse(localStorage.getItem('magi_current_history'), null);
+    const cur = JSON.parse(localStorage.getItem('magi_current_history') || 'null');
     if (Array.isArray(cur) && cur.length) return true;
     if (localStorage.getItem('magi_current_shared')) return true;
     const personal = refreshAgentPersonalization();
     if (personal?.custom_instructions?.trim()) return true;
-    const mem = safeParse(localStorage.getItem('magi_memory_v1'), null);
+    const mem = JSON.parse(localStorage.getItem('magi_memory_v1') || 'null');
     if (Array.isArray(mem?.items) && mem.items.length) return true;
   } catch (_) { return true; } // 読めないものは、無いとみなさず本人に聞く
   return false;
