@@ -13358,7 +13358,7 @@ function magiAcronymController(el) {
 }
 // MAGI_ACRONYM_END
     // 版番号の正本。スプラッシュとアプリ情報の両方がこれを表示する（版の更新はこの1行だけを書き換える）
-    const AGENT_SCREEN_VERSION = '7.8.3';
+    const AGENT_SCREEN_VERSION = '7.8.4';
     const agentHintHTML = () => agentTemporary() ? agentTemporaryHintHTML() : '<div class="agent-splash">'
       + '<svg aria-hidden="true" class="magi-emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">'
       // 枠の形は表示とマスクで共用し、線と発光を半透明の枠の外だけに描く。
@@ -20083,7 +20083,8 @@ function accountUnsaved({ chats, settings, current }, owner) {
   const saved = (key, value) => { const item = live && s.items[key]; return !!item && !item.skip && item.hash === window.MagiWebHistory.hash(value); };
   const [deleted, choices] = accountLogoutKeys.slice(1).map(key => live && parse(localStorage.getItem(key)) || {});
   if (Object.keys(choices).length) return 'choice';
-  const all = chats.filter(row => row && row.mode !== 'temporary'), talk = parse(current[0]), talkId = current[1] || current[2];
+  const all = chats.filter(row => row && row.mode !== 'temporary'), talk = parse(current[0]);
+  const talkId = !accountNative() && current[1] || current[2]; // current[1] は Web の組の印。アプリには、前の保存先の古い値が残ることがある
   if (Array.isArray(talk) && talk.length && !all.some(row => row.id === talkId)) return 'chats';
   if (Object.keys(deleted).length || all.some(row => { const chat = accountCleanChat(row); return !chat || !saved('chat:' + chat.id, JSON.stringify(chat)); })) return 'chats';
   return ACCOUNT_SETTINGS.some((name, i) => { const value = settings[i] === null ? null : accountCleanSetting(name, settings[i]); return value !== null && !saved('set:' + name, value); }) ? 'chats' : '';
@@ -20219,7 +20220,8 @@ const accountGoneKey = 'tk.account.gone';
 async function accountFinishGone(current) {
   const gone = localStorage.getItem(accountGoneKey);
   if (gone === null) return current;
-  if (current.user?.ref === gone) {
+  // アプリでは、合い鍵を一時的に読めないだけでも、サインインしていないと返る。あとで読めた合い鍵で戻らないように、そのときも終わらせる
+  if (current.user?.ref === gone || accountNative() && !current.user) {
     const before = account;
     account = current; // 送る印は、このサインインのもの
     const sent = accountRequest('POST', 'logout', { all: false }, true);

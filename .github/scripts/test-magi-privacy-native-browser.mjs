@@ -21,6 +21,7 @@ function nativeStream(body) {
   return stream(body).split('\n\n').filter(block => nativeEvents.test(block.match(/^event: (\w+)/)?.[1] || '')).join('\n\n') + '\n\n';
 }
 const runs = new Map();
+let dismissed = 0;
 const methods = {
   information: async () => ({ test: false }), pending: async () => ({ runs: [] }),
   notificationPreference: async () => ({ enabled: false }),
@@ -29,7 +30,7 @@ const methods = {
     const text = runs.get(id), bytes = Buffer.from(text).subarray(offset);
     return { status: 'complete', offset: offset + bytes.length, length: Buffer.byteLength(text), base64: bytes.toString('base64') };
   },
-  cancel: async () => {}, acknowledge: async ({ id }) => { runs.delete(id); }
+  cancel: async () => {}, acknowledge: async ({ id }) => { runs.delete(id); }, dismiss: async () => { dismissed++; }
 };
 const browser = await chromium.launch({ headless: true });
 try {
@@ -54,7 +55,7 @@ try {
     };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
       Filesystem: Object.fromEntries(['stat', 'readFile', 'writeFile', 'rename', 'deleteFile', 'readdir', 'getUri'].map(name => [name, args => call('fs:' + name, args)])),
-      MagiConversation: Object.fromEntries(['information', 'pending', 'notificationPreference', 'begin', 'read', 'cancel', 'acknowledge'].map(name => [name, args => call(name, args)])),
+      MagiConversation: Object.fromEntries(['information', 'pending', 'notificationPreference', 'begin', 'read', 'cancel', 'acknowledge', 'dismiss'].map(name => [name, args => call(name, args)])),
       SystemBars: { setStyle: async () => {} },
       App: { addListener: async (name, callback) => { (window.privacyAppListeners[name] ||= []).push(callback); return { remove() {} }; }, getLaunchUrl: async () => null }
     } };
@@ -214,7 +215,52 @@ try {
     const now = agentStoredSessions().find(row => row.id === 'photo');
     return [now.history.length, now.history[0].content[0].file, now.shared.title];
   }, photo), [2, photo, 'ARTICLE']);
+  // 端末に置いた写しと通知も、サインアウトで残さない。前の保存先の古い組の印が残っていても、サインアウトを止めない
+  for (const file of ['magi-export.json', 'magi-share.png']) disk.files.set('CACHE:' + file, 'AAAA');
+  dismissed = 0;
+  assert.deepEqual(await page.evaluate(async () => {
+    await signIn();
+    agentHistory = [{ role: 'user', content: 'stale pair' }]; syncCurrentToSaved(); await nativeHistory.flush();
+    localStorage.setItem('magi_current_history_id', 'session_gone');
+    try { await accountLogout(); } finally { localStorage.removeItem('magi_current_history_id'); }
+    return [account.user, accountExit, accountNote, agentStoredSessions().length];
+  }), [null, null, 'Signed out.', 0]);
+  assert.deepEqual([...disk.files.keys()].filter(key => key.startsWith('CACHE:')), []);
+  assert.equal(dismissed, 1);
+  // 届いていないサインアウトは、合い鍵を読めずにサインインしていないと返ったときも、終わらせてから印を消す
+  assert.deepEqual(await page.evaluate(async () => {
+    const plugin = Capacitor.Plugins.MagiAccount, request = plugin.request, asked = [];
+    plugin.request = async options => { asked.push(options.path);
+      return options.path === 'session' ? { status: 200, body: JSON.stringify({ enabled: true, methods: ['google'], user: null }) } : { status: 401, body: '{"error":"signed_out"}' }; };
+    localStorage.setItem('tk.account.gone', 'tester');
+    try { await refreshAccount(); } finally { plugin.request = request; }
+    return [asked, localStorage.getItem('tk.account.gone'), account.user];
+  }), [['session', 'logout'], null, null]);
+  // 開いている会話が別の端末で消えても、書きかけは残し、消えた会話の記事は外して知らせる
+  assert.deepEqual(await page.evaluate(async () => {
+    closeAgentPanels(); resetAgent(); await signIn(); await accountAutoSync(false, true);
+    agentShared = cleanAgentShared({ title: 'ARTICLE', text: 'body', url: '' }); persistSharedDocument();
+    agentHistory = [{ role: 'user', content: 'to be deleted' }]; syncCurrentToSaved(); await nativeHistory.flush();
+    await runAccountSync();
+    const id = currentSessionId, at = syncItems.get('chat:' + id);
+    syncItems.set('chat:' + id, { id: 'chat:' + id, rev: ++syncRev, deleted: true, body: null });
+    agentInput.value = 'still typing';
+    await runAccountSync(); await nativeHistory.flush();
+    return [!!at, agentStoredSessions().some(row => row.id === id), agentHistory.length, agentInput.value, agentShared, !!document.querySelector('.agent-toast')];
+  }), [true, false, 0, 'still typing', null, true]);
+  // 「アカウントの管理」は、アプリが開ける URL を渡す。開けなければ知らせる
+  const java = readFileSync(resolve(root, 'magi-app/android/app/src/main/java/st/tk/magi/MagiAccountPlugin.java'), 'utf8');
+  const paths = [...java.match(/static boolean allowed[\s\S]*?\n    }/)[0].matchAll(/"(\/[^"]*)"\.equals\(path\)/g)].map(row => row[1]);
+  assert.deepEqual(await page.evaluate(async paths => {
+    const plugin = Capacitor.Plugins.MagiAccount, opened = [];
+    plugin.open = async ({ url }) => { opened.push(paths.includes(new URL(url).pathname) && new URL(url).origin === 'https://tk.st'); };
+    accountManage(); await new Promise(done => setTimeout(done));
+    plugin.open = async () => { throw new Error('no_browser'); };
+    accountManage(); await new Promise(done => setTimeout(done));
+    return [opened, /Could not open your browser/.test(accountNote)];
+  }, paths), [[true], true]);
   assert.deepEqual(errors, []);
+  console.log('Android mock: copies, notification, pending sign-out, remote deletion and account page PASS');
   console.log('Android mock: input, settings and shared article written while signing out are kept PASS');
   console.log('Android mock: document visibility/removal, background preflight cancellation, explicit retry and no temporary file writes PASS');
 } finally { await browser.close(); }

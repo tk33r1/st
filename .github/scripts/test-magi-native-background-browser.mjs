@@ -23,7 +23,7 @@ const methods = {
     return { status: run.status, error: run.error || '', offset: offset + bytes.length, length: Buffer.byteLength(run.data), base64: bytes.toString('base64') }; },
   pending: async () => ({ runs: [...runs.values()].map(({ body, data, ...row }) => row) }),
   cancel: async ({ id }) => { calls.push(['cancel', id]); const run = runs.get(id); if (run?.status === 'receiving') run.status = 'stopped'; },
-  acknowledge: async ({ id }) => { calls.push(['acknowledge', id]); runs.delete(id); },
+  acknowledge: async ({ id }) => { calls.push(['acknowledge', id]); runs.delete(id); }, dismiss: async () => {},
 };
 await context.exposeBinding('bridge', async (_, method, args) => {
   try { return { value: method.startsWith('fs:') ? await storage.fs[method.slice(3)](args) : method === 'launch' ? { url: launchUrl } : await methods[method](args) }; }
@@ -35,7 +35,7 @@ await context.addInitScript(() => {
   window.magiOpenLink = null;
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
     Filesystem: Object.fromEntries(['stat', 'readFile', 'writeFile', 'rename', 'deleteFile', 'readdir', 'rmdir', 'getUri'].map(name => [name, args => call('fs:' + name, args)])),
-    MagiConversation: Object.fromEntries(['information', 'checkPermissions', 'notificationPreference', 'setNotificationPreference', 'requestPermissions', 'openNotificationSettings', 'begin', 'read', 'pending', 'cancel', 'acknowledge'].map(name => [name, args => call(name, args)])),
+    MagiConversation: Object.fromEntries(['information', 'dismiss', 'checkPermissions', 'notificationPreference', 'setNotificationPreference', 'requestPermissions', 'openNotificationSettings', 'begin', 'read', 'pending', 'cancel', 'acknowledge'].map(name => [name, args => call(name, args)])),
     App: { addListener: async (name, callback) => { if (name === 'appUrlOpen') window.magiOpenLink = callback; return { remove() {} }; }, getLaunchUrl: () => call('launch') }
   } };
 });

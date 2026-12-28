@@ -17,7 +17,7 @@ const methods={
  'conversation:begin':async value=>{calls.push(['begin']);runs.set(value.id,{...value,status:'complete',data:answer,startedAt:Date.now()});},
  'conversation:read':async({id,offset})=>{const run=runs.get(id),bytes=Buffer.from(run.data).subarray(offset);return{status:run.status,base64:bytes.toString('base64'),offset:offset+bytes.length,length:Buffer.byteLength(run.data)};},
  'conversation:pending':async()=>({runs:[...runs.values()].map(({data,body,...r})=>r)}),
- 'conversation:acknowledge':async({id})=>{runs.delete(id)},'conversation:cancel':async()=>{},'conversation:openNotificationSettings':async()=>{},
+ 'conversation:acknowledge':async({id})=>{runs.delete(id)},'conversation:cancel':async()=>{},'conversation:dismiss':async()=>{},'conversation:openNotificationSettings':async()=>{},
  'launch':async()=>({url:launch}),'listen':async()=>{await listenerGate},
 };
 await context.exposeBinding('bridge',async(_,method,args)=>{try{return{value:method.startsWith('fs:')?await fs.fs[method.slice(3)](args):await methods[method](args)}}catch(e){return{error:{message:e.message,code:e.code}}}});
@@ -29,7 +29,7 @@ await context.addInitScript(()=>{
  window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{
   Filesystem:plugin('fs',['stat','readFile','writeFile','rename','deleteFile','readdir','rmdir','getUri']),
   MagiWidget:plugin('widget',['information','pin']),
-  MagiConversation:plugin('conversation',['information','checkPermissions','notificationPreference','begin','read','pending','cancel','acknowledge','openNotificationSettings']),
+  MagiConversation:plugin('conversation',['information','checkPermissions','notificationPreference','begin','read','pending','cancel','acknowledge','dismiss','openNotificationSettings']),
   App:{addListener:async(_,fn)=>{window.widgetLink=fn},getLaunchUrl:()=>call('launch')},
   SpeechRecognition:{available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),
    getSupportedLanguages:async()=>({languages:['en-US']}),start:async options=>{window.voiceStarts++;window.voiceId=options.sessionId},stop:async()=>{},

@@ -53,6 +53,7 @@
       clear: async function (sessionId) {
         var rows = await this.pending();
         for (var row of rows) if (!sessionId || row.sessionId === sessionId) await acknowledge(row.id);
+        await plugin.dismiss(sessionId ? { sessionId: sessionId } : {}); // 会話の題名が出る「回答が届きました」の通知も残さない
       },
       open: async function (body, request) {
         if (!request.resume && JSON.parse(body).conversation_mode === 'temporary') throw new Error('temporary_native_receive_forbidden');

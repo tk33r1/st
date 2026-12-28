@@ -8,10 +8,11 @@ import org.junit.Test;
 public class MagiAccountPluginTest {
     @Test public void opensOnlyTheAccountPages() {
         assertTrue(MagiAccountPlugin.allowed("https", "tk.st", "/user/api/app/start"));
-        assertTrue(MagiAccountPlugin.allowed("https", "tk.st", "/"));
-        assertFalse(MagiAccountPlugin.allowed("http", "tk.st", "/"));
-        assertFalse(MagiAccountPlugin.allowed("https", "tk.st.example.com", "/"));
-        assertFalse(MagiAccountPlugin.allowed("https", "tk.st@example.com", "/"));
+        assertTrue(MagiAccountPlugin.allowed("https", "tk.st", "/account/"));
+        assertFalse(MagiAccountPlugin.allowed("https", "tk.st", "/"));
+        assertFalse(MagiAccountPlugin.allowed("http", "tk.st", "/account/"));
+        assertFalse(MagiAccountPlugin.allowed("https", "tk.st.example.com", "/account/"));
+        assertFalse(MagiAccountPlugin.allowed("https", "tk.st@example.com", "/account/"));
         assertFalse(MagiAccountPlugin.allowed("https", "tk.st", "/user/app"));
         assertFalse(MagiAccountPlugin.allowed(null, null, null));
     }
