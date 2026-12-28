@@ -1278,7 +1278,7 @@
       if (accountTotp) {
         const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on;
         accountOptions.lastChild.before(text(on ? tr('We ask for a code when you sign in on a new browser. We normally don’t ask when you use a passkey.', '初めてのブラウザからサインインするときに、コードを聞きます。パスキーで入るときは、ふだんは聞きません。')
-          : bare ? tr('Add an app, and we ask for a code when you sign in on a new browser.', '認証アプリを登録すると、初めてのブラウザからサインインするときに、コードを聞きます。')
+          : bare ? tr('We ask for a code when you sign in on a new browser with anything other than a passkey.', '初めてのブラウザから、パスキー以外でサインインするときに、コードを聞きます。')
           : tr('We email you a code each time you sign in with your password. Add an app, and we ask for its code instead, only on a new browser. We also ask with other methods.', 'パスワードでサインインするたびに、メールのコードを聞きます。認証アプリを登録すると、代わりに、初めてのブラウザのときだけアプリのコードを聞きます。ほかの方法でも聞きます。'), 'account-when'));
         if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('In use', '使用中'));
         second(tr('Authenticator app', '認証アプリ'), on ? accountTotp.ready === false ? tr('Only recovery codes work · ', '回復コードだけ使えます・') + appCodes() : tr('Added', '登録済み') + (accountTotp.left < 3 ? tr(' · ', '・回復コードは') + appCodes() : '') : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
