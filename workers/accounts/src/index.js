@@ -673,7 +673,7 @@ async function callback(request, env, log, ctx) {
   }
   const entered = await enter(request, env, userId, key, entry, log, own);
   if (!entered) return toCode(env, 'expired', page, null, false, lang);
-  return entry.sub ? withCode(request, env, userId, entered, { started, lang, own }, log) : entered;
+  return entry.sub ? withCode(request, env, userId, entered, { started, lang, own, via: identity.via }, log) : entered;
 }
 
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵。待つ間に、本人が認証アプリを登録して、途中のサインインを止めていたら null
@@ -876,7 +876,7 @@ async function codeAnswer(request, env, log, ctx) {
   if (!response) return toCode(env, 'expired', page, null, false, lang); // 新しい回復コードに替わっているので、使ったコードは戻さない
   // パスキーの代わりに入った人は、失くしたパスキーを外して作り直せるように、パスワードの入口を、スイッチと同じ1時間だけ開ける。入れたあとに開け、開けられなくても、サインインは止めない
   if (rescue) await setGate(env, mine.user_id, 'open:' + (Date.now() + OPEN_FOR), true).catch(error => log('gate_unknown', String(error?.message).slice(0, 80)));
-  const shown = entry.sub ? await withCode(request, env, mine.user_id, response, { started: entry.started, lang, used: rescue && used.body }, log) : response;
+  const shown = entry.sub ? await withCode(request, env, mine.user_id, response, { started: entry.started, lang, via: entry.via, used: rescue }, log) : response;
   if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), !rescue ? 'recovery' : shown === response ? 'recovery-passkey' : 'recovery-renewed', log));
   // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
   if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
@@ -900,8 +900,8 @@ async function useCode(request, env, userId, text, kind, log) {
   if (!await counter(env)(recovery ? `${await ipKey(env, request, 'totp-recovery')}:${userId}` : `totp-app:${userId}`, TOTP_DAILY[recovery ? 'recovery' : 'app'])) { log('code_limit', 'totp'); return { ok: false, why: 'limit', recovery }; }
   if (recovery) {
     // 消せた1回だけが通る
-    const row = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, body, updated_at").bind(userId, 'code:' + await recoveryHash(env, userId, code)).first();
-    return row ? { ok: true, recovery, body: row.body, undo: async () => putRow(env, userId, 'code:' + await recoveryHash(env, userId, code), row.rev, row.body, row.updated_at).run() } : wrong;
+    const row = await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = ?2 RETURNING rev, updated_at").bind(userId, 'code:' + await recoveryHash(env, userId, code)).first();
+    return row ? { ok: true, recovery, undo: async () => putRow(env, userId, 'code:' + await recoveryHash(env, userId, code), row.rev, '1', row.updated_at).run() } : wrong;
   }
   const row = await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key'").bind(userId).first();
   if (!row) return wrong;
@@ -1050,7 +1050,9 @@ async function totpRemove(request, env, log, ctx) {
   try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), forgetBrowsers(env, user.id), dropWaiting(env, user.id)]); }
   catch (error) { await used.undo(); throw error; }
   await later(ctx, notify(env, user.id, subs, 'removed', log));
-  return json({ removed: true });
+  // パスキーがある人には、パスキー用の1つを渡す。聞けないときは、次にパスキーで入ったときに渡る
+  const [own] = await methodsOf(env, user.id), keyed = own?.method === 'passkey' && guarded(env) && await passkeysOf(env, own.sub).then(({ list }) => list.length > 0).catch(() => false);
+  return json({ removed: true, ...keyed && await nextCode(env, user.id, log) });
 }
 
 // 認証アプリの無い人の回復コード。パスキーがあると、パスワードだけでは入れないので、パスキーを失くしたときに、パスワードと一緒に使う（callback の rescue）。
@@ -1083,26 +1085,36 @@ async function makeCodes(request, env, log, ctx) {
 // いま Auth0 で確かめたばかりなので、本人確認はもう1回求めない。渡すのは、この1回の途中で作ったパスキーが、確かめたものになったときだけ（コードを入れずに他人が作ったものでは渡さない）。
 // 前からあるコードは替えない（保存してあるものを、黙って使えなくしない）。認証アプリのある人は、そちらの10個を使う。used は、いま使ったコードの代わり。
 // 作れなくても、サインインや追加は止めない（「アカウントの管理」で作れる）
-async function withCode(request, env, userId, response, { started, lang, own, used }, log) {
+// 回復コードはアカウントに1つ。いま1つも無い人の行だけを足す
+async function firstCode(env, userId) {
+  const [code] = newRecoveryCodes(1), row = 'code:' + await recoveryHash(env, userId, cleanCode(code));
+  return { code, row, insert: env.DB.prepare(`INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, 2, '1', 1, ?3 FROM users
+    WHERE id = ?1 AND status = 'active' AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp') RETURNING 1`).bind(userId, row, Date.now()) };
+}
+// 前のコードを消した操作（パスキーを1つ外した、認証アプリを外した）の返事に、代わりの1つを載せる。渡せなくても、次にパスキーで入ったときに渡る（withCode）
+async function nextCode(env, userId, log) {
+  try {
+    if (!guarded(env)) return {};
+    const { code, insert } = await firstCode(env, userId);
+    return await insert.first() ? { codes: [code] } : {};
+  } catch (error) { log('code_not_made', String(error?.message).slice(0, 80)); return {}; }
+}
+async function withCode(request, env, userId, response, { started, lang, own, via, used }, log) {
   try {
     if (!guarded(env) || await hasTotp(env, userId) || await recoveryLeft(env, userId)) return response;
-    let body = used; // どのパスキーと一緒に渡したか（key:ID）。替えたものにも引き継ぎ、そのパスキーを外したら一緒に消す（removePasskeys）
-    if (!used) {
+    // パスキーで入った人は、確かめ終わっている（前からパスキーがある人にも、ここで渡る）。ほかの入り方では、この1回の途中で作ったパスキーがあるときだけ
+    if (!used && via !== 'passkey') {
       const [mine] = await methodsOf(env, userId);
       if (mine?.method !== 'passkey') return response;
       const { list } = await trustedOf(env, userId, mine.sub, own || undefined);
-      const fresh = list.find(({ created }) => created >= started);
-      if (!fresh) return response;
-      body = 'key:' + fresh.id;
+      if (!list.some(({ created }) => created >= started)) return response;
     }
     // アプリへの合図は、ふだん2分で切れる。保存する間は待つ（合図だけでは使えず、始めたアプリの verifier が要る）。アプリが戻りを受け取る間（CODE_UNTIL）を過ぎそうなら、コードより先に戻ってもらう
     const next = response.headers.get('Location'), app = /&code=([A-Za-z0-9_-]{43})$/.exec(next)?.[1], now = Date.now(), until = Math.min(now + SAVING, started + CODE_UNTIL.app);
     if (app && until - now < 3 * 60_000) return response;
-    const [code] = newRecoveryCodes(1);
-    // 見せたのに残っていない（同時に2つ戻ってきた、間に認証アプリを登録した）ことも、残したのに見せていないことも無いように、書けたときだけ見せる。
-    const row = 'code:' + await recoveryHash(env, userId, cleanCode(code)), [made] = await env.DB.batch([
-      env.DB.prepare(`INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', ?2, 2, ?3, ?4, ?5 FROM users
-        WHERE id = ?1 AND status = 'active' AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp') RETURNING 1`).bind(userId, row, body, body.length, now),
+    // 見せたのに残っていない（同時に2つ戻ってきた、間に認証アプリを登録した）ことも、残したのに見せていないことも無いように、書けたときだけ見せる
+    const { code, row, insert } = await firstCode(env, userId), [made] = await env.DB.batch([
+      insert,
       // いつ渡した合図かは、ふだんは期限から分かる（endBefore）。延ばすので、書いておく
       ...app ? [env.DB.prepare('UPDATE login_transactions SET expires_at = ?2, nonce = ?3 WHERE state_hash = ?1 AND used = 3 AND EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?4 AND app = ?5 AND id = ?6)').bind(await sha256(app), until, 'issued:' + now, userId, 'totp', row)] : [],
     ]);
@@ -1191,7 +1203,7 @@ async function unlink(env, user, method, identity, log) {
 const spare = async (env, user, method) =>
   !!await env.DB.prepare(`SELECT 1 FROM identities i WHERE ${SPARE}`).bind(user.id, method, JSON.stringify(offered(env))).first();
 // 本人確認のあと、パスキーを1つ（only が無ければ全部）外す。メールアドレスとパスワードは残す。確かめる方法の条件と、ほかの端末のサインアウトは unlink と同じ
-async function removePasskeys(env, user, only, identity, log, gone) {
+async function removePasskeys(env, user, only, identity, log, seen) {
   const { target, proof } = await removal(env, user, 'passkey', identity);
   if (!target) return 'passkey-removed';
   if (tooNew(target, proof)) return 'too-new';
@@ -1203,12 +1215,13 @@ async function removePasskeys(env, user, only, identity, log, gone) {
     if (count && count === list.length && !await hasPassword(env, user.id, found) && !await spare(env, user, 'passkey')) return 'last-method';
     // 途中で失敗しても、失くした端末のサインインが残らないように、先にサインアウトする。消している間に入り直した端末もあるので、後でもう一度
     await signOutOthers(env, user.id, user.hash);
-    try { await remove(only, gone); } finally { await signOutOthers(env, user.id, user.hash); }
+    try { await remove(only, () => { seen.gone++; }); } finally { await signOutOthers(env, user.id, user.hash); }
     await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok', 'passkey-told') AND id != '' AND (?2 IS NULL OR id = ?2)").bind(user.id, only).run();
     // 1つも無くなったら、パスワードの入口の選択も忘れる。次にパスキーを作ると、また自動で閉じる
     if (count === list.length) await forgetGate(env, user.id);
-    // 外したパスキーと一緒に渡した回復コードも消す。他人が作ったパスキーを外したのに、そのとき見たコードが使えるままにしない。1つも無くなったら、どのコードも消す（使い道が無く、次にパスキーを作ると新しいものを渡す）。認証アプリのコードは残す
-    await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND (?2 OR body = ?3) AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key')").bind(user.id, count === list.length ? 1 : 0, 'key:' + only).run();
+    // 回復コードも消す。失くした端末にコードも入っていたり、他人が作ったパスキーと一緒にコードを見られていたりするので、前のものを使えるままにしない。パスキーが残っていれば、代わりの1つを返事で渡す（nextCode）。認証アプリのコードは残す
+    seen.left = list.length - count;
+    await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND id = 'key')").bind(user.id).run();
     return 'passkey-removed';
   } catch (error) { log('passkey_kept', String(error?.message).slice(0, 80)); return 'passkey-kept'; }
 }
@@ -1227,13 +1240,13 @@ async function removeMethod(request, env, log, ctx) {
   // 外した方法は Auth0 から消えるので、アドレスは先に聞く。外す方法のアドレスに送り、無ければ、残る方法のもの
   const subs = unlinking ? [...own.filter(row => row.method === confirmed.method), ...own.filter(row => row.method !== confirmed.method)].map(row => row.sub) : own.filter(row => row.method === 'passkey').map(row => row.sub);
   const had = own.some(row => row.method === confirmed.method), email = unlinking && had && deletable(env) && env.RESEND_API_KEY ? await management(env).then(call => emailOf(call, subs)).catch(error => { log('email_unknown', String(error?.message).slice(0, 80)); return ''; }) : '';
-  let gone = 0; // 途中で失敗しても、消えたものがあれば知らせる
-  const result = unlinking ? await unlink(env, user, confirmed.method, identity, log) : await removePasskeys(env, user, confirmed.method, identity, log, () => { gone++; });
+  const seen = { gone: 0, left: 0 }; // gone は、途中で失敗しても消えたものがあれば知らせるため。left は、残ったパスキーの数
+  const result = unlinking ? await unlink(env, user, confirmed.method, identity, log) : await removePasskeys(env, user, confirmed.method, identity, log, seen);
   // 先に聞けなかったときは、残った方法のアドレスに
   if (unlinking && had && result.startsWith('unlinked')) await later(ctx, notify(env, user.id, email ? { email } : subs.slice(1), 'method-removed', log, { method: confirmed.method }));
-  if (gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log));
-  note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${gone && result === 'passkey-kept' ? 'partly' : result}` });
-  return json({ result }, 200, [cookie(BROWSER, '', 0)]);
+  if (seen.gone) await later(ctx, notify(env, user.id, subs, 'passkey-removed', log));
+  note(request, { result: `${unlinking ? 'unlink-' + confirmed.method : 'passkey-remove'}:${seen.gone && result === 'passkey-kept' ? 'partly' : result}` });
+  return json({ result, ...seen.left && await nextCode(env, user.id, log) }, 200, [cookie(BROWSER, '', 0)]);
 }
 
 async function logout(request, env) {

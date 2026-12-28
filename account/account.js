@@ -505,7 +505,8 @@
 
   const accountRemoveApp = code => accountAction(async () => {
     const owner = account.user.ref;
-    try { await accountRequest('POST', 'totp/remove', { code: code.trim() }); }
+    let codes;
+    try { ({ codes } = await accountRequest('POST', 'totp/remove', { code: code.trim() })); }
     catch (error) {
       if (error.status === 401) throw error;
       if (!error.status) {
@@ -519,6 +520,7 @@
     }
     if (account?.user?.ref !== owner) return;
     forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info');
+    if (codes) showNextCode(codes);
   });
 
   const removedNotes = () => ({
@@ -574,15 +576,19 @@
       : tr('Email sent. Open its link to set your password.', 'メールを送りました。リンクからパスワードを決めてください。'), failed ? 'error' : 'info');
   }
 
+  // 前の回復コードが消えた操作のあと、代わりの1つを見せる。何が済んだかの知らせは、同じ画面に残す
+  function showNextCode(codes) { accountCodes = codes; accountCodesFor = 'passkey'; accountView = 'totp-saved'; }
+
   async function accountRemove() {
     const owner = account.user.ref, what = accountView.slice('confirm-'.length), key = accountView === 'confirm-passkey-remove' ? savedPasskey() : null, again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
-    let result = '';
-    try { ({ result } = await accountRequest('POST', 'remove', { what: key?.id ? what + '-' + key.id : what })); }
+    let result = '', codes = null, lost = '';
+    try { ({ result, codes } = await accountRequest('POST', 'remove', { what: key?.id ? what + '-' + key.id : what })); }
     catch (error) {
       if (error.status === 401) throw error;
       if (!error.status) result = what === 'passkey-remove'
         ? await accountRequest('GET', 'passkey').then(({ passkey, passkeys }) => (key?.id && passkeys ? !passkeys.some(one => one.id === key.id) : passkey === false) && 'passkey-removed')
         : !(await refreshAccount()).user?.methods.some(method => what === 'unlink-' + method) && 'unlinked';
+      if (result === 'passkey-removed' && key?.others && !accountTotp?.on) lost = tr(' The new recovery code could not be shown. Make one again below.', '新しい回復コードを表示できませんでした。下で作り直してください。');
       if (!result && error.code !== 'confirm_required') result = 'unfinished';
     }
     savePasskey(null);
@@ -591,7 +597,8 @@
     accountView = 'manage';
     forgetAuth0();
     const ok = hasOwn(removedNotes(), result);
-    setNote({ ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again, ok ? 'info' : 'error');
+    setNote(({ ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again) + lost, ok ? 'info' : 'error');
+    if (codes) showNextCode(codes);
   }
 
   async function accountDelete() {
@@ -912,7 +919,7 @@
       if (accountPasskey === undefined) askPasskey(); // 本人確認から戻ったときは、まだ回復コードの有無を知らない
       if (key?.id) confirmView(tr('Remove this passkey?', 'このパスキーを外しますか？'),
         tr(`You can’t sign in with ${passkeyName(key)} anymore.`, `「${passkeyName(key)}」では入れなくなります。`)
-          + (code && key.others ? tr(' If your recovery code came with it, that stops working too.', '一緒に出た回復コードも、使えなくなります。') : code) + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
+          + (code && key.others ? tr(' You get a new recovery code.', '回復コードは、新しいものに替わります。') : code) + (key.others ? '' : key.reopens ? accountPassword ? tr(' Your password turns back on.', 'パスワードは、オンに戻ります。') : passwordless() ? '' : tr(' If you have a password, it turns back on.', 'パスワードがあれば、オンに戻ります。') : '') + tr(' Your other devices are signed out.', 'ほかの端末はサインアウトします。'),
         () => showAccountView('manage'),
         ...verifiedRemove('passkey-remove-start', () => accountStart('passkey-remove', undefined, { passkey: key.id }, 'passkey-remove-start')));
       else confirmView(tr('Remove your passkey?', 'パスキーを外しますか？'),
@@ -1302,8 +1309,8 @@
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
         keys(tr('Add a passkey', 'パスキーを追加'), '', '', 'passkey', () => showAccountView('passkey'));
-        if (accountCodesLeft !== null) keys(tr('Recovery code', '回復コード'), !accountCodesLeft ? tr('Not made yet. Get back in if you lose your passkey.', '未作成。パスキーを失くしたときに使います。') : accountTotp?.on ? appCodes() : tr('Made. If you lost it, make a new one.', '作成済み。失くしたら作り直してください。'), '', account.enabled && !(accountTotp?.on && accountTotp.ready === false) && 'codes',
-          () => accountTotp?.on ? showAccountView('totp-codes', 'totp-proof') : showAccountView('codes')).classList.toggle('account-warn', accountCodesLeft < (accountTotp?.on ? 3 : 1));
+        // 回復コードはアカウントに1つなので、パスキーがいくつあっても1行だけ。無い人には、次にパスキーで入ったときに渡るので出さない。認証アプリのある人は、認証アプリの欄で作り直す
+        if (accountCodesLeft && !accountTotp?.on) keys(tr('Make a new recovery code', '回復コードを作り直す'), tr('For when you lost the one you saved.', '保存したコードを失くしたときに使います。'), '', account.enabled && 'codes', () => showAccountView('codes'));
       }
       if (accountTotp) {
         const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on;
