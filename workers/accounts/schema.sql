@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS login_transactions (
   browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
   intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / email / password-open / totp-add / delete
   user_id      TEXT,                           -- login 以外のときの本人
-  method       TEXT,                           -- link で足す方法、unlink で外す方法、passkey-remove で外すパスキーの ID。アプリへの合図（used = 3）では、入った方法
+  method       TEXT,                           -- link で足す方法、unlink で外す方法、passkey-remove で外すパスキーの ID。アプリへの合図（used = 3）では、入った方法。login で「パスキーで続ける」から来た分は、「期限 Auth0 側の ID」
   nonce        TEXT NOT NULL,
   verifier     TEXT NOT NULL,
   expires_at   INTEGER NOT NULL,

@@ -1703,7 +1703,7 @@ test('パスキーのリカバリーコード: パスキーを忘れていた人
 });
 
 test('パスキーのリカバリーコード: 「パスキーで続ける」でも、最初に始めたときからの期限は延ばさず、待つ間は戻れる', async () => {
-  const ctx = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), me = browser(ctx); await withCode(ctx, me); ctx.auth0.methods[1].push(PASSWORD);
+  const ctx = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), me = browser(ctx), code = await withCode(ctx, me); ctx.auth0.methods[1].push(PASSWORD);
   const row = () => ctx.env.DB.db.prepare('SELECT state_hash, verifier, expires_at FROM login_transactions WHERE used = 5').get(), go = async (who, query) => new URL((await codeAnswer(who, { passkey: '1' }, { query })).headers.get('Location'));
   // 待つ時間は、押したところから10分に延びる
   const pc = await blocked(ctx); ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 400000 WHERE used = 5'); await go(pc); assert.ok(row().expires_at > Date.now() + 590_000);
@@ -1713,8 +1713,13 @@ test('パスキーのリカバリーコード: 「パスキーで続ける」で
   // アプリの14分を過ぎたら、合図を渡さず、期限切れと知らせる
   ctx.env.DB.db.exec('DELETE FROM login_transactions'); const phone = browser(ctx), start = await phone.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
   assert.equal(await phone.finish(new URL(start.headers.get('Location')), PWD), '/user/code?s=rescue&p=app');
-  const near = Date.now() + 40; ctx.env.DB.db.prepare("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', ?) WHERE used = 5").run(near); const app = await go(phone, '?p=app'); await new Promise(done => setTimeout(done, 60));
-  assert.match(await phone.finish(app, KEYED), /expired/);
+  const app = await go(phone, '?p=app'); assert.equal(ctx.env.DB.db.prepare("UPDATE login_transactions SET method = '1' || substr(method, instr(method, ' ')) WHERE used = 0 AND method LIKE '% auth0|1'").run().changes, 1); assert.match(await phone.finish(app, KEYED), /expired/);
+  // 残りが1分を切っていたら、Auth0 へ進ませずに、始め直してもらう
+  const tab = await blocked(ctx); ctx.env.DB.db.prepare("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', ?) WHERE used = 5 AND expires_at > 0").run(Date.now() + 50_000);
+  assert.equal(where(await codeAnswer(tab, { passkey: '1' })), '/user/code?s=expired'); assert.equal((await tab.send('GET', '/user/code')).status, 410);
+  // Auth0 で取り消したか失敗したら、前の画面に戻る。リカバリーコードも入れられる
+  const last = await blocked(ctx), stop = async query => where(await last.send('GET', '/user/api/callback?' + new URLSearchParams({ ...query, state: (await go(last)).searchParams.get('state') })));
+  assert.equal(await stop({ error: 'access_denied' }), '/user/code?s=rescue'); assert.equal(await stop({ code: 'unknown' }), '/user/code?s=failed'); assert.equal(where(await codeAnswer(last, { recovery: code })), '/#account=signed-in-rescued');
 });
 
 test('パスキーのリカバリーコード: 無い人とまちがいが続いた人は入れず、失敗したら元に戻す', async () => {
@@ -1743,7 +1748,7 @@ test('パスキーのリカバリーコード: 認証アプリのある人は、
   await me.signIn(KEYED); assert.equal(await proveCodes(me), 'confirm-codes'); assert.equal(await makeCodes(me), '409 totp_on');
   const phone = browser(ctx), start = await phone.send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'passkey', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
   assert.equal(await phone.finish(new URL(start.headers.get('Location')), PWD), '/user/code?s=rescue&p=app');
-  assert.equal(where(await codeAnswer(phone, { code: appCode(secret) }, { query: '?p=app' })), '/user/code?s=badrecovery&p=app&r=1'); assert.match(await (await phone.send('GET', '/user/code?p=app&r=1&l=ja')).text(), /認証アプリの登録時に保存したコード/);
+  assert.equal(where(await codeAnswer(phone, { code: appCode(secret) }, { query: '?p=app' })), '/user/code?s=badrecovery&p=app&r=1'); assert.match(await (await phone.send('GET', '/user/code?p=app&r=1&l=ja')).text(), /認証アプリの登録時に保存したコード/); assert.match(await (await phone.send('GET', '/user/code?s=badrecovery&p=app&r=1&l=ja')).text(), /別のコードを入れて/);
   assert.match(where(await codeAnswer(phone, { recovery: codes[0] }, { query: '?p=app' })), /^\/user\/app#account=signed-in&code=/); assert.equal(codeRows(ctx), 9); assert.equal(phone.saved, undefined); assert.match(ctx.auth0.mails.at(-1).text, /残りは9個/);
   // 認証アプリのある人は、リカバリーコードを入れたブラウザを覚える。次に同じブラウザから入っても、コードを使わない
   const pc = browser(ctx); assert.equal(await pc.finish(await pc.start(), PWD), '/user/code?s=app'); assert.equal(where(await codeAnswer(pc, { recovery: codes[1] })), '/#account=signed-in'); assert.equal(await pc.signIn(PWD), 'signed-in');

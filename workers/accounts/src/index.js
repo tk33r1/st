@@ -4,7 +4,7 @@
 //   POST /user/api/login          サインイン・サインアップ・方法の追加・方法を外すかアカウントを削除する前の本人確認を始める。認証先の URL を返す
 //   GET  /user/api/callback       Auth0 から戻る先
 //   GET  /user/code              メールか認証アプリのコードか、リカバリーコードを入れるページ（パスワードで入る人と、認証アプリを登録した人だけ）
-//   POST /user/code              コードを確かめてサインインを済ませるか（code、リカバリーコードは recovery）、メールを送り直す（send）
+//   POST /user/code              コードを確かめてサインインを済ませるか（code、リカバリーコードは recovery）、メールを送り直す（send）か、パスキーで入り直す（passkey）
 //   GET  /user/recovery           リカバリーコードを見せたページを、読み直したとき（コードはもう出さない）
 //   GET  /user/api/app/start      Android アプリのサインインを始める（アプリが端末のブラウザで開く）
 //   GET  /user/app                アプリへ戻るページ。ふだんはアプリがこの URL を受け取り、開かなかったときだけボタンを出す
@@ -565,6 +565,9 @@ async function callback(request, env, log, ctx) {
   // 「パスキーで続ける」から来た分には、最初に始めたときからの期限と、入り直す人の Auth0 側の ID が付いている（toPasskey）
   const [, due, resumed] = transaction.intent === 'login' && /^(\d+) (.+)$/.exec(transaction.method || '') || [], limit = due ? Number(due) : Infinity;
   if (Date.now() > limit) return back('expired', done);
+  // Auth0 で取り消したか失敗したら、残してある前の画面に戻す。リカバリーコードも入れられる
+  const again = async (result, notice = 'failed') => resumed && await env.DB.prepare(`SELECT 1 FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first()
+    ? toCode(env, notice, markOf(state)[1] || '', browser, false, langOfNonce(transaction.nonce)) : back(result, done);
   // そのトークンも頼んだ1回分なら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
   // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる（短い間に本人が断られたときは、もう1回だけ画面が出る）
   const refusal = params.get('error'), took = Date.now() - transaction.expires_at + TRANSACTION;
@@ -572,15 +575,15 @@ async function callback(request, env, log, ctx) {
   const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
     log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
-    const { url, browser: again } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await (resumed ? addressOf(env, resumed) : hintOf(env, transaction.user_id)), lang },
+    const { url, browser: fresh } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await (resumed ? addressOf(env, resumed) : hintOf(env, transaction.user_id)), lang },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method, ...resumed && { browser } });
     note(request, { result: 'retry' });
-    return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': again } });
+    return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': fresh } });
   }
   if (params.get('error') || !params.get('code')) {
     log('denied', params.get('error') === 'access_denied' ? 'access_denied' : 'other');
     // access_denied は、本人が取り消したか、Auth0 が断ったとき
-    return back(params.get('error') === 'access_denied' ? 'denied' : 'failed', done);
+    return params.get('error') === 'access_denied' ? again('denied', 'rescue') : again('failed');
   }
   const verify = VERIFY.includes(transaction.intent);
   if (!allowed(env, transaction.intent)) return back('failed', done);
@@ -588,7 +591,7 @@ async function callback(request, env, log, ctx) {
   const started = transaction.expires_at - TRANSACTION;
   let identity;
   try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify }); }
-  catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return back('failed', done); }
+  catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return again('failed'); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
   if (known) await learnPassword(env, known.user_id, identity, log);
@@ -834,6 +837,7 @@ async function codeView(request, env) {
 const addressOf = (env, sub) => management(env).then(call => emailOf(call, [sub])).catch(() => '');
 async function toPasskey(request, env, key, { page, challenge, sub, until }, browser, lang) {
   if (!allowed(env, 'login') || page === 'app' && !appOpen(env)) return toCode(env, 'failed', page, null, false, lang);
+  if (until - Date.now() < 60_000) { await env.DB.prepare('DELETE FROM login_transactions WHERE state_hash = ?1 AND used = 5').bind(key).run(); return toCode(env, 'expired', page, null, false, lang); } // 進んでも、戻るまでに切れる
   if (!await counter(env)(await ipKey(env, request, page === 'app' ? 'app-login' : 'login'), DAILY.login)) return toCode(env, 'limit', page, null, false, lang);
   const { url, browser: kept } = await begin(env, { connection: connectionOf(env, 'passkey'), mark: page && '.' + page + (challenge && '.' + challenge), hint: await addressOf(env, sub), lang }, { intent: 'login', method: until + ' ' + sub, browser });
   await env.DB.prepare('UPDATE login_transactions SET expires_at = ?2 WHERE state_hash = ?1 AND used = 5').bind(key, Math.min(until, Date.now() + MAIL_CODE)).run();
