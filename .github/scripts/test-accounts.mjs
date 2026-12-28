@@ -1240,12 +1240,13 @@ test('メールのコード: 5回まちがえると使えず、送り直すと�
   const kept = code(); ctx.auth0.mailStatus = 500; for (let i = 0; i < 12; i++) assert.equal(await answer({ send: '1' }), '/user/code?s=unsent'); ctx.auth0.mailStatus = 0;
   ctx.auth0.emailStatus = 500; assert.equal(await answer({ send: '1' }), '/user/code?s=unsent'); ctx.auth0.emailStatus = 0;
   for (let i = 0; i < 3; i++) assert.equal(await answer({ send: '1' }), '/user/code?s=sent');
-  assert.equal(await answer({ send: '1' }), '/user/code?s=many'); // 入れないままなら、1日5通まで
-  const next = browser(ctx); assert.equal(await next.finish(await next.start(), pwd), '/user/code?s=many'); assert.equal((await next.session()).user, null);
-  // 本人が入れたら数え直すので、1日に何度入り直しても止まらない。合わせて10通まで
+  assert.equal(await answer({ send: '1' }), '/user/code?s=own'); // 入れないままなら、1日5通まで
+  const next = browser(ctx); assert.equal(await next.finish(await next.start(), pwd), '/user/code?s=own'); assert.equal((await next.session()).user, null);
+  // 本人が入れたら数え直すので、1日に何度入り直しても、入れなかった分では止まらない。入れた分も合わせて20通まで
   assert.equal(await answer({ code: code() }), '/#account=signed-in');
-  for (let i = 0; i < 5; i++) assert.equal(await signInByMail(ctx, next, pwd), 'signed-in');
-  assert.equal(await next.finish(await next.start(), pwd), '/user/code?s=many');
+  ctx.env.DB.db.exec("DELETE FROM counters WHERE key LIKE 'code-line:%' OR key LIKE 'code-tr%' OR key = 'code-young'");
+  const sum = () => ctx.env.DB.db.prepare("SELECT count FROM counters WHERE key LIKE 'code-sum:%'").get().count; assert.ok(sum() < 10); while (sum() < 20) { assert.equal(await signInByMail(ctx, next, pwd), 'signed-in'); ctx.env.DB.db.exec("DELETE FROM counters WHERE key LIKE 'code-line:%' OR key LIKE 'code-tr%' OR key = 'code-young'"); }
+  assert.equal(await next.finish(await next.start(), pwd), '/user/code?s=own');
   // 期限が切れたら、始めからやり直す
   ctx.env.DB.db.exec("DELETE FROM counters"); await answer({ send: '1' }); const late = browser(ctx); await late.finish(await late.start(), pwd);
   ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = 1'); assert.equal(where(await codeAnswer(late, { code: code() })), '/user/code?s=expired');
@@ -1255,14 +1256,26 @@ test('メールのコード: 5回まちがえると使えず、送り直すと�
 test('メールのコード: パスワードを知った他人が枠を使い切っても、本人はほかの回線か、決め直したあとに入れる', async () => {
   const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, me = browser(ctx, '192.0.2.1'), drain = async (ip, times) => { let last; for (let i = 0; i < times; i++) { const who = browser(ctx, ip); last = await who.finish(await who.start(), pwd); } return last; };
   await me.signIn(pwd); ctx.auth0.changed = new Date(Date.now() - 60_000).toISOString(); assert.equal(await signInByMail(ctx, me, pwd), 'signed-in'); ctx.env.DB.db.exec('DELETE FROM counters');
-  assert.equal(await drain('198.51.100.1', 40), '/user/code?s=many'); ctx.auth0.mails.length = 0; assert.equal(await signInByMail(ctx, me, pwd), 'signed-in');
+  assert.equal(await drain('198.51.100.1', 40), '/user/code?s=own'); ctx.auth0.mails.length = 0; assert.equal(await signInByMail(ctx, me, pwd), 'signed-in');
   // いくつもの回線から使い切られたら止まる。コードの欄が無いので、入れるようには言わない
-  await drain('198.51.100.2', 5); assert.equal(await me.finish(await me.start(), pwd), '/user/code?s=many');
-  const page = await (await me.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(); assert.doesNotMatch(page, /コードを入れてください/); assert.match(page, /ご本人か確かめる必要があります/);
-  // 決め直したパスワードで入り直せば、すぐに届く
-  ctx.auth0.changed = new Date(Date.now() - 5).toISOString(); ctx.auth0.mails.length = 0;
+  await drain('198.51.100.2', 5); await drain('198.51.100.4', 5); assert.equal(await me.finish(await me.start(), pwd), '/user/code?s=own');
+  const page = await (await me.send('GET', '/user/code?s=own', { headers: { 'Accept-Language': 'ja' } })).text(); assert.doesNotMatch(page, /コードを入れてください/); assert.match(page, /ご本人か確かめる必要があります/); assert.match(page, /<h1>ご本人の確認/); assert.match(page, /パスワードを決め直すと、すぐに送れます/); assert.doesNotMatch(page, /迷惑メール/);
+  // 決め直したパスワードで入り直せば、すぐに届く。前のパスワードで待っていた他人は、もう送れない。知らせのメールが送れなくても、戻すのは1回だけ
+  ctx.env.DB.db.exec("DELETE FROM counters WHERE key LIKE 'code%'"); const thief = browser(ctx, '198.51.100.3'); assert.equal(await thief.finish(await thief.start(), pwd), '/user/code?s=sent'); await new Promise(done => setTimeout(done, 5));
+  ctx.env.DB.db.exec("INSERT INTO counters (key, day, count) SELECT 'code-day:' || id, strftime('%Y-%m-%d', 'now'), 10 FROM users WHERE true ON CONFLICT (key, day) DO UPDATE SET count = 10");
+  ctx.auth0.changed = new Date().toISOString(); await new Promise(done => setTimeout(done, 5)); ctx.auth0.mails.length = 0;
   assert.equal(await me.finish(await me.start(), pwd), '/user/code?s=sent'); assert.deepEqual(ctx.auth0.mails.map(mail => mail.subject.replace(/: \d+/, '')).sort(), ['tk.st のサインインのコード', 'tk.st の新しいパスワードが設定されました']);
   const text = ctx.auth0.mails.find(mail => /サインインのコード/.test(mail.subject)).text; assert.equal(where(await codeAnswer(me, { code: /\n(\d{6})\n/.exec(text)[1] })), '/#account=signed-in');
+  assert.equal(where(await codeAnswer(thief, { send: '1' })), '/user/code?s=expired');
+  const day = () => ctx.env.DB.db.prepare("SELECT count FROM counters WHERE key LIKE 'code-day:%'").get()?.count; ctx.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'password' AND id = 'told'");
+  ctx.env.DB.db.exec("UPDATE counters SET count = 9 WHERE key LIKE 'code-day:%'"); assert.equal(await me.finish(await me.start(), pwd), '/user/code?s=sent'); assert.equal(day(), 10);
+});
+
+test('メールのコード: 送ったときと入れたときの回線が違っても、入れたら数え直す', async () => {
+  const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, wifi = browser(ctx, '192.0.2.1'), mobile = browser(ctx, '203.0.113.9'), left = () => ctx.env.DB.db.prepare("SELECT key, count FROM counters WHERE key LIKE 'code:%' OR key LIKE 'code-day:%'").all().map(row => row.count);
+  await wifi.signIn(pwd); assert.equal(await wifi.finish(await wifi.start(), pwd), '/user/code?s=sent'); assert.deepEqual(left(), [1, 1]);
+  for (const [name, value] of wifi.jar) mobile.jar.set(name, value);
+  assert.equal(where(await codeAnswer(mobile, { code: /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1] })), '/#account=signed-in'); assert.deepEqual(left(), [0, 0]);
 });
 
 // 認証アプリの代わり。secret から、いま（shift 番あと）のコードを作る。matchStep とは別に、node の crypto で計算する
@@ -1311,7 +1324,7 @@ test('認証アプリ: 本人確認のあとに登録し、メールの代わり
   assert.deepEqual([(await appOf(me)).on, (await appOf(me)).left], [true, 10]); assert.match(ctx.auth0.mails.at(-1).subject, /認証アプリを登録/); assert.equal(ctx.auth0.mails.length, 1);
   assert.equal((await me.start({ intent: 'totp-add' })).status, 409); // 2つ目は、いまのコードで確かめてから
 
-  assert.equal(await me.finish(await me.start(), PWD), '/user/code?s=app'); // 登録したブラウザでも聞く
+  assert.equal(await me.signIn(PWD), 'signed-in'); // 登録したブラウザは、初めてではない
   const pc = await stuck(ctx), page = await (await pc.send('GET', '/user/code?s=app', { headers: { 'Accept-Language': 'ja' } })).text();
   assert.match(page, /認証アプリのコードを入力/); assert.match(page, /回復コードを使う/); assert.doesNotMatch(page, /name="send"|メールのコード/);
   assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=app'); assert.equal(ctx.auth0.mails.length, 1); // メールには切り替えられない
@@ -1378,7 +1391,7 @@ test('認証アプリ: 登録はどれか1つだけが済み、途中で失敗�
   db.batch = async () => { throw new Error('d1'); }; assert.equal(await post(one, '/verify', { code: appCode(a, -1) }), '500 internal'); db.batch = batch;
   const kept = db.db.prepare('SELECT * FROM login_transactions WHERE used = 5').get();
   const { codes } = await post(one, '/verify', { code: appCode(a, -1) }); assert.equal(codes.length, 10);
-  assert.equal((await old.session()).user, null); assert.ok((await one.session()).user); for (const who of [one, old]) assert.equal(await who.finish(await who.start(), PWD), '/user/code?s=app');
+  assert.equal((await old.session()).user, null); assert.ok((await one.session()).user); assert.equal(await one.signIn(PWD), 'signed-in'); assert.equal(await old.finish(await old.start(), PWD), '/user/code?s=app'); // 聞かないのは、登録したこの画面のブラウザだけ
   // 登録と入れ違いに残った、メールのコードの行
   db.db.prepare(`INSERT INTO login_transactions (${Object.keys(kept)}) VALUES (${Object.keys(kept).map(() => '?')})`).run(...Object.values(kept)); assert.equal(where(await codeAnswer(late, { code: mailed })), '/user/code?s=expired'); assert.equal((await late.session()).user, null);
   // コードが合ったあと、サインインを書く直前に登録が済んだとき
@@ -1414,27 +1427,27 @@ async function withGoogleApp(ctx, who, claims = google) {
   const { secret, uri } = await post(who, ''), { codes } = await post(who, '/verify', { code: appCode(secret, -1) });
   return { secret, uri, codes };
 }
-test('認証アプリ: パスワードが無くても登録でき、登録した人には、Google などでも毎回聞く', async () => {
+test('認証アプリ: パスワードが無くても登録でき、登録した人には、Google などでも、初めてのブラウザのときに聞く', async () => {
   const ctx = setup(TOTP), me = browser(ctx), mails = ctx.auth0.mails, asked = async (claims = google) => { const pc = browser(ctx); return [pc, await pc.finish(await pc.start(), claims)]; };
   ctx.auth0.emails['google-oauth2|1'] = 'g@example.com';
   await me.signIn(google); assert.deepEqual(await appOf(me), { on: false, ready: true });
   assert.equal((await asked())[1], 'signed-in'); assert.equal(mails.length, 0); // 登録していない人には、これまでどおり聞かない
   const { secret, uri, codes } = await withGoogleApp(ctx, me); assert.match(uri, /tk\.st:g%40example\.com\?/); assert.deepEqual(mails.map(mail => [mail.to[0], mail.subject]), [['g@example.com', 'tk.st の認証アプリを登録しました']]);
-  assert.equal(await me.finish(await me.start(), google), '/user/code?s=app'); // 登録したブラウザでも聞く
+  assert.equal(await me.signIn(google), 'signed-in'); // 登録したブラウザは、初めてではない
   const [pc, to] = await asked(); assert.equal(to, '/user/code?s=app'); assert.equal((await pc.session()).user, null);
   assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=app'); assert.equal(mails.length, 1);
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/#account=signed-in'); assert.ok((await pc.session()).user);
-  assert.equal(await pc.finish(await pc.start(), google), '/user/code?s=app'); // 次も聞く
-  // アカウントの切り替え。登録した人のアカウントへ替えるたびに聞く。入れるまでは今の人のまま
+  assert.equal(await pc.signIn(google), 'signed-in'); // 次からは聞かない
+  // アカウントの切り替え。登録した人のアカウントへ、初めて替えるときに聞く。入れるまでは今の人のまま。別の人が同じブラウザで入っても、覚えたまま
   const two = browser(ctx), other = { sub: 'google-oauth2|7', name: 'B' }; await two.signIn(other); const first = (await two.session()).user.ref;
   assert.equal(await two.finish(await two.start(), google), '/user/code?s=app'); assert.equal((await two.session()).user.ref, first);
   assert.equal(where(await codeAnswer(two, { code: appCode(secret, 1) })), '/#account=signed-in'); const second = (await two.session()).user.ref; assert.notEqual(second, first);
   assert.equal(await two.finish(await two.start(), other), 'signed-in'); assert.equal((await two.session()).user.ref, first);
-  assert.equal(await two.finish(await two.start(), google), '/user/code?s=app'); assert.equal((await two.session()).user.ref, first);
+  assert.equal(await two.finish(await two.start(), google), 'signed-in'); assert.equal((await two.session()).user.ref, second);
   const [far] = await asked(); assert.equal(where(await codeAnswer(far, { recovery: codes[0] })), '/#account=signed-in'); assert.match(mails.at(-1).subject, /回復コードでサインイン/); assert.equal(mails.at(-1).to[0], 'g@example.com');
   // まちがいが続いたら、パスワードではなく、その方法のことを知らせる
   const [bad] = await asked(); for (let i = 0; i < 5; i++) await codeAnswer(bad, { code: appCode(secret, 9) });
-  assert.match(mails.at(-1).text, /Google で、tk\.st に/); assert.doesNotMatch(mails.at(-1).text, /パスワードを知/);
+  assert.match(mails.at(-1).text, /Google で、初めてのブラウザから tk\.st に/); assert.doesNotMatch(mails.at(-1).text, /パスワードを知/);
   // 外せば、また聞かない。アドレスの分からない人（LINE など）は、名前で見分ける
   assert.deepEqual(await post(me, '/remove', { code: codes[1] }), { removed: true }); assert.equal((await asked())[1], 'signed-in');
   const bare = setup(TOTP), nobody = browser(bare); assert.match((await withGoogleApp(bare, nobody)).uri, /tk\.st:Shinya%20T\?/); assert.equal(bare.auth0.mails.length, 0);
@@ -1442,6 +1455,27 @@ test('認証アプリ: パスワードが無くても登録でき、登録した
   const app = setup({ ...TOTP, APP_SIGN_IN: 'true' }), owner = browser(app), kept = await withGoogleApp(app, owner), phone = browser(app);
   const start = await phone.send('GET', `/user/api/app/start?intent=login&method=google&challenge=${'c'.repeat(43)}`, { site: 'none', headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
   assert.equal(await phone.finish(new URL(start.headers.get('Location')), google), '/user/code?s=app&p=app'); assert.match(where(await codeAnswer(phone, { recovery: kept.codes[0] }, { query: '?p=app' })), /^\/user\/app#account=signed-in&code=/);
+});
+
+test('認証アプリ: 覚えるのはコードを入れたブラウザだけで、サインアウトしても忘れず、全端末のサインアウト・外したとき・新しいパスワード・180日で忘れる', async () => {
+  const ctx = setup(TOTP), me = browser(ctx), db = ctx.env.DB.db, { secret, codes } = await withApp(ctx, me), to = async (who, claims = PWD) => who.finish(await who.start(), claims), rows = () => db.prepare("SELECT * FROM sync_items WHERE app = 'app-browser'").all(), out = async (who, body) => { await who.session(); return who.send('POST', '/user/api/logout', { body }); };
+  assert.equal(rows().length, 1); assert.ok(!JSON.stringify(rows()).includes(me.jar.get('__Host-st_app_known')));
+  // コードを入れずに入れたブラウザ（確かめてあるパスキー）は覚えない
+  ctx.auth0.methods = [200, [{ type: 'passkey', id: 'old', created_at: '2025-12-01T00:00:00Z' }]]; const by = browser(ctx); assert.equal(await to(by, { ...passkey, [VIA]: 'passkey' }), 'signed-in'); assert.ok(!by.jar.get('__Host-st_app_known')); assert.equal(rows().length, 1); ctx.auth0.methods = [200, []];
+  db.exec("DELETE FROM sync_items WHERE app = 'password'");
+  const pc = browser(ctx); assert.equal(await to(pc), '/user/code?s=app'); assert.ok(!pc.jar.get('__Host-st_app_known')); assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/#account=signed-in'); assert.equal(rows().length, 2);
+  await out(pc, {}); assert.equal(await to(pc), 'signed-in'); await out(pc, { forget: true }); assert.equal(await to(pc), 'signed-in'); // 前の画面が送る forget は読まない
+  // ほかの端末をサインアウトすると、この画面のブラウザのほかを忘れる
+  await pc.session(); assert.equal((await pc.send('POST', '/user/api/devices/sign-out', { body: { others: true } })).status, 200); assert.equal(rows().length, 1); assert.equal(await to(pc), 'signed-in'); assert.equal(await to(me), '/user/code?s=app');
+  await out(pc, { all: true }); assert.equal(rows().length, 0); assert.equal(await to(pc), '/user/code?s=app'); assert.equal(where(await codeAnswer(pc, { recovery: codes[0] })), '/#account=signed-in');
+  // 日付は、入るたびに新しくなる。180日で忘れ、毎日の片付けで消える
+  db.prepare("UPDATE sync_items SET updated_at = ? WHERE app = 'app-browser'").run(Date.now() - 179 * 864e5); assert.equal(await to(pc), 'signed-in'); assert.ok(rows()[0].updated_at > Date.now() - 60_000);
+  db.prepare("UPDATE sync_items SET updated_at = ? WHERE app = 'app-browser'").run(Date.now() - 181 * 864e5); assert.equal(await to(pc), '/user/code?s=app'); await worker.scheduled({}, ctx.env); assert.equal(rows().length, 0);
+  assert.equal(where(await codeAnswer(pc, { recovery: codes[1] })), '/#account=signed-in'); assert.equal(await to(pc), 'signed-in');
+  // 新しいパスワード
+  await new Promise(done => setTimeout(done, 5)); ctx.auth0.changed = new Date().toISOString(); await new Promise(done => setTimeout(done, 5)); assert.equal(await to(pc), '/user/code?s=app'); assert.equal(rows().length, 0); assert.equal(where(await codeAnswer(pc, { recovery: codes[2] })), '/#account=signed-in'); assert.equal(await to(pc), 'signed-in');
+  // 外すと忘れ、メールのコードを毎回聞く
+  await pc.session(); assert.deepEqual(await post(pc, '/remove', { code: codes[3] }), { removed: true }); assert.equal(rows().length, 0); assert.equal(await signInByMail(ctx, pc, PWD), 'signed-in'); assert.equal(await to(pc), '/user/code?s=sent');
 });
 
 test('方法の追加: 作ったばかりのアカウントのほかは本人確認が要り、認証アプリの人はコードが要る', async () => {

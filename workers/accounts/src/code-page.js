@@ -11,6 +11,7 @@ const NOTES = {
   many: ['No more codes today. The last one works for {m} more minutes.', '今日はもう送れません。最後に届いたコードは、あと{m}分使えます。', 'bad'],
   late: ['Time is almost up. Go back and sign in again.', '時間切れが近いので、送れません。もう一度サインインしてください。', 'bad'],
   none: ['No more codes today. Use another method, or try again tomorrow.', '今日はもう送れません。ほかの方法で入るか、明日お試しください。', 'bad'],
+  ownnone: ['No more codes today. Use another method, or try again tomorrow. If you did not ask for them, set a new password and you can get a code right away.', '今日はもう送れません。ほかの方法で入るか、明日お試しください。送った覚えがなければ、パスワードを決め直すと、すぐに送れます。', 'bad'],
   wrong: ['That code is not right. Use the newest email.', 'コードが違います。最後に届いたメールのコードを入れてください。', 'bad'],
   spent: ['Too many wrong codes. Send a new one.', 'まちがいが続きました。新しいコードを送ってください。', 'bad'],
   badapp: ['That code is wrong or already used. Enter the next one.', 'コードが違うか、使用済みです。次のコードを入れてください。', 'bad'],
@@ -52,8 +53,8 @@ addEventListener('pageshow', function () { busy = false; document.querySelectorA
 // app は、認証アプリを登録した人。recovery は、その人が回復コードを入れるとき。spent は、まちがいが続いて、もう試せないとき
 // notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき
 export function codePage(headers, { ja, path, app, recovery, spent, waiting, coded, minutes, notice, broken, back, status = 200 }) {
-  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && Object.hasOwn(NOTES, notice) ? NOTES[notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice] : null;
-  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : tr('Enter the code from your email', 'メールのコードを入力') : tr('This page is no longer valid', 'この画面は使えなくなりました');
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, note = waiting && !(app && spent) && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? NOTES[notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice] : null;
+  const title = broken ? tr('This page could not be opened', 'この画面を開けませんでした') : waiting ? app ? spent ? tr('Too many wrong codes', 'まちがいが続きました') : recovery ? tr('Enter a recovery code', '回復コードを入力') : tr('Enter the code from your authenticator app', '認証アプリのコードを入力') : coded ? tr('Enter the code from your email', 'メールのコードを入力') : tr('Confirm it is you', 'ご本人の確認') : tr('This page is no longer valid', 'この画面は使えなくなりました');
   // 同じページを、認証アプリの欄と回復コードの欄で切り替える。戻る先の印（p）は残す
   const other = path + (recovery ? '' : (path.includes('?') ? '&' : '?') + 'r=1');
   const body = waiting && app ? appBody({ tr, path, other, recovery, spent, note, back }) : waiting ? `
@@ -65,8 +66,8 @@ ${coded ? `<form method="post" action="${path}">
 <button>${tr('Continue', '続ける')}</button>
 </form>` : ''}
 <form method="post" action="${path}"><input type="hidden" name="send" value="1"><button class="plain">${coded ? tr('Send a new code', 'コードを送り直す') : tr('Send a code', 'コードを送る')}</button></form>
-<p class="foot">${tr('Not there? Check your spam folder. Can’t open your email? <a href="/contact/">Contact us</a>.',
-    '届かないときは、迷惑メールを見てください。メールを開けないときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>
+<p class="foot">${coded ? tr('Not there? Check your spam folder. ', '届かないときは、迷惑メールを見てください。') : ''}${tr('Can’t open your email? <a href="/contact/">Contact us</a>.',
+    'メールを開けないときは、<a href="/contact/">お問い合わせ</a>ください。')}</p>
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
 <p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
@@ -84,7 +85,7 @@ const appBody = ({ tr, path, other, recovery, spent, note, back }) => spent ? `
 <p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : `
 <p class="lead">${recovery ? tr('Use one of the codes you saved when you added your app.', '認証アプリの登録時に保存したコードを、1つ入れてください。')
-    : tr('Enter the code to confirm it is you.', 'ご本人か確かめるため、コードを入れてください。')}</p>
+    : tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
 <form method="post" action="${path}">
 ${recovery ? `<label for="code">${tr('Recovery code', '回復コード')}</label>

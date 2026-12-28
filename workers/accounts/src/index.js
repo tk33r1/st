@@ -39,11 +39,12 @@ import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connec
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, seal, unseal } from './totp.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
-const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin', KNOWN = '__Host-st_known';
+const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin', KNOWN = '__Host-st_app_known', OLD_KNOWN = '__Host-st_known';
 const DAY = 86_400_000;
 const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000, MAIL_CODE = 10 * 60_000;
 // メールのコードを待つ間は、送り直しても、サインインを始めてからここまで。アプリは、始めて15分を過ぎた戻りを受け取らない（magi-app/www/account.js）
 const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
+const KNOWN_FOR = 180 * DAY; // 認証アプリのコードを入れたブラウザを、最後にサインインしてから覚えておく間。セッションの最長（90日）より長くする
 const DELETED_FOR = 180 * DAY; // 消した会話の印を残す間
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -162,7 +163,10 @@ async function signOutDevices(request, env) {
     if (!one) return json({ done: true }); // もうサインアウトしていた
   }
   else note(request, { result: 'others-out' });
+  // 失くした端末のことがあるので、この画面のほかの、認証アプリのコードを省くブラウザも忘れる
+  const known = readCookie(request, KNOWN);
   await env.DB.batch([
+    forgetBrowsers(env, user.id, known ? await sha256(known) : ''),
     env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2 AND (?3 IS NULL OR secret_hash = ?3)').bind(user.id, user.hash, one),
     env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id),
   ]);
@@ -535,9 +539,9 @@ async function callback(request, env, log, ctx) {
   if (own) entry.keys = keysIn(own.list, entry, await trustedKeys(env, userId, own.list)); // コードを待つ間に他人が作ったものを混ぜないように、いま決めておく
   // 登録したばかりの人は、いまメールのコードを入れて登録したところなので聞かない。何で入ったか分からない（Action が外れている）ときは、聞くほうにする
   // パスワードを知った他人は、Auth0 の画面で、コードを聞かれる前に自分のパスキーを作れる。確かめていないパスキーが1つでもあれば（聞けないときも）、パスキーで入った人にも聞く
-  // 前に入ったブラウザでも、毎回聞く（2026-12-28 の本人の希望。設計書「ブラウザは覚えない」）
+  // メールのコードは、前に入ったブラウザでも毎回聞く。認証アプリのコードは、初めてのブラウザのときだけ聞く（2026-12-28 の本人の決定。設計書「2つのコードの聞き方」）
   // Google などで入る人には、認証アプリを登録したときだけ聞く（2026-12-28 の本人の希望）。登録していない人にメールで送っても、その Google のアドレスに届くことが多く、LINE にはアドレスが無いことがある
-  const totp = known && asksCode(env) ? await hasTotp(env, userId) : null; // null は、聞かない人
+  const app = known && asksCode(env) && await hasTotp(env, userId), totp = !known || !asksCode(env) || app && await knownBrowser(request, env, userId) ? null : app; // null は、聞かない人
   if (totp !== null && (identity.method === 'passkey' ? identity.via !== 'passkey' || !own || (await trustedKeys(env, userId, own.list)).length < own.list.length : totp)) {
     const until = started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web);
     await env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
@@ -553,7 +557,7 @@ async function callback(request, env, log, ctx) {
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵
 async function enter(request, env, userId, key, { page, challenge, result, told, lang, ...entry }, log, own) {
   if (entry.sub) await trustKeys(env, userId, entry, log);
-  const done = [cookie(BROWSER, '', 0), ...dropKnown(request)], back = '.' + page;
+  const done = [cookie(BROWSER, '', 0), ...dropKnown(request), ...await rememberBrowser(request, env, userId, log, key, !!entry.totp)], back = '.' + page;
   if (page === 'app') {
     // このブラウザはサインインさせず、アプリへの合図（2分・1回）だけを渡す。元の verifier はもう要らないので、アプリの challenge に置き換える
     const code = randomToken();
@@ -568,8 +572,31 @@ async function enter(request, env, userId, key, { page, challenge, result, told,
   return backToPage(env, back, shut ? result + '-shut' : result, [...done, cookie(SESSION, secret, SESSION_MAX / 1000)]);
 }
 
-// 2026-12-28 まで、入ったことのあるブラウザを見分けていた Cookie。もう読まないので、残っていれば消す（180日で切れるので、2027年7月を過ぎたら、この行と、毎日の片付けの app = 'browser' は要らない）
-const dropKnown = request => readCookie(request, KNOWN) ? [cookie(KNOWN, '', 0)] : [];
+// 認証アプリのコード（か回復コード）を入れたことのあるブラウザ。ブラウザにはランダムな値の Cookie だけを持たせ、その hash を sync_items に1行ずつ置く（app = 'app-browser'）。
+// サインアウトしても覚えておく。すべての端末のサインアウト、ほかの端末のサインアウト、認証アプリの登録し直しと取り外し、新しいパスワード、アカウントの削除で忘れる
+const knownBrowser = async (request, env, userId) => {
+  const token = readCookie(request, KNOWN);
+  return !!token && !!await env.DB.prepare("SELECT 1 FROM sync_items WHERE user_id = ?1 AND app = 'app-browser' AND id = ?2 AND updated_at > ?3").bind(userId, await sha256(token), Date.now() - KNOWN_FOR).first();
+};
+// proven は、いまコードを入れたところ。そうでなければ、もう覚えているブラウザの日付だけを新しくする。覚えられなくても、サインインは止めない（次に、もう一度聞くだけ）
+async function rememberBrowser(request, env, userId, log, key, proven) {
+  if (!asksCode(env)) return [];
+  const old = readCookie(request, KNOWN);
+  if (!old && !proven) return [];
+  const token = old || randomToken(), alive = 'EXISTS (SELECT 1 FROM users WHERE id = ?1 AND status = \'active\') AND (?4 IS NULL OR EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?4))';
+  try {
+    const row = await env.DB.prepare(proven
+      ? `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
+         SELECT ?1, 'app-browser', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'app-browser'), 0), '1', 1, ?3 WHERE ${alive}
+         ON CONFLICT (user_id, app, id) DO UPDATE SET updated_at = excluded.updated_at RETURNING 1`
+      : `UPDATE sync_items SET updated_at = ?3 WHERE user_id = ?1 AND app = 'app-browser' AND id = ?2 AND updated_at > ?3 - ${KNOWN_FOR} AND ${alive} RETURNING 1`
+    ).bind(userId, await sha256(token), Date.now(), key).first();
+    return row ? [cookie(KNOWN, token, KNOWN_FOR / 1000)] : []; // 同じブラウザを使うほかの人の分があるので、無くても Cookie は消さない
+  } catch (error) { log('browser_unknown', String(error?.message).slice(0, 80)); return []; }
+}
+const forgetBrowsers = (env, userId, but = '') => env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'app-browser' AND id != ?2").bind(userId, but);
+// 2026-12-28 まで、どの方法で入ったブラウザも見分けていた Cookie。もう読まないので、残っていれば消す（180日で切れるので、2027年7月を過ぎたら、この行と、毎日の片付けの app = 'browser' は要らない）
+const dropKnown = request => readCookie(request, OLD_KNOWN) ? [cookie(OLD_KNOWN, '', 0)] : [];
 
 // 確かめたパスキー（sync_items の app = 'passkey-ok'、id はパスキーの ID）。サインインを最後まで済ませた人が、その途中で作ったか、使ったものだけ。
 // パスワードを知った他人が、コードを入れずに作ったパスキーは、いつまでも確かめたことにならない（本人は「アカウントの管理」で外せる）
@@ -622,8 +649,10 @@ const langIn = request => { const lang = new URL(request.url).searchParams.get('
 const signInHash = (env, key, code) => hmac(env.IP_SALT, `signin:${key}:${code}`);
 const WAITING = 'browser_hash = ?1 AND used = 5 AND expires_at > ?2';
 const waitingKeys = async request => { const browser = readCookie(request, BROWSER); return [browser ? await sha256(browser) : '', Date.now()]; };
-// 送れるのは、1人が同じ回線で1日に、入れないまま5通（入れたら数え直す。何度も入り直す本人と、パスワードを知った他人に使い切られた本人を、止めないため）、1人は合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
-const CODE_DAILY = { person: 5, day: 10, line: 20, young: 20, all: 70 };
+// 送れるのは1日に、1人が同じ回線で入れないまま5通、どの回線からでも入れないまま10通、入れた分も合わせて20通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。
+// 入れないままの2つは、入れたら数え直す（何度も入り直す本人を止めない）。回線ごとに分けるのは、パスワードを知った他人が使い切っても、本人がほかの回線から入れるように。新しいパスワードを決めると、1人の分は全部数え直す（freshCodes）。
+// Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
+const CODE_DAILY = { person: 5, day: 10, sum: 20, line: 20, young: 20, all: 70 };
 // コードを送り、画面に出す知らせの名前を返す
 async function mailSignIn(request, env, key, log) {
   const before = await env.DB.prepare('SELECT t.user_id, t.verifier, t.expires_at, u.created_at FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE t.state_hash = ?1 AND t.used = 5').bind(key).first();
@@ -631,19 +660,19 @@ async function mailSignIn(request, env, key, log) {
   const id = before.user_id, day = new Date().toISOString().slice(0, 10);
   // はっきり断られた分は数えないので、試す回数にも別の上限を置く
   const line = async kind => `${await ipKey(env, request, kind)}:${id}`;
-  if (!await counter(env)(await line('code-try'), 30)) return 'many';
+  if (!await counter(env)(await line('code-try'), 30) || !await counter(env)('code-tries:' + id, 100)) return 'own';
   const { sub, until, via } = JSON.parse(before.verifier);
   if (until - Date.now() < 3 * 60_000) return 'late'; // 送っても、入れる時間が無い
-  const used = [[await line('code'), CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
+  const mine = await line('code'), used = [[mine, CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], ['code-sum:' + id, CODE_DAILY.sum], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
     ...Date.now() - before.created_at < 7 * DAY ? [['code-young', CODE_DAILY.young]] : [], ['code-all', CODE_DAILY.all]];
   let email = '';
   try { email = await emailOf(await management(env), [sub]); } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
   if (!email) return 'unsent';
   const forget = names => env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
-  for (const [at, [name, limit]] of used.entries()) if (!await counter(env)(name, limit)) { if (at) { log('code_limit', name.split(':')[0]); await forget(used.slice(0, at)); } return 'many'; }
+  for (const [at, [name, limit]] of used.entries()) if (!await counter(env)(name, limit)) { if (at) { log('code_limit', name.split(':')[0]); await forget(used.slice(0, at)); } return at < 3 ? 'own' : 'many'; } // own は、この人の分だけを使い切ったとき
   // 送る前に置く。前のコードは、ここで使えなくなる
   const code = sixDigits(), hash = await signInHash(env, key, code), expires = Math.min(until, Date.now() + MAIL_CODE);
-  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash).run();
+  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0, '$.counted', ?4) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash, mine).run();
   try { await sendSignInCode(env, email, code, { minutes: Math.floor((expires - Date.now() + 1000) / 60_000), password: via === 'password' }); return 'sent'; }
   catch (error) {
     log('mail_failed', String(error?.message).slice(0, 80));
@@ -718,8 +747,8 @@ async function codeAnswer(request, env, log, ctx) {
     return toCode(env, 'failed', page, null, recovery, lang);
   }
   if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), 'recovery', log));
-  // メールを開けた本人なので、今日の数を戻す（mailSignIn の上限）。戻せなくても、サインインは止めない
-  if (!totp) try { await env.DB.prepare('UPDATE counters SET count = 0 WHERE key = ?1 AND day = ?2').bind(`${await ipKey(env, request, 'code')}:${mine.user_id}`, new Date().toISOString().slice(0, 10)).run(); }
+  // メールを開けた本人なので、入れないままの数を戻す（mailSignIn の上限）。送ったときと回線が違っても、送ったときの分を戻す。戻せなくても、サインインは止めない
+  if (!totp) try { await env.DB.prepare('UPDATE counters SET count = 0 WHERE key IN (?1, ?2) AND day = ?3').bind(entry.counted || '', 'code-day:' + mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
   catch (error) { log('count_failed', String(error?.message).slice(0, 80)); }
   return response;
 }
@@ -869,10 +898,11 @@ async function totpVerify(request, env, log, ctx) {
     // 前に入った他人が残らないように、ほかの端末はサインアウトする
     env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?4 AND ${marked}`).bind(user.id, mark.state, mark.token, user.hash),
     env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?1 AND state_hash != ?2 AND used NOT IN (0, 2) AND ${marked}`).bind(user.id, mark.state, mark.token),
+    env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?1 AND app = 'app-browser' AND ${marked}`).bind(user.id, mark.state, mark.token),
   ]);
   if (!mine.results.length) throw await hasTotp(env, user.id) && !over ? new HttpError(409, 'totp_on') : new HttpError(403, 'confirm_required'); // ほかの画面で、先に登録した
   await later(ctx, notify(env, user.id, subs, over ? 'replaced' : 'added', log));
-  return json({ codes }, 200, [cookie(BROWSER, '', 0)]);
+  return json({ codes }, 200, [cookie(BROWSER, '', 0), ...await rememberBrowser(request, env, user.id, log, null, true)]); // このブラウザは、いまコードで確かめたところ
 }
 // メールか、前の認証アプリのコードを待っているサインインは、始めからやり直してもらう
 const dropWaiting = (env, userId) => env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used = 5').bind(userId);
@@ -885,7 +915,7 @@ async function totpCodes(request, env, log, ctx) {
 }
 async function totpRemove(request, env, log, ctx) {
   const { user, subs, used } = await proven(request, env, await totpUser(request, env), log);
-  try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), dropWaiting(env, user.id)]); }
+  try { await env.DB.batch([env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp'").bind(user.id), forgetBrowsers(env, user.id), dropWaiting(env, user.id)]); }
   catch (error) { await used.undo(); throw error; }
   await later(ctx, notify(env, user.id, subs, 'removed', log));
   return json({ removed: true });
@@ -957,6 +987,7 @@ async function unlink(env, user, method, identity, log) {
     // その方法で入ったほかの端末が残らないように、この画面のほかはサインアウトし、アプリへ渡す途中の合図も捨てる
     env.DB.prepare(`DELETE FROM web_sessions WHERE user_id = ?2 AND secret_hash != ?3 AND ${moved}`).bind(id, user.id, user.hash),
     env.DB.prepare(`DELETE FROM login_transactions WHERE user_id = ?2 AND used >= 3 AND ${moved}`).bind(id, user.id),
+    env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?2 AND app = 'app-browser' AND ${moved}`).bind(id, user.id),
     ...(method === 'passkey' ? [env.DB.prepare(`DELETE FROM sync_items WHERE user_id = ?2 AND app IN ('passkey', 'passkey-ok', 'passkey-told', 'password') AND ${moved}`).bind(id, user.id)] : []),
   ]);
   if (!made.results.length) return await env.DB.prepare('SELECT 1 FROM identities WHERE user_id = ?1 AND method = ?2').bind(user.id, method).first() ? 'last-method' : 'unlinked';
@@ -1012,7 +1043,7 @@ async function logout(request, env) {
   const user = await requireUser(request, env, { write: true });
   const { all } = await readJson(request, 1000);
   await env.DB.batch(all === true
-    ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id),
+    ? [env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1').bind(user.id), forgetBrowsers(env, user.id),
       env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3').bind(user.id)]
     : [env.DB.prepare('DELETE FROM web_sessions WHERE secret_hash = ?1').bind(user.hash)]);
   note(request, { result: all === true ? 'all-out' : 'this-out' });
@@ -1073,6 +1104,7 @@ const forgetGate = (env, userId) => env.DB.prepare("DELETE FROM sync_items WHERE
 const signOutOthers = (env, userId, hash, code) => env.DB.batch([
   env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND secret_hash != ?2').bind(userId, hash || ''),
   env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND state_hash != ?2').bind(userId, code || ''),
+  forgetBrowsers(env, userId), // この画面のブラウザも忘れるが、次に1回、認証アプリのコードを聞くだけ
 ]);
 // 本人が見ている画面で、パスキーの有無が分かったとき。新しく閉じたら、パスワードを知った他人が残らないように、ほかのサインインを終わらせて true（画面で知らせる）。
 // 無いと分かっている人は、閉じるだけで知らせない。分からない人には知らせる（パスキーで登録した人は、登録のときに閉じてある）
@@ -1216,7 +1248,7 @@ async function settleReset(env, userId, log, now = false, ctx) {
   try {
     const [own] = await methodsOf(env, userId), at = own?.method === 'passkey' ? await resetAt(await management(env), own.sub) : null; // null は、もう Auth0 に居ない
     const ended = !!at && await endBefore(env, userId, at), changed = at >= asked - 5000;
-    if (changed && at) await sawPassword(env, userId);
+    if (changed && at) { await sawPassword(env, userId); await freshCodes(env, userId, at, log); }
     if (changed || time - asked > RESET_FOR || once || at === null) await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'password' AND id = 'reset' AND body = ?2").bind(userId, row.body).run();
     if (at && (changed || once)) await tellPassword(env, userId, own.sub, at, log, ctx); // 送れなければ印を付け直すので、消したあとに
     return ended;
@@ -1227,10 +1259,22 @@ const endBefore = async (env, userId, at) => {
   const [{ results }] = await env.DB.batch([
     env.DB.prepare('DELETE FROM web_sessions WHERE user_id = ?1 AND created_at < ?2 RETURNING 1').bind(userId, at),
     env.DB.prepare('DELETE FROM login_transactions WHERE user_id = ?1 AND used >= 3 AND expires_at < ?2').bind(userId, at + APP_CODE),
+    // 前のパスワードで始めて、コードを待っている分。残すと、数え直したメールの枠をまた使える
+    env.DB.prepare("DELETE FROM login_transactions WHERE user_id = ?1 AND used = 5 AND json_extract(verifier, '$.sub') IS NOT NULL AND json_extract(verifier, '$.at') < ?2").bind(userId, at),
+    env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'app-browser' AND updated_at < ?2").bind(userId, at),
   ]);
   if (results.length) emit({ action: 'auto', result: 'password-changed-out', user: userId });
   return results.length > 0;
 };
+// 前のパスワードを知っていた他人が、メールのコードの枠を使い切っていることがある。決め直した本人がすぐに入れるように、その人の分を数え直す。1回の決め直しにつき1日1回（印も counters に置く）
+async function freshCodes(env, userId, at, log) {
+  const day = new Date().toISOString().slice(0, 10), done = `code-reset:${at}:${userId}`;
+  if (at < Date.parse(day)) return; // 数は日ごとなので、昨日までの決め直しでは要らない
+  try { await env.DB.batch([
+    env.DB.prepare("DELETE FROM counters WHERE (key IN ('code-day:' || ?1, 'code-sum:' || ?1, 'code-tries:' || ?1) OR key LIKE 'code:%:' || ?1 OR key LIKE 'code-try:%:' || ?1) AND NOT EXISTS (SELECT 1 FROM counters WHERE key = ?2 AND day = ?3)").bind(userId, done, day),
+    env.DB.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, 1) ON CONFLICT (key, day) DO NOTHING').bind(done, day),
+  ]); } catch (error) { log('count_failed', String(error?.message).slice(0, 80)); } // 知らせは止めない
+}
 // 新しいパスワードが決まったことを、1回だけ本人に知らせる（id = 'told'、body は知らせた分の時刻）。気付いたのが7日より後なら、もう知らせない
 async function tellPassword(env, userId, sub, at, log, ctx) {
   if (!env.RESEND_API_KEY || at < Date.now() - RESET_FOR) return;
@@ -1238,8 +1282,6 @@ async function tellPassword(env, userId, sub, at, log, ctx) {
     `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'password', 'told', 5, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
      ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at WHERE CAST(sync_items.body AS INTEGER) < CAST(excluded.body AS INTEGER) RETURNING 1`
   ).bind(userId, String(at), String(at).length, Date.now()).first();
-  // 前のパスワードを知っていた他人が、メールのコードの枠を使い切っていることがある。決め直した本人が、すぐに入れるように数え直す
-  if (fresh) await env.DB.prepare("DELETE FROM counters WHERE key = 'code-day:' || ?1 OR key LIKE 'code:%:' || ?1 OR key LIKE 'code-try:%:' || ?1").bind(userId).run();
   // 送れなければ、知らせた印を消して聞く印を付け直し、あとでもう一度（長くて7日）
   if (fresh) await later(ctx, notify(env, userId, [sub], 'password', log).then(async sent => {
     if (sent) return;
@@ -1251,7 +1293,7 @@ async function tellPassword(env, userId, sub, at, log, ctx) {
 // サインインの画面の「忘れたとき」から決め直した人には、印が無い。新しいパスワードで入ったところで、同じように終わらせる。聞けなければ、印を付けてあとで
 async function dropBeforeReset(env, userId, sub, log, ctx) {
   if (!deletable(env)) return;
-  try { const at = await resetAt(await management(env), sub); if (at) { await endBefore(env, userId, at); await tellPassword(env, userId, sub, at, log, ctx); } }
+  try { const at = await resetAt(await management(env), sub); if (at) { await endBefore(env, userId, at); await freshCodes(env, userId, at, log); await tellPassword(env, userId, sub, at, log, ctx); } }
   catch (error) { log('reset_unknown', String(error?.message).slice(0, 80)); await markReset(env, userId); }
 }
 
@@ -1484,7 +1526,7 @@ export default {
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
       // 消した会話の印は、半年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR),
+      env.DB.prepare("DELETE FROM sync_items WHERE (body IS NULL OR app = 'app-browser') AND updated_at < ?1 OR app = 'browser' OR app = 'device' AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id)").bind(now - DELETED_FOR),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();
