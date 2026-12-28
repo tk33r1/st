@@ -562,13 +562,14 @@ async function callback(request, env, log, ctx) {
   const done = [cookie(BROWSER, '', 0)];
   const state = params.get('state'), browser = readCookie(request, BROWSER);
   const back = (...args) => backToPage(env, state, ...args);
-  if (!state || !browser) return back('expired', done);
+  // 途中の Cookie はブラウザに1つなので、照合に合わない戻り（先に始めたタブ、開き直した古い URL、よそのページが開かせたもの）では消さない。消すと、後から始めたサインインや、コードを待っている画面まで使えなくなる
+  if (!state || !browser) return back('expired');
   // 始めたブラウザの、まだ使っていない1回分だけを受け取る
   const transaction = await env.DB.prepare(
     `UPDATE login_transactions SET used = 1 WHERE state_hash = ?1 AND browser_hash = ?2 AND used = 0 AND expires_at > ?3
      RETURNING intent, user_id, method, nonce, verifier, expires_at`
   ).bind(await sha256(state), await sha256(browser), Date.now()).first();
-  if (!transaction) return back('expired', done);
+  if (!transaction) return back('expired');
   note(request, { intent: transaction.intent, ...transaction.user_id && { user: transaction.user_id } });
   // 「パスキーで続ける」から来た分には、最初に始めたときからの期限が付いている（toPasskey）
   const due = transaction.intent === 'login' && parseInt(transaction.method, 10), resumed = due > 0, limit = resumed ? due : Infinity;
@@ -624,7 +625,12 @@ async function callback(request, env, log, ctx) {
       if (!known) await dropStranger(env, identity, log);
       return back('mismatch', done);
     }
-    if (transaction.intent !== 'delete' && identity.method === 'passkey') await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, via: identity.via }, log));
+    // 本人確認では、メールや認証アプリのコードを聞かない。その途中で作ったか使ったパスキーを確かめたことにすると、開いたままの画面とパスワードだけで、次からコード無しで入れるパスキーができるので、知らせるだけにする。
+    // 確かめたことにするのは、パスキーを足す操作（passkey）で作ったものだけ。パスワードの入口が閉じている人がパスワードで入ったときは、それもしない
+    if (transaction.intent !== 'delete' && identity.method === 'passkey') {
+      const sure = transaction.intent === 'passkey' && !await refused(env, user.id, identity, started, log);
+      await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, sure }, log));
+    }
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
     if (transaction.intent === 'passkey') return withCode(request, env, user.id, back(await told(user.id, 'passkey-done', user.hash), done), { started, lang }, log);
     // リカバリーコードで入ったばかりの画面では、失くしたパスキーを外すときだけ、パスワードでも確かめられる。過ぎていても、コードがあれば入り直せるので、そう伝える
@@ -757,12 +763,12 @@ function keysIn(list, { started, at, via }, sure) {
   const only = name => { const rows = list.filter(row => row[name] >= started && row[name] <= at + 5000); return rows.length === 1 ? [rows[0].id] : []; };
   return [...new Set([...only('created').filter(id => list.every(row => row.id === id || sure.includes(row))), ...via === 'passkey' ? only('used') : []])];
 }
-// 聞いたパスキーの一覧を返す（聞かなかったか、聞けなければ undefined）
-async function trustKeys(env, userId, { sub, started, at = Date.now(), via, keys }, log) {
+// 聞いたパスキーの一覧を返す（聞かなかったか、聞けなければ undefined）。sure が false なら、一覧を聞くだけで、どれも確かめたことにしない
+async function trustKeys(env, userId, { sub, started, at = Date.now(), via, keys, sure = true }, log) {
   if (!asksCode(env)) return;
   try {
     let all;
-    if (!keys) { const found = await trustedOf(env, userId, sub); all = found.all; keys = keysIn(all, { started, at, via }, found.list); }
+    if (!keys) { const found = await trustedOf(env, userId, sub); all = found.all; keys = sure ? keysIn(all, { started, at, via }, found.list) : []; }
     for (const id of keys) await env.DB.prepare(
       `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
        SELECT id, 'passkey-ok', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'passkey-ok'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
