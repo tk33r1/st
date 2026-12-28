@@ -1132,7 +1132,7 @@ function accountHelp(container) {
   details.append(summary);
   for (const message of [
     tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
-    tr('Lost your passkey? Try another device with the passkey or a linked sign-in method.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。'),
+    tr('Lost your passkey? Try another device with the passkey or a linked sign-in method. If you saved recovery codes, set a new password, sign in with it, then enter a code.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。回復コードがあれば、パスワードを決め直して入り、コードを入れると戻れます。'),
     tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときは回復コードを使えます。')
   ]) {
     const p = document.createElement('p'); p.textContent = message; details.append(p);

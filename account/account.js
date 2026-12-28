@@ -98,9 +98,9 @@
   let accountDeleting = false, accountView = 'manage', accountManaging = false, accountAppRef = '';
   let accountPasskey, accountPasskeyRemovable = false, accountGate = null, accountGateEnds = 0, accountGateTimer, accountGateTurn = 0, accountPassword, accountEmail = { ref: '', value: '' };
   let accountAdding; // 方法を足す前に要ること。open そのまま、confirm 本人確認、code 認証アプリのコード
-  let accountTotp, accountPasskeys = [], accountEmails = {}, accountMailable = false;
+  let accountTotp, accountCodesLeft = null, accountPasskeys = [], accountEmails = {}, accountMailable = false;
   let accountDevices, accountDevice = null, accountKeyDraft = null;
-  let accountMail = null, accountApp = null, accountCodes = null, accountAppCode = '', accountHold = false, accountDraft = null;
+  let accountMail = null, accountApp = null, accountCodes = null, accountCodesFor = '', accountAppCode = '', accountHold = false, accountDraft = null;
   let accountQr = null;
 
   function setNote(message, kind = 'info', contact = false) {
@@ -144,7 +144,7 @@
     accountPasskeys = [];
     accountEmails = {};
     accountMailable = false;
-    accountTotp = accountAdding = undefined;
+    accountTotp = accountAdding = undefined; accountCodesLeft = null;
     accountEmail = { ref: '', value: '' };
   }
   const shutNote = () => tr('You now sign in with your passkey. Your password is off, and other devices were signed out.', 'これからはパスキーで入ります。パスワードはオフになり、ほかの端末はサインアウトしました。');
@@ -290,7 +290,7 @@
   async function askPasskey() {
     const owner = account.user.ref, turn = ++accountGateTurn;
     accountPasskey = 'asking';
-    const { passkey, removable, password, email, passkeys, emails, mail, gate, left, closed, totp, adding } = await accountRequest('GET', 'passkey').catch(() => ({}));
+    const { passkey, removable, password, email, passkeys, emails, mail, gate, left, closed, totp, codes, adding } = await accountRequest('GET', 'passkey').catch(() => ({}));
     if (account?.user?.ref !== owner) return;
     if (typeof email === 'string') accountEmail = { ref: owner, value: email };
     if (closed) setNote([accountNote, shutNote()].filter(Boolean).join(' '), accountNoteKind === 'error' ? 'error' : 'info', accountNoteContact);
@@ -299,6 +299,7 @@
     accountEmails = emails || {};
     accountMailable = !!mail;
     accountTotp = totp || null;
+    accountCodesLeft = codes ?? null;
     accountAdding = adding;
     accountPasskey = passkey ?? null;
     accountPasskeyRemovable = !!removable;
@@ -457,10 +458,10 @@
     let codes;
     try { ({ codes } = await accountRequest('POST', path, body)); } finally { accountHold = false; }
     if (account?.user && account.user.ref !== owner) return;
-    if (account?.user) recordAccountAchievements(owner, [['key', 'totp']]);
+    if (account?.user && path !== 'codes') recordAccountAchievements(owner, [['key', 'totp']]);
     forgetAuth0(); keepApp(null); accountAppCode = '';
     if (!account?.user) { showToast(tr('Could not show your recovery codes. Make new ones from Manage account.', '回復コードを出せませんでした。「アカウントの管理」で作り直してください。')); return; }
-    accountCodes = codes; accountView = 'totp-saved'; setNote('');
+    accountCodes = codes; accountCodesFor = path === 'codes' ? 'passkey' : 'app'; accountView = 'totp-saved'; setNote('');
   }
 
   const accountVerifyApp = app => accountAction(async () => {
@@ -484,6 +485,20 @@
       if (error.status === 401) throw error;
       if (error.status) { accountAppFailed(error, 'totp-proof'); return; }
       forgetAuth0(); accountAppCode = ''; accountView = 'totp'; setNote(tr('The connection was lost. Make new recovery codes again.', '通信が切れました。回復コードを、もう一度作り直してください。'), 'error');
+    }
+  });
+
+  const accountMakeCodes = () => accountAction(async () => {
+    const owner = account.user.ref;
+    try { await accountReceive('codes', {}); }
+    catch (error) {
+      if (error.status === 401) throw error;
+      if (account?.user?.ref !== owner) return;
+      forgetAuth0(); accountView = 'manage';
+      setNote(!error.status ? tr('The connection was lost. Make new recovery codes again.', '通信が切れました。回復コードを、もう一度作り直してください。')
+        : error.code === 'confirm_required' ? tr('Too much time passed. Start again.', '時間が切れました。もう一度やり直してください。')
+        : error.status === 409 ? tr('Your account had changed, so this screen was refreshed.', 'アカウントの内容が変わったので、表示を更新しました。')
+        : tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), error.status === 409 ? 'info' : 'error');
     }
   });
 
@@ -668,7 +683,7 @@
     details.append(summary);
     for (const message of [
       tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
-      tr('Lost your passkey? Try another device with the passkey or a linked sign-in method.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。'),
+      tr('Lost your passkey? Try another device with the passkey or a linked sign-in method. If you saved recovery codes, set a new password, sign in with it, then enter a code.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。回復コードがあれば、パスワードを決め直して入り、コードを入れると戻れます。'),
       tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときは回復コードを使えます。')
     ]) {
       const p = document.createElement('p'); p.textContent = message; details.append(p);
@@ -684,7 +699,7 @@
     const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
     const removing = user?.methods.find(method => [`unlink-${method}`, `confirm-unlink-${method}`].includes(accountView)), confirmed = accountView.startsWith('confirm-');
     const adding = user && hasOwn(ACCOUNT_METHODS, addingMethod()) ? addingMethod() : '', coding = !!user && !confirmed && accountAdding === 'code' && (!!adding || accountView === 'passkey' && !accountPasskeys.length);
-    const confirming = user && !coding && (accountDeleting || removing || adding || ['delete', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'device-out', 'devices-out', 'all-out'].includes(accountView));
+    const confirming = user && !coding && (accountDeleting || removing || adding || ['delete', 'password-reset', 'passkey', 'passkey-remove', 'confirm-passkey-remove', 'email', 'password-open', 'confirm-password-open', 'totp-add', 'codes', 'confirm-codes', 'device-out', 'devices-out', 'all-out'].includes(accountView));
     const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
     const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
     const mailing = !!user && !confirming && accountView === 'confirm-email';
@@ -842,6 +857,14 @@
       confirmView(tr('Add an authenticator app?', '認証アプリを登録しますか？'),
         tr('When you sign in on a new browser, we ask for a code from an app such as Google Authenticator. We normally don’t ask when you use a passkey. Your other devices are signed out when you add it.', '初めてのブラウザからサインインするときに、Google Authenticator などのアプリに出るコードを聞きます。パスキーで入るときは、ふだんは聞きません。登録すると、ほかの端末はサインアウトします。'),
         () => showAccountView('manage'), 'totp-start', tr('Continue', '本人確認に進む'), () => accountStart('totp-add', undefined, undefined, 'totp-start'), false);
+    } else if (accountView === 'codes' || accountView === 'confirm-codes') {
+      if (accountPasskey === undefined) askPasskey();
+      const again = accountCodesLeft > 0;
+      confirmView(again ? tr('Make new recovery codes?', '回復コードを作り直しますか？') : tr('Make recovery codes?', '回復コードを作りますか？'),
+        tr('If you lose your passkey, set a new password from “Can’t sign in to your account?”, then enter one of these codes to get back in.', 'パスキーを失くしたときは、「アカウントにサインインできませんか？」からパスワードを決め直し、このコードを1つ入れると戻れます。')
+          + (again ? tr(' Your current codes will stop working.', 'いまのコードは使えなくなります。') : ''),
+        () => showAccountView('manage', 'codes'),
+        ...verified(['codes-make', tr('Show codes', 'コードを表示'), accountMakeCodes], 'codes-start', () => accountStart('codes', undefined, undefined, 'codes-start')), false);
     } else if (accountView === 'password-reset') {
       const after = passwordless() ? tr('Setting it signs you out everywhere.', '決めると、すべての端末でサインアウトします。') : tr('Changing it signs you out everywhere.', '変えると、すべての端末でサインアウトします。');
       confirmView(passwordTitle(),
@@ -1110,7 +1133,9 @@
     } else if (saving) {
       title(tr('Save your recovery codes', '回復コードを保存してください'));
       note('account-alert');
-      text(tr('Use one when you can’t use your app. Each works once. They are shown only now, so keep them somewhere other than your phone.', 'アプリを使えないときに、1つにつき1回使えます。表示は今回だけなので、スマートフォンとは別の場所に保存してください。'), 'account-guide');
+      const bareCodes = accountCodesFor === 'passkey', both = !bareCodes && user.methods.includes('passkey');
+      text(tr(`Use one when you can’t use your ${bareCodes ? 'passkey' : both ? 'app or passkey' : 'app'}. Each works once. They are shown only now, so keep them somewhere other than your phone.`,
+        `${bareCodes ? 'パスキー' : both ? 'アプリやパスキー' : 'アプリ'}を使えないときに、1つにつき1回使えます。表示は今回だけなので、スマートフォンとは別の場所に保存してください。`), 'account-guide');
       const list = document.createElement('ul'), tools = document.createElement('div'), actions = document.createElement('div');
       list.className = 'account-codes'; list.translate = false; tools.className = 'account-tools'; actions.className = 'account-actions';
       for (const code of accountCodes) list.append(Object.assign(document.createElement('li'), { textContent: code }));
@@ -1120,7 +1145,7 @@
         const link = document.createElement('a'), url = URL.createObjectURL(new Blob([whole()], { type: 'text/plain;charset=utf-8' }));
         link.href = url; link.download = 'tk-st-recovery-codes.txt'; accountOptions.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
       }));
-      actions.append(big('totp-done', tr('I saved them', '保存しました'), () => { accountCodes = null; showAccountView('manage', 'totp'); })); actions.lastChild.classList.add('primary');
+      actions.append(big('totp-done', tr('I saved them', '保存しました'), () => { accountCodes = null; showAccountView('manage', accountCodesFor === 'passkey' ? 'codes' : 'totp'); })); actions.lastChild.classList.add('primary');
       accountOptions.append(list, tools, actions);
     } else if (accountView === 'totp') {
       if (accountPasskey === undefined) askPasskey();
@@ -1274,6 +1299,8 @@
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
         keys(tr('Add a passkey', 'パスキーを追加'), '', '', 'passkey', () => showAccountView('passkey'));
+        if (accountCodesLeft !== null) keys(tr('Recovery codes', '回復コード'), accountCodesLeft ? tr(`${accountCodesLeft} left`, `残り${accountCodesLeft}個`) : tr('Not made yet. Get back in if you lose your passkey.', '未作成。パスキーを失くしたときに使います。'), '', account.enabled && 'codes',
+          () => accountTotp?.on ? showAccountView('totp-codes', 'totp-proof') : showAccountView('codes')).classList.toggle('account-warn', accountCodesLeft < 3);
       }
       if (accountTotp) {
         const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on;
@@ -1346,10 +1373,11 @@
         'signed-in': tr('Signed in.', 'サインインしました。'),
         created: tr('Your account is ready.', 'アカウントを作成しました。'),
         linked: tr('Added.', '追加しました。'),
+        rescued: tr('You signed in with a recovery code. Your password stays on for 1 hour. Remove the passkey you can’t use, then create a new one.', '回復コードでサインインしました。パスワードは1時間だけオンです。使えなくなったパスキーを外してから、新しいパスキーを作ってください。'),
         ...removedNotes(),
         'passkey-done': shut ? tr('Done.', '完了しました。') : tr('Done. If you weren’t asked to create a passkey, try again in about 30 days.', '完了しました。パスキーを作る画面が出なかったときは、30日ほどあとにお試しください。')
       }, result);
-      const confirmViewName = !!account.user && /^confirm-(unlink-[a-z]+|add-[a-z]+|passkey-remove|email|password-open|totp-add)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
+      const confirmViewName = !!account.user && /^confirm-(unlink-[a-z]+|add-[a-z]+|passkey-remove|email|password-open|totp-add|codes)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());
       const told = shut ? ' ' + shutNote() : '';
       const errors = {
         'in-use': tr('That sign-in method already belongs to another account.', 'その方法は、別のアカウントで使われています。'),
