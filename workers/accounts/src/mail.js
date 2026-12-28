@@ -45,7 +45,7 @@ const METHODS = { google: ['Google', 'Google'], github: ['GitHub', 'GitHub'], li
 const NOTICES = {
   added: ['認証アプリを登録しました', 'tk.st のアカウントに、認証アプリを登録しました。初めてのブラウザから、パスワードか、Google などの方法で入るときは、アプリに出るコードを入れてください。前に作った回復コードがあれば、もう使えません。', users + reset + 'そのうえで、' + contact, 'An authenticator app was added to your tk.st account. Any recovery codes you made before no longer work. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   replaced: ['認証アプリを登録し直しました', 'tk.st のアカウントの認証アプリを、登録し直しました。前の登録と回復コードは、もう使えません。', users + reset + 'そのうえで、' + contact, 'The authenticator app on your tk.st account was set up again. The old recovery codes no longer work. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
-  removed: ['認証アプリを外しました', 'tk.st のアカウントから、認証アプリと回復コードを外しました。パスワードで入るときは、メールのコードを入れてください。ほかの方法では、コードを聞きません。', users + reset + 'そのうえで、' + contact, 'The authenticator app and recovery codes were removed from your tk.st account. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
+  removed: ['認証アプリを外しました', 'tk.st のアカウントから、認証アプリと回復コードを外しました。パスワードで入るときは、メールのコードを入れてください。ほかの方法では、コードを聞きません。{code}', users + reset + 'そのうえで、' + contact, 'The authenticator app and recovery codes were removed from your tk.st account.{code} If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   codes: ['回復コードを作り直しました', 'tk.st のアカウントの回復コードを、新しく作り直しました。前の回復コードは、もう使えません。', users + reset + 'そのうえで、' + contact, 'New recovery codes were made for your tk.st account. The old ones no longer work. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   'codes-new': ['回復コードを作りました', 'tk.st のアカウントの回復コードを作りました。パスキーを使えないときに、パスワードと一緒に使えます。', users + reset + 'そのうえで、' + contact, 'Recovery codes were made for your tk.st account. They work together with your password when you cannot use your passkey. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
   recovery: ['回復コードでサインインしました', 'tk.st のアカウントに、回復コードを使ってサインインしました。使ったコードは、もう使えません。残りは{n}個です。\n認証アプリを使えなくなったときは、「アカウントの管理」で登録し直してください。そのときに、回復コードをもう1つ使います。', users + reset + 'そのうえで、' + contact, 'Someone signed in to your tk.st account with a recovery code. {n} codes are left. If this was not you, choose a new password if you use one and contact us at https://tk.st/contact/ right away.'],
@@ -57,17 +57,19 @@ const NOTICES = {
   'tries-method': ['サインインのコードが続けて違いました', '{method} で、初めてのブラウザから tk.st にサインインしようとして、認証アプリか回復コードのまちがいが続きました。サインインはしていません。', 'だれかが、その方法のアカウントに入れるようになっているかもしれません。そちらのパスワードなどを確かめてください。', 'Someone tried to sign in to your tk.st account with {english} and entered several wrong codes. They did not get in. If this was not you, check the security of that account.'],
   // ここから下は、サインインの方法の知らせ。{method} は、足したか外した方法
   'passkey-added': ['パスキーが追加されました', 'tk.st のアカウントに、パスキーが追加されました。', manage + '、覚えのないパスキーを外し、回復コードがあれば作り直してください。パスワードを使っている方は、' + reset + '外せないときは、' + contact, 'A passkey was added to your tk.st account. If this was not you, remove it in Manage account at https://tk.st/, make a new recovery code if you have one, and choose a new password if you use one, or contact us at https://tk.st/contact/ right away.'],
-  'passkey-removed': ['パスキーが外されました', 'tk.st のアカウントから、パスキーが外されました。前の回復コードがあれば、もう使えません。', contact, 'A passkey was removed from your tk.st account. Any recovery code you had no longer works. If this was not you, contact us at https://tk.st/contact/ right away.'],
+  'passkey-removed': ['パスキーが外されました', 'tk.st のアカウントから、パスキーが外されました。{code}', contact, 'A passkey was removed from your tk.st account.{code} If this was not you, contact us at https://tk.st/contact/ right away.'],
   'method-added': ['サインインの方法が追加されました', 'tk.st のアカウントに、{method} でのサインインが追加されました。', manage + '、その方法を外してください。外せないときは、' + contact, '{english} was added as a way to sign in to your tk.st account. If this was not you, remove it in Manage account at https://tk.st/, or contact us at https://tk.st/contact/ right away.'],
   'method-removed': ['サインインの方法が外されました', 'tk.st のアカウントから、{method} でのサインインが外されました。', contact, '{english} was removed as a way to sign in to your tk.st account. If this was not you, contact us at https://tk.st/contact/ right away.'],
   password: ['新しいパスワードが設定されました', 'tk.st のアカウントに、新しいパスワードが設定されました。それまでにサインインしていた端末は、すべてサインアウトしました。', contact, 'A new password was set for your tk.st account, and every device that was signed in before was signed out. If this was not you, contact us at https://tk.st/contact/ right away.'],
 };
-export const sendNotice = (env, to, kind, { left, method } = {}) => {
-  const [subject, body, stranger, english] = NOTICES[kind], [name, inEnglish] = METHODS[method] || ['', ''], fill = value => value.replace('{n}', left).replace('{method}', name).replace('{english}', inEnglish);
-  return send(env, to, 'tk.st の' + subject, `${fill(body)}
+// {code} は、パスキーか認証アプリを外したときの、回復コードのこと。new は代わりの1つを見せたとき、old は前のものを消しただけのとき
+const CODE_NOTES = { new: ['前の回復コードは、もう使えません。代わりの新しいコードを、外した画面に出しました。', ' The old recovery codes no longer work, and a new one was shown on the screen.'], old: ['前の回復コードは、もう使えません。', ' The old recovery code no longer works.'] };
+export const sendNotice = (env, to, kind, { left, method, code } = {}) => {
+  const [subject, body, stranger, english] = NOTICES[kind], [name, inEnglish] = METHODS[method] || ['', ''], fill = value => value.replace('{n}', left).replace('{method}', name).replace('{english}', inEnglish), noted = (value, at) => fill(value).replace('{code}', CODE_NOTES[code]?.[at] || '');
+  return send(env, to, 'tk.st の' + subject, `${noted(body, 0)}
 
 ご本人なら、何もしなくて大丈夫です。
 心当たりが無い場合は、${stranger}
 
-${fill(english)}`);
+${noted(english, 1)}`);
 };

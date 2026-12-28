@@ -1563,12 +1563,15 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   g.auth0.methods = [200, [OLDKEY('passkey|2'), OLDKEY('passkey|3'), OLDKEY('passkey|4')]]; g.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000');
   const drop = async id => { await it.finish(await it.start({ intent: 'passkey-remove', passkey: id }), { ...KEYED, auth_time: nowSeconds() }); return it.remove('passkey-remove-' + id); }, hash = () => g.env.DB.db.prepare("SELECT id FROM sync_items WHERE id LIKE 'code:%'").all().map(row => row.id).join();
   for (const id of ['passkey|3', 'passkey|2']) { const before = hash(); assert.equal(await drop(id), 'passkey-removed'); assert.equal(codeRows(g), 1); assert.notEqual(hash(), before); assert.equal(it.codes.length, 1); g.auth0.methods = [200, g.auth0.methods[1].filter(key => key.id !== id)]; }
-  assert.match(g.auth0.mails.at(-1)?.text || '前の回復コードがあれば', /前の回復コードがあれば/);
+  assert.match(g.auth0.mails.findLast(mail => /パスキーが外され/.test(mail.subject)).text, /前の回復コードは、もう使えません。代わりの新しいコード/);
+  // 消えたのに返事が届かなくても、前のコードは使えない。足したばかりの方法で確かめた人には、いまは渡さない
+  g.auth0.methods[1].push(OLDKEY('passkey|5')); const kept = hash(); g.auth0.passkeyStatus = 99; assert.equal(await drop('passkey|4'), 'passkey-kept'); g.auth0.passkeyStatus = 0; assert.equal(it.codes.length, 1); assert.equal(codeRows(g), 1); assert.notEqual(hash(), kept);
+  g.env.DB.db.exec(`UPDATE identities SET created_at = ${Date.now() - 1000} WHERE method = 'passkey'; UPDATE identities SET created_at = 1 WHERE method = 'google'`); assert.equal(await drop('passkey|4'), 'passkey-removed'); assert.deepEqual(it.codes, []); assert.equal(codeRows(g), 0);
 });
 
 test('パスキーの回復コード: 前からパスキーがある人には次にパスキーで入ったときに渡し、認証アプリを外した人には代わりの1つを渡す', async () => {
   const ctx = setup({ ...RESCUE, APP_SIGN_IN: 'true' }), me = browser(ctx); ctx.auth0.methods = [200, [PASSWORD, OLDKEY()]]; noCodes(ctx); await me.signIn(KEYED); assert.equal(me.saved, undefined); ctx.env.DB.db.exec('DROP TRIGGER no_codes');
-  assert.equal(await me.signIn(KEYED), 'signed-in'); assert.ok(me.saved); assert.equal(codeRows(ctx), 1); const first = me.saved; me.saved = ''; await me.signIn(KEYED); assert.equal(me.saved, '');
+  assert.equal(await me.signIn(KEYED), 'signed-in'); assert.ok(me.saved); assert.equal(codeRows(ctx), 1); me.saved = ''; await me.signIn(KEYED); assert.equal(me.saved, '');
   // パスワードや Google で入った人には、出さない
   const g = setup(RESCUE), it = browser(g); await it.signIn(google); g.auth0.methods = [200, [OLDKEY()]]; await it.signIn(google); assert.equal(it.saved, undefined);
   // 確かめていないパスキーでは、メールのコードが合うまで渡さない
@@ -1578,7 +1581,10 @@ test('パスキーの回復コード: 前からパスキーがある人には次
     const app = setup(RESCUE), who = browser(app); app.auth0.methods = [200, [PASSWORD]]; const { secret } = await withApp(app, who); if (keyed) app.auth0.methods[1].push(OLDKEY()); assert.equal(codeRows(app), 10);
     const { removed, codes } = await post(who, '/remove', { code: appCode(secret, 1) }); assert.equal(removed, true); assert.equal(codes?.length, keyed ? 1 : undefined); assert.equal(codeRows(app), keyed ? 1 : 0);
   }
-  assert.ok(first);
+  // 認証アプリの10個は、パスキーを外しても残り、使えないとも知らせない
+  const ten = setup(RESCUE), her = browser(ten); ten.auth0.methods = [200, [PASSWORD]]; await withApp(ten, her); ten.auth0.methods[1].push(OLDKEY('passkey|a'), OLDKEY('passkey|b')); await her.session();
+  assert.equal(await her.finish(await her.start({ intent: 'passkey-remove', passkey: 'passkey|a' }), { ...KEYED, auth_time: nowSeconds() }), 'confirm-passkey-remove'); assert.equal(await her.remove('passkey-remove-passkey|a'), 'passkey-removed'); assert.equal(her.codes, undefined); assert.equal(codeRows(ten), 10);
+  assert.doesNotMatch(ten.auth0.mails.findLast(mail => /パスキーが外され/.test(mail.subject)).text, /回復コード|ecovery code/);
 });
 
 test('パスキーの回復コード: 作れなくてもサインインは済み、Android アプリへの合図は保存する間も使える', async () => {

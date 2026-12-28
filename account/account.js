@@ -506,21 +506,21 @@
   const accountRemoveApp = code => accountAction(async () => {
     const owner = account.user.ref;
     let codes;
+    accountHold = true;
     try { ({ codes } = await accountRequest('POST', 'totp/remove', { code: code.trim() })); }
     catch (error) {
       if (error.status === 401) throw error;
       if (!error.status) {
-        const now = (await accountRequest('GET', 'passkey').catch(() => ({}))).totp;
+        const now = await accountRequest('GET', 'passkey').catch(() => ({}));
         if (account?.user?.ref !== owner) return;
-        if (now && now.on === false) { forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info'); return; }
+        if (now.totp?.on === false) { forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info'); showNextCode(null, now); return; }
       }
       if (account?.user?.ref === owner) accountAppFailed(error, 'totp-proof');
       else forgetAuth0();
       return;
-    }
+    } finally { accountHold = false; }
     if (account?.user?.ref !== owner) return;
-    forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info');
-    if (codes) showNextCode(codes);
+    forgetAuth0(); accountAppCode = ''; accountView = 'manage'; setNote(tr('Your authenticator app was removed.', '認証アプリを外しました。'), 'info'); showNextCode(codes);
   });
 
   const removedNotes = () => ({
@@ -576,29 +576,36 @@
       : tr('Email sent. Open its link to set your password.', 'メールを送りました。リンクからパスワードを決めてください。'), failed ? 'error' : 'info');
   }
 
-  // 前の回復コードが消えた操作のあと、代わりの1つを見せる。何が済んだかの知らせは、同じ画面に残す
-  function showNextCode(codes) { accountCodes = codes; accountCodesFor = 'passkey'; accountView = 'totp-saved'; }
+  // パスキーか認証アプリを外して、前の回復コードが消えたあと。代わりの1つがあれば見せ（何が済んだかの知らせは、同じ画面に残す）、見せられなければ、次にどうなるかを知らせに足す。
+  // codes は返事。返事が届かなかったときは、見直した状態（now）で、見せていないコードが残ったかを見分ける
+  function showNextCode(codes, now) {
+    if (codes?.length) { accountCodes = codes; accountCodesFor = 'passkey'; accountView = 'totp-saved'; return; }
+    const unseen = now?.codes > 0 && !now.totp?.on;
+    if (codes || unseen) setNote(accountNote + (unseen ? tr(' Your recovery code changed but could not be shown. Make a new one below.', '回復コードが替わりましたが、表示できませんでした。「回復コードを作り直す」から作ってください。')
+      : tr(' Your old recovery code no longer works. You get a new one the next time you sign in with a passkey.', '前の回復コードは、もう使えません。新しいコードは、次にパスキーで入ったときに出ます。')), accountNoteKind);
+  }
 
   async function accountRemove() {
     const owner = account.user.ref, what = accountView.slice('confirm-'.length), key = accountView === 'confirm-passkey-remove' ? savedPasskey() : null, again = tr('This confirmation is no longer valid. Start again.', '本人確認が使えなくなりました。もう一度やり直してください。');
-    let result = '', codes = null, lost = '';
+    let result = '', codes, now;
+    accountHold = true; // コードを見せるまで、画面を離れさせない
     try { ({ result, codes } = await accountRequest('POST', 'remove', { what: key?.id ? what + '-' + key.id : what })); }
     catch (error) {
       if (error.status === 401) throw error;
       if (!error.status) result = what === 'passkey-remove'
-        ? await accountRequest('GET', 'passkey').then(({ passkey, passkeys }) => (key?.id && passkeys ? !passkeys.some(one => one.id === key.id) : passkey === false) && 'passkey-removed')
+        ? await accountRequest('GET', 'passkey').then(state => { now = state; const { passkey, passkeys } = state; return (key?.id && passkeys ? !passkeys.some(one => one.id === key.id) : passkey === false) && 'passkey-removed'; })
         : !(await refreshAccount()).user?.methods.some(method => what === 'unlink-' + method) && 'unlinked';
-      if (result === 'passkey-removed' && key?.others && !accountTotp?.on) lost = tr(' The new recovery code could not be shown. Make one again below.', '新しい回復コードを表示できませんでした。下で作り直してください。');
       if (!result && error.code !== 'confirm_required') result = 'unfinished';
-    }
+    } finally { if (!codes?.length) accountHold = false; }
     savePasskey(null);
     await refreshAccount().catch(() => {});
+    accountHold = false;
     if (account?.user?.ref !== owner) return;
     accountView = 'manage';
     forgetAuth0();
     const ok = hasOwn(removedNotes(), result);
-    setNote(({ ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again) + lost, ok ? 'info' : 'error');
-    if (codes) showNextCode(codes);
+    setNote({ ...removedNotes(), ...keptNotes(), unfinished: tr('That did not finish. Start again.', '完了しませんでした。もう一度やり直してください。') }[result] || again, ok ? 'info' : 'error');
+    if (what === 'passkey-remove') showNextCode(codes, now);
   }
 
   async function accountDelete() {
