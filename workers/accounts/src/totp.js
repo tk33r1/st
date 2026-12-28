@@ -4,6 +4,7 @@ import { base64url, timingSafeEqual } from './util.js';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', STEP = 30_000, encoder = new TextEncoder();
 const SECRET_BYTES = 20, RECOVERY_BYTES = 10; // 鍵は160ビット（RFC 4226 の勧め）、回復コードは80ビット（NIST SP 800-63B-4 は64ビット以上）
+// 認証アプリの予備は、スマートフォンが無いたびに使うので10個。パスキーの復旧だけに使う人は1個（NIST SP 800-63B-4 の 4.2.1.1 は、登録のときに1つ渡し、使ったら新しいものに替えるよう求める）
 export const RECOVERY_CODES = 10;
 
 const base32 = bytes => { let bits = '', out = ''; for (const byte of bytes) bits += byte.toString(2).padStart(8, '0'); for (let at = 0; at < bits.length; at += 5) out += ALPHABET[parseInt(bits.slice(at, at + 5).padEnd(5, '0'), 2)]; return out; };
@@ -26,7 +27,7 @@ export async function matchStep(secret, code, now = Date.now()) {
 }
 
 // 画面には4文字ずつ区切って出す。入れるときは、区切りと大文字小文字を問わない
-export const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => base32(crypto.getRandomValues(new Uint8Array(RECOVERY_BYTES))).toLowerCase().match(/.{4}/g).join('-'));
+export const newRecoveryCodes = (count = RECOVERY_CODES) => Array.from({ length: count }, () => base32(crypto.getRandomValues(new Uint8Array(RECOVERY_BYTES))).toLowerCase().match(/.{4}/g).join('-'));
 export const cleanCode = text => String(text ?? '').normalize('NFKC').replace(/[\s\p{Pd}\u2212\u30fc]/gu, '').toLowerCase();
 export const RECOVERY = /^[a-z2-7]{16}$/;
 

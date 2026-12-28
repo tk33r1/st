@@ -5,6 +5,7 @@
 //   GET  /user/api/callback       Auth0 から戻る先
 //   GET  /user/code              メールか認証アプリのコードか、回復コードを入れるページ（パスワードで入る人と、認証アプリを登録した人だけ）
 //   POST /user/code              コードを確かめてサインインを済ませるか（code、回復コードは recovery）、メールを送り直す（send）
+//   GET  /user/recovery           回復コードを見せたページを、読み直したとき（コードはもう出さない）
 //   GET  /user/api/app/start      Android アプリのサインインを始める（アプリが端末のブラウザで開く）
 //   GET  /user/app                アプリへ戻るページ。ふだんはアプリがこの URL を受け取り、開かなかったときだけボタンを出す
 //   POST /user/api/app/token      アプリが、戻ってきた1回限りの合図を、アプリ用の合い鍵に替える
@@ -34,7 +35,7 @@
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readForm, readJson, sha256, timingSafeEqual } from './util.js';
 import { appPage } from './app-page.js';
-import { codePage } from './code-page.js';
+import { codePage, SAVE_PATH, savePage } from './code-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode } from './mail.js';
 import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, firstEmail, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, seal, unseal } from './totp.js';
@@ -42,7 +43,7 @@ import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
 
 const SESSION = '__Host-st_session', BROWSER = '__Host-st_signin', KNOWN = '__Host-st_app_known', OLD_KNOWN = '__Host-st_known';
 const DAY = 86_400_000;
-const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000, MAIL_CODE = 10 * 60_000;
+const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000, SAVING = 10 * 60_000, MAIL_CODE = 10 * 60_000;
 // メールのコードを待つ間は、送り直しても、サインインを始めてからここまで。アプリは、始めて15分を過ぎた戻りを受け取らない（magi-app/www/account.js）
 const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
 // Android アプリの合い鍵は、使うたびに期限を延ばす（設計書 4 の「MAGI のアプリ」）。ブラウザは上の2つのまま。
@@ -500,7 +501,8 @@ async function callback(request, env, log, ctx) {
     const all = result === 'linked' && identity.method === 'passkey' ? await trustKeys(env, transaction.user_id, { sub: identity.sub, started, via: identity.via }, log) : null;
     // 足した人が本人とは限らないので、前からある方法のアドレスに知らせる
     if (result === 'linked') await (known ? tellNew(transaction.user_id, all) : later(ctx, notify(env, transaction.user_id, (await subsOf(env, transaction.user_id)).filter(sub => sub !== identity.sub), 'method-added', log, { method: identity.method })));
-    return back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
+    const response = back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
+    return result === 'linked' && identity.method === 'passkey' ? withCode(request, env, transaction.user_id, response, { started, lang }, log) : response;
   }
 
   if (verify || transaction.intent === 'passkey') {
@@ -512,7 +514,7 @@ async function callback(request, env, log, ctx) {
     }
     if (transaction.intent !== 'delete' && identity.method === 'passkey') await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, via: identity.via }, log));
     // パスキーを作ったかどうかは、Auth0 からは伝わらない
-    if (transaction.intent === 'passkey') return back(await told(user.id, 'passkey-done', user.hash), done);
+    if (transaction.intent === 'passkey') return withCode(request, env, user.id, back(await told(user.id, 'passkey-done', user.hash), done), { started, lang }, log);
     if (await refused(env, user.id, identity, started, log)) return back('password-off', done);
     if (transaction.intent !== 'add') {
       const unlinking = transaction.intent === 'unlink', email = transaction.intent === 'email', open = transaction.intent === 'password-open', totp = ['totp-add', 'codes'].includes(transaction.intent);
@@ -571,7 +573,9 @@ async function callback(request, env, log, ctx) {
     const notice = await mailSignIn(request, env, key, log); log('code_asked', notice);
     return toCode(env, notice, page, browser, false, lang);
   }
-  return await enter(request, env, userId, key, entry, log, own) || toCode(env, 'expired', page, null, false, lang);
+  const entered = await enter(request, env, userId, key, entry, log, own);
+  if (!entered) return toCode(env, 'expired', page, null, false, lang);
+  return entry.sub ? withCode(request, env, userId, entered, { started, lang, own }, log) : entered;
 }
 
 // サインインを済ませる。key は、途中の記録（login_transactions）の鍵。待つ間に、本人が認証アプリを登録して、途中のサインインを止めていたら null
@@ -774,11 +778,12 @@ async function codeAnswer(request, env, log, ctx) {
   if (!response) return toCode(env, 'expired', page, null, false, lang); // 新しい回復コードに替わっているので、使ったコードは戻さない
   // パスキーの代わりに入った人は、失くしたパスキーを外して作り直せるように、パスワードの入口を、スイッチと同じ1時間だけ開ける。入れたあとに開け、開けられなくても、サインインは止めない
   if (rescue) await setGate(env, mine.user_id, 'open:' + (Date.now() + OPEN_FOR), true).catch(error => log('gate_unknown', String(error?.message).slice(0, 80)));
-  if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), rescue ? 'recovery-passkey' : 'recovery', log));
+  const shown = entry.sub ? await withCode(request, env, mine.user_id, response, { started: entry.started, lang, used: rescue }, log) : response;
+  if (recovery) await later(ctx, notify(env, mine.user_id, await subsOf(env, mine.user_id), !rescue ? 'recovery' : shown === response ? 'recovery-passkey' : 'recovery-renewed', log));
   // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
   if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
   catch (error) { log('count_failed', String(error?.message).slice(0, 80)); }
-  return response;
+  return shown;
 }
 
 // 認証アプリ（TOTP）と回復コード。登録するかは本人が選び、登録した人には、メールのコードを聞くところと、Google などで入るところで、こちらを聞く。
@@ -818,8 +823,8 @@ const putRow = (env, userId, id, rev, body, at = Date.now(), mark = null) => env
    AND (?7 IS NULL OR EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?7 AND verifier = ?8)) ON CONFLICT DO NOTHING`
 ).bind(userId, id, rev, body, body.length, at, mark?.state ?? null, mark?.token ?? null);
 // 新しい回復コード（rev は 2 から）。前のものは全部消す
-async function recoveryRows(env, userId, mark) {
-  const codes = newRecoveryCodes(), hashes = await Promise.all(codes.map(code => recoveryHash(env, userId, cleanCode(code))));
+async function recoveryRows(env, userId, mark, count) {
+  const codes = newRecoveryCodes(count), hashes = await Promise.all(codes.map(code => recoveryHash(env, userId, cleanCode(code))));
   return { codes, rows: hashes.map((hash, at) => putRow(env, userId, 'code:' + hash, at + 2, '1', undefined, mark)) };
 }
 // 本人への知らせ。だれかが本人になりすまして変えたときに、気付けるように送る。送れなくても、操作は止めない。送ったら true。
@@ -965,7 +970,7 @@ async function makeCodes(request, env, log, ctx) {
   ).bind(await sha256(browser), user.id, Date.now()).first();
   if (!confirmed) throw new HttpError(403, 'confirm_required');
   // totpVerify と同じく、印（token）を付けられた1つだけが書ける。その間に認証アプリを登録していたら、そちらで渡したコードを消さない
-  const mark = { state: confirmed.state_hash, token: randomToken() }, again = await recoveryLeft(env, user.id) > 0, { codes, rows } = await recoveryRows(env, user.id, mark);
+  const mark = { state: confirmed.state_hash, token: randomToken() }, again = await recoveryLeft(env, user.id) > 0, { codes, rows } = await recoveryRows(env, user.id, mark, 1);
   const [mine] = await env.DB.batch([
     env.DB.prepare("UPDATE login_transactions SET used = 1, verifier = ?2 WHERE state_hash = ?1 AND used = 2 AND NOT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ?3 AND app = 'totp' AND id = 'key') RETURNING 1").bind(mark.state, mark.token, user.id),
     env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'totp' AND EXISTS (SELECT 1 FROM login_transactions WHERE state_hash = ?2 AND verifier = ?3)").bind(user.id, mark.state, mark.token),
@@ -974,6 +979,31 @@ async function makeCodes(request, env, log, ctx) {
   if (!mine.results.length) throw await hasTotp(env, user.id) ? new HttpError(409, 'totp_on') : new HttpError(403, 'confirm_required');
   await later(ctx, notify(env, user.id, await subsOf(env, user.id), again ? 'codes' : 'codes-new', log));
   return json({ codes }, 200, [cookie(BROWSER, '', 0)]);
+}
+
+// パスキーを作った人に、回復コードを1つ、頼まれなくても渡す（2026-12-28 の本人の希望）。サインインか追加が済んで、画面へ戻すところ（response）に、コードを見せるページを挟む。
+// いま Auth0 で確かめたばかりなので、本人確認はもう1回求めない。渡すのは、この1回の途中で作ったパスキーが、確かめたものになったときだけ（コードを入れずに他人が作ったものでは渡さない）。
+// 前からあるコードは替えない（保存してあるものを、黙って使えなくしない）。認証アプリのある人は、そちらの10個を使う。used は、いま使ったコードの代わり。
+// 作れなくても、サインインや追加は止めない（「アカウントの管理」で作れる）
+async function withCode(request, env, userId, response, { started, lang, own, used }, log) {
+  try {
+    if (!guarded(env) || await hasTotp(env, userId) || await recoveryLeft(env, userId)) return response;
+    if (!used) {
+      const [mine] = await methodsOf(env, userId);
+      if (mine?.method !== 'passkey') return response;
+      const { list } = await trustedOf(env, userId, mine.sub, own || undefined);
+      if (!list.some(({ created }) => created >= started)) return response;
+    }
+    const { codes: [code], rows } = await recoveryRows(env, userId, undefined, 1), next = response.headers.get('Location');
+    await env.DB.batch(rows);
+    // アプリへの合図は、ふだん2分で切れる。保存する間は待つ（合図だけでは使えず、始めたアプリの verifier が要る）
+    const app = /&code=([A-Za-z0-9_-]{43})$/.exec(next)?.[1];
+    if (app) await env.DB.prepare('UPDATE login_transactions SET expires_at = ?2 WHERE state_hash = ?1 AND used = 3').bind(await sha256(app), Date.now() + SAVING).run();
+    note(request, { result: (used ? 'code-renewed:' : 'code-made:') + /#account=([a-z-]+)/.exec(next)?.[1] });
+    const page = savePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), code, next, used });
+    for (const line of response.headers.getSetCookie()) page.headers.append('Set-Cookie', line);
+    return page;
+  } catch (error) { log('code_not_made', String(error?.message).slice(0, 80)); return response; }
 }
 
 async function createUser(request, env, identity) {
@@ -1507,6 +1537,7 @@ const ROUTES = {
   [`GET ${APP_PATH}`]: () => appPage(HEADERS),
   [`GET ${CODE_PATH}`]: codeView,
   [`POST ${CODE_PATH}`]: codeAnswer,
+  [`GET ${SAVE_PATH}`]: request => savePage(HEADERS, { ja: inJapanese(request) }),
   'POST /user/api/app/token': appExchange,
   'POST /user/api/logout': logout,
   'GET /user/api/devices': devices,
@@ -1537,7 +1568,7 @@ const APP_ROUTES = ['GET /user/api/session', 'POST /user/api/logout', 'GET /user
 // 事故のあとで調べるための記録。サインインと、アカウントを変える操作の結果を1行ずつ残す（Workers Logs、最長7日）。
 // 残すのは、操作と結果の名前、アカウントの内部の ID、接続元の IP アドレスを変えた値だけ。Cookie・URL の中身・コード・メールアドレス・名前・会話は書かない。
 // 開くだけの操作と同期は、数が多いので書かない。そのついでに終わらせたサインインは、終わらせた所で書く（action は auto）
-const QUIET = ['GET /user/api/session', 'GET /user/api/devices', 'GET /user/api/passkey', `GET ${APP_PATH}`, `GET ${CODE_PATH}`, 'POST /user/api/meditation', 'POST /user/api/achievements', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
+const QUIET = ['GET /user/api/session', 'GET /user/api/devices', 'GET /user/api/passkey', `GET ${APP_PATH}`, `GET ${CODE_PATH}`, `GET ${SAVE_PATH}`, 'POST /user/api/meditation', 'POST /user/api/achievements', 'GET /user/api/magi/sync', 'POST /user/api/magi/sync'];
 async function record(request, env, requestId, action, response, code) {
   const { user = null, intent, result } = noted.get(request) || {};
   // 画面へ戻すときは、結果の語だけを読む（同じ URL に、アプリへの合図の code も載る）

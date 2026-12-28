@@ -3,6 +3,8 @@
 // Auth0 の画面の続きなので、色と形はそちら（tk.st のライト）に合わせる。アクセス解析も外部の資産も読まない。
 import { randomToken } from './util.js';
 
+export const SAVE_PATH = '/user/recovery';
+
 // 知らせ。[英語, 日本語, 色]
 const NOTES = {
   sent: ['We sent a code to your email. It works for {m} minutes.', '登録したメールアドレスにコードを送りました。{m}分以内に入れてください。', 'ok'],
@@ -42,6 +44,10 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
 .more { margin: 16px 0 0; text-align: center; font-size: 14px }
 .more a { color: #08734f }
 input.long { padding: 0 8px; font-size: 16px; letter-spacing: .04em }
+output { display: block; margin: 0 0 14px; padding: 16px 8px; border: 1px solid #dfe4e8; border-radius: 8px; background: #f5f7f8; font: 600 19px/1.4 ui-monospace, Menlo, Consolas, monospace; text-align: center; user-select: all }
+.pair { display: flex; gap: 10px }
+.pair .plain { margin: 0; font-size: 14px }
+.next { margin-top: 20px }
 .quit { margin: 14px 0 0; text-align: center; font-size: 14px }
 .quit a { color: #505f70 }`;
 // 2度押しで、使い終わったコードをもう一度送らない（1度目の答えが捨てられ、期限切れに見える）。戻るで開き直したときは、また押せる
@@ -71,20 +77,43 @@ ${coded ? `<form method="post" action="${path}">
 <p class="quit"><a href="${back}">${tr('Cancel', 'サインインをやめる')}</a></p>` : `
 <p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
-  return new Response(`<!doctype html>
+  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status });
+}
+const shell = (headers, { ja, nonce, title, body, script, status = 200 }) => new Response(`<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - tk.st</title>
 <style nonce="${nonce}">${STYLE}</style></head><body><main>
 <h1>${title}</h1>${body}
-</main><script nonce="${nonce}">${SCRIPT}</script></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8',
+</main><script nonce="${nonce}">${script}</script></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8',
     // no-referrer のままだと、このフォームの Origin が null になり、送信元を確かめられない
     'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
+
+
+// パスキーの回復コードを、1回だけ見せるページ。アクセス解析のあるトップページには出さない。コードはこの応答の中だけにあり、保存しないので、読み直すと出ない。
+// next は、保存したあとに進む先（サインインを始めた画面。アプリなら、合図の付いた戻り先）。used は、いま使ったコードの代わりに出すとき。code が無ければ、もう出せないことを伝える
+const escaped = text => text.replace(/[&<>"]/g, letter => `&#${letter.charCodeAt(0)};`);
+const SAVE_SCRIPT = `
+history.replaceState(null, '', '${SAVE_PATH}');
+var code = document.querySelector('output'), copy = document.querySelector('.copy'), file = document.querySelector('.file');
+if (copy) copy.addEventListener('click', function () { var tell = function (key) { copy.textContent = copy.dataset[key]; }; (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(function () { tell('done'); }, function () { tell('failed'); }); });
+if (file) file.addEventListener('click', function () { var link = document.createElement('a'), url = URL.createObjectURL(new Blob([file.dataset.text], { type: 'text/plain;charset=utf-8' })); link.href = url; link.download = 'tk-st-recovery-codes.txt'; document.body.append(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 10000); });`;
+export function savePage(headers, { ja, code, next, used }) {
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, title = code ? tr('Save your recovery code', '回復コードを保存してください') : tr('This code can’t be shown again', 'このコードは、もう表示できません');
+  const how = tr('To use it, set a new password from “Can’t sign in to your account?”, sign in with it, then enter this code.', '使うときは、サインインの画面の「アカウントにサインインできませんか？」からパスワードを決め直して入り、このコードを入れます。');
+  return shell(headers, { ja, nonce, title, script: SAVE_SCRIPT, body: code ? `
+<p class="lead">${used ? tr('The code you just used no longer works. This is your new one.', 'いま使ったコードは、もう使えません。新しいコードに替えてください。') : tr('It gets you back in once if you lose your passkey.', 'パスキーを失くしたときに、1回だけ使えます。')}</p>
+<output class="code" translate="no">${escaped(code)}</output>
+<div class="pair"><button type="button" class="plain copy" data-done="${tr('Copied', 'コピーしました')}" data-failed="${tr('Could not copy', 'コピーできませんでした')}">${tr('Copy', 'コピー')}</button><button type="button" class="plain file" data-text="${escaped([tr('tk.st recovery code', 'tk.st の回復コード'), how, '', code, ''].join('\n'))}">${tr('Save as a file', 'ファイルに保存')}</button></div>
+<p class="foot">${tr('It is shown only now. Keep it somewhere other than the device that has your passkey. ', '表示は今回だけです。パスキーのある端末とは別の場所に保存してください。')}${how}</p>
+<a class="button next" href="${escaped(next)}">${tr('I saved it', '保存しました')}</a>` : `
+<p class="lead">${tr('If you did not save it, make a new one in Manage account.', '保存していなければ、「アカウントの管理」で作り直してください。')}</p>
+<a class="button" href="/account/#account=manage">${tr('Open Manage account', 'アカウントの管理を開く')}</a>` });
 }
 
 const appBody = ({ tr, path, other, recovery, rescue, spent, note, back }) => spent ? `
 <p class="lead">${tr('Go back and sign in again.', '戻って、もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${tr('Go back', '戻る')}</a>` : `
-<p class="lead">${rescue ? tr('You have a passkey, so your password alone is not enough. Enter one of the recovery codes you saved.', 'パスキーがあるので、パスワードだけでは入れません。保存した回復コードを、1つ入れてください。')
+<p class="lead">${rescue ? tr('You have a passkey, so your password alone is not enough. Enter a recovery code you saved.', 'パスキーがあるので、パスワードだけでは入れません。保存した回復コードを入れてください。')
     : recovery ? tr('Use one of the codes you saved when you added your app.', '認証アプリの登録時に保存したコードを、1つ入れてください。')
     : tr('This browser is new to us, so please confirm it is you.', '初めてのブラウザなので、ご本人か確かめます。')}</p>
 ${note ? `<p class="note ${note[2]}" role="${note[2] === 'bad' ? 'alert' : 'status'}">${tr(note[0], note[1])}</p>` : ''}
