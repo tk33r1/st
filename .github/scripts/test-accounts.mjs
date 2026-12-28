@@ -1569,6 +1569,9 @@ test('パスキーの回復コード: パスキーを作って戻ったところ
   // 返事が失敗でも、代わりを渡す。やり直しで一覧にもう無いとき、全部を外す途中で止まったときも同じ
   g.env.DB.db.exec('DELETE FROM counters'); g.auth0.passkeyStatus = 502; const was = hash(); assert.equal(await drop('passkey|4'), 'passkey-kept'); assert.equal(it.codes.length, 1); assert.notEqual(hash(), was); assert.match(g.auth0.mails.at(-1).subject, /回復コードを作り直しました/);
   await it.finish(await it.start({ intent: 'passkey-remove' }), { ...KEYED, auth_time: nowSeconds() }); assert.equal(await it.remove('passkey-remove'), 'passkey-kept'); assert.equal(it.codes.length, 1); g.auth0.passkeyStatus = 0;
+  // 消している間に、外す端末でコードを受け取られても、残さない
+  const slip = globalThis.fetch; globalThis.fetch = async (url, init) => { if (init?.method === 'DELETE') { g.env.DB.db.exec("INSERT OR IGNORE INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'totp', 'code:slip', 2, '1', 1, 1 FROM users"); } return slip(url, init); };
+  g.auth0.passkeyStatus = 502; assert.equal(await drop('passkey|4'), 'passkey-kept'); globalThis.fetch = slip; g.auth0.passkeyStatus = 0; assert.equal(it.codes.length, 1); assert.equal(codeRows(g), 1); assert.ok(!hash().includes('slip'));
   g.env.DB.db.exec(`UPDATE identities SET created_at = ${Date.now() - 1000} WHERE method = 'passkey'; UPDATE identities SET created_at = 1 WHERE method = 'google'`); assert.equal(await drop('passkey|4'), 'passkey-removed'); assert.deepEqual(it.codes, []); assert.equal(codeRows(g), 0);
 });
 
