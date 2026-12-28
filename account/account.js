@@ -393,7 +393,7 @@
         accountAdding = error.code === 'code_required' ? 'code' : 'confirm'; accountAppCode = '';
         accountView = accountView.replace(/^confirm-add-/, 'add-');
         setNote(accountAdding === 'code' ? tr('Enter a code to continue.', '進むには、コードが要ります。') : tr('Confirm it’s you once more.', 'もう一度、本人確認をしてください。'), 'error');
-      } else if (['wrong_code', 'too_many_codes', 'too_many_recovery'].includes(error.code)) return accountAppFailed(error, 'totp-proof');
+      } else if (['wrong_code', 'too_many_codes', 'too_many_recovery', 'codes_blocked'].includes(error.code)) return accountAppFailed(error, 'totp-proof');
       else if (error.status === 409) {
         forgetAuth0();
         await refreshAccount().catch(() => {});
@@ -429,6 +429,7 @@
     if (error.status === 401) throw error;
     const fixable = {
       wrong_code: accountView === 'confirm-totp-add' ? tr('That code is not right. Enter the one shown now.', 'コードが違います。いま出ているコードを入れてください。') : tr('That code is wrong or already used. Enter the next one.', 'コードが違うか、使用済みです。次のコードを入れてください。'),
+      codes_blocked: tr('Your recovery codes were turned off after too many wrong entries. Use the app code.', 'まちがいが続いたため、リカバリーコードを止めました。アプリのコードを入れてください。'),
       too_many_recovery: tr('Too many recovery codes were tried today. Try again tomorrow.', '今日はもう試せません。明日お試しください。'),
       too_many_codes: tr('Too many codes were tried today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。リカバリーコードを使うか、明日お試しください。')
     }[error.code];

@@ -20,6 +20,7 @@ const NOTES = {
   badrecovery: ['That recovery code is wrong or already used. Enter another one.', 'コードが違うか、使用済みです。別のコードを入れてください。', 'bad'],
   badonly: ['That recovery code is wrong or already used. Check it and enter it again.', 'コードが違うか、使用済みです。確かめて、もう一度入れてください。', 'bad'],
   limit: ['Too many codes were tried today. Use another sign-in method, or try again tomorrow.', '今日はもう試せません。ほかの方法で入るか、明日お試しください。', 'bad'],
+  blocked: ['Recovery codes were turned off after too many wrong entries. Sign in another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で入ってください。', 'bad'],
   applimit: ['No more tries today. Use a recovery code, or try again tomorrow.', '今日はもう試せません。リカバリーコードを使うか、明日お試しください。', 'bad'],
   failed: ['Something went wrong. Wait a moment and try again.', 'うまくいきませんでした。少し待って、もう一度お試しください。', 'bad'],
 };
@@ -110,8 +111,10 @@ if (next) {
   var kept = JSON.parse(sessionStorage.getItem(key)), on = document.querySelector('.on');
   if (kept && Date.now() < kept.until && new URL(kept.url).origin === location.origin) { on.href = kept.url; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
 } catch (_) {}
-var limit = document.querySelector('.limit');
-if (limit) setTimeout(function () { limit.hidden = false; }, Math.max(0, Number(next.dataset.left) - 180000)); // アプリへ戻れる残りが3分になったら出す
+// アプリへ戻れる残りが3分になったら出す。裏にいる間はタイマーが止まることがあるので、戻ったときにも見直す
+var limit = document.querySelector('.limit'), end = limit && Date.now() + Number(next.dataset.left);
+function remain() { var left = end - Date.now(); limit.hidden = left > 180000; limit.textContent = left > 0 ? limit.dataset.left.replace('{m}', Math.max(1, Math.floor(left / 60000))) : limit.dataset.over; }
+if (limit) { remain(); setInterval(remain, 10000); addEventListener('visibilitychange', remain); addEventListener('pageshow', remain); }
 var code = document.querySelector('output'), copy = document.querySelector('.copy'), told = document.querySelector('.told'), back;
 if (copy) copy.addEventListener('click', function () {
   var tell = function (state) { clearTimeout(back); copy.dataset.state = state; told.textContent = copy.dataset[state]; if (state === 'done') back = setTimeout(function () { delete copy.dataset.state; told.textContent = ''; }, 2000); };
@@ -127,7 +130,7 @@ export function savePage(headers, { ja, code, next, used, left }) {
 <div class="code"><output translate="no">${escaped(code)}</output><button type="button" class="copy" aria-label="${tr('Copy recovery code', 'リカバリーコードをコピー')}" data-done="${tr('Copied', 'コピーしました')}" data-failed="${tr('Could not copy. Select the code to copy it.', 'コピーできませんでした。コードを選んでコピーしてください。')}">
 <svg class="off" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></button></div>
 <p class="told" role="status"></p>${left ? `
-<p class="lead limit" role="status" hidden>${tr('Continue within 3 minutes.', '3分以内に続けてください。')}</p>` : ''}
+<p class="lead limit" role="status" data-left="${tr('Continue within {m} min.', '{m}分以内に続けてください。')}" data-over="${tr('Time is up. Go back to the app and sign in again.', '時間切れです。アプリに戻って、もう一度サインインしてください。')}" hidden></p>` : ''}
 <a class="button next" data-left="${left || 600_000}" href="${escaped(next)}">${tr('Continue', '続ける')}</a>` : `
 <p class="lead">${tr('If you did not save it, make a new one in Manage account.', '保存していなければ、「アカウントの管理」で作り直してください。')}</p>
 <a class="button on" hidden>${tr('Continue signing in', 'サインインを続ける')}</a>
