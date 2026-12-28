@@ -20761,8 +20761,8 @@ function accountExitControls(container, addButton, cancel) {
       details.append(summary);
       for (const message of [
         tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
-        tr('Lost your passkey? Try another device with the passkey or a linked sign-in method.', 'パスキーがない場合は、保存した別の端末か、連携済みの方法でお試しください。'),
-        tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときは回復コードを使えます。')
+        tr('Can’t use your passkey? Try another device that has it or a linked sign-in method. You can also continue with your password and use a recovery code. No password? Set one from “Can’t sign in to your account?”.', 'パスキーが使えないときは、保存した別の端末か、連携済みの方法でお試しください。パスワードで進むと、リカバリーコードも使えます。パスワードが無いか忘れたときは、「アカウントにサインインできませんか？」から決められます。'),
+        tr('For a missing email, check spam and your address. Without your authenticator, use a recovery code.', 'メールが届かない場合は宛先と迷惑メールを確認してください。認証アプリが使えないときはリカバリーコードを使えます。')
       ]) {
         const p = document.createElement('p'); p.textContent = message; details.append(p);
       }
@@ -20966,7 +20966,7 @@ function accountExitControls(container, addButton, cancel) {
       }
     });
     async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash), retried = false) {
-      const shut = /-shut$/.test(hash?.[1]), result = hash?.[1]?.replace(/-shut$/, '') || ''; // -shut は、この操作でパスワードの入口が閉じた印
+      const shut = /-shut$/.test(hash?.[1]), rescued = /-rescued$/.test(hash?.[1]), result = hash?.[1]?.replace(/-(shut|rescued)$/, '') || ''; // -shut は、この操作でパスワードの入口が閉じた印。-rescued は、パスキーの代わりにリカバリーコードで入った印
       // 管理・本人確認の戻り先や旧アプリからの「アカウントの管理」は、計測無しの /account/ へ引き継ぐ
       if (!retried && result && (result === 'manage' || result.startsWith('confirm-') || ['linked', 'unlinked', 'unlinked-pending', 'passkey-done', 'passkey-removed', 'in-use', 'mismatch', 'too-new', 'too-new-email', 'too-new-password', 'too-new-totp', 'other-email', 'link-again', 'link-pending'].includes(result))) {
         location.replace('/account/' + location.hash);
@@ -21024,7 +21024,7 @@ function accountExitControls(container, addButton, cancel) {
         : !same ? tr(`Switched to ${account.user.name}. `, `${account.user.name} に切り替えました。`) + syncStarted
         : tr('This is the same account as before.', '前と同じアカウントです。')
           + (['google', 'github', 'line'].includes(again) ? tr(` To use another ${methodName(again)} account, switch accounts at ${methodName(again)} first.`, `別の ${methodName(again)} アカウントを使うには、先に ${methodName(again)} 側で切り替えてください。`) : '');
-      const told = shut ? ' ' + shutNote() : '';
+      const told = shut ? ' ' + shutNote() : rescued ? tr(' Within 1 hour, remove the passkey you lost and create a new one in Manage account.', ' 1時間以内に、「アカウントの管理」で失くしたパスキーを外して、新しいパスキーを作ってください。') : '';
       if (good) showToast(done + told, 'info');
       if (result === 'sign-in' && !account.user) {
         setAccountNote('');

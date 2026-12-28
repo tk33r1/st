@@ -553,20 +553,29 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 .account-qr { display: block; width: 200px; height: 200px; margin: 0 auto var(--space-16); border-radius: var(--radius-md); background: #fff }
 #account-options .account-key { margin: 0 0 var(--space-10); color: var(--text-color); font: 600 var(--fs-md)/var(--leading-body) var(--font-mono); text-align: center; overflow-wrap: anywhere; user-select: all }
 .account-codes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--space-4) var(--space-16);
+  display: flex;
+  align-items: flex-start;
   margin: 0 0 var(--space-16);
-  padding: var(--space-16);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-color);
+}
+.account-codes ul {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-4) var(--space-16);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-12) 0 var(--space-12) var(--space-16);
   list-style: none;
   color: var(--text-color);
   font: 600 var(--fs-md)/var(--leading-body) var(--font-mono);
-  text-align: center;
   user-select: text;
 }
+#account-options .account-copy { display: grid; place-items: center; flex: none; width: var(--control-touch); height: var(--control-touch); padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--secondary-color) }
+#account-options .account-copy:hover { color: var(--text-color) }
+.account-copy svg { width: 18px; height: 18px; stroke-width: 1.8 }
 .account-tools { display: flex; gap: var(--space-8); margin: var(--space-10) 0 var(--space-16) }
 #account-options .account-tools button { flex: 1; min-height: 36px }
 #account-options .account-tools .setting-name { text-align: center }
