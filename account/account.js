@@ -1078,7 +1078,7 @@
         actions.append(big('cancel', tr('Cancel', 'キャンセル'), () => { keepApp(null); showAccountView('manage', 'totp'); }), next); accountOptions.append(actions);
       }
     } else if (proving) {
-      const [heading, lead, label, run, back = 'totp'] = coding ? [addTitle(), addGuide(), tr('Continue', '進む'), code => accountStart(adding ? 'link' : 'passkey', adding || undefined, { code: code.trim() }, 'totp-next'), 'manage'] : {
+      const [heading, lead, label, run, back = 'totp'] = coding ? [addTitle(), tr('Enter a code to confirm it’s you. ', '本人確認のコードを入れてください。') + addGuide(), tr('Continue', '進む'), code => accountStart(adding ? 'link' : 'passkey', adding || undefined, { code: code.trim() }, 'totp-next'), 'manage'] : {
         'totp-change': [tr('Set up your authenticator app again', '認証アプリを登録し直す'), tr('Once you finish, your old codes and recovery codes stop working, and your other devices are signed out.', '登録し直すと、前の登録と回復コードは使えなくなり、ほかの端末はサインアウトします。'), tr('Continue', '進む'), accountPair],
         'totp-codes': [tr('Make new recovery codes', '回復コードを作り直す'), tr('Your current codes will stop working.', 'いまのコードは使えなくなります。'), tr('Make new codes', '作り直す'), accountNewCodes],
         'totp-remove': [tr('Remove your authenticator app', '認証アプリを外す'), (bare ? tr('We will no longer ask for a code when you sign in.', 'サインインのときに、コードを聞かなくなります。') : tr('We will ask for a code by email, and only when you sign in with your password.', 'コードを聞くのは、パスワードでサインインするときだけになり、メールで送ります。')) + tr(' Your recovery codes are deleted too.', '回復コードも消えます。'), tr('Remove', '外す'), accountRemoveApp]
