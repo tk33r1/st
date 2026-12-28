@@ -1,7 +1,7 @@
 // 見本だけの偽のサーバー。main には入れない。?who= google（Google だけ） / app（認証アプリを登録済み） / pwd（パスワード）で始める
 (() => {
   if (new URLSearchParams(location.search).has('narrow')) sessionStorage.setItem('preview.narrow', '1');
-  if (sessionStorage.getItem('preview.narrow')) document.documentElement.style.zoom = innerWidth / 360; // 500px までしか狭くできないブラウザで、幅360pxと同じ組み方を見る
+  if (sessionStorage.getItem('preview.narrow')) document.body.style.cssText = 'width:360px;margin:0 auto'; // 500px までしか狭くできないブラウザで、幅360pxと同じ組み方を見る
   const KEY = 'preview.two-step', q = new URLSearchParams(location.search), who = q.get('who');
   const start = { google: { methods: ['google'] }, app: { methods: ['google'], totp: true }, pwd: { methods: ['passkey'], password: true } };
   if (who && start[who]) { sessionStorage.setItem(KEY, JSON.stringify(start[who])); }
