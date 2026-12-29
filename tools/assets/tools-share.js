@@ -254,7 +254,7 @@
       trigger.click();
       return true;
     }
-    global.open('https://ko-fi.com/tk33r1', '_blank', 'noopener');
+    global.open('https://ko-fi.com/shinyatakeda', '_blank', 'noopener');
     return false;
   }
 
