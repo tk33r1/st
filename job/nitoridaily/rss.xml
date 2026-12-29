@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 28 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 28 Dec 2026 06:18:54 +0900</lastBuildDate>
+    <pubDate>Tue, 29 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Tue, 29 Dec 2026 09:53:19 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月29日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261229/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261229/</guid>
+      <pubDate>Tue, 29 Dec 2026 08:00:00 +0900</pubDate>
+      <description>半固体モバイルバッテリーや2026年の売れ筋1位家具など、安全性や実用性を前面に出した商品開発がヒットを支えています。 年末年始の価格施策が集中しており、ポケットコイル座椅子の値下げやN+の10%OFFなど、期間限定の販促で購買を促す動きが目立ちます。</description>
+    </item>
     <item>
       <title>2026年12月28日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261228/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261215/</guid>
       <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
       <description>ニトリが臼式ミル搭載の全自動コーヒーメーカーを14,900円で発売し、家電カテゴリーでも価格訴求と小型設計を両立させる商品開発を進めています。 「けやき」監修のラーメンや江坂店・DORA内出店など、家具専門の枠を超えた食品コラボと出店拡大が同時に報じられました。</description>
-    </item>
-    <item>
-      <title>2026年12月14日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261214/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261214/</guid>
-      <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
-      <description>冬の室内干しや軽量食器など、季節需要と日常の使い勝手を捉えた低価格の定番商品が、SNSや口コミで「この値段でこの品質」と評価を広げている。 大規模クリアランス（最大約1000アイテム・最大40％OFF）や島忠の「爆安挑戦セール」第12弾など、価格施策を重ねて在庫回転と会員接点の強化を図る動きが目立つ。</description>
     </item>
   </channel>
 </rss>

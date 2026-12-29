@@ -1,5 +1,180 @@
 [
   {
+    "date": "20261229",
+    "title": "2026年12月29日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "半固体モバイルバッテリーや2026年の売れ筋1位家具など、安全性や実用性を前面に出した商品開発がヒットを支えています。 年末年始の価格施策が集中しており、ポケットコイル座椅子の値下げやN+の10%OFFなど、期間限定の販促で購買を促す動きが目立ちます。",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "半固体モバイルバッテリーや2026年の売れ筋1位家具など、安全性や実用性を前面に出した商品開発がヒットを支えています。",
+      "年末年始の価格施策が集中しており、ポケットコイル座椅子の値下げやN+の10%OFFなど、期間限定の販促で購買を促す動きが目立ちます。",
+      "品薄だった『たい焼きクッション』の再入荷や、TikTokでの反響が示すように、生活者の話題化と在庫補充の連動が販売機会を広げています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ポケットコイル座椅子が8991円に値下げ 12月31日まで",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-04",
+        "summary": "ニトリの「ポケットコイル座椅子」が9990円から8991円に値下げされ、2026年12月31日まで販売されることをLIMOが紹介しました。座面は厚さ約22cmで、つなげて広く使える点が特徴です。年末の購入需要を取り込む期間限定の価格施策として位置づけられます。",
+        "why_it_matters": "ポケットコイルという構造的な品質を保ったまま約1000円の値下げを行う施策は、年末の買い回り需要を取り込む価格戦略の典型です。期間限定という時間軸を示すことで、来店と購買の決断を促す効果があります。単価の高い家具でも、明確な価格訴求が有効であることを示しています。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "座椅子",
+          "期間限定"
+        ],
+        "search_terms": [
+          "座椅子 値下げ 期間限定",
+          "price cut floor chair",
+          "Nitori seasonal pricing"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE5BZHdqTWpjSGVjMzhiZkRqeVFPTG9kRk54Q3FsZW5MdlJ3LWFubnJNczVGcWZkalZrRjVtSEFsRHYwYnlyR05vSTlWeFY?oc=5",
+        "source_pub_ts": 1798495800
+      },
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "アパレルPB「N+」が元日から10%OFF 2点以上・税込5000円以上で全品対象",
+        "original_title": "",
+        "source": "ママリ",
+        "source_id": "JP-12",
+        "summary": "ニトリの衣料ブランド「N+」が元日から10%OFFになるとママリが伝えました。対象は2点以上かつ税込5000円以上の購入で、全品が対象です。年始に衣類の買い足し需要が高まるなか、まとめ買いを促す仕組みとして注目されます。",
+        "why_it_matters": "2点以上・5000円以上という条件は、客単価の向上と在庫消化を同時に狙うまとめ買い型の価格設計です。PBであるN+を値引きで訴求することで、家具・家電の初売り来店者を衣料へ回遊させる効果も期待できます。SPAとして価格と粗利を自社で調整できる強みが、こうした柔軟な販促を支えています。",
+        "tags": [
+          "ニトリ",
+          "N+",
+          "PB",
+          "初売り",
+          "価格戦略"
+        ],
+        "search_terms": [
+          "N+ 10%OFF 初売り",
+          "apparel private brand discount",
+          "Nitori N+ New Year sale"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiO0FVX3lxTFA0YW1KLVFjbjNMQlVKX3Nic244WnpKVUdHNldDX1JUVDFNbk12ZzNiOG40ZkRzTmd0YTVZ?oc=5",
+        "source_pub_ts": 1798435240
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリ、税込1990円の半固体モバイルバッテリーが登場 燃えにくいゲル状電池を採用",
+        "original_title": "",
+        "source": "家電 Watch",
+        "source_id": "JP-14",
+        "summary": "ニトリの半固体モバイルバッテリーが1990円で登場したと、家電 Watchが報じました。電池に燃えにくいゲル状のものを採用している点が特徴です。リチウムイオン電池の発火事故が注目されるなか、安全性を前面に出した低価格の家電として関心が寄せられています。",
+        "why_it_matters": "PB家電で安全性という技術的な価値を低価格で打ち出す動きは、ニトリの商品開発力の表れです。SPAとして企画から調達まで一貫して管理できる強みを生かせば、生活者の不安を解消する新カテゴリーを素早く広げられます。安全性への関心が高い層に向け、価格と安心を両立させた提案が今後の鍵になるでしょう。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "モバイルバッテリー",
+          "PB"
+        ],
+        "search_terms": [
+          "半固体 モバイルバッテリー",
+          "solid-state power bank",
+          "Nitori portable battery safety"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE9sdWNKUDd3VGZ4MkZHd2UxMlRvMXU2XzZ1bGVZUkNZTFdHX1RhajVJYlI0V3VwU2JYN2ZHNnUzYnNydXZPYXBiVlB6anNpMjZsQjJOcG9xT2hZb0JLRDFvZVR2MWpBRm8?oc=5",
+        "source_pub_ts": 1798416240
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "2026年の部門別売れ筋1位は家具 座り心地ソファや大容量収納ベッドが支持",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-16",
+        "summary": "ニトリが2026年に売れ行きが好調だった家具の部門別売れ筋1位を発表したと、ライブドアニュースが伝えました。座り心地の良いソファやイスに加え、大容量収納ベッドが注目を集めたとされています。年間の売上動向をもとにしたランキングとみられ、同社のヒット商品の傾向を示すものです。",
+        "why_it_matters": "部門ごとの売れ筋1位が座り心地と収納機能に集まったことは、暮らしの課題を一品で解決したいという生活者のニーズを捉えた結果と読めます。SPAとして企画から販売まで自社で磨き込める強みが、ヒット家具の継続的な創出につながっています。来期は収納と快適性を掛け合わせた売場提案を強化する余地があるでしょう。",
+        "tags": [
+          "ニトリ",
+          "ヒット商品",
+          "家具",
+          "売れ筋"
+        ],
+        "search_terms": [
+          "売れ筋ランキング 家具",
+          "best-selling furniture ranking",
+          "Nitori furniture hit products"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTFBVeF9Fc2V3UWt5MnFKX2dpREVNU2MyQ3RTMUd1eERwbk9XMTUtZ2tPNU1EQTEtYUxNQWk2SDZaSVZwN2UxcjJxS0lvazJERUlna2FORHRRcjY0UTAtNkxXalJPM0wzZnpJRDRxUFlYeDNGbnpCeEdUelA2ZGU?oc=5",
+        "source_pub_ts": 1798405200
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "品薄だった「たい焼きクッション」が再入荷 店頭の光景にも反響",
+        "original_title": "",
+        "source": "山陽新聞",
+        "source_id": "JP-18",
+        "summary": "ニトリで品薄となっていた「たい焼きクッション」が再入荷し、店頭に並ぶ様子にも反響が広がっていると山陽新聞が報じました。SNSでは「思っている何倍もたい焼き」といった声が上がっています。欠品が続いていた商品が戻ったことで、購入機会を待っていた生活者の関心が再び高まった形です。",
+        "why_it_matters": "品薄からの再入荷と店頭の光景がSNSで拡散したことは、ユーモラスな雑貨が話題化の起点になることを示しています。在庫の再補充が需要喚起に直結するため、欠品と再入荷のタイミングを可視化する情報発信が販売機会を広げます。企画性の高い小物を定番化させる際の参考になる事例です。",
+        "tags": [
+          "ニトリ",
+          "雑貨",
+          "再入荷",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "たい焼きクッション 再入荷",
+          "restocked fish-shaped cushion",
+          "Nitori cushion popularity"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE9TYVZWOWs0eGVPb0p0ci02Y096X2lJbjZRVTJIRGtELTJtZC1NYzNoZVFqTDNWTmlpNkZpSlRtVHV6OFkzSXJ0SDF4TGNZVWRPekE?oc=5",
+        "source_pub_ts": 1798386232
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "「上級国民の友だちをニトリに連れてったら…」TikTokで2.9万回再生の反響",
+        "original_title": "",
+        "source": "TikTok",
+        "source_id": "SNS-01",
+        "summary": "TikTokに投稿された「上級国民の友だちをニトリに連れてったら…」という投稿が、再生数2万9100回、いいね1104件を集めています。投稿文はニトリを身近な生活の場として捉える感覚を端的に示しています。一方でコメントは14件と少なく、再生に比べて共感や議論の広がりは限定的です。",
+        "why_it_matters": "「上級国民」という皮肉めいた言葉とニトリを組み合わせる発想は、ニトリが庶民的で手が届くブランドとして生活者に定着していることを示します。ステータスとは異なる親しみやすさとして受け止められている点は興味深いです。ただし反応の多くは視聴に留まるため、共感を来店や購買へつなぐ導線設計が重要です。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "TikTok",
+          "生活者反響"
+        ],
+        "search_terms": [
+          "ニトリ TikTok 反響",
+          "viral TikTok home furnishing",
+          "Nitori consumer buzz short video"
+        ],
+        "url": "https://www.tiktok.com/@jokyuylrwmy/video/7724299410519100693",
+        "source_pub_ts": 1798453615.0
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "上級国民の友だちをニトリに連れてったら…",
+        "platform": "tiktok",
+        "author": "@友達は上級国民",
+        "url": "https://www.tiktok.com/@jokyuylrwmy/video/7724299410519100693",
+        "likes": 1104,
+        "retweets": 3,
+        "views": 29100,
+        "comments": 14,
+        "posted_on": "2026-12-28 19:26",
+        "captured_at": "2026-12-28T22:54:52.269188+09:00",
+        "text": "上級国民の友だちをニトリに連れてったら…",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261228",
     "title": "2026年12月28日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "「けやき」監修ラーメンの発売報道など、ニトリは家具・日用品の枠を超えて食品や生活全般へ提案領域を広げている。 狭小空間の収納ラックや1万回超の再生を集めた購入品投稿に見られるように、日常の小さな悩みに応える商品が口コミで広がっている。",
