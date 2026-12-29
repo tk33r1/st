@@ -496,6 +496,7 @@ test('アカウントの管理は、いちばん弱い方法に合わせたセ�
   await guide.waitFor({ state: 'visible' });
   await page.evaluate(() => window.__tkAccount.renderAccount(true, 'aal'));
   assert.equal(await guide.isVisible(), true);
+  assert.doesNotMatch(await page.locator('.account-aal-info').textContent(), /リカバリーコード/);
   assert.equal(await page.locator('.account-aal-info a').getAttribute('href'), 'https://pages.nist.gov/800-63-4/sp800-63b.html');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'aal');
   await page.keyboard.press('Enter');

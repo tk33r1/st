@@ -96,7 +96,7 @@
   // パスワードの目安。オフか無いときは null（数えない）、あるか分からないときは undefined
   const passwordAal = () => accountGate === 'open' || accountPassword && accountGate !== 'shut' ? baseAal() : accountGate === 'shut' || accountPassword === false ? null : undefined;
   // セキュリティレベル。入れる方法のうち、いちばん弱いものに合わせる（2026-12-29 の本人の決定）。確かめられないときは undefined。
-  // リカバリーコードは数えない。パスキーか認証アプリのある人は必ず持つので、数えると全員が1になる
+  // リカバリーコードは、認証ではなくアカウントの復旧なので数えない（4.2）
   const accountAal = () => {
     const { methods } = account.user, levels = [...methods.includes('passkey') ? [passwordAal()] : [], ...methods.some(method => method !== 'passkey') ? [baseAal()] : [], ...accountPasskeys.map(passkeyAal)].filter(level => level !== null);
     return levels.includes(1) ? 1 : typeof accountPasskey === 'boolean' && levels.length && !levels.includes(undefined) ? Math.min(...levels) : undefined;
@@ -1325,7 +1325,7 @@
       aal(info.firstChild, whole || !['asking', undefined].includes(accountPasskey) && tr('Unknown', '不明'));
       info.querySelector('p').innerHTML = tr('The weakest link drags down your overall strength. Based on <a>NIST&nbsp;SP&nbsp;800&#8288;-&#8288;63B&#8288;-&#8288;4</a>.', '最も弱い輪に、全体の強さは引きずられます。<a>NIST&nbsp;SP&nbsp;800&#8288;-&#8288;63B&#8288;-&#8288;4</a> をもとにしています。');
       Object.assign(info.querySelector('a'), { href: 'https://pages.nist.gov/800-63-4/sp800-63b.html', target: '_blank', rel: 'noopener' });
-      for (const [level, what] of [['AAL1', tr('Social sign-in, password, recovery code', 'ソーシャルログイン、パスワード、リカバリーコード')], ['AAL2', tr('Synced passkey, authenticator app + AAL1', '同期パスキー、認証アプリ+AAL1')], ['AAL3', tr('Non-synced passkey, hardware authenticator', '非同期パスキー、ハードウェア認証器')]])
+      for (const [level, what] of [['AAL1', tr('Social sign-in, password', 'ソーシャルログイン、パスワード')], ['AAL2', tr('Synced passkey, authenticator app + AAL1', '同期パスキー、認証アプリ+AAL1')], ['AAL3', tr('Non-synced passkey, hardware authenticator', '非同期パスキー、ハードウェア認証器')]])
         info.lastChild.append(Object.assign(document.createElement('dt'), { textContent: level }), Object.assign(document.createElement('dd'), { textContent: what }));
       accountOptions.append(info);
       const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
