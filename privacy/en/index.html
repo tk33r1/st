@@ -26,7 +26,7 @@
   </header>
   <main>
       <h1>Privacy Policy</h1>
-      <p class="meta">Effective / Last updated <time datetime="2026-12-29">December 29, 2026</time> · <a href="/privacy/" lang="ja">日本語</a></p>
+      <p class="meta">Effective / Last updated <time datetime="2026-12-30">December 30, 2026</time> · <a href="/privacy/" lang="ja">日本語</a></p>
       <p class="meta">This English translation is provided for reference. In the event of any discrepancy, the <a href="/privacy/">Japanese version</a> prevails.</p>
       <p>Shinya Takeda (the “Operator”) handles personal information for tk.st accounts, MAGI, and analytics as described below. Information entered in other features is handled according to the notices on each respective page.</p>
       <h2 id="s1">1. Information Handled for Accounts</h2>
@@ -42,6 +42,7 @@
           <tr><th scope="row">Cookie (random value) for browsers where you entered an authenticator code, and last sign-in timestamp (only if you enable an authenticator app)</th><td data-label="Purpose">Recognizing whether a browser is new, so we do not ask for a code repeatedly on the same browser</td><td data-label="Stored at">Browser; hash and timestamp only at tk.st (Cloudflare)</td></tr>
           <tr><th scope="row">Encrypted authenticator app secret, registration timestamp, irreversibly hashed recovery codes, and the number of wrong entries in a row (only if you use a passkey or enable an authenticator app)</th><td data-label="Purpose">Verifying your identity when signing in from a new browser, adding a sign-in method, or signing in with your password when you cannot use your passkey</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
           <tr><th scope="row">Encrypted temporary permission token from Auth0 (only while you add a passkey)</th><td data-label="Purpose">Registering the passkey you create to your account</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
+          <tr><th scope="row">Display settings while adding a passkey (light/dark mode and accent color; only while you add a passkey)</th><td data-label="Purpose">Keeping your chosen tk.st appearance when opening the passkey creation page (passkey.auth.tk.st); not used for authentication decisions</td><td data-label="Stored at">Temporarily at tk.st (Cloudflare) during the transaction and passed in the URL when redirecting to passkey.auth.tk.st (not saved to your profile or logs)</td></tr>
           <tr><th scope="row">Completed meditation stage and update timestamp</th><td data-label="Purpose">Carrying over progress and unlocked features</td><td data-label="Stored at">tk.st (Cloudflare) while signed in; also stored in the browser tab</td></tr>
           <tr><th scope="row">Achievements earned on the home page, their timestamps, and partial progress (e.g., opened file names, visited dates)</th><td data-label="Purpose">Displaying achievements and carrying them over across devices</td><td data-label="Stored at">tk.st (Cloudflare) while signed in; also stored in your browser</td></tr>
           <tr><th scope="row">Irreversibly hashed source IP address</th><td data-label="Purpose">Rate limiting and abuse prevention</td><td data-label="Stored at">tk.st (Cloudflare)</td></tr>
@@ -95,6 +96,7 @@
           <tr><th scope="row">Records of browsers where you entered an authenticator code</th><td data-label="Retention Period">Up to approximately 180 days from last sign-in, or until you sign out of all devices or remove your authenticator app</td></tr>
           <tr><th scope="row">Password-reset request timestamps</th><td data-label="Retention Period">Until changed, or approx. 8 days if unchanged</td></tr>
           <tr><th scope="row">Result of confirming it’s you when adding a passkey (including an encrypted temporary permission token)</th><td data-label="Retention Period">Until the passkey is added, or up to approx. 2 hours if you stop partway</td></tr>
+          <tr><th scope="row">Display settings while adding a passkey (light/dark mode and accent color)</th><td data-label="Retention Period">Until you finish confirming your identity and move to the passkey creation page (removed at redirect; if you stop partway, removed by scheduled cleanup after the transaction expires—normally 10 minutes, or up to 1 hour if code verification is needed)</td></tr>
           <tr><th scope="row">Hashed IP addresses (rate limiting)</th><td data-label="Retention Period">Approx. 8 days</td></tr>
           <tr><th scope="row">Sign-in and account-change logs</th><td data-label="Retention Period">Up to 7 days</td></tr>
           <tr><th scope="row">MAGI rate-limit records (including IP address)</th><td data-label="Retention Period">Approx. 8 days</td></tr>

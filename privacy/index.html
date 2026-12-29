@@ -26,7 +26,7 @@
   </header>
   <main>
       <h1>個人情報保護方針</h1>
-      <p class="meta">制定日・改定日 <time datetime="2026-12-29">2026年12月29日</time> · <a href="/privacy/en/" lang="en">English</a></p>
+      <p class="meta">制定日・改定日 <time datetime="2026-12-30">2026年12月30日</time> · <a href="/privacy/en/" lang="en">English</a></p>
       <p>武田 伸也（以下「運営者」）は、tk.st のアカウント、MAGI、アクセス解析での個人情報を次のとおり扱います。ほかの機能で入力する情報は、それぞれのページの説明に従って扱います。</p>
       <h2 id="s1">1. アカウントで扱う情報</h2>
       <table>
@@ -41,6 +41,7 @@
           <tr><th scope="row">認証アプリのコードを入れたことのあるブラウザを見分ける Cookie（ランダムな値）と、最後にサインインした日時（認証アプリを登録した方だけ）</th><td data-label="使う目的">初めてのブラウザかを見分け、同じブラウザで何度もコードを聞かないこと</td><td data-label="保存する場所">ブラウザ。照合用の値と日時だけを tk.st（Cloudflare）に保存</td></tr>
           <tr><th scope="row">認証アプリの鍵（暗号にしたもの）と登録した日時、元に戻しにくい形に変えたリカバリーコードと、続けてまちがえた回数（パスキーを使っているか、認証アプリを登録した方だけ）</th><td data-label="使う目的">初めてのブラウザから入るとき、サインインの方法を足すとき、パスキーを使えずにパスワードで入るときに、ご本人かを確かめること</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
           <tr><th scope="row">パスキーを追加するときの、Auth0 の一時的な許可の値（暗号にしたもの。パスキーを追加するときだけ）</th><td data-label="使う目的">選んだ保存先のパスキーを、本人のアカウントに登録すること</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
+          <tr><th scope="row">パスキーを追加するときの表示設定（明暗・アクセント色。パスキーを追加するときだけ）</th><td data-label="使う目的">パスキーを作る画面（passkey.auth.tk.st）へ移動したあとも、tk.st で選んでいた見た目を保つこと（認証の判定には使いません）</td><td data-label="保存する場所">tk.st（Cloudflare）に取引の間だけ一時保存し、passkey.auth.tk.st への移動時の URL に引き渡します（プロフィールや記録には残しません）</td></tr>
           <tr><th scope="row">瞑想を完遂した段階と更新日時</th><td data-label="使う目的">進捗と解放した機能の引き継ぎ</td><td data-label="保存する場所">サインイン中は tk.st（Cloudflare）。ブラウザのタブにも進捗を保存</td></tr>
           <tr><th scope="row">トップページで取った実績とその日時、途中まで集めたもの（開いたファイルの名前、訪れた日など）</th><td data-label="使う目的">実績の表示と、ほかの端末への引き継ぎ</td><td data-label="保存する場所">サインイン中は tk.st（Cloudflare）。ブラウザにも保存</td></tr>
           <tr><th scope="row">接続元の IP アドレスを、元に戻しにくい形に変えた値</th><td data-label="使う目的">回数の制限、不正利用の防止</td><td data-label="保存する場所">tk.st（Cloudflare）</td></tr>
@@ -94,6 +95,7 @@
           <tr><th scope="row">認証アプリのコードを入れたことのあるブラウザの記録</th><td data-label="期間">最後にサインインしてから最長約180日。すべての端末からサインアウトするか、認証アプリを外すと、その時点で消します</td></tr>
           <tr><th scope="row">パスワードを変えるメールを頼んだ日時</th><td data-label="期間">変えるまで。変えないときは約8日</td></tr>
           <tr><th scope="row">パスキーを追加するときの本人確認の結果（暗号にした一時的な許可の値を含みます）</th><td data-label="期間">追加が終わるまで。途中でやめたときは、最長約2時間</td></tr>
+          <tr><th scope="row">パスキーを追加するときの表示設定（明暗・アクセント色）</th><td data-label="期間">本人確認が終わってパスキーを作る画面へ移動するまで（移動時に削除。途中でやめたときは、取引の期限（通常10分、コード確認を含む場合は最長1時間）を過ぎたあとの定期の片付けで削除）</td></tr>
           <tr><th scope="row">IP アドレスを変えた値</th><td data-label="期間">約8日</td></tr>
           <tr><th scope="row">サインインと、アカウントを変える操作の記録</th><td data-label="期間">最長7日</td></tr>
           <tr><th scope="row">MAGI の利用の上限を管理する記録（IP アドレスを含みます）</th><td data-label="期間">約8日</td></tr>

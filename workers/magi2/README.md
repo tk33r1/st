@@ -503,7 +503,7 @@ Anthropicのデータの扱いは [APIの保持期間](https://privacy.claude.co
 
 Webとアプリのメニュー「バグを報告」は `POST /magi2/bug-report` へ入力本文と明示的に選んだ添付画像だけを送る。
 本文は空欄不可・Unicodeコードポイントで2000文字まで。会話履歴や会話内の画像は自動では添えず、報告の本文と添付画像はDBやログに保存しない。
-既存のOrigin/APIキー認可を使い、D1の `rate_limit` でIPごと5通・全体20通/日（UTC）に制限する。Originは名乗れるので、全体の上限はResendの無料枠（100通/日）より十分低くし、同じ `RESEND_API_KEY` で送る残高切れ・上限の通知の枠を残す。
+既存のOrigin/APIキー認可を使い、D1の `rate_limit` でIPごと5通・全体10通/日（UTC）に制限する。Originは名乗れるので、全体の上限はResendの無料枠（100通/日）を共有するaccountsや残高切れ・上限の通知の枠を報告で使い切らせない水準に抑える。
 Resendで固定宛先 `magi@tk.st` へ送り、`RESEND_API_KEY` と既存の `ALERT_FROM` を使う。`ALERT_TO` は使わない。
 いずれかのsecretやDBが無い・メール送信が失敗した場合は503を返し、画面は入力を保持する。
 添付はPNG・JPEG・WebPを3枚まで、1枚5MiB・合計10MiB。JSON受信は14MiBまでに制限し、MIME・Base64・ファイル先頭の署名を検査する。SVG・外部URLは受け付けず、添付名はWorkerが `bug-report-<番号>.<拡張子>` に固定する。

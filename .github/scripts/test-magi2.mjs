@@ -7795,6 +7795,19 @@ test('バグ報告: 2000文字を固定宛先へ送り、空欄・超過・未�
   for (let i = 0; i < 4; i++) assert.equal((await w.request('/magi2/bug-report', { message: '報告' })).status, 200);
   assert.equal((await w.request('/magi2/bug-report', { message: '報告' })).status, 429);
   assert.equal(mails.length, 5);
+  // 全体上限は10通/日（別IPで5通追加すると10通に達し、3つ目のIPは429。旧版で既に10通以上でも追加を認めない）
+  for (let i = 0; i < 5; i++) assert.equal((await w.request('/magi2/bug-report', { message: '報告' }, '192.0.2.9')).status, 200);
+  assert.equal((await w.request('/magi2/bug-report', { message: '報告' }, '192.0.2.10')).status, 429);
+  assert.equal(mails.length, 10);
+  const wOver = worker(completion(), (url, options) => {
+    if (url === 'https://api.resend.com/emails') { mails.push(JSON.parse(options.body)); return Response.json({ id: 'test' }); }
+  });
+  Object.assign(wOver.env, { DB: counts(), RESEND_API_KEY: 'test', ALERT_FROM: 'MAGI <magi@tk.st>' });
+  const bugDay = new Date().toISOString().slice(0, 10);
+  wOver.env.DB.rows.set(`bug-report:global|${bugDay}`, 12);
+  assert.equal((await wOver.request('/magi2/bug-report', { message: '報告' }, '192.0.2.11')).status, 429);
+  assert.equal(mails.length, 10);
+  w.env.DB.rows.delete(`bug-report:global|${bugDay}`);
   // 失敗はログに段階と状態だけを残す（報告の本文は出さない）。メールの応答本文は読まずに閉じる
   const logs = []; w.ctx.console.log = (...a) => logs.push(a.slice(1));
   let cancelled = 0;

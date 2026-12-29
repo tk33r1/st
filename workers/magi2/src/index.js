@@ -140,10 +140,10 @@ async function handleBugReport(request, env, { requestId, cors, log = () => {} }
   }
   try {
     const day = utcDay();
-    // 匿名の入口なので、IPごと5通・全体20通/日に制限する。Origin は名乗れるので、全体の上限は Resend の無料枠（100通/日）より
-    // 十分に低くし、同じキーで送る残高切れ・上限の通知（sendAlert）の枠を報告で使い切らせない
+    // 匿名の入口なので、IPごと5通・全体10通/日に制限する。Origin は名乗れるので、全体の上限は Resend の無料枠（100通/日）を
+    // 共有する accounts（80通）・Auth0・残高切れ通知の枠を報告で使い切らせない水準に抑える
     // 1つの文で両方を進める（全体の上限の後は、利用者の枠も書き換えない）
-    if ((await countUpPair(env.DB, `bug-report:${quotaKey(request)}`, 'bug-report:global', day, 5, 20)).limited) {
+    if ((await countUpPair(env.DB, `bug-report:${quotaKey(request)}`, 'bug-report:global', day, 5, 10)).limited) {
       return httpError(429, { stage: 'rate_limit', code: 'report_limit', message: '送信の上限に達しました。時間を置いてお試しください', retryable: true }, requestId, cors);
     }
     const response = await fetch('https://api.resend.com/emails', {

@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { contrast, sampleCss } from './check-design-system.mjs';
+import { codePage, savePage } from '../../workers/accounts/src/code-page.js';
+import { passkeyPage } from '../../workers/accounts/src/passkey-page.js';
+import { appPage } from '../../workers/accounts/src/app-page.js';
 
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
 const accountRoot = fileURLToPath(new URL('../../account/', import.meta.url));
@@ -433,6 +436,100 @@ test('管理画面の幅320pxで削除確認とエラーの実際の文字色を
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   }
   assert.deepEqual(api.cspViolations, []);
+});
+
+test('管理画面のWorker4ページは全配色・幅320pxでコントラスト4.5以上とキーボード操作・CSPを満たす', async t => {
+  const { page, api } = await accountPage(t);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const baseHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+  const accents = await page.evaluate(() => Object.keys(THEME_COLORS));
+  const externalRequests = [];
+  await page.context().route('http://localhost/user/**', async route => {
+    const reqUrl = new URL(route.request().url());
+    let res;
+    if (reqUrl.pathname === '/user/code') {
+      res = codePage(baseHeaders, { ja: true, path: '/user/code', waiting: true, coded: true, minutes: 10, notice: 'wrong', back: '/account/' });
+    } else if (reqUrl.pathname === '/user/recovery') {
+      res = savePage(baseHeaders, { ja: true, code: 'abcd-efgh-ijkl-mnop', next: '/account/' });
+    } else if (reqUrl.pathname === '/user/app') {
+      res = appPage(baseHeaders);
+    } else if (reqUrl.pathname === '/user/passkey-preview') {
+      res = passkeyPage(baseHeaders, { ja: true, home: 'http://localhost', theme: reqUrl.searchParams.get('t') || '', accent: reqUrl.searchParams.get('a') || '' });
+    } else if (reqUrl.pathname === '/user/api/passkey/new') {
+      return route.fulfill({ status: 500, json: { error: 'busy' } });
+    } else return route.fallback();
+    const headers = Object.fromEntries(res.headers.entries());
+    return route.fulfill({ status: res.status, headers, body: await res.text() });
+  });
+  page.on('request', req => { if (!req.url().startsWith('http://localhost/')) externalRequests.push(req.url()); });
+
+  const measureContrast = async (selectors, mode, accent) => page.evaluate(({ selectors, mode, accent }) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const paint = color => { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+    const cardBg = getComputedStyle(document.querySelector('main')).backgroundColor;
+    return selectors.map(sel => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const style = getComputedStyle(el);
+      paint(cardBg);
+      const bg = paint(style.backgroundColor);
+      const fg = paint(style.color);
+      return { sel, mode, accent, bg, fg, h: el.getBoundingClientRect().height, r: style.borderRadius };
+    }).filter(Boolean);
+  }, { selectors, mode, accent });
+
+  const setPrefs = (mode, accent) => page.evaluate(({ mode, accent }) => {
+    localStorage.setItem('magi_color_mode', mode);
+    localStorage.setItem('tk.accent', accent === 'zen' ? 'blue' : accent);
+    if (accent === 'zen') sessionStorage.setItem('tk.zen', '1');
+    else sessionStorage.removeItem('tk.zen');
+  }, { mode, accent });
+
+  // 1. /user/code（エラー通知含む）: 全20配色で 4.5:1 以上、幅320px、ボタン高さ>=44px、角丸4px、キーボードTabでフォーカス枠1px
+  for (const mode of ['light', 'dark']) {
+    for (const accent of accents) {
+      await setPrefs(mode, accent);
+      await page.goto('http://localhost/user/code');
+      assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent, document.documentElement.hasAttribute('data-zen')]),
+        [mode, accent, accent === 'zen']);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      for (const m of await measureContrast(['h1', '.lead', '.note.bad', 'label', 'input', 'form button:not(.plain)', 'button.plain', '.foot', '.foot a', '.quit a'], mode, accent)) {
+        assert.ok(contrast(m.bg, m.fg) >= 4.5, JSON.stringify(m));
+        if (m.sel.includes('button')) { assert.ok(m.h >= 44, m.sel); assert.equal(m.r, '4px', m.sel); }
+      }
+      if (mode === 'dark' && accent === 'zen') {
+        await page.locator('input#code').focus();
+        await page.keyboard.press('Tab');
+        const [focused, outlineW] = await page.locator('form button:not(.plain)').evaluate(el => [el.matches(':focus-visible'), getComputedStyle(el).outlineWidth]);
+        assert.deepEqual([focused, outlineW], [true, '1px']);
+      }
+    }
+  }
+
+  // 2. /user/recovery・/user/app・passkey-page: ダーク・ZEN・通常色で配色・角丸4px・幅320pxを確認
+  await setPrefs('dark', 'blue');
+  await page.goto('http://localhost/user/recovery');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  for (const m of await measureContrast(['h1', '.lead', 'output', '.button.next'], 'dark', 'blue')) {
+    assert.ok(contrast(m.bg, m.fg) >= 4.5, JSON.stringify(m));
+  }
+  await page.goto('http://localhost/user/app');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  for (const m of await measureContrast(['h1', '.lead', 'a.button'], 'dark', 'blue')) {
+    assert.ok(contrast(m.bg, m.fg) >= 4.5, JSON.stringify(m));
+    if (m.sel === 'a.button') { assert.ok(m.h >= 44); assert.equal(m.r, '4px'); }
+  }
+  for (const [t, a] of [['dark', 'zen'], ['light', 'red'], ['', 'blue']]) {
+    await page.goto(`http://localhost/user/passkey-preview?t=${t}&a=${a}`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), a);
+    assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-zen')), a === 'zen');
+    for (const m of await measureContrast(['h1', '.note.bad', 'button', '.quit a'], t || 'os', a)) {
+      assert.ok(contrast(m.bg, m.fg) >= 4.5, JSON.stringify(m));
+    }
+  }
+  assert.deepEqual(api.cspViolations, []);
+  assert.deepEqual(externalRequests, []);
 });
 
 test('ZENモードは同じタブで復元し、別の利用者への切り替えで解除する', async t => {

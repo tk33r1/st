@@ -40,7 +40,7 @@
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readForm, readJson, sha256, timingSafeEqual } from './util.js';
 import { appPage } from './app-page.js';
-import { codePage, SAVE_PATH, savePage } from './code-page.js';
+import { FIXED_ACCENTS, FIXED_THEMES, SAVE_PATH, codePage, savePage } from './code-page.js';
 import { passkeyPage } from './passkey-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode, sendVerifyCode } from './mail.js';
 import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState, isSecurityKey, SECURITY_KEY } from './oidc.js';
@@ -67,8 +67,9 @@ const CHECK_EVERY = DAY, CHECK_AGAIN = 3600_000; // Auth0 側で止まってい�
 const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外すときの本人確認に使えるまで
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
-const EMAIL_DAILY = { person: 5, line: 10, young: 10, all: 15 };
-const RESET_DAILY = { person: 5, line: 10, young: 10, all: 15 };
+const MAIL_DAILY_ALL = 60;
+const EMAIL_DAILY = { person: 5, line: 5, young: 5, all: 10 };
+const RESET_DAILY = { person: 5, line: 5, young: 5, all: 10 };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 
 const json = (data, status = 200, cookies = []) => {
@@ -87,22 +88,56 @@ const backToPage = (env, state, result, cookies = [], code = '') => {
   return new Response(null, { status: 303, headers });
 };
 
-const counter = env => async (key, limit, amount = 1) => {
+const utcDay = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+const counter = (env, day = utcDay()) => async (key, limit, amount = 1) => {
   const row = await env.DB.prepare(
     `INSERT INTO counters (key, day, count) VALUES (?1, ?2, ?3)
      ON CONFLICT (key, day) DO UPDATE SET count = count + ?3 WHERE count + ?3 <= ?4 RETURNING count`
-  ).bind(key, new Date().toISOString().slice(0, 10), amount, limit).first();
+  ).bind(key, day, amount, limit).first();
   return !!row;
 };
 const ipKey = async (env, request, kind) =>
   `${kind}:${await hmac(env.IP_SALT, ipGroup(request.headers.get('CF-Connecting-IP')))}`;
-// 複数の日次上限を順に数え、途中で超えたら手前までを戻す。送れなかった分も forget() で戻せる
-async function takeQuota(env, used, day) {
-  const forget = names => names.length && env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
+// コード・メール変更・再設定の全体枠を1文で予約する。個別上限と共通上限（mail-all: 60通/日）の両方に空きがあるときだけ加算する
+async function takeSharedMail(env, key, limit, day) {
+  const row = await env.DB.prepare(
+    `INSERT INTO counters (key, day, count)
+     SELECT ?1, ?2, 1
+     WHERE 1 <= ?3
+       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all')), 0) + 1 <= ?4
+     ON CONFLICT (key, day) DO UPDATE SET count = count + 1
+     WHERE counters.count + 1 <= ?3
+       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all')), 0) + 1 <= ?4
+     RETURNING count`
+  ).bind(key, day, limit, MAIL_DAILY_ALL).first();
+  if (row) return { ok: true };
+  const state = await env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN key = ?1 THEN count ELSE 0 END), 0) AS own,
+            COALESCE(SUM(count), 0) AS total
+     FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all')`
+  ).bind(key, day).first();
+  return { ok: false, name: state && state.own < limit && state.total >= MAIL_DAILY_ALL ? 'mail-all' : key };
+}
+// 複数の日次上限を同じ UTC 日で順に数え、途中で超えたら手前までを戻す。送れなかった分も forget() で1回だけ戻せる
+async function takeQuota(env, used, day, { shared = false } = {}) {
+  const count = counter(env, day);
+  const revert = names => names.length && env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
   for (const [at, [name, limit]] of used.entries()) {
-    if (!await counter(env)(name, limit)) { await forget(used.slice(0, at)); return { ok: false, at, name }; }
+    try {
+      if (shared && at === used.length - 1) {
+        const res = await takeSharedMail(env, name, limit, day);
+        if (!res.ok) { await revert(used.slice(0, at)); return { ok: false, at, name: res.name }; }
+      } else if (!await count(name, limit)) {
+        await revert(used.slice(0, at));
+        return { ok: false, at, name };
+      }
+    } catch (error) {
+      await revert(used.slice(0, at)).catch(() => {});
+      throw error;
+    }
   }
-  return { ok: true, forget: () => forget(used) };
+  let undone = false;
+  return { ok: true, forget: () => { if (undone) return; undone = true; return revert(used); } };
 }
 
 // 画面からの更新だけを通す。tk.st のページ以外からは、Origin が合わないか、Cookie が付かない
@@ -137,6 +172,28 @@ const totpOpen = env => asksCode(env) && (env.TOTP_KEY || '').length >= 32;
 const appOpen = env => env.APP_SIGN_IN === 'true';
 // 「パスキーを追加」で、2つ目のパスキーを作る自前のページを使うか（README「初回の準備」の15）。使わない間は、Auth0 の画面が作らせてくれるときだけ足せる
 const adds = env => env.PASSKEY_ADD === 'true' && !!env.PASSKEY_ORIGIN && env.AUTH0_ACCOUNT_API === 'true' && totpOpen(env);
+// パスキー追加時の表示設定（明暗・アクセント）を取引に一時保存するか。先に両形式を読める版（false）と日英の文書を公開してから true にする
+const displays = env => adds(env) && env.PASSKEY_DISPLAY === 'true';
+function cleanDisplay(input) {
+  if (!plainObject(input)) return null;
+  const out = {};
+  if (typeof input.theme === 'string' && Object.hasOwn(FIXED_THEMES, input.theme)) out.theme = FIXED_THEMES[input.theme];
+  if (typeof input.accent === 'string' && Object.hasOwn(FIXED_ACCENTS, input.accent)) out.accent = FIXED_ACCENTS[input.accent];
+  return Object.keys(out).length ? out : null;
+}
+function unpackStart(intent, raw) {
+  if (intent !== 'passkey') return { ok: true, verifier: raw, display: null };
+  if (typeof raw !== 'string') return { ok: false };
+  if (TOKEN.test(raw)) return { ok: true, verifier: raw, display: null };
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return { ok: false }; }
+  if (!plainObject(parsed) || parsed.v !== 1 || typeof parsed.pkce !== 'string' || !TOKEN.test(parsed.pkce)) return { ok: false };
+  return { ok: true, verifier: parsed.pkce, display: cleanDisplay(parsed.display) };
+}
+const onlyParam = (params, name, allowed) => {
+  const values = params.getAll(name);
+  return values.length === 1 && Object.hasOwn(allowed, values[0]) ? allowed[values[0]] : '';
+};
 // 事故のあとで調べるための記録（record）に足すこと。user は誰のものか、result は結果の名前、intent は本人確認の目的。入れてよいのは、決まった語と内部の ID だけ
 const noted = new WeakMap();
 const note = (request, facts) => noted.set(request, { ...noted.get(request), ...facts });
@@ -493,8 +550,9 @@ async function login(request, env, log, ctx) {
   const proof = (link || passkey) && !(held && body.code === undefined) ? await mayAdd(request, env, user, body, log) : null;
   // 足す前の本人確認は、いまのサインインに使った方法の画面へ直接進む。全部の方法が並ぶ画面だと、これから足す方法を選んでしまい、別のアカウントになる
   const mine = body.intent === 'add' ? (own => own.find(one => one.method === seats.get(request)?.state.by) || own[0])(await methodsOf(env, user.id)) : null;
+  const display = passkey && displays(env) ? cleanDisplay({ theme: body.theme, accent: body.accent }) : null;
   const { url, browser } = await begin(env, { signup, connection: mine ? connectionOf(env, mine.method) : connection, ...mine && { ask: false }, mark: page && '.' + page, hint, adding, lang },
-    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : passkey && proof ? CODED : one }).catch(async error => { await proof?.undo(); throw error; });
+    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : passkey && proof ? CODED : one, display }).catch(async error => { await proof?.undo(); throw error; });
   if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
 }
@@ -521,12 +579,13 @@ async function mayAdd(request, env, user, { intent, method, code }, log) {
   return { undo: () => env.DB.prepare('UPDATE login_transactions SET used = 2 WHERE state_hash = ?1 AND used = 1').bind(confirmed.state_hash).run() };
 }
 // 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
-async function begin(env, options, { intent, userId = null, method = null, browser = randomToken() }) {
+async function begin(env, options, { intent, userId = null, method = null, browser = randomToken(), display = null }) {
   const start = await authorizeRequest(env, options), span = spanOf(intent, start.state);
+  const verifier = intent === 'passkey' && display ? JSON.stringify({ v: 1, pkce: start.verifier, display }) : start.verifier;
   await env.DB.prepare(
     `INSERT INTO login_transactions (state_hash, browser_hash, intent, user_id, method, nonce, verifier, expires_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
-  ).bind(await sha256(start.state), await sha256(browser), intent, userId, method, start.nonce, start.verifier, Date.now() + span).run();
+  ).bind(await sha256(start.state), await sha256(browser), intent, userId, method, start.nonce, verifier, Date.now() + span).run();
   return { url: start.url, browser: cookie(BROWSER, browser, span / 1000) };
 }
 
@@ -634,8 +693,11 @@ async function callback(request, env, log, ctx) {
   const verify = VERIFY.includes(transaction.intent);
   if (!allowed(env, transaction.intent) || pageOf(state) === APP_PATH && !appOpen(env)) return back('failed', done);
 
+  const start = unpackStart(transaction.intent, transaction.verifier);
+  if (!start.ok) { log('redeem_failed', 'invalid_verifier'); return again('failed'); }
+
   let identity;
-  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify || transaction.intent === 'passkey' && adds(env) && 'started' }); }
+  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: start.verifier, started, fresh: verify || transaction.intent === 'passkey' && adds(env) && 'started' }); }
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return again('failed'); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
@@ -702,7 +764,7 @@ async function callback(request, env, log, ctx) {
       if (!target) return back(unlinking ? 'unlinked' : email || open || totp ? 'failed' : 'passkey-removed', done); // ほかの画面で、もう外れていた
       if (tooNew(target, proof)) return back(email ? 'too-new-email' : open ? 'too-new-password' : totp ? 'too-new-totp' : 'too-new', done);
     }
-    const page = markOf(state)[1] || '', key = await sha256(state), proven = { issuer: identity.issuer, sub: identity.sub, name: identity.name, ...adding && { token: await seal(env, user.id, identity.token, 'token'), started, ...lang && { lang } } };
+    const page = markOf(state)[1] || '', key = await sha256(state), proven = { issuer: identity.issuer, sub: identity.sub, name: identity.name, ...adding && { token: await seal(env, user.id, identity.token, 'token'), started, ...lang && { lang }, ...start.display && { display: start.display } } };
     // パスワードを知った他人は、tk.st に戻らずに自分のパスキーを作れるので、開いたままの画面でも本人確認を通れてしまう。確かめていないパスキーが1つでもあれば（聞けないときも）、サインインと同じコードを聞く。
     // どのパスキーを使ったかは分からないので、確かめたものを使った本人にも聞く。認証アプリのコードは、覚えたブラウザでも聞く（開いたままの画面が、そのブラウザ）
     // パスキーを足すときは、足したものを確かめたことにするので、パスワードで確かめた人にもメール／認証アプリのコードを聞く。
@@ -778,11 +840,16 @@ const holdCode = async (env, browser, key, userId, entry) => env.DB.batch([
     .bind(userId, JSON.stringify({ ...entry, mail: null, tries: 0 }), Math.min(entry.until, Date.now() + MAIL_CODE), key)]);
 // 本人確認を済ませる。確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき。どの方法で確かめたか（proven）は、要らなくなった verifier に置き換えて残す
 async function finishVerify(request, env, key, browser, page, { intent, method }, proven) {
-  if (intent === 'passkey') proven.until = Date.now() + TRANSACTION; // 選び直して延ばせるのは、ここまで
-  await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1, verifier = ?3 WHERE state_hash = ?2').bind(Date.now() + CONFIRM, key, JSON.stringify(proven)).run();
+  const { display, ...stored } = proven;
+  if (intent === 'passkey') stored.until = Date.now() + TRANSACTION; // 選び直して延ばせるのは、ここまで
+  await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1, verifier = ?3 WHERE state_hash = ?2').bind(Date.now() + CONFIRM, key, JSON.stringify(stored)).run();
   if (intent === 'passkey') {
     note(request, { result: 'passkey-choose' });
-    return new Response(null, { status: 303, headers: { ...HEADERS, Location: `${env.PASSKEY_ORIGIN}/${proven.lang ? '?l=' + proven.lang : ''}`, 'Set-Cookie': cookie(BROWSER, browser, CONFIRM / 1000) } });
+    const next = new URL('/', env.PASSKEY_ORIGIN), safe = cleanDisplay(display);
+    if (stored.lang === 'ja' || stored.lang === 'en') next.searchParams.set('l', stored.lang);
+    if (safe?.theme) next.searchParams.set('t', safe.theme);
+    if (safe?.accent) next.searchParams.set('a', safe.accent);
+    return new Response(null, { status: 303, headers: { ...HEADERS, Location: next.toString(), 'Set-Cookie': cookie(BROWSER, browser, CONFIRM / 1000) } });
   }
   return backToPage(env, '.' + page, 'confirm-' + intent + (['unlink', 'add'].includes(intent) ? '-' + method : ''), [cookie(BROWSER, browser, CONFIRM / 1000)]);
 }
@@ -890,18 +957,18 @@ const langIn = request => { const lang = new URL(request.url).searchParams.get('
 const signInHash = (env, key, code) => hmac(env.IP_SALT, `signin:${key}:${code}`);
 const WAITING = 'browser_hash = ?1 AND used = 5 AND expires_at > ?2';
 const waitingKeys = async request => { const browser = readCookie(request, BROWSER); return [browser ? await sha256(browser) : '', Date.now()]; };
-// 送れるのは1日に、1人が同じ回線で入れないまま5通、どの回線からでも合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で70通まで。
+// 送れるのは1日に、1人が同じ回線で入れないまま5通、どの回線からでも合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で50通まで（メール変更・再設定との共通枠は60通）。
 // 5通のほうは、入れたら数え直す。回線ごとに分けるのは、パスワードを知った他人が使い切っても、本人がほかの回線から入れるように。新しいパスワードを決めると、その人の分は全部数え直す（freshCodes）。
-// Resend の無料プランは1日100通で、Auth0 の登録と決め直しのメールも同じ枠なので、だれかが使い切れないようにする（会員が増えて有料にしたら、70を上げる）
-const CODE_DAILY = { person: 5, day: 10, line: 20, young: 20, all: 70 };
+// Resend の無料プランは1日100通で、Auth0 の登録・再設定やほかの Worker も同じ枠を使うため、accounts 全体の受付上限を80通（共通60＋知らせ15＋停止通知5）に抑える
+const CODE_DAILY = { person: 5, day: 10, line: 20, young: 20, all: 50 };
 // コードを送り、画面に出す知らせの名前を返す
 async function mailSignIn(request, env, key, log) {
   const before = await env.DB.prepare('SELECT t.user_id, t.verifier, t.expires_at, u.created_at FROM login_transactions t JOIN users u ON u.id = t.user_id WHERE t.state_hash = ?1 AND t.used = 5').bind(key).first();
   if (!before) return 'failed';
-  const id = before.user_id, day = new Date().toISOString().slice(0, 10);
+  const id = before.user_id, day = utcDay(), count = counter(env, day);
   // はっきり断られた分は数えないので、試す回数にも別の上限を置く
   const line = async kind => `${await ipKey(env, request, kind)}:${id}`;
-  if (!await counter(env)(await line('code-try'), 30) || !await counter(env)('code-tries:' + id, 100)) { log('code_limit', 'code-try'); return 'many'; }
+  if (!await count(await line('code-try'), 30) || !await count('code-tries:' + id, 100)) { log('code_limit', 'code-try'); return 'many'; }
   const { sub, until, via, verify } = JSON.parse(before.verifier);
   if (until - Date.now() < 3 * 60_000) return 'late'; // 送っても、入れる時間が無い
   const used = [[await line('code'), CODE_DAILY.person], ['code-day:' + id, CODE_DAILY.day], [await ipKey(env, request, 'code-line'), CODE_DAILY.line],
@@ -909,18 +976,23 @@ async function mailSignIn(request, env, key, log) {
   let email = '';
   try { email = await emailOf(await management(env), [sub]); } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
   if (!email) return 'unsent';
-  const forget = names => env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
-  for (const [at, [name, limit]] of used.entries()) if (!await counter(env)(name, limit)) { if (at) { log('code_limit', name.split(':')[0]); await forget(used.slice(0, at)); } return at < 2 && via === 'password' ? 'own' : 'many'; } // own は、この人の分だけを使い切り、パスワードを決め直せば戻るとき
+  const quota = await takeQuota(env, used, day, { shared: true });
+  if (!quota.ok) { if (quota.at) log('code_limit', quota.name.split(':')[0]); return quota.at < 2 && via === 'password' ? 'own' : 'many'; } // own は、この人の分だけを使い切り、パスワードを決め直せば戻るとき
   // 送る前に置く。前のコードは、ここで使えなくなる
   const code = sixDigits(), hash = await signInHash(env, key, code), expires = Math.min(until, Date.now() + MAIL_CODE);
-  await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash).run();
+  try {
+    await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash).run();
+  } catch (error) {
+    await quota.forget().catch(() => {});
+    throw error;
+  }
   try { await (verify ? sendVerifyCode : sendSignInCode)(env, email, code, { minutes: Math.floor((expires - Date.now() + 1000) / 60_000), password: via === 'password' }); return 'sent'; }
   catch (error) {
     log('mail_failed', String(error?.message).slice(0, 80));
     if (!/^mail_\d+$/.test(error?.message)) return 'unsure'; // 返事だけが届かず、メールは届いていることがある
     // はっきり断られたら、送る前に戻す（前のコード、試した回数、期限も）
     await env.DB.prepare("UPDATE login_transactions SET verifier = ?2, expires_at = ?3 WHERE state_hash = ?1 AND used = 5 AND json_extract(verifier, '$.mail') = ?4").bind(key, before.verifier, before.expires_at, hash).run();
-    await forget(used);
+    await quota.forget();
     return 'unsent';
   }
 }
@@ -1149,27 +1221,23 @@ const NOTICE_DAILY = { person: 5, all: 15, young: 5, blocked: 5 };
 // to は、アドレスを聞く方法（Auth0 の sub）を、先に見る順に。もう消えていて聞けないときは、先に聞いておいたアドレス（{ email }）
 async function notify(env, userId, to, kind, log, { limit = NOTICE_DAILY.person, method, code, own } = {}) {
   if (!deletable(env) || !env.RESEND_API_KEY || !(to.email || to.length)) return;
-  const counted = [], day = new Date().toISOString().slice(0, 10);
-  let sending = false;
-  // 送らなかった分は数えない
-  const forget = async () => counted.length && env.DB.batch(counted.map(name => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
+  const day = utcDay();
+  let sending = false, quota = null;
   try {
     const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
     // コードを止めた知らせは、ほかの知らせの枠に入れない（送れないと、本人が使えないコードを持ち続ける）。1人1日1通、全員で5通まで
     const used = own ? [[`notice-blocked:${userId}`, 1], ['notice-blocked', NOTICE_DAILY.blocked]] : [[`notice-${kind}:${userId}`, limit], [`notice:${userId}`, NOTICE_DAILY.person], ...Date.now() - created < 7 * DAY ? [['notice-young', NOTICE_DAILY.young]] : [], ['notice-all', NOTICE_DAILY.all]];
-    for (const [name, most] of used) {
-      if (!await counter(env)(name, most)) { log('code_limit', name.split(':')[0]); return void await forget(); }
-      counted.push(name);
-    }
+    quota = await takeQuota(env, used, day);
+    if (!quota.ok) { log('code_limit', quota.name.split(':')[0]); return; }
     const email = to.email || await emailOf(await management(env), [].concat(to));
-    if (!email) return void await forget();
+    if (!email) return void await quota.forget();
     const left = kind.startsWith('recovery') ? await recoveryLeft(env, userId) : 0;
     sending = true;
     await sendNotice(env, email, kind, { left, method, code });
     return true;
   } catch (error) {
     log('notice_failed', String(error?.message).slice(0, 80));
-    if (!sending || /^mail_\d+$/.test(error?.message)) await forget().catch(() => {});
+    if (!sending || /^mail_\d+$/.test(error?.message)) await quota?.forget()?.catch?.(() => {});
     else return true; // 返事だけが届かなかったときは、届いていることがある
   }
 }
@@ -1666,16 +1734,18 @@ async function mailPassword(request, env, log) {
   const [own] = await methodsOf(env, user.id);
   if (own?.method !== 'passkey') throw new HttpError(409, 'no_password');
   if (guarded(env) && await gateOf(env, user.id) === 'shut') throw new HttpError(409, 'password_off'); // 決めても入れない
-  // 送れたのは1日5通まで（回線・新規アカウント・全体の上限も置く）。はっきり断られた分は数えないので、試す回数にも別の上限を置く
-  if (!await counter(env)('password-try:' + user.id, 20) || !await counter(env)(await ipKey(env, request, 'password-try-line'), 40)) throw new HttpError(429, 'too_many_mails');
+  // 送れたのは1日5通まで（回線・新規アカウント・全体・共通枠の上限も置く）。はっきり断られた分は数えないので、試す回数にも別の上限を置く
+  const day = utcDay(), count = counter(env, day);
+  if (!await count('password-try:' + user.id, 20) || !await count(await ipKey(env, request, 'password-try-line'), 40)) throw new HttpError(429, 'too_many_mails');
   const failed = error => { log('mail_failed', String(error?.message).slice(0, 80)); return new HttpError(502, 'mail_failed'); };
   const email = await management(env).then(call => emailOf(call, [own.sub])).catch(error => { throw failed(error); });
   if (!email) throw failed();
-  const day = new Date().toISOString().slice(0, 10), { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(user.id).first();
+  const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(user.id).first();
   const used = [['password-mail:' + user.id, RESET_DAILY.person], [await ipKey(env, request, 'password-line'), RESET_DAILY.line], ...Date.now() - created < 7 * DAY ? [['password-young', RESET_DAILY.young]] : [], ['password-all', RESET_DAILY.all]];
-  const quota = await takeQuota(env, used, day);
+  const quota = await takeQuota(env, used, day, { shared: true });
   if (!quota.ok) { if (quota.at) log('code_limit', quota.name.split(':')[0]); throw new HttpError(429, 'too_many_mails'); }
-  await markReset(env, user.id, true); // 送ったあとに書けないと、変わっても気付けない
+  try { await markReset(env, user.id, true); } // 送ったあとに書けないと、変わっても気付けない
+  catch (error) { await quota.forget().catch(() => {}); throw error; }
   let unsure = false;
   try { await mailReset(env, email); }
   catch (error) {
@@ -1927,21 +1997,27 @@ async function mailing(request, env) {
 }
 async function mailCode(request, env, log) {
   const { user, email, browser, keys, before, sub } = await mailing(request, env);
-  // 送れたのは1日5通まで（回線・新規アカウント・全体の上限も置く）。はっきり断られた分は数えないので、試す回数にも別の上限を置き、Auth0 を呼ぶ前に見る
-  const day = new Date().toISOString().slice(0, 10);
-  if (!await counter(env)('email-try:' + user.id, 20) || !await counter(env)(await ipKey(env, request, 'email-try-line'), 40)) throw new HttpError(429, 'too_many_mails');
+  // 送れたのは1日5通まで（回線・新規アカウント・全体・共通枠の上限も置く）。はっきり断られた分は数えないので、試す回数にも別の上限を置き、Auth0 を呼ぶ前に見る
+  const day = utcDay(), count = counter(env, day);
+  if (!await count('email-try:' + user.id, 20) || !await count(await ipKey(env, request, 'email-try-line'), 40)) throw new HttpError(429, 'too_many_mails');
   if ((await emailOf(await management(env), [sub])).toLowerCase() === email) throw new HttpError(400, 'same_email');
   const saved = JSON.parse(before.verifier), until = saved.until || Date.now() + EMAIL_UNTIL;
   if (until - Date.now() < 60_000) throw new HttpError(403, 'confirm_required');
   const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(user.id).first();
   const used = [['email:' + user.id, EMAIL_DAILY.person], [await ipKey(env, request, 'email-line'), EMAIL_DAILY.line], ...Date.now() - created < 7 * DAY ? [['email-young', EMAIL_DAILY.young]] : [], ['email-all', EMAIL_DAILY.all]];
-  const quota = await takeQuota(env, used, day);
+  const quota = await takeQuota(env, used, day, { shared: true });
   if (!quota.ok) { if (quota.at) log('code_limit', quota.name.split(':')[0]); throw new HttpError(429, 'too_many_mails'); }
   const code = sixDigits(), expires = Math.min(until, Date.now() + MAIL_CODE);
   // 送る前に置く。前のコードは、ここで使えなくなる
   const hash = await mailHash(env, user, email, code);
-  const row = await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = json_set(verifier, '$.mail', ?5, '$.tries', 0, '$.until', ?6) WHERE ${MAILING} RETURNING 1`)
-    .bind(...keys, expires, hash, until).first();
+  let row;
+  try {
+    row = await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = json_set(verifier, '$.mail', ?5, '$.tries', 0, '$.until', ?6) WHERE ${MAILING} RETURNING 1`)
+      .bind(...keys, expires, hash, until).first();
+  } catch (error) {
+    await quota.forget().catch(() => {});
+    throw error;
+  }
   if (!row) { await quota.forget(); throw new HttpError(403, 'confirm_required'); }
   let unsure = false;
   try { await sendCode(env, email, code); }
@@ -2091,7 +2167,12 @@ async function handle(request, env, pathname, ctx) {
 // 別のホストには、パスキーを作るページだけを出す。API は tk.st でしか答えない
 function elsewhere(request, env, url) {
   if (url.origin !== env.PASSKEY_ORIGIN || request.method !== 'GET' || url.pathname !== '/') return json({ error: 'not_found' }, 404);
-  return passkeyPage(HEADERS, { ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request), home: env.PUBLIC_ORIGIN });
+  return passkeyPage(HEADERS, {
+    ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request),
+    home: env.PUBLIC_ORIGIN,
+    theme: onlyParam(url.searchParams, 't', FIXED_THEMES),
+    accent: onlyParam(url.searchParams, 'a', FIXED_ACCENTS),
+  });
 }
 
 export default {

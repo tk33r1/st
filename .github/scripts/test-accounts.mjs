@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { accountFindings, palettes, sampleCss } from './check-design-system.mjs';
+import { accountFindings, declarations, palettes, sampleCss } from './check-design-system.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -17,6 +17,7 @@ const worker = (await import(new URL('workers/accounts/src/index.js', root))).de
 const totp = await import(new URL('workers/accounts/src/totp.js', root));
 const { ipGroup, sha256 } = await import(new URL('workers/accounts/src/util.js', root));
 const { management, userState } = await import(new URL('workers/accounts/src/oidc.js', root));
+const { STYLE: WORKER_STYLE, THEME_SCRIPT: WORKER_THEME_SCRIPT } = await import(new URL('workers/accounts/src/code-page.js', root));
 console.log = console.error = () => {};
 
 const ORIGIN = 'https://tk.st', DOMAIN = 'auth.example.test', CLIENT = 'client-1', TENANT = 'tenant.example.test';
@@ -1307,7 +1308,7 @@ test('メールのコード: コードを入れずに作ったパスキーでは
 test('メールのコード: 同じ回線と全員の上限で止め、延ばせる時間にも終わりがある', async () => {
   const ctx = setup(CODE), pwd = { ...passkey, [VIA]: 'pwd' }, used = key => ctx.env.DB.db.prepare('SELECT count FROM counters WHERE key LIKE ?').get(key)?.count; await browser(ctx).signIn(pwd);
   const pc = browser(ctx); await pc.finish(await pc.start(), pwd); assert.deepEqual([used('code:%'), used('code-line:%'), used('code-all')], [1, 1, 1]);
-  ctx.env.DB.db.exec("UPDATE counters SET count = 70 WHERE key = 'code-all'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many'); assert.deepEqual([used('code:%'), used('code-line:%')], [1, 1]);
+  ctx.env.DB.db.exec("UPDATE counters SET count = 50 WHERE key = 'code-all'"); assert.equal(where(await codeAnswer(pc, { send: '1' })), '/user/code?s=many'); assert.deepEqual([used('code:%'), used('code-line:%')], [1, 1]);
   const late = browser(ctx); assert.equal(await late.finish(await late.start(), pwd), '/user/code?s=many');
   const html = await (await late.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(); assert.doesNotMatch(html, /id="code"/); assert.match(html, /明日お試しください/);
   assert.match(await (await pc.send('GET', '/user/code?s=many', { headers: { 'Accept-Language': 'ja' } })).text(), /id="code"/);
@@ -2093,7 +2094,10 @@ test('パスキーを追加: よそのページ・別の人・時間切れ・閉
   assert.equal((await place(me, '', {}, { method: 'OPTIONS', origin: 'https://evil.test' })).status, 404);
   const elsewhere = (path, init) => worker.fetch(new Request(PLACE + path, init), ctx.env); assert.equal((await elsewhere('/user/api/session')).status, 404); assert.equal((await elsewhere('/', { method: 'POST' })).status, 404);
   const page = await elsewhere('/?l=ja'), html = await page.text(); assert.match(html, /パスキーを作成</); assert.match(page.headers.get('Content-Security-Policy'), /connect-src https:\/\/tk\.st;.*form-action 'self';.*frame-ancestors 'none'/); assert.ok(!page.headers.getSetCookie().length);
-  const [, script] = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html); assert.doesNotThrow(() => new vm.Script(script)); assert.match(read('workers/accounts/src/passkey-page.js'), /const RUN = String\.raw`/); assert.match(await (await elsewhere('/?l=en')).text(), /Create a passkey</);
+  const scripts = [...html.matchAll(/<script nonce="([^"]+)">([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length >= 1);
+  for (const [, , code] of scripts) assert.doesNotThrow(() => new vm.Script(code));
+  assert.match(read('workers/accounts/src/passkey-page.js'), /const RUN = String\.raw`/); assert.match(await (await elsewhere('/?l=en')).text(), /Create a passkey</);
   const guest = Object.assign(browser(ctx), { env: ctx.env }); assert.equal((await place(guest)).error, 'signed_out');
   assert.equal((await place(me, '/verify', MADE)).error, 'busy'); assert.equal((await place(me, '/verify', { credential: { ...MADE.credential, id: '<' } })).error, 'invalid_credential'); // 値を取る前と、形の違うもの
   assert.equal((await place(me)).status, 200); db.exec("UPDATE login_transactions SET expires_at = 1 WHERE intent = 'passkey'"); assert.equal((await place(me)).error, 'confirm_required'); assert.equal((await place(me, '/verify', MADE)).error, 'confirm_required'); assert.equal(ctx.auth0.adds.length, 1);
@@ -2865,8 +2869,12 @@ test('アプリとWebアプリ: メールのコードのあとは、始めた画
 
 test('アプリへ戻るページは、外の資産を読まず、アプリを名指しで開く', async () => {
   const ctx = setup(), response = await browser(ctx).send('GET', '/user/app', { site: 'none' }), html = await response.text();
-  assert.match(response.headers.get('Content-Security-Policy'), /default-src 'none'/); assert.doesNotMatch(html, /src=|https?:/);
-  const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html)[1], link = { href: '' }, code = 'c'.repeat(43);
+  assert.match(response.headers.get('Content-Security-Policy'), /default-src 'none'[\s\S]*form-action 'none'/);
+  assert.equal(response.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');
+  assert.doesNotMatch(html, /src=|https?:|#15803d|999px/);
+  const scripts = [...html.matchAll(/<script nonce="([^"]+)">([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 2);
+  const script = scripts[1][2], link = { href: '' }, code = 'c'.repeat(43);
   const run = hash => { link.href = 'old'; vm.runInNewContext(script, { navigator: { language: 'ja' }, history: { replaceState() {} }, location: { hash, host: 'tk.st', pathname: '/user/app' }, document: { querySelector: () => link } }); return link.href; };
   assert.equal(run('#account=signed-in&code=' + code), 'intent://tk.st/user/app?account=signed-in&code=' + code + '#Intent;scheme=https;package=st.tk.magi;end');
   assert.equal(run('#account=signed-in;package=evil'), 'old');
@@ -3169,7 +3177,7 @@ test('レビュー修正 High #4: メール変更・パスワード再設定の�
   assert.equal((await me.send('POST', '/user/api/email', { body: { email: 'next@example.com' } })).status, 502);
   assert.equal(ctx.env.DB.db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key IN ('email-all', 'email-young') OR key LIKE 'email:%' OR key LIKE 'email-line:%'").get().n, 0);
   ctx.auth0.mailStatus = 0;
-  for (const [key, limit] of [['email-all', 15], ['email-young', 10]]) {
+  for (const [key, limit] of [['email-all', 10], ['email-young', 5]]) {
     ctx.env.DB.db.exec('DELETE FROM counters');
     ctx.env.DB.db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, ?3)').run(key, day, limit);
     assert.equal((await me.send('POST', '/user/api/email', { body: { email: 'next@example.com' } })).status, 429, key);
@@ -3182,7 +3190,7 @@ test('レビュー修正 High #4: メール変更・パスワード再設定の�
   pCtx.auth0.emails['auth0|1'] = 'me@example.com';
   await pUser.signIn(PWD);
   await pUser.session();
-  for (const [key, limit] of [['password-all', 15], ['password-young', 10]]) {
+  for (const [key, limit] of [['password-all', 10], ['password-young', 5]]) {
     pCtx.env.DB.db.exec('DELETE FROM counters');
     pCtx.env.DB.db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, ?3)').run(key, day, limit);
     assert.equal((await pUser.send('POST', '/user/api/password/mail', { body: {} })).status, 429, key);
@@ -3399,4 +3407,381 @@ test('レビュー修正 フロントエンド: アカウント切替の ended �
   assert.match(manageJs, /data-value="email-code"[^>]*maxlength="12"/);
   const debugBlock = manageJs.slice(manageJs.indexOf('window.__tkAccount ='));
   assert.match(debugBlock, /\(\(\{ csrf, \.\.\.rest \}\) => rest\)\(account\)/);
+});
+
+// ── 段階2: Worker 4画面のテーマ統一・COOP・CSP、パスキー追加の表示引き継ぎ、メール共通枠 ──
+function workerTokenMismatches(html, css) {
+  const bySelector = {};
+  for (const d of declarations(css)) if (d.prop.startsWith('--')) (bySelector[d.selector] ??= {})[d.prop] = d.value;
+  const base = bySelector[':root'] || {}, dark = { ...base, ...bySelector['[data-theme="dark"]'] };
+  const zenLight = bySelector['html[data-zen][data-theme="light"]'] || {}, zenDark = bySelector['html[data-zen][data-theme="dark"]'] || {};
+  const expected = palettes(html), out = [];
+  for (const [name, vars] of Object.entries(expected)) {
+    const [mode, accent] = name.split('・'), isDark = mode === '暗', isZen = accent === 'zen';
+    const accentRule = accent === 'green' ? {} : bySelector[`[data-theme="${isDark ? 'dark' : 'light'}"][data-accent="${accent}"]`] || {};
+    const actual = { ...(isDark ? dark : base), ...(isZen ? (isDark ? zenDark : zenLight) : {}), ...accentRule };
+    const required = Object.keys(base);
+    for (const prop of required) {
+      if (actual[prop] !== vars[prop]) out.push(`${name}: ${prop} が不一致（Worker=${actual[prop]} / top=${vars[prop]}）`);
+    }
+    for (const prop of ['--primary-color', '--primary-bg', '--primary-bg-hover']) {
+      if (actual[prop] !== vars[prop]) out.push(`${name}: ${prop} が不一致（Worker=${actual[prop]} / top=${vars[prop]}）`);
+    }
+  }
+  return out;
+}
+
+test('段階2: Worker 4画面のトークンがトップの DS_TOKENS・THEME_COLORS と一致し、COOP・応答ごとの nonce・CSP を満たす', async () => {
+  const topHtml = read('index.html');
+  assert.deepEqual(workerTokenMismatches(topHtml, WORKER_STYLE), []);
+  // わざと値をずらすと検査が落ちること
+  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('#08734f', '#15803d')).length > 0);
+  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('#60a5fa', '#3b82f6')).length > 0);
+  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('#121b30', '#111111')).length > 0);
+  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('1px solid var(--primary-color)', '3px solid #08734f')).length > 0);
+
+  const ctx = setup({ ...ADDS }), me = browser(ctx);
+  const pages = [
+    ['/user/code', () => me.send('GET', '/user/code?l=ja'), { connect: false, form: /^'self'$/ }],
+    ['/user/recovery', () => me.send('GET', '/user/recovery?l=ja'), { connect: false, form: /^'self'$/ }],
+    ['/user/app', () => me.send('GET', '/user/app', { site: 'none' }), { connect: false, form: /^'none'$/ }],
+    ['passkey.auth.tk.st', () => worker.fetch(new Request(PLACE + '/?l=ja&t=dark&a=blue'), ctx.env), { connect: true, form: /^'self'$/ }],
+  ];
+  for (const [label, fetchPage, expect] of pages) {
+    const r1 = await fetchPage(), r2 = await fetchPage();
+    assert.equal(r1.headers.get('Cross-Origin-Opener-Policy'), 'same-origin', label);
+    assert.equal(r1.headers.get('Cache-Control'), 'no-store', label);
+    const csp1 = r1.headers.get('Content-Security-Policy'), csp2 = r2.headers.get('Content-Security-Policy');
+    assert.match(csp1, /default-src 'none'/, label);
+    assert.match(csp1, /base-uri 'none'/, label);
+    assert.match(csp1, /frame-ancestors 'none'/, label);
+    assert.doesNotMatch(csp1, /unsafe-inline/i, label);
+    const nonce1 = /script-src 'nonce-([^']+)'/.exec(csp1)?.[1], nonce2 = /script-src 'nonce-([^']+)'/.exec(csp2)?.[1];
+    assert.ok(nonce1 && nonce2 && nonce1 !== nonce2, label + ' per-response nonce');
+    assert.equal(/style-src 'nonce-([^']+)'/.exec(csp1)?.[1], nonce1, label);
+    const connectSrc = /connect-src ([^;]+)/.exec(csp1)?.[1] || '';
+    assert.equal(connectSrc, expect.connect ? ORIGIN : '', label);
+    assert.match(/form-action ([^;]+)/.exec(csp1)?.[1] || '', expect.form, label);
+    const html = await r1.text();
+    const styles = [...html.matchAll(/<style nonce="([^"]+)">([\s\S]*?)<\/style>/g)];
+    const scripts = [...html.matchAll(/<script nonce="([^"]+)">([\s\S]*?)<\/script>/g)];
+    assert.equal(styles.length, 1, label);
+    assert.equal(styles[0][1], nonce1, label);
+    assert.deepEqual(workerTokenMismatches(topHtml, styles[0][2]), [], label);
+    assert.ok(scripts.length >= 1, label);
+    for (const [, n, code] of scripts) {
+      assert.equal(n, nonce1, label);
+      assert.doesNotThrow(() => new vm.Script(code), label);
+    }
+    assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i, label);
+    assert.doesNotMatch(html, /googletagmanager|ahrefs|clarity|<script[^>]+src=/i, label);
+  }
+
+  // 同一オリジン用の描画前テーマスクリプト: localStorage/sessionStorage と保存禁止フォールバック
+  const runTheme = (local, tab, dark) => {
+    const root = { dataset: {}, hasAttribute: k => k === 'data-zen' && 'zen' in root.dataset };
+    const meta = { content: '' };
+    const storage = values => values === null ? { getItem() { throw new Error('blocked'); } } : { getItem: k => values[k] ?? null };
+    vm.runInNewContext(WORKER_THEME_SCRIPT, {
+      document: { documentElement: root, querySelector: () => meta },
+      localStorage: storage(local), sessionStorage: storage(tab),
+      matchMedia: () => ({ matches: dark, addEventListener() {} }), addEventListener() {},
+    });
+    return [root.dataset, meta.content];
+  };
+  assert.deepEqual(runTheme(null, null, true), [{ theme: 'dark', accent: 'green' }, '#181d21']);
+  assert.deepEqual(runTheme(null, null, false), [{ theme: 'light', accent: 'green' }, '#f5f7f8']);
+  assert.deepEqual(runTheme({ magi_color_mode: 'dark', 'tk.accent': 'blue' }, {}, false), [{ theme: 'dark', accent: 'blue' }, '#181d21']);
+  assert.deepEqual(runTheme({ magi_color_mode: 'light', 'tk.accent': 'zen' }, { 'tk.zen': '0' }, true), [{ theme: 'light', accent: 'green' }, '#f5f7f8']);
+  assert.deepEqual(runTheme({ magi_color_mode: 'dark', 'tk.accent': 'pink' }, { 'tk.zen': '1' }, false), [{ theme: 'dark', accent: 'zen', zen: '' }, '#121b30']);
+  assert.deepEqual(runTheme({ magi_color_mode: 'light', 'tk.accent': 'pink' }, { 'tk.zen': '1' }, true), [{ theme: 'light', accent: 'zen', zen: '' }, '#f3efe5']);
+});
+
+test('段階2: パスキー追加の表示設定引き継ぎ（切戻し版・新旧形式・コード確認/再送・直接アクセス・破損拒否）', async () => {
+  // 0. wrangler.toml は段階2初回として PASSKEY_DISPLAY="false"（両形式読み・旧形式書き）
+  assert.match(read('workers/accounts/wrangler.toml'), /^PASSKEY_DISPLAY\s*=\s*"false"/m);
+  // 1. PASSKEY_DISPLAY="false": 表示設定を送っても旧形式（43文字）で書き、既存の JSON 新形式はそのまま読める
+  {
+    const { ctx, me, begin } = await addUser({ PASSKEY_DISPLAY: 'false' });
+    const url = await me.start({ intent: 'passkey', page: 'account', lang: 'ja', theme: 'dark', accent: 'blue' });
+    const row = ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'passkey' AND used = 0").get();
+    assert.match(row.verifier, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(await me.finish(url, KEYED), PLACE + '/?l=ja');
+    // 手動で新形式 JSON の取引（used=0）を置いても PASSKEY_DISPLAY="false" のまま正常に読んで引き継げる
+    const url2 = await me.start({ intent: 'passkey', page: 'account', lang: 'ja' });
+    const row2 = ctx.env.DB.db.prepare("SELECT state_hash, verifier FROM login_transactions WHERE intent = 'passkey' AND used = 0").get();
+    ctx.env.DB.db.prepare('UPDATE login_transactions SET verifier = ? WHERE state_hash = ?')
+      .run(JSON.stringify({ v: 1, pkce: row2.verifier, display: { theme: 'dark', accent: 'zen' } }), row2.state_hash);
+    assert.equal(await me.finish(url2, KEYED), PLACE + '/?l=ja&t=dark&a=zen');
+    const saved2 = JSON.parse(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'passkey' AND used = 2").get().verifier);
+    assert.equal('display' in saved2, false);
+    assert.equal(ctx.exchanges.at(-1).code_verifier, row2.verifier);
+    void begin;
+  }
+
+  // 2. PASSKEY_DISPLAY="true": 直接遷移・部分不正の個別破棄・旧画面・他用途・ログ/DB非保存
+  {
+    const lines = [], origLog = console.log;
+    console.log = (...w) => lines.push(w.join(' '));
+    try {
+      const { ctx, me } = await addUser({ PASSKEY_DISPLAY: 'true' });
+      const u1 = await me.start({ intent: 'passkey', page: 'account', lang: 'ja', theme: 'dark', accent: 'blue' });
+      const r1 = ctx.env.DB.db.prepare("SELECT verifier, nonce FROM login_transactions WHERE intent = 'passkey' AND used = 0").get();
+      const parsed1 = JSON.parse(r1.verifier);
+      assert.deepEqual([parsed1.v, parsed1.display], [1, { theme: 'dark', accent: 'blue' }]);
+      assert.match(parsed1.pkce, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal(await sha256(parsed1.pkce), u1.searchParams.get('code_challenge'));
+      assert.equal(u1.searchParams.get('nonce'), r1.nonce);
+      assert.equal(await me.finish(u1, KEYED), PLACE + '/?l=ja&t=dark&a=blue');
+      assert.equal(ctx.exchanges.at(-1).code_verifier, parsed1.pkce);
+      const u2row = JSON.parse(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'passkey' AND used = 2").get().verifier);
+      assert.equal('display' in u2row, false);
+      assert.doesNotMatch(lines.join('\n'), /t=dark|a=blue|"display"/);
+
+      // 不正な項目は個別に捨て、両方不正または省略なら旧形式文字列のまま
+      const uPart1 = await me.start({ intent: 'passkey', page: 'account', lang: 'en', theme: 'evil', accent: 'zen' });
+      assert.equal(await me.finish(uPart1, KEYED), PLACE + '/?l=en&a=zen');
+      const uPart2 = await me.start({ intent: 'passkey', page: 'account', lang: 'ja', theme: 'light', accent: 'toString' });
+      assert.equal(await me.finish(uPart2, KEYED), PLACE + '/?l=ja&t=light');
+      const uOld = await me.start({ intent: 'passkey', page: 'account', lang: 'ja' });
+      assert.match(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE used = 0").get().verifier, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal(await me.finish(uOld, KEYED), PLACE + '/?l=ja');
+      const uBadBoth = await me.start({ intent: 'passkey', page: 'account', theme: ['dark'], accent: 'bad' });
+      assert.match(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE used = 0").get().verifier, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal(await me.finish(uBadBoth, KEYED), PLACE + '/');
+      // ほかの intent では常に旧形式文字列
+      await me.start({ intent: 'delete', page: 'account', theme: 'dark', accent: 'blue' });
+      assert.match(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'delete' AND used = 0").get().verifier, /^[A-Za-z0-9_-]{43}$/);
+    } finally { console.log = origLog; }
+  }
+
+  // 3. メールコード確認＋再送を経由しても表示設定が引き継がれる
+  {
+    const { ctx, me } = await addUser({ PASSKEY_DISPLAY: 'true' }, []);
+    const u = await me.start({ intent: 'passkey', page: 'account', lang: 'ja', theme: 'dark', accent: 'pink' });
+    assert.equal(await me.finish(u, PWD), '/user/code?s=sent&p=account&l=ja');
+    assert.equal(where(await codeAnswer(me, { send: '1' })), '/user/code?s=sent&p=account&l=ja');
+    const code = /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+    assert.equal((await codeAnswer(me, { code })).headers.get('Location'), PLACE + '/?l=ja&t=dark&a=pink');
+    const u2row = JSON.parse(ctx.env.DB.db.prepare("SELECT verifier FROM login_transactions WHERE intent = 'passkey' AND used = 2").get().verifier);
+    assert.equal('display' in u2row, false);
+  }
+
+  // 4. TOTP コード・リカバリーコード確認を経由しても表示設定が引き継がれる
+  {
+    const { ctx, me } = await addUser({ PASSKEY_DISPLAY: 'true' });
+    ctx.env.DB.db.exec('UPDATE identities SET created_at = 1');
+    const { secret, codes } = await withApp(ctx, me, KEYED), { sub, [VIA]: _, ...unknown } = KEYED;
+    const u1 = await me.start({ intent: 'passkey', page: 'account', lang: 'ja', theme: 'dark', accent: 'zen' });
+    assert.match(await me.finish(u1, { sub, ...unknown }), /^\/user\/code\?s=app/);
+    assert.equal((await codeAnswer(me, { code: appCode(secret) })).headers.get('Location'), PLACE + '/?l=ja&t=dark&a=zen');
+    const u2 = await me.start({ intent: 'passkey', page: 'account', lang: 'en', theme: 'light', accent: 'cyan' });
+    assert.match(await me.finish(u2, { sub, ...unknown }), /^\/user\/code\?s=app/);
+    assert.equal((await codeAnswer(me, { recovery: codes[0] })).headers.get('Location'), PLACE + '/?l=en&t=light&a=cyan');
+  }
+
+  // 5. 期限切れ・PASSKEY_ADD 途中切替・破損取引・display だけ破損
+  {
+    const { ctx, me } = await addUser({ PASSKEY_DISPLAY: 'true' });
+    // 期限切れ
+    const uExp = await me.start({ intent: 'passkey', page: 'account', theme: 'dark', accent: 'blue' });
+    ctx.env.DB.db.exec("UPDATE login_transactions SET expires_at = 1 WHERE used = 0");
+    assert.equal((await me.finish(uExp, KEYED)).replace(ORIGIN, ''), '/account/#account=expired');
+    // PASSKEY_ADD が途中で false になっても新形式の pkce を復元して完了できる
+    const uMid = await me.start({ intent: 'passkey', page: 'account', theme: 'dark', accent: 'blue' });
+    ctx.env.PASSKEY_ADD = 'false';
+    assert.equal((await me.finish(uMid, KEYED)).replace(ORIGIN, ''), '/account/#account=passkey-done');
+    ctx.env.PASSKEY_ADD = 'true';
+    // display だけが壊れていても pkce が正常なら表示設定を捨てて続行
+    const uBadDisplay = await me.start({ intent: 'passkey', page: 'account', lang: 'ja', theme: 'dark', accent: 'blue' });
+    const badDisplayHash = await sha256(uBadDisplay.searchParams.get('state'));
+    const rowGood = ctx.env.DB.db.prepare('SELECT verifier FROM login_transactions WHERE state_hash = ?').get(badDisplayHash);
+    const { pkce } = JSON.parse(rowGood.verifier);
+    ctx.env.DB.db.prepare('UPDATE login_transactions SET verifier = ? WHERE state_hash = ?')
+      .run(JSON.stringify({ v: 1, pkce, display: 'corrupt' }), badDisplayHash);
+    assert.equal(await me.finish(uBadDisplay, KEYED), PLACE + '/?l=ja');
+    // 破損した verifier（未知の v・不正 pkce・壊れた JSON・短縮文字列・非オブジェクト）は Auth0 交換前に失敗
+    for (const bad of [JSON.stringify({ v: 2, pkce }), JSON.stringify({ v: 1, pkce: 'short' }), '{broken', '"just-string"', 'short']) {
+      const uBad = await me.start({ intent: 'passkey', page: 'account', theme: 'dark', accent: 'blue' });
+      const badHash = await sha256(uBad.searchParams.get('state'));
+      ctx.env.DB.db.prepare('UPDATE login_transactions SET verifier = ? WHERE state_hash = ?').run(bad, badHash);
+      const beforeEx = ctx.exchanges.length;
+      assert.equal((await me.finish(uBad, KEYED)).replace(ORIGIN, ''), '/account/#account=failed', bad);
+      assert.equal(ctx.exchanges.length, beforeEx, bad);
+    }
+  }
+
+  // 6. elsewhere() の直接アクセス検証: 許可値・zen・重複・空・未知・インジェクション
+  {
+    const { ctx } = await addUser({ PASSKEY_DISPLAY: 'true' });
+    const get = async path => (await worker.fetch(new Request(PLACE + path), ctx.env)).text();
+    const darkBlue = await get('/?l=ja&t=dark&a=blue');
+    const darkBlueTag = darkBlue.match(/<html[^>]*>/)?.[0] || '';
+    assert.equal(darkBlueTag, '<html lang="ja" data-theme="dark" data-accent="blue">');
+    assert.equal([...darkBlue.matchAll(/<script\b/g)].length, 1); // 明暗指定ありなら fallback スクリプト不要
+    const zenLight = await get('/?l=en&t=light&a=zen');
+    assert.match(zenLight, /<html lang="en" data-theme="light" data-accent="zen" data-zen="">/);
+    const zenMissingTheme = await get('/?a=zen');
+    assert.match(zenMissingTheme, /<html lang="en" data-accent="zen" data-zen="">/);
+    assert.equal([...zenMissingTheme.matchAll(/<script\b/g)].length, 2); // 明暗欠落時は prefers-color-scheme フォールバック
+    // 重複・空・未知・インジェクションはすべて無視され、生のクエリは HTML に出ない
+    for (const q of ['/?t=dark&t=light&a=blue&a=pink', '/?t=&a=', '/?t=evil&a=constructor', '/?t=dark"><script>alert(1)</script>&a=zen"onload=1']) {
+      const html = await get(q);
+      const htmlTag = html.match(/<html[^>]*>/)?.[0] || '';
+      assert.equal(htmlTag, '<html lang="en" data-accent="green">', q);
+      assert.doesNotMatch(html, /alert\(1\)|onload=1|constructor/, q);
+    }
+  }
+});
+
+test('段階2: メール共通枠（60通）の並行予約・個別枠・導入前超過・UTC日付またぎ・通知2枠の独立性', async () => {
+  const day = new Date().toISOString().slice(0, 10);
+  const setupThree = async (startCounts = {}) => {
+    const ctx = setup({ ...CODE }), db = ctx.env.DB.db;
+    ctx.auth0.scope += ' read:users update:users';
+    ctx.auth0.emails = { 'auth0|1': 'u1@example.com', 'auth0|2': 'u2@example.com', 'auth0|3': 'u3@example.com' };
+    const u1 = browser(ctx, '198.51.100.1'), u2 = browser(ctx, '198.51.100.2'), u3 = browser(ctx, '198.51.100.3');
+    const c1 = { sub: 'auth0|1', nickname: 'u1', [VIA]: 'pwd' }, c2 = { sub: 'auth0|2', nickname: 'u2', [VIA]: 'pwd' }, c3 = { sub: 'auth0|3', nickname: 'u3', [VIA]: 'pwd' };
+    await u1.signIn(c1); await u2.signIn(c2); await u3.signIn(c3);
+    // 7日以上前のアカウントにして young 制限を分離する
+    db.exec(`UPDATE users SET created_at = ${Date.now() - 10 * 864e5}`);
+    // u2 はメールアドレス変更の本人確認済み状態にする
+    await u2.finish(await u2.start({ intent: 'email' }), { ...c2, auth_time: nowSeconds() });
+    await u2.session();
+    // u1 は /user/code 待ち状態を作る
+    const u1Wait = browser(ctx, '198.51.100.11');
+    assert.equal(await u1Wait.finish(await u1Wait.start(), c1), '/user/code?s=sent');
+    db.exec('DELETE FROM counters');
+    for (const [k, v] of Object.entries(startCounts)) db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, ?3)').run(k, day, v);
+    ctx.auth0.mails.length = 0; ctx.auth0.resets.length = 0;
+    return { ctx, db, u1Wait, u2, u3 };
+  };
+
+  // 1. 共通枠が 59 通の状態で3経路（code・email・password）から並行予約 → 成功は1件だけ、合計60、落ちた2件は個人/回線枠を戻す
+  {
+    const logs = [], origLog = console.log; console.log = (...w) => logs.push(w.join(' '));
+    try {
+      const { ctx, db, u1Wait, u2, u3 } = await setupThree({ 'code-all': 49, 'email-all': 5, 'password-all': 5 });
+      const [rCode, rEmail, rReset] = await Promise.all([
+        codeAnswer(u1Wait, { send: '1' }).then(r => where(r) === '/user/code?s=sent'),
+        u2.send('POST', '/user/api/email', { body: { email: 'new2@example.com' } }).then(r => r.status === 200),
+        u3.send('POST', '/user/api/password/mail', { body: {} }).then(r => r.status === 200),
+      ]);
+      assert.equal([rCode, rEmail, rReset].filter(Boolean).length, 1);
+      const sum = db.prepare("SELECT SUM(count) AS n FROM counters WHERE day = ? AND key IN ('code-all', 'email-all', 'password-all')").get(day).n;
+      assert.equal(sum, 60);
+      assert.equal(ctx.auth0.mails.length + ctx.auth0.resets.length, 1);
+      // 落ちた2経路は mail-all で止められ、個人枠・回線枠がロールバックされている
+      assert.equal(logs.filter(l => l.includes('code_limit mail-all')).length, 2);
+      if (!rCode) assert.equal(db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key LIKE 'code:%' OR key LIKE 'code-day:%' OR key LIKE 'code-line:%'").get().n, 0);
+      if (!rEmail) assert.equal(db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key LIKE 'email:%' OR key LIKE 'email-line:%'").get().n, 0);
+      if (!rReset) assert.equal(db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key LIKE 'password-mail:%' OR key LIKE 'password-line:%'").get().n, 0);
+    } finally { console.log = origLog; }
+  }
+
+  // 2. 個別枠（code-all=50, email-line=5, password-line=5）と導入前超過（>=60 / >=50）
+  {
+    const logs = [], origLog = console.log; console.log = (...w) => logs.push(w.join(' '));
+    try {
+      const { db, u1Wait, u2, u3 } = await setupThree({ 'code-all': 50 });
+      // code-all は50で止まる（code_limit code-all）が、共通枠に10残るので email と reset は通る
+      assert.equal(where(await codeAnswer(u1Wait, { send: '1' })), '/user/code?s=many');
+      assert.ok(logs.some(l => l.includes('code_limit code-all')));
+      assert.equal((await u2.send('POST', '/user/api/email', { body: { email: 'new2@example.com' } })).status, 200);
+      assert.equal((await u3.send('POST', '/user/api/password/mail', { body: {} })).status, 200);
+
+      // 導入前の超過分（code-all=65）は消さずに保持し、全3経路を止める
+      db.prepare("UPDATE counters SET count = 65 WHERE key = 'code-all' AND day = ?").run(day);
+      assert.equal(where(await codeAnswer(u1Wait, { send: '1' })), '/user/code?s=many');
+      assert.equal((await u2.send('POST', '/user/api/email', { body: { email: 'new2b@example.com' } })).status, 429);
+      assert.equal((await u3.send('POST', '/user/api/password/mail', { body: {} })).status, 429);
+      assert.equal(db.prepare("SELECT count FROM counters WHERE key = 'code-all' AND day = ?").get(day).count, 65);
+      // 1回線の上限（email-line=5, password-line=5）で10通を使い切れない
+      db.exec('DELETE FROM counters');
+      for (const [prefix, run] of [['email-line', () => u2.send('POST', '/user/api/email', { body: { email: 'new2c@example.com' } })],
+        ['password-line', () => u3.send('POST', '/user/api/password/mail', { body: {} })]]) {
+        db.exec('DELETE FROM counters');
+        const key = `${prefix}:${await hmacHash(u2 === u2 ? (prefix === 'email-line' ? '198.51.100.2' : '198.51.100.3') : '')}`;
+        db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, 5)').run(key, day);
+        assert.equal((await run()).status, 429, prefix);
+      }
+    } finally { console.log = origLog; }
+  }
+
+  // 3. 明確な拒否は戻し（共通枠も戻る）、成否不明（タイムアウト）は予約を残す
+  {
+    const { ctx, db, u2, u3 } = await setupThree({ 'code-all': 50, 'email-all': 9 });
+    // 残り1枠で email が Resend 500 → ロールバックされるので次の password reset が成功する
+    ctx.auth0.mailStatus = 500;
+    assert.equal((await u2.send('POST', '/user/api/email', { body: { email: 'new2@example.com' } })).status, 502);
+    ctx.auth0.mailStatus = 0;
+    assert.equal(db.prepare("SELECT SUM(count) AS n FROM counters WHERE day = ? AND key IN ('code-all', 'email-all', 'password-all')").get(day).n, 59);
+    // password reset がタイムアウト（成否不明） → 予約60通目が残るので次の email は 429
+    ctx.auth0.resetLost = true;
+    const res = await u3.send('POST', '/user/api/password/mail', { body: {} });
+    assert.equal(res.status, 200); assert.equal((await res.json()).unsure, true);
+    ctx.auth0.resetLost = false;
+    assert.equal(db.prepare("SELECT SUM(count) AS n FROM counters WHERE day = ? AND key IN ('code-all', 'email-all', 'password-all')").get(day).n, 60);
+    assert.equal((await u2.send('POST', '/user/api/email', { body: { email: 'new2@example.com' } })).status, 429);
+  }
+
+  // 4. UTC 日付変更をまたぐ予約と取消しで同じ UTC 日を使う（mailCode・notify）
+  {
+    const { ctx, db, u2 } = await setupThree();
+    const u1 = browser(ctx, '198.51.100.21');
+    await u1.signIn({ sub: 'auth0|1', nickname: 'u1', [VIA]: 'passkey' });
+    const RealDate = Date;
+    let fakeNow = Date.parse('2026-12-30T23:59:59.900Z');
+    db.prepare('UPDATE login_transactions SET expires_at = ?').run(fakeNow + 600_000);
+    db.prepare('UPDATE web_sessions SET used_at = ?, expires_at = ?').run(fakeNow, fakeNow + 864e5);
+    class ShiftDate extends RealDate {
+      constructor(...a) { super(...(a.length ? a : [fakeNow])); }
+      static now() { return fakeNow; }
+    }
+    const baseFetch = globalThis.fetch;
+    globalThis.Date = ShiftDate;
+    globalThis.fetch = async (url, init) => {
+      if (url === 'https://api.resend.com/emails') { fakeNow = RealDate.parse('2026-12-31T00:00:00.100Z'); return Response.json({}, { status: 500 }); }
+      return baseFetch(url, init);
+    };
+    try {
+      assert.equal((await u2.send('POST', '/user/api/email', { body: { email: 'cross@example.com' } })).status, 502);
+      // 12-30 で加算し 12-30 で戻されていること（12-31 に誤って減算・加算されない）
+      const rows = db.prepare("SELECT key, day, count FROM counters WHERE key IN ('email-all') OR key LIKE 'email:%' OR key LIKE 'email-line:%'").all();
+      assert.ok(rows.length > 0 && rows.every(r => r.day === '2026-12-30' && r.count === 0), JSON.stringify(rows));
+      // notify() でも UTC 日付変更をまたいで同じ UTC 日でロールバックされること
+      fakeNow = RealDate.parse('2026-12-30T23:59:59.900Z');
+      ctx.auth0.methods = [200, [{ type: 'passkey', id: 'passkey|cross-utc', created_at: new RealDate(fakeNow - 1000).toISOString() }]];
+      await u1.send('GET', '/user/api/passkey');
+      const noticeRows = db.prepare("SELECT key, day, count FROM counters WHERE key LIKE 'notice%'").all();
+      assert.ok(noticeRows.length > 0 && noticeRows.every(r => r.day === '2026-12-30' && r.count === 0), JSON.stringify(noticeRows));
+    } finally { globalThis.Date = RealDate; globalThis.fetch = baseFetch; }
+  }
+
+  // 5. 共通枠（60通）を使い切っても、通知2枠（notice-all=15・notice-blocked=5）は独立して動く
+  {
+    const ctx = setup(RESCUE), me = browser(ctx), db = ctx.env.DB.db;
+    const code = await withCode(ctx, me);
+    ctx.auth0.methods[1].push(PASSWORD);
+    db.exec('DELETE FROM counters');
+    db.prepare("INSERT INTO counters (key, day, count) VALUES ('code-all', ?1, 50), ('email-all', ?1, 10)").run(day);
+    ctx.auth0.mails.length = 0;
+    // パスキー追加通知（notice-all）が共通枠60満杯でも送信される
+    ctx.auth0.methods[1].push(NEWKEY('passkey|notice1'));
+    await me.send('GET', '/user/api/passkey');
+    assert.equal(ctx.auth0.mails.filter(m => /パスキーが追加/.test(m.subject)).length, 1);
+    // リカバリーコード停止通知（notice-blocked）も共通枠60・notice-all=15 満杯でも送信される
+    db.prepare("INSERT OR REPLACE INTO counters (key, day, count) VALUES ('notice-all', ?1, 15)").run(day);
+    db.exec("UPDATE sync_items SET body = '100' WHERE id LIKE 'code:%'");
+    ctx.auth0.mails.length = 0;
+    const pc = await blocked(ctx);
+    assert.equal(where(await codeAnswer(pc, { recovery: 'aaaa-aaaa-aaaa-aaaa' })), '/user/code?s=blocked&r=1');
+    assert.equal(ctx.auth0.mails.filter(m => /リカバリーコードを止めました/.test(m.subject)).length, 1);
+    void code;
+  }
+
+  async function hmacHash(ip) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('salt'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(ip))).toString('base64url');
+  }
 });

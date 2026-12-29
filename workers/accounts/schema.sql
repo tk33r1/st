@@ -35,13 +35,13 @@ CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions (user_id);
 CREATE TABLE IF NOT EXISTS login_transactions (
   state_hash   TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                  -- 始めたブラウザの Cookie
-  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / email / password-open / totp-add / delete
+  intent       TEXT NOT NULL,                  -- login / link / unlink / passkey / passkey-remove / email / password-open / totp-add / codes / add / delete
   user_id      TEXT,                           -- login 以外のときの本人
-  method       TEXT,                           -- link で足す方法、unlink で外す方法、passkey-remove で外すパスキーの ID。アプリへの合図（used = 3）では、入った方法。login で「パスキーで続ける」から来た分は、最初に始めたときからの期限
+  method       TEXT,                           -- link・add で足す方法、unlink で外す方法、passkey-remove で外すパスキーの ID。アプリへの合図（used = 3）では、入った方法。login で「パスキーで続ける」から来た分は、最初に始めたときからの期限
   nonce        TEXT NOT NULL,
-  verifier     TEXT NOT NULL,
+  verifier     TEXT NOT NULL,                  -- 通常は PKCE の verifier 文字列（43文字）。intent = 'passkey'（used = 0）で表示設定を添えた場合のみ JSON {v: 1, pkce, display: {theme, accent}} を一時保持し、callback は旧形式（43文字）と新形式の両方を読み分ける
   expires_at   INTEGER NOT NULL,
-  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email・password-open・totp-add の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も。totp-add は、暗号にした新しい鍵。passkey は、パスキーを作るページを開いている間の印で、暗号にした本人のトークンと、Auth0 の1回分の印。登録が済むとどちらも消し、作ったパスキーの ID だけにする）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた。5: パスワードは合ったか、未確認のパスキーが残っている人の本人確認で、メールか認証アプリのコードを待っている（verifier は、メールのコードの hash、認証アプリの人かどうか、試した回数、戻るページ。本人確認なら verify と、確かめた方法 proven も）
+  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email・password-open・totp-add・codes・add の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も。totp-add は、暗号にした新しい鍵。passkey は、パスキーを作るページを開いている間の印で、暗号にした本人のトークンと Auth0 の1回分の印。表示設定は渡す前に除き、登録が済むとトークンも消して作ったパスキーの ID だけにする）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた。5: パスワードは合ったか、未確認のパスキーが残っている人の本人確認で、メールか認証アプリのコードを待っている（verifier は、メールのコードの hash、認証アプリの人かどうか、試した回数、戻るページ。本人確認なら verify と、確かめた方法 proven も。パスキー追加で表示設定があるときは proven.display に保持し、再送後も残す）。6: メールアドレス変更の Auth0 更新中ロック（並行更新を防ぎ、失敗時は 2 に戻して再試行できる）
 );
 
 -- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）
