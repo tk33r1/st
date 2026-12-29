@@ -1908,7 +1908,7 @@ test('方法の追加: 作ったばかりのアカウントのほかは本人確
   await me.signIn(google); assert.equal(await adding(), 'open'); assert.ok((await link('passkey')).searchParams); // 作ったばかりなら聞かない
   old(); assert.equal(await adding(), 'confirm'); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
   for (const method of [undefined, 'nothing']) assert.equal((await me.start({ intent: 'add', method })).status, 400);
-  const url = await me.start({ intent: 'add', method: 'passkey' }); assert.equal(url.searchParams.get('max_age'), '0'); assert.equal(url.searchParams.has('connection'), false);
+  const url = await me.start({ intent: 'add', method: 'passkey' }); assert.equal(url.searchParams.get('max_age'), '0'); assert.deepEqual([url.searchParams.get('connection'), url.searchParams.has('login_hint')], ['google-oauth2', false]); // 全部の方法が並ぶ画面だと、足す方法を選んでしまう
   assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { sub: 'google-oauth2|7', ...now() }), 'mismatch');
   assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }), 'confirm-add-passkey');
   assert.equal(await refusal(await browser(ctx).start({ intent: 'link', method: 'passkey' })), '401 signed_out');
@@ -2045,6 +2045,8 @@ test('パスキーを追加: 認証アプリの人にも、確かめたパスキ
   assert.equal((await codeAnswer(me, { recovery: codes[0] })).headers.get('Location'), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
   // 未確認のパスキーが残っていれば、パスキーでも聞く
   ctx.auth0.methods[1].push(KEY('passkey|odd', Date.now() - 60000)); assert.match(await begin(), /^\/user\/code\?s=app/); ctx.auth0.methods[1].pop();
+  // 戻ったときに一覧を聞けなくても、もう一度は聞かない
+  const list = ctx.auth0.methods; ctx.auth0.methods = [500, {}]; assert.equal(await begin(KEYED, { code: codes[1] }), PLACE + '/?l=ja'); ctx.auth0.methods = list;
   // 始めたあとにパスキーが無くなり、Auth0 の画面で、パスワードで入って作った。コードを入れていないので、確かめたことにしない
   const start = await me.start({ intent: 'passkey', page: 'account' }); ctx.auth0.methods[1] = [NEWKEY('passkey|auth0')]; ctx.env.DB.db.prepare("UPDATE sync_items SET body = ? WHERE app = 'password' AND id = 'gate'").run('open:' + (Date.now() + 600000)); assert.equal(gateRow(ctx), 'open'); await me.finish(start, PWD); assert.ok(!okKeys(ctx).includes('passkey|auth0'));
   // まだパスキーが無い人と、一覧を聞けないときは、始める前に聞く。同じコードを、戻ったあとにもう一度は聞かない

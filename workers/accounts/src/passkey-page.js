@@ -63,11 +63,11 @@ const RUN = String.raw`function (words, ends, home) {
           ...options, timeout: 55000 - (asked - given.at), // Auth0 の値は60秒で切れる。切れたあとに、使えないパスキーを保存させない
           challenge: bytes(options.challenge), user: { ...options.user, id: bytes(options.user.id) },
           excludeCredentials: options.excludeCredentials.map(one => ({ ...one, id: bytes(one.id) })),
-          // もうある保存先を選んで断られたら、次はこの端末の外だけを出す（セキュリティキーと、スマートフォンの QR コード）。同じ保存先が先に出て、また断られるのを避ける
+          // もうある保存先を選んで断られたら、次はこの端末の外だけを出す（セキュリティキーと、スマートフォンの QR コード）。同じ保存先が先に出て、また断られるのを避ける。前からあるのがセキュリティキーだけなら、断ったのもそれなので、この端末も出す
           authenticatorSelection: { ...options.authenticatorSelection, ...other && { authenticatorAttachment: 'cross-platform' } },
         } });
       } catch (error) {
-        if (error.name === 'InvalidStateError') { other = !other; return tell('exists'); }
+        if (error.name === 'InvalidStateError') { other = !other && options.excludeCredentials.some(one => !one.transports?.length || one.transports.includes('internal')); return tell('exists'); }
         if (['SecurityError', 'NotSupportedError'].includes(error.name)) return end('unavailable');
         other = false; // 次は、また全部から選べる
         // 押していないか、値を待つ間に押したことが忘れられて、断られたとき（iOS 17.3 までの Safari）。次に押したら、待たずに出す
