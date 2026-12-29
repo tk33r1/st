@@ -6366,7 +6366,7 @@ function cleanAgentAlternativesItem(item) {
     // 上の 185 は、読めないとき（オフライン、インスクリプション版）に出す値。刻み直すときは data/oil-price.json に合わせる
     const OIL_PORT = PORTS.find(p => p.svc.startsWith('buy-me-oil'));
     async function updateOilPort() {
-      if (!sharedSearchAllowed) return;
+      if (!sharedSearchAllowed && !location.hostname.endsWith('.st-dmt.pages.dev')) return;
       try {
         const res = await fetch('/data/oil-price.json');
         const price = res.ok ? Math.round(Number((await res.json()).price)) : 0;
