@@ -242,11 +242,30 @@ const STORES = {
   'bada5566-a7aa-401f-bd96-45619a55120d': '1Password', 'd548826e-79b4-db40-a3d8-11116f7e8349': 'Bitwarden', '531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
   'b84e4048-15dc-4dd0-8640-f4f60813c8af': 'NordPass', '0ea242b4-43c4-4a1b-8b17-dd6d0b6baec6': 'Keeper',
 };
+// YubiKey の番号（Microsoft の一覧で確かめた、2026-12-29。https://learn.microsoft.com/entra/identity/authentication/concept-fido2-hardware-vendor）。
+// 証明（attestation）を求めないと、Chrome はセキュリティキーの番号だけを 0 に替える（158 で確認）。WebAuthn Level 3 は替えない決まりなので、替えないブラウザでだけ名前が出る。
+// 求めると、足すたびに許可の画面が増えるので、求めない
+const YUBIKEYS = new Set(`
+  3aa78eb1-ddd8-46a8-a821-8f8ec57a7bd5 eb7ef748-cbe0-4b40-b8f6-07bd2d592d35 3ec9c8d3-a5a7-415b-a7b5-f1d606368d3f 4fc84f16-2545-4e53-b8fc-7bf4d7282a10 57f7de54-c807-4eab-b1c6-1c9be7984e92 73bb0cd4-e502-49b8-9c6f-b59445bf720b
+  905b4cb4-ed6f-4da9-92fc-45e0d4e9b5c7 7b96457d-e3cd-432b-9ceb-c9fdd7ef7432 85203421-48f9-4355-9bc8-8a53846e5083 3a662962-c6d4-4023-bebb-98ae92e78e20 c1f9a0bc-1dd2-404a-b27f-8e29047a43fd fcc0118f-cd45-435b-8da1-9782b2da0715
+  79f3c8ba-9e35-484b-8f47-53a5a0f5c630 19083c3d-8383-4b18-bc03-8f1c9ab2fd1b cb69481e-8ff7-4039-93ec-0a2729a154a8 ee882879-721c-4913-9775-3dfcce97072a ff4dac45-ede8-4ec2-aced-cf66103f4335 0a357157-9b18-4c8a-920e-d156e972b2f8
+  20ac7a17-c814-4833-93fe-539f0d5e3389 4599062e-6926-4fe7-9566-9e8fb1aedaa0 524de2de-982f-49b4-a769-2b5e3b73ad79 24673149-6c86-42e7-98d9-433fb5b73296 a02167b9-ae71-4ac7-9a07-06432ebb6f1c c5ef55ff-ad9a-4b9f-b580-adebafe026d0
+  03012cb7-4fb2-42e7-9e8d-a81f10e2a5e9 3b24bf49-1d45-4484-a917-13175df0867b b90e7dc1-316e-4fee-a25a-56a666a670fe c3479970-e58a-4f70-836f-853bf42fb063 2fc0579f-8113-47ea-b116-bb5a8db9202a a25342c0-3cdc-4414-8e46-f4807fca511c
+  d7781e5d-e353-46aa-afe2-3ca49f13332a fa2b99dc-9e39-4257-8f92-4a30d23c4118 662ef48a-95e2-4aaa-a6c1-5b9c40375824 b2c1a50b-dad8-4dc7-ba4d-0ce9597904bc f4ce5fc0-57d3-46f5-a736-efb7d5bc63b5 7dab85a5-d16d-4eaf-a7ef-4c1385b151c5
+  1ac71f64-468d-4fe0-bef1-0e5f2f551f18 41e39911-c669-4811-b860-c6ad0b411b96 6ab56fad-881f-4a43-acb2-0be065924522 0ebd9f2c-f685-441c-8c3e-a02a234a840a 9a3f2abd-a73d-439c-9ee7-1b53a857eaa7 9eb7eabc-9db5-49a1-b6c3-555a802093f4
+  9dd8d593-2213-438a-97f8-d6b813d51c27 add92433-0d69-4026-8166-29b25bce64e9 ba0a9266-40d8-4048-9786-d710b5474752 9806a2c8-c0da-478e-b4ca-620005d34182 dc5e949d-f939-43b3-9877-a85c7186b753 7409272d-1ff9-4e10-9fc9-ac0019c124fd
+  d8522d9f-575b-4866-88a9-ba99fa02f35b dd86a2da-86a0-4cbe-b462-4bd31f57bc6f 83c47309-aabb-4108-8470-8be838b573cb 8c39ee86-7f9a-4a95-9ba3-f6b097e5c2ee ad08c78a-4e41-49b9-86a2-ac15b06899e2 34744913-4f57-4e6e-a527-e9ec3c4b94e6
+  7d1351a6-e097-4852-b8bf-c9ac5c9ce4a3 90636e1f-ef82-43bf-bdcf-5255f139d12f 6ec5cff2-a0f9-4169-945b-f33b563f7b99 97e6a830-c952-4740-95fc-7c78dc97ce47 58276709-bb4b-4bb3-baf1-60eea99282a7
+`.trim().split(/\s+/));
+// 番号が無くても、通信の仕方（transports）が USB・NFC などだけなら、セキュリティキーだと分かる。スマートフォンには hybrid が、この端末には internal が付く
+export const SECURITY_KEY = 'Security key';
+export const isSecurityKey = transports => Array.isArray(transports) && transports.length > 0 && transports.every(name => ['usb', 'nfc', 'ble', 'smart-card'].includes(name));
+const storeOf = ({ aaguid, transports }) => { const number = String(aaguid).toLowerCase(); return STORES[number] || (YUBIKEYS.has(number) ? 'YubiKey' : isSecurityKey(transports) ? SECURITY_KEY : ''); };
 // 足したときに開いていたブラウザの端末。Auth0 は、ブラウザの名乗りを「Chrome Mobile 159.0.0 / Android 10.0.0」のように短くして返す（2026-12-25 に本物で確認）。
 // iPhone と iPad は、どちらも iOS になる。iPad は Mac と名乗ることもある
 export const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/\/ iOS\b/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS|Chrome OS/, 'Chromebook'], [/Macintosh|Mac OS X/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
 const passkeyRow = row => ({
-  id: String(row.id), store: STORES[String(row.aaguid).toLowerCase()] || '', device: deviceOf(String(row.user_agent || '')),
+  id: String(row.id), store: storeOf(row), device: deviceOf(String(row.user_agent || '')),
   created: Date.parse(row.created_at) || null, used: Date.parse(row.last_auth_at) || null,
   // 同期できるかは、パスキー自身が作られたときに出す印。印が無いときは、分からない
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,

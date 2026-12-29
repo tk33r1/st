@@ -43,7 +43,7 @@ import { appPage } from './app-page.js';
 import { codePage, SAVE_PATH, savePage } from './code-page.js';
 import { passkeyPage } from './passkey-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode, sendVerifyCode } from './mail.js';
-import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState } from './oidc.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState, isSecurityKey, SECURITY_KEY } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, seal, unseal } from './totp.js';
 import { issue, judge, partsOf, turnDue } from './turn.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
@@ -791,7 +791,7 @@ const forgetBrowsers = (env, userId, but = '') => env.DB.prepare("DELETE FROM sy
 // 2026-12-28 まで、どの方法で入ったブラウザも見分けていた Cookie。もう読まないので、残っていれば消す（180日で切れるので、2027年7月を過ぎたら、この行と、毎日の片付けの app = 'browser' は要らない）
 const dropKnown = request => readCookie(request, OLD_KNOWN) ? [cookie(OLD_KNOWN, '', 0)] : [];
 
-// 確かめたパスキー（sync_items の app = 'passkey-ok'、id はパスキーの ID）。サインインを最後まで済ませた人が、その途中で作ったか、使ったものだけ。
+// 確かめたパスキー（sync_items の app = 'passkey-ok'、id はパスキーの ID。body は、足したときにセキュリティキーだと分かれば 'key'、ほかは '1'）。サインインを最後まで済ませた人が、その途中で作ったか、使ったものだけ。
 // パスワードを知った他人が、コードを入れずに作ったパスキーは、いつまでも確かめたことにならない（本人は「アカウントの管理」で外せる）
 async function trustedKeys(env, userId, list) {
   if (!asksCode(env) || !list.length) return list;
@@ -810,16 +810,16 @@ function keysIn(list, { started, at, via }, sure) {
   return [...new Set([...only('created').filter(id => list.every(row => row.id === id || sure.includes(row))), ...via === 'passkey' ? only('used') : []])];
 }
 // 聞いたパスキーの一覧を返す（聞かなかったか、聞けなければ undefined）。sure が false なら、一覧を聞くだけで、どれも確かめたことにしない
-async function trustKeys(env, userId, { sub, started, at = Date.now(), via, keys, sure = true }, log) {
+async function trustKeys(env, userId, { sub, started, at = Date.now(), via, keys, body = '1', sure = true }, log) {
   if (!asksCode(env)) return;
   try {
     let all;
     if (!keys) { const found = await trustedOf(env, userId, sub); all = found.all; keys = sure ? keysIn(all, { started, at, via }, found.list) : []; }
     for (const id of keys) await env.DB.prepare(
       `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
-       SELECT id, 'passkey-ok', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'passkey-ok'), 0), '1', 1, ?3 FROM users WHERE id = ?1 AND status = 'active'
+       SELECT id, 'passkey-ok', ?2, 1 + COALESCE((SELECT MAX(rev) FROM sync_items WHERE user_id = ?1 AND app = 'passkey-ok'), 0), ?4, length(?4), ?3 FROM users WHERE id = ?1 AND status = 'active'
        ON CONFLICT (user_id, app, id) DO NOTHING`
-    ).bind(userId, id, Date.now()).run();
+    ).bind(userId, id, Date.now(), body).run();
     return all;
   } catch (error) { log('passkey_unknown', String(error?.message).slice(0, 80)); } // 覚えられなければ、次に入るときに、もう一度コードを聞くだけ
 }
@@ -1719,12 +1719,12 @@ async function passkeyState(request, env, log, ctx) {
       const password = await hasPassword(env, user.id, found);
       const { gate, left } = guarded(env) ? await gateLeft(env, user.id) : { gate: null, left: 0 };
       const sure = await trustedKeys(env, user.id, list), closed = gate !== null && await noteGate(env, user.id, { list: sure, all: list }, password, user.hash);
-      const names = list.length ? (await env.DB.prepare("SELECT id, body FROM sync_items WHERE user_id = ?1 AND app = 'passkey'").bind(user.id).all()).results : [];
+      const names = list.length ? (await env.DB.prepare("SELECT app, id, body FROM sync_items WHERE user_id = ?1 AND app IN ('passkey', 'passkey-ok')").bind(user.id).all()).results : [];
       return { passkey: list.length > 0, codes: guarded(env) && list.length && (asksCode(env) || !await hasTotp(env, user.id)) ? await recoveryLeft(env, user.id) : null, password, removable: can && list.length > 0 && (list.length > 1 || !!password || other),
         // パスワードの入口。shut 閉じている、open 本人が開けた（あと left ミリ秒で閉じる）、none パスキーがまだ無い、null この仕組みを動かしていない
         gate: gate === null ? null : !list.length || !sure.length && gate !== 'open' && gate !== 'shut' ? 'none' : gate === 'open' ? 'open' : 'shut', left, closed,
         // sure が false のものが残っている間は、パスキーで入るときもコードを聞く。画面で、どれなのかを伝える
-        passkeys: list.map(row => ({ ...row, sure: sure.includes(row), name: names.find(({ id }) => id === row.id)?.body || '' })) };
+        passkeys: list.map(row => ({ ...row, sure: sure.includes(row), store: row.store || (names.some(({ app, id, body }) => app === 'passkey-ok' && id === row.id && body === 'key') ? SECURITY_KEY : ''), name: names.find(({ app, id }) => app === 'passkey' && id === row.id)?.body || '' })) };
     }).catch(failed('passkey_unknown', unknown)) : unknown,
     emailsOf(call, results.map(row => row.sub)).then(found => ({ email: firstEmail(found), emails: Object.fromEntries(results.flatMap(({ method }, at) => found[at].value ? [[method, found[at].value]] : [])) }))
       .catch(failed('email_unknown', { email: null, emails: {} })),
@@ -1798,7 +1798,7 @@ function credentialOf({ credential }) {
 async function verifyPasskey(request, env, log, ctx) {
   const { user, keys, data } = await making(request, env);
   if (data.made) return json({ made: true });
-  const credential = credentialOf(await readJson(request, 40_000));
+  const body = await readJson(request, 40_000), credential = credentialOf(body);
   // 同時に2つ届いても、登録するのは1つだけ
   const mine = data.session && await env.DB.prepare(`UPDATE login_transactions SET verifier = json_remove(verifier, '$.session') WHERE ${MAKING} AND json_extract(verifier, '$.session') = ?4 RETURNING 1`).bind(...keys, data.session).first();
   if (!mine) throw new HttpError(409, 'busy');
@@ -1813,7 +1813,7 @@ async function verifyPasskey(request, env, log, ctx) {
   const recent = found?.list.filter(({ created }) => created >= data.asked - 5000) ?? [];
   const added = found?.keys.find(({ key }) => key === credential.id)?.id || found?.list.find(row => row.id === id)?.id || (recent.length === 1 ? recent[0].id : '') || id;
   if (!PASSKEY_ID.test(added)) throw new HttpError(502, 'not_sure');
-  await trustKeys(env, user.id, { sub: data.sub, keys: [added] }, log); // 本人確認をしたばかりの人が、いま作った
+  await trustKeys(env, user.id, { sub: data.sub, keys: [added], body: isSecurityKey(body.transports) ? 'key' : '1' }, log); // 本人確認をしたばかりの人が、いま作った
   await tellKeys(env, user.id, data.sub, found?.list, log, ctx, data.started); // 戻らずに画面を閉じても、知らせる
   const { token, session, ...rest } = data;
   await env.DB.prepare(`UPDATE login_transactions SET verifier = ?4, expires_at = ?5 WHERE ${MAKING}`).bind(...keys, JSON.stringify({ ...rest, made: added }), Date.now() + CONFIRM).run();

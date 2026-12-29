@@ -1967,16 +1967,19 @@ test('パスキーを追加: 本人確認のあとに保存先を選ぶページ
   const { options, status } = await place(me); assert.equal(status, 200); assert.equal(options.rp.id, 'auth.tk.st');
   assert.deepEqual(options.excludeCredentials, [{ type: 'public-key', id: 'b2xkLWNyZWRlbnRpYWw', transports: ['internal', 'hybrid'] }]);
   assert.ok(!JSON.stringify(options).includes('as-1'));
-  assert.deepEqual(await place(me, '/verify', MADE), { status: 200, made: true });
+  assert.deepEqual(await place(me, '/verify', { ...MADE, transports: ['nfc', 'usb'] }), { status: 200, made: true }); // 通信の仕方は、Auth0 には渡さない
   assert.deepEqual(ctx.auth0.adds, [['', { type: 'passkey', connection: 'db' }], ['/passkey%7Cnew/verify', { auth_session: 'as-1', authn_response: { id: 'bmV3LWNyZWRlbnRpYWw', rawId: 'bmV3LWNyZWRlbnRpYWw', type: 'public-key', authenticatorAttachment: 'cross-platform', response: { clientDataJSON: 'e30', attestationObject: 'o2M' } } }]]);
   assert.ok(!('token' in JSON.parse(rows().find(row => row.used === 2).verifier))); assert.ok(okKeys(ctx).includes('passkey|usb'));
   assert.deepEqual(await place(me), { status: 200, made: true }); // 開き直しても、もう1つは作らない
   const before = ctx.auth0.mails.length; assert.equal(await done(), '/account/#account=passkey-added'); assert.equal(ctx.auth0.mails.length, before); assert.match(ctx.auth0.mails.at(-1).subject, /パスキーが追加/); assert.ok(me.saved); // リカバリーコードをまだ持っていなかった人
   assert.equal(rows().filter(row => row.used === 2).length, 0); assert.equal(await done(), '/account/#account=manage');
   assert.equal((await place(me)).error, 'confirm_required'); // 1つの本人確認で足せるのは1つ
-  const { passkeys } = await (await me.send('GET', '/user/api/passkey')).json(); assert.deepEqual(passkeys.map(({ id, sure, synced }) => [id, sure, synced]), [['passkey|a', true, null], ['passkey|usb', true, false]]); assert.ok(!('key_id' in passkeys[0]));
+  const { passkeys } = await (await me.send('GET', '/user/api/passkey')).json(); assert.deepEqual(passkeys.map(({ id, sure, synced, store }) => [id, sure, synced, store]), [['passkey|a', true, null, ''], ['passkey|usb', true, false, 'Security key']]); assert.ok(!('key_id' in passkeys[0]));
   // もう1つ足しても、前からのリカバリーコードは替えない
-  me.saved = ''; ctx.auth0.methods[1].at(-1).created_at = new Date(Date.now() - 5000).toISOString(); ctx.auth0.newKey = { ...ctx.auth0.newKey, ...NEWKEY('passkey|usb2'), key_id: 'c2Vjb25kLWNyZWRlbnRpYWw' }; await begin(); assert.equal((await place(me)).options.excludeCredentials.length, 2); await place(me, '/verify', MADE); assert.equal(await done(), '/account/#account=passkey-added'); assert.equal(me.saved, ''); assert.equal(codeRows(ctx), 1);
+  me.saved = ''; ctx.auth0.methods[1].at(-1).created_at = new Date(Date.now() - 5000).toISOString(); ctx.auth0.newKey = { ...ctx.auth0.newKey, ...NEWKEY('passkey|usb2'), key_id: 'c2Vjb25kLWNyZWRlbnRpYWw' }; await begin(); assert.equal((await place(me)).options.excludeCredentials.length, 2); await place(me, '/verify', { ...MADE, transports: ['hybrid', 'usb'] }); assert.equal(await done(), '/account/#account=passkey-added'); assert.equal(me.saved, ''); assert.equal(codeRows(ctx), 1);
+  // スマートフォンは、セキュリティキーと呼ばない。YubiKey の番号が届くブラウザでは、名前を出す
+  const stores = async () => (await (await me.send('GET', '/user/api/passkey')).json()).passkeys.map(({ store }) => store); assert.deepEqual(await stores(), ['', 'Security key', '']);
+  ctx.auth0.methods[1].at(-1).aaguid = '2FC0579F-8113-47EA-B116-BB5A8DB9202A'; ctx.auth0.methods[1][0].transports = ['usb', 'nfc']; assert.deepEqual(await stores(), ['Security key', 'Security key', 'YubiKey']);
 });
 
 test('パスキーを追加: パスキーが無い人も進め、Auth0 の画面で作ってきた人はそこで終わり、初めての人にはリカバリーコードを渡す', async () => {

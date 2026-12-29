@@ -74,7 +74,7 @@ const RUN = String.raw`function (words, ends, home) {
       }
       if (!made) return tell('canceled');
       try {
-        await call('/verify', { credential: { id: made.id, rawId: text(made.rawId), authenticatorAttachment: made.authenticatorAttachment || undefined,
+        await call('/verify', { transports: made.response.getTransports?.() || [], credential: { id: made.id, rawId: text(made.rawId), authenticatorAttachment: made.authenticatorAttachment || undefined,
           response: { clientDataJSON: text(made.response.clientDataJSON), attestationObject: text(made.response.attestationObject) } } });
       } catch (error) {
         // 登録できなかったものは、端末の一覧から消してもらう（対応する保存先だけ）
@@ -94,6 +94,7 @@ const RUN = String.raw`function (words, ends, home) {
 }`;
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
 const row = (icon, name, about) => `<button type="button"><svg aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span><b>${name}</b><small>${about}</small></span><svg class="go" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>`;
+// このデバイスのどこに入るか（パスワードマネージャーの名前など）は、ブラウザが作り終わるまで教えない。推測では書かず、名前の出るブラウザの画面で見てもらう
 const HERE = '<path d="M20 8V6.5A1.5 1.5 0 0 0 18.5 5h-13A1.5 1.5 0 0 0 4 6.5V16M2 19h10"/><rect x="15" y="11" width="6.5" height="10" rx="1.5"/>', KEY = '<rect x="8" y="2" width="8" height="5" rx="1"/><rect x="6" y="7" width="12" height="15" rx="2.5"/><circle cx="12" cy="14.5" r="2.5"/>';
 export function passkeyPage(headers, { ja, home }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, exit = home + '/user/api/passkey/new/done';
@@ -101,7 +102,7 @@ export function passkeyPage(headers, { ja, home }) {
 <p class="lead">${tr('Choose where to save it.', '保存先を選んでください。')}</p>
 <p class="note bad" role="alert" hidden></p>
 <div class="rows">
-${row(HERE, tr('This device', 'このデバイス'), tr('Including password managers', 'パスワードマネージャーなど'))}
+${row(HERE, tr('This device', 'このデバイス'), tr('The next screen shows where it’s saved', '保存先は次の画面で確認'))}
 ${row(KEY, tr('Another device', '別のデバイス'), tr('YubiKey, phone, and more', 'YubiKey、スマートフォンなど'))}
 </div>
 <a class="button over" href="${exit}" hidden>${tr('Back to Manage account', 'アカウントの管理に戻る')}</a>

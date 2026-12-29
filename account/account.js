@@ -74,7 +74,7 @@
   const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
   const rowName = method => method === 'passkey' ? tr('Password', 'パスワード') : methodName(method);
   const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => hasOwn(ACCOUNT_METHODS, method));
-  const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome' };
+  const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome', 'Security key': 'セキュリティキー' };
   const passkeyStore = key => key.store ? tr(key.store, PASSKEY_STORES[key.store] || key.store) : tr('Passkey', 'パスキー');
   const passkeyName = key => key.name || passkeyStore(key);
   const accountDay = time => {
@@ -98,6 +98,7 @@
   let accountDeleting = false, accountView = 'manage', accountManaging = false, accountAppRef = '';
   let accountPasskey, accountPasskeyRemovable = false, accountGate = null, accountGateEnds = 0, accountGateTimer, accountGateTurn = 0, accountPassword, accountEmail = { ref: '', value: '' };
   let accountAdding; // 方法を足す前に要ること。open そのまま、confirm 本人確認、code 認証アプリのコード
+  let accountKeyAdded = false; // パスキーを足して戻ったところか
   let accountAdds; // パスキーの保存先を選ぶページ（サーバー側）が使えるか。聞けないときは前に聞いたとおり、まだ聞けていなければ undefined。使えない間（false）は、Auth0 の画面が作らせてくれるときだけ足せる
   let accountTotp, accountCodesLeft = null, accountPasskeys = [], accountEmails = {}, accountMailable = false;
   let accountDevices, accountDevice = null, accountKeyDraft = null;
@@ -298,6 +299,12 @@
     if (closed) setNote([accountNote, shutNote()].filter(Boolean).join(' '), accountNoteKind === 'error' ? 'error' : 'info', accountNoteContact);
     if (turn === accountGateTurn) setGate(gate || null, left);
     accountPasskeys = Array.isArray(passkeys) ? passkeys : [];
+    // 足したばかりのパスキーは、保存先の名前が分かれば、知らせに添える
+    if (accountKeyAdded && accountPasskeys.length) {
+      const made = accountPasskeys.reduce((last, key) => key.created > last.created ? key : last), said = tr('Passkey added.', 'パスキーを追加しました。');
+      accountKeyAdded = false;
+      if (made.store && accountNote.includes(said)) setNote(accountNote.replace(said, tr(`Passkey added (${passkeyStore(made)}).`, `パスキーを追加しました（${passkeyStore(made)}）。`)), accountNoteKind, accountNoteContact);
+    }
     accountEmails = emails || {};
     accountMailable = !!mail;
     accountTotp = totp || null;
@@ -1426,6 +1433,7 @@
         deleting: tr('Your old account is still being deleted. Try again later.', '前のアカウントを削除しています。時間をおいてお試しください。'),
         'delete-finished': tr('Your old account was deleted. You can create a new one.', '前のアカウントの削除が終わりました。新しく作成できます。')
       };
+      accountKeyAdded = !!good && result === 'passkey-added';
       if (good) setNote(good + told, 'info');
       else if (confirmViewName || result === 'confirm-delete') setNote('');
       else {
