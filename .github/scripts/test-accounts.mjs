@@ -54,11 +54,19 @@ function setup(overrides = {}) {
       const claims = codes.get(body.code); codes.delete(body.code);
       if (!claims) return Response.json({ error: 'invalid_grant' }, { status: 403 });
       const { key = privateKey, iss = `https://${DOMAIN}/`, aud = CLIENT, exp = '5m', ...rest } = claims;
-      return Response.json({ access_token: 'own', id_token: await new SignJWT(rest).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key) });
+      return Response.json({ access_token: 'own', ...auth0.granted !== undefined && { scope: auth0.granted }, id_token: await new SignJWT(rest).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key) });
     }
     if (url === `https://${DOMAIN}/me/v1/authentication-methods?type=password`) {
       assert.equal(init.headers.Authorization, 'Bearer own'); auth0.owned = (auth0.owned || 0) + 1;
       return Response.json(auth0.own[1], { status: auth0.own[0] });
+    }
+    // パスキーを、本人のトークンで足す（My Account API）
+    if (url.startsWith(`https://${DOMAIN}/me/v1/authentication-methods`) && init?.method === 'POST') {
+      assert.equal(init.headers.Authorization, 'Bearer own'); const body = JSON.parse(init.body), path = url.split('/authentication-methods')[1]; (auth0.adds ||= []).push([path, body]);
+      if (auth0.addLost?.(path)) { if (path) auth0.methods[1].push(auth0.newKey); throw new DOMException('timed out', 'TimeoutError'); }
+      if (auth0.addStatus) return Response.json({ type: 'https://auth0.com/api-errors#A0E-400', title: 'Bad\nRequest' }, { status: auth0.addStatus });
+      if (!path) return Response.json({ auth_session: 'as-' + auth0.adds.length, authn_params_public_key: { challenge: 'Y2hhbGxlbmdl', rp: { id: 'auth.tk.st', name: 'auth.tk.st' }, user: { id: 'dXNlcg', name: 'me@example.com', displayName: 'me' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, timeout: 60000 } }, { status: 200 });
+      auth0.methods[1].push(auth0.newKey); return Response.json({ id: auth0.newKey.id, type: 'passkey', created_at: auth0.newKey.created_at }, { status: 201 });
     }
     if (url === `https://${TENANT}/oauth/token`) {
       assert.deepEqual(JSON.parse(init.body), { grant_type: 'client_credentials', client_id: 'm', client_secret: 'ms', audience: `https://${TENANT}/api/v2/` });
@@ -144,7 +152,7 @@ function browser(ctx, ip = '192.0.2.1') {
       assert.equal(response.headers.get('Cache-Control'), 'no-store');
       assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
       // リカバリーコードを見せるページが挟まったら、コードを控えて、「続ける」で進む先へ戻ったことにする
-      if (response.status === 200 && (path.startsWith('/user/api/callback') || method === 'POST' && path.startsWith('/user/code'))) {
+      if (response.status === 200 && (path.startsWith('/user/api/callback') || path === '/user/api/passkey/new/done' || method === 'POST' && path.startsWith('/user/code'))) {
         self.page = await response.text(); self.saved = /<output[^>]*>([a-z2-7-]{19})<\/output>/.exec(self.page)[1];
         return new Response(null, { status: 303, headers: { Location: /class="button next"[^>]* href="([^"]+)"/.exec(self.page)[1].replaceAll('&#38;', '&') } });
       }
@@ -1366,8 +1374,8 @@ const TOTP = { ...CODE, TOTP_KEY: 'k'.repeat(40) }, PWD = { ...passkey, [VIA]: '
 const post = async (who, path, body = {}) => { const response = await who.send('POST', '/user/api/totp' + path, { body }), data = await response.json(); return response.ok ? data : response.status + ' ' + data.error; };
 const appOf = async who => (await (await who.send('GET', '/user/api/passkey')).json()).totp;
 // 登録まで済ませる。時刻をまたいでも揺れないように、登録には1つ前のコードを使う
-async function withApp(ctx, who) {
-  await who.signIn(PWD); assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session();
+async function withApp(ctx, who, claims = PWD) {
+  await who.signIn(claims); assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...claims, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session();
   const { secret, uri } = await post(who, ''), { codes } = await post(who, '/verify', { code: appCode(secret, -1) });
   return { secret, uri, codes };
 }
@@ -1900,7 +1908,7 @@ test('方法の追加: 作ったばかりのアカウントのほかは本人確
   await me.signIn(google); assert.equal(await adding(), 'open'); assert.ok((await link('passkey')).searchParams); // 作ったばかりなら聞かない
   old(); assert.equal(await adding(), 'confirm'); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
   for (const method of [undefined, 'nothing']) assert.equal((await me.start({ intent: 'add', method })).status, 400);
-  const url = await me.start({ intent: 'add', method: 'passkey' }); assert.equal(url.searchParams.get('max_age'), '0'); assert.equal(url.searchParams.has('connection'), false);
+  const url = await me.start({ intent: 'add', method: 'passkey' }); assert.equal(url.searchParams.get('max_age'), '0'); assert.deepEqual([url.searchParams.get('connection'), url.searchParams.has('login_hint')], ['google-oauth2', false]); // 全部の方法が並ぶ画面だと、足す方法を選んでしまう
   assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { sub: 'google-oauth2|7', ...now() }), 'mismatch');
   assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }), 'confirm-add-passkey');
   assert.equal(await refusal(await browser(ctx).start({ intent: 'link', method: 'passkey' })), '401 signed_out');
@@ -1925,6 +1933,125 @@ test('方法の追加: 作ったばかりのアカウントのほかは本人確
   assert.match(app.auth0.mails.findLast(mail => /リカバリーコードが使われ/.test(mail.subject)).text, /残りは9個/);
   const prepare = app.env.DB.prepare; app.env.DB.prepare = sql => { if (sql.includes('INSERT INTO login_transactions')) throw new Error('d1'); return prepare(sql); };
   assert.equal((await ask({ code: codes[1] })).status, 500); app.env.DB.prepare = prepare; assert.ok((await ask({ code: codes[1] })).searchParams);
+});
+
+// 「パスキーを追加」の、パスキーを作るページ（passkey-page.js）
+const PLACE = 'https://passkey.auth.example.test', ADDS = { ...RESCUE, AUTH0_ACCOUNT_API: 'true', PASSKEY_ADD: 'true', PASSKEY_ORIGIN: PLACE };
+const MADE = { credential: { id: 'bmV3LWNyZWRlbnRpYWw', rawId: 'bmV3LWNyZWRlbnRpYWw', type: 'x', extra: 1, authenticatorAttachment: 'cross-platform', response: { clientDataJSON: 'e30', attestationObject: 'o2M', publicKey: 'x' } } };
+const okKeys = ctx => ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(row => row.id);
+// そのページから呼ぶ。CORS のヘッダーは、そのページにだけ付く
+const place = async (who, path = '', body = {}, { origin = PLACE, site = 'same-site', method = 'POST' } = {}) => {
+  const response = await worker.fetch(new Request(ORIGIN + '/user/api/passkey/new' + path, { method, ...method === 'POST' && { body: JSON.stringify(body) }, headers: { Origin: origin, 'Sec-Fetch-Site': site, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1', Cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join('; ') } }), who.env);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin === PLACE ? PLACE : null);
+  for (const line of response.headers.getSetCookie()) { const [, name, value] = /^([^=]+)=([^;]*)/.exec(line); who.jar.set(name, value); }
+  return method === 'POST' ? { status: response.status, ...await response.json() } : response;
+};
+const addUser = async (more = {}, keys = [{ ...OLDKEY(), key_id: 'b2xkLWNyZWRlbnRpYWw=', transports: ['internal', 'hybrid'] }]) => {
+  const ctx = setup({ ...ADDS, ...more }), me = Object.assign(browser(ctx), { env: ctx.env });
+  ctx.auth0.methods = [200, [...keys]]; ctx.auth0.own = [200, { authentication_methods: keys.length ? [] : [PASSWORD] }];
+  assert.match(await me.signIn({ ...google }), /^(created|signed-in)$/); assert.match(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), keys.length ? KEYED : PWD), /^linked/); await me.session();
+  ctx.env.DB.db.exec('UPDATE users SET created_at = created_at - 700000'); ctx.auth0.newKey = { ...NEWKEY('passkey|usb'), key_id: 'bmV3LWNyZWRlbnRpYWw', credential_device_type: 'single_device' };
+  return { ctx, me, begin: async (claims = KEYED, body = {}) => me.finish(await me.start({ intent: 'passkey', page: 'account', lang: 'ja', ...body }), claims), done: async () => where(await me.send('GET', '/user/api/passkey/new/done', { site: 'same-site' })) };
+};
+
+test('パスキーを追加: 本人確認のあとにパスキーを作るページへ進み、前のパスキーを残したまま足す', async () => {
+  const { ctx, me, begin, done } = await addUser(), rows = () => ctx.env.DB.db.prepare("SELECT * FROM login_transactions WHERE intent = 'passkey'").all();
+  assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).adds, true); me.saved = '';
+  const url = await me.start({ intent: 'passkey', page: 'account' });
+  assert.equal(url.searchParams.get('scope'), 'openid profile read:me:authentication_methods create:me:authentication_methods');
+  assert.equal(url.searchParams.has('login_hint'), false); // パスキーがある人に渡すと、Auth0 がパスワードを聞く
+  assert.equal((await me.start({ intent: 'login', method: 'passkey' })).searchParams.get('scope'), 'openid profile read:me:authentication_methods'); // ほかでは頼まない
+  assert.equal(await begin(), PLACE + '/?l=ja');
+  // トークンは、暗号にした形でだけ置く
+  assert.equal(rows().filter(row => row.used === 2).length, 1); assert.ok(!/"own"/.test(JSON.stringify(rows())) && JSON.parse(rows().find(row => row.used === 2).verifier).token.startsWith('1.'));
+  const { options, status } = await place(me); assert.equal(status, 200); assert.equal(options.rp.id, 'auth.tk.st');
+  assert.deepEqual(options.excludeCredentials, [{ type: 'public-key', id: 'b2xkLWNyZWRlbnRpYWw', transports: ['internal', 'hybrid'] }]);
+  assert.ok(!JSON.stringify(options).includes('as-1'));
+  assert.deepEqual(await place(me, '/verify', { ...MADE, transports: ['nfc', 'usb'] }), { status: 200, made: true }); // 通信の仕方は、Auth0 には渡さない
+  assert.deepEqual(ctx.auth0.adds, [['', { type: 'passkey', connection: 'db' }], ['/passkey%7Cnew/verify', { auth_session: 'as-1', authn_response: { id: 'bmV3LWNyZWRlbnRpYWw', rawId: 'bmV3LWNyZWRlbnRpYWw', type: 'public-key', authenticatorAttachment: 'cross-platform', response: { clientDataJSON: 'e30', attestationObject: 'o2M' } } }]]);
+  assert.ok(!('token' in JSON.parse(rows().find(row => row.used === 2).verifier))); assert.ok(okKeys(ctx).includes('passkey|usb'));
+  assert.deepEqual(await place(me), { status: 200, made: true }); // 開き直しても、もう1つは作らない
+  const before = ctx.auth0.mails.length; assert.equal(await done(), '/account/#account=passkey-added'); assert.equal(ctx.auth0.mails.length, before); assert.match(ctx.auth0.mails.at(-1).subject, /パスキーが追加/); assert.ok(me.saved); // リカバリーコードをまだ持っていなかった人
+  assert.equal(rows().filter(row => row.used === 2).length, 0); assert.equal(await done(), '/account/#account=manage');
+  assert.equal((await place(me)).error, 'confirm_required'); // 1つの本人確認で足せるのは1つ
+  const { passkeys } = await (await me.send('GET', '/user/api/passkey')).json(); assert.deepEqual(passkeys.map(({ id, sure, synced, store }) => [id, sure, synced, store]), [['passkey|a', true, null, ''], ['passkey|usb', true, false, 'Security key']]); assert.ok(!('key_id' in passkeys[0]));
+  // もう1つ足しても、前からのリカバリーコードは替えない
+  me.saved = ''; ctx.auth0.methods[1].at(-1).created_at = new Date(Date.now() - 5000).toISOString(); ctx.auth0.newKey = { ...ctx.auth0.newKey, ...NEWKEY('passkey|usb2'), key_id: 'c2Vjb25kLWNyZWRlbnRpYWw' }; await begin(); assert.equal((await place(me)).options.excludeCredentials.length, 2); await place(me, '/verify', { ...MADE, transports: ['hybrid', 'usb'] }); assert.equal(await done(), '/account/#account=passkey-added'); assert.equal(me.saved, ''); assert.equal(codeRows(ctx), 1);
+  // スマートフォンは、セキュリティキーと呼ばない。YubiKey の番号が届くブラウザでは、名前を出す
+  const stores = async () => (await (await me.send('GET', '/user/api/passkey')).json()).passkeys.map(({ store }) => store); assert.deepEqual(await stores(), ['', 'Security key', '']);
+  ctx.auth0.methods[1].at(-1).aaguid = '2FC0579F-8113-47EA-B116-BB5A8DB9202A'; ctx.auth0.methods[1][0].transports = ['usb', 'nfc']; assert.deepEqual(await stores(), ['Security key', 'Security key', 'YubiKey']);
+});
+
+test('パスキーを追加: パスキーが無い人も進め、Auth0 の画面で作ってきた人はそこで終わり、初めての人にはリカバリーコードを渡す', async () => {
+  const { ctx, me, begin, done } = await addUser({}, []);
+  assert.equal((await me.start({ intent: 'passkey', page: 'account' })).searchParams.get('login_hint'), 'me@example.com');
+  assert.equal(await begin(PWD), PLACE + '/?l=ja'); assert.deepEqual((await place(me)).options.excludeCredentials, []);
+  assert.deepEqual(await place(me, '/verify', MADE), { status: 200, made: true });
+  assert.match(await done(), /^\/account\/#account=passkey-added/); assert.ok(me.saved); // コードを見せるページが挟まる
+  assert.equal(codeRows(ctx), 1); assert.equal(gateRow(ctx), 'shut');
+  const other = await addUser({}, []), start = await other.me.start({ intent: 'passkey' }); other.ctx.auth0.methods[1].push(NEWKEY('passkey|auth0'));
+  assert.equal((await other.me.finish(start, PWD)).replace(ORIGIN, ''), '/account/#account=passkey-added-shut'); assert.ok(other.me.saved); assert.deepEqual(okKeys(other.ctx), ['passkey|auth0']);
+});
+
+test('パスキーを追加: よそのページ・別の人・時間切れ・閉じたパスワードでは足せず、別のホストには API を出さない', async () => {
+  const { ctx, me, begin, done } = await addUser(), db = ctx.env.DB.db; await begin();
+  for (const [origin, site] of [[ORIGIN, 'same-origin'], ['https://evil.test', 'cross-site'], ['https://auth.example.test', 'same-site'], [PLACE, 'cross-site']]) assert.equal((await place(me, '', {}, { origin, site })).error, 'forbidden_origin', origin);
+  const preflight = await place(me, '', {}, { method: 'OPTIONS' }); assert.equal(preflight.status, 204); assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'POST');
+  assert.equal((await place(me, '', {}, { method: 'OPTIONS', origin: 'https://evil.test' })).status, 404);
+  const elsewhere = (path, init) => worker.fetch(new Request(PLACE + path, init), ctx.env); assert.equal((await elsewhere('/user/api/session')).status, 404); assert.equal((await elsewhere('/', { method: 'POST' })).status, 404);
+  const page = await elsewhere('/?l=ja'), html = await page.text(); assert.match(html, /パスキーを作成</); assert.match(page.headers.get('Content-Security-Policy'), /connect-src https:\/\/tk\.st;.*form-action 'self';.*frame-ancestors 'none'/); assert.ok(!page.headers.getSetCookie().length);
+  const [, script] = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html); assert.doesNotThrow(() => new vm.Script(script)); assert.match(read('workers/accounts/src/passkey-page.js'), /const RUN = String\.raw`/); assert.match(await (await elsewhere('/?l=en')).text(), /Create a passkey</);
+  const guest = Object.assign(browser(ctx), { env: ctx.env }); assert.equal((await place(guest)).error, 'signed_out');
+  assert.equal((await place(me, '/verify', MADE)).error, 'busy'); assert.equal((await place(me, '/verify', { credential: { ...MADE.credential, id: '<' } })).error, 'invalid_credential'); // 値を取る前と、形の違うもの
+  assert.equal((await place(me)).status, 200); db.exec("UPDATE login_transactions SET expires_at = 1 WHERE intent = 'passkey'"); assert.equal((await place(me)).error, 'confirm_required'); assert.equal((await place(me, '/verify', MADE)).error, 'confirm_required'); assert.equal(ctx.auth0.adds.length, 1);
+  await worker.scheduled({ cron: '7 * * * *' }, ctx.env); assert.equal(db.prepare("SELECT COUNT(*) AS n FROM login_transactions WHERE intent = 'passkey'").get().n, 0); // 預かったトークンを残さない
+  await begin(); assert.equal(await done(), '/account/#account=manage'); assert.equal((await place(me)).error, 'confirm_required'); // やめた
+  // 終わり近くに選んだら、端末の操作の分を延ばす。延ばせる時間が無ければ、作らせない
+  await begin(); const left = ms => db.prepare("UPDATE login_transactions SET expires_at = ? WHERE intent = 'passkey' AND used = 2").run(Date.now() + ms), rest = () => db.prepare("SELECT expires_at - ? AS n FROM login_transactions WHERE intent = 'passkey' AND used = 2").get(Date.now()).n;
+  left(5000); assert.equal((await place(me)).status, 200); assert.ok(rest() > 110000 && rest() <= 120000);
+  left(5000); db.exec("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', 0) WHERE intent = 'passkey' AND used = 2"); assert.equal((await place(me)).error, 'confirm_required');
+  assert.equal((await begin(PWD)).replace(ORIGIN, ''), '/account/#account=password-off'); assert.equal((await begin({ sub: 'auth0|77' })).replace(ORIGIN, ''), '/account/#account=mismatch');
+});
+
+test('パスキーを追加: 未確認のパスキーが残っていれば、先にコードを聞く。権限が無い・Auth0 が断る・返事が届かないとき', async () => {
+  const { ctx, me, begin, done } = await addUser(); ctx.auth0.methods[1].push(KEY('passkey|odd', Date.now() - 60000));
+  assert.match(await begin(), /^\/user\/code\?s=sent/); assert.equal((await place(me)).error, 'confirm_required');
+  assert.match((await (await me.send('GET', '/user/code?p=account')).text()), /./); assert.match((await me.send('GET', '/user/code?p=account')).headers.get('Content-Security-Policy'), /form-action 'self' https:\/\/passkey\.auth\.example\.test;/);
+  const answer = await codeAnswer(me, { code: /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1] }); assert.equal(answer.headers.get('Location'), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
+  // 断られたら、もう一度選べる
+  ctx.auth0.addStatus = 400; assert.deepEqual(await place(me, '/verify', MADE), { status: 400, error: 'not_added' }); assert.equal((await place(me)).error, 'passkey_unavailable'); delete ctx.auth0.addStatus;
+  // 返事だけが届かなくても、できていれば足したことにする
+  assert.equal((await place(me)).status, 200); ctx.auth0.addLost = path => !!path; assert.deepEqual(await place(me, '/verify', MADE), { status: 200, made: true }); assert.ok(okKeys(ctx).includes('passkey|usb') && !okKeys(ctx).includes('passkey|odd')); assert.equal(await done(), '/account/#account=passkey-added');
+  // パスワードで確かめた人にも、未確認のパスキーが残っていれば聞く。入った時刻が古ければ、SIGN_IN_TIME を止めていても断る
+  const odd = await addUser({ SIGN_IN_TIME: 'false' }, []); odd.ctx.auth0.methods[1].push(KEY('passkey|odd', Date.now() - 60000)); assert.match(await odd.begin(PWD), /^\/user\/code\?s=sent/);
+  assert.match(await odd.begin({ ...KEYED, auth_time: nowSeconds() - 60 }), /account=failed$/);
+  const slow = await addUser(), late = await slow.me.start({ intent: 'passkey', page: 'account' }); slow.ctx.env.DB.db.exec('UPDATE login_transactions SET expires_at = expires_at - 360000'); assert.equal((await slow.me.finish(late, { ...KEYED, auth_time: nowSeconds() - 350 })), PLACE + '/');
+  // 足す権限が無いと分かったら、始めない
+  const bare = await addUser(); bare.ctx.auth0.granted = 'openid profile read:me:authentication_methods'; assert.equal((await bare.begin()).replace(ORIGIN, ''), '/account/#account=passkey-unavailable');
+  const url = await bare.me.start({ intent: 'passkey', page: 'account' }), refused = await bare.me.send('GET', `/user/api/callback?error=access_denied&state=${url.searchParams.get('state')}`, { site: 'cross-site' });
+  assert.equal(refused.headers.get('Location').replace(ORIGIN, ''), '/account/#account=passkey-unavailable');
+  // 止めている間と、上限
+  await bare.begin(); bare.ctx.env.PASSKEY_ADD = 'false'; assert.equal((await place(bare.me)).error, 'login_disabled'); assert.equal((await (await bare.me.send('GET', '/user/api/passkey')).json()).adds, undefined); assert.match(await bare.begin(), /account=passkey-done$/);
+  const full = await addUser({}, Array.from({ length: 20 }, (_, at) => OLDKEY('passkey|' + at))); await full.begin(); assert.equal((await place(full.me)).error, 'too_many_passkeys');
+});
+
+test('パスキーを追加: 認証アプリの人にも、確かめたパスキーで本人確認が済めばコードを聞かず、ほかの方法か分からないときは聞く', async () => {
+  const older = one => { one.ctx.env.DB.db.exec('UPDATE identities SET created_at = 1'); return one; }; // 足したばかりの方法では、認証アプリを登録できない
+  const { ctx, me, begin } = older(await addUser()), { secret, codes } = await withApp(ctx, me, KEYED), { sub, [VIA]: _, ...unknown } = KEYED;
+  assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).adding, 'code'); assert.equal(await begin(), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
+  // 何で確かめたか分からない（Action が外れている）
+  assert.match(await begin({ sub, ...unknown }), /^\/user\/code\?s=app/); assert.equal((await place(me)).error, 'confirm_required');
+  assert.equal((await codeAnswer(me, { code: '000000' === appCode(secret) ? '000001' : '000000' })).headers.get('Location').includes('s=badapp'), true); assert.equal((await place(me)).error, 'confirm_required');
+  assert.equal((await codeAnswer(me, { recovery: codes[0] })).headers.get('Location'), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
+  // 未確認のパスキーが残っていれば、パスキーでも聞く
+  ctx.auth0.methods[1].push(KEY('passkey|odd', Date.now() - 60000)); assert.match(await begin(), /^\/user\/code\?s=app/); ctx.auth0.methods[1].pop();
+  // 戻ったときに一覧を聞けなくても、もう一度は聞かない
+  const list = ctx.auth0.methods; ctx.auth0.methods = [500, {}]; assert.equal(await begin(KEYED, { code: codes[1] }), PLACE + '/?l=ja'); ctx.auth0.methods = list;
+  // 始めたあとにパスキーが無くなり、Auth0 の画面で、パスワードで入って作った。コードを入れていないので、確かめたことにしない
+  const start = await me.start({ intent: 'passkey', page: 'account' }); ctx.auth0.methods[1] = [NEWKEY('passkey|auth0')]; ctx.env.DB.db.prepare("UPDATE sync_items SET body = ? WHERE app = 'password' AND id = 'gate'").run('open:' + (Date.now() + 600000)); assert.equal(gateRow(ctx), 'open'); await me.finish(start, PWD); assert.ok(!okKeys(ctx).includes('passkey|auth0'));
+  // まだパスキーが無い人と、一覧を聞けないときは、始める前に聞く。同じコードを、戻ったあとにもう一度は聞かない
+  const none = older(await addUser({}, [])), app = await withApp(none.ctx, none.me, PWD); assert.equal((await (await none.me.send('POST', '/user/api/login', { body: { intent: 'passkey', page: 'account' } })).json()).error, 'code_required');
+  assert.equal(await none.begin(PWD, { code: app.codes[0] }), PLACE + '/?l=ja'); assert.equal((await place(none.me)).status, 200);
 });
 
 test('同期: 2台の会話と設定が合わさり、続き・名前の変更・削除が伝わる', async () => {

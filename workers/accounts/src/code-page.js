@@ -62,6 +62,7 @@ output { flex: 1; min-width: 0; padding: 14px 0 14px 16px; font: 600 18px/1.4 ui
 .copy[data-state="done"] .ok { display: block; color: #08734f }
 .told { margin: 6px 0 0; min-height: 20px; color: #505f70; font-size: 13px; line-height: 20px; text-align: center }
 .next { margin-top: 10px }
+h1:has(+ .lead[hidden]) { margin-bottom: 20px }
 [hidden] { display: none }
 .quit { margin: 14px 0 0; text-align: center; font-size: 14px }
 .quit a { color: #505f70 }`;
@@ -72,9 +73,9 @@ addEventListener('submit', function (event) { if (busy) { event.preventDefault()
 addEventListener('pageshow', function () { busy = false; document.querySelectorAll('button').forEach(function (el) { el.removeAttribute('aria-disabled'); }); });`;
 
 // app は、認証アプリを登録した人。recovery は、その人がリカバリーコードを入れるとき。rescue は、パスキーがあるのに、パスワードで入ってきた人（app も付く）。先にパスキーをすすめ、「リカバリーコードを使う」を押したら recovery も付く。ten は、認証アプリの10個を使う人。spent は、まちがいが続いて、もう試せないとき
-// auth は、Auth0 のアドレス（「パスキーで続ける」の移る先）。notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき。
+// auth は、Auth0 のアドレス（「パスキーで続ける」の移る先）。next は、コードが合ったあとに移る別のホスト（パスキーを作るページ）。notice は NOTES の名前。waiting は、コードを待っているか（無ければ、期限切れの案内だけを出す）。coded は、使えるコードをもう送ってあるか、minutes は、それが使える残りの分。back は、やめたときに戻る先。broken は、開けなかったとき。
 // verify は、サインインではなく、本人確認の途中のとき（unsure は未確認のパスキーがある、unknown はあるか分からない）
-export function codePage(headers, { ja, path, app, recovery, rescue, ten, spent, waiting, coded, minutes, notice, broken, back, auth, verify, status = 200 }) {
+export function codePage(headers, { ja, path, app, recovery, rescue, ten, spent, waiting, coded, minutes, notice, broken, back, auth, next, verify, status = 200 }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, named = waiting && (!(app && spent) || notice === 'blocked') && (notice === 'own' || Object.hasOwn(NOTES, notice)) ? notice === 'own' ? coded ? 'many' : 'ownnone' : notice === 'many' && !coded ? 'none' : notice === 'limit' && !recovery ? 'applimit' : notice === 'badrecovery' && rescue && !ten ? 'badonly' : notice : '';
   const note = named ? verify && VERIFY_NOTES[named] || NOTES[named] : null, quit = verify ? tr('Cancel', 'やめる') : tr('Cancel', 'サインインをやめる');
   const why = verify === 'unsure' ? tr('You have a passkey we haven’t confirmed. ', '未確認のパスキーがあるので、') : '';
@@ -95,17 +96,17 @@ ${coded ? `<form method="post" action="${path}">
 <p class="quit"><a href="${back}">${quit}</a></p>` : `
 <p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : verify ? tr('Start again.', '始めからやり直してください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
-  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status, to: waiting && rescue && auth ? ' ' + new URL(auth).origin : '' });
+  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status, to: waiting && rescue && auth ? ' ' + new URL(auth).origin : waiting && next ? ' ' + next : '' });
 }
-// to は、フォームのあとに移る先。Chrome は、form-action に無い先への移動を止める
-const shell = (headers, { ja, nonce, title, heading = title, body, script, status = 200, to = '' }) => new Response(`<!doctype html>
+// to は、フォームのあとに移る先。Chrome は、form-action に無い先への移動を止める。calls は、スクリプトが呼ぶ先
+export const shell = (headers, { ja, nonce, title, heading = title, body, script, status = 200, to = '', calls = '' }) => new Response(`<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - tk.st</title>
 <style nonce="${nonce}">${STYLE}</style></head><body><main>
 <h1>${heading}</h1>${body}
 </main><script nonce="${nonce}">${script}</script></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8',
     // no-referrer のままだと、このフォームの Origin が null になり、送信元を確かめられない
     'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'self'${to}; frame-ancestors 'none'` } });
+    'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; ${calls ? `connect-src ${calls}; ` : ''}base-uri 'none'; form-action 'self'${to}; frame-ancestors 'none'` } });
 
 
 // パスキーのリカバリーコードを、1回だけ見せるページ。アクセス解析のあるトップページには出さない。コードはこの応答の中だけにあり、保存しないので、読み直すと出ない。

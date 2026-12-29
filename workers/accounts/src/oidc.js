@@ -20,9 +20,11 @@ function keySet(issuer) {
 // パスワードの有無を、本人のトークンで聞く先（My Account API）。Management API の一覧には、決めてある人でも載らなかった（設計書の 7）。
 // メールアドレスかパスキーの画面へ直接進むときだけ、このトークンも頼む
 const accountApi = env => env.AUTH0_ACCOUNT_API === 'true' ? issuerOf(env) + 'me/' : null;
+// パスキーを足す権限。頼むのは「パスキーを追加」の1回だけ（adding）
+const ADD_SCOPE = 'create:me:authentication_methods';
 export const ASKED = /^(?:(?:ja|en)\.)?me(-signup)?\./; // このトークンも頼んだ1回分の nonce の印。断られたら、頼まずにやり直す（index.js の callback）
 export const langOfNonce = nonce => /^(ja|en)\./.exec(String(nonce || ''))?.[1] || '';
-export async function authorizeRequest(env, { signup = false, connection = null, mark = '', hint = '', ask = true, lang = '' } = {}) {
+export async function authorizeRequest(env, { signup = false, connection = null, mark = '', hint = '', ask = true, adding = false, lang = '' } = {}) {
   // mark は、戻るページの印（index.js の pageOf）
   const audience = ask && connection && connection === env.AUTH0_PASSKEY_CONNECTION ? accountApi(env) : null;
   const locale = lang === 'ja' || lang === 'en' ? lang : '';
@@ -32,7 +34,7 @@ export async function authorizeRequest(env, { signup = false, connection = null,
     response_type: 'code',
     client_id: env.AUTH0_CLIENT_ID,
     redirect_uri: env.PUBLIC_ORIGIN + CALLBACK_PATH,
-    scope: 'openid profile' + (audience ? ' read:me:authentication_methods' : ''),
+    scope: 'openid profile' + (audience ? ' read:me:authentication_methods' + (adding ? ' ' + ADD_SCOPE : '') : ''),
     ...(audience ? { audience } : {}),
     state, nonce,
     code_challenge: await sha256(verifier),
@@ -67,18 +69,18 @@ export async function redeemCode(env, { code, nonce, verifier, started, fresh = 
     }),
   });
   if (!response.ok) throw new Error('token_' + response.status);
-  const { id_token: idToken, access_token: token } = await response.json();
+  const { id_token: idToken, access_token: token, scope } = await response.json();
   const { payload } = await jwtVerify(idToken, keySet(issuer), {
     issuer, audience: env.AUTH0_CLIENT_ID, algorithms: ['RS256'], clockTolerance: 60, maxTokenAge: '10m',
     requiredClaims: ['sub', 'nonce', 'exp'],
   });
   if (payload.nonce !== nonce) throw new Error('nonce_mismatch');
-  // SIGN_IN_TIME を "false" にすると、本人確認（fresh）だけで確かめる。認証先が時刻を返さず、だれも入れなくなったときの戻し方（README）
+  // SIGN_IN_TIME を "false" にすると、本人確認（fresh）とパスキーの追加だけで確かめる。認証先が時刻を返さず、だれも入れなくなったときの戻し方（README）
   if (fresh || env.SIGN_IN_TIME !== 'false') {
     if (typeof payload.auth_time !== 'number') throw new Error('no_auth_time');
     if (!(payload.auth_time * 1000 >= started - CLOCK)) throw new Error('stale_auth');
-    // 本人確認は、始めた後でも5分より前なら受け取らない
-    if (fresh && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
+    // 本人確認は、始めた後でも5分より前なら受け取らない。パスキーを足すとき（'started'）は、入ったあとに Auth0 の画面でも作れるので、5分では切らない（始めてから戻るまでの期限は同じ）
+    if (fresh === true && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
   }
   const method = methodOf(payload.sub);
   // 出すのをやめた方法の人も、アカウントの削除（fresh）はできるようにする
@@ -89,7 +91,9 @@ export async function redeemCode(env, { code, nonce, verifier, started, fresh = 
   // 何で入ったか。Auth0 の標準の印には無いので、Action が足す（README）。パスワードの人とパスキーの人は、sub では見分けられない
   // 知らない名前は、分からないものとして扱う（Auth0 が呼び方を変えても、パスキーの人を断らない）。データベース接続に別の入り方を足したら、ここにも足す
   const via = method === 'passkey' && { passkey: 'passkey', pwd: 'password' }[payload[VIA]] || null;
-  return { issuer, sub: payload.sub, method, via, token: ASKED.test(nonce) && method === 'passkey' ? token : null, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
+  return { issuer, sub: payload.sub, method, via, token: ASKED.test(nonce) && method === 'passkey' ? token : null,
+    // 頼んだとおりなら scope は省かれることがある（RFC 6749 の 5.1）。減らされたときは、足す権限が無い
+    mayAdd: typeof scope !== 'string' || scope.split(' ').includes(ADD_SCOPE), name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
 }
 
 // パスワードがあれば true、無ければ false。どちらとも言えない答えなら例外にする
@@ -100,6 +104,24 @@ export async function passwordOf(env, token) {
   if (!Array.isArray(rows)) throw new Error('me_shape');
   return rows.some(row => row.type === 'password');
 }
+
+// パスキーを、本人のトークンで足す（My Account API。資料は設計書の「パスキーを足す」）。begin が作り方（ブラウザに渡すもの）と、Auth0 側の1回分の印（session）を返し、finish で登録する。
+// session は60秒ほどで切れ、1回しか使えない。断られたら、Auth0 が返した名前を error に付ける
+async function addingCall(env, token, path, body) {
+  const response = await fetch(accountApi(env) + 'v1/authentication-methods' + path, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10_000), body: JSON.stringify(body),
+  });
+  if (response.ok) return response.json();
+  const { type = '', title = '' } = await response.json().catch(() => ({}));
+  throw Object.assign(new Error(`me_add_${response.status}`), { status: response.status, reason: `${type} ${title}`.replace(/[^\w:/. -]/g, '').slice(0, 100) });
+}
+export async function beginPasskey(env, token) {
+  const { auth_session: session, authn_params_public_key: options } = await addingCall(env, token, '', { type: 'passkey', connection: env.AUTH0_PASSKEY_CONNECTION });
+  if (typeof session !== 'string' || !options?.challenge || !options.user?.id) throw new Error('me_shape');
+  return { session, options };
+}
+// 足したパスキーの ID を返す
+export const finishPasskey = async (env, token, session, credential) => String((await addingCall(env, token, '/passkey%7Cnew/verify', { auth_session: session, authn_response: credential }))?.id || '');
 
 // sub の先頭は接続の種類。passkey は Auth0 のデータベース接続で、パスワードの人も含む。ほかの接続を Auth0 で消し忘れても、ここで断る
 function methodOf(sub) {
@@ -220,11 +242,30 @@ const STORES = {
   'bada5566-a7aa-401f-bd96-45619a55120d': '1Password', 'd548826e-79b4-db40-a3d8-11116f7e8349': 'Bitwarden', '531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
   'b84e4048-15dc-4dd0-8640-f4f60813c8af': 'NordPass', '0ea242b4-43c4-4a1b-8b17-dd6d0b6baec6': 'Keeper',
 };
+// YubiKey の番号（Microsoft の一覧で確かめた、2026-12-29。https://learn.microsoft.com/entra/identity/authentication/concept-fido2-hardware-vendor）。
+// 証明（attestation）を求めないと、Chrome はセキュリティキーの番号だけを 0 に替える（158 で確認）。WebAuthn Level 3 は替えない決まりなので、替えないブラウザでだけ名前が出る。
+// 求めると、足すたびに許可の画面が増えるので、求めない
+const YUBIKEYS = new Set(`
+  3aa78eb1-ddd8-46a8-a821-8f8ec57a7bd5 eb7ef748-cbe0-4b40-b8f6-07bd2d592d35 3ec9c8d3-a5a7-415b-a7b5-f1d606368d3f 4fc84f16-2545-4e53-b8fc-7bf4d7282a10 57f7de54-c807-4eab-b1c6-1c9be7984e92 73bb0cd4-e502-49b8-9c6f-b59445bf720b
+  905b4cb4-ed6f-4da9-92fc-45e0d4e9b5c7 7b96457d-e3cd-432b-9ceb-c9fdd7ef7432 85203421-48f9-4355-9bc8-8a53846e5083 3a662962-c6d4-4023-bebb-98ae92e78e20 c1f9a0bc-1dd2-404a-b27f-8e29047a43fd fcc0118f-cd45-435b-8da1-9782b2da0715
+  79f3c8ba-9e35-484b-8f47-53a5a0f5c630 19083c3d-8383-4b18-bc03-8f1c9ab2fd1b cb69481e-8ff7-4039-93ec-0a2729a154a8 ee882879-721c-4913-9775-3dfcce97072a ff4dac45-ede8-4ec2-aced-cf66103f4335 0a357157-9b18-4c8a-920e-d156e972b2f8
+  20ac7a17-c814-4833-93fe-539f0d5e3389 4599062e-6926-4fe7-9566-9e8fb1aedaa0 524de2de-982f-49b4-a769-2b5e3b73ad79 24673149-6c86-42e7-98d9-433fb5b73296 a02167b9-ae71-4ac7-9a07-06432ebb6f1c c5ef55ff-ad9a-4b9f-b580-adebafe026d0
+  03012cb7-4fb2-42e7-9e8d-a81f10e2a5e9 3b24bf49-1d45-4484-a917-13175df0867b b90e7dc1-316e-4fee-a25a-56a666a670fe c3479970-e58a-4f70-836f-853bf42fb063 2fc0579f-8113-47ea-b116-bb5a8db9202a a25342c0-3cdc-4414-8e46-f4807fca511c
+  d7781e5d-e353-46aa-afe2-3ca49f13332a fa2b99dc-9e39-4257-8f92-4a30d23c4118 662ef48a-95e2-4aaa-a6c1-5b9c40375824 b2c1a50b-dad8-4dc7-ba4d-0ce9597904bc f4ce5fc0-57d3-46f5-a736-efb7d5bc63b5 7dab85a5-d16d-4eaf-a7ef-4c1385b151c5
+  1ac71f64-468d-4fe0-bef1-0e5f2f551f18 41e39911-c669-4811-b860-c6ad0b411b96 6ab56fad-881f-4a43-acb2-0be065924522 0ebd9f2c-f685-441c-8c3e-a02a234a840a 9a3f2abd-a73d-439c-9ee7-1b53a857eaa7 9eb7eabc-9db5-49a1-b6c3-555a802093f4
+  9dd8d593-2213-438a-97f8-d6b813d51c27 add92433-0d69-4026-8166-29b25bce64e9 ba0a9266-40d8-4048-9786-d710b5474752 9806a2c8-c0da-478e-b4ca-620005d34182 dc5e949d-f939-43b3-9877-a85c7186b753 7409272d-1ff9-4e10-9fc9-ac0019c124fd
+  d8522d9f-575b-4866-88a9-ba99fa02f35b dd86a2da-86a0-4cbe-b462-4bd31f57bc6f 83c47309-aabb-4108-8470-8be838b573cb 8c39ee86-7f9a-4a95-9ba3-f6b097e5c2ee ad08c78a-4e41-49b9-86a2-ac15b06899e2 34744913-4f57-4e6e-a527-e9ec3c4b94e6
+  7d1351a6-e097-4852-b8bf-c9ac5c9ce4a3 90636e1f-ef82-43bf-bdcf-5255f139d12f 6ec5cff2-a0f9-4169-945b-f33b563f7b99 97e6a830-c952-4740-95fc-7c78dc97ce47 58276709-bb4b-4bb3-baf1-60eea99282a7
+`.trim().split(/\s+/));
+// 番号が無くても、通信の仕方（transports）が USB・NFC などだけなら、セキュリティキーだと分かる。スマートフォンには hybrid が、この端末には internal が付く
+export const SECURITY_KEY = 'Security key';
+export const isSecurityKey = transports => Array.isArray(transports) && transports.length > 0 && transports.every(name => ['usb', 'nfc', 'ble', 'smart-card'].includes(name));
+const storeOf = ({ aaguid, transports }) => { const number = String(aaguid).toLowerCase(); return STORES[number] || (YUBIKEYS.has(number) ? 'YubiKey' : isSecurityKey(transports) ? SECURITY_KEY : ''); };
 // 足したときに開いていたブラウザの端末。Auth0 は、ブラウザの名乗りを「Chrome Mobile 159.0.0 / Android 10.0.0」のように短くして返す（2026-12-25 に本物で確認）。
 // iPhone と iPad は、どちらも iOS になる。iPad は Mac と名乗ることもある
 export const deviceOf = agent => [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/\/ iOS\b/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS|Chrome OS/, 'Chromebook'], [/Macintosh|Mac OS X/, 'Mac']].find(([word]) => word.test(agent))?.[1] || '';
 const passkeyRow = row => ({
-  id: String(row.id), store: STORES[String(row.aaguid).toLowerCase()] || '', device: deviceOf(String(row.user_agent || '')),
+  id: String(row.id), store: storeOf(row), device: deviceOf(String(row.user_agent || '')),
   created: Date.parse(row.created_at) || null, used: Date.parse(row.last_auth_at) || null,
   // 同期できるかは、パスキー自身が作られたときに出す印。印が無いときは、分からない
   synced: { multi_device: true, single_device: false }[row.credential_device_type] ?? null,
@@ -238,6 +279,8 @@ export async function passkeysOf(env, sub, call) {
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
   return {
+    // 同じ保存先に2つ目を作ると、前のものが上書きされる。作るときに、もうあるものをブラウザに伝えるための番号（資料では webauthn の項目。無ければ伝えられない）
+    keys: rows.filter(row => row.type === 'passkey' && /^[\w+/=-]{16,1400}$/.test(row.key_id)).map(row => ({ id: String(row.id), key: row.key_id.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), transports: Array.isArray(row.transports) ? row.transports.filter(name => /^[a-z-]{1,20}$/.test(name)) : [] })),
     list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     changed: () => resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う

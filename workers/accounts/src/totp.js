@@ -32,13 +32,14 @@ export const cleanCode = text => String(text ?? '').normalize('NFKC').replace(/[
 export const RECOVERY = /^[a-z2-7]{16}$/;
 
 // 鍵は、D1 だけが漏れても使えないように、Worker の secret（TOTP_KEY）で暗号にして置く。利用者の ID も一緒に確かめ、ほかの人の行と入れ替えられないようにする
-const sealKey = async env => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', encoder.encode('totp:' + env.TOTP_KEY)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+// kind は用途。違う用途の鍵では開かない（token は、パスキーを足す間だけ預かる本人のトークン）
+const sealKey = async (env, kind) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', encoder.encode(kind + ':' + env.TOTP_KEY)), 'AES-GCM', false, ['encrypt', 'decrypt']);
 const unbase64url = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), letter => letter.charCodeAt(0));
-export async function seal(env, userId, secret) {
+export async function seal(env, userId, secret, kind = 'totp') {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  return `1.${base64url(iv)}.${base64url(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(userId) }, await sealKey(env), encoder.encode(secret)))}`;
+  return `1.${base64url(iv)}.${base64url(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(userId) }, await sealKey(env, kind), encoder.encode(secret)))}`;
 }
-export async function unseal(env, userId, sealed) {
+export async function unseal(env, userId, sealed, kind = 'totp') {
   const [, iv, data] = sealed.split('.').map((part, at) => at ? unbase64url(part) : part);
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(userId) }, await sealKey(env), data));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(userId) }, await sealKey(env, kind), data));
 }
