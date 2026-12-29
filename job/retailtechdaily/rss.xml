@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Tue, 29 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Tue, 29 Dec 2026 09:51:19 +0900</lastBuildDate>
+    <pubDate>Wed, 30 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 30 Dec 2026 07:34:25 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月30日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261230/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261230/</guid>
+      <pubDate>Wed, 30 Dec 2026 08:00:00 +0900</pubDate>
+      <description>混雑したセルフレジをめぐる親子連れの利用実録がSNSで議論を呼び、セルフレジ運用における利用者同士のマナー問題が改めて浮き彫りになった。 AI導入事例64件の分類では需要予測が最多となり、AI活用の中で需要予測が最も実装が進んでいる領域であることが示された。</description>
+    </item>
     <item>
       <title>2026年12月29日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261229/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261216/</guid>
       <pubDate>Wed, 16 Dec 2026 08:00:00 +0900</pubDate>
       <description>店内リテールメディアが参加型の仕組みやカテゴリ拡張へ進み、広告主と店舗の双方に新たな収益機会を生み出している 無人店舗が空港や大学構内など人流の読みやすい施設へ広がり、省人化型の店舗モデルの検証が進んでいる</description>
-    </item>
-    <item>
-      <title>2026年12月15日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261215/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261215/</guid>
-      <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
-      <description>消費税減税を背景に、電子棚札が値札切り替えの効率化策として異業種からも注目されている 需要予測は精度向上の段階から、予測値を発注業務の成果へ結びつける段階に移りつつある</description>
     </item>
   </channel>
 </rss>

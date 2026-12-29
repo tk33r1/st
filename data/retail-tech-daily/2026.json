@@ -1,5 +1,113 @@
 [
   {
+    "date": "20261230",
+    "title": "2026年12月30日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "混雑したセルフレジをめぐる親子連れの利用実録がSNSで議論を呼び、セルフレジ運用における利用者同士のマナー問題が改めて浮き彫りになった。 AI導入事例64件の分類では需要予測が最多となり、AI活用の中で需要予測が最も実装が進んでいる領域であることが示された。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "混雑したセルフレジをめぐる親子連れの利用実録がSNSで議論を呼び、セルフレジ運用における利用者同士のマナー問題が改めて浮き彫りになった。",
+      "AI導入事例64件の分類では需要予測が最多となり、AI活用の中で需要予測が最も実装が進んでいる領域であることが示された。",
+      "米国では、AIエージェントが消費者の購買を代行する『エージェンティックコマース』の主戦場として食品小売が注目され始め、リテールテック各社の対応が問われている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "混雑したセルフレジを親子が占領？SNSで議論に",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-02",
+        "summary": "混雑したセルフレジを親子連れが占領している様子を実録として紹介した記事が、SNSで議論を呼んでいます。「自分の心が狭いのか」という投稿者の問いかけをきっかけに、利用客同士の譲り合いやマナーをめぐる賛否が広がっています。写真付きで複数ページ構成の記事です。",
+        "why_it_matters": "セルフレジは効率化の切り札である一方、利用者同士のマナー摩擦を生みやすい設備です。混雑時の利用ルールや、レジ台の配置、複数台の運用、店内案内といった設計面の見直しが顧客体験を左右します。こうした声を店舗が早期に把握し、動線や案内に反映できるかが、セルフレジ運用の成熟度を測る指標になります。",
+        "tags": [
+          "セルフレジ",
+          "SNS話題",
+          "店内UX"
+        ],
+        "search_terms": [
+          "セルフレジ 混雑 マナー",
+          "self-checkout etiquette",
+          "self-checkout crowded store",
+          "レジ 親子 SNS 議論"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE1DbDN5dTNzREpuRGlfRkpPcDliWjRpWGtpcEljVlB5TTYyTGszc2l5WktxaFRxVndnVE1RYWl3VkpVay1FZzhfOEwzOWprTl9DRHllVmZhTXR4SWwtNHFlLVVpTDM2X2drU25GdTlndklwYjhzYXBYWlljdkQ?oc=5",
+        "source_pub_ts": 1798535103
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "AI導入事例64件を業務別に分類、需要予測が最多に",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-04",
+        "summary": "AI導入事例64件を業務別に分類したところ、需要予測が最も多かったことが報告されました。企業がどの業務からAI活用を進めているかを俯瞰できる内容です。事例数の集計から、導入が先行している領域と、まだ事例が少ない領域の違いが見えてきます。",
+        "why_it_matters": "需要予測がAI導入の定番領域であることは、在庫や発注の精度改善が投資対効果を示しやすいことを意味します。今後は単独導入にとどまらず、発注、物流、店舗運営と連動させる設計が焦点になります。自社の業務課題と導入事例を照らし合わせ、効果の出やすい領域から着手する判断材料になります。",
+        "tags": [
+          "AI需要予測",
+          "AI活用事例",
+          "業務効率化"
+        ],
+        "search_terms": [
+          "AI導入事例 業務別 分類",
+          "AI需要予測 活用事例",
+          "demand forecasting AI adoption",
+          "AI use cases by function"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTFBqQ0UxcnkwQmdsd2UyS3paVGVmUHdYQnBxMjh4VU5LMzlLRWsxamRHNlVmenJwdUE4WUpWWF9sSE9CZE5zLTln?oc=5",
+        "source_pub_ts": 1798522584
+      },
+      {
+        "region": "JP",
+        "category": "グローバル先端トレンド",
+        "title": "エージェンティックコマースの主戦場は食品小売か、米小売の戦略から考える",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-05",
+        "summary": "ダイヤモンド・チェーンストアオンラインの連載第2回では、AIエージェントが消費者に代わって買い物を行う『エージェンティックコマース』の主戦場として、食品小売が有力かどうかが論じられています。米小売が示す戦略の明快さにも注目しています。",
+        "why_it_matters": "AIエージェントが購買を代行する時代には、商品情報の構造化や在庫の正確さが、店頭だけでなく検索や推奨の場で選ばれる条件になります。食品は購買頻度が高く、定期購入や補充の自動化と相性がよい領域です。リテールテック事業者は、エージェント経由の販売に備えたデータ整備を早期に検討する必要があります。",
+        "tags": [
+          "エージェンティックコマース",
+          "食品小売",
+          "AIエージェント"
+        ],
+        "search_terms": [
+          "エージェンティックコマース 食品",
+          "AIエージェント 買い物代行",
+          "agentic commerce grocery",
+          "AI shopping agent retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE55MkNqOXc4a1dpNmNIUkhrSFJ6TmMwNkF5S29ubS1OdmY5VmNQWGJOWk93RURQSDhYdTA4dzAxYi1GVGN4OHg1T3RjeVZxZjV30gFWQVVfeXFMUEVOUk40M2FmZHNtU3ZCTEFlZEdJX1JWUmxQNFZVSHczY1V3QXpNZTdhSzZfTllkR3pfSS1wblRJakhBalpfWXZwYnJkZlVJUG43TXlZOFE?oc=5",
+        "source_pub_ts": 1798506252
+      },
+      {
+        "region": "GLOBAL",
+        "category": "リテールメディア・広告",
+        "title": "消費者はAI広告を嫌う――見分けがつかなかったら？",
+        "original_title": "Consumers hate AI ads. What if they can’t tell?",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "米国の小売・マーケティング専門メディアModern Retailは、AIで制作された広告に対する消費者の拒否感を取り上げています。記事は、消費者がAI広告かどうかを見分けられなくなった場合に何が起きるのかを問いかけています。広告表現の信頼性と透明性が今後の論点になることを示す内容です。",
+        "why_it_matters": "AI生成のクリエイティブは制作コストと速度で優位ですが、消費者がそれに気づいた瞬間に信頼を損なうリスクがあります。リテールメディアでも商品画像や推奨文の自動生成が広がる見込みであり、表示ルールや開示方針を事前に設計することが重要です。見分けがつかない状態を前提に、品質と透明性の両立を検討すべきです。",
+        "tags": [
+          "リテールメディア",
+          "AI広告",
+          "消費者信頼"
+        ],
+        "search_terms": [
+          "AI広告 消費者 拒否感",
+          "AI生成広告 透明性",
+          "AI-generated ads consumer trust",
+          "retail media generative AI ads"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMijAFBVV95cUxNNTR4bDUtUDVSc1ozMGJlOVNNbnB0dHdJU3ZXdVBpbFdScnQ4M0RxbTF1TFdlUEd5RnluZXR5SlNVVUMtb3l6RXRWMTFJY0dBRkxIR3hTX0d3Uk82RlJqb1ZONmk5ZWxtV2VHN0I4ZzVpd01JLUFYQnRmczVHRTlBZ01qV0g1UlJCdkk3Sw?oc=5",
+        "source_pub_ts": 1798520661
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261229",
     "title": "2026年12月29日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "ドン・キホーテでリアル脱出ゲームを活用した体験型リテールメディアが始まり、店舗での体験そのものを広告接点にする動きが広がっている。 セルフレジをめぐる生活者の反応は、万引きの疑いや操作しにくさなど、運用と体験設計の課題が依然として大きいことを示している。",
