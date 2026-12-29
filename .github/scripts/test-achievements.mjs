@@ -293,6 +293,31 @@ test('一覧の区分には数を出さず、途中の実績だけに進み具�
   for (const g of view.groups) assert.deepEqual(g, [...g].sort((a, b) => a - b));
 });
 
+test('ポートの Buy Me Oil の番号は、最新のハイオクの価格になる', async t => {
+  const { context, open } = await start(t);
+  let price = { price: 201.4 };
+  await context.route('http://localhost/data/oil-price.json', route => price ? route.fulfill({ json: price }) : route.abort());
+  const page = await open();
+  const cell = page.locator('#panel-ports .port-oil');
+  const tab = name => page.click(`#panel-tabs [data-panel="${name}"]`);
+  await tab('ports');
+  await page.waitForFunction(() => document.querySelector('.port-oil').textContent === '201');
+  assert.equal(await page.locator('#panel-ports .port-link', { hasText: 'buy-me-oil / ko-fi' }).getAttribute('href'), 'https://ko-fi.com/shinyatakeda');
+  // 開き直すと読み直す。読めないとき・おかしな値のときは、前の番号のまま
+  for (const [next, shown] of [[{ price: 192.4 }, '192'], [null, '192'], [{ price: 'x' }, '192'], [{ price: 18.46 }, '192'], [{ price: 189.5 }, '190']]) {
+    price = next;
+    await tab('terminal');
+    const done = page.waitForEvent(next ? 'requestfinished' : 'requestfailed', r => r.url().endsWith('/data/oil-price.json'));
+    await tab('ports');
+    await done;
+    await page.waitForTimeout(50);
+    assert.equal(await cell.textContent(), shown);
+  }
+  // 言語を替えても番号は残る
+  await page.evaluate(() => setLanguage('en'));
+  assert.equal(await cell.textContent(), '190');
+});
+
 test('質問、ポート、明暗の切り替え、肩書き、choreomania で取れる', async t => {
   const { open } = await start(t);
   const page = await open();

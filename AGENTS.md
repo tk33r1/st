@@ -25,6 +25,7 @@
   もう1つ、サイドバーの Search を開いたときに、**tk.st の上でだけ**共通検索（`/assets/` の search-ui などと `/data/` の索引）を遅れて読み、
   コマンドとサイトのページを一緒に探す（読む資産と版は `index.html` の `SHARED_SEARCH_ASSETS`。共通検索の版を上げたらここも上げる）。
   tk.st 以外（インスクリプション版など）や読めなかったときは、インラインのコマンド検索のまま動くので、インスクリプション版から落とす行は無い。
+  「ポート」を開いたときも、**tk.st の上でだけ** `/data/oil-price.json` を読み、Buy Me Oil のポート番号を東京のハイオク1Lの価格（円）にする。読めないときは `PORTS` に書いた番号のまま出すので、刻み直すときは最新の価格に書き替える。
   なお「アカウントの管理」は別ページ `/account/`（アクセス解析なし）に分離しており、認証アプリの QR 生成で QR Palette の `qr-core.js` を遅れて読むのは `/account/` 側だけ。
   MAGI の＋で PDF を添付したときも、tk.st の上でだけ同梱の pdf.js（`/assets/vendor/pdfjs-dist@6.4.299/`）を遅れて読む（`index.html` の `AGENT_PDFJS_BASE`）。ほかの場所では PDF だけを断り、画像・テキストの添付はそのまま動く。
   MAGI2の絵文字一覧は、本人了承（2026-11-03）により「＋」を開いたときに`/data/magi-emoji-*.json`を取得してよい。`generate-magi-emoji.mjs`の生成物で、画面が版・SHA-256を検査して端末にキャッシュする。アプリは同じJSONを`magi-app/www/data/`に同梱する。検索語は端末から送らない。
