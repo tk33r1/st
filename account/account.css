@@ -373,7 +373,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
   stroke-linejoin: round;
 }
 .account-item > .account-words { flex: 1; min-width: 0; line-height: var(--leading-ui); overflow-wrap: anywhere }
-.account-item :is(strong, span) { display: block }
+.account-item :is(strong, span):where(:not(.account-avatar)) { display: block }
 .account-item strong { font-size: var(--fs-md); font-weight: 600 }
 .account-words > span { color: var(--secondary-color); font-size: var(--fs-xs); text-wrap: pretty }
 .account-words > span:lang(ja) { word-break: auto-phrase }
