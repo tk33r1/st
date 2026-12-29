@@ -266,7 +266,7 @@ test('ゲストの完遂を同じタブでサインインした本人へ移し�
 });
 
 async function accountPage(t) {
-  const { page } = await start(t);
+  const { page } = await start(t, { locale: 'en-US' });
   const api = { ref: 'alice', epoch: 1, stage: 0, offline: false, writes: [], cspViolations: [] };
   page.on('console', msg => { if (/Content Security Policy/i.test(msg.text())) api.cspViolations.push(msg.text()); });
   await page.context().route('**/*', route => {
@@ -295,8 +295,12 @@ async function accountPage(t) {
       api.synced = req.headers()['x-st-account'];
       return route.fulfill({ json: req.method() === 'GET' ? { items: [], cursor: 0, more: false } : { results: req.postDataJSON().items.map((item, i) => ({ id: item.id, rev: i + 1, status: 'ok' })) } });
     }
-    if (path === 'passkey') return route.fulfill({ json: { passkey: false, email: 'a@example.com' } });
-    if (path === 'login') { api.login = req.postDataJSON(); return route.fulfill({ status: 429, json: { error: 'too_many' } }); }
+    if (path === 'passkey') return route.fulfill({ json: { passkey: false, email: 'a@example.com', adding: 'confirm' } });
+    if (path === 'login') {
+      api.login = req.postDataJSON();
+      if (api.login.intent === 'add') return route.fulfill({ json: { url: '/account/?checked#account=confirm-add-passkey' } });
+      return route.fulfill({ status: 429, json: { error: 'too_many' } });
+    }
     api.writes.push([path, req.headers()['x-st-account'], req.postDataJSON().stage]);
     if (path === 'delete') { api.ref = null; return route.abort(); } // 削除後に応答だけ失われる
     if (path === 'meditation') api.stage = req.postDataJSON().stage;
@@ -362,7 +366,7 @@ test('サインイン中の同期・別アカウント切替時のデータ混�
   assert.equal(await page.locator('[data-act=account].attention').count(), 0);
   // 端末にローカル会話が無いなら、別アカウントに切り替わってもそのまま同期する
   api.ref = 'bob';
-  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.evaluate(() => sessionStorage.setItem('tk.account.start', String(Date.now())));
   await page.goto(home + '?b#account=signed-in');
   await syncing('bob');
   assert.equal(api.synced, 'bob');
@@ -371,7 +375,7 @@ test('サインイン中の同期・別アカウント切替時のデータ混�
   // 端末にカスタム指示が残っている状態で別アカウント（carol）に切り替わると、確認なしで同期しない
   await page.evaluate(() => {
     saveAgentPersonalization({ version: 1, enabled: true, preferred_name: '', custom_instructions: 'Bob secret note' });
-    localStorage.setItem('tk.account.start', String(Date.now()));
+    sessionStorage.setItem('tk.account.start', String(Date.now()));
   });
   api.ref = 'carol';
   api.synced = null;
@@ -411,12 +415,12 @@ test('サインイン中の同期・別アカウント切替時のデータ混�
   await page.waitForFunction(() => account && account.user === null);
   assert.equal(await page.evaluate(() => accountDialog.open), false);
   // 開始印がある正規の password-off エラーは、赤エラーとお問い合わせリンク付きで表示する
-  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.evaluate(() => sessionStorage.setItem('tk.account.start', String(Date.now())));
   await page.goto(home + '?pw#account=password-off');
   await page.waitForFunction(() => accountDialog.open);
   assert.equal(await page.locator('#account-options .account-alert.is-error[role="alert"] a[href="/contact/"]').count(), 1);
   api.ref = 'carol';
-  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.evaluate(() => sessionStorage.setItem('tk.account.start', String(Date.now())));
   await page.goto(home + '?d#account=signed-in');
   await syncing('carol');
 });
@@ -477,13 +481,17 @@ test('/account/ で厳格 CSP のままプロフィール写真を切り抜い�
   assert.deepEqual(api.writes.map(row => row[0]), ['profile']);
   // Google だけの人にも、パスキーの行を出す
   await page.click('#account-options [data-value=passkey]');
+  await page.click('#account-options [data-value=add-confirm]');
+  await page.waitForURL(manage + '?checked');
+  assert.deepEqual(api.login, { intent: 'add', method: 'passkey', page: 'account', lang: 'en' });
+  await page.waitForFunction(() => document.querySelector('#account-options').textContent.includes('a@example.com'));
   assert.match(await page.textContent('#account-options'), /keep a@example\.com as entered.*create a passkey/);
-  await page.click('#account-options [data-value=passkey-start]');
+  await page.click('#account-options [data-value=add-start]');
   await page.waitForFunction(() => !window.__tkAccount.state.accountBusy);
   assert.deepEqual(api.login, { intent: 'link', method: 'passkey', page: 'account', lang: 'en' });
   // 失敗結果で tk.account.start も消費され、直後の外部 #account=blocked 偽装を無視する
   api.ref = null;
-  await page.evaluate(() => localStorage.setItem('tk.account.start', String(Date.now())));
+  await page.evaluate(() => sessionStorage.setItem('tk.account.start', String(Date.now())));
   await page.goto(manage + '?d1#account=denied');
   await page.waitForFunction(() => window.__tkAccount?.state.account?.user === null);
   assert.equal(await page.locator('#account-options .account-alert.is-error').count(), 1);

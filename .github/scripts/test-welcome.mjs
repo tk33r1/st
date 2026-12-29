@@ -1086,6 +1086,33 @@ test('アカウント: 同期済みなら端末だけ消し、次のサインイ
   assert.equal(await page.evaluate(() => agentStoredSessions()[0]?.history[0].content), 'hello');
 });
 
+test('アカウント: アプリからの管理でサインインを取り消しても、新規登録は出さず再試行で別の人なら知らせる', async t => {
+  const page = await start(t, 390, 840);
+  await page.route('http://localhost/account/**', route => {
+    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
+  });
+  let attempt = 0;
+  await page.route('**/user/api/**', route => {
+    if (route.request().url().endsWith('/login')) {
+      attempt++;
+      return route.fulfill({ json: { url: '/account/?back=' + attempt + '#account=' + (attempt === 1 ? 'denied' : 'signed-in') } });
+    }
+    const user = attempt === 2 ? { ref: 'bob', epoch: 1, methods: ['google'], name: 'Bob' } : null;
+    return route.fulfill({ json: { enabled: true, csrf: 'token', methods: ['google', 'passkey'], user } });
+  });
+  await page.goto('http://localhost/account/#account=manage&ref=alice');
+  for (const n of [1, 2]) {
+    await page.locator('[data-value=google]').waitFor();
+    assert.equal(await page.locator('[data-value=email-signup]').count(), 0);
+    assert.match(await page.innerText('main'), /Sign in with the account you use in the MAGI app/);
+    await page.click('[data-value=google]');
+    await page.waitForURL('**/?back=' + n);
+  }
+  await page.locator('[data-value=logout]').waitFor();
+  assert.match(await page.innerText('main'), /This is not the account you use in the MAGI app/);
+});
+
 test('アカウント: 管理画面で全端末を選んだときだけ全セッションを終了する', async t => {
   const { page, api } = await logoutScreen(t);
   await page.route('http://localhost/account/**', route => {
@@ -1650,7 +1677,7 @@ test('アカウントの切り替え: 取りやめても断られても、今の
   assert.equal(await page.textContent('#account-title'), 'Switch account');
   assert.match(await page.textContent('#account-options .account-alert.is-error'), /canceled or refused/);
   assert.deepEqual((await local(page))[0], ['hers']);
-  assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.switch')), null);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.account.switch')), null);
 });
 
 test('アカウントの切り替え: 同じアカウントで戻ったら、何も消さずに知らせる', async t => {
@@ -1701,7 +1728,7 @@ test('アカウントの切り替え: 同期できなければ進まず、理由
   await press('google');
   await page.waitForFunction(() => !accountBusy);
   assert.match(await page.textContent('#account-options .account-alert.is-error'), /Could not sync/);
-  assert.deepEqual([api.logins.length, (await local(page))[0], await page.evaluate(() => localStorage.getItem('tk.account.switch'))], [0, ['hers'], null]);
+  assert.deepEqual([api.logins.length, (await local(page))[0], await page.evaluate(() => sessionStorage.getItem('tk.account.switch'))], [0, ['hers'], null]);
   api.offline = false;
   await press('google');
   await page.waitForURL('**/?auth=1');
@@ -1720,9 +1747,9 @@ test('アカウントの切り替え: 認証の画面にいる間に別のタブ
   const gate = new Promise(done => { resume = done; });
   await page.context().route('http://localhost/?auth=1', async route => { await gate; return route.fallback(); });
   await open();
+  const started = page.waitForRequest('http://localhost/?auth=1');
   await press('google');
-  await page.waitForFunction(() => localStorage.getItem('tk.account.switch')).catch(() => {});
-  await tab.waitForFunction(() => localStorage.getItem('tk.account.switch'));
+  await started;
   await tab.evaluate(async () => { await agentStoreSessions([...agentStoredSessions(), { id: 'late', timestamp: 44, title: 'Late', history: [{ role: 'user', content: 'alice late' }] }]); });
   resume();
   await page.waitForURL('**/?auth=1');
@@ -1818,13 +1845,15 @@ for (const [name, url] of [['トップページ', 'http://localhost/?tab'], ['MA
   await press('google');
   while (!api.logins.length) await page.waitForTimeout(50); // 切り替えの控えが残ってから、別のタブを開く
   const tab = await page.context().newPage();
-  await tab.goto(url);
+  // 古いタブへの期限切れの戻りが、切り替え中のタブの開始時刻や方法を消してはいけない。
+  await tab.goto(url + '#account=expired');
   await tab.waitForFunction(() => account?.user?.ref === 'alice' && webHistory.loaded && accountSyncing() && accountSync.state().at);
-  assert.ok(await tab.evaluate(() => localStorage.getItem('tk.account.switch')));
+  assert.deepEqual(await tab.evaluate(() => ['start', 'pending_method', 'switch'].map(k => localStorage.getItem('tk.account.' + k))), [null, null, null]);
   resume();
   await page.waitForURL('**/?auth=1');
   await ready('bob');
   assert.deepEqual(await local(page), [[], null]);
+  assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.last_method')), 'google');
   await tab.waitForFunction(() => account?.user?.ref === 'bob' && accountSyncing() && !agentStoredSessions().length);
 });
 
@@ -1839,7 +1868,7 @@ test('アカウントの切り替え: 待つ間に閉じたら進まない。保
   await page.waitForFunction(() => !accountBusy);
   await page.waitForTimeout(300);
   assert.equal(new URL(page.url()).search, '');
-  assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.switch')), null);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.account.switch')), null);
   assert.equal(api.logins.length, 0);
   await page.evaluate(() => { accountDialog.close(); const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'tk.account.switch') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, key, value); }; });
   await open();

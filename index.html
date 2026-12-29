@@ -4810,7 +4810,7 @@
           "@type": "ProfilePage",
           "@id": "https://tk.st/#profile-page",
           "dateCreated": "2026-03-26T12:00:00+09:00",
-          "dateModified": "2026-12-29T08:27:01+09:00",
+          "dateModified": "2026-12-29T08:57:51+09:00",
           "mainEntity": {
             "@type": "Person",
             "@id": "https://tk.st/#shitake",
@@ -20337,6 +20337,8 @@ function accountExitControls(container, addButton, cancel) {
     // サーバーが受け付ける方法のうち、この画面が名前とマークを持つもの
     const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => hasOwn(ACCOUNT_METHODS, method));
     const accountStartKey = 'tk.account.start', accountLastMethodKey = 'tk.account.last_method', accountPendingMethodKey = 'tk.account.pending_method', accountSwitchKey = 'tk.account.switch';
+    // 認証途中の控えは、このタブにだけ置く。先に開いた別のタブの期限切れで消さない。
+    const accountDropSwitch = () => { try { sessionStorage.removeItem(accountSwitchKey); } catch (_) {} };
     // accountView: 未サインインなら ''（メニュー）か 'signin'（統合された中央モーダル）、サインイン中なら ''（メニュー）、'switch'（切り替える先のサインイン）、'switch-account'（前のアカウントのデータが残っていたときの確認）
     let account = null, accountBusy = false, accountBusyValue = '', accountNote = '', accountNoteKind = 'info', accountNoteContact = false, accountTimer = 0, accountView = '', accountOpener = null, accountOtherOwner = false, accountAsked = false, accountSyncNote = '', accountTold = '', accountRanAt = 0, accountAttempt = 0;
 
@@ -20671,8 +20673,8 @@ function accountExitControls(container, addButton, cancel) {
     async function accountStart(intent, method, more, buttonValue = '', prepare = null) {
       if (accountBusy) return;
       accountBusy = true; accountBusyValue = buttonValue; setAccountNote(''); renderAccount();
-      safeRemove(accountSwitchKey);
-      const attempt = accountAttempt, stay = () => { safeRemove(accountSwitchKey); accountBusy = false; accountBusyValue = ''; accountTouch(); renderAccount(); };
+      accountDropSwitch();
+      const attempt = accountAttempt, stay = () => { accountDropSwitch(); accountBusy = false; accountBusyValue = ''; accountTouch(); renderAccount(); };
       try {
         if (!agentTemporary()) syncCurrentToSaved(); // ページを離れるので、今の会話を保存しておく
         if (prepare && !await prepare() || prepare && attempt !== accountAttempt) return stay();
@@ -20680,8 +20682,8 @@ function accountExitControls(container, addButton, cancel) {
         const { url } = await accountRequest('POST', 'login', { intent, method, lang: currentLang, ...more });
         if (prepare && attempt !== accountAttempt) return stay(); // 待つ間に画面を閉じた
         try {
-          localStorage.setItem(accountStartKey, String(Date.now()));
-          if (method) localStorage.setItem(accountPendingMethodKey, method);
+          sessionStorage.setItem(accountStartKey, String(Date.now()));
+          if (method) sessionStorage.setItem(accountPendingMethodKey, method);
         } catch (_) {}
         location.assign(url);
       } catch (error) {
@@ -20706,13 +20708,15 @@ function accountExitControls(container, addButton, cancel) {
         if (synced.why) return false;
         mark = accountMark(synced.copy);
       }
-      try { localStorage.setItem(accountSwitchKey, JSON.stringify({ owner, mark, at: Date.now() })); } catch (_) {}
+      try { sessionStorage.setItem(accountSwitchKey, JSON.stringify({ owner, mark, at: Date.now() })); } catch (_) {}
       return true;
     }
     function accountTakeSwitch() {
-      const from = safeParse(safeGet(accountSwitchKey), null);
-      safeRemove(accountSwitchKey);
-      return from && Date.now() - from.at < 3600000 ? from : null;
+      try {
+        const from = safeParse(sessionStorage.getItem(accountSwitchKey), null);
+        sessionStorage.removeItem(accountSwitchKey);
+        return from && Date.now() - from.at < 3600000 ? from : null;
+      } catch (_) { return null; }
     }
     // 切り替えて戻ったとき、前のアカウントの内容を端末から消す。進んだ後に変わっていれば残し、accountAutoSync が扱いを聞く
     async function accountFinishSwitch({ owner, mark }) {
@@ -21025,21 +21029,16 @@ function accountExitControls(container, addButton, cancel) {
       const out = account.ended ? tr('The password was changed, so you were signed out. ', 'パスワードが変更されたため、サインアウトしました。') : '';
       if (!account.enabled && !account.user) { if (out && entry) showToast(out, 'info'); return; }
       accountButton.hidden = false;
-      // 外部リンクからの #account=... 偽装を防ぐため、入口（entry）以外の結果は、このブラウザから開始した直後だけ扱う。入口は、だれでも開ける。言ってよいのは、うそでも困らないことだけ
+      // 入口（entry）以外の結果は、このタブから開始した直後だけ扱う。入口は、だれでも開ける。言ってよいのは、うそでも困らないことだけ
       let started = false;
       if (result && !entry && result !== 'sign-out') try {
-        started = Date.now() - Number(localStorage.getItem(accountStartKey) || 0) < 3600000;
-        localStorage.removeItem(accountStartKey);
-        if (!started || !['signed-in', 'created'].includes(result)) localStorage.removeItem(accountPendingMethodKey);
+        started = Date.now() - Number(sessionStorage.getItem(accountStartKey) || 0) < 3600000;
+        sessionStorage.removeItem(accountStartKey);
+        const pending = sessionStorage.getItem(accountPendingMethodKey);
+        sessionStorage.removeItem(accountPendingMethodKey);
+        if (started && account.user && ['signed-in', 'created'].includes(result) && pending && hasOwn(ACCOUNT_METHODS, pending)) localStorage.setItem(accountLastMethodKey, pending);
       } catch (_) {}
       const arrived = started && ['signed-in', 'created'].includes(result);
-      if (arrived && account.user) {
-        try {
-          const pending = localStorage.getItem(accountPendingMethodKey);
-          if (pending && hasOwn(ACCOUNT_METHODS, pending)) localStorage.setItem(accountLastMethodKey, pending);
-          localStorage.removeItem(accountPendingMethodKey);
-        } catch (_) {}
-      }
       if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
       const switched = started ? accountTakeSwitch() : null, same = switched?.owner === account.user?.ref;
       if (switched && arrived && account.user && !same) await accountFinishSwitch(switched);
@@ -21108,7 +21107,7 @@ function accountExitControls(container, addButton, cancel) {
     window.addEventListener('pageshow', event => {
       if (!event.persisted || !account) return;
       accountBusy = false; accountBusyValue = '';
-      safeRemove(accountSwitchKey);
+      accountDropSwitch();
       refreshAccount().catch(() => {}).then(() => renderAccount());
     });
     if (accountAllowed) initAccount();
