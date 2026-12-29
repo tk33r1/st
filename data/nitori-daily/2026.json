@@ -1,5 +1,175 @@
 [
   {
+    "date": "20261230",
+    "title": "2026年12月30日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "ニトリの初売りセールが約500アイテムの特別価格で開催され、家具から家電まで対象を広げて年始の来店動機を高めている。 「やわらかバスブラシ」「しっぽが動く黒猫の掛け時計」など、日用品からインテリア雑貨まで、SPAならではの商品企画力による生活者の共感を呼ぶヒット商品が続いている。",
+    "count": 5,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ニトリの初売りセールが約500アイテムの特別価格で開催され、家具から家電まで対象を広げて年始の来店動機を高めている。",
+      "「やわらかバスブラシ」「しっぽが動く黒猫の掛け時計」など、日用品からインテリア雑貨まで、SPAならではの商品企画力による生活者の共感を呼ぶヒット商品が続いている。",
+      "SNSでは、寝具や家具が家族やペットにも選ばれる実感や、設置後の空間の見え方が話題になっており、購入前の寸法・配置イメージ提供が今後の重要な課題になる。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリで初売りセール開催、家具など約500アイテムを特別価格に",
+        "original_title": "",
+        "source": "神戸ジャーナル",
+        "source_id": "JP-05",
+        "summary": "ニトリで初売りセールが開催され、家具など約500アイテムが特別価格で販売される。対象にはベッド、オフィスチェア、電子レンジなどが含まれる。年始の需要を取り込むため、多品目を一斉に値下げして来店動機を高める販促施策となっている。",
+        "why_it_matters": "約500アイテムという大規模な特別価格は、自社生産と直接調達によるコスト優位を価格に還元できるSPAの強みを示している。家具に加えて家電やオフィス用品まで対象を広げ、『年始に店へ行けば何でも安い』という印象を作る点が巧みだ。値引き率よりも品目の幅で回遊と客単価を底上げする狙いが読み取れ、価格戦略の成熟を感じさせる。",
+        "tags": [
+          "ニトリ",
+          "初売り",
+          "価格戦略",
+          "セール"
+        ],
+        "search_terms": [
+          "初売りセール 特別価格",
+          "New Year sale discount",
+          "Nitori New Year sale"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTFBOR0hPZ0lzeldBU1Q5aXRfTFBseEhiRHI5ekpqejdOTnVfNnBtbjlWOUdkV1NiMHRZMGlYNGN2QzFCN2lKUUNkamYwb1ZLM2ZvRVRlZTA5Z2h2ZE84bGc?oc=5",
+        "source_pub_ts": 1798513402
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリの「やわらかバスブラシ」が好評、泡立ちよく浴室まるごと洗える",
+        "original_title": "",
+        "source": "ライブドアニュース",
+        "source_id": "JP-03",
+        "summary": "ニトリの「やわらかバスブラシ」が「こんなブラシを探してました」と好評を集めている。泡立ちが良く、浴室全体を一本で洗えることが支持されている。日常の掃除道具として使い勝手の良さが口コミで広がる典型的なヒット像を示している。",
+        "why_it_matters": "バスブラシという地味な掃除用品が『探していた』という潜在ニーズへの回答として評価されている点が重要だ。SPAは素材や形状を自社で企画しやすく、やわらかさや泡立ちといった使用感を磨き込める。浴室全体を一本で洗えるという機能訴求は、狭い空間で時短を求める生活者に刺さり、生活雑貨分野の強みを示す好例となる。",
+        "tags": [
+          "ニトリ",
+          "バスブラシ",
+          "商品開発",
+          "生活雑貨"
+        ],
+        "search_terms": [
+          "バスブラシ 掃除",
+          "bath brush cleaning",
+          "Nitori bath brush"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTFA1MldraWhkN3c5bFB0RnZnNzgxSDlZWWVsQVRDV2VGWXphakoyOE91R3gteWxtc1gybEs2RUx6VGM2b2I0WThxb0R2LTdTYTlENldzUXBWR0xPMkx1X0kwQWxtWW9ZY1N0SlF0N2V3SHRrM19NTGFGdg?oc=5",
+        "source_pub_ts": 1798523400
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "しっぽが動く黒猫の掛け時計が人気、白い壁に映えるシンプルデザイン",
+        "original_title": "",
+        "source": "All About ニュース",
+        "source_id": "JP-02",
+        "summary": "ニトリの「しっぽが動く黒猫の掛け時計」が「可愛くて癒されています」と人気を集めている。白い壁に映えるシンプルなデザインが特徴で、インテリアとしての存在感と遊び心を両立している。",
+        "why_it_matters": "時計という実用品に動くしっぽという遊びを加えることで、機能性だけでなく感情価値を生んでいる。白い壁に馴染むシンプルな配色は、ナチュラル系の部屋にも置きやすく、インテリア雑貨としての提案力が高い。デザインを内製できるSPAの強みを活かし、ワンアイテムで空間の印象を変える商品開発の好例といえる。",
+        "tags": [
+          "ニトリ",
+          "掛け時計",
+          "インテリア",
+          "商品開発"
+        ],
+        "search_terms": [
+          "掛け時計 黒猫",
+          "black cat wall clock",
+          "Nitori wall clock"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE1ub2RvdTFkMUlSUXpncHBQbEdLaEFBaGE1V251cC1aQmtQVklZeF9kS0JqYWI4Ty1lRHNFUW5nVnBmd2Flb2ppaWFHUTdrVGt4YzhOdDdMTGYxNVdIYzRLSDJJdw?oc=5",
+        "source_pub_ts": 1798527600
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリのソファを10畳のリビングに置いたら…「あかん」と話題に",
+        "original_title": "",
+        "source": "ねとらぼ",
+        "source_id": "JP-07",
+        "summary": "ねとらぼの2026年に読まれたDIY・暮らし記事トップ5の一つとして、ニトリで買ったソファを10畳のリビングに設置した際の光景が取り上げられた。「あかん」「めっちゃ笑った」といった読者の共感を集めている。",
+        "why_it_matters": "ソファそのものの品質より、設置後の空間全体の見え方が話題になっている点に注目したい。サイズ感の事前確認や配置イメージへのニーズは強く、寸法の提示や実際の部屋に置いたイメージ画像の提供が購入前の不安解消に効く。生活者の失敗談が共感を呼ぶ構造は、サイズ展開や空間提案を改善する材料にもなる。",
+        "tags": [
+          "ニトリ",
+          "ソファ",
+          "生活空間",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "ソファ 配置 サイズ感",
+          "sofa room size layout",
+          "Nitori sofa living room"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE40RUNqVWhvVTVOQ29vOHZ3a1h4WGtxNGRZWDZWaXY0bXRvYXhnaWRnSUtpeVBkZVA0WnJHWXZBTXJxSlhiYnl2ZzRHaGVEaDJfbG9tRW1zUXc4b0dfZFHSAWNBVV95cUxQWUhremxsZTJDS2tGckFlWUZKanVOV2lyTUp5M09jSlB1SmdNclh4WGREMUJsT21UbzBKdnVOUDdZaFotNWpmSXlKZUU2UVFFOTZraGZia1ZJNERFaGVLbmpWOG8?oc=5",
+        "source_pub_ts": 1798501576
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "父がNスリープを買ったら、愛犬が自分のベッドと勘違いして満足げに寝ている",
+        "original_title": "",
+        "source": "X（Yahoo!リアルタイム検索）",
+        "source_id": "SNS-01",
+        "summary": "父親がニトリの「Nスリープ」を購入したところ、愛犬がそれを自分のベッドと勘違いして満足げに寝ている様子が投稿された。7,272いいねを集め、寝心地の良さを示す話題として拡散した。",
+        "why_it_matters": "ペットが自分のベッドと思うほど快適に感じさせる寝心地は、言葉にしにくい心地よさを端的に伝える強い証拠になる。家族の購入が別のメンバーにも波及する点は、寝具が家庭内で共有される実態を示している。自然発生的な共感は、Nスリープの品質を言語化する素材としても活用できる。",
+        "tags": [
+          "ニトリ",
+          "Nスリープ",
+          "寝具",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "Nスリープ 寝心地",
+          "pet bed comfort",
+          "Nitori mattress dog"
+        ],
+        "url": "https://x.com/1keitter9/status/2137768043883450417",
+        "source_pub_ts": 1798542000
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "父がニトリのNスリープを買ったんだけど、自分のベッドだと勘違いして犬が満足げに寝ている 気に入ったらしい pic.x.com/KWbuljLNbm",
+        "platform": "x",
+        "author": "@1keitter9",
+        "url": "https://x.com/1keitter9/status/2137768043883450417",
+        "likes": 7272,
+        "retweets": 411,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 13:29",
+        "captured_at": "",
+        "text": "父がニトリのNスリープを買ったんだけど、自分のベッドだと勘違いして犬が満足げに寝ている 気に入ったらしい pic.x.com/KWbuljLNbm",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      },
+      {
+        "source_id": "SNS-02",
+        "title": "ニトリで買って良かったアイテム🧺 #1人暮らし #ニトリ #購入品紹介",
+        "platform": "tiktok",
+        "author": "@sora",
+        "url": "https://www.tiktok.com/@sora4home/video/7722460445986098452",
+        "likes": 326,
+        "retweets": 3,
+        "views": 10400,
+        "comments": 0,
+        "posted_on": "2026-12-23 20:30",
+        "captured_at": "2026-12-29T22:18:13.848273+09:00",
+        "text": "ニトリで買って良かったアイテム🧺 #1人暮らし #ニトリ #購入品紹介",
+        "tags": [
+          "TikTok話題",
+          "生活者UX",
+          "バズ動画"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261229",
     "title": "2026年12月29日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "半固体モバイルバッテリーや2026年の売れ筋1位家具など、安全性や実用性を前面に出した商品開発がヒットを支えています。 年末年始の価格施策が集中しており、ポケットコイル座椅子の値下げやN+の10%OFFなど、期間限定の販促で購買を促す動きが目立ちます。",

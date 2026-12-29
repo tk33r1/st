@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Tue, 29 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Tue, 29 Dec 2026 09:53:19 +0900</lastBuildDate>
+    <pubDate>Wed, 30 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 30 Dec 2026 07:38:21 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月30日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20261230/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261230/</guid>
+      <pubDate>Wed, 30 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ニトリの初売りセールが約500アイテムの特別価格で開催され、家具から家電まで対象を広げて年始の来店動機を高めている。 「やわらかバスブラシ」「しっぽが動く黒猫の掛け時計」など、日用品からインテリア雑貨まで、SPAならではの商品企画力による生活者の共感を呼ぶヒット商品が続いている。</description>
+    </item>
     <item>
       <title>2026年12月29日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261229/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261216/</guid>
       <pubDate>Wed, 16 Dec 2026 08:00:00 +0900</pubDate>
       <description>フィリピン10店舗目の「NITORI ロビンソン マグノリア店」が12月17日にオープンし、海外店舗網の拡大が続いている。 迎春食器、2WAYワンタッチエプロン、回転座椅子など、年末年始の需要や生活課題に応える商品開発が並行して進んでいる。</description>
-    </item>
-    <item>
-      <title>2026年12月15日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261215/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261215/</guid>
-      <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
-      <description>ニトリが臼式ミル搭載の全自動コーヒーメーカーを14,900円で発売し、家電カテゴリーでも価格訴求と小型設計を両立させる商品開発を進めています。 「けやき」監修のラーメンや江坂店・DORA内出店など、家具専門の枠を超えた食品コラボと出店拡大が同時に報じられました。</description>
     </item>
   </channel>
 </rss>
