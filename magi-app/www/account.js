@@ -572,7 +572,7 @@ async function accountBeforeStart() {
   await refreshAccount();
   if (localStorage.getItem(accountGoneKey) !== null) throw new Error('sign_out_pending');
 }
-// 先に全部同期し、端末には何も残さない（2026-12-28 の本人の希望）。送れないものがあるときだけ止まって理由を出し、force（同期せずにサインアウト）を選べるようにする
+// 先に全部同期し、端末には何も残さない（2026-12-28 の本人の希望）。「前回使用」の印（方法の名前だけ）は残す（2026-12-29 の本人の希望）。送れないものがあるときだけ止まって理由を出し、force（同期せずにサインアウト）を選べるようにする
 async function accountLogout(all = false, force = false) {
   if (accountBusy || !account?.user) return;
   const owner = account.user.ref;
@@ -620,7 +620,6 @@ async function accountLogout(all = false, force = false) {
     if (account?.user?.ref !== owner) accountExit = null;
     else if (signedOut) {
       accountExit = null;
-      try { if (!accountNative()) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
       const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
         : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。')
         : pending ? tr('Signed out on this device. It will finish when you are back online.', 'この端末からサインアウトしました。残りの手続きは、次につながったときに終わります。') : tr('Signed out.', 'サインアウトしました。');

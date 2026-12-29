@@ -1222,12 +1222,13 @@ test('アカウント: MAGI アプリでもサインアウト後に日本語で�
   });
   await page.goto('http://localhost/magi-app/www/');
   await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
-  await page.evaluate(() => { document.documentElement.lang = 'ja'; showAccountPanel(); });
+  await page.evaluate(() => { document.documentElement.lang = 'ja'; localStorage.setItem('tk.account.last_method', 'passkey'); showAccountPanel(); });
   await page.click('#agent-account-panel [data-value=logout]');
   await page.waitForFunction(() => !account.user);
   assert.equal(api.logouts.length, 1);
   assert.deepEqual(await page.evaluate(() => agentStoredSessions()), []);
   await page.evaluate(() => { if (!document.getElementById('agent-account-panel')) showAccountPanel(); });
+  assert.equal(await page.locator('#agent-account-panel [data-value=email] .account-last-badge').textContent(), '前回使用');
   for (const key of ['email', 'email-signup']) {
     await page.click('#agent-account-panel [data-value=' + key + ']');
     await page.waitForFunction(() => !accountBusy);
@@ -1255,8 +1256,9 @@ for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI �
     await page.evaluate(PHOTO);
     if (url !== page.url()) { await page.goto(url); await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded); }
     await page.evaluate(() => sessionStorage.setItem('tk.meditation.v1.tester', '3'));
-    await page.evaluate(() => { accountLogout(); });
+    await page.evaluate(() => { localStorage.setItem('tk.account.last_method', 'google'); accountLogout(); });
     await signedOut(page);
+    assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.last_method')), 'google'); // 「前回使用」の印は、サインアウトしても残す
     assert.deepEqual(api.logouts, [{ all: false }]);
     assert.deepEqual([await remains(page), await page.evaluate(() => [sessionStorage.getItem('tk.meditation.v1.tester'), Object.values({ ...localStorage }).some(value => /hoto|hello/.test(value))])], [NOTHING, [null, false]]);
     assert.ok(api.saved.some(item => item.id === 'chat:photo1' && item.body.history[0].content[0].type === 'image_url'));
