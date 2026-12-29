@@ -146,7 +146,7 @@ try {
     await assertFocused(page.locator('[data-about="bug"]'));
     const aboutBack = page.locator('#agent-about-panel .agent-page-back');
     await page.locator('[data-about="faq"]').click();
-    assert.equal(await page.locator('#agent-faq-panel details').count(), 12);
+    assert.equal(await page.locator('#agent-faq-panel details').count(), 13);
     await page.locator('#agent-faq-panel .agent-page-back').click();
 
     const versionLink = page.locator('[data-about="version"]');

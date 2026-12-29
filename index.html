@@ -4604,6 +4604,7 @@
     .agent-about-faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 48px; padding: var(--space-12) 0; color: var(--text-color); font-size: var(--fs-md); font-weight: 600; line-height: var(--leading-ui); cursor: pointer; }
     .agent-about-faq summary::after { color: var(--secondary-color); font-size: var(--fs-lg); }
     .agent-about-faq details > p { margin: 0 0 var(--space-8); }
+    .agent-about-faq a { color: var(--primary-color); text-underline-offset: 2px; }
     .agent-about-faq details > p:last-child { margin-bottom: 0; padding-bottom: var(--space-16); } /* 余白を中に持ち、開閉の動きの終わりで跳ねない */
     .agent-about-page ul.agent-privacy-list { list-style: none; margin: 0; padding: 0 var(--space-16); }
     .agent-about-page .agent-privacy-list li { padding: var(--space-16) 0; color: var(--text-color); font-size: var(--fs-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
@@ -4858,7 +4859,7 @@
               "name": "Where are the social links?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Open PORTS in the bottom panel. Each profile runs as a forwarded port: GitHub on 22, X on 443, Mixcloud on 8000, Ko-fi on 4040, and more."
+                "text": "Open PORTS in the bottom panel. Each profile runs as a forwarded port: GitHub on 22, X on 443, Mixcloud on 8000, and more. The Buy Me Oil port is the latest price in yen of a liter of premium gasoline in Tokyo."
               }
             },
             {
@@ -6359,14 +6360,29 @@ function cleanAgentAlternativesItem(item) {
       { port: 8000, svc: 'mixcloud / dj_hcp', proto: 'icecast', state: 'Streaming', url: 'https://www.mixcloud.com/dj_hcp/' },
       { port: 8443, svc: 'linkedin / shinyatakeda', proto: 'https', state: 'Running', url: 'https://www.linkedin.com/in/shinyatakeda/' },
       { port: 8888, svc: 'coursera / takeda', proto: 'jupyter', state: 'Running', url: 'https://www.coursera.org/learner/takeda' },
-      { port: 4040, svc: 'ko-fi / shinyatakeda', proto: 'http', state: 'Running', url: 'https://ko-fi.com/shinyatakeda' }
+      { port: 185, svc: 'buy-me-oil / ko-fi', proto: 'http', state: 'Running', url: 'https://ko-fi.com/shinyatakeda' }
     ];
+    // Buy Me Oil のポート番号は、東京のハイオク1Lの価格（円）。tk.st の上でだけ、「ポート」を開くたびに毎週の調査の値を読む。
+    // 上の 185 は、読めないとき（オフライン、インスクリプション版）に出す値。刻み直すときは data/oil-price.json に合わせる
+    const OIL_PORT = PORTS.find(p => p.svc.startsWith('buy-me-oil'));
+    async function updateOilPort() {
+      if (!sharedSearchAllowed) return;
+      try {
+        const res = await fetch('/data/oil-price.json');
+        const price = res.ok ? Math.round(Number((await res.json()).price)) : 0;
+        if (!(price > 0 && price < 1000)) return;
+        OIL_PORT.port = price;
+        // 行を描き直すと、選んでいる行のフォーカスが外れるので、番号だけを替える
+        const cell = DOM.panelPorts.querySelector('.port-oil');
+        if (cell) cell.textContent = price;
+      } catch (_) {} // 前の番号のまま出す
+    }
     const PORT_STATE_JA = { Running: '稼働中', Streaming: '配信中' };
     function renderPorts() {
       DOM.panelPorts.innerHTML =
         `<div class="port-row text-secondary" style="border-bottom-width:2px"><span class="port-num">${tr('PORT', 'ポート')}</span><span class="flex-1">${tr('SERVICE', 'サービス')}</span><span class="whitespace-nowrap">${tr('STATE', '状態')}</span><span style="width:3.2rem"></span></div>` +
         PORTS.map(p => `<a class="port-row port-link no-underline" href="${p.url}" target="_blank" rel="noopener noreferrer" title="${tr(`Open ${esc(p.svc)} in a new tab`, `${esc(p.svc)} を新しいタブで開く`)}">
-          <span class="port-num">${p.port}</span>
+          <span class="port-num${p === OIL_PORT ? ' port-oil' : ''}">${p.port}</span>
           <span class="flex-1 text-normal truncate">${esc(p.svc)} <span class="text-secondary">(${p.proto})</span></span>
           <span class="whitespace-nowrap text-secondary"><span class="port-dot">●</span> ${tr(p.state, PORT_STATE_JA[p.state])}</span>
           <span class="port-open">${tr('open ↗', '開く ↗')}</span>
@@ -6385,7 +6401,7 @@ function cleanAgentAlternativesItem(item) {
       });
       if (name === 'problems') renderProblems();
       else if (name === 'output') renderOutput();
-      else if (name === 'ports') renderPorts();
+      else if (name === 'ports') { renderPorts(); updateOilPort(); }
     }
 
     function updateCaret(reveal) {
@@ -6505,8 +6521,8 @@ function cleanAgentAlternativesItem(item) {
         sec: 'nav',
         question: 'Where are the social links?',
         question_ja: 'SNS などのリンクはどこにありますか？',
-        answer: 'Open PORTS in the bottom panel. Each profile runs as a forwarded port: GitHub on 22, X on 443, Mixcloud on 8000, Ko-fi on 4040, and more.',
-        answer_ja: '下部パネルの「ポート（PORTS）」を開いてください。各リンクを転送ポートに見立てて並べています（GitHub は 22番、X は 443番、Mixcloud は 8000番、Ko-fi は 4040番など）。'
+        answer: 'Open PORTS in the bottom panel. Each profile runs as a forwarded port: GitHub on 22, X on 443, Mixcloud on 8000, and more. The Buy Me Oil port is the latest price in yen of a liter of premium gasoline in Tokyo.',
+        answer_ja: '下部パネルの「ポート（PORTS）」を開いてください。各リンクを転送ポートに見立てて並べています（GitHub は 22番、X は 443番、Mixcloud は 8000番など）。Buy Me Oil のポート番号は、東京のハイオク1Lの最新の価格（円）です。'
       },
       {
         sec: 'nav',
@@ -18738,6 +18754,7 @@ function renderAgentFAQ(panel) {
   var rows = [
     [tr('What is MAGI?', 'MAGIとは？'), tr('An experimental parody inspired by Evangelion’s MAGI. Three personas draw on Shinya Takeda’s personality and tk.st to discuss questions and produce a final answer.', '「新世紀エヴァンゲリオン」のMAGIに着想を得た実験的なパロディです。武田伸也の人格とtk.stをもとにした3人格が討議し、回答をまとめます。') + '</p><p>' + magiAcronymAbout()],
     [tr('Does every question start a debate?', 'どの質問でも討議する？'), tr('Factual questions and site guidance can be answered without debate. Choose MAGI in the composer for eligible yes/no questions. Choose Debate to discuss without voting.', '事実の質問やサイト内の案内は、討議せず答えることがあります。入力欄で「採決」を選ぶと、賛否を問える相談で投票します。初期設定は「討議」です。')],
+    [tr('Is MAGI free?', '無料で使える？'), tr('Yes, and there are no ads. The daily limit is the same for everyone.', '使えます。広告もありません。1日の利用上限はだれでも同じです。') + '</p><p>' + tr('If you would like to support it: ', '応援してもらえるなら、') + '<a href="https://ko-fi.com/shinyatakeda" target="_blank" rel="noopener noreferrer">Buy Me Oil</a>' + tr('', ' から。')],
     [tr('What are the limits?', '利用上限は？'), tr('Up to 1,000 characters and four images per message, and 100 MAGI tokens per IP address per day. Replies use the last 12 messages (about six exchanges). Additional search and voice limits are described in the Privacy Policy.', '入力は1回1,000文字・画像4枚まで、IPアドレスごとに1日100 MAGIトークンまでです。回答には直近12メッセージ（約6往復）を使います。検索や読み上げの追加上限はプライバシーポリシーで確認できます。')],
     [tr('How do I save a conversation?', '会話を残すには？'), tr('Use Share conversation in the more menu to share or copy this chat. To back up all saved chats without images, choose Export all chats in Settings.', '︙の「会話を共有」でこの会話を共有・コピーできます。保存済みの全会話をバックアップするには「設定」から「全会話を書き出す」を選びます。画像は含まれません。')],
     [tr('Can I trust the answers?', '回答は正しい？'), tr('AI can make mistakes, even when the answer sounds confident. Check sources and dates for important information. If your question is about a particular place or time, include those details.', 'AIは断定的に答えていても間違えることがあります。重要な情報は出典と日時を確認してください。特定の場所や時期について聞くときは、その条件も書くと伝わりやすくなります。')],
