@@ -6781,10 +6781,16 @@ function cleanAgentAlternativesItem(item) {
     const regularAccent = value => value !== 'zen' && hasOwn(THEME_COLORS, value) ? value : 'green';
     let themeAccent = regularAccent(savedAccent);
     const bpmMark = () => themeAccent === 'zen' ? '○' : '♥';
-    applyAccent();
-    function applyAccent() {
+    // 旧URLから管理画面へ転送する場合は利用者の復元を通らない。初期描画ではタブの印を触らない。
+    applyAccent(false);
+    function applyAccent(syncZen = true) {
       const style = document.documentElement.style;
       document.documentElement.toggleAttribute('data-zen', themeAccent === 'zen');
+      // 同じタブの認証画面が、利用者を調べずに描画前に読める印。
+      if (syncZen) try {
+        if (themeAccent === 'zen') sessionStorage.setItem('tk.zen', '1');
+        else sessionStorage.removeItem('tk.zen');
+      } catch (_) {}
       DOM.statusBpm.firstElementChild.textContent = bpmMark();
       if (themeAccent === 'green') { ['--primary-color', '--primary-bg', '--primary-bg-hover'].forEach(p => style.removeProperty(p)); return; }
       const dark = isDarkNow(), color = THEME_COLORS[themeAccent][dark ? 0 : 1];
@@ -20483,6 +20489,7 @@ async function accountRestoreDraft(known = false) {
         }
         if (!awakened()) sessionStorage.removeItem(meditationKey() + '.zen');
         else if (sessionStorage.getItem(meditationKey() + '.zen') === '1') chooseAccent('zen');
+        if (themeAccent !== 'zen' && sessionStorage.getItem('tk.zen') === '1') applyAccent();
         if (stage && !zenMode && !location.search && !document.querySelector('dialog[open]') && sessionStorage.getItem(meditationKey() + '.mode') === '1') setZenMode(true, true);
       } catch (_) {}
       if (owner && stage > saved) saveMeditation();

@@ -75,12 +75,15 @@ SEARCH_PY="$SEARCH_ENV/bin/python"
 "$SEARCH_PY" -B .github/scripts/search-reading-index.py --root "$OUT" --output "$OUT"
 "$SEARCH_BUILD_PYTHON" -B .github/scripts/search-tree.py --root "$OUT"
 
-# デザインシステムの見本（/design/）が読む CSS。トップページから切り出すので、見本だけが古くなることがない
+# 見本とアカウント管理の共通 CSS をトップページから切り出す
 node .github/scripts/check-design-system.mjs --css > "$OUT/design/system.css"
 # 中身が変わったら URL も変える（前の CSS がブラウザに残ると、新しい色だけ抜けて見える）
 CSS_VERSION="$(cksum < "$OUT/design/system.css" | cut -d ' ' -f 1)"
-sed "s/system\\.css\\(['\"]\\)/system.css?v=$CSS_VERSION\\1/g" "$OUT/design/index.html" > "$OUT/design/index.tmp"
-mv "$OUT/design/index.tmp" "$OUT/design/index.html"
+for section in design account; do
+  sed "s/system\\.css\\(['\"]\\)/system.css?v=$CSS_VERSION\\1/g" "$OUT/$section/index.html" > "$OUT/$section/index.tmp"
+  grep -Fq "system.css?v=$CSS_VERSION" "$OUT/$section/index.tmp"
+  mv "$OUT/$section/index.tmp" "$OUT/$section/index.html"
+done
 
 # いま本番に出ている版。進捗ページ（/status/）が、公開が終わったかどうかをこれで見分ける
 printf '{"commit":"%s","built_at":"%s"}\n' "${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}" \

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { sampleCss } from './check-design-system.mjs';
 
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
 const accountRoot = fileURLToPath(new URL('../../account/', import.meta.url));
@@ -21,6 +22,7 @@ async function start(t, api = {}) {
   await context.route('**/*', route => {
     const u = new URL(route.request().url());
     if (u.origin !== 'http://localhost') return route.abort();
+    if (u.pathname === '/design/system.css') return route.fulfill({ body: sampleCss(), contentType: 'text/css' });
     if (u.pathname === '/') return route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' });
     if (u.pathname === '/account/' || u.pathname === '/account/index.html') return route.fulfill({ path: accountRoot + 'index.html', contentType: 'text/html; charset=utf-8' });
     if (u.pathname.startsWith('/account/')) {

@@ -12,6 +12,7 @@
 # Referrer-Policy は same-origin にする（no-referrer だと一部ブラウザで同一オリジン POST の Origin が null になるため）
 /account/*
   Cache-Control: no-store
+  Cross-Origin-Opener-Policy: same-origin
   X-Robots-Tag: noindex
   ! Referrer-Policy
   Referrer-Policy: same-origin

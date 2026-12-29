@@ -471,11 +471,13 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 
 - dj-requestの開発用Originは `DJ_LOCAL_DEV="true"`・WorkerのURLがHTTP(S)ループバック・ページのOriginがHTTP(S)localhostの3条件がそろう場合だけ追加許可する。本番設定はfalse。ローカル起動はrouteによるhost書換えを避けるため `--local-upstream localhost:8788` を付ける。
 
-### デザインシステム（トップページ）
+### デザインシステム（トップページ・アカウント管理）
 
 `index.html` に画面の要素を足す・直すときは、値を手で決めず、ここに従う。見本と理由は https://tk.st/design/ （`design/index.html`）。
 
 - **正本は `index.html` の `<style>`**。`DS_TOKENS`（値）→ `DS_BASE` → 各画面 → `DS_COMPONENTS`（部品）の順に置く。
+- `/design/` と `/account/` は、上の3区画と `THEME_COLORS` から `build.sh` が作る `/design/system.css` を読む。手元の静的配信は `_site/` を使い、テストでは `check-design-system.mjs` の `sampleCss()` を同じパスで返す。
+  `account/account.css` には管理画面固有のスタイルだけを書く。トークンの再定義・アクセント別の指定・独自変数への色の直書きは `test-accounts.mjs` でも検査する。ZEN 色は描画前に同じタブの `sessionStorage` の `tk.zen` を読み、セッション取得後に利用者ごとの選択と照合する。
 - 足す順番: ①`.ds-btn`・`.ds-row`・`.ds-menu-item` など、同じ役目の部品のクラスを使う ②無ければ `var(--fs-*)`・`var(--space-*)`・`var(--radius-*)` などの変数だけで書く
   ③2か所で使う形になったら `DS_COMPONENTS` に移し、`design/index.html` に見本を足す。`13px` や `#fff` を直接書かない。
 - 既存の画面のセレクターは、部品と同じ規則に並べてある（例: `.ds-btn, .account-button`）。大きさや角を変えるときは部品の側を直し、画面ごとに上書きしない。

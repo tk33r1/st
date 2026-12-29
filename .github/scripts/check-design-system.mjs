@@ -1,6 +1,6 @@
-// トップページ（index.html）と見本のページ（design/index.html）の CSS が、デザインシステムの値と部品だけで書かれているかを確かめる。
+// トップ・見本・アカウント管理の CSS が、デザインシステムの値と部品だけで書かれているかを確かめる。
 //   node .github/scripts/check-design-system.mjs          確かめる（外れていれば行と直し方を出して終了コード 1）
-//   node .github/scripts/check-design-system.mjs --css    見本のページ（/design/）が読む CSS を書き出す（build.sh が使う）
+//   node .github/scripts/check-design-system.mjs --css    /design/ と /account/ の共通 CSS を書き出す（build.sh が使う）
 //
 // 正本は index.html の <style> にある DS_TOKENS（値）と DS_COMPONENTS（部品）の区画。決まりは AGENTS.md「デザインシステム」。
 // 調べないのは、DS_OFF〜DS_ON で囲んだ所（遊びの画面など。理由を書く）、宣言と同じ行に「ds-ok: 理由」と書いた所、
@@ -74,14 +74,23 @@ export function problem({ prop, value, at }) {
   return COLOR.test(v) ? '色は値の区画の変数' : '';
 }
 
-export function findings(html, name = 'index.html') {
-  const { css, line } = sheet(html);
-  let code = css.replace(/\/\* DS_OFF[\s\S]*?\/\* DS_ON \*\//g, blank);
-  for (const area of ['DS_TOKENS', ...SHARED]) code = code.replace(new RegExp(`/\\* ${area}_BEGIN[\\s\\S]*?${area}_END \\*/`), blank);
+export function findings(source, name = 'index.html', tokens = null) {
+  const standalone = name.endsWith('.css');
+  const { css, line } = standalone ? { css: source, line: 1 } : sheet(source);
+  let code = css;
+  if (!standalone) {
+    code = css.replace(/\/\* DS_OFF[\s\S]*?\/\* DS_ON \*\//g, blank);
+    for (const area of ['DS_TOKENS', ...SHARED]) code = code.replace(new RegExp(`/\\* ${area}_BEGIN[\\s\\S]*?${area}_END \\*/`), blank);
+  }
   const lines = css.split('\n');
   return declarations(code).flatMap(d => {
     const at = css.slice(0, d.offset).split('\n').length - 1;
-    const hint = lines[at].includes('ds-ok:') ? '' : problem(d);
+    let hint = lines[at].includes('ds-ok:') ? '' : problem(d);
+    if (tokens) {
+      if (tokens.has(d.prop)) hint = 'DS_TOKENS の変数を再定義しない';
+      else if (/\[\s*data-accent\b/i.test(d.selector)) hint = 'アクセントは system.css で指定する';
+      else if (d.prop.startsWith('--') && COLOR.test(d.value)) hint = '独自の色も変数から作る';
+    }
     return hint ? [`${name}:${line + at}  ${d.selector.slice(0, 70)} { ${d.prop}: ${d.value.slice(0, 70)} }  → ${hint}`] : [];
   });
 }
@@ -134,21 +143,72 @@ export function weakPairs(html) {
   return out;
 }
 
-// 見本のページが読む CSS。土台のリセットも index.html から切り出すので、見本だけが古くなることがない
-export function sampleCss(html) {
+// 認証画面では小さい文字も 4.5:1。実際の宣言から、透過した背景を下の面に重ねて検査する。
+export function accountFindings(html, css) {
+  const tokens = new Set(declarations(block(sheet(html).css, 'DS_TOKENS')).map(d => d.prop).filter(p => p.startsWith('--')));
+  const out = findings(css, 'account/account.css', tokens);
+  const rules = {};
+  for (const d of declarations(css)) (rules[d.selector] ??= {})[d.prop] = d.value;
+  const pairs = [
+    ['#account-options .account-alert', '--surface-color'],
+    ['#account-options .account-alert.is-error', '--surface-color'],
+    ['#account-options .account-button.primary', '--surface-color'],
+    ['#account-options .account-button.danger', '--surface-color'],
+    ['#account-options .account-remove', '--surface-color', '--surface-hover'],
+    ['#account-options button.account-item.danger strong', '--bg-color', '--surface-hover'],
+    ['.account-warn strong', '--bg-color', '--surface-hover'],
+    ['.account-last-badge, .account-aal', '--bg-color'],
+  ];
+  for (const [name, vars] of Object.entries(palettes(html))) {
+    vars['--account-danger'] = rules['#site-account']?.['--account-danger'];
+    const resolve = (value, depth = 0) => {
+      if (depth > 8 || !value) throw new Error('配色の参照を解決できない: ' + value);
+      const ref = /^var\((--[\w-]+)\)$/.exec(value);
+      if (ref) return resolve(vars[ref[1]], depth + 1);
+      const mix = /^color-mix\(in srgb, (var\([^)]+\)) (\d+)%, (transparent|var\([^)]+\))\)$/.exec(value);
+      if (!mix) return rgba(value);
+      const tint = resolve(mix[1], depth + 1);
+      tint[3] = Number(mix[2]) / 100;
+      return mix[3] === 'transparent' ? tint : over(tint, resolve(mix[3], depth + 1));
+    };
+    for (const [selector, surface, hover] of pairs) {
+      const normal = rules[selector];
+      if (!normal?.color) throw new Error('文字色が見つからない: ' + selector);
+      for (const state of ['', ':focus-visible', ':hover:not(:disabled)']) {
+        const style = { ...normal, ...rules[selector + state] };
+        const base = resolve(vars[hover && state.startsWith(':hover') ? hover : surface]);
+        const bg = style.background ? over(resolve(style.background), base) : base;
+        const ratio = contrast(over(resolve(style.color), bg), bg);
+        if (ratio < 4.5) out.push(`${name}: ${selector}${state} の差が ${ratio.toFixed(2)}:1（4.5:1 以上にする）`);
+      }
+    }
+  }
+  return out;
+}
+
+// 見本と管理画面で共有する。厳格 CSP でもアクセントを切り替えられるよう静的なルールを出す。
+export function sampleCss(html = page('index.html')) {
   const { css } = sheet(html);
+  const accents = [];
+  for (const [key, vars] of Object.entries(palettes(html))) {
+    const [mode, name] = key.split('・');
+    if (name === 'green') continue;
+    const props = ['--primary-color', '--primary-bg', '--primary-bg-hover'].map(p => p + ': ' + vars[p]);
+    accents.push(`[data-theme="${mode === '暗' ? 'dark' : 'light'}"][data-accent="${name}"] { ${props.join('; ')} }`);
+  }
   return '/* build.sh が index.html の DS_TOKENS・DS_BASE・DS_COMPONENTS から作る。直接直さない */\n'
     + ['DS_TOKENS', 'DS_BASE', 'DS_COMPONENTS'].map(name => block(css, name).replace(/^\/\*[\s\S]*?\*\//, '')).join('\n')
       .replace('    :root {', '    [data-theme="light"], :root {') // 見本のページは、暗い画面の中にも明るい面を並べる
-    + '\n:focus-visible { outline: var(--focus-ring); outline-offset: 2px }\n';
+    + '\n:focus-visible { outline: var(--focus-ring); outline-offset: 2px }\n'
+    + accents.join('\n') + '\n';
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const html = page('index.html');
   if (process.argv.includes('--css')) process.stdout.write(sampleCss(html));
   else {
-    const sample = 'design/index.html', found = [...findings(html), ...findings(page(sample), sample), ...weakPairs(html)];
+    const sample = 'design/index.html', found = [...findings(html), ...findings(page(sample), sample), ...weakPairs(html), ...accountFindings(html, page('account/account.css'))];
     if (found.length) { console.error(found.join('\n') + `\n\nデザインシステムから外れている所が ${found.length} か所ある。決まりと直し方は AGENTS.md「デザインシステム」と https://tk.st/design/`); process.exit(1); }
-    console.log(`デザインシステムの検査: 合格（配色 ${Object.keys(palettes(html)).length} 通り × ${PAIRS.length} 組）`);
+    console.log(`デザインシステムの検査: 合格（配色 ${Object.keys(palettes(html)).length} 通り、共通 ${PAIRS.length} 組と管理画面の通常・フォーカス・ホバー）`);
   }
 }

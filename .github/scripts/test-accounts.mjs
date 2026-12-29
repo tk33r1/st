@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { accountFindings, palettes, sampleCss } from './check-design-system.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -1594,6 +1595,71 @@ async function withCode(ctx, who) {
   ctx.auth0.methods[1][0].created_at = '2025-06-01T00:00:00.000Z'; return who.saved;
 }
 
+// 試用終了時の障害を手元だけで再現する。passkey は via のない同じ利用者、KEYED と PWD は Action 復旧後の応答。
+test('Auth0 試用終了: via 欠落と送信拒否、復旧後のパスワード制限と既存コード', async () => {
+  const ctx = setup(RESCUE), original = await withCode(ctx, browser(ctx));
+  assert.equal(gateIn(ctx), 'shut');
+  ctx.auth0.mailStatus = 403;
+  const pc = browser(ctx);
+  assert.equal(await pc.signIn(passkey), '/user/code?s=unsent');
+  assert.equal((await pc.session()).user, null);
+  assert.equal(ctx.env.PASSWORD_GUARD, 'true');
+  // メールだけ復旧すると、方法不明のままでは「オフ」でもメール確認で入れる。
+  ctx.auth0.mailStatus = 0;
+  assert.equal(await signInByMail(ctx, browser(ctx), passkey), 'signed-in');
+  assert.equal(gateIn(ctx), 'shut');
+  ctx.auth0.mailStatus = 403;
+  assert.equal(await browser(ctx).signIn(KEYED), 'signed-in');
+  const rescue = await blocked(ctx);
+  assert.equal(where(await codeAnswer(rescue, { recovery: original })), '/#account=signed-in-rescued');
+  assert.ok(rescue.saved && rescue.saved !== original);
+});
+
+test('Auth0 試用終了: 緊急設定でもメール確認は残り、設定復帰後に発行・再作成と復旧ができる', async () => {
+  const ctx = setup({ ...RESCUE, PASSWORD_GUARD: 'false' }), me = browser(ctx);
+  ctx.auth0.methods = [200, [OLDKEY()]];
+  assert.equal(await me.signIn(KEYED), 'created');
+  assert.equal(codeRows(ctx), 0);
+  assert.equal((await me.start({ intent: 'codes' })).status, 503);
+  assert.equal(await makeCodes(me), '503 login_disabled');
+  assert.equal(await signInByMail(ctx, browser(ctx), PWD), 'signed-in');
+  ctx.env.PASSWORD_GUARD = 'true';
+  assert.equal(await me.signIn(KEYED), 'signed-in-shut');
+  assert.ok(me.saved);
+  assert.equal(await proveCodes(me), 'confirm-codes');
+  const [next] = await makeCodes(me);
+  assert.ok(next && next !== me.saved);
+  ctx.env.PASSWORD_GUARD = 'false';
+  assert.equal(await signInByMail(ctx, browser(ctx), PWD), 'signed-in');
+  assert.equal(codeRows(ctx), 1);
+  ctx.env.PASSWORD_GUARD = 'true';
+  const rescue = await blocked(ctx);
+  assert.equal(where(await codeAnswer(rescue, { recovery: me.saved })), '/user/code?s=badrecovery&r=1');
+  assert.equal(where(await codeAnswer(rescue, { recovery: next })), '/#account=signed-in-rescued');
+});
+
+test('Auth0 試用終了: via とメールが止まっても、認証アプリとそのリカバリーコードを使える', async () => {
+  const ctx = setup(RESCUE), me = browser(ctx);
+  const { secret, codes } = await withApp(ctx, me);
+  ctx.auth0.methods = [200, [PASSWORD, OLDKEY()]];
+  await me.signIn(KEYED);
+  assert.equal(gateIn(ctx), 'shut');
+  ctx.auth0.mailStatus = 403;
+  const pc = browser(ctx);
+  assert.equal(await pc.signIn(passkey), '/user/code?s=app');
+  assert.equal((await pc.session()).user, null);
+  assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/#account=signed-in');
+  ctx.env.PASSWORD_GUARD = 'false';
+  const other = await stuck(ctx);
+  assert.equal(where(await codeAnswer(other, { recovery: codes[0] })), '/#account=signed-in');
+  ctx.env.PASSWORD_GUARD = 'true';
+  ctx.auth0.mailStatus = 0;
+  assert.equal(await browser(ctx).signIn(KEYED), 'signed-in');
+  const rescue = await blocked(ctx);
+  assert.equal(where(await codeAnswer(rescue, { recovery: codes[1] })), '/#account=signed-in-rescued');
+  assert.equal(codeRows(ctx), 8);
+});
+
 test('本人確認の途中で作ったか使ったパスキーは、確かめたことにせず、次に入るときにコードを聞く', async () => {
   const ok = ctx => ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(row => row.id), fresh = claims => ({ ...claims, auth_time: nowSeconds() });
   const far = async ctx => { await pause(); const who = browser(ctx, '203.0.113.9'); return who.finish(await who.start(), KEYED); };
@@ -2839,6 +2905,43 @@ test('記録: サインインと変える操作だけを、個人情報を書か
     console.log = () => { throw new Error('full'); };
     assert.equal((await other.send('POST', '/user/api/logout', { body: {} })).status, 401);
   } finally { console.log = before; }
+});
+
+test('管理画面は共通 CSS を使い、配色の重複と読みづらい警告を検出する', () => {
+  const html = read('index.html'), css = read('account/account.css'), common = sampleCss(html);
+  assert.match(read('account/index.html'), /theme\.js\?v=\d+_\d+"><\/script>\s*<link rel="stylesheet" href="\/design\/system\.css">\s*<link rel="stylesheet" href="\/account\/account\.css\?v=/);
+  assert.match(read('_headers').split('/account/*')[1].split(/\r?\n\S/)[0], /Cross-Origin-Opener-Policy: same-origin/);
+  for (const [key, vars] of Object.entries(palettes(html))) {
+    const [mode, accent] = key.split('・');
+    if (accent === 'green') continue;
+    const selector = `[data-theme="${mode === '暗' ? 'dark' : 'light'}"][data-accent="${accent}"]`;
+    const rule = common.split(selector)[1]?.split('}')[0];
+    for (const prop of ['--primary-color', '--primary-bg', '--primary-bg-hover']) assert.ok(rule?.includes(prop + ': ' + vars[prop]), key + prop);
+  }
+  assert.deepEqual(accountFindings(html, css), []);
+  for (const extra of [':root { --focus-ring: none }', '[data-accent="red"] { display: block }', '.x { --local: #fff }',
+    '#account-options .account-alert.is-error { color: var(--error-color) }',
+    '#account-options .account-button.danger { color: var(--on-error); background: var(--error-color) }']) {
+    assert.ok(accountFindings(html, css + extra).length, extra);
+  }
+});
+
+test('管理画面の初期描画: ZEN はタブの印だけで決まり、保存禁止でも端末の明暗と言語に従う', () => {
+  const script = new vm.Script(read('account/theme.js'));
+  function initial(local, tab, dark) {
+    const root = { dataset: {} }, meta = {};
+    const storage = values => ({ getItem: key => values[key] ?? null });
+    script.runInNewContext({
+      document: { documentElement: root, querySelector: () => meta }, navigator: { language: 'ja-JP' },
+      localStorage: storage(local), sessionStorage: storage(tab),
+      matchMedia: () => ({ matches: dark, addEventListener() {} }), addEventListener() {},
+    });
+    return [root.lang, root.dataset, meta.content];
+  }
+  assert.deepEqual(initial(null, null, true), ['ja', { theme: 'dark', accent: 'green' }, '#181d21']);
+  assert.deepEqual(initial({ 'tk.accent': 'zen' }, { 'tk.zen': '0' }, false), ['ja', { theme: 'light', accent: 'green' }, '#f5f7f8']);
+  assert.deepEqual(initial({ 'tk.language': 'en', magi_color_mode: 'light', 'tk.accent': 'pink' }, { 'tk.zen': '1' }, true),
+    ['en', { theme: 'light', accent: 'zen', zen: '' }, '#f3efe5']);
 });
 
 test('アカウント管理ページ（/account/）: 認証アプリ操作の 401・未保存確認・リカバリーコード画面の再描画抑止と計測非搭載を守る', () => {

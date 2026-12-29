@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { contrast, sampleCss } from './check-design-system.mjs';
 
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
 const accountRoot = fileURLToPath(new URL('../../account/', import.meta.url));
@@ -111,12 +112,14 @@ test('途中終了・段飛ばしは不可。通常、雨、森、海、虚空�
   await modal.waitFor();
   assert.equal((await status()).stage, 5);
   assert.equal(await page.evaluate(() => themeAccent), 'zen');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.zen')), '1');
   await page.keyboard.press('Escape');
   for (const [color, icon] of [['blue', '♥'], ['zen', '○'], ['green', '♥']]) {
     await page.keyboard.press('Control+k');
     await page.keyboard.press('t');
     await page.locator('#settings-options [data-value="' + color + '"]').click();
     assert.equal((await status()).icon, icon);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.zen')), color === 'zen' ? '1' : null);
     assert.equal((await status()).satori, true);
   }
   await type('meditation status');
@@ -229,6 +232,7 @@ test('サインイン中は MAGI 同期なしで進捗を読み書きし、別�
   await page.evaluate(() => refreshAccount());
   await advance(500);
   assert.deepEqual(await page.evaluate(() => [meditationStage, hasCmd('satori'), themeAccent, DOM.statusBpm.firstElementChild.textContent]), [0, false, 'green', '♥']);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.zen')), null);
   assert.doesNotMatch(await page.locator('#terminal-log').innerText(), /oshitanka/);
   await page.evaluate(() => accountSignedOut());
   assert.equal(await page.evaluate(() => meditationStage), 0);
@@ -272,9 +276,10 @@ async function accountPage(t) {
   await page.context().route('**/*', route => {
     const reqUrl = new URL(route.request().url());
     if (reqUrl.origin !== 'http://localhost') return route.abort();
+    if (reqUrl.pathname === '/design/system.css') return route.fulfill({ body: sampleCss(), contentType: 'text/css' });
     if (reqUrl.pathname === '/') return route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' });
     if (reqUrl.pathname === '/account/' || reqUrl.pathname === '/account/index.html') {
-      return route.fulfill({ path: accountRoot + 'index.html', contentType: 'text/html; charset=utf-8', headers: { 'Content-Security-Policy': ACCOUNT_CSP } });
+      return route.fulfill({ path: accountRoot + 'index.html', contentType: 'text/html; charset=utf-8', headers: { 'Content-Security-Policy': ACCOUNT_CSP, 'Cross-Origin-Opener-Policy': 'same-origin' } });
     }
     if (reqUrl.pathname.startsWith('/account/')) {
       const name = reqUrl.pathname.slice('/account/'.length);
@@ -309,6 +314,126 @@ async function accountPage(t) {
   await page.evaluate(() => localStorage.setItem('tk.account.preview', '1'));
   return { page, api, home: 'http://localhost/', manage: 'http://localhost/account/' };
 }
+
+test('管理画面は同じタブだけ ZEN 色を引き継ぎ、明暗の切り替えとサインアウトで面色も更新する', async t => {
+  const { page, api, home, manage } = await accountPage(t);
+  api.stage = 5;
+  await page.goto(home);
+  await page.waitForFunction(() => meditationStage === 5);
+  await page.evaluate(() => { chooseAccent('blue'); chooseAccent('zen'); localStorage.setItem('magi_color_mode', 'dark'); });
+  await page.goto(manage);
+  const colors = p => p.evaluate(() => {
+    const root = document.documentElement, style = getComputedStyle(root);
+    return [root.dataset.accent, root.hasAttribute('data-zen'), document.querySelector('meta[name=theme-color]').content,
+      style.getPropertyValue('--surface-color').trim(), style.getPropertyValue('--primary-color').trim()];
+  });
+  assert.deepEqual(await colors(page), ['zen', true, '#121b30', '#121b30', '#e7d5a9']);
+  const other = await page.context().newPage();
+  await other.goto(manage);
+  assert.deepEqual(await colors(other), ['blue', false, '#181d21', '#181d21', '#60a5fa']);
+  await other.close();
+  await page.click('#acc-theme');
+  assert.deepEqual(await colors(page), ['zen', true, '#f3efe5', '#f3efe5', '#72521d']);
+  await page.route(home, r => r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }));
+  await page.click('[data-value=logout]');
+  await page.waitForURL(home + '#account=sign-out');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.zen')), null);
+  assert.deepEqual(api.cspViolations, []);
+});
+
+test('管理画面の再読み込みで本人とゲストの ZEN を区別し、前の利用者の色を残さない', async t => {
+  const { page, api, home, manage } = await accountPage(t);
+  api.stage = 5;
+  await page.goto(home);
+  await page.waitForFunction(() => meditationStage === 5);
+  await page.evaluate(() => { chooseAccent('blue'); chooseAccent('zen'); });
+  const check = async (ref, expected) => {
+    await page.waitForFunction(ref => (window.__tkAccount?.state.account?.user?.ref ?? null) === ref &&
+      window.__tkAccount?.state.account?.enabled, ref);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.accent, sessionStorage.getItem('tk.zen')]),
+      [expected, expected === 'zen' ? '1' : null]);
+  };
+  await page.goto(manage);
+  await check('alice', 'zen');
+  api.ref = 'bob';
+  await page.reload();
+  await check('bob', 'blue');
+  api.ref = 'alice';
+  await page.goto(home);
+  await page.waitForFunction(() => themeAccent === 'zen');
+  await page.goto(manage);
+  await check('alice', 'zen');
+  api.ref = null;
+  await page.reload();
+  await check(null, 'blue');
+  await page.goto(home);
+  await page.waitForFunction(() => account?.enabled && !account.user);
+  await page.evaluate(() => { applyMeditationStage(5); chooseAccent('zen'); });
+  await page.goto(manage);
+  await check(null, 'zen');
+  assert.deepEqual(api.cspViolations, []);
+});
+
+test('管理画面の幅320pxで削除確認とエラーの実際の文字色を全配色で調べる', async t => {
+  const { page, api, manage } = await accountPage(t);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const accents = await page.evaluate(() => Object.keys(THEME_COLORS));
+  for (const error of [false, true]) {
+    if (error) {
+      api.ref = null;
+      await page.evaluate(() => sessionStorage.setItem('tk.account.start', String(Date.now())));
+    }
+    await page.goto(manage + (error ? '?error#account=denied' : '#account=confirm-delete'));
+    const target = page.locator(error ? '.account-alert.is-error' : '.account-button.danger');
+    await target.waitFor();
+    // セレクターの詳細度と継承を含め、ブラウザが実際に選んだ色を測る。
+    const measure = () => target.evaluate((el, accents) => {
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const paint = color => { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+      const results = [];
+      for (const mode of ['light', 'dark']) for (const name of accents) {
+        localStorage.setItem('magi_color_mode', mode);
+        localStorage.setItem('tk.accent', name);
+        if (name === 'zen') sessionStorage.setItem('tk.zen', '1');
+        else sessionStorage.removeItem('tk.zen');
+        dispatchEvent(new CustomEvent('tk-account-colors', { detail: mode }));
+        const style = getComputedStyle(el);
+        for (const a of el.getAnimations()) a.finish();
+        paint(getComputedStyle(document.getElementById('site-account')).backgroundColor);
+        results.push([mode, name, document.documentElement.dataset.accent, paint(style.backgroundColor), paint(style.color)]);
+      }
+      return results;
+    }, accents);
+    const check = async (state, focus, hover) => {
+      assert.deepEqual(await target.evaluate(el => [el.matches(':focus-visible'), el.matches(':hover')]), [focus, hover], state);
+      for (const [mode, name, applied, bg, text] of await measure()) {
+        assert.equal(applied, name);
+        assert.ok(contrast(bg, text) >= 4.5, [state, mode, name, bg, text].join(' '));
+      }
+    };
+    await page.mouse.move(1, 1);
+    await check(error ? 'エラー' : '通常', false, false);
+    if (!error) {
+      const cancel = page.locator('[data-value=cancel]');
+      await cancel.focus();
+      await page.keyboard.press('Tab');
+      await check('キーボード', true, false);
+      assert.equal(await target.evaluate(el => getComputedStyle(el).outlineWidth), '1px');
+      await cancel.focus();
+      await target.hover();
+      await check('ホバー', false, true);
+      // 通常時だけ古い配色に戻す強い指定も検出できることを確認する。
+      await page.mouse.move(1, 1);
+      await page.evaluate(() => {
+        const sheet = document.querySelector('link[href^="/account/account.css"]').sheet;
+        sheet.insertRule('#site-account #account-options .account-button.danger:not(:hover) { color: var(--on-error); background: var(--error-color) }', sheet.cssRules.length);
+      });
+      assert.ok((await measure()).some(([mode, , , bg, text]) => mode === 'dark' && contrast(bg, text) < 4.5));
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  }
+  assert.deepEqual(api.cspViolations, []);
+});
 
 test('ZENモードは同じタブで復元し、別の利用者への切り替えで解除する', async t => {
   const { page, api, home } = await accountPage(t);
@@ -479,9 +604,8 @@ test('/account/ で厳格 CSP のままプロフィール写真を切り抜い�
   await page.click('#account-options [data-value=save]');
   await page.waitForFunction(() => window.__tkAccount.state.accountView === 'manage');
   assert.deepEqual(api.writes.map(row => row[0]), ['profile']);
-  // Google だけの人にも、パスキーの行を出す
+  // Google だけの人にもパスキーの行を出し、confirm なら直接本人確認へ進む。
   await page.click('#account-options [data-value=passkey]');
-  await page.click('#account-options [data-value=add-confirm]');
   await page.waitForURL(manage + '?checked');
   assert.deepEqual(api.login, { intent: 'add', method: 'passkey', page: 'account', lang: 'en' });
   await page.waitForFunction(() => document.querySelector('#account-options').textContent.includes('a@example.com'));
@@ -558,11 +682,13 @@ test('アカウント削除の応答が失われても本人の進捗とZENだ�
   await page.goto(home + '?del#account=confirm-delete');
   await page.waitForURL(u => u.pathname === '/account/');
   await page.waitForFunction(() => window.__tkAccount?.state.accountDeleting === true);
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.accent, sessionStorage.getItem('tk.zen')]), ['zen', '1']);
   await page.locator('#account-options [data-value=delete-confirm]').click();
   await page.waitForFunction(() => !window.__tkAccount.state.accountBusy && !window.__tkAccount.state.account.user);
   assert.deepEqual(await page.evaluate(() => ['alice', 'alice.zen', 'guest', 'guest.zen']
     .map(key => sessionStorage.getItem('tk.meditation.v1.' + key))), [null, null, '5', '1']);
   assert.deepEqual(api.writes, [['delete', 'alice', undefined]]);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.zen')), null);
 });
 
 test('黄金螺旋は導入だけ。最初の操作、10秒経過、動きを減らす設定で消える', async t => {

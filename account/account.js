@@ -55,10 +55,8 @@
 
   themeBtn.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
     safeSet(colorKey, next);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = next === 'dark' ? '#181d21' : '#f5f7f8';
+    dispatchEvent(new CustomEvent('tk-account-colors', { detail: next }));
     paintChrome();
   });
 
@@ -268,7 +266,23 @@
     throw error;
   }
 
+  function clearZen() {
+    try { sessionStorage.removeItem('tk.zen'); } catch (_) {}
+    dispatchEvent(new CustomEvent('tk-account-colors', { detail: document.documentElement.dataset.theme }));
+  }
+
+  // 再読み込みや認証からの戻りでは、前に表示していた利用者が分からない。
+  // 描画前の印を、セッション取得後に本人（未サインインならゲスト）の選択と照合する。
+  function checkZen(user) {
+    if (!document.documentElement.hasAttribute('data-zen')) return;
+    try {
+      if (sessionStorage.getItem('tk.meditation.v1.' + (user?.ref || 'guest') + '.zen') === '1') return;
+    } catch (_) {}
+    clearZen();
+  }
+
   function accountSignedOut() {
+    clearZen();
     account = { ...(account || {}), user: null };
     accountDeleting = false;
     accountView = 'signin';
@@ -283,6 +297,7 @@
     try { gone = localStorage.getItem(key); } catch (_) {}
     if (gone === null) return current;
     if (current.user?.ref === gone) {
+      clearZen();
       const before = account;
       account = current;
       const sent = accountRequest('POST', 'logout', { all: false }, true);
@@ -297,6 +312,8 @@
     const before = account;
     const current = await accountFinishGone(await accountRequest('GET', 'session'));
     if (account !== before) return account;
+    if (current.ended || current.why === 'safety' || (before?.user && before.user.ref !== current.user?.ref)) clearZen();
+    else checkZen(current.user);
     if (before && before.user?.ref !== current.user?.ref) {
       accountDeleting = false;
       forgetAuth0(); keepMail(null); keepApp(null); accountCodes = null; accountAppCode = ''; accountKeyDraft = null; accountDraft = null;
@@ -644,6 +661,7 @@
       } catch (_) {}
       clearAccountAchievements(owner, true);
       if (account?.user && account.user.ref !== owner) return;
+      clearZen();
       markSyncLeft(owner, true);
       safeSet(accountLastMethodKey, null);
       accountTabs?.postMessage({ signedOut: owner });
@@ -678,6 +696,7 @@
       renderAccount();
       return;
     }
+    clearZen();
     setNote(tr('Signing out…', 'サインアウトしています…'), 'info');
     renderAccount();
     location.assign('/#account=sign-out');

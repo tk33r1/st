@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { sampleCss } from './check-design-system.mjs';
 
 const file = fileURLToPath(new URL('../../index.html', import.meta.url));
 // 動きを減らす設定でもトランジションの最終値が反映されるのは次の描画時。
@@ -23,6 +24,7 @@ async function start(t, width, height, query = '', locale = 'en-US') {
   const url = 'http://localhost/' + query;
   await page.context().route('**/*', r => r.request().url() === url
     ? r.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }) : r.abort());
+  await context.route('http://localhost/design/system.css*', r => r.fulfill({ body: sampleCss(), contentType: 'text/css' }));
   await page.goto(url);
   await page.waitForSelector('.gs-file', { state: 'attached' });
   return page;
@@ -676,6 +678,10 @@ test('タイトルバーの部品はどの幅でも重ならず、はみ出さ�
   for (const width of [320, 359, 360, 389, 390, 767, 768, 820, 906, 959, 960, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await afterLayout(page);
+    // reduce でも 0.01ms の遷移がある。幅を変えた直後に前の幅の余白を測らない。
+    await page.locator('#titlebar').evaluate(bar => Promise.allSettled(
+      bar.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition).map(a => a.finished)
+    ).then(() => undefined));
     const boxes = await page.evaluate(() => ['#window-btns', '#title-palette', '#btn-sign-in', '#layout-toggles', '#btn-reload']
       .map(s => document.querySelector(s).getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.right]));
     boxes.forEach(([left, right], i) => assert.ok(left >= (i ? boxes[i - 1][1] : 0) && right <= width, width + ' ' + JSON.stringify(boxes)));
