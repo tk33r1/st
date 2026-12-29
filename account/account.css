@@ -285,9 +285,9 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 
 #account-options .account-button small { display: inline-block; width: 100%; color: var(--secondary-color); font-size: var(--fs-xs); font-weight: 400 }
 
-.account-last-badge {
-  position: absolute;
-  right: 10px;
+.account-last-badge { position: absolute; right: 10px }
+.account-aal { flex: none }
+.account-last-badge, .account-aal {
   padding: 2px 6px;
   border-radius: var(--radius-pill);
   background: var(--primary-bg);
@@ -610,6 +610,17 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 #account-options .has-last { border-color: var(--primary-color) }
 #account-options [data-value="email-signup"] { display: block; width: 100%; padding: 8px 4px; margin-top: 4px; border: 0; background: transparent; color: var(--primary-color); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: center; cursor: pointer; min-height: 44px }
 #account-options [data-value="email-signup"]:hover { text-decoration: underline }
+.account-aal-info { margin-top: var(--space-16) }
+.account-aal-info summary { cursor: pointer; list-style: none }
+.account-aal-info summary::-webkit-details-marker { display: none }
+.account-aal-info summary:hover { background: var(--surface-hover) }
+.account-aal-info summary:focus-visible { outline-offset: -2px }
+#account-options .account-aal-info .account-go { transform: rotate(90deg) }
+#account-options .account-aal-info[open] .account-go { transform: rotate(-90deg) }
+#account-options .account-aal-info p { margin: 0; padding: 0 var(--space-16) var(--space-8); color: var(--secondary-color); font-size: var(--fs-xs); text-align: left }
+.account-aal-info dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-12); margin: 0; padding: 0 var(--space-16) var(--space-16); color: var(--secondary-color); font-size: var(--fs-xs) }
+.account-aal-info dt { font-weight: 600 }
+.account-aal-info dd { margin: 0 }
 .account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: 1.65; text-align: left }
 .account-help summary { padding: 8px 0; cursor: pointer; text-align: center; list-style-position: inside }
 #account-options .account-help p { margin: 6px 0; text-align: left }

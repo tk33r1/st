@@ -469,8 +469,8 @@ test('アカウントの管理は、いちばん弱い方法に合わせた全�
     await page.goto(manageUrl);
     await page.waitForFunction(() => document.querySelectorAll('.account-item').length > 3 && !document.body.textContent.includes('確認しています'));
     return page.evaluate(() => {
-      const whole = [...document.querySelectorAll('h3')].find(h => h.textContent === '全体の強さ')?.nextElementSibling.querySelector('strong').textContent;
-      return [whole || '', Object.fromEntries([...document.querySelectorAll('.account-item')].map(item => [item.querySelector('strong')?.textContent, /AAL\d$/.exec(item.querySelector('strong + span')?.textContent)?.[0]]).filter(([, level]) => level))];
+      const whole = document.querySelector('.account-aal-info .account-aal')?.textContent;
+      return [whole || '', Object.fromEntries([...document.querySelectorAll('button.account-item:has(.account-aal)')].map(item => [item.querySelector('strong').textContent, item.querySelector('.account-aal').textContent]))];
     });
   };
   const [synced, unknown, hard, usb] = [{ id: 'a', name: '同期', synced: true }, { id: 'b', name: '不明', synced: null }, { id: 'c', name: '非同期', synced: false }, { id: 'd', name: '鍵', synced: null, store: 'Security key' }];
@@ -480,8 +480,18 @@ test('アカウントの管理は、いちばん弱い方法に合わせた全�
   assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', passkeys: [synced, unknown, hard, usb] }), ['AAL2', { 同期: 'AAL2', 不明: 'AAL2', 非同期: 'AAL3', 鍵: 'AAL3' }]);
   assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', passkeys: [hard, usb] }), ['AAL3', { 非同期: 'AAL3', 鍵: 'AAL3' }]);
   assert.deepEqual(await levels(['passkey'], { password: true, gate: 'open', left: 60000, passkeys: [hard] }), ['AAL1', { パスワード: 'AAL1', 非同期: 'AAL3' }]);
-  // パスワードがあるか分からないときと、一覧を読めないときは、全体の強さを出さない
-  assert.deepEqual(await levels(['passkey'], { password: null, gate: null, passkeys: [hard] }), ['', { 非同期: 'AAL3' }]);
-  assert.deepEqual(await levels(['passkey'], null), ['', {}]);
+  // パスワードがあるか分からないときと、一覧を読めないときは、不明とする
+  assert.deepEqual(await levels(['passkey'], { password: null, gate: null, passkeys: [hard] }), ['不明', { 非同期: 'AAL3' }]);
+  assert.deepEqual(await levels(['passkey'], null), ['不明', {}]);
   assert.deepEqual(await levels(['google'], null), ['AAL1', { Google: 'AAL1' }]);
+  // 説明は、押すかキーボードで開くまで隠す。描き直しても開いたまま
+  const guide = page.getByText('いちばん弱い方法に合わせた目安です');
+  assert.equal(await guide.isVisible(), false);
+  await page.locator('.account-aal-info summary').click();
+  await guide.waitFor({ state: 'visible' });
+  await page.evaluate(() => window.__tkAccount.renderAccount(true, 'aal'));
+  assert.equal(await guide.isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'aal');
+  await page.keyboard.press('Enter');
+  await guide.waitFor({ state: 'hidden' });
 });
