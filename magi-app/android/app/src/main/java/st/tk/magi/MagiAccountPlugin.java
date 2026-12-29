@@ -35,6 +35,8 @@ public class MagiAccountPlugin extends Plugin {
     private MagiTokenStore tokens;
     private final OkHttpClient http = new OkHttpClient.Builder().cookieJar(CookieJar.NO_COOKIES).followRedirects(false).followSslRedirects(false)
         .callTimeout(30, TimeUnit.SECONDS).connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build();
+    // 画像の付いた会話は1つで2MB近くになる。遅い回線でも、送れている間は待つ（止まったときは、読み書きの時間切れで終わる）
+    private final OkHttpClient sync = http.newBuilder().callTimeout(180, TimeUnit.SECONDS).build();
 
     @Override public void load() { tokens = new MagiTokenStore(getContext(), "magi_account"); }
 
@@ -61,7 +63,7 @@ public class MagiAccountPlugin extends Plugin {
             .method(method, method.equals("GET") ? null : RequestBody.create(body == null ? "{}" : body, JSON));
         if (token != null) request.header("Authorization", "Bearer " + token);
         if (ref != null) request.header("X-ST-Account", ref);
-        http.newCall(request.build()).enqueue(new Callback() {
+        (path.startsWith("magi/sync") ? sync : http).newCall(request.build()).enqueue(new Callback() {
             @Override public void onFailure(Call unused, IOException error) { call.reject("network"); }
             @Override public void onResponse(Call unused, Response response) {
                 try (Response answer = response) {
@@ -84,9 +86,9 @@ public class MagiAccountPlugin extends Plugin {
         return data.toString();
     }
 
-    /** 開くのは tk.st のサインインの入口と、トップページのアカウントの管理だけ。 */
+    /** 開くのは tk.st のサインインの入口と、アカウントの管理のページだけ。 */
     static boolean allowed(String scheme, String authority, String path) {
-        return "https".equals(scheme) && "tk.st".equals(authority) && ("/user/api/app/start".equals(path) || "/".equals(path));
+        return "https".equals(scheme) && "tk.st".equals(authority) && ("/user/api/app/start".equals(path) || "/account/".equals(path));
     }
     static boolean callable(String method, String path) {
         return "GET".equals(method) ? path.equals("session") || path.matches("magi/sync\\?epoch=[0-9]{1,15}&since=[0-9]{1,15}")

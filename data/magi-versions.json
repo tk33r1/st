@@ -1,6 +1,24 @@
 {
   "versions": [
     {
+      "version": "7.8.4",
+      "date": "2026-12-29",
+      "changes": {
+        "ja": [
+          "サインアウトする前に会話と設定をすべて同期し、端末に残さないようにしました。同期できないときは、理由と選べる操作を表示します。",
+          "画像や共有した記事のある会話も、アカウントと同期するようにしました。画像は縮小したものを保存します。",
+          "Androidアプリのサインインが、使っている間は続くようにしました。1年使わないと切れます。サインインの情報は、端末の中で暗号化して保存します。",
+          "開いている会話をほかの端末で削除したときに、Androidアプリで書きかけの文と添付が消える問題を直しました。"
+        ],
+        "en": [
+          "MAGI now syncs all your chats and settings before you sign out and leaves nothing on the device. If something can’t sync, it tells you why and what you can do.",
+          "Chats with images or shared articles now sync with your account too. Images are saved at a reduced size.",
+          "The Android app now keeps you signed in as long as you use it, up to a year without use. Your sign-in is stored encrypted on the device.",
+          "Fixed drafts and attachments being lost in the Android app when the open chat was deleted on another device."
+        ]
+      }
+    },
+    {
       "version": "7.8.3",
       "date": "2026-12-27",
       "changes": {

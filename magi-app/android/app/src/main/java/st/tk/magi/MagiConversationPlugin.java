@@ -87,6 +87,15 @@ public class MagiConversationPlugin extends Plugin {
         if (!enabled) getContext().getSystemService(NotificationManager.class).cancel(MagiConversationService.DONE_NOTIFICATION);
         notificationPreference(call);
     }
+    /** 消した会話の、届いた回答の通知（会話の題名が出る）も消す。sessionId が無ければ、どの会話のものでも消す。 */
+    @PluginMethod public void dismiss(PluginCall call) {
+        String session = call.getString("sessionId");
+        NotificationManager manager = getContext().getSystemService(NotificationManager.class);
+        if (session == null) manager.cancel(MagiConversationService.DONE_NOTIFICATION);
+        else for (android.service.notification.StatusBarNotification row : manager.getActiveNotifications())
+            if (row.getId() == MagiConversationService.DONE_NOTIFICATION && session.equals(row.getNotification().extras.getString("magi_session_id"))) manager.cancel(row.getId());
+        call.resolve();
+    }
     @PluginMethod public void information(PluginCall call) {
         JSObject value = new JSObject(); value.put("test", testBuild()); call.resolve(value);
     }

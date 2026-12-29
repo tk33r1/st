@@ -32,7 +32,7 @@ var API_BASE = (function () {
 var AGENT_API = API_BASE + '/magi2/chat';
 var REACT_API = API_BASE + '/magi2/react';
 var AGENT_MAX_HISTORY = 12;
-var APP_VERSION = '7.8.3';
+var APP_VERSION = '7.8.4';
 
 // 画面の言語（en / ja）。app-theme.js が描画前に <html lang> を決め、︙のメニューで切り替える（applyLanguage）。
 function isJa() { return document.documentElement.lang === 'ja'; }
@@ -1830,6 +1830,15 @@ function blobToBase64(blob) {
 function shareAgentReplyImage(item, prepared, download) {
   return item && typeof item.content === 'string' ? agentShareImage((prepared || agentReplyShare(item, isJa())).image,
     { dialogTitle: tr('Share reply', '回答を共有'), complete: true, download: !!download }) : Promise.resolve(false);
+}
+// 共有のために置いた写し（書き出したファイルと回答の画像）を消す。Android で会話を全部消すとき
+async function agentRemoveNativeCopies() {
+  var failed = null;
+  for (var path of ['magi-export.json', 'magi-share.png']) {
+    try { await window.Capacitor.Plugins.Filesystem.deleteFile({ directory: 'CACHE', path: path }); }
+    catch (error) { if (error.code !== 'OS-PLUG-FILE-0008' && error.code !== 'ENOENT') failed = error; } // 片方で失敗しても、もう片方は消す
+  }
+  if (failed) throw failed;
 }
 // 文を共有画像にして渡す。共有シートが無い PC で download が真なら PNG を保存する（プロンプトの共有）
 async function agentShareImage(text, options) {
@@ -7247,8 +7256,6 @@ async function initNativeSettings(panel) {
     action(async function () {
       if (agentBusy) { status.textContent = tr('Stop the reply before deleting.', '回答を停止してから削除してください。'); return; }
       if (!window.confirm(tr('Delete all conversations and saved images? This cannot be undone.', 'すべての会話と保存画像を削除します。元には戻せません。'))) return;
-      try { await window.Capacitor.Plugins.Filesystem.deleteFile({ directory: 'CACHE', path: 'magi-export.json' }); }
-      catch (error) { if (error.code !== 'OS-PLUG-FILE-0008' && error.code !== 'ENOENT') throw error; }
       if (nativeConversation) await nativeConversation.clear();
       agentInvalidateSuspended(null);
       // 「すべて削除」はこの端末だけの操作。同期はこの印を見て止まり、アカウントの会話を残す。消している間に受け取り直さないように、先に付ける
@@ -7256,6 +7263,7 @@ async function initNativeSettings(panel) {
       await nativeHistory.clear();
       if (!agentTemporary()) resetAgent();
       await nativeHistory.flush();
+      await agentRemoveNativeCopies();
     });
   });
   bindAgentHistoryImport(panel, status, refresh);
@@ -7966,7 +7974,7 @@ function loadNativeScripts() {
   return Promise.allSettled([
     'native-history.js?v=20261025_2', 'vendor/Readability.js?v=0.6.0',
     'native-input.js?v=20261220_3', 'native-widget.js?v=20261022_1',
-    'native-background.js?v=20261025_4', 'native-location.js?v=20261025_2'
+    'native-background.js?v=20261229_1', 'native-location.js?v=20261025_2'
   ].map(function (src) {
     return new Promise(function (resolve, reject) {
       var script = document.createElement('script');
@@ -7995,6 +8003,7 @@ async function initHistoryStorage() {
       nativeConversation = await window.MagiNativeConversation.create({ cap: window.Capacitor, notice: function (text) { text = pickLang(text); announceAgent(text); noticeAttach(text); } });
     }
     historyLoading = false; appRoot.inert = false;
+    if (typeof accountAutoSync === 'function') accountAutoSync(); // 先にサインインの状態が届いていたら、会話を開けたここで同期を始める
     announceAgent(migrated ? '' : tr('Could not move your history. Chats are opened from the previous storage. Check free storage and reopen the app.', '履歴を移し替えられませんでした。会話は元の保存先から開いています。空き容量を確かめ、アプリを開き直してください。'));
     nativeInputReady = initNativeInputs().catch(function () { announceAgent('Could not initialize sharing or voice input. / 共有・音声入力を準備できませんでした。'); });
     if (window.MagiNativeWidget && nativeHistory.active) {

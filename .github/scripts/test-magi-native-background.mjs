@@ -20,7 +20,7 @@ function fixture({ native = true, permission = 'granted', status = 'complete', t
     requestPermissions: async () => { calls.push(['permission']); return { display: 'denied' }; },
     begin: async o => { calls.push(['begin', o]); }, cancel: async o => { calls.push(['cancel', o.id]); },
     acknowledge: async o => { calls.push(['acknowledge', o.id]); }, pending: async () => ({ runs: rows }),
-    openNotificationSettings: async () => { calls.push(['settings']); },
+    openNotificationSettings: async () => { calls.push(['settings']); }, dismiss: async o => { calls.push(['dismiss', o.sessionId]); },
     read: async ({ offset }) => { const part = bytes.subarray(offset, offset + 3); return { offset: offset + part.length, length: bytes.length, base64: part.toString('base64'), status }; },
   };
   const ctx = vm.createContext({ setTimeout, clearTimeout, ReadableStream, DOMException, atob, crypto: webcrypto,
@@ -69,7 +69,9 @@ test('B3: 不正な読取位置と中断状態を正常完了にせず、未保�
 test('B3: 会話削除はその会話の列だけ、全削除はすべての列を取消後に取り除く', async () => {
   const f = fixture(), n = await f.create(); await n.clear('session_2');
   assert.deepEqual(f.calls.filter(c => c[0] === 'acknowledge'), [['acknowledge', 'request_2']]);
+  assert.deepEqual(f.calls.at(-1), ['dismiss', 'session_2'], '消した会話の通知だけを消す');
   await n.clear(); assert.equal(f.calls.filter(c => c[0] === 'acknowledge').length, 3);
+  assert.deepEqual(f.calls.at(-1), ['dismiss', undefined], '全部消したら、会話の題名が出る通知も消す');
 });
 
 test('通知設定: オフでは許可を求めず、オンでOS許可を案内する', async () => {

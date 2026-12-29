@@ -139,7 +139,7 @@ public class MagiConversationService extends Service {
             || !context.getSharedPreferences("magi_settings", 0).getBoolean("notifications", true)) return false;
         channels(context);
         String title = savedStatus.equals("complete") ? "回答が届きました" : "回答を受け取れませんでした";
-        Bundle extras = new Bundle(); extras.putString("magi_request_id", run.id());
+        Bundle extras = new Bundle(); extras.putString("magi_request_id", run.id()); extras.putString("magi_session_id", run.meta.getString("sessionId", ""));
         Notification note = new NotificationCompat.Builder(context, DONE_CHANNEL).setSmallIcon(R.drawable.ic_stat_magi)
             .setContentTitle(title).setContentText(run.title).setContentIntent(open(context, run)).setAutoCancel(true)
             .setExtras(extras).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build();

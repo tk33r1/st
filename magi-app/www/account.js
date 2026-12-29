@@ -411,7 +411,8 @@ function accountUnsaved({ chats, settings, current }, owner) {
   const saved = (key, value) => { const item = live && s.items[key]; return !!item && !item.skip && item.hash === window.MagiWebHistory.hash(value); };
   const [deleted, choices] = accountLogoutKeys.slice(1).map(key => live && parse(localStorage.getItem(key)) || {});
   if (Object.keys(choices).length) return 'choice';
-  const all = chats.filter(row => row && row.mode !== 'temporary'), talk = parse(current[0]), talkId = current[1] || current[2];
+  const all = chats.filter(row => row && row.mode !== 'temporary'), talk = parse(current[0]);
+  const talkId = !accountNative() && current[1] || current[2]; // current[1] は Web の組の印。アプリには、前の保存先の古い値が残ることがある
   if (Array.isArray(talk) && talk.length && !all.some(row => row.id === talkId)) return 'chats';
   if (Object.keys(deleted).length || all.some(row => { const chat = accountCleanChat(row); return !chat || !saved('chat:' + chat.id, JSON.stringify(chat)); })) return 'chats';
   return ACCOUNT_SETTINGS.some((name, i) => { const value = settings[i] === null ? null : accountCleanSetting(name, settings[i]); return value !== null && !saved('set:' + name, value); }) ? 'chats' : '';
@@ -547,7 +548,8 @@ const accountGoneKey = 'tk.account.gone';
 async function accountFinishGone(current) {
   const gone = localStorage.getItem(accountGoneKey);
   if (gone === null) return current;
-  if (current.user?.ref === gone) {
+  // アプリでは、合い鍵を一時的に読めないだけでも、サインインしていないと返る。あとで読めた合い鍵で戻らないように、そのときも終わらせる
+  if (current.user?.ref === gone || accountNative() && !current.user) {
     const before = account;
     account = current; // 送る印は、このサインインのもの
     const sent = accountRequest('POST', 'logout', { all: false }, true);
@@ -707,7 +709,7 @@ async function refreshAccount() {
   // 戻ってきたときの読み込みが、直後に行ったサインアウトを巻き戻さないようにする
   const before = account, current = await accountFinishGone(await accountRequest('GET', 'session'));
   if (account !== before) return account;
-  if (!current.user && accountExitFinish()) return account;
+  if (!current.user && (accountExitFinish() || accountExit?.phase === 'blocked')) return account; // 止まって選んでもらっている間に閉じると、片付けないまま終わる
   if (before && before.user?.ref !== current.user?.ref) { accountExit = null; clearTimeout(accountTimer); accountTimer = 0; accountOtherOwner = false; setAccountNote(''); accountSyncNote = accountTold = ''; }
   account = current;
   if (current.ended) agentToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'));
@@ -723,8 +725,10 @@ function accountFollow(touched) {
   if (!nativeAndroid) { agentSavedSessionsChanged(touched); return; }
   if (currentSessionId && touched.includes(currentSessionId) && !agentTemporary()) {
     const stored = readSavedSessions().find(row => row.id === currentSessionId);
-    if (!stored) resetAgent();
-    else {
+    if (!stored) { // 書きかけと添付は残す。共有した記事は、消えた会話のものなので外す
+      agentShared = null; resetAgent(true, true);
+      accountNotice(tr('This chat was deleted on another device.', 'この会話は別の端末で削除されました'));
+    } else {
       agentHistory = cleanHistory(stored.history);
       agentSavedBase = { id: stored.id, stamp: stored.timestamp, text: JSON.stringify(agentHistory) };
       safeStore('magi_current_history', agentHistory);
@@ -803,7 +807,7 @@ function accountSignedOut(note, kind = 'info') {
   setAccountNote(note, kind);
   renderAccount();
 }
-const accountExpired = () => accountExitFinish() || accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'), 'error');
+const accountExpired = () => accountExitFinish() || accountExit?.phase === 'blocked' || accountSignedOut(tr('You were signed out. Sign in again to continue.', 'サインインの期限が切れました。続けるにはもう一度サインインしてください。'), 'error');
 // MAGI が呼ぶ名前。決めるのはアカウントのプロフィールだけなので、サインインしていなければ、この端末に前から残っている名前は使わない。
 // アカウントの状態がまだ分からない間は、保存してあるもの（最後に同期で受け取った名前）を使う
 function accountCalledName(stored) {
@@ -884,7 +888,7 @@ function accountHasLocalData(waited = false) {
   return false;
 }
 async function accountClearLocalMagi(unchanged, settings) {
-  let left = false;
+  let left = false, copies = true;
   if (nativeAndroid) {
     const before = unchanged ? accountScreen() : null; // 待つ前に取る
     if (nativeConversation) await nativeConversation.clear();
@@ -892,6 +896,7 @@ async function accountClearLocalMagi(unchanged, settings) {
     if (!before) agentInvalidateSuspended(null);
     localStorage.setItem('magi_history_cleared', String(Date.now()) + '_' + Math.random().toString(36).slice(2));
     await nativeHistory.clear();
+    copies = await agentRemoveNativeCopies().then(() => true, () => false); // 消せなくても、残りの片付けは続ける
     if (before) left = accountResetCleared(before);
     else if (!agentTemporary()) resetAgent();
   } else {
@@ -901,6 +906,7 @@ async function accountClearLocalMagi(unchanged, settings) {
   left = accountClearSettings(settings, typed) || left; // 会話を消すのを待つ間に、別のタブが書いた設定は残す
   if (nativeAndroid) await nativeHistory.flush(); // 画面を空にした分の書き込みまで確かめる。設定の欄を直した後なので、待つ間に書き始めても上書きしない
   if (left) throw new Error('settings_changed');
+  if (!copies) { accountLogoutKeys.forEach(key => localStorage.removeItem(key)); throw new Error('copies_left'); } // 同期の控え（カスタム指示と記憶も入っている）は残さない
 }
 async function accountResolveOtherOwner(clearLocal) {
   if (accountBusy) return;
@@ -1095,7 +1101,9 @@ async function accountResume() {
 }
 function accountManage() {
   // ブラウザが別のアカウントでサインインしていたら、開いた画面で知らせる（計測無しの /account/ を開く）
-  if (nativeAndroid) accountPlugin().open({ url: ACCOUNT_SITE + '/account/#account=manage&ref=' + account.user.ref }).catch(() => {});
+  if (nativeAndroid) accountPlugin().open({ url: ACCOUNT_SITE + '/account/#account=manage&ref=' + account.user.ref }).catch(() => {
+    setAccountNote(tr('Could not open your browser. Open tk.st/account/ in a browser.', 'ブラウザを開けませんでした。ブラウザで tk.st/account/ を開いてください。'), 'error'); renderAccount();
+  });
   else location.assign('/account/#account=manage');
 }
 
@@ -1185,7 +1193,7 @@ function renderAccount() {
     const view = add('div', 'account-sign-in');
     add('h3', '', tr('Sign out', 'サインアウト'), view);
     alert(view);
-    accountExitControls(view, (key, label, run) => { button(key, label, run, view).className = 'account-method'; }, renderAccount);
+    accountExitControls(view, (key, label, run) => { button(key, label, run, view).className = 'account-method'; }, () => { renderAccount(); refreshAccount().catch(() => {}); }); // やめたとき、サインインが先に終わっていれば、サインインしているように見せ続けない
   } else if (!user) {
     const view = add('div', 'account-sign-in');
     add('h3', '', tr('Sign in', 'サインイン'), view);

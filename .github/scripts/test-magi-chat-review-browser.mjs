@@ -33,7 +33,7 @@ try {
         const data = runs.get(id), bytes = Buffer.from(data).subarray(offset);
         return { status: 'complete', offset: offset + bytes.length, length: Buffer.byteLength(data), base64: bytes.toString('base64') };
       },
-      cancel: async () => {}, acknowledge: async ({ id }) => runs.delete(id)
+      cancel: async () => {}, acknowledge: async ({ id }) => runs.delete(id), dismiss: async () => {}
     };
     await context.exposeBinding('reviewBridge', async (_, method, args) => {
       try { return { value: method.startsWith('fs:') ? await disk.fs[method.slice(3)](args) : await methods[method](args) }; }
@@ -45,7 +45,7 @@ try {
       const call = async (method, args) => { const result = await reviewBridge(method, args); if (result.error) throw Object.assign(new Error(result.error.message), result.error); return result.value; };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
         Filesystem: Object.fromEntries(['stat', 'readFile', 'writeFile', 'rename', 'deleteFile', 'readdir', 'getUri'].map(name => [name, args => call('fs:' + name, args)])),
-        MagiConversation: Object.fromEntries(['information', 'notificationPreference', 'pending', 'begin', 'read', 'cancel', 'acknowledge'].map(name => [name, args => call(name, args)])),
+        MagiConversation: Object.fromEntries(['information', 'notificationPreference', 'pending', 'begin', 'read', 'cancel', 'acknowledge', 'dismiss'].map(name => [name, args => call(name, args)])),
         App: { addListener: async () => ({ remove() {} }), getLaunchUrl: async () => null }, SystemBars: { setStyle: async () => {} }
       } };
     }, { native });
