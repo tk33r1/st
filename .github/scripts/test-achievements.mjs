@@ -501,3 +501,19 @@ test('アカウントの管理は、いちばん弱い方法に合わせたセ�
   await page.keyboard.press('Enter');
   await guide.waitFor({ state: 'hidden' });
 });
+
+test('認証アプリのコードをいつ聞くかは、一覧ではなく、押したあとの画面に書く', async t => {
+  const { api, context } = await start(t);
+  Object.assign(api, { ref: 'alice', methods: ['google', 'passkey'] });
+  const page = await context.newPage(), when = page.getByText('初めてのブラウザからサインインするときに');
+  for (const [totp, password, mail] of [[{ on: true, at: 1, left: 10 }, true, 0], [{ on: false }, true, 1], [{ on: false }, false, 0]]) {
+    api.passkey = { passkey: false, password, passkeys: [], emails: {}, totp };
+    await page.goto('about:blank');
+    await page.goto(manageUrl);
+    await page.locator('[data-value="totp"]').waitFor();
+    assert.equal(await when.count(), 0);
+    await page.locator('[data-value="totp"]').click();
+    assert.equal(await when.count(), 1);
+    assert.equal(await page.getByText('メールのコードの代わりに').count(), mail); // メールのコードを使っている人にだけ
+  }
+});

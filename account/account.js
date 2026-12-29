@@ -894,7 +894,7 @@
         'password-open-confirm', tr('Turn on', 'オンにする'), () => accountAction(() => accountSetPassword(true)));
     } else if (accountView === 'totp-add') {
       confirmView(tr('Add an authenticator app?', '認証アプリを登録しますか？'),
-        tr('When you sign in on a new browser, we ask for a code from an app such as Google Authenticator. We normally don’t ask when you use a passkey. Your other devices are signed out when you add it.' + (accountCodesLeft > 0 ? ' Your current recovery codes stop working, and you get new ones.' : ''), '初めてのブラウザからサインインするときに、Google Authenticator などのアプリに出るコードを聞きます。パスキーで入るときは、ふだんは聞きません。登録すると、ほかの端末はサインアウトします。' + (accountCodesLeft > 0 ? 'いまのリカバリーコードは使えなくなり、新しいコードを出します。' : '')),
+        tr('When you sign in on a new browser, we ask for a code from an app such as Google Authenticator' + (bare ? '' : ', not by email') + '. We normally don’t ask when you use a passkey. Your other devices are signed out when you add it.' + (accountCodesLeft > 0 ? ' Your current recovery codes stop working, and you get new ones.' : ''), '初めてのブラウザからサインインするときに、Google Authenticator などのアプリに出るコードを' + (bare ? '' : '、メールのコードの代わりに') + '聞きます。パスキーで入るときは、ふだんは聞きません。登録すると、ほかの端末はサインアウトします。' + (accountCodesLeft > 0 ? 'いまのリカバリーコードは使えなくなり、新しいコードを出します。' : '')),
         () => showAccountView('manage'), 'totp-start', tr('Continue', '本人確認に進む'), () => accountStart('totp-add', undefined, undefined, 'totp-start'), false);
     } else if (accountView === 'confirm-codes') {
       if (accountPasskey === undefined) askPasskey();
@@ -1188,6 +1188,7 @@
       if (accountPasskey === undefined) askPasskey();
       title(tr('Authenticator app', '認証アプリ'));
       note('account-alert');
+      if (accountTotp?.on) text(tr('We ask for a code when you sign in on a new browser. We normally don’t ask when you use a passkey.', '初めてのブラウザからサインインするときに、コードを聞きます。パスキーで入るときは、ふだんは聞きません。'), 'account-guide');
       const card = section(''); accountOptions.querySelector('h3').remove();
       if (!accountTotp?.on) card(accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : tr('Could not check your app', '登録の状態を確かめられませんでした'), accountPasskey === 'asking' ? '' : tr('Reload and try again later.', '時間をおいて、開き直してください。'));
       else {
@@ -1353,9 +1354,6 @@
       }
       if (accountTotp) {
         const second = section(tr('Two-step verification', '2段階認証')), on = accountTotp.on;
-        accountOptions.lastChild.before(text(on ? tr('We ask for a code when you sign in on a new browser. We normally don’t ask when you use a passkey.', '初めてのブラウザからサインインするときに、コードを聞きます。パスキーで入るときは、ふだんは聞きません。')
-          : bare ? tr('Add an app, and we ask for a code when you sign in on a new browser with anything other than a passkey.', '認証アプリを登録すると、初めてのブラウザから、パスキー以外でサインインするときに、コードを聞きます。')
-          : tr('We email you a code each time you sign in with your password. Add an app, and we ask for its code instead, only on a new browser. We also ask with other methods.', 'パスワードでサインインするたびに、メールのコードを聞きます。認証アプリを登録すると、代わりに、初めてのブラウザのときだけアプリのコードを聞きます。ほかの方法でも聞きます。'), 'account-when'));
         if (!on && !bare) second(tr('Email code', 'メールのコード'), tr('In use', '使用中'));
         second(tr('Authenticator app', '認証アプリ'), on ? accountTotp.ready === false ? tr('Only recovery codes work · ', 'リカバリーコードだけ使えます・') + appCodes() : tr('Added', '登録済み') + (accountTotp.left < 3 ? tr(' · ', '・リカバリーコードは') + appCodes() : '') : accountTotp.ready === false ? tr('Not available right now', 'いまは使えません')
           : tr('Not added', '未登録'), '',
