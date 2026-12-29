@@ -42,8 +42,9 @@ AUTH0_ACCOUNT_API = "true"
 PASSKEY_ADD    = "true"
 PASSKEY_ORIGIN = "https://passkey.auth.tk.st"
 # "true" で、パスキー追加時の明暗・アクセントを取引に一時保存して PASSKEY_ORIGIN へ引き継ぐ。
-# 初めて出すときは "false" で公開して両形式を読める切戻し先とし、日英の個人情報保護方針・利用規約を公開してから "true" にする（account/認証体験改善設計書.md 9.4・10.1）
-PASSKEY_DISPLAY = "false"
+# 切戻し先の両形式読み・旧形式書き版（PASSKEY_DISPLAY="false"）は 3d1271ad9985ec79d555bdee2b0176e936f59725（Version ID: 724a2d6e-6f90-4e28-87c3-1c4faa287aec）。
+# 日英の個人情報保護方針・利用規約と切戻し版の本番公開・Resend 照合を経て "true" に切替（account/認証体験改善設計書.md 9.4・10.1）
+PASSKEY_DISPLAY = "true"
 # 日時を入れると、パスワードで入った人に、メールのコードを聞く。公開する日時にする（それより前に作ってあったパスキーは、確かめたものとして扱う。空にすると止まる。RESEND_API_KEY と read:users が要る。README「パスワードで入る人へのメールのコード」）
 PASSWORD_CODE = "2026-12-25T22:30:00+09:00"
 # "false" で、ブラウザの Cookie の入れ替えと、前の Cookie が使われたときのサインアウトを止める（README「止め方」）。

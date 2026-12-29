@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { accountFindings, declarations, palettes, sampleCss } from './check-design-system.mjs';
+import { accountFindings, palettes, sampleCss, workerFindings } from './check-design-system.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -3410,35 +3410,18 @@ test('レビュー修正 フロントエンド: アカウント切替の ended �
 });
 
 // ── 段階2: Worker 4画面のテーマ統一・COOP・CSP、パスキー追加の表示引き継ぎ、メール共通枠 ──
-function workerTokenMismatches(html, css) {
-  const bySelector = {};
-  for (const d of declarations(css)) if (d.prop.startsWith('--')) (bySelector[d.selector] ??= {})[d.prop] = d.value;
-  const base = bySelector[':root'] || {}, dark = { ...base, ...bySelector['[data-theme="dark"]'] };
-  const zenLight = bySelector['html[data-zen][data-theme="light"]'] || {}, zenDark = bySelector['html[data-zen][data-theme="dark"]'] || {};
-  const expected = palettes(html), out = [];
-  for (const [name, vars] of Object.entries(expected)) {
-    const [mode, accent] = name.split('・'), isDark = mode === '暗', isZen = accent === 'zen';
-    const accentRule = accent === 'green' ? {} : bySelector[`[data-theme="${isDark ? 'dark' : 'light'}"][data-accent="${accent}"]`] || {};
-    const actual = { ...(isDark ? dark : base), ...(isZen ? (isDark ? zenDark : zenLight) : {}), ...accentRule };
-    const required = Object.keys(base);
-    for (const prop of required) {
-      if (actual[prop] !== vars[prop]) out.push(`${name}: ${prop} が不一致（Worker=${actual[prop]} / top=${vars[prop]}）`);
-    }
-    for (const prop of ['--primary-color', '--primary-bg', '--primary-bg-hover']) {
-      if (actual[prop] !== vars[prop]) out.push(`${name}: ${prop} が不一致（Worker=${actual[prop]} / top=${vars[prop]}）`);
-    }
-  }
-  return out;
-}
-
 test('段階2: Worker 4画面のトークンがトップの DS_TOKENS・THEME_COLORS と一致し、COOP・応答ごとの nonce・CSP を満たす', async () => {
-  const topHtml = read('index.html');
-  assert.deepEqual(workerTokenMismatches(topHtml, WORKER_STYLE), []);
-  // わざと値をずらすと検査が落ちること
-  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('#08734f', '#15803d')).length > 0);
-  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('#60a5fa', '#3b82f6')).length > 0);
-  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('#121b30', '#111111')).length > 0);
-  assert.ok(workerTokenMismatches(topHtml, WORKER_STYLE.replace('1px solid var(--primary-color)', '3px solid #08734f')).length > 0);
+  const topHtml = read('index.html'), codePageSrc = read('workers/accounts/src/code-page.js'), appPageSrc = read('workers/accounts/src/app-page.js');
+  assert.deepEqual(workerFindings(topHtml, WORKER_STYLE, { codePageSrc, appPageSrc }), []);
+  // わざと値をずらす・トークン削除・生色混入・theme-color ずれのすべてで検査が落ちること
+  assert.ok(workerFindings(topHtml, WORKER_STYLE.replace('#08734f', '#15803d')).length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE.replace('#60a5fa', '#3b82f6')).length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE.replace('#121b30', '#111111')).length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE.replace('1px solid var(--primary-color)', '3px solid #08734f')).length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE.replace('  --focus-ring: 1px solid var(--primary-color);\n', '')).length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE + '\n.bad { background: #15803d }').length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE, { codePageSrc: codePageSrc.replace('#121b30', '#000000') }).length > 0);
+  assert.ok(workerFindings(topHtml, WORKER_STYLE, { appPageSrc: appPageSrc.replace('#f5f7f8', '#ffffff') }).length > 0);
 
   const ctx = setup({ ...ADDS }), me = browser(ctx);
   const pages = [
@@ -3467,7 +3450,7 @@ test('段階2: Worker 4画面のトークンがトップの DS_TOKENS・THEME_CO
     const scripts = [...html.matchAll(/<script nonce="([^"]+)">([\s\S]*?)<\/script>/g)];
     assert.equal(styles.length, 1, label);
     assert.equal(styles[0][1], nonce1, label);
-    assert.deepEqual(workerTokenMismatches(topHtml, styles[0][2]), [], label);
+    assert.deepEqual(workerFindings(topHtml, styles[0][2]), [], label);
     assert.ok(scripts.length >= 1, label);
     for (const [, n, code] of scripts) {
       assert.equal(n, nonce1, label);
@@ -3498,8 +3481,8 @@ test('段階2: Worker 4画面のトークンがトップの DS_TOKENS・THEME_CO
 });
 
 test('段階2: パスキー追加の表示設定引き継ぎ（切戻し版・新旧形式・コード確認/再送・直接アクセス・破損拒否）', async () => {
-  // 0. wrangler.toml は段階2初回として PASSKEY_DISPLAY="false"（両形式読み・旧形式書き）
-  assert.match(read('workers/accounts/wrangler.toml'), /^PASSKEY_DISPLAY\s*=\s*"false"/m);
+  // 0. wrangler.toml は段階2Bとして PASSKEY_DISPLAY="true"（切戻し版の先行公開と法務文書公開・Resend照合の完了後に有効化）
+  assert.match(read('workers/accounts/wrangler.toml'), /^PASSKEY_DISPLAY\s*=\s*"true"/m);
   // 1. PASSKEY_DISPLAY="false": 表示設定を送っても旧形式（43文字）で書き、既存の JSON 新形式はそのまま読める
   {
     const { ctx, me, begin } = await addUser({ PASSKEY_DISPLAY: 'false' });
@@ -3701,7 +3684,7 @@ test('段階2: メール共通枠（60通）の並行予約・個別枠・導入
       for (const [prefix, run] of [['email-line', () => u2.send('POST', '/user/api/email', { body: { email: 'new2c@example.com' } })],
         ['password-line', () => u3.send('POST', '/user/api/password/mail', { body: {} })]]) {
         db.exec('DELETE FROM counters');
-        const key = `${prefix}:${await hmacHash(u2 === u2 ? (prefix === 'email-line' ? '198.51.100.2' : '198.51.100.3') : '')}`;
+        const key = `${prefix}:${await hmacHash(prefix === 'email-line' ? '198.51.100.2' : '198.51.100.3')}`;
         db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, 5)').run(key, day);
         assert.equal((await run()).status, 429, prefix);
       }
@@ -3777,7 +3760,47 @@ test('段階2: メール共通枠（60通）の並行予約・個別枠・導入
     const pc = await blocked(ctx);
     assert.equal(where(await codeAnswer(pc, { recovery: 'aaaa-aaaa-aaaa-aaaa' })), '/user/code?s=blocked&r=1');
     assert.equal(ctx.auth0.mails.filter(m => /リカバリーコードを止めました/.test(m.subject)).length, 1);
+    // 共通枠（60通）を使い切っても、通知2枠（notice-all=15・notice-blocked=5）は独立して動く
     void code;
+  }
+
+  // 6. mailSignIn: Auth0 照合中に取引行が消えたら Resend 送信せず予約枠を戻す。mail_500 戻し時の DB 例外でも quota.forget() を実行する
+  {
+    const { ctx, db, u1Wait, u2 } = await setupThree({ 'code-all': 49, 'email-all': 9, 'password-all': 1 });
+    // Auth0 への email 問い合わせ中に別タブで used=5 の取引が消える競合を再現
+    const origFetch = globalThis.fetch;
+    let deletedMidflight = false;
+    globalThis.fetch = async (url, init) => {
+      if (!deletedMidflight && String(url).includes('/api/v2/users/')) {
+        deletedMidflight = true;
+        db.exec("DELETE FROM login_transactions WHERE used = 5");
+      }
+      return origFetch(url, init);
+    };
+    try {
+      assert.equal(where(await codeAnswer(u1Wait, { send: '1' })), '/user/code?s=failed');
+    } finally { globalThis.fetch = origFetch; }
+    assert.equal(ctx.auth0.mails.length, 0);
+    assert.equal(db.prepare("SELECT SUM(count) AS n FROM counters WHERE day = ? AND key IN ('code-all', 'email-all', 'password-all')").get(day).n, 59);
+
+    // mailCode の mail_500 戻しで UPDATE login_transactions が例外を投げても、finally で共通枠が戻る
+    ctx.auth0.mailStatus = 500;
+    const origPrepare = ctx.env.DB.prepare.bind(ctx.env.DB);
+    let failRollbackOnce = true;
+    ctx.env.DB.prepare = sql => {
+      if (failRollbackOnce && sql.includes("UPDATE login_transactions SET expires_at = ?4, verifier = ?5")) {
+        failRollbackOnce = false;
+        return { bind: () => ({ run: async () => { throw new Error('d1_transient'); } }) };
+      }
+      return origPrepare(sql);
+    };
+    try {
+      assert.equal((await u2.send('POST', '/user/api/email', { body: { email: 'rb@example.com' } })).status, 500);
+    } finally {
+      ctx.env.DB.prepare = origPrepare;
+      ctx.auth0.mailStatus = 0;
+    }
+    assert.equal(db.prepare("SELECT SUM(count) AS n FROM counters WHERE day = ? AND key IN ('code-all', 'email-all', 'password-all')").get(day).n, 59);
   }
 
   async function hmacHash(ip) {

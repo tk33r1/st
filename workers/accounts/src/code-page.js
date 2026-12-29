@@ -149,7 +149,8 @@ p { margin: 0 0 var(--space-16) }
 .note { padding: var(--space-10) var(--space-12); border: 1px solid color-mix(in srgb, var(--primary-color) 28%, transparent); border-radius: var(--radius-sm); background: var(--primary-bg); color: var(--text-color); font-size: var(--fs-xs); line-height: var(--leading-body); overflow-wrap: anywhere }
 .note.bad { border-color: var(--error-color); background: color-mix(in srgb, var(--error-color) 14%, transparent); color: var(--text-color) }
 label { display: block; margin-bottom: var(--space-6); color: var(--secondary-color); font-size: var(--fs-xs); font-weight: 600 }
-input { display: block; width: 100%; height: 52px; margin-bottom: var(--space-16); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-color); color: var(--text-color); font: 600 var(--fs-2xl)/1 var(--font-mono); letter-spacing: 0.3em; text-align: center }
+input { display: block; width: 100%; height: 52px; margin-bottom: var(--space-16); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-color); color: var(--text-color); font: 600 var(--fs-2xl)/1 var(--font-mono); text-align: center;
+  letter-spacing: 0.3em; /* ds-ok: 6桁コードの字間 */ }
 input:focus-visible { border-color: var(--primary-color) }
 button, .button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--control-touch); padding: var(--space-8) var(--space-16); border: 1px solid var(--primary-color); border-radius: var(--radius-sm); background: var(--primary-color); color: var(--on-primary); font: 600 var(--fs-md)/var(--leading-ui) var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast), border-color var(--duration-fast) }
 button:hover:not([aria-disabled="true"]), .button:hover { text-decoration: underline; text-underline-offset: 2px }

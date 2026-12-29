@@ -980,19 +980,24 @@ async function mailSignIn(request, env, key, log) {
   if (!quota.ok) { if (quota.at) log('code_limit', quota.name.split(':')[0]); return quota.at < 2 && via === 'password' ? 'own' : 'many'; } // own は、この人の分だけを使い切り、パスワードを決め直せば戻るとき
   // 送る前に置く。前のコードは、ここで使えなくなる
   const code = sixDigits(), hash = await signInHash(env, key, code), expires = Math.min(until, Date.now() + MAIL_CODE);
+  let updated;
   try {
-    await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5").bind(key, expires, hash).run();
+    updated = await env.DB.prepare("UPDATE login_transactions SET expires_at = ?2, verifier = json_set(verifier, '$.mail', ?3, '$.tries', 0) WHERE state_hash = ?1 AND used = 5 RETURNING 1").bind(key, expires, hash).first();
   } catch (error) {
     await quota.forget().catch(() => {});
     throw error;
   }
+  if (!updated) { await quota.forget(); return 'failed'; }
   try { await (verify ? sendVerifyCode : sendSignInCode)(env, email, code, { minutes: Math.floor((expires - Date.now() + 1000) / 60_000), password: via === 'password' }); return 'sent'; }
   catch (error) {
     log('mail_failed', String(error?.message).slice(0, 80));
     if (!/^mail_\d+$/.test(error?.message)) return 'unsure'; // 返事だけが届かず、メールは届いていることがある
-    // はっきり断られたら、送る前に戻す（前のコード、試した回数、期限も）
-    await env.DB.prepare("UPDATE login_transactions SET verifier = ?2, expires_at = ?3 WHERE state_hash = ?1 AND used = 5 AND json_extract(verifier, '$.mail') = ?4").bind(key, before.verifier, before.expires_at, hash).run();
-    await quota.forget();
+    // はっきり断られたら、送る前に戻す（前のコード、試した回数、期限も）。戻しの更新が失敗しても予約枠は必ず戻す
+    try {
+      await env.DB.prepare("UPDATE login_transactions SET verifier = ?2, expires_at = ?3 WHERE state_hash = ?1 AND used = 5 AND json_extract(verifier, '$.mail') = ?4").bind(key, before.verifier, before.expires_at, hash).run();
+    } finally {
+      await quota.forget().catch(() => {});
+    }
     return 'unsent';
   }
 }
@@ -1110,7 +1115,7 @@ async function codeAnswer(request, env, log, ctx) {
     await later(ctx, subsOf(env, mine.user_id).then(subs => notify(env, mine.user_id, subs, kind, log)).catch(() => log('notice_failed', kind)));
   }
   // メールを開けた本人なので、入れないままの数を、どの回線の分も戻す（mailSignIn の上限）。合わせて10通のほうは戻さない。戻せなくても、サインインは止めない
-  if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, new Date().toISOString().slice(0, 10)).run(); }
+  if (!saved) try { await env.DB.prepare("UPDATE counters SET count = 0 WHERE key LIKE 'code:%:' || ?1 AND day = ?2").bind(mine.user_id, utcDay()).run(); }
   catch (error) { log('count_failed', String(error?.message).slice(0, 80)); }
   return shown;
 }
@@ -1797,7 +1802,7 @@ const endBefore = async (env, userId, at) => {
 };
 // 前のパスワードを知っていた他人が、メールのコードの枠を使い切っていることがある。決め直した本人がすぐに入れるように、その人の分を数え直す。1回の決め直しにつき1日1回（印も counters に置く）
 async function freshCodes(env, userId, at, log) {
-  const day = new Date().toISOString().slice(0, 10), done = `code-reset:${at}:${userId}`;
+  const day = utcDay(), done = `code-reset:${at}:${userId}`;
   if (at < Date.parse(day)) return; // 数は日ごとなので、昨日までの決め直しでは要らない
   try { await env.DB.batch([
     env.DB.prepare("DELETE FROM counters WHERE (key IN ('code-day:' || ?1, 'code-tries:' || ?1) OR key LIKE 'code:%:' || ?1 OR key LIKE 'code-try:%:' || ?1) AND NOT EXISTS (SELECT 1 FROM counters WHERE key = ?2 AND day = ?3)").bind(userId, done, day),
@@ -2025,8 +2030,11 @@ async function mailCode(request, env, log) {
     log('mail_failed', String(error?.message).slice(0, 80));
     // はっきり断られたら、送る前に戻す（前のコード、試した回数、期限も）。返事が届かないだけなら、届いていることがあるので、送ったものとして扱う
     if (/^mail_\d+$/.test(error?.message)) {
-      await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = ?5 WHERE ${MAILING} AND json_extract(verifier, '$.mail') = ?6`).bind(...keys, before.expires_at, before.verifier, hash).run();
-      await quota.forget();
+      try {
+        await env.DB.prepare(`UPDATE login_transactions SET expires_at = ?4, verifier = ?5 WHERE ${MAILING} AND json_extract(verifier, '$.mail') = ?6`).bind(...keys, before.expires_at, before.verifier, hash).run();
+      } finally {
+        await quota.forget().catch(() => {});
+      }
       throw new HttpError(502, 'mail_failed');
     }
     unsure = true;
@@ -2193,7 +2201,7 @@ export default {
       env.DB.prepare(`UPDATE web_sessions SET expires_at = used_at + ${APP_IDLE} WHERE used_at > ?1 AND expires_at > ?2 AND NOT (${lasting('web_sessions')})
         AND EXISTS (SELECT 1 FROM sync_items d WHERE d.user_id = web_sessions.user_id AND d.app = 'device' AND d.id = web_sessions.secret_hash AND json_extract(d.body, '$.browser') = 'app')`).bind(now - SESSION_IDLE, now),
       env.DB.prepare(`DELETE FROM web_sessions WHERE expires_at < ?1 AND (expires_at > 0 OR used_at < ?3) OR used_at < ?2 AND NOT (${lasting('web_sessions')})`).bind(now, now - SESSION_IDLE, now - TOLD_FOR),
-      env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(new Date(now - 8 * DAY).toISOString().slice(0, 10)),
+      env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(utcDay(now - 8 * DAY)),
       // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前と、サインインの状態は、サインインが終わっていたら片付ける
       env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app IN ('device', 'session') AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id AND expires_at > 0) OR app = 'password' AND id = 'rescue' AND updated_at < ?3").bind(now - DELETED_FOR, now - KNOWN_FOR, now - OPEN_FOR),

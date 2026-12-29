@@ -186,6 +186,58 @@ export function accountFindings(html, css) {
   return out;
 }
 
+// Worker 4画面（code-page.js・passkey-page.js・app-page.js）のトークン・ルール・theme-color をトップの DS_TOKENS・THEME_COLORS と照合する
+const WORKER_REQUIRED_TOKENS = [
+  '--bg-color', '--surface-color', '--surface-alt', '--surface-hover', '--text-color', '--secondary-color', '--dim-color',
+  '--primary-color', '--primary-bg', '--primary-bg-hover', '--on-primary', '--border-color', '--error-color', '--on-error',
+  '--font-sans', '--font-mono', '--fs-xs', '--fs-sm', '--fs-md', '--fs-lg', '--fs-xl', '--fs-2xl',
+  '--leading-tight', '--leading-ui', '--leading-body', '--tracking-mono',
+  '--space-4', '--space-6', '--space-8', '--space-10', '--space-12', '--space-16', '--space-20', '--space-24', '--space-28',
+  '--control-touch', '--radius-sm', '--radius-md', '--radius-xl', '--shadow-lg', '--phi', '--duration-fast', '--focus-ring', '--opacity-disabled',
+];
+export function workerFindings(html, css, { codePageSrc = '', appPageSrc = '', name = 'workers/accounts/src/code-page.js' } = {}) {
+  const bySelector = {}, out = [];
+  for (const d of declarations(css)) if (d.prop.startsWith('--')) (bySelector[d.selector] ??= {})[d.prop] = d.value;
+  const base = bySelector[':root'] || {}, dark = { ...base, ...bySelector['[data-theme="dark"]'] };
+  const zenLight = bySelector['html[data-zen][data-theme="light"]'] || {}, zenDark = bySelector['html[data-zen][data-theme="dark"]'] || {};
+  const referenced = [...css.matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1]);
+  const required = [...new Set([...WORKER_REQUIRED_TOKENS, ...referenced, ...Object.keys(base)])];
+  const expected = palettes(html);
+  for (const [paletteName, vars] of Object.entries(expected)) {
+    const [mode, accent] = paletteName.split('・'), isDark = mode === '暗', isZen = accent === 'zen';
+    const accentRule = accent === 'green' ? {} : bySelector[`[data-theme="${isDark ? 'dark' : 'light'}"][data-accent="${accent}"]`] || {};
+    const actual = { ...(isDark ? dark : base), ...(isZen ? (isDark ? zenDark : zenLight) : {}), ...accentRule };
+    for (const prop of required) {
+      if (actual[prop] !== vars[prop]) out.push(`${name} (${paletteName}): ${prop} が不一致（Worker=${actual[prop]} / top=${vars[prop]}）`);
+    }
+  }
+  // トークン以外のルール本体にも生の値や違反が無いことを検査する
+  const lines = css.split('\n');
+  for (const d of declarations(css)) {
+    if (d.prop.startsWith('--')) continue;
+    const at = css.slice(0, d.offset).split('\n').length - 1;
+    const hint = lines[at].includes('ds-ok:') ? '' : problem(d);
+    if (hint) out.push(`${name}:${at + 1}  ${d.selector.slice(0, 70)} { ${d.prop}: ${d.value.slice(0, 70)} }  → ${hint}`);
+  }
+  // meta[name="theme-color"] の 4色がトップの --surface-color と一致することを検査する
+  const wantQuad = [expected['暗・zen']['--surface-color'], expected['明・zen']['--surface-color'], expected['暗・green']['--surface-color'], expected['明・green']['--surface-color']];
+  if (codePageSrc) {
+    const quads = [...codePageSrc.matchAll(/\(\s*\w+\s*\?\s*'(#[\da-f]{6})'\s*:\s*'(#[\da-f]{6})'\s*\)\s*:\s*\(\s*\w+\s*\?\s*'(#[\da-f]{6})'\s*:\s*'(#[\da-f]{6})'\s*\)/gi)];
+    if (quads.length < 3) out.push(`${name}: theme-color の4色定義が見つからない（${quads.length}件）`);
+    for (const match of quads) {
+      const got = match.slice(1, 5).map(v => v.toLowerCase());
+      if (got.join(',') !== wantQuad.join(',')) out.push(`${name}: theme-color が不一致（Worker=${got.join(',')} / top=${wantQuad.join(',')}）`);
+    }
+    const defaultMeta = /const color = fixed \? themeColor\([^)]+\) : '(#[\da-f]{6})'/.exec(codePageSrc)?.[1]?.toLowerCase();
+    if (defaultMeta !== wantQuad[3]) out.push(`${name}: 既定の theme-color が不一致（Worker=${defaultMeta} / top=${wantQuad[3]}）`);
+  }
+  if (appPageSrc) {
+    const appMeta = /<meta name="theme-color" content="(#[\da-f]{6})">/.exec(appPageSrc)?.[1]?.toLowerCase();
+    if (appMeta !== wantQuad[3]) out.push(`workers/accounts/src/app-page.js: theme-color が不一致（Worker=${appMeta} / top=${wantQuad[3]}）`);
+  }
+  return out;
+}
+
 // 見本と管理画面で共有する。厳格 CSP でもアクセントを切り替えられるよう静的なルールを出す。
 export function sampleCss(html = page('index.html')) {
   const { css } = sheet(html);
@@ -207,8 +259,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const html = page('index.html');
   if (process.argv.includes('--css')) process.stdout.write(sampleCss(html));
   else {
-    const sample = 'design/index.html', found = [...findings(html), ...findings(page(sample), sample), ...weakPairs(html), ...accountFindings(html, page('account/account.css'))];
+    const { STYLE: workerStyle } = await import('../../workers/accounts/src/code-page.js');
+    const sample = 'design/index.html', found = [
+      ...findings(html), ...findings(page(sample), sample), ...weakPairs(html),
+      ...accountFindings(html, page('account/account.css')),
+      ...workerFindings(html, workerStyle, { codePageSrc: page('workers/accounts/src/code-page.js'), appPageSrc: page('workers/accounts/src/app-page.js') }),
+    ];
     if (found.length) { console.error(found.join('\n') + `\n\nデザインシステムから外れている所が ${found.length} か所ある。決まりと直し方は AGENTS.md「デザインシステム」と https://tk.st/design/`); process.exit(1); }
-    console.log(`デザインシステムの検査: 合格（配色 ${Object.keys(palettes(html)).length} 通り、共通 ${PAIRS.length} 組と管理画面の通常・フォーカス・ホバー）`);
+    console.log(`デザインシステムの検査: 合格（配色 ${Object.keys(palettes(html)).length} 通り、共通 ${PAIRS.length} 組と管理画面・Worker4画面）`);
   }
 }
