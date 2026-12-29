@@ -6355,12 +6355,12 @@ function cleanAgentAlternativesItem(item) {
     // --- PORTS panel (sameAs profiles surfaced as forwarded ports) ---
     const PORTS = [
       { port: 22, svc: 'github / tk33r1', proto: 'ssh', state: 'Running', url: 'https://github.com/tk33r1' },
+      { port: 185, svc: 'buy-me-oil / ko-fi', proto: 'http', state: 'Running', url: 'https://ko-fi.com/shinyatakeda' },
       { port: 443, svc: 'x / Tah_Keh', proto: 'https', state: 'Running', url: 'https://x.com/Tah_Keh' },
       { port: 1935, svc: 'instagram / dj_hcp', proto: 'rtmp', state: 'Streaming', url: 'https://www.instagram.com/dj_hcp/' },
       { port: 8000, svc: 'mixcloud / dj_hcp', proto: 'icecast', state: 'Streaming', url: 'https://www.mixcloud.com/dj_hcp/' },
       { port: 8443, svc: 'linkedin / shinyatakeda', proto: 'https', state: 'Running', url: 'https://www.linkedin.com/in/shinyatakeda/' },
       { port: 8888, svc: 'coursera / takeda', proto: 'jupyter', state: 'Running', url: 'https://www.coursera.org/learner/takeda' },
-      { port: 185, svc: 'buy-me-oil / ko-fi', proto: 'http', state: 'Running', url: 'https://ko-fi.com/shinyatakeda' }
     ];
     // Buy Me Oil のポート番号は、東京のハイオク1Lの価格（円）。tk.st の上でだけ、「ポート」を開くたびに毎週の調査の値を読む。
     // 上の 185 は、読めないとき（オフライン、インスクリプション版）に出す値。刻み直すときは data/oil-price.json に合わせる
