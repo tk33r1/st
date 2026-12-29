@@ -1148,6 +1148,17 @@ async function managedLogout(t, before) {
   await page.locator('[data-value=logout]').waitFor();
   return { page, api, leave: async (value = 'logout') => { api.signed = false; await page.click(`[data-value=${value}]`); await page.waitForURL('http://localhost/'); } };
 }
+test('アカウント: 管理画面のプロフィール画像は、写真が無いとき頭文字を丸の真ん中に置く', async t => {
+  const { page } = await managedLogout(t);
+  const gap = await page.evaluate(() => {
+    const avatar = document.querySelector('.account-head .account-avatar'), range = document.createRange();
+    range.selectNodeContents(avatar);
+    const box = avatar.getBoundingClientRect(), text = range.getBoundingClientRect();
+    return [text.x + text.width / 2 - box.x - box.width / 2, text.y + text.height / 2 - box.y - box.height / 2];
+  });
+  assert.ok(gap.every(n => Math.abs(n) <= 1), String(gap));
+});
+
 const synced = async page => { await page.evaluate(() => webHistory.flush()); await page.evaluate(() => runAccountSync()); };
 
 test('アカウント: 管理画面でサインアウトする前にサインインが終わっていても、端末のデータを片付ける', async t => {
