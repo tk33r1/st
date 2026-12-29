@@ -458,7 +458,7 @@ test('なくした「戸締まり」の記録は「二重の扉」に替えて�
   assert.doesNotMatch(await page.evaluate(() => achievementsHTML()), /戸締まり/);
 });
 
-test('アカウントの管理は、いちばん弱い方法に合わせた全体の強さと、使える方法ごとの AAL の目安を出す', async t => {
+test('アカウントの管理は、いちばん弱い方法に合わせたセキュリティレベルと、使える方法ごとの AAL を出す', async t => {
   const { api, context } = await start(t);
   api.ref = 'alice';
   const page = await context.newPage();
@@ -480,17 +480,23 @@ test('アカウントの管理は、いちばん弱い方法に合わせた全�
   assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', passkeys: [synced, unknown, hard, usb] }), ['AAL2', { 同期: 'AAL2', 不明: 'AAL2', 非同期: 'AAL3', 鍵: 'AAL3' }]);
   assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', passkeys: [hard, usb] }), ['AAL3', { 非同期: 'AAL3', 鍵: 'AAL3' }]);
   assert.deepEqual(await levels(['passkey'], { password: true, gate: 'open', left: 60000, passkeys: [hard] }), ['AAL1', { パスワード: 'AAL1', 非同期: 'AAL3' }]);
+  // 認証アプリのコードも聞くなら、AAL1 の方法は AAL2 になる。アプリを使えない間は AAL1 のまま
+  assert.deepEqual(await levels(['google', 'passkey'], { password: true, gate: 'open', left: 60000, passkeys: [hard], totp: { on: true, at: 1, left: 10 } }), ['AAL2', { Google: 'AAL2', パスワード: 'AAL2', 非同期: 'AAL3' }]);
+  assert.deepEqual(await levels(['google'], { passkeys: [], totp: { on: true, ready: false, at: 1, left: 10 } }), ['AAL1', { Google: 'AAL1' }]);
+  // リカバリーコードを持っていても、レベルは下げない
+  assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', codes: 1, passkeys: [hard] }), ['AAL3', { 非同期: 'AAL3' }]);
   // パスワードがあるか分からないときと、一覧を読めないときは、不明とする
   assert.deepEqual(await levels(['passkey'], { password: null, gate: null, passkeys: [hard] }), ['不明', { 非同期: 'AAL3' }]);
   assert.deepEqual(await levels(['passkey'], null), ['不明', {}]);
-  assert.deepEqual(await levels(['google'], null), ['AAL1', { Google: 'AAL1' }]);
+  assert.deepEqual(await levels(['google'], null), ['不明', {}]);
   // 説明は、押すかキーボードで開くまで隠す。描き直しても開いたまま
-  const guide = page.getByText('いちばん弱い方法に合わせた目安です');
+  const guide = page.getByText('最も弱い輪に、全体の強さは引きずられます');
   assert.equal(await guide.isVisible(), false);
   await page.locator('.account-aal-info summary').click();
   await guide.waitFor({ state: 'visible' });
   await page.evaluate(() => window.__tkAccount.renderAccount(true, 'aal'));
   assert.equal(await guide.isVisible(), true);
+  assert.equal(await page.locator('.account-aal-info a').getAttribute('href'), 'https://pages.nist.gov/800-63-4/sp800-63b.html');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'aal');
   await page.keyboard.press('Enter');
   await guide.waitFor({ state: 'hidden' });

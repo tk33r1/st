@@ -287,6 +287,8 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 
 .account-last-badge { position: absolute; right: 10px }
 .account-aal { flex: none }
+/* 方法ごとのラベルは、セキュリティレベルより控えめにする */
+#account-options button .account-aal { border: 1px solid var(--border-color); background: none; color: var(--secondary-color); font-weight: 400 }
 .account-last-badge, .account-aal {
   padding: 2px 6px;
   border-radius: var(--radius-pill);
@@ -621,6 +623,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 .account-aal-info dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-12); margin: 0; padding: 0 var(--space-16) var(--space-16); color: var(--secondary-color); font-size: var(--fs-xs) }
 .account-aal-info dt { font-weight: 600 }
 .account-aal-info dd { margin: 0 }
+.account-aal-info dd:lang(ja) { word-break: auto-phrase }
 .account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: 1.65; text-align: left }
 .account-help summary { padding: 8px 0; cursor: pointer; text-align: center; list-style-position: inside }
 #account-options .account-help p { margin: 6px 0; text-align: left }
