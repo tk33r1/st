@@ -170,7 +170,7 @@ async function currentUser(request, env, token = null) {
     putDevice(env, row.id, hash, request),
   ]);
   seats.set(request, { user: row.id, hash, secret, app, raw, state, until: row.expires_at, late: raw === null && !!row.state });
-  return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash };
+  return { id: row.id, name: row.name, epoch: row.sync_epoch, secret, hash, by: state.by };
 }
 // サインイン1つごとの状態（sync_items の app = 'session'、id は web_sessions の secret_hash）。Cookie の後ろ半分の hash と、入った方法、Auth0 に聞いた時刻を置く。
 // 読んだときの中身（from）のままのときだけ書き、書いた中身を返す。先に書かれていたか、サインインが終わっていれば null
@@ -355,7 +355,7 @@ async function sessionOf(env, user, again = false) {
   }
   return {
     enabled: configured(env), methods: offered(env), deletable: deletable(env), csrf: await csrfOf(user.secret),
-    user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method),
+    user: { ref: await refOf(user.id), epoch: user.epoch, name: chosen || called || user.name, called: !!called, icon: icon?.body || '', methods: own.results.map(row => row.method), ...user.by && { by: user.by }, // by は、このサインインに使った方法
       meditation: progress.results[0]?.rev ?? 0, achievements: JSON.parse(achieved.results[0]?.body || NO_ACHIEVEMENTS) },
   };
 }
@@ -558,7 +558,7 @@ async function appExchange(request, env, log) {
   await env.DB.batch([putDevice(env, user.id, user.hash, request), newState(env, user.id, user.hash, JSON.stringify({ seen: now, by: found.results[0].method }))]);
   seats.delete(request); // 状態は、いま作ったところ
   // アプリのブラウザの画面でパスキーを作ったとき。古いアプリは知らない結果を失敗と出すので、結果の名前は変えない
-  return json({ token, shut: await shutsNow(env, user.id, user.hash, log, keys[0]), ...await sessionOf(env, user) });
+  return json({ token, shut: await shutsNow(env, user.id, user.hash, log, keys[0]), ...await sessionOf(env, { ...user, by: found.results[0].method }) });
 }
 // 使っている人のセッションを1つ足し、Cookie の値と hash を返す。by は入った方法。同じブラウザの前のサインインは残さない
 async function openSession(request, env, userId, by, key = null) {

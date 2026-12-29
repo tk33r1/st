@@ -276,6 +276,8 @@ test('方法の追加: パスキーと Google を1人に束ね、別の人の方
   assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
   const phone = browser(ctx); assert.equal(await phone.signIn(passkey), 'signed-in');
   assert.equal((await phone.session()).user.ref, (await me.session()).user.ref);
+  // 入った方法は、同じ人でもサインインごとに答える。方法を足しただけでは変わらない
+  assert.deepEqual([(await me.session()).user.by, (await phone.session()).user.by], ['google', 'passkey']);
   // 名前にメールアドレスを使わない
   const third = browser(ctx); await third.signIn({ sub: 'auth0|2', name: 'x@example.com', nickname: 'x' });
   assert.equal((await third.session()).user.name, 'x');
@@ -2453,7 +2455,7 @@ test('アプリ: ブラウザで入り、1回限りの合図を合い鍵に替�
   for (const bad of [{ code, verifier: 'w'.repeat(43) }, { code: 'x'.repeat(43), verifier: VERIFIER }]) assert.equal((await exchange(bad)).status, 403);
   for (const bad of [{ code }, { code: 1, verifier: VERIFIER }, {}]) assert.equal((await exchange(bad)).status, 400);
   const response = await exchange({ code, verifier: VERIFIER }), data = await response.json();
-  assert.equal(data.user.name, 'Shinya T'); assert.equal(count(ctx, 'web_sessions'), 1);
+  assert.deepEqual([data.user.name, data.user.by], ['Shinya T', 'google']); assert.equal(count(ctx, 'web_sessions'), 1);
   // 返事だけが届かなかったアプリの送り直しには、同じ合い鍵を返す。増やしはしない
   assert.equal((await (await exchange({ code, verifier: VERIFIER })).json()).token, data.token); assert.equal(count(ctx, 'web_sessions'), 1);
   assert.equal((await exchange({ code, verifier: 'w'.repeat(43) })).status, 403);
