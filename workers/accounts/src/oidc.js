@@ -20,9 +20,11 @@ function keySet(issuer) {
 // パスワードの有無を、本人のトークンで聞く先（My Account API）。Management API の一覧には、決めてある人でも載らなかった（設計書の 7）。
 // メールアドレスかパスキーの画面へ直接進むときだけ、このトークンも頼む
 const accountApi = env => env.AUTH0_ACCOUNT_API === 'true' ? issuerOf(env) + 'me/' : null;
+// パスキーを足す権限。頼むのは「パスキーを追加」の1回だけ（adding）
+const ADD_SCOPE = 'create:me:authentication_methods';
 export const ASKED = /^(?:(?:ja|en)\.)?me(-signup)?\./; // このトークンも頼んだ1回分の nonce の印。断られたら、頼まずにやり直す（index.js の callback）
 export const langOfNonce = nonce => /^(ja|en)\./.exec(String(nonce || ''))?.[1] || '';
-export async function authorizeRequest(env, { signup = false, connection = null, mark = '', hint = '', ask = true, lang = '' } = {}) {
+export async function authorizeRequest(env, { signup = false, connection = null, mark = '', hint = '', ask = true, adding = false, lang = '' } = {}) {
   // mark は、戻るページの印（index.js の pageOf）
   const audience = ask && connection && connection === env.AUTH0_PASSKEY_CONNECTION ? accountApi(env) : null;
   const locale = lang === 'ja' || lang === 'en' ? lang : '';
@@ -32,7 +34,7 @@ export async function authorizeRequest(env, { signup = false, connection = null,
     response_type: 'code',
     client_id: env.AUTH0_CLIENT_ID,
     redirect_uri: env.PUBLIC_ORIGIN + CALLBACK_PATH,
-    scope: 'openid profile' + (audience ? ' read:me:authentication_methods' : ''),
+    scope: 'openid profile' + (audience ? ' read:me:authentication_methods' + (adding ? ' ' + ADD_SCOPE : '') : ''),
     ...(audience ? { audience } : {}),
     state, nonce,
     code_challenge: await sha256(verifier),
@@ -67,18 +69,18 @@ export async function redeemCode(env, { code, nonce, verifier, started, fresh = 
     }),
   });
   if (!response.ok) throw new Error('token_' + response.status);
-  const { id_token: idToken, access_token: token } = await response.json();
+  const { id_token: idToken, access_token: token, scope } = await response.json();
   const { payload } = await jwtVerify(idToken, keySet(issuer), {
     issuer, audience: env.AUTH0_CLIENT_ID, algorithms: ['RS256'], clockTolerance: 60, maxTokenAge: '10m',
     requiredClaims: ['sub', 'nonce', 'exp'],
   });
   if (payload.nonce !== nonce) throw new Error('nonce_mismatch');
-  // SIGN_IN_TIME を "false" にすると、本人確認（fresh）だけで確かめる。認証先が時刻を返さず、だれも入れなくなったときの戻し方（README）
+  // SIGN_IN_TIME を "false" にすると、本人確認（fresh）とパスキーの追加だけで確かめる。認証先が時刻を返さず、だれも入れなくなったときの戻し方（README）
   if (fresh || env.SIGN_IN_TIME !== 'false') {
     if (typeof payload.auth_time !== 'number') throw new Error('no_auth_time');
     if (!(payload.auth_time * 1000 >= started - CLOCK)) throw new Error('stale_auth');
-    // 本人確認は、始めた後でも5分より前なら受け取らない
-    if (fresh && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
+    // 本人確認は、始めた後でも5分より前なら受け取らない。パスキーを足すとき（'started'）は、入ったあとに Auth0 の画面でも作れるので、5分では切らない（始めてから戻るまでの期限は同じ）
+    if (fresh === true && !(payload.auth_time > Date.now() / 1000 - 300)) throw new Error('stale_auth');
   }
   const method = methodOf(payload.sub);
   // 出すのをやめた方法の人も、アカウントの削除（fresh）はできるようにする
@@ -89,7 +91,9 @@ export async function redeemCode(env, { code, nonce, verifier, started, fresh = 
   // 何で入ったか。Auth0 の標準の印には無いので、Action が足す（README）。パスワードの人とパスキーの人は、sub では見分けられない
   // 知らない名前は、分からないものとして扱う（Auth0 が呼び方を変えても、パスキーの人を断らない）。データベース接続に別の入り方を足したら、ここにも足す
   const via = method === 'passkey' && { passkey: 'passkey', pwd: 'password' }[payload[VIA]] || null;
-  return { issuer, sub: payload.sub, method, via, token: ASKED.test(nonce) && method === 'passkey' ? token : null, name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
+  return { issuer, sub: payload.sub, method, via, token: ASKED.test(nonce) && method === 'passkey' ? token : null,
+    // 頼んだとおりなら scope は省かれることがある（RFC 6749 の 5.1）。減らされたときは、足す権限が無い
+    mayAdd: typeof scope !== 'string' || scope.split(' ').includes(ADD_SCOPE), name: String(label || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) };
 }
 
 // パスワードがあれば true、無ければ false。どちらとも言えない答えなら例外にする
@@ -100,6 +104,24 @@ export async function passwordOf(env, token) {
   if (!Array.isArray(rows)) throw new Error('me_shape');
   return rows.some(row => row.type === 'password');
 }
+
+// パスキーを、本人のトークンで足す（My Account API。資料は設計書の「パスキーを足す」）。begin が作り方（ブラウザに渡すもの）と、Auth0 側の1回分の印（session）を返し、finish で登録する。
+// session は60秒ほどで切れ、1回しか使えない。断られたら、Auth0 が返した名前を error に付ける
+async function addingCall(env, token, path, body) {
+  const response = await fetch(accountApi(env) + 'v1/authentication-methods' + path, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10_000), body: JSON.stringify(body),
+  });
+  if (response.ok) return response.json();
+  const { type = '', title = '' } = await response.json().catch(() => ({}));
+  throw Object.assign(new Error(`me_add_${response.status}`), { status: response.status, reason: `${type} ${title}`.replace(/[^\w:/. -]/g, '').slice(0, 100) });
+}
+export async function beginPasskey(env, token) {
+  const { auth_session: session, authn_params_public_key: options } = await addingCall(env, token, '', { type: 'passkey', connection: env.AUTH0_PASSKEY_CONNECTION });
+  if (typeof session !== 'string' || !options?.challenge || !options.user?.id) throw new Error('me_shape');
+  return { session, options };
+}
+// 足したパスキーの ID を返す
+export const finishPasskey = async (env, token, session, credential) => String((await addingCall(env, token, '/passkey%7Cnew/verify', { auth_session: session, authn_response: credential }))?.id || '');
 
 // sub の先頭は接続の種類。passkey は Auth0 のデータベース接続で、パスワードの人も含む。ほかの接続を Auth0 で消し忘れても、ここで断る
 function methodOf(sub) {
@@ -238,6 +260,8 @@ export async function passkeysOf(env, sub, call) {
   if (!response.ok) throw new Error('mgmt_methods_' + response.status);
   const rows = await response.json(), list = rows.filter(row => row.type === 'passkey').map(passkeyRow);
   return {
+    // 同じ保存先に2つ目を作ると、前のものが上書きされる。作るときに、もうあるものをブラウザに伝えるための番号（資料では webauthn の項目。無ければ伝えられない）
+    keys: rows.filter(row => row.type === 'passkey' && /^[\w+/=-]{16,1400}$/.test(row.key_id)).map(row => ({ id: String(row.id), key: row.key_id.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), transports: Array.isArray(row.transports) ? row.transports.filter(name => /^[a-z-]{1,20}$/.test(name)) : [] })),
     list, password: rows.some(row => row.type === 'password'), deletable: call.can('delete:authentication_methods'),
     changed: () => resetAt(call, sub),
     // only だけか、無ければ全部を消す（権限は delete:authentication_methods）。もう無いもの（404）は、消えたものとして扱う

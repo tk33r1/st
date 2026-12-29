@@ -15,6 +15,9 @@
 //   POST /user/api/delete         アカウントを削除する（直前の本人確認が要る）
 //   GET  /user/api/passkey        Auth0 だけが持つことと、残っているリカバリーコードの数。パスキーの一覧（分からなければ passkey が null）、外せるか、パスワードを決めてあるか、登録したメールアドレス（同じく null）と方法ごとのアドレス
 //   POST /user/api/passkey/name   パスキーに、本人が見分けるための名前を付ける
+//   POST /user/api/passkey/new    パスキーを作るための値を返す（PASSKEY_ORIGIN のページだけが呼ぶ。直前の本人確認が要る）
+//   POST /user/api/passkey/new/verify できたパスキーを Auth0 に登録する（同上）
+//   GET  /user/api/passkey/new/done   作り終わったか、やめて、「アカウントの管理」へ戻る
 //   POST /user/api/password       パスキーがある人の、パスワードの入口を開ける（直前の本人確認が要る）か、閉じる
 //   POST /user/api/password/mail  パスワードを決め直すためのメールを、登録したメールアドレスに送る（Auth0 が送る）
 //   POST /user/api/email          新しいメールアドレスに確認のコードを送る（直前の本人確認が要る）
@@ -31,13 +34,16 @@
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
 //
-// ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない。
+// パスキーを作るページだけは、別のホスト（PASSKEY_ORIGIN）に出す（passkey-page.js）。パスキーは auth.tk.st のもので、その下のホストからしか作れないため。
+//
+// ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない（パスキーを足す間だけ、暗号にして途中の記録に置く）。
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
 import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readForm, readJson, sha256, timingSafeEqual } from './util.js';
 import { appPage } from './app-page.js';
 import { codePage, SAVE_PATH, savePage } from './code-page.js';
+import { passkeyPage } from './passkey-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode, sendVerifyCode } from './mail.js';
-import { ASKED, CALLBACK_PATH, authorizeRequest, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState } from './oidc.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, seal, unseal } from './totp.js';
 import { issue, judge, partsOf, turnDue } from './turn.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
@@ -119,6 +125,8 @@ const asksCode = env => Date.now() >= askedFrom(env) && deletable(env) && !!env.
 // 認証アプリを登録できるか。メールのコードと同じところで聞くので、そちらが動いていて、鍵を暗号にする secret があるときだけ
 const totpOpen = env => asksCode(env) && (env.TOTP_KEY || '').length >= 32;
 const appOpen = env => env.APP_SIGN_IN === 'true';
+// 「パスキーを追加」で、保存先を選ぶ自前のページを使うか（README「初回の準備」の15）。使わない間は、Auth0 の画面が作らせてくれるときだけ足せる
+const adds = env => env.PASSKEY_ADD === 'true' && !!env.PASSKEY_ORIGIN && env.AUTH0_ACCOUNT_API === 'true' && totpOpen(env);
 // 事故のあとで調べるための記録（record）に足すこと。user は誰のものか、result は結果の名前、intent は本人確認の目的。入れてよいのは、決まった語と内部の ID だけ
 const noted = new WeakMap();
 const note = (request, facts) => noted.set(request, { ...noted.get(request), ...facts });
@@ -188,7 +196,7 @@ const TURN_AFTER = ['POST /user/api/remove', 'POST /user/api/totp/verify', 'POST
 async function care(request, env, action, response, log, ctx) {
   const seat = seats.get(request);
   if (!seat || response.headers.getSetCookie().some(line => line.startsWith(SESSION + '='))) return; // サインインか、サインアウトをしたところ
-  const changed = !seat.app && response.status < 400 && (TURN_AFTER.includes(action) || action === `GET ${CALLBACK_PATH}` && (/#account=(?:linked|passkey-done)/.test(response.headers.get('Location') || '') || /^code-made:(?:linked|passkey-done)/.test(noted.get(request)?.result))); // リカバリーコードを見せるページ（withCode）には Location が無い
+  const changed = !seat.app && response.status < 400 && (TURN_AFTER.includes(action) || [`GET ${CALLBACK_PATH}`, 'GET /user/api/passkey/new/done'].includes(action) && (/#account=(?:linked|passkey-done|passkey-added)/.test(response.headers.get('Location') || '') || /^code-made:(?:linked|passkey-done|passkey-added)/.test(noted.get(request)?.result))); // リカバリーコードを見せるページ（withCode）には Location が無い
   try {
     // 書けないのは、同時に届いた通信が先に書いたとき。入れ替えは次の通信に任せるが、変更のあとは、読み直してもう一度だけ
     if (!seat.late && await careOnce(request, env, seat, changed, action, response, log, ctx) || !changed) return;
@@ -436,12 +444,17 @@ async function achievements(request, env) {
 }
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
+// パスキーがある人（分からないときも）には、メールアドレスを入れておかない。入れておくと Auth0 は、パスキーのボタンがある画面を飛ばして、パスワードを聞く（設計書「パスキーを使えないときのリカバリーコード」）
+const addHint = async (env, userId) => {
+  const [own] = await methodsOf(env, userId);
+  return own?.method === 'passkey' && await passkeysOf(env, own.sub).then(({ list }) => !list.length, () => false) ? hintOf(env, userId) : '';
+};
 const hintOf = async (env, userId) => userId && deletable(env) ? management(env).then(call => emailOfUser(env, call, userId)).catch(() => '') : '';
 async function login(request, env, log, ctx) {
   requireSameOrigin(request, env);
   const body = await readJson(request, 1000);
   const link = body.intent === 'link', unlink = body.intent === 'unlink', verify = VERIFY.includes(body.intent);
-  // パスキーは、Auth0 の画面でパスワードで入った後にだけ作れる（tk.st のページからは auth.tk.st のパスキーを作れない）。本人の接続で入り直してもらう
+  // パスキーは、tk.st のページからは作れない（auth.tk.st のものなので）。本人の接続で入り直してもらい、保存先を選ぶページへ進む（adds）。その仕組みを止めている間は、Auth0 の画面でパスワードで入った後にだけ作れる
   const passkey = body.intent === 'passkey', email = passkey || ['passkey-remove', 'email', 'password-open'].includes(body.intent);
   if (!allowed(env, body.intent)) throw new HttpError(503, 'login_disabled');
   // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
@@ -458,16 +471,16 @@ async function login(request, env, log, ctx) {
   if (body.intent === 'totp-add' && await hasTotp(env, user.id)) throw new HttpError(409, 'totp_on'); // 替えるときは、いまのコードで確かめる
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
-  const page = body.page === undefined ? '' : String(body.page);
+  const adding = passkey && adds(env), page = body.page === undefined ? adding ? 'account' : '' : String(body.page);
   if (page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   const lang = body.lang === undefined ? '' : String(body.lang);
   if (lang && !['ja', 'en'].includes(lang)) throw new HttpError(400, 'invalid_lang');
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「サインイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
-  const hint = connection && own && (passkey || body.method === 'passkey') ? await hintOf(env, user.id) : '';
+  const hint = connection && own && (passkey || body.method === 'passkey') ? await (adding ? addHint : hintOf)(env, user.id) : '';
   const proof = link || passkey ? await mayAdd(request, env, user, body, log) : null;
-  const { url, browser } = await begin(env, { signup, connection, mark: page && '.' + page, hint, lang },
+  const { url, browser } = await begin(env, { signup, connection, mark: page && '.' + page, hint, adding, lang },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : one }).catch(async error => { await proof?.undo(); throw error; });
   if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
@@ -587,6 +600,7 @@ async function callback(request, env, log, ctx) {
   const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
     log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
+    if (transaction.intent === 'passkey' && adds(env)) return back('passkey-unavailable', done); // 足す権限が目的なので、頼まずにやり直しても足せない
     const { url, browser: fresh } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id), lang },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method, ...resumed && { browser } });
     note(request, { result: 'retry' });
@@ -601,7 +615,7 @@ async function callback(request, env, log, ctx) {
   if (!allowed(env, transaction.intent) || pageOf(state) === APP_PATH && !appOpen(env)) return back('failed', done);
 
   let identity;
-  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify }); }
+  try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify || transaction.intent === 'passkey' && adds(env) && 'started' }); }
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return again('failed'); }
 
   const known = await env.DB.prepare('SELECT user_id FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
@@ -627,18 +641,22 @@ async function callback(request, env, log, ctx) {
       if (!known) await dropStranger(env, identity, log);
       return back('mismatch', done);
     }
+    // 保存先を選ぶページへ進むか。Auth0 の画面で、もう作ってきた人は、そこで終わり（パスワードで入った人には、Auth0 も作る画面を出す）
+    const adding = transaction.intent === 'passkey' && adds(env), own = verify || adding ? await askedKeys(env, identity, log) : undefined;
+    const made = adding && !!own?.list.some(({ created }) => created >= started);
     // パスキーを作ったかどうかは、Auth0 からは伝わらない。作ったものは確かめたことにするが、パスワードの入口が閉じている人がパスワードで入ったときは、知らせるだけにする（開いたままの画面とパスワードだけで、次からコード無しで入れるパスキーを作れる）
-    if (transaction.intent === 'passkey') {
+    if (transaction.intent === 'passkey' && (!adding || made)) {
       if (identity.method === 'passkey') await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, sure: !await refused(env, user.id, identity, started, log) }, log));
-      return withCode(request, env, user.id, back(await told(user.id, 'passkey-done', user.hash), done), { started, lang }, log);
+      return withCode(request, env, user.id, back(await told(user.id, made ? 'passkey-added' : 'passkey-done', user.hash), done), { started, lang }, log);
     }
     // 本人確認の途中で作ったか使ったパスキーは、知らせるだけで、確かめたことにしない（下でコードを入れたときは別）
-    const own = await askedKeys(env, identity, log);
     if (transaction.intent !== 'delete') await tellNew(user.id, own?.list);
     // リカバリーコードで入ったばかりの画面では、失くしたパスキーを外すときだけ、パスワードでも確かめられる。過ぎていても、コードがあれば入り直せるので、そう伝える
     const removing = transaction.intent === 'passkey-remove';
-    if (await refused(env, user.id, identity, started, log, own) && !(removing && await rescuedHere(env, user))) return back(removing && await recoveryLeft(env, user.id) ? 'use-code' : 'password-off', done);
-    if (transaction.intent !== 'add') {
+    if (await refused(env, user.id, identity, started, log, own) && !(removing && await rescuedHere(env, user))) return back(removing && await recoveryLeft(env, user.id) ? 'use-code' : adding && await rescuedHere(env, user) ? 'remove-first' : 'password-off', done);
+    // 足す権限の付いたトークンが無い（Auth0 で許可が外れている）
+    if (adding && !(identity.token && identity.mayAdd)) { log('passkey_add_refused', identity.token ? 'scope' : 'token'); return back('passkey-unavailable', done); }
+    if (!['add', 'passkey'].includes(transaction.intent)) {
       const unlinking = transaction.intent === 'unlink', email = transaction.intent === 'email', open = transaction.intent === 'password-open', totp = ['totp-add', 'codes'].includes(transaction.intent);
       const { results, target: chosen, proof } = await removal(env, user, unlinking ? transaction.method : 'passkey', identity);
       // 削除と認証アプリとリカバリーコードは、どの方法のものでもないので、いちばん前からある方法と比べる
@@ -646,17 +664,18 @@ async function callback(request, env, log, ctx) {
       if (!target) return back(unlinking ? 'unlinked' : email || open || totp ? 'failed' : 'passkey-removed', done); // ほかの画面で、もう外れていた
       if (tooNew(target, proof)) return back(email ? 'too-new-email' : open ? 'too-new-password' : totp ? 'too-new-totp' : 'too-new', done);
     }
-    const page = markOf(state)[1] || '', key = await sha256(state), proven = { issuer: identity.issuer, sub: identity.sub, name: identity.name };
+    const page = markOf(state)[1] || '', key = await sha256(state), proven = { issuer: identity.issuer, sub: identity.sub, name: identity.name, ...adding && { token: await seal(env, user.id, identity.token, 'token'), started, ...lang && { lang } } };
     // パスワードを知った他人は、tk.st に戻らずに自分のパスキーを作れるので、開いたままの画面でも本人確認を通れてしまう。確かめていないパスキーが1つでもあれば（聞けないときも）、サインインと同じコードを聞く。
     // どのパスキーを使ったかは分からないので、確かめたものを使った本人にも聞く。認証アプリのコードは、覚えたブラウザでも聞く（開いたままの画面が、そのブラウザ）
-    if (own !== undefined && identity.via !== 'password' && await unsureKeys(env, user.id, own)) {
+    // パスキーを足すときは、足したものを確かめたことにするので、パスワードで確かめた人にも聞く
+    if (own !== undefined && (adding || identity.via !== 'password') && await unsureKeys(env, user.id, own)) {
       const totp = await hasTotp(env, user.id), entry = { page, started, at: Date.now(), method: identity.method, ...lang && { lang }, sub: identity.sub, via: identity.via, until: started + CODE_UNTIL.web, verify: own ? 'unsure' : 'unknown', proven };
       if (own) entry.keys = keysIn(own.list, entry, await trustedKeys(env, user.id, own.list));
       await holdCode(env, browser, key, user.id, { ...entry, ...totp && { totp } });
       const notice = totp ? 'app' : await mailSignIn(request, env, key, log); log('code_asked', notice);
       return toCode(env, notice, page, browser, false, lang);
     }
-    return finishVerify(env, key, browser, page, transaction, proven);
+    return finishVerify(request, env, key, browser, page, transaction, proven);
   }
 
   const userId = known?.user_id ?? await createUser(request, env, identity);
@@ -714,8 +733,13 @@ const holdCode = async (env, browser, key, userId, entry) => env.DB.batch([
   env.DB.prepare('UPDATE login_transactions SET used = 5, user_id = ?1, verifier = ?2, expires_at = ?3 WHERE state_hash = ?4')
     .bind(userId, JSON.stringify({ ...entry, mail: null, tries: 0 }), Math.min(entry.until, Date.now() + MAIL_CODE), key)]);
 // 本人確認を済ませる。確かめた印（used = 2）を、このブラウザの1回分だけ5分残す。消すのは、本人が最後の確認を押したとき。どの方法で確かめたか（proven）は、要らなくなった verifier に置き換えて残す
-async function finishVerify(env, key, browser, page, { intent, method }, proven) {
+async function finishVerify(request, env, key, browser, page, { intent, method }, proven) {
+  if (intent === 'passkey') proven.until = Date.now() + TRANSACTION; // 選び直して延ばせるのは、ここまで
   await env.DB.prepare('UPDATE login_transactions SET used = 2, expires_at = ?1, verifier = ?3 WHERE state_hash = ?2').bind(Date.now() + CONFIRM, key, JSON.stringify(proven)).run();
+  if (intent === 'passkey') {
+    note(request, { result: 'passkey-choose' });
+    return new Response(null, { status: 303, headers: { ...HEADERS, Location: `${env.PASSKEY_ORIGIN}/${proven.lang ? '?l=' + proven.lang : ''}`, 'Set-Cookie': cookie(BROWSER, browser, CONFIRM / 1000) } });
+  }
   return backToPage(env, '.' + page, 'confirm-' + intent + (['unlink', 'add'].includes(intent) ? '-' + method : ''), [cookie(BROWSER, browser, CONFIRM / 1000)]);
 }
 
@@ -859,14 +883,14 @@ async function mailSignIn(request, env, key, log) {
 const inJapanese = request => /^ja\b/i.test(request.headers.get('Accept-Language') || '');
 async function codeView(request, env) {
   const page = pageIn(request), query = new URL(request.url).searchParams, queryLang = langIn(request);
-  const waiting = await env.DB.prepare(`SELECT expires_at, json_extract(verifier, '$.mail') AS mail, json_extract(verifier, '$.tries') AS tries, json_extract(verifier, '$.totp') AS totp, json_extract(verifier, '$.rescue') AS rescue, json_extract(verifier, '$.ten') AS ten, json_extract(verifier, '$.lang') AS lang, json_extract(verifier, '$.verify') AS verify FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
+  const waiting = await env.DB.prepare(`SELECT intent, expires_at, json_extract(verifier, '$.mail') AS mail, json_extract(verifier, '$.tries') AS tries, json_extract(verifier, '$.totp') AS totp, json_extract(verifier, '$.rescue') AS rescue, json_extract(verifier, '$.ten') AS ten, json_extract(verifier, '$.lang') AS lang, json_extract(verifier, '$.verify') AS verify FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
   const lang = waiting?.lang === 'ja' || waiting?.lang === 'en' ? waiting.lang : queryLang;
   const params = new URLSearchParams();
   if (page) params.set('p', page);
   if (lang) params.set('l', lang);
   const qs = params.toString();
   return codePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), path: CODE_PATH + (qs ? '?' + qs : ''), waiting: !!waiting, coded: !!waiting?.mail && waiting.tries < 5, minutes: waiting && Math.max(1, Math.floor((waiting.expires_at - Date.now() + 30_000) / 60_000)), notice: query.get('s'),
-    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), spent: !!waiting && waiting.tries >= 5,
+    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), next: waiting?.intent === 'passkey' && env.PASSKEY_ORIGIN, spent: !!waiting && waiting.tries >= 5,
     // 待っている行が無ければ、何のコードだったか分からない。「アカウントの管理」から始めた人には、どちらでも通る言い方にする
     verify: waiting ? waiting.verify : page === 'account' && 'unknown',
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面（本人確認なら「アカウントの管理」）に戻して、ほかの方法を選べるようにする
@@ -940,7 +964,7 @@ async function codeAnswer(request, env, log, ctx) {
   try {
     if (rescue) await dropBeforeReset(env, mine.user_id, entry.sub, log, ctx);
     // 本人確認では、新しくサインインさせない。コードが合ったので、使ったパスキーはサインインと同じく確かめたことにする
-    if (verify) { await trustKeys(env, mine.user_id, entry, log); response = await finishVerify(env, key, readCookie(request, BROWSER), page, mine, entry.proven); }
+    if (verify) { await trustKeys(env, mine.user_id, entry, log); response = await finishVerify(request, env, key, readCookie(request, BROWSER), page, mine, entry.proven); }
     else if (used?.pending) response = await recoverApp(request, env, mine.user_id, key, entry, used.pending, log);
     else response = await enter(request, env, mine.user_id, key, entry, log);
   } catch (error) {
@@ -1683,7 +1707,7 @@ const emailOfUser = async (env, call, userId) => emailOf(call, await subsOf(env,
 async function passkeyState(request, env, log, ctx) {
   const user = await requireSyncUser(request, env);
   const results = await methodsOf(env, user.id);
-  const own = results[0]?.method === 'passkey' ? results[0].sub : null, unknown = { passkey: own ? null : false }, totp = await totpState(env, user.id), adding = await addingNeeds(env, user), off = { ...unknown, totp, adding, email: null };
+  const own = results[0]?.method === 'passkey' ? results[0].sub : null, unknown = { passkey: own ? null : false }, totp = await totpState(env, user.id), adding = await addingNeeds(env, user), more = adds(env) && { adds: true }, off = { ...unknown, totp, adding, ...more, email: null };
   if (!deletable(env) || !await counter(env)('passkey:' + user.id, 100)) return json(off);
   const failed = (event, value) => error => { log(event, String(error?.message).slice(0, 80)); return value; };
   let call;
@@ -1705,7 +1729,7 @@ async function passkeyState(request, env, log, ctx) {
     emailsOf(call, results.map(row => row.sub)).then(found => ({ email: firstEmail(found), emails: Object.fromEntries(results.flatMap(({ method }, at) => found[at].value ? [[method, found[at].value]] : [])) }))
       .catch(failed('email_unknown', { email: null, emails: {} })),
   ]);
-  return json({ ...passkey, totp, adding, email, emails, mail: !!own && !!email && allowed(env, 'email') && call.can('update:users') });
+  return json({ ...passkey, totp, adding, ...more, email, emails, mail: !!own && !!email && allowed(env, 'email') && call.can('update:users') });
 }
 
 // パスキーに、本人が見分けるための名前を付ける。Auth0 には送らず、sync_items に置く（app = 'passkey'、id はパスキーの ID）。空なら、保存先の名前に戻す
@@ -1726,6 +1750,88 @@ async function namePasskey(request, env) {
     ).bind(user.id, body.id, name, new TextEncoder().encode(name).byteLength, Date.now())
     : env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'passkey' AND id = ?2").bind(user.id, body.id)).run();
   return json({ name });
+}
+
+// パスキーを、本人が選んだ保存先に足す。本人確認が済むと、途中の記録（login_transactions、used = 2）に、足す権限の付いた本人のトークンを暗号にして短い間だけ置き、PASSKEY_ORIGIN のページを開く。
+// そのページは値を何も持たず、同じサイトなので届く tk.st の Cookie で、ここを呼ぶ。Origin がそのページのときだけ受け付け、CORS もその2つだけに開ける
+const MAKING = "browser_hash = ?1 AND user_id = ?2 AND intent = 'passkey' AND used = 2 AND expires_at > ?3", MAX_PASSKEYS = 20;
+const makingKeys = async (request, user) => { const browser = readCookie(request, BROWSER); return [browser ? await sha256(browser) : '', user.id, Date.now()]; };
+async function making(request, env) {
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (!env.PASSKEY_ORIGIN || request.headers.get('Origin') !== env.PASSKEY_ORIGIN || site && site !== 'same-site') throw new HttpError(403, 'forbidden_origin');
+  if (!adds(env) || !configured(env)) throw new HttpError(503, 'login_disabled');
+  const user = await currentUser(request, env);
+  if (!user) throw new HttpError(401, 'signed_out');
+  const keys = await makingKeys(request, user), row = await env.DB.prepare(`SELECT verifier, expires_at FROM login_transactions WHERE ${MAKING}`).bind(...keys).first();
+  if (!row) throw new HttpError(403, 'confirm_required');
+  return { user, keys, data: JSON.parse(row.verifier), expires: row.expires_at };
+}
+async function newPasskey(request, env, log) {
+  const { user, keys, data, expires } = await making(request, env);
+  if (data.made) return json({ made: true }); // 登録の返事だけが届かなかった
+  // 端末の操作は1分かかることがある。終わる前に切れて、使えないパスキーだけが端末に残らないように、2分は残す。残せなければ、始めからやり直してもらう
+  const until = Math.max(expires, Math.min(data.until, Date.now() + 2 * 60_000));
+  if (until - Date.now() < 80_000) throw new HttpError(403, 'confirm_required');
+  if (!await counter(env)('passkey-new:' + user.id, 30)) throw new HttpError(429, 'too_many_writes');
+  let session, options, had;
+  try {
+    had = await passkeysOf(env, data.sub);
+    if (had.list.length >= MAX_PASSKEYS) throw new HttpError(409, 'too_many_passkeys');
+    if (had.list.length > had.keys.length) log('passkey_no_key', had.list.length - had.keys.length); // 同じ保存先を断れない
+    ({ session, options } = await beginPasskey(env, await unseal(env, user.id, data.token, 'token')));
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    log('passkey_add_failed', String(error?.message).slice(0, 80), error?.reason || '');
+    throw new HttpError(503, 'passkey_unavailable');
+  }
+  const row = await env.DB.prepare(`UPDATE login_transactions SET verifier = json_set(verifier, '$.session', ?4, '$.asked', ?5), expires_at = ?6 WHERE ${MAKING} AND json_extract(verifier, '$.token') IS NOT NULL RETURNING 1`).bind(...keys, session, Date.now(), until).first();
+  if (!row) throw new HttpError(403, 'confirm_required');
+  return json({ options: { ...options, excludeCredentials: had.keys.map(({ key, transports }) => ({ type: 'public-key', id: key, transports })) } }, 200, [cookie(BROWSER, readCookie(request, BROWSER), Math.ceil((until - Date.now()) / 1000))]);
+}
+const B64 = /^[\w-]+$/;
+// ブラウザが作ったものを、Auth0 の資料にある項目だけにする
+function credentialOf({ credential }) {
+  const { id, rawId, authenticatorAttachment: kind, response } = credential || {}, { clientDataJSON, attestationObject } = response || {};
+  if (![id, rawId, clientDataJSON, attestationObject].every(value => typeof value === 'string' && B64.test(value))) throw new HttpError(400, 'invalid_credential');
+  return { id, rawId, type: 'public-key', ...['platform', 'cross-platform'].includes(kind) && { authenticatorAttachment: kind }, response: { clientDataJSON, attestationObject } };
+}
+async function verifyPasskey(request, env, log, ctx) {
+  const { user, keys, data } = await making(request, env);
+  if (data.made) return json({ made: true });
+  const credential = credentialOf(await readJson(request, 40_000));
+  // 同時に2つ届いても、登録するのは1つだけ
+  const mine = data.session && await env.DB.prepare(`UPDATE login_transactions SET verifier = json_remove(verifier, '$.session') WHERE ${MAKING} AND json_extract(verifier, '$.session') = ?4 RETURNING 1`).bind(...keys, data.session).first();
+  if (!mine) throw new HttpError(409, 'busy');
+  let id = '';
+  try { id = await finishPasskey(env, await unseal(env, user.id, data.token, 'token'), data.session, credential); }
+  catch (error) {
+    log('passkey_add_failed', String(error?.message).slice(0, 80), error?.reason || '');
+    if (error?.status >= 400 && error.status < 500) throw new HttpError(400, 'not_added');
+  }
+  // 返事だけが届かなかったときは、できていることがある。一覧で確かめる。ID の形が一覧と違っても、作ったものを見つける
+  const found = await passkeysOf(env, data.sub).catch(error => { log('passkey_unknown', String(error?.message).slice(0, 80)); return null; });
+  const recent = found?.list.filter(({ created }) => created >= data.asked - 5000) ?? [];
+  const added = found?.keys.find(({ key }) => key === credential.id)?.id || found?.list.find(row => row.id === id)?.id || (recent.length === 1 ? recent[0].id : '') || id;
+  if (!PASSKEY_ID.test(added)) throw new HttpError(502, 'not_sure');
+  await trustKeys(env, user.id, { sub: data.sub, keys: [added] }, log); // 本人確認をしたばかりの人が、いま作った
+  await tellKeys(env, user.id, data.sub, found?.list, log, ctx, data.started); // 戻らずに画面を閉じても、知らせる
+  const { token, session, ...rest } = data;
+  await env.DB.prepare(`UPDATE login_transactions SET verifier = ?4, expires_at = ?5 WHERE ${MAKING}`).bind(...keys, JSON.stringify({ ...rest, made: added }), Date.now() + CONFIRM).run();
+  return json({ made: true }, 200, [cookie(BROWSER, readCookie(request, BROWSER), CONFIRM / 1000)]);
+}
+// 作り終わったあとの残り（パスワードの入口、初めての人のリカバリーコード）は、tk.st に戻ったここでする。戻らなかったときは、次に「アカウントの管理」を開いたときか、サインインで済む。
+// 作っていなければ、やめたので、途中の記録を消して戻す
+async function passkeyMade(request, env, log, ctx) {
+  const back = (result, cookies) => backToPage(env, '.account', result, cookies), user = await currentUser(request, env);
+  if (!user) return back('manage');
+  if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return back('manage');
+  const row = await env.DB.prepare(`DELETE FROM login_transactions WHERE ${MAKING} RETURNING verifier`).bind(...await makingKeys(request, user)).first(), done = row ? [cookie(BROWSER, '', 0)] : [];
+  const { made, sub, started, lang } = row ? JSON.parse(row.verifier) : {};
+  if (!made) return back('manage', done);
+  note(request, { intent: 'passkey' });
+  const own = await passkeysOf(env, sub).catch(error => { log('passkey_unknown', String(error?.message).slice(0, 80)); return null; });
+  await tellKeys(env, user.id, sub, own?.list, log, ctx, started);
+  return withCode(request, env, user.id, back(await shutsNow(env, user.id, user.hash, log, undefined, own || undefined) ? 'passkey-added-shut' : 'passkey-added', done), { started, lang, own }, log);
 }
 
 // メールアドレスの変更。パスワードかパスキーの登録（Auth0 のデータベース接続）のアドレスだけを替える。Google などのアドレスは、それぞれのサービスのもの。
@@ -1828,6 +1934,9 @@ const ROUTES = {
   'POST /user/api/remove': removeMethod,
   'GET /user/api/passkey': passkeyState,
   'POST /user/api/passkey/name': namePasskey,
+  'POST /user/api/passkey/new': newPasskey,
+  'POST /user/api/passkey/new/verify': verifyPasskey,
+  'GET /user/api/passkey/new/done': passkeyMade,
   'POST /user/api/password': setPassword,
   'POST /user/api/password/mail': mailPassword,
   'POST /user/api/email': mailCode,
@@ -1854,7 +1963,13 @@ async function record(request, env, requestId, action, response, code) {
   emit({ id: requestId, action, intent, result: code || result || back || (response.status < 400 ? 'ok' : 'failed'), status: response.status, user, from, app: fromApp(request) || action === 'POST /user/api/app/token' });
 }
 
+// パスキーを作るページ（別のホスト）から呼べるもの。ほかのホストには CORS を開けない
+const FROM_PASSKEY = ['/user/api/passkey/new', '/user/api/passkey/new/verify'];
+const crossing = (request, env, pathname) => FROM_PASSKEY.includes(pathname) && !!env.PASSKEY_ORIGIN && request.headers.get('Origin') === env.PASSKEY_ORIGIN;
+const CROSS = env => ({ 'Access-Control-Allow-Origin': env.PASSKEY_ORIGIN, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' });
+
 async function handle(request, env, pathname, ctx) {
+  if (request.method === 'OPTIONS' && crossing(request, env, pathname)) return new Response(null, { status: 204, headers: { ...HEADERS, ...CROSS(env), 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
   const requestId = base64url(crypto.getRandomValues(new Uint8Array(9)));
   // 記録するのは段階の名前だけ。Cookie・URL・本文・名前は書かない
   const log = (...words) => console.log(requestId, ...words), action = `${request.method} ${pathname}`;
@@ -1874,19 +1989,34 @@ async function handle(request, env, pathname, ctx) {
     response = route === codeAnswer ? toCode(env, 'failed', pageIn(request), null, new URL(request.url).searchParams.has('r'), langIn(request))
       : known ? json({ error: code }, error.status)
       : route === codeView ? codePage(HEADERS, { ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request), broken: true, back: '', status: 500 })
+      : route === passkeyMade ? backToPage(env, '.account', 'manage')
       : route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed', [cookie(BROWSER, '', 0)])
       : json({ error: code }, 500);
   }
+  if (crossing(request, env, pathname)) for (const [name, value] of Object.entries(CROSS(env))) response.headers.set(name, value);
   await care(request, env, action, response, log, ctx);
   if (!QUIET.includes(action)) await record(request, env, requestId, action, response, code);
   return response;
 }
 
+// 別のホストには、パスキーを作るページだけを出す。API は tk.st でしか答えない
+function elsewhere(request, env, url) {
+  if (url.origin !== env.PASSKEY_ORIGIN || request.method !== 'GET' || url.pathname !== '/') return json({ error: 'not_found' }, 404);
+  return passkeyPage(HEADERS, { ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request), home: env.PUBLIC_ORIGIN });
+}
+
 export default {
-  fetch: (request, env, ctx) => handle(request, env, new URL(request.url).pathname, ctx),
+  fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    return url.hostname === new URL(env.PUBLIC_ORIGIN).hostname ? handle(request, env, url.pathname, ctx) : elsewhere(request, env, url);
+  },
   async scheduled(event, env) {
     const now = Date.now();
-    if (event.cron === RESET_CRON) return settleResets(env, now);
+    if (event.cron === RESET_CRON) {
+      // 途中でやめた「パスキーを追加」の、預かったトークンを残さない
+      await env.DB.prepare("DELETE FROM login_transactions WHERE intent = 'passkey' AND expires_at < ?1").bind(now).run();
+      return settleResets(env, now);
+    }
     await env.DB.batch([
       env.DB.prepare('DELETE FROM login_transactions WHERE expires_at < ?1').bind(now),
       // 延びる形になる前からのアプリの合い鍵を、次に使うのを待たずに移す（2027年2月には残っていないので、この文は外してよい）
