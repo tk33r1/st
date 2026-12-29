@@ -111,7 +111,6 @@
   let accountAdding; // 方法を足す前に要ること。open そのまま、confirm 本人確認、code 認証アプリのコード
   let accountAdds; // パスキーを作るページ（サーバー側）が使えるか。聞けないときは前に聞いたとおり、まだ聞けていなければ undefined。使えない間（false）は、Auth0 の画面が作らせてくれるときだけ足せる
   let accountTotp, accountCodesLeft = null, accountPasskeys = [], accountEmails = {}, accountMailable = false;
-  let accountAalOpen = false; // 描き直しても、開いた説明を閉じない
   let accountDevices, accountDevice = null, accountKeyDraft = null;
   let accountMail = null, accountApp = null, accountCodes = null, accountCodesFor = '', accountAppCode = '', accountHold = false, accountDraft = null;
   let accountQr = null;
@@ -748,7 +747,7 @@
     panel.classList.toggle('editing', editing);
     panel.classList.toggle('sign-in', !user);
 
-    const oldImage = accountOptions.querySelector('.account-avatar img');
+    const oldImage = accountOptions.querySelector('.account-avatar img'), aalOpen = !!accountOptions.querySelector('.account-aal-info')?.open; // 描き直しても、開いた説明を閉じない
     accountOptions.replaceChildren();
     const title = value => { titleEl.textContent = value; };
     const text = (value, name) => { const p = document.createElement('p'); p.textContent = value; if (name) p.className = name; accountOptions.append(p); return p; };
@@ -1317,14 +1316,13 @@
         'MAGI のアプリとは別のアカウントです。アプリの方を管理するには、サインアウトして入り直してください。'), 'account-alert is-error');
       // 全体の強さ。押すと、AAL の説明が開く
       const whole = accountAal(), info = document.createElement('details');
-      info.className = 'account-card account-aal-info'; info.open = accountAalOpen;
+      info.className = 'account-card account-aal-info'; info.open = aalOpen;
       info.innerHTML = `<summary class="account-item" data-value="aal"><span class="account-words"><strong></strong></span>${accountGo}</summary><p></p><dl></dl>`;
       info.querySelector('strong').textContent = tr('Overall strength', '全体の強さ');
       aal(info.firstChild, whole ? 'AAL' + whole : ['asking', undefined].includes(accountPasskey) ? '' : tr('Unknown', '不明'));
       info.querySelector('p').textContent = tr('A guide set by your weakest sign-in method, based on NIST\u00a0SP\u00a0800\u2060-\u206063B\u2060-\u20604.', 'いちばん弱い方法に合わせた目安です。NIST\u00a0SP\u00a0800\u2060-\u206063B\u2060-\u20604 をもとにしています。');
       for (const [level, what] of [['AAL1', tr('Social sign-in, password', 'ソーシャルログイン、パスワード')], ['AAL2', tr('Synced passkey', '同期パスキー')], ['AAL3', tr('Non-synced passkey, hardware authenticator', '非同期パスキー、ハードウェア認証器')]])
         info.lastChild.append(Object.assign(document.createElement('dt'), { textContent: level }), Object.assign(document.createElement('dd'), { textContent: what }));
-      info.addEventListener('toggle', () => { if (info.isConnected) accountAalOpen = info.open; });
       accountOptions.append(info);
       const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
       for (const method of [...new Set([...offered, ...user.methods])]) {
