@@ -10751,7 +10751,10 @@ function cleanAgentAlternativesItem(item) {
       if (!group.active && !again) openDoc('welcome', welcomeHTML());
       // 保存した言語と旧リンクの指定を、起動した各ビューに反映する。
       if (currentLang === 'ja') applyLang();
-      if (again && !restoreTabs(kept)) openDoc('welcome', welcomeHTML()); // 描き直しで読んでいた位置が消えないように、言語のあと
+      if (again) { // 描き直しで読んでいた位置が消えないように、言語のあと
+        if (!restoreTabs(kept)) openDoc('welcome', welcomeHTML());
+        else if (groups.some(g => g.tabs.includes(targetCmd))) targetCmd = ''; // 「戻る」で読み直した ?cmd= で開き直すと、位置が先頭へ戻る
+      }
       DOM.inputLine.classList.remove('hidden'); DOM.inputLine.classList.add('flex', 'fade-in');
       scrollTerminal();
       // Don't take focus from a field the visitor started typing in during the ~1s boot (the MAGI
@@ -10847,7 +10850,7 @@ function cleanAgentAlternativesItem(item) {
       try {
         sessionStorage.removeItem(keptTabsKey);
         if (!booted || isMeltdown || rampageTeardown) return;
-        sessionStorage.setItem(keptTabsKey, JSON.stringify({ at: Date.now(), on: groups.indexOf(group), groups: groups.map(g => ({ tabs: g.tabs, active: g.active, top: g.el.offsetWidth ? g.editor.scrollTop : g.top })) }));
+        sessionStorage.setItem(keptTabsKey, JSON.stringify({ at: Date.now(), groups: groups.map(g => ({ on: g === group, tabs: g.tabs, active: g.active, top: g.el.offsetWidth ? g.editor.scrollTop : g.top })) }));
       } catch (_) {}
     }
     function takeTabs() {
@@ -10862,19 +10865,21 @@ function cleanAgentAlternativesItem(item) {
       const list = kept.groups.map(g => ({ ...g, tabs: g.tabs.filter(usable) })).filter((g, i) => g.tabs.length || !i && kept.groups.length === 1 && !g.active);
       if (!list.length) return false;
       const held = document.activeElement, tops = new Map();
-      const fill = ({ tabs, active, top }) => {
+      let on = null;
+      const fill = ({ tabs, active, top, on: chosen }) => {
         for (const c of tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c]();
         const shown = tabs.includes(active) ? active : tabs[0] || null;
         Object.assign(group, { tabs, active: null, trail: [], at: -1 });
         showTab(group, shown);
-        tops.set(group, top || 0);
+        tops.set(group, shown === active && top || 0);
+        if (chosen) on = group;
       };
       fill(list[0]);
       for (const g of list.slice(1)) {
         if (canSplit()) { splitEditor(); fill(g); }
-        else { group.tabs.push(...g.tabs.filter(c => !group.tabs.includes(c))); for (const c of g.tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c](); paintTabs(group); }
+        else { group.tabs.push(...g.tabs.filter(c => !group.tabs.includes(c))); for (const c of g.tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c](); if (g.on && g.tabs.includes(g.active)) { showTab(group, g.active); tops.set(on = group, g.top || 0); } else paintTabs(group); }
       }
-      activateGroup(groups[kept.on] || groups[0]);
+      activateGroup(on || groups[0]);
       for (const [g, top] of tops) { g.top = top; g.editor.scrollTo({ top, behavior: 'instant' }); } // 分け終えて、幅が決まってから
       if (held && held !== document.body && held.isConnected) held.focus({ preventScroll: true }); // 起動の間に始めた入力から、焦点を奪わない
       return true;
@@ -20346,6 +20351,7 @@ async function accountLogout(all = false, force = false) {
 }
 // MAGI のほかに、この人のものとして端末に置いているもの（瞑想の進みと、トップページの実績の写し）
 function accountForget(owner) {
+  if (accountWas === owner) accountWas = ''; // 書きかけも片付けた
   try {
     for (const end of ['', '.zen', '.mode']) sessionStorage.removeItem('tk.meditation.v1.' + owner + end);
     if (typeof ACH_KEY !== 'undefined') localStorage.removeItem(ACH_KEY + '.' + owner);
@@ -20371,6 +20377,7 @@ function accountExitControls(container, addButton, cancel) {
 // ACCOUNT_LOGOUT_END
 // ACCOUNT_KEEP_BEGIN（トップページと MAGI のウェブ版で共通。サインインの画面へ進むとページごと離れるので、MAGI の書きかけをこのタブに控え、戻ったところで1回だけ戻す）
 const accountKeptKey = 'tk.signin.kept';
+let accountWas = ''; // この画面で、最後にサインインしていた人（ref）
 const ACCOUNT_AWAY = 75 * 60000; // 認証の画面で最長1時間と、そのあとのコードの10分
 function accountForgetKept() { try { sessionStorage.removeItem(accountKeptKey); } catch (_) {} }
 // 控えられたら true。一時チャットの中身は控えず（離れると消える約束）、よけてある通常チャットの書きかけだけを控える
@@ -20382,8 +20389,7 @@ function accountKeepDraft() {
   if (!draft.trim() && !list.length) return true;
   const files = list.map(a => a.kind === 'attachment' ? a : { url: a.url, thumb: a.thumb });
   try {
-    // 期限切れなどでサインインが終わっていても、片付けるサインアウト（left）をしていなければ、書いたのは前の人
-    const state = account?.user ? null : accountSync?.state(), ref = account?.user?.ref || state && !state.left && state.owner || '';
+    const ref = account?.user?.ref || accountWas; // この画面でサインインの期限が切れたなら、書いたのは前の人
     sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref, out: !account?.user, id: saved ? saved.id : currentSessionId, draft, files }));
     return true;
   } catch (_) { return false; } // 添付が大きくて入らないか、保存できないブラウザ
@@ -20401,6 +20407,7 @@ async function accountRestoreDraft(known = false) {
   if (theirs() || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
   if (kept.id && kept.id !== currentSessionId) loadSavedSession(kept.id); // 離れている間に、別のタブが別の会話を開いていた
   if ((kept.id || null) !== (currentSessionId || null)) resetAgent(true, true); // 新しい会話に書いていたか、その会話が消えていた。ほかの会話の続きにしない
+  if (kept.ref) accountWas = kept.ref; // 取り消して、サインインしていないまま戻っても、書いた人は変わらない
   agentInput.value = String(kept.draft || '');
   attachments = Array.isArray(kept.files) ? kept.files : [];
   renderAttachTray(); fitAgentInput(); renderAgentSuggest();
@@ -20666,6 +20673,7 @@ async function accountRestoreDraft(known = false) {
     }
     const accountChoice = () => accountSyncing() && accountSync.choices().includes('magi_personalization_v1');
     function paintAccountButton() {
+      if (account?.user) accountWas = account.user.ref;
       const user = account?.user;
       accountButton.classList.toggle('signed-in', !!user);
       signInButton.hidden = !account?.enabled || !!user;

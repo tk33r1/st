@@ -1649,7 +1649,7 @@ async function awayScreen(t, { user = null, url = 'http://localhost/' } = {}) {
   await page.context().route('**/user/api/**', route => {
     const req = route.request(), path = new URL(req.url()).pathname.split('/user/api/')[1], send = json => route.fulfill({ json });
     if (path === 'session') return send({ enabled: true, csrf: 'token', methods: ['google', 'passkey'], user: api.ref ? { ref: api.ref, epoch: 1, name: api.ref, methods: ['google'] } : null });
-    if (path === 'login') { const to = '/' + (req.postDataJSON().page === 'magi' ? 'magi-app/www/' : ''); if (api.result === 'signed-in') api.ref = api.next; return send({ url: to + '?auth=' + ++api.count + '#account=' + api.result }); }
+    if (path === 'login') { const to = '/' + (req.postDataJSON().page === 'magi' ? 'magi-app/www/' : ''); if (api.result === 'signed-in') api.ref = api.next; return send({ url: to + '?auth=' + ++api.count + (api.query || '') + '#account=' + api.result }); }
     if (path === 'magi/sync') return send(req.method() === 'POST' ? { results: req.postDataJSON().items.map(({ id }) => ({ id, rev: 1, status: 'ok' })) } : { items: [], cursor: 0, more: false });
     return send({});
   });
@@ -1682,7 +1682,7 @@ test('アカウント: サインイン中に書いたものは、別の人には
   await page.waitForFunction(() => account?.user?.ref === 'bob' && webHistory.loaded); await page.waitForTimeout(300);
   assert.deepEqual(await drafted(page), ['', [], null]);
   // 期限切れのあとに進んでも、書いた人のものとして扱う。取り消して戻っただけなら、離れる前と同じに戻す
-  await write(page, 'for bob'); await page.evaluate(() => accountSignedOut()); api.ref = null; api.result = 'denied'; await go(page);
+  await write(page, 'for bob'); await page.evaluate(() => { localStorage.setItem('magi_sync_v1', JSON.stringify({ ...accountSync.state(), owner: 'alice', on: false })); accountSignedOut(); }); api.ref = null; api.result = 'denied'; await go(page);
   await page.waitForFunction(() => agentInput.value === 'for bob'); assert.equal(await page.evaluate(() => account.user), null);
   api.result = 'signed-in'; api.next = 'alice'; await go(page);
   await page.waitForFunction(() => account?.user?.ref === 'alice' && webHistory.loaded); await page.waitForTimeout(300);
@@ -1721,11 +1721,16 @@ test('アカウント: 控えられないほど大きければ、進む前に聞
 test('アカウント: サインインの画面から戻ると、開いていたタブと左右の分割と読んでいた位置を戻す', async t => {
   const { page, api } = await awayScreen(t); api.result = 'denied';
   await page.waitForFunction(() => booted);
-  await page.evaluate(async () => { await handleCommand('pages'); await handleCommand('timeline'); splitEditor(); await handleCommand('about'); activateGroup(groups[0]); group.editor.scrollTo({ top: 1e6, behavior: 'instant' }); history.replaceState(null, '', '/?cmd=about'); });
+  await page.evaluate(async () => { await handleCommand('pages'); await handleCommand('timeline'); splitEditor(); await handleCommand('about'); activateGroup(groups[0]); group.editor.scrollTo({ top: 1e6, behavior: 'instant' }); });
   const state = () => page.evaluate(() => ({ groups: groups.map(g => [g.tabs, g.active]), on: groups.indexOf(group), top: Math.round(groups[0].editor.scrollTop) }));
   const before = await state(); assert.equal(before.groups.length, 2); assert.ok(before.top > 200, String(before.top));
-  await go(page); await page.waitForFunction(() => booted);
+  // 「戻る」で ?cmd= のアドレスが読み直されても、開き直して位置を先頭へ戻さない
+  api.query = '&cmd=timeline'; await go(page); await page.waitForFunction(() => booted); await page.waitForTimeout(800);
   assert.deepEqual(await state(), before);
+  // 戻る前に幅が狭くなって分けられなければ、選んでいた方を前に出して1つにまとめる
+  api.query = ''; await page.evaluate(() => activateGroup(groups[1])); await Promise.all([page.waitForEvent('load'), page.setViewportSize({ width: 390, height: 800 }), page.evaluate(() => { accountStart('login', 'google'); })]);
+  await page.waitForFunction(() => booted); const narrow = await state();
+  assert.deepEqual([narrow.groups.length, narrow.groups[0][1], before.groups.flatMap(g => g[0]).every(c => narrow.groups[0][0].includes(c))], [1, 'about', true]);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.signin.tabs')), null);
   // 次に開いたときは、いつもの最初の画面
   await page.goto('http://localhost/'); await page.waitForFunction(() => booted);

@@ -633,6 +633,7 @@ async function accountLogout(all = false, force = false) {
 }
 // MAGI のほかに、この人のものとして端末に置いているもの（瞑想の進みと、トップページの実績の写し）
 function accountForget(owner) {
+  if (accountWas === owner) accountWas = ''; // 書きかけも片付けた
   try {
     for (const end of ['', '.zen', '.mode']) sessionStorage.removeItem('tk.meditation.v1.' + owner + end);
     if (typeof ACH_KEY !== 'undefined') localStorage.removeItem(ACH_KEY + '.' + owner);
@@ -658,6 +659,7 @@ function accountExitControls(container, addButton, cancel) {
 // ACCOUNT_LOGOUT_END
 // ACCOUNT_KEEP_BEGIN（トップページと MAGI のウェブ版で共通。サインインの画面へ進むとページごと離れるので、MAGI の書きかけをこのタブに控え、戻ったところで1回だけ戻す）
 const accountKeptKey = 'tk.signin.kept';
+let accountWas = ''; // この画面で、最後にサインインしていた人（ref）
 const ACCOUNT_AWAY = 75 * 60000; // 認証の画面で最長1時間と、そのあとのコードの10分
 function accountForgetKept() { try { sessionStorage.removeItem(accountKeptKey); } catch (_) {} }
 // 控えられたら true。一時チャットの中身は控えず（離れると消える約束）、よけてある通常チャットの書きかけだけを控える
@@ -669,8 +671,7 @@ function accountKeepDraft() {
   if (!draft.trim() && !list.length) return true;
   const files = list.map(a => a.kind === 'attachment' ? a : { url: a.url, thumb: a.thumb });
   try {
-    // 期限切れなどでサインインが終わっていても、片付けるサインアウト（left）をしていなければ、書いたのは前の人
-    const state = account?.user ? null : accountSync?.state(), ref = account?.user?.ref || state && !state.left && state.owner || '';
+    const ref = account?.user?.ref || accountWas; // この画面でサインインの期限が切れたなら、書いたのは前の人
     sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref, out: !account?.user, id: saved ? saved.id : currentSessionId, draft, files }));
     return true;
   } catch (_) { return false; } // 添付が大きくて入らないか、保存できないブラウザ
@@ -688,6 +689,7 @@ async function accountRestoreDraft(known = false) {
   if (theirs() || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
   if (kept.id && kept.id !== currentSessionId) loadSavedSession(kept.id); // 離れている間に、別のタブが別の会話を開いていた
   if ((kept.id || null) !== (currentSessionId || null)) resetAgent(true, true); // 新しい会話に書いていたか、その会話が消えていた。ほかの会話の続きにしない
+  if (kept.ref) accountWas = kept.ref; // 取り消して、サインインしていないまま戻っても、書いた人は変わらない
   agentInput.value = String(kept.draft || '');
   attachments = Array.isArray(kept.files) ? kept.files : [];
   renderAttachTray(); fitAgentInput(); renderAgentSuggest();
@@ -1193,6 +1195,7 @@ function accountHelp(container) {
   container.append(details);
 }
 function renderAccount() {
+  if (account?.user) accountWas = account.user.ref;
   paintAccount();
   const panel = document.getElementById('agent-account-panel');
   if (!panel || !account) return;
