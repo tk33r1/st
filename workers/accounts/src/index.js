@@ -1795,7 +1795,9 @@ function credentialOf({ credential }) {
   if (![id, rawId, clientDataJSON, attestationObject].every(value => typeof value === 'string' && B64.test(value))) throw new HttpError(400, 'invalid_credential');
   return { id, rawId, type: 'public-key', ...['platform', 'cross-platform'].includes(kind) && { authenticatorAttachment: kind }, response: { clientDataJSON, attestationObject } };
 }
-async function verifyPasskey(request, env, log, ctx) {
+// 途中でページを閉じても、Auth0 への登録と、その記録は最後まで進める
+const verifyPasskey = async (request, env, log, ctx) => { const work = registerPasskey(request, env, log, ctx); ctx?.waitUntil(work.catch(() => {})); return work; };
+async function registerPasskey(request, env, log, ctx) {
   const { user, keys, data } = await making(request, env);
   if (data.made) return json({ made: true });
   const body = await readJson(request, 40_000), credential = credentialOf(body);

@@ -804,7 +804,7 @@
         const item = value ? row(value, '', run) : document.createElement('div');
         item.className = 'account-item'; if (icon) item.dataset.icon = icon;
         item.classList.toggle('danger', !!danger);
-        item.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="account-words"><strong></strong><span></span></span>' + (value ? accountGo : '');
+        item.innerHTML = (icon ? `<svg aria-hidden="true"><use href="#ic-${icon}" /></svg>` : '') + '<span class="account-words"><strong></strong><span></span></span>' + (value ? accountBusy && accountBusyValue === value ? '<span class="account-spinner" aria-hidden="true"></span>' : accountGo : '');
         item.querySelector('strong').textContent = name; if (detail) item.querySelector('strong + span').textContent = detail; else item.querySelector('strong + span').remove();
         card.append(item);
         return item;

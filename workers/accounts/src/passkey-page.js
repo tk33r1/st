@@ -69,11 +69,13 @@ const RUN = String.raw`function (words, ends, home) {
       } catch (error) {
         if (error.name === 'InvalidStateError') { other = !other; return tell('exists'); }
         if (['SecurityError', 'NotSupportedError'].includes(error.name)) return end('unavailable');
+        other = false; // 次は、また全部から選べる
         // 押していないか、値を待つ間に押したことが忘れられて、断られたとき（iOS 17.3 までの Safari）。次に押したら、待たずに出す
         if (Date.now() - asked < 1000) again ? tell('busy') : kept = given;
         return; // 取りやめたか、時間が切れた。ボタンで、もう一度出せる
       }
       if (!made) return;
+      quit.hidden = true; // 登録の途中でやめると、端末とアカウントの片方にだけ残る
       try {
         await call('/verify', { transports: made.response.getTransports?.() || [], credential: { id: made.id, rawId: text(made.rawId), authenticatorAttachment: made.authenticatorAttachment || undefined,
           response: { clientDataJSON: text(made.response.clientDataJSON), attestationObject: text(made.response.attestationObject) } } });
@@ -85,11 +87,11 @@ const RUN = String.raw`function (words, ends, home) {
       }
       leaving = true;
       location.replace(api + '/done');
-    } catch (error) { if (first && error.told === 'confirm_required') { leaving = true; location.replace(api + '/done'); } else failed(error); } finally { if (!leaving) wait(false); }
+    } catch (error) { if (first && error.told === 'confirm_required') { leaving = true; location.replace(api + '/done'); } else failed(error); } finally { if (!leaving) { wait(false); if (over.hidden) quit.hidden = false; } }
   }
   if (!window.PublicKeyCredential || !navigator.credentials?.create) return end('unsupported');
   button.addEventListener('click', () => create());
-  addEventListener('pageshow', event => { if (event.persisted) { leaving = false; wait(false); } });
+  addEventListener('pageshow', event => { if (event.persisted) { leaving = quit.hidden = false; wait(false); } });
   create(true);
 }`;
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
