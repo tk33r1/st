@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS login_transactions (
   nonce        TEXT NOT NULL,
   verifier     TEXT NOT NULL,
   expires_at   INTEGER NOT NULL,
-  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email・password-open・totp-add の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も。totp-add は、暗号にした新しい鍵。passkey は、保存先を選ぶページを開いている間の印で、暗号にした本人のトークンと、Auth0 の1回分の印。登録が済むとどちらも消し、作ったパスキーの ID だけにする）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた。5: パスワードは合ったか、未確認のパスキーが残っている人の本人確認で、メールか認証アプリのコードを待っている（verifier は、メールのコードの hash、認証アプリの人かどうか、試した回数、戻るページ。本人確認なら verify と、確かめた方法 proven も）
+  used         INTEGER NOT NULL DEFAULT 0      -- 1: 使った。2: delete・unlink・passkey-remove・email・password-open・totp-add の本人確認が済み、最後の確認を待っている（verifier は、確かめた方法。email は、送ったコードの hash と試した回数も。totp-add は、暗号にした新しい鍵。passkey は、パスキーを作るページを開いている間の印で、暗号にした本人のトークンと、Auth0 の1回分の印。登録が済むとどちらも消し、作ったパスキーの ID だけにする）。3: Android アプリへの合図（state_hash は合図、verifier はアプリの challenge）。4: 合い鍵に替えた。5: パスワードは合ったか、未確認のパスキーが残っている人の本人確認で、メールか認証アプリのコードを待っている（verifier は、メールのコードの hash、認証アプリの人かどうか、試した回数、戻るページ。本人確認なら verify と、確かめた方法 proven も）
 );
 
 -- 回数の制限（UTC の日ごと。IP はソルト付きのハッシュ）

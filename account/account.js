@@ -98,8 +98,7 @@
   let accountDeleting = false, accountView = 'manage', accountManaging = false, accountAppRef = '';
   let accountPasskey, accountPasskeyRemovable = false, accountGate = null, accountGateEnds = 0, accountGateTimer, accountGateTurn = 0, accountPassword, accountEmail = { ref: '', value: '' };
   let accountAdding; // 方法を足す前に要ること。open そのまま、confirm 本人確認、code 認証アプリのコード
-  let accountKeyAdded = false; // パスキーを足して戻ったところか
-  let accountAdds; // パスキーの保存先を選ぶページ（サーバー側）が使えるか。聞けないときは前に聞いたとおり、まだ聞けていなければ undefined。使えない間（false）は、Auth0 の画面が作らせてくれるときだけ足せる
+  let accountAdds; // パスキーを作るページ（サーバー側）が使えるか。聞けないときは前に聞いたとおり、まだ聞けていなければ undefined。使えない間（false）は、Auth0 の画面が作らせてくれるときだけ足せる
   let accountTotp, accountCodesLeft = null, accountPasskeys = [], accountEmails = {}, accountMailable = false;
   let accountDevices, accountDevice = null, accountKeyDraft = null;
   let accountMail = null, accountApp = null, accountCodes = null, accountCodesFor = '', accountAppCode = '', accountHold = false, accountDraft = null;
@@ -299,12 +298,6 @@
     if (closed) setNote([accountNote, shutNote()].filter(Boolean).join(' '), accountNoteKind === 'error' ? 'error' : 'info', accountNoteContact);
     if (turn === accountGateTurn) setGate(gate || null, left);
     accountPasskeys = Array.isArray(passkeys) ? passkeys : [];
-    // 足したばかりのパスキーは、保存先の名前が分かれば、知らせに添える
-    if (accountKeyAdded && accountPasskeys.length) {
-      const made = accountPasskeys.reduce((last, key) => key.created > last.created ? key : last), said = tr('Passkey added.', 'パスキーを追加しました。');
-      accountKeyAdded = false;
-      if (made.store && accountNote.includes(said)) setNote(accountNote.replace(said, tr(`Passkey added (${passkeyStore(made)}).`, `パスキーを追加しました（${passkeyStore(made)}）。`)), accountNoteKind, accountNoteContact);
-    }
     accountEmails = emails || {};
     accountMailable = !!mail;
     accountTotp = totp || null;
@@ -401,6 +394,7 @@
         // 画面を開いてから時間がたったか、ほかの画面で認証アプリを登録した。要るものに合わせて、同じ画面を出し直す
         accountAdding = error.code === 'code_required' ? 'code' : 'confirm'; accountAppCode = '';
         accountView = accountView.replace(/^confirm-add-/, 'add-');
+        if (intent === 'passkey') accountView = 'passkey'; // 一覧から直接始めたとき
         setNote(accountAdding === 'code' ? tr('Enter a code to continue.', '進むには、コードが要ります。') : tr('Confirm it’s you once more.', 'もう一度、本人確認をしてください。'), 'error');
       } else if (['wrong_code', 'too_many_codes', 'too_many_recovery', 'codes_blocked'].includes(error.code)) return accountAppFailed(error, 'totp-proof');
       else if (error.status === 409) {
@@ -773,8 +767,7 @@
     const openAdd = (method, kind) => { try { kind ? sessionStorage.setItem(accountAddKey, kind) : sessionStorage.removeItem(accountAddKey); } catch (_) {} accountAppCode = ''; showAccountView('add-' + method); };
     const addTitle = () => adding && adding !== 'passkey' ? tr(`Add ${rowName(adding)}`, `${rowName(adding)} を追加`) : adding && addKind() === 'password' ? tr('Add a password', 'パスワードを追加') : tr('Add a passkey', 'パスキーを追加');
     // 本人確認は、パスキーがあればパスキー、無ければメールアドレスとパスワード。分からないときは、どちらでも通じる言い方にする
-    const passkeyGuide = () => accountAdds === undefined ? tr('First, confirm it’s you.', 'まず、本人確認をします。') : accountAdds ? (accountPasskeys.length ? tr('First, confirm it’s you with a passkey you already have.', 'まず、いまのパスキーで本人確認をします。')
-      : accountPasskey === false ? tr('First, confirm it’s you with your email and password.', 'まず、メールアドレスとパスワードで本人確認をします。')
+    const passkeyGuide = () => accountAdds === undefined ? tr('First, confirm it’s you.', 'まず、本人確認をします。') : accountAdds ? (accountPasskey === false ? tr('First, confirm it’s you with your email and password.', 'まず、メールアドレスとパスワードで本人確認をします。')
         + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
         + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '')
       : tr('First, confirm it’s you.', 'まず、本人確認をします。'))
@@ -1332,7 +1325,8 @@
             account.enabled && account.deletable && 'passkey-edit-' + key.id, () => { savePasskey({ ...key, others: accountPasskeys.length > 1, reopens: ['shut', 'open'].includes(accountGate) }); accountKeyDraft = { first: label, name: label }; showAccountView('passkey-edit', 'passkey-name'); });
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
-        keys(tr('Add a passkey', 'パスキーを追加'), '', '', 'passkey', () => showAccountView('passkey'));
+        // パスキーがあれば、説明の画面をはさまずに、本人確認へ進む
+        keys(tr('Add a passkey', 'パスキーを追加'), '', '', 'passkey', () => accountAdds && accountAdding !== 'code' ? accountStart('passkey', undefined, undefined, 'passkey') : showAccountView('passkey'));
         // リカバリーコードはアカウントに1つなので、パスキーがいくつあっても1行だけ。無い人には、次にパスキーで入ったときに渡るので出さない。認証アプリのある人は、認証アプリの欄で作り直す
         if (accountCodesLeft && !accountTotp?.on) keys(tr('Make a new recovery code', 'リカバリーコードを作り直す'), tr('If you lost it', 'コードを失くしたとき'), '', account.enabled && 'codes', () => showAccountView('codes'));
       }
@@ -1433,7 +1427,6 @@
         deleting: tr('Your old account is still being deleted. Try again later.', '前のアカウントを削除しています。時間をおいてお試しください。'),
         'delete-finished': tr('Your old account was deleted. You can create a new one.', '前のアカウントの削除が終わりました。新しく作成できます。')
       };
-      accountKeyAdded = !!good && result === 'passkey-added';
       if (good) setNote(good + told, 'info');
       else if (confirmViewName || result === 'confirm-delete') setNote('');
       else {

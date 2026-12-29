@@ -1935,7 +1935,7 @@ test('方法の追加: 作ったばかりのアカウントのほかは本人確
   assert.equal((await ask({ code: codes[1] })).status, 500); app.env.DB.prepare = prepare; assert.ok((await ask({ code: codes[1] })).searchParams);
 });
 
-// 「パスキーを追加」の、保存先を選ぶページ（passkey-page.js）
+// 「パスキーを追加」の、パスキーを作るページ（passkey-page.js）
 const PLACE = 'https://passkey.auth.example.test', ADDS = { ...RESCUE, AUTH0_ACCOUNT_API: 'true', PASSKEY_ADD: 'true', PASSKEY_ORIGIN: PLACE };
 const MADE = { credential: { id: 'bmV3LWNyZWRlbnRpYWw', rawId: 'bmV3LWNyZWRlbnRpYWw', type: 'x', extra: 1, authenticatorAttachment: 'cross-platform', response: { clientDataJSON: 'e30', attestationObject: 'o2M', publicKey: 'x' } } };
 const okKeys = ctx => ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(row => row.id);
@@ -1954,7 +1954,7 @@ const addUser = async (more = {}, keys = [{ ...OLDKEY(), key_id: 'b2xkLWNyZWRlbn
   return { ctx, me, begin: async (claims = KEYED, body = {}) => me.finish(await me.start({ intent: 'passkey', page: 'account', lang: 'ja', ...body }), claims), done: async () => where(await me.send('GET', '/user/api/passkey/new/done', { site: 'same-site' })) };
 };
 
-test('パスキーを追加: 本人確認のあとに保存先を選ぶページへ進み、前のパスキーを残したまま足す', async () => {
+test('パスキーを追加: 本人確認のあとにパスキーを作るページへ進み、前のパスキーを残したまま足す', async () => {
   const { ctx, me, begin, done } = await addUser(), rows = () => ctx.env.DB.db.prepare("SELECT * FROM login_transactions WHERE intent = 'passkey'").all();
   assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).adds, true); me.saved = '';
   const url = await me.start({ intent: 'passkey', page: 'account' });
@@ -1999,8 +1999,8 @@ test('パスキーを追加: よそのページ・別の人・時間切れ・閉
   const preflight = await place(me, '', {}, { method: 'OPTIONS' }); assert.equal(preflight.status, 204); assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'POST');
   assert.equal((await place(me, '', {}, { method: 'OPTIONS', origin: 'https://evil.test' })).status, 404);
   const elsewhere = (path, init) => worker.fetch(new Request(PLACE + path, init), ctx.env); assert.equal((await elsewhere('/user/api/session')).status, 404); assert.equal((await elsewhere('/', { method: 'POST' })).status, 404);
-  const page = await elsewhere('/?l=ja'), html = await page.text(); assert.match(html, /別のデバイス</); assert.match(page.headers.get('Content-Security-Policy'), /connect-src https:\/\/tk\.st;.*form-action 'self';.*frame-ancestors 'none'/); assert.ok(!page.headers.getSetCookie().length);
-  const [, script] = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html); assert.doesNotThrow(() => new vm.Script(script)); assert.match(read('workers/accounts/src/passkey-page.js'), /const RUN = String\.raw`/); assert.match(await (await elsewhere('/?l=en')).text(), /Another device</);
+  const page = await elsewhere('/?l=ja'), html = await page.text(); assert.match(html, /パスキーを作成</); assert.match(page.headers.get('Content-Security-Policy'), /connect-src https:\/\/tk\.st;.*form-action 'self';.*frame-ancestors 'none'/); assert.ok(!page.headers.getSetCookie().length);
+  const [, script] = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(html); assert.doesNotThrow(() => new vm.Script(script)); assert.match(read('workers/accounts/src/passkey-page.js'), /const RUN = String\.raw`/); assert.match(await (await elsewhere('/?l=en')).text(), /Create a passkey</);
   const guest = Object.assign(browser(ctx), { env: ctx.env }); assert.equal((await place(guest)).error, 'signed_out');
   assert.equal((await place(me, '/verify', MADE)).error, 'busy'); assert.equal((await place(me, '/verify', { credential: { ...MADE.credential, id: '<' } })).error, 'invalid_credential'); // 値を取る前と、形の違うもの
   assert.equal((await place(me)).status, 200); db.exec("UPDATE login_transactions SET expires_at = 1 WHERE intent = 'passkey'"); assert.equal((await place(me)).error, 'confirm_required'); assert.equal((await place(me, '/verify', MADE)).error, 'confirm_required'); assert.equal(ctx.auth0.adds.length, 1);

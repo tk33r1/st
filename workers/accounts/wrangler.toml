@@ -38,7 +38,7 @@ AUTH0_LINE_CONNECTION    = "line"
 PASSWORD_GUARD = "true"
 # "true" で、メールアドレスかパスキーで入った人のパスワードの有無を、Auth0 の My Account API に聞く。先に Auth0 で許可を渡す（README「初回の準備」の10）
 AUTH0_ACCOUNT_API = "true"
-# "true" で、「パスキーを追加」のあとに、保存先（この端末、スマートフォン、YubiKey など）を選ぶページを出す。先に Auth0 の設定を2つ足し、下のホストが開くことを確かめる（README「初回の準備」の15）
+# "true" で、「パスキーを追加」のあとに、2つ目のパスキーを作るページを出す。先に Auth0 の設定を2つ足し、下のホストが開くことを確かめる（README「初回の準備」の15）
 PASSKEY_ADD    = "false"
 PASSKEY_ORIGIN = "https://passkey.auth.tk.st"
 # 日時を入れると、パスワードで入った人に、メールのコードを聞く。公開する日時にする（それより前に作ってあったパスキーは、確かめたものとして扱う。空にすると止まる。RESEND_API_KEY と read:users が要る。README「パスワードで入る人へのメールのコード」）

@@ -51,7 +51,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 | --- | --- |
 | ボタン | `index.html` の `ACCOUNT_PUBLIC` を `false` にする |
 | 新しいサインイン | `wrangler.toml` の `LOGIN_ENABLED` を `"false"` にして出し直す。サインイン済みの人の同期・サインアウト・データとアカウントの削除は続く |
-| パスキーの保存先を選ぶページ | `PASSKEY_ADD` を `"false"` にして出し直す。Auth0 が断り続けるとき（ログの `passkey_add_failed`・`passkey_add_refused`）。止めている間は、2つ目からのパスキーは、別の端末のパスキーで入ったときにだけ足せる。足してあるパスキーは、そのまま使える |
+| 2つ目のパスキーを作るページ | `PASSKEY_ADD` を `"false"` にして出し直す。Auth0 が断り続けるとき（ログの `passkey_add_failed`・`passkey_add_refused`）。止めている間は、2つ目からのパスキーは、別の端末のパスキーで入ったときにだけ足せる。足してあるパスキーは、そのまま使える |
 | Cookie の入れ替え | `COOKIE_TURN` を `"false"` にして出し直す。本人が次々にサインアウトになるとき（ログの `old-cookie-out` が続く）。止めても、サインインは続く |
 | 入った時刻の確かめ | `SIGN_IN_TIME` を `"false"` にして出し直す。Auth0 か認証先が `auth_time` を返さず、入れない人が出たとき（ログの `redeem_failed` に `no_auth_time`）。本人確認では確かめ続ける。止めている間は、サインアウトの後の守りが弱くなるので、直ったらすぐ戻す |
 
@@ -131,7 +131,7 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 13. `https://tk.st/#account=preview` で確かめる
 14. パスワードを決めたあとの案内: Auth0 の Actions > Library で「Password Reset / Post Challenge」の Action を作り、`auth0-reset-action.js` の中身を貼って Deploy する。Actions > Triggers > password-reset-post-challenge に置いて Apply を押す。画面を公開してから行う（先にすると、サインインの画面が開かない）。無料プランで使えるかは、資料に書いていない
 
-15. 「パスキーを追加」で保存先を選ぶページ（使うときだけ）: 手順10・12のあとに、次の順に行う
+15. 「パスキーを追加」でパスキーを作るページ（使うときだけ）: 手順10・12のあとに、次の順に行う
     1. Auth0 の Applications > APIs > My Account API > **Application Access** で、手順1のアプリの User-Delegated Access に `create:me:authentication_methods` を足す（`read:me:authentication_methods` は残す）
     2. Auth0 の Applications > 手順1のアプリ > Settings の Application URIs で、Allowed Origins (CORS) に `https://passkey.auth.tk.st` を足す。無いと、登録のときに Auth0 が断る（ログの `passkey_add_failed`）
     3. `PASSKEY_ADD` が `"false"` のまま Worker を出す。`passkey.auth.tk.st` の DNS の行と証明書は、このとき Cloudflare が作る（[Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)）
@@ -200,7 +200,7 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 - サインインの方法を1つ外すこと（Auth0 の利用者の一覧からも消える）、「パスキーを追加」でパスワードのあとにパスキーを作る画面が出ること
 - パスキーの一覧: 端末とブラウザの組み合わせごとに、保存先の名前、端末、「同期なし」が実際と合うこと。1つだけ外せること
 - メールアドレスの変更: コードが届き、替えた後に新しいアドレスとパスワードで入れて、作ってあるパスキーでも入れること。前のアドレスに知らせが届くこと
-- パスキーを追加: いまのパスキーで本人確認をしたあと、保存先を選ぶページが開き、YubiKey、スマートフォン（QR コード）、この端末のそれぞれに作れて、作ったものだけで入れること。もうある保存先を選ぶと断られ、前のパスキーが使えるままなこと（断られなければ、Auth0 の一覧に `key_id` が載っていない。ログの `passkey_no_key`）。Android の Chrome と iPhone でも YubiKey に作れること
+- パスキーを追加: いまのパスキーで本人確認をしたあと、パスキーを作るページが開き、YubiKey、スマートフォン（QR コード）、この端末のそれぞれに作れて、作ったものだけで入れること。もうある保存先を選ぶと断られ、前のパスキーが使えるままなこと（断られなければ、Auth0 の一覧に `key_id` が載っていない。ログの `passkey_no_key`）。Android の Chrome と iPhone でも YubiKey に作れること
 - パスワードの入口: パスキーを作ると知らせが出ること、パスワードでは断られ、パスキーでは入れること、「アカウントの管理」のスイッチで1時間だけ開けられること
 - メールのコード: パスワードで入るとコードが届き、入れると入れること。サインアウトして入り直しても、また聞かれること。Android アプリから始めたとき、コードのあとにアプリへ自動で戻ること（戻らなければボタンが出る。自動で戻ることは、2026-12-25 に本物で確認）
 - 認証アプリ: Google Authenticator と Apple のパスワードで、QR コードとキーのどちらからも登録できること。初めてのブラウザでアプリのコードを聞かれ、リカバリーコードでも入れること。サインアウトして同じブラウザから入り直すと、聞かれないこと。スマートフォンの「この端末のアプリで開く」で、アプリが開くこと。知らせのメールが届くこと。Google だけのアカウントでも登録でき、初めてのブラウザから Google で入ると聞かれること

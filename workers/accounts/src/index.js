@@ -125,7 +125,7 @@ const asksCode = env => Date.now() >= askedFrom(env) && deletable(env) && !!env.
 // 認証アプリを登録できるか。メールのコードと同じところで聞くので、そちらが動いていて、鍵を暗号にする secret があるときだけ
 const totpOpen = env => asksCode(env) && (env.TOTP_KEY || '').length >= 32;
 const appOpen = env => env.APP_SIGN_IN === 'true';
-// 「パスキーを追加」で、保存先を選ぶ自前のページを使うか（README「初回の準備」の15）。使わない間は、Auth0 の画面が作らせてくれるときだけ足せる
+// 「パスキーを追加」で、2つ目のパスキーを作る自前のページを使うか（README「初回の準備」の15）。使わない間は、Auth0 の画面が作らせてくれるときだけ足せる
 const adds = env => env.PASSKEY_ADD === 'true' && !!env.PASSKEY_ORIGIN && env.AUTH0_ACCOUNT_API === 'true' && totpOpen(env);
 // 事故のあとで調べるための記録（record）に足すこと。user は誰のものか、result は結果の名前、intent は本人確認の目的。入れてよいのは、決まった語と内部の ID だけ
 const noted = new WeakMap();
@@ -454,7 +454,7 @@ async function login(request, env, log, ctx) {
   requireSameOrigin(request, env);
   const body = await readJson(request, 1000);
   const link = body.intent === 'link', unlink = body.intent === 'unlink', verify = VERIFY.includes(body.intent);
-  // パスキーは、tk.st のページからは作れない（auth.tk.st のものなので）。本人の接続で入り直してもらい、保存先を選ぶページへ進む（adds）。その仕組みを止めている間は、Auth0 の画面でパスワードで入った後にだけ作れる
+  // パスキーは、tk.st のページからは作れない（auth.tk.st のものなので）。本人の接続で入り直してもらい、パスキーを作るページへ進む（adds）。その仕組みを止めている間は、Auth0 の画面でパスワードで入った後にだけ作れる
   const passkey = body.intent === 'passkey', email = passkey || ['passkey-remove', 'email', 'password-open'].includes(body.intent);
   if (!allowed(env, body.intent)) throw new HttpError(503, 'login_disabled');
   // 画面で選んだ方法の画面へ直接進む。方法の無い login・signup（画面の更新前のページ）は、Auth0 の画面で選んでもらう
@@ -641,7 +641,7 @@ async function callback(request, env, log, ctx) {
       if (!known) await dropStranger(env, identity, log);
       return back('mismatch', done);
     }
-    // 保存先を選ぶページへ進むか。Auth0 の画面で、もう作ってきた人は、そこで終わり（パスワードで入った人には、Auth0 も作る画面を出す）
+    // パスキーを作るページへ進むか。Auth0 の画面で、もう作ってきた人は、そこで終わり（パスワードで入った人には、Auth0 も作る画面を出す）
     const adding = transaction.intent === 'passkey' && adds(env), own = verify || adding ? await askedKeys(env, identity, log) : undefined;
     const made = adding && !!own?.list.some(({ created }) => created >= started);
     // パスキーを作ったかどうかは、Auth0 からは伝わらない。作ったものは確かめたことにするが、パスワードの入口が閉じている人がパスワードで入ったときは、知らせるだけにする（開いたままの画面とパスワードだけで、次からコード無しで入れるパスキーを作れる）
