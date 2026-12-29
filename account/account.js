@@ -116,6 +116,13 @@
   let accountDevices, accountDevice = null, accountKeyDraft = null;
   let accountMail = null, accountApp = null, accountCodes = null, accountCodesFor = '', accountAppCode = '', accountHold = false, accountDraft = null;
   let accountQr = null;
+  const accountTabs = (() => { try { return new BroadcastChannel('magi-tabs'); } catch (_) { return null; } })();
+  accountTabs?.addEventListener('message', ({ data }) => {
+    if (accountBusy || accountHold || !account || accountView === 'totp-saved' && accountCodes) return;
+    if (data?.signedOut && account.user?.ref === data.signedOut || data?.account && account.user?.ref !== data.account) {
+      refreshAccount().then(() => renderAccount(), () => {});
+    }
+  });
 
   function setNote(message, kind = 'info', contact = false) {
     accountNote = message || '';
@@ -638,6 +645,8 @@
       clearAccountAchievements(owner, true);
       if (account?.user && account.user.ref !== owner) return;
       markSyncLeft(owner, true);
+      safeSet(accountLastMethodKey, null);
+      accountTabs?.postMessage({ signedOut: owner });
       account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
       setNote(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
           'アカウントのデータを削除しました。サインインに使う外部サービス（Auth0）の登録はまだ残っていて、自動でもう一度削除します。この端末の会話は残っています。')
@@ -657,11 +666,20 @@
 
   // 履歴の保存・同期を担当する画面で、ほかの入口と同じ手順でサインアウトする。
   function accountSignOut(all = false) {
-    if (!account?.user) return;
+    if (accountBusy || !account?.user) return;
+    accountBusy = true;
     // サインインが先に終わっていると、トップページではだれのものか分からないので、最後に分かっていた状態も渡す（写真は大きいので除く）
     const { icon, ...user } = account.user;
-    sessionStorage.setItem('tk.logout', JSON.stringify({ owner: user.ref, at: Date.now(), all, user }));
+    try {
+      sessionStorage.setItem('tk.logout', JSON.stringify({ owner: user.ref, at: Date.now(), all, user }));
+    } catch (_) {
+      accountBusy = false;
+      setNote(tr('That did not finish. Try again later.', '完了しませんでした。時間をおいてお試しください。'), 'error');
+      renderAccount();
+      return;
+    }
     setNote(tr('Signing out…', 'サインアウトしています…'), 'info');
+    renderAccount();
     location.assign('/#account=sign-out');
   }
 
@@ -929,7 +947,7 @@
       confirmView(tr('Sign out everywhere?', 'すべての端末からサインアウトしますか？'),
         tr('This includes this browser and all MAGI apps. ' + (accountTotp?.on ? 'Every browser will need an authenticator code next time. ' : '') + 'Data on other devices and sign-ins with providers like Google stay there.',
           'このブラウザと MAGI アプリを含む全端末でサインアウトします。' + (accountTotp?.on ? '次は、どのブラウザでも認証アプリのコードを聞きます。' : '') + '他の端末内のデータや Google などのサインイン状態は残ります。'),
-        () => showDevices(), 'all-out-confirm', tr('Sign out everywhere', 'すべての端末からサインアウト'), () => accountAction(() => accountSignOut(true)), false);
+        () => showDevices(), 'all-out-confirm', tr('Sign out everywhere', 'すべての端末からサインアウト'), () => accountSignOut(true), false);
     } else if (accountView === 'device-out' || accountView === 'devices-out') {
       const one = accountView === 'device-out';
       confirmView(one ? tr(`Sign out ${deviceName(accountDevice)}?`, `「${deviceName(accountDevice)}」をサインアウトしますか？`) : tr('Sign out all other devices?', 'ほかの端末をすべてサインアウトしますか？'),
@@ -1055,7 +1073,7 @@
       const mail = accountMail ||= { to: '', sentTo: '', sent: false, code: '' };
       title(tr('Change your email address', 'メールアドレスを変更'));
       note('account-alert');
-      accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="email" class="account-input" data-value="email-new" maxlength="254" autocomplete="email" /></label><label class="account-field" hidden><span></span><input type="text" class="account-input" data-value="email-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>');
+      accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="email" class="account-input" data-value="email-new" maxlength="254" autocomplete="email" /></label><label class="account-field" hidden><span></span><input type="text" class="account-input" data-value="email-code" inputmode="numeric" maxlength="12" autocomplete="one-time-code" /></label>');
       const [to, code] = accountOptions.querySelectorAll('.account-input'), actions = document.createElement('div');
       const fail = (message, value) => { setNote(message, 'error'); accountBusy = false; renderAccount(true, value); };
       to.previousElementSibling.textContent = tr('New email address', '新しいメールアドレス'); to.value = mail.to; to.disabled = accountBusy; to.readOnly = mail.sent;
@@ -1095,10 +1113,11 @@
         }).then(() => { if (mail.sent) renderAccount(true, 'email-code'); });
       };
       const change = () => {
-        if (!/^[0-9]{6}$/.test(mail.code.trim())) { fail(tr('Enter the 6-digit code from the email.', 'メールに届いた6桁のコードを入れてください。'), 'email-code'); return; }
+        const clean = mail.code.normalize('NFKC').replace(/\s+/g, '');
+        if (!/^[0-9]{6}$/.test(clean)) { fail(tr('Enter the 6-digit code from the email.', 'メールに届いた6桁のコードを入れてください。'), 'email-code'); return; }
         setNote('');
         accountAction(async () => {
-          try { await accountRequest('POST', 'email/verify', { email: mail.to.trim(), code: mail.code.trim() }); }
+          try { await accountRequest('POST', 'email/verify', { email: mail.to.trim(), code: clean }); }
           catch (error) {
             const lost = !error.status || error.status >= 500 || error.code === 'confirm_required';
             const now = lost && (await accountRequest('GET', 'passkey').catch(() => ({}))).emails?.passkey;
@@ -1361,7 +1380,7 @@
       }
       const rest = section(tr('Account', 'アカウント'));
       rest(tr('Signed-in devices', 'サインイン中の端末'), '', '', 'devices', () => showDevices('back'));
-      rest(tr('Sign out', 'サインアウト'), '', '', 'logout', () => accountAction(() => accountSignOut()));
+      rest(tr('Sign out', 'サインアウト'), '', '', 'logout', () => accountSignOut());
       if (account.deletable) rest(tr('Delete account', 'アカウントを削除'), '', '', 'delete', () => accountStart('delete', undefined, undefined, 'delete'), true);
     }
 
@@ -1402,7 +1421,10 @@
       const pending = sessionStorage.getItem(accountPendingMethodKey);
       sessionStorage.removeItem(accountPendingMethodKey);
       sessionStorage.removeItem(accountStartKey);
-      if (recent && ['signed-in', 'created'].includes(result) && account.user && pending && hasOwn(ACCOUNT_METHODS, pending)) safeSet(accountLastMethodKey, pending);
+      if (recent && ['signed-in', 'created'].includes(result) && account.user) {
+        if (pending && hasOwn(ACCOUNT_METHODS, pending)) safeSet(accountLastMethodKey, pending);
+        accountTabs?.postMessage({ account: account.user.ref });
+      }
       const from = sessionStorage.getItem(accountManageKey);
       sessionStorage.removeItem(accountManageKey);
       if (!manage && recent && from) { manage = true; accountAppRef = from === '1' ? '' : from; }
@@ -1480,9 +1502,9 @@
     refreshAccount().catch(() => {}).then(() => renderAccount());
   });
 
-  // テスト用フック（window.__account は内部状態の確認にのみ利用）
+  // テスト用フック（内部状態の確認にのみ利用。CSRF トークンは露出しない）
   window.__tkAccount = {
-    get state() { return { account, accountView, accountBusy, accountDeleting, accountDraft }; },
+    get state() { return { account: account ? (({ csrf, ...rest }) => rest)(account) : account, accountView, accountBusy, accountDeleting, accountDraft }; },
     showAccountView, refreshAccount, renderAccount,
   };
 

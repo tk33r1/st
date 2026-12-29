@@ -20799,8 +20799,15 @@ async function accountRestoreDraft(known = false) {
         const synced = await accountSyncAll(owner);
         setAccountNote('');
         if (!synced || attempt !== accountAttempt) return false; // 待つ間に人が替わったか、画面を閉じた
-        if (synced.why) setAccountNote(accountWhy(synced.why), 'error');
-        if (synced.why) return false;
+        if (synced.why === 'ended') {
+          // セッションはすでに切れている。切り替え待機を解き、通常のサインイン画面へ移す（直下のボタンで再サインインできるように）
+          clearTimeout(accountTimer); accountTimer = 0;
+          account = { ...account, user: null }; accountOtherOwner = false; accountView = 'signin';
+          restoreMeditation();
+          setAccountNote(accountWhy('ended'), 'error');
+          return false;
+        }
+        if (synced.why) { setAccountNote(accountWhy(synced.why), 'error'); return false; }
         mark = accountMark(synced.copy);
       }
       try { sessionStorage.setItem(accountSwitchKey, JSON.stringify({ owner, mark, at: Date.now() })); } catch (_) {}

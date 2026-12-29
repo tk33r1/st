@@ -651,7 +651,10 @@ test('メールアドレス: 本人の分だけを Auth0 から読み、メー�
   // パスワードかパスキーの追加では、同じメールアドレスを入れておき、違うアドレスで登録したら断って、その登録を消す
   const add = async () => me.start({ intent: 'link', method: 'passkey' });
   assert.equal((await add()).searchParams.get('login_hint'), 'g@example.com');
-  assert.equal((await me.start({ intent: 'link', method: 'google' })).searchParams.get('login_hint'), null);
+  assert.equal((await me.start({ intent: 'link', method: 'google' })).status, 409);
+  ctx.env.AUTH0_GITHUB_CONNECTION = 'gh';
+  assert.equal((await me.start({ intent: 'link', method: 'github' })).searchParams.get('login_hint'), null);
+  delete ctx.env.AUTH0_GITHUB_CONNECTION;
   Object.assign(ctx.auth0, { emailStatus: 500, emailFails: first }); assert.equal((await add()).searchParams.get('login_hint'), null); Object.assign(ctx.auth0, { emailStatus: 0, emailFails: '' });
   assert.equal(await me.finish(await add(), { sub: 'auth0|3' }), 'other-email'); assert.deepEqual(ctx.removed.splice(0), ['auth0|3']);
   assert.deepEqual((await me.session()).user.methods, ['google']);
@@ -987,7 +990,10 @@ test('知らせのメール: パスキー・方法・パスワードが変わっ
   // パスワードで入った途中でできたパスキーだけを知らせる
   let nth = 0; const made = at => { ctx.auth0.methods = [200, [{ type: 'passkey', id: 'passkey|' + ++nth, created_at: new Date(at).toISOString() }]]; };
   made(Date.parse('2025-12-01')); assert.equal(await me.finish(await me.start({ intent: 'passkey' }), pwd), 'passkey-done'); assert.deepEqual(told(), []);
-  let url = await me.start({ intent: 'passkey' }); made(Date.now() + 1000); assert.equal(await me.finish(url, pwd), 'passkey-done'); assert.deepEqual(told(), [['me@example.com', 'パスキーが追加されました']]);
+  let url = await me.start({ intent: 'passkey' }); made(Date.now() + 1000); assert.equal(await me.finish(url, pwd), '/user/code?s=sent');
+  const addedCode = /\n(\d{6})\n/.exec(mails.at(-1).text)[1];
+  assert.deepEqual(told().map(([to, subject]) => [to, subject.replace(/: \d+/, '')]), [['me@example.com', 'パスキーが追加されました'], ['me@example.com', '本人確認のコード']]);
+  assert.equal(where(await codeAnswer(me, { code: addedCode })), '/#account=passkey-done');
   // 他人がコードを入れる前に作ったときも、コードとは別に知らせる
   const thief = browser(ctx); url = await thief.start(); made(Date.now() + 1000); assert.equal(await thief.finish(url, pwd), '/user/code?s=sent'); assert.deepEqual(told().map(row => row[1].replace(/: \d+/, '')), ['パスキーが追加されました', 'サインインのコード']);
   // tk.st に戻らずに作ったものも、「アカウントの管理」を開いたときに分かる。送れなければ、次にもう一度
@@ -1502,9 +1508,12 @@ test('認証アプリ: 足したばかりの方法・別の人では登録でき
   assert.equal(where(await codeAnswer(pc, { code: appCode(secret) })), '/user/code?s=badapp'); assert.equal(where(await codeAnswer(pc, { recovery: codes[0] })), '/#account=signed-in');
   // メールアドレスの登録を外しても残り、残した方法で入るときに聞く。アカウントを消すと、鍵もリカバリーコードも残さない
   const left = () => lost.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'totp'").get().n;
-  lost.env.TOTP_KEY = TOTP.TOTP_KEY; assert.equal(await him.finish(await him.start({ intent: 'link', method: 'google', code: codes[1] }), google), 'linked'); assert.equal(await him.through(await him.start({ intent: 'unlink', method: 'passkey' }), { ...PWD, auth_time: nowSeconds() }), 'unlinked');
+  lost.env.TOTP_KEY = TOTP.TOTP_KEY; assert.equal(await him.finish(await him.start({ intent: 'link', method: 'google', code: codes[1] }), google), 'linked');
+  assert.equal(await him.finish(await him.start({ intent: 'unlink', method: 'passkey' }), { ...PWD, auth_time: nowSeconds() }), '/user/code?s=app');
+  assert.equal(where(await codeAnswer(him, { code: appCode(secret) })), '/#account=confirm-unlink-passkey'); await him.session(); assert.equal(await him.remove('unlink-passkey'), 'unlinked');
   assert.equal(left(), 9); const after = browser(lost); assert.equal(await after.finish(await after.start(), google), '/user/code?s=app'); assert.equal(where(await codeAnswer(after, { recovery: codes[2] })), '/#account=signed-in');
-  await him.session(); assert.equal(await him.finish(await him.start({ intent: 'delete' }), { ...google, auth_time: nowSeconds() }), 'confirm-delete'); assert.equal((await deleteAccount(him)).status, 200); assert.equal(left(), 0);
+  await him.session(); assert.equal(await him.finish(await him.start({ intent: 'delete' }), { ...google, auth_time: nowSeconds() }), '/user/code?s=app');
+  assert.equal(where(await codeAnswer(him, { code: appCode(secret, 1) })), '/#account=confirm-delete'); await him.session(); assert.equal((await deleteAccount(him)).status, 200); assert.equal(left(), 0);
 });
 
 // 登録するとほかの端末がサインアウトされるので、登録したブラウザだけが残る
@@ -1595,19 +1604,23 @@ test('本人確認の途中で作ったか使ったパスキーは、確かめ�
     assert.equal(gateIn(ctx), 'shut'); assert.equal(await me.finish(url, fresh(PWD)), result, intent); assert.ok(!ok(ctx).includes('passkey|bad'), intent);
     assert.match(ctx.auth0.mails.at(-1).subject, /パスキーが追加/); assert.equal(await far(ctx), '/user/code?s=sent', intent);
   }
-  // 認証アプリを登録した人は、パスキーがまだ無くても、作ったパスキーでアプリのコードを抜けられない
-  const app = setup(RESCUE), her = browser(app); app.auth0.methods = [200, [PASSWORD]]; await withApp(app, her); await her.session();
+  // 認証アプリを登録した人は、パスキーがまだ無くても、作ったパスキーでアプリのコードを抜けられず、本人確認でも認証アプリのコードが要る
+  const app = setup(RESCUE), her = browser(app); app.auth0.methods = [200, [PASSWORD]]; const { secret } = await withApp(app, her); await her.session();
   const url = await her.start({ intent: 'email' }); app.auth0.methods[1].push(NEWKEY('passkey|bad'));
-  assert.equal(await her.finish(url, fresh(PWD)), 'confirm-email'); assert.deepEqual(ok(app), []); assert.equal(await far(app), '/user/code?s=app');
+  assert.equal(await her.finish(url, fresh(PWD)), '/user/code?s=app'); assert.deepEqual(ok(app), []);
+  assert.equal(where(await codeAnswer(her, { code: appCode(secret) })), '/#account=confirm-email'); assert.deepEqual(ok(app), []); assert.equal(await far(app), '/user/code?s=app');
   // 前に作られた未確認のパスキーを使っても、確かめたことにしない
   for (const intent of ['email', 'passkey']) {
     const ctx = setup(RESCUE), me = browser(ctx); await withCode(ctx, me); const start = await me.start({ intent });
     ctx.auth0.methods[1].push({ ...KEY('passkey|bad', Date.now() - 60000), last_auth_at: new Date(Date.now() + 500).toISOString() });
-    assert.equal(await me.finish(start, fresh(KEYED)), intent === 'email' ? '/user/code?s=sent' : 'passkey-done'); assert.ok(!ok(ctx).includes('passkey|bad'), intent); assert.equal(await far(ctx), '/user/code?s=sent', intent);
+    assert.equal(await me.finish(start, fresh(KEYED)), '/user/code?s=sent', intent); assert.ok(!ok(ctx).includes('passkey|bad'), intent); assert.equal(await far(ctx), '/user/code?s=sent', intent);
   }
-  // パスワードの人が「パスキーを追加」で作ったものは、これまでどおり確かめたことにする
+  // パスワードの人が「パスキーを追加」で作ったものは、メールのコードを入れて初めて確かめたことにする
   const own = setup(RESCUE), him = browser(own); own.auth0.methods = [200, [PASSWORD]]; await him.signIn(PWD);
-  const add = await him.start({ intent: 'passkey' }); own.auth0.methods[1].push(NEWKEY('passkey|mine')); assert.equal(await him.finish(add, PWD), 'passkey-done-shut'); assert.deepEqual(ok(own), ['passkey|mine']); assert.equal(await far(own), 'signed-in');
+  const add = await him.start({ intent: 'passkey' }); own.auth0.methods[1].push(NEWKEY('passkey|mine'));
+  assert.equal(await him.finish(add, PWD), '/user/code?s=sent'); assert.deepEqual(ok(own), []);
+  assert.equal(where(await codeAnswer(him, { code: /\n(\d{6})\n/.exec(own.auth0.mails.at(-1).text)[1] })), '/#account=passkey-done-shut');
+  assert.deepEqual(ok(own), ['passkey|mine']); assert.equal(await far(own), 'signed-in');
 });
 
 test('本人確認: 未確認のパスキーが残っている間は、サインインと同じコードを入れるまで、どの操作にも進めない', async () => {
@@ -1665,7 +1678,8 @@ test('パスキーのリカバリーコード: パスキーを作って戻った
   me.saved = ''; assert.equal(await me.signIn(KEYED), 'signed-in'); ctx.auth0.methods[1].push(NEWKEY()); assert.match(await me.finish(await me.start({ intent: 'passkey' }), PWD), /^passkey-done/); assert.equal(me.saved, ''); assert.equal(codeRows(ctx), 1);
   // パスワードの人が、入ったあとにパスキーを足したときと、サインインの途中で作ったとき
   const old = setup(RESCUE), her = browser(old); old.auth0.methods = [200, [PASSWORD]]; await her.signIn(PWD); assert.equal(her.saved, undefined);
-  const start = await her.start({ intent: 'passkey' }); old.auth0.methods[1].push(NEWKEY()); assert.equal(await her.finish(start, PWD), 'passkey-done-shut'); assert.ok(her.saved);
+  const start = await her.start({ intent: 'passkey' }); old.auth0.methods[1].push(NEWKEY()); assert.equal(await her.finish(start, PWD), '/user/code?s=sent'); assert.equal(her.saved, undefined); assert.equal(codeRows(old), 0);
+  assert.equal(where(await codeAnswer(her, { code: /\n(\d{6})\n/.exec(old.auth0.mails.at(-1).text)[1] })), '/#account=passkey-done-shut'); assert.ok(her.saved);
   const mid = setup(RESCUE), him = browser(mid); mid.auth0.methods = [200, [PASSWORD]]; await him.signIn(PWD); mid.auth0.mails.length = 0;
   const pc = browser(mid), url = await pc.start(); mid.auth0.methods[1].push(NEWKEY()); assert.equal(await pc.finish(url, PWD), '/user/code?s=sent'); assert.equal(codeRows(mid), 0); // メールのコードが合うまでは渡さない
   const answered = await codeAnswer(pc, { code: /\n(\d{6})\n/.exec(mid.auth0.mails.find(mail => /サインインのコード/.test(mail.subject)).text)[1] }); assert.equal(where(answered), '/#account=signed-in-shut'); assert.ok(pc.saved);
@@ -1674,7 +1688,8 @@ test('パスキーのリカバリーコード: パスキーを作って戻った
   // 最後のパスキーを外すと、自動で渡したコードも消え、次に作ると新しいものを渡す
   g.auth0.methods = [200, [OLDKEY('passkey|new')]]; await it.session(); g.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000'); assert.equal(codeRows(g), 1); const first = it.saved;
   assert.equal(await it.through(await it.start({ intent: 'passkey-remove' }), { ...KEYED, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(codeRows(g), 0); assert.equal(it.codes, undefined);
-  const more = await it.start({ intent: 'passkey' }); g.auth0.methods[1].push(NEWKEY('passkey|2')); assert.match(await it.finish(more, KEYED), /^passkey-done/); assert.ok(it.saved !== first); assert.equal(codeRows(g), 1);
+  const more = await it.start({ intent: 'passkey' }); g.auth0.methods[1].push(NEWKEY('passkey|2')); assert.equal(await it.finish(more, KEYED), '/user/code?s=sent'); assert.equal(codeRows(g), 0);
+  assert.match(where(await codeAnswer(it, { code: /\n(\d{6})\n/.exec(g.auth0.mails.at(-1).text)[1] })), /^\/#account=passkey-done/); assert.ok(it.saved !== first); assert.equal(codeRows(g), 1);
   // 2つ持っていてもコードは1つ。片方を外すと、どちらを外しても替わり、新しいものを返事で渡す
   g.auth0.methods = [200, [OLDKEY('passkey|2'), OLDKEY('passkey|3'), OLDKEY('passkey|4')]]; g.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000');
   const drop = async id => { await it.finish(await it.start({ intent: 'passkey-remove', passkey: id }), { ...KEYED, auth_time: nowSeconds() }); return it.remove('passkey-remove-' + id); }, hash = () => g.env.DB.db.prepare("SELECT id FROM sync_items WHERE id LIKE 'code:%'").all().map(row => row.id).join();
@@ -1792,7 +1807,8 @@ test('パスキーのリカバリーコード: パスワードと合わせて入
   // 失くしたパスキーを、パスワードで確かめて外す。替わった1つも一緒に消え、次のパスキーで新しいものを渡す
   const next = pc.saved; pc.saved = '';
   assert.equal(await pc.through(await pc.start({ intent: 'passkey-remove' }), { ...PWD, auth_time: nowSeconds() }), 'passkey-removed'); assert.equal(gateIn(ctx), undefined); assert.equal(mark(), undefined); assert.equal(codeRows(ctx), 0);
-  const add = await pc.start({ intent: 'passkey' }); ctx.auth0.methods[1].push(NEWKEY()); assert.equal(await pc.finish(add, PWD), 'passkey-done-shut'); assert.ok(pc.saved && pc.saved !== next);
+  const add = await pc.start({ intent: 'passkey' }); ctx.auth0.methods[1].push(NEWKEY()); assert.equal(await pc.finish(add, PWD), '/user/code?s=sent'); assert.equal(pc.saved, '');
+  assert.equal(where(await codeAnswer(pc, { code: /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1] })), '/#account=passkey-done-shut'); assert.ok(pc.saved && pc.saved !== next);
   const again = await blocked(ctx); for (const old of [code, next]) assert.equal(where(await codeAnswer(again, { recovery: old })), '/user/code?s=badrecovery&r=1'); assert.equal(where(await codeAnswer(again, { recovery: pc.saved })), '/#account=signed-in-rescued');
 });
 
@@ -1915,26 +1931,30 @@ test('方法の追加: 作ったばかりのアカウントのほかは本人確
   assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }), 'confirm-add-passkey');
   assert.equal(await refusal(await browser(ctx).start({ intent: 'link', method: 'passkey' })), '401 signed_out');
   const next = await link('passkey'); assert.equal(next.searchParams.get('screen_hint'), 'signup'); assert.equal(await me.finish(next, PWD), 'linked');
-  assert.equal(await refusal(await link('passkey')), '403 confirm_required'); // 1つの確認で足せるのは1回だけ
+  assert.equal(await refusal(await link('passkey')), '409 already_linked'); // 追加済みの方法は重複して始められない
+  ctx.env.AUTH0_GITHUB_CONNECTION = 'gh';
+  assert.equal(await refusal(await link('github')), '403 confirm_required'); // 1つの確認で足せるのは1回だけ
   // 入り直しただけでは、確かめたことにしない
   assert.equal(await me.signIn(google), 'signed-in'); assert.equal(await adding(), 'confirm');
   // 確かめた方法と違うものは足せず、時間が切れた確認も使えない
-  db.exec("DELETE FROM identities WHERE method = 'passkey'"); await me.finish(await me.start({ intent: 'add', method: 'google' }), { ...google, ...now() }); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
+  db.exec("DELETE FROM identities WHERE method = 'passkey'"); await me.finish(await me.start({ intent: 'add', method: 'github' }), { ...google, ...now() }); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
   await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }); db.exec('UPDATE login_transactions SET expires_at = 1'); assert.equal(await refusal(await link('passkey')), '403 confirm_required');
   // 進めなかったら、確かめたことに戻す
   const real = ctx.env.DB.prepare; await me.finish(await me.start({ intent: 'add', method: 'passkey' }), { ...google, ...now() }); ctx.env.DB.prepare = sql => { if (sql.includes('INSERT INTO login_transactions')) throw new Error('d1'); return real(sql); };
   assert.equal((await link('passkey')).status, 500); ctx.env.DB.prepare = real; assert.ok((await link('passkey')).searchParams);
   // 認証アプリの人は、入ったばかりでも、本人確認をしても、コードが無ければ足せない
-  const app = setup(TOTP), him = browser(app), { secret, codes } = await withApp(app, him), ask = more => him.start({ intent: 'link', method: 'google', ...more });
+  const app = setup({ ...TOTP, AUTH0_GITHUB_CONNECTION: 'gh' }), him = browser(app), { secret, codes } = await withApp(app, him), ask = (more, method = 'google') => him.start({ intent: 'link', method, ...more });
   assert.equal((await (await him.send('GET', '/user/api/passkey')).json()).adding, 'code');
-  assert.equal(await him.finish(await him.start({ intent: 'add', method: 'google' }), { ...PWD, ...now() }), 'confirm-add-google'); assert.equal(await refusal(await ask()), '403 code_required');
-  for (const intent of ['link', 'passkey']) assert.equal(await refusal(await him.start({ intent, method: 'google', code: '000000' === appCode(secret) ? '000001' : '000000' })), '400 wrong_code');
+  assert.equal(await him.finish(await him.start({ intent: 'add', method: 'google' }), { ...PWD, ...now() }), '/user/code?s=app');
+  assert.equal(where(await codeAnswer(him, { code: appCode(secret) })), '/#account=confirm-add-google'); assert.equal(await refusal(await ask()), '403 code_required');
+  for (const intent of ['link', 'passkey']) assert.equal(await refusal(await him.start({ intent, method: 'google', code: '000000' === appCode(secret, 1) ? '000001' : '000000' })), '400 wrong_code');
   assert.equal(await refusal(await him.start({ intent: 'passkey' })), '403 code_required'); assert.ok((await him.start({ intent: 'passkey', code: codes[0] })).searchParams);
-  assert.equal(await him.finish(await ask({ code: appCode(secret) }), google), 'linked'); assert.equal(await refusal(await ask({ code: appCode(secret) })), '400 wrong_code');
+  assert.equal(await him.finish(await ask({ code: appCode(secret, 1) }), google), 'linked'); assert.equal(await refusal(await ask({ code: appCode(secret, 1) })), '409 already_linked');
+  assert.equal(await refusal(await ask({ code: appCode(secret, 1) }, 'github')), '400 wrong_code');
   // 進めなかったら、使わなかったことに戻す
   assert.match(app.auth0.mails.findLast(mail => /リカバリーコードが使われ/.test(mail.subject)).text, /残りは9個/);
   const prepare = app.env.DB.prepare; app.env.DB.prepare = sql => { if (sql.includes('INSERT INTO login_transactions')) throw new Error('d1'); return prepare(sql); };
-  assert.equal((await ask({ code: codes[1] })).status, 500); app.env.DB.prepare = prepare; assert.ok((await ask({ code: codes[1] })).searchParams);
+  assert.equal((await ask({ code: codes[1] }, 'github')).status, 500); app.env.DB.prepare = prepare; assert.ok((await ask({ code: codes[1] }, 'github')).searchParams);
 });
 
 // 「パスキーを追加」の、パスキーを作るページ（passkey-page.js）
@@ -1984,15 +2004,20 @@ test('パスキーを追加: 本人確認のあとにパスキーを作るペー
   ctx.auth0.methods[1].at(-1).aaguid = '2FC0579F-8113-47EA-B116-BB5A8DB9202A'; ctx.auth0.methods[1][0].transports = ['usb', 'nfc']; assert.deepEqual(await stores(), ['Security key', 'Security key', 'YubiKey']);
 });
 
-test('パスキーを追加: パスキーが無い人も進め、Auth0 の画面で作ってきた人はそこで終わり、初めての人にはリカバリーコードを渡す', async () => {
+test('パスキーを追加: パスキーが無い人もメールコード確認のあとに進め、Auth0 の画面で作ってきた人も確認後に終わり、初めての人にはリカバリーコードを渡す', async () => {
   const { ctx, me, begin, done } = await addUser({}, []);
   assert.equal((await me.start({ intent: 'passkey', page: 'account' })).searchParams.get('login_hint'), 'me@example.com');
-  assert.equal(await begin(PWD), PLACE + '/?l=ja'); assert.deepEqual((await place(me)).options.excludeCredentials, []);
+  assert.equal(await begin(PWD), '/user/code?s=sent&p=account&l=ja'); assert.equal((await place(me)).error, 'confirm_required');
+  const code1 = /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  assert.equal((await codeAnswer(me, { code: code1 })).headers.get('Location'), PLACE + '/?l=ja');
+  assert.deepEqual((await place(me)).options.excludeCredentials, []);
   assert.deepEqual(await place(me, '/verify', MADE), { status: 200, made: true });
   assert.match(await done(), /^\/account\/#account=passkey-added/); assert.ok(me.saved); // コードを見せるページが挟まる
   assert.equal(codeRows(ctx), 1); assert.equal(gateRow(ctx), 'shut');
   const other = await addUser({}, []), start = await other.me.start({ intent: 'passkey' }); other.ctx.auth0.methods[1].push(NEWKEY('passkey|auth0'));
-  assert.equal((await other.me.finish(start, PWD)).replace(ORIGIN, ''), '/account/#account=passkey-added-shut'); assert.ok(other.me.saved); assert.deepEqual(okKeys(other.ctx), ['passkey|auth0']);
+  assert.equal(await other.me.finish(start, PWD), '/user/code?s=sent&p=account'); assert.equal(other.me.saved, undefined); assert.deepEqual(okKeys(other.ctx), []);
+  const code2 = /\n(\d{6})\n/.exec(other.ctx.auth0.mails.at(-1).text)[1];
+  assert.equal(where(await codeAnswer(other.me, { code: code2 })), '/account/#account=passkey-added-shut'); assert.ok(other.me.saved); assert.deepEqual(okKeys(other.ctx), ['passkey|auth0']);
 });
 
 test('パスキーを追加: よそのページ・別の人・時間切れ・閉じたパスワードでは足せず、別のホストには API を出さない', async () => {
@@ -2475,7 +2500,7 @@ test('アプリ: 入ったときにパスワードの入口が閉じたら知ら
   const { back } = await appSignIn(ctx, by('passkey')), code = /code=([A-Za-z0-9_-]{43})$/.exec(back.hash)[1];
   const exchange = async () => { const response = await appCall(ctx, 'POST', '/user/api/app/token', { body: { code, verifier: VERIFIER } }); assert.equal(response.status, 200); return response.json(); };
   const first = await exchange(); assert.equal(first.shut, true); assert.equal((await old.session()).user, null);
-  const again = await exchange(); assert.equal(again.token, first.token); assert.equal(again.shut, false);
+  const again = await exchange(); assert.equal(again.token, first.token); assert.equal(again.shut, true);
 });
 
 test('アプリ: サインアウト・期限切れの合図・取り消し・受け付けない始め方', async () => {
@@ -2634,8 +2659,9 @@ test('Cookie の入れ替え: 守りに関わる変更のあとは1日を待た�
   const early = browser(ctx); early.jar.set(NAME, value); await me.session(); await link('passkey', passkey); assert.equal(moved(), false); await me.session(); assert.equal(moved(), false); assert.ok((await early.session()).user);
   shiftSeats(ctx, 2 * MINUTE); await me.session(); assert.equal(moved(), true); await me.session(); shiftSeats(ctx, 2 * MINUTE);
   // 変更している間に、裏の確認が状態を書き換えていても替える
-  const prepare = db.prepare; let once = true; db.prepare = sql => { if (once && sql.startsWith('INSERT INTO identities')) { once = false; db.db.exec("UPDATE sync_items SET body = json_set(body, '$.seen', 1 + json_extract(body, '$.seen')) WHERE app = 'session'"); } return prepare(sql); };
-  assert.equal(await me.finish(await me.start({ intent: 'link', method: 'passkey' }), passkey), 'linked'); ctx.env.AUTH0_GITHUB_CONNECTION = 'gh'; value = at(); shiftSeats(ctx, 2 * MINUTE); await me.session(); shiftSeats(ctx, 2 * MINUTE); value = at(); once = true;
+  assert.equal((await me.start({ intent: 'link', method: 'passkey' })).status, 409);
+  const prepare = db.prepare; let once = true; ctx.env.AUTH0_GITHUB_CONNECTION = 'gh'; value = at();
+  db.prepare = sql => { if (once && sql.startsWith('INSERT INTO identities')) { once = false; db.db.exec("UPDATE sync_items SET body = json_set(body, '$.seen', 1 + json_extract(body, '$.seen')) WHERE app = 'session'"); } return prepare(sql); };
   await link('github', { sub: 'github|7', name: 'x' }); db.prepare = prepare; assert.equal(once, false); assert.equal(moved(), true); assert.ok((await me.session()).user);
   // 新しい値を初めて使う通信が変更で、切り替えを書く前に状態が変わっても替える
   shiftSeats(ctx, 25 * HOUR); await me.session(); value = at(); once = true; shiftSeats(ctx, 2 * MINUTE);
@@ -2907,4 +2933,367 @@ test('サインインの間に控える書きかけの扱いは、トップペ�
 test('サインアウトの判断はトップページとアプリで同一', () => {
   const block = file => read(file).split('// ACCOUNT_LOGOUT_BEGIN')[1].split('// ACCOUNT_LOGOUT_END')[0].replaceAll('\r', '');
   assert.equal(block('index.html'), block('magi-app/www/account.js'));
+});
+
+test('レビュー修正 High #1: 既に連携済みの方法に対する link/add は 409 で拒否し、並行 link でも未確認パスキーを信頼・リカバリー発行しない', async () => {
+  const ctx = setup(RESCUE), me = browser(ctx);
+  await me.signIn(google);
+  for (const intent of ['link', 'add']) {
+    const res = await me.start({ intent, method: 'google' });
+    assert.equal(res.status, 409, intent);
+    assert.equal((await res.json()).error, 'already_linked', intent);
+  }
+  // 2つのタブで同時に link(passkey) を開始し、先着が紐づけた後に2つ目が未確認パスキーを作って戻ってきた場合
+  const first = await me.start({ intent: 'link', method: 'passkey' });
+  const tab2 = browser(ctx);
+  tab2.jar.set(NAME, me.jar.get(NAME));
+  await tab2.session();
+  const concurrent = await tab2.start({ intent: 'link', method: 'passkey' });
+  ctx.auth0.methods = [200, [PASSWORD]];
+  assert.equal(await me.finish(first, PWD), 'linked');
+  assert.equal(codeRows(ctx), 0);
+  // 2つ目のタブの完了時点で passkey は既に known（紐づけ済み）。途中で作られたパスキーを信頼せず、入口も閉じず、リカバリーコードも発行しない
+  ctx.auth0.methods = [200, [PASSWORD, NEWKEY('passkey|sneak')]];
+  assert.equal(await tab2.finish(concurrent, PWD), 'linked');
+  assert.equal(gateIn(ctx), undefined);
+  assert.equal(tab2.saved, undefined);
+  assert.equal(codeRows(ctx), 0);
+  assert.deepEqual(ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all(), []);
+  const third = browser(ctx, '203.0.113.40');
+  assert.equal(await third.finish(await third.start(), KEYED), '/user/code?s=sent');
+});
+
+test('レビュー修正 High #2: intent=passkey は TOTP 無しならメールコード確認まで信頼・閉鎖・リカバリー発行せず、TOTP 有りは事前確認済みで二重入力しない', async () => {
+  // TOTP 無し: パスキー追加直後は /user/code?s=sent で保留され、コード未入力のままではパスキー未信頼・入口未閉鎖・他端末継続・リカバリー未発行
+  const ctx = setup(RESCUE), me = browser(ctx), other = browser(ctx);
+  ctx.auth0.methods = [200, [PASSWORD]];
+  await me.signIn(PWD);
+  assert.equal(await signInByMail(ctx, other, PWD), 'signed-in');
+  await other.session();
+  await me.session();
+  const start = await me.start({ intent: 'passkey' });
+  ctx.auth0.methods[1].push(NEWKEY('passkey|added'));
+  assert.equal(await me.finish(start, PWD), '/user/code?s=sent');
+  assert.deepEqual(ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all(), []);
+  assert.equal(gateIn(ctx), undefined);
+  assert.equal(codeRows(ctx), 0);
+  assert.ok((await other.session()).user);
+  // メールコード確認後に初めて信頼・閉鎖・他端末サインアウト・Cookie ローテーション・リカバリーコード発行が行われる
+  shiftSeats(ctx, 2 * MINUTE);
+  await me.session();
+  shiftSeats(ctx, 2 * MINUTE);
+  const beforeCookie = me.jar.get(NAME);
+  const code = /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  assert.equal(where(await codeAnswer(me, { code })), '/#account=passkey-done-shut');
+  assert.ok(me.saved);
+  assert.notEqual(me.jar.get(NAME), beforeCookie);
+  assert.deepEqual(ctx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(r => r.id), ['passkey|added']);
+  assert.equal(gateIn(ctx), 'shut');
+  assert.equal((await other.session()).user, null);
+
+  // TOTP 有り: 開始時に TOTP を検証済みなので、Auth0 が via=passkey で返しても二重に /user/code へ送らない
+  const appCtx = setup(RESCUE), appUser = browser(appCtx);
+  appCtx.auth0.methods = [200, [PASSWORD]];
+  const { secret } = await withApp(appCtx, appUser);
+  const addUrl = await appUser.start({ intent: 'passkey', code: appCode(secret) });
+  appCtx.auth0.methods[1].push(NEWKEY('passkey|totp1'));
+  assert.match(await appUser.finish(addUrl, KEYED), /^passkey-done/);
+  assert.deepEqual(appCtx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all().map(r => r.id), ['passkey|totp1']);
+
+  // 競合: TOTP 有効化前に開始した intent=passkey は、完了前に TOTP が有効化されていたら /user/code?s=app を要求する
+  const raceCtx = setup(RESCUE), tabA = browser(raceCtx), tabB = browser(raceCtx);
+  raceCtx.auth0.methods = [200, [PASSWORD]];
+  await tabA.signIn(PWD);
+  tabB.jar.set(NAME, tabA.jar.get(NAME));
+  await tabB.session();
+  const earlyAdd = await tabB.start({ intent: 'passkey' });
+  await tabA.finish(await tabA.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() });
+  await tabA.session();
+  const { secret: raceSecret } = await post(tabA, '');
+  await post(tabA, '/verify', { code: appCode(raceSecret, -1) });
+  raceCtx.auth0.methods[1].push(NEWKEY('passkey|raced'));
+  assert.equal(await tabB.finish(earlyAdd, PWD), '/user/code?s=app');
+  assert.deepEqual(raceCtx.env.DB.db.prepare("SELECT id FROM sync_items WHERE app = 'passkey-ok'").all(), []);
+});
+
+test('レビュー修正 High #3: 認証アプリ登録済みの高権限本人確認は既知ブラウザでも TOTP を要求し、確認済みパスキーのみスキップする', async () => {
+  const ctx = setup({ ...RESCUE, AUTH0_GITHUB_CONNECTION: 'gh' }), me = browser(ctx);
+  ctx.auth0.methods = [200, [PASSWORD]];
+  const { secret, codes } = await withApp(ctx, me);
+  // 登録したブラウザには __Host-st_app_known が付いている（通常サインインは TOTP 省略される）
+  assert.ok(me.jar.get('__Host-st_app_known'));
+  await me.finish(await me.start({ intent: 'link', method: 'google', code: appCode(secret) }), google);
+  ctx.env.DB.db.exec('UPDATE identities SET created_at = created_at - 1000000000');
+  await me.session();
+  // Google での高権限本人確認は既知ブラウザでも /user/code?s=app を要求する
+  const intents = [
+    { intent: 'delete' },
+    { intent: 'email' },
+    { intent: 'password-open' },
+    { intent: 'codes' },
+    { intent: 'add', method: 'github' },
+    { intent: 'unlink', method: 'google' },
+  ];
+  for (const body of intents) {
+    assert.equal(await me.finish(await me.start(body), { ...google, auth_time: nowSeconds() }), '/user/code?s=app', body.intent);
+  }
+  // パスワードでも /user/code?s=app を要求し、リカバリーコードで完了すると confirm-email へ進める
+  assert.equal(await me.finish(await me.start({ intent: 'email' }), { ...PWD, auth_time: nowSeconds() }), '/user/code?s=app');
+  assert.equal(where(await codeAnswer(me, { recovery: codes[0] })), '/#account=confirm-email');
+  // 確認済みパスキーなら TOTP 不要でそのまま確認完了する
+  ctx.auth0.methods = [200, [PASSWORD, OLDKEY('passkey|verified')]];
+  await me.session();
+  assert.equal(await me.finish(await me.start({ intent: 'delete' }), { ...KEYED, auth_time: nowSeconds() }), 'confirm-delete');
+});
+
+test('レビュー修正 High #4: メール変更・パスワード再設定の回線/新規/全体上限と失敗ロールバック・Auth0 前の試行上限', async () => {
+  // メール変更: email-try が上限なら Management API を呼ばずに 429
+  const ctx = setup(CODE), me = browser(ctx);
+  await me.signIn(PWD);
+  await me.finish(await me.start({ intent: 'email' }), { ...PWD, auth_time: nowSeconds() });
+  await me.session();
+  const uid = ctx.env.DB.db.prepare('SELECT id FROM users').get().id;
+  const day = new Date().toISOString().slice(0, 10);
+  ctx.env.DB.db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, 20)').run('email-try:' + uid, day);
+  ctx.auth0.asked.length = 0;
+  const blockedTry = await me.send('POST', '/user/api/email', { body: { email: 'next@example.com' } });
+  assert.equal(blockedTry.status, 429);
+  assert.deepEqual(ctx.auth0.asked, []);
+
+  // email-all / email-young / email-line 上限と、Resend 500 時のカウンタロールバック
+  ctx.env.DB.db.exec('DELETE FROM counters');
+  ctx.auth0.mailStatus = 500;
+  assert.equal((await me.send('POST', '/user/api/email', { body: { email: 'next@example.com' } })).status, 502);
+  assert.equal(ctx.env.DB.db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key IN ('email-all', 'email-young') OR key LIKE 'email:%' OR key LIKE 'email-line:%'").get().n, 0);
+  ctx.auth0.mailStatus = 0;
+  for (const [key, limit] of [['email-all', 15], ['email-young', 10]]) {
+    ctx.env.DB.db.exec('DELETE FROM counters');
+    ctx.env.DB.db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, ?3)').run(key, day, limit);
+    assert.equal((await me.send('POST', '/user/api/email', { body: { email: 'next@example.com' } })).status, 429, key);
+    // 手前で加算された email:<uid> 等がロールバックされていること
+    assert.equal(ctx.env.DB.db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key LIKE 'email:%'").get().n, 0, key);
+  }
+
+  // パスワード再設定メール: password-all / password-young 上限とロールバック
+  const pCtx = setup(GUARD), pUser = browser(pCtx);
+  pCtx.auth0.emails['auth0|1'] = 'me@example.com';
+  await pUser.signIn(PWD);
+  await pUser.session();
+  for (const [key, limit] of [['password-all', 15], ['password-young', 10]]) {
+    pCtx.env.DB.db.exec('DELETE FROM counters');
+    pCtx.env.DB.db.prepare('INSERT INTO counters (key, day, count) VALUES (?1, ?2, ?3)').run(key, day, limit);
+    assert.equal((await pUser.send('POST', '/user/api/password/mail', { body: {} })).status, 429, key);
+    assert.equal(pCtx.env.DB.db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key LIKE 'password-mail:%'").get().n, 0, key);
+  }
+  pCtx.env.DB.db.exec('DELETE FROM counters');
+  pCtx.auth0.resetStatus = 429;
+  assert.equal((await pUser.send('POST', '/user/api/password/mail', { body: {} })).status, 502);
+  assert.equal(pCtx.env.DB.db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM counters WHERE key IN ('password-all', 'password-young') OR key LIKE 'password-mail:%' OR key LIKE 'password-line:%'").get().n, 0);
+});
+
+test('レビュー修正 Medium #5: auth0-action.js は passkey/pwd のみ対象とし他手段や不正 timestamp を安全に扱う', async () => {
+  const code = read('workers/accounts/auth0-action.js');
+  const mod = { exports: {} };
+  vm.runInNewContext(code, { exports: mod.exports, module: mod });
+  const run = async methods => {
+    const claims = {};
+    await mod.exports.onExecutePostLogin(
+      { authentication: { methods } },
+      { idToken: { setCustomClaim: (k, v) => { claims[k] = v; } } },
+    );
+    return claims[VIA];
+  };
+  // mfa や email がより新しい timestamp を持っていても上書きされない
+  assert.equal(await run([
+    { name: 'pwd', timestamp: '2026-12-30T00:00:00Z' },
+    { name: 'mfa', timestamp: '2026-12-30T00:01:00Z' },
+    { name: 'email', timestamp: '2026-12-30T00:02:00Z' },
+  ]), 'pwd');
+  // passkey と pwd が両方あるときは新しい方を選ぶ
+  assert.equal(await run([
+    { name: 'pwd', timestamp: '2026-12-30T00:00:00Z' },
+    { name: 'passkey', timestamp: '2026-12-30T00:00:10Z' },
+    { name: 'federated', timestamp: '2026-12-30T00:05:00Z' },
+  ]), 'passkey');
+  // timestamp 欠損・不正でも NaN にならず有効な timestamp を優先する
+  assert.equal(await run([
+    { name: 'pwd' },
+    { name: 'passkey', timestamp: '2026-12-30T00:00:01Z' },
+  ]), 'passkey');
+  // passkey/pwd が無ければ claim を設定しない
+  assert.equal(await run([{ name: 'federated', timestamp: '2026-12-30T00:00:00Z' }]), undefined);
+  assert.equal(await run(undefined), undefined);
+});
+
+test('レビュー修正 Medium #7: Android appExchange は Google/via無し/復旧で shut せず、閉鎖時は再送でも shut=true を返す', async () => {
+  // Google でのアプリサインインはパスワード入口を閉じない
+  const gCtx = setup({ ...APP, ...GUARD }), gOld = browser(gCtx);
+  await gOld.signIn(PWD);
+  await gOld.finish(await gOld.start({ intent: 'link', method: 'google' }), google);
+  gCtx.auth0.methods = [200, [PASSWORD, KEY()]];
+  const { back: gBack } = await appSignIn(gCtx, google);
+  const gCode = /code=([A-Za-z0-9_-]{43})$/.exec(gBack.hash)[1];
+  const gRes = await (await appCall(gCtx, 'POST', '/user/api/app/token', { body: { code: gCode, verifier: VERIFIER } })).json();
+  assert.equal(gRes.shut, false);
+  assert.equal(gateIn(gCtx), undefined);
+  assert.ok((await gOld.session()).user);
+
+  // via クレーム無し（Action 未適用相当）でも shut しない
+  const noViaCtx = setup({ ...APP, ...GUARD }), nvOld = browser(noViaCtx);
+  await nvOld.signIn(passkey);
+  noViaCtx.auth0.methods = [200, [PASSWORD, KEY()]];
+  const { back: nvBack } = await appSignIn(noViaCtx, passkey, { method: 'passkey' });
+  const nvCode = /code=([A-Za-z0-9_-]{43})$/.exec(nvBack.hash)[1];
+  const nvRes = await (await appCall(noViaCtx, 'POST', '/user/api/app/token', { body: { code: nvCode, verifier: VERIFIER } })).json();
+  assert.equal(nvRes.shut, false);
+  assert.ok((await nvOld.session()).user);
+
+  // パスキーログイン時は shut=true を返し、リトライ再送でも shut=true を維持する
+  const pCtx = setup({ ...APP, ...GUARD }), pOld = browser(pCtx);
+  await pOld.signIn(PWD);
+  pCtx.auth0.methods = [200, [PASSWORD, KEY()]];
+  const { back: pBack } = await appSignIn(pCtx, KEYED, { method: 'passkey' });
+  const pCode = /code=([A-Za-z0-9_-]{43})$/.exec(pBack.hash)[1];
+  const first = await (await appCall(pCtx, 'POST', '/user/api/app/token', { body: { code: pCode, verifier: VERIFIER } })).json();
+  const retry = await (await appCall(pCtx, 'POST', '/user/api/app/token', { body: { code: pCode, verifier: VERIFIER } })).json();
+  assert.equal(first.shut, true);
+  assert.equal(retry.shut, true);
+  assert.equal(retry.token, first.token);
+});
+
+test('レビュー修正 Medium #8: TOTP リカバリー競合防止・変更開始時通知・メール変更の 30 分上限/NFKC/並行更新ロック', async () => {
+  // 1. totpCodes が totpRemove と競合したら 409 totp_off で孤児コードを残さない
+  const tCtx = setup(TOTP), me = browser(tCtx);
+  const { secret, codes } = await withApp(tCtx, me);
+  const origBatch = tCtx.env.DB.batch;
+  tCtx.env.DB.batch = function (list) {
+    tCtx.env.DB.db.exec("DELETE FROM sync_items WHERE app = 'totp'");
+    tCtx.env.DB.batch = origBatch;
+    return origBatch.call(this, list);
+  };
+  assert.equal(await post(me, '/codes', { code: appCode(secret) }), '409 totp_off');
+  assert.equal(codeRows(tCtx), 0);
+
+  // 2. totpStart(change=true) でリカバリーコードを使った場合、登録を中断しても recovery-verify メールが飛ぶ
+  const cCtx = setup(TOTP), cUser = browser(cCtx);
+  const { codes: cCodes } = await withApp(cCtx, cUser);
+  cCtx.auth0.mails.length = 0;
+  const started = await post(cUser, '', { code: cCodes[0] });
+  assert.ok(started.secret);
+  assert.equal(cCtx.auth0.mails.length, 1);
+  assert.match(cCtx.auth0.mails[0].subject, /リカバリーコードが使われました/);
+
+  // 3. mailCode の 30 分合計上限（EMAIL_UNTIL）
+  const eCtx = setup(CODE), eUser = browser(eCtx);
+  await eUser.signIn(PWD);
+  await eUser.finish(await eUser.start({ intent: 'email' }), { ...PWD, auth_time: nowSeconds() });
+  await eUser.session();
+  assert.equal((await eUser.send('POST', '/user/api/email', { body: { email: 'new1@example.com' } })).status, 200);
+  eCtx.env.DB.db.prepare("UPDATE login_transactions SET verifier = json_set(verifier, '$.until', ?) WHERE intent = 'email'").run(Date.now() + 30_000);
+  assert.equal((await eUser.send('POST', '/user/api/email', { body: { email: 'new1@example.com' } })).status, 403);
+
+  // 4. mailVerify の NFKC 全角数字対応 & 並行更新ロック（二重 PATCH/通知防止 + 失敗後の逐次リトライ可）
+  const mCtx = setup(CODE), mUser = browser(mCtx);
+  await mUser.signIn(PWD);
+  await mUser.finish(await mUser.start({ intent: 'email' }), { ...PWD, auth_time: nowSeconds() });
+  await mUser.session();
+  assert.equal((await mUser.send('POST', '/user/api/email', { body: { email: 'next@example.com' } })).status, 200);
+  const sentCode = /\n(\d{6})\n/.exec(mCtx.auth0.mails.at(-1).text)[1];
+  const fullWidth = [...sentCode].map(d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)).join('').replace(/(.{3})/, '$1 ');
+  // 並行で2発送り、Auth0 PATCH を一瞬止めて片方が 409 busy になり PATCH と通知が1回だけであることを確認
+  let patchCount = 0, releasePatch;
+  const patchGate = new Promise(done => { releasePatch = done; });
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'PATCH' && String(url).includes('/api/v2/users/')) {
+      patchCount++;
+      await patchGate;
+    }
+    return baseFetch(url, init);
+  };
+  mCtx.auth0.mails.length = 0;
+  const p1 = mUser.send('POST', '/user/api/email/verify', { body: { email: 'next@example.com', code: fullWidth } });
+  await pause();
+  const p2 = mUser.send('POST', '/user/api/email/verify', { body: { email: 'next@example.com', code: sentCode } });
+  await pause();
+  releasePatch();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  globalThis.fetch = baseFetch;
+  assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
+  assert.equal(patchCount, 1);
+  assert.equal(mCtx.auth0.mails.length, 1);
+  void codes;
+});
+
+test('レビュー修正 Low: callback 例外時の Cookie 保持・codeView DB page 優先・endBefore 非破壊・既削除パスキーの早期復帰', async () => {
+  // 1. callback で予期せぬ例外が起きても __Host-st_signin Cookie を消さない
+  const cCtx = setup(), cUser = browser(cCtx);
+  const url = await cUser.start();
+  const kept = cUser.jar.get('__Host-st_signin');
+  const origPrepare = cCtx.env.DB.prepare;
+  cCtx.env.DB.prepare = sql => { if (sql.includes('UPDATE login_transactions SET used = 1')) throw new Error('boom'); return origPrepare(sql); };
+  const errRes = await cUser.send('GET', `/user/api/callback?code=x&state=${url.searchParams.get('state')}`, { site: 'cross-site' });
+  cCtx.env.DB.prepare = origPrepare;
+  assert.equal(errRes.status, 303);
+  assert.equal(errRes.headers.get('Location'), ORIGIN + '/#account=failed');
+  assert.equal(cUser.jar.get('__Host-st_signin'), kept);
+
+  // 2. codeView は ?p= が省略されても DB に保存された page を使う
+  const vCtx = setup(CODE), vFirst = browser(vCtx), vSecond = browser(vCtx);
+  await vFirst.signIn(PWD);
+  const vUrl = await vSecond.start({ intent: 'login', method: 'passkey', page: 'account', lang: 'ja' });
+  assert.equal(await vSecond.finish(vUrl, PWD), '/user/code?s=sent&p=account&l=ja');
+  const html = await (await vSecond.send('GET', '/user/code?s=sent&l=ja')).text();
+  assert.match(html, /action="\/user\/code\?p=account&l=ja"/);
+  assert.match(html, /href="\/account\/"/);
+
+  // 3. endBefore は Google+TOTP の used=5 待ち行を消さない
+  const eCtx = setup(TOTP), eOwner = browser(eCtx), eTab = browser(eCtx);
+  const { secret } = await withApp(eCtx, eOwner);
+  await eOwner.finish(await eOwner.start({ intent: 'link', method: 'google', code: appCode(secret) }), google);
+  assert.equal(await eTab.finish(await eTab.start(), google), '/user/code?s=app');
+  // Google+TOTP 待ち行の expires_at を過去寄りにして (expires_at - APP_CODE) < now にしても、used=5 の Google 行は残る
+  eCtx.env.DB.db.prepare('UPDATE login_transactions SET expires_at = ? WHERE used = 5').run(Date.now() + 30_000);
+  await pause();
+  eCtx.auth0.changed = new Date().toISOString();
+  await pause();
+  // パスワード変更による endBefore を発火させる
+  const pLogin = browser(eCtx);
+  assert.equal(await pLogin.finish(await pLogin.start(), PWD), '/user/code?s=app');
+  assert.equal(where(await codeAnswer(eTab, { code: appCode(secret, 1) })), '/#account=signed-in');
+
+  // 4. removePasskeys で既に Auth0 側で消えているパスキー (count === 0) を外しても他端末をサインアウトせずリカバリーコードも替えない
+  const rCtx = setup(RESCUE), rOwner = browser(rCtx), rOther = browser(rCtx);
+  const savedCode = await withCode(rCtx, rOwner);
+  await rOther.signIn(KEYED);
+  rCtx.auth0.methods = [200, [OLDKEY('passkey|stay')]];
+  const beforeCodeId = rCtx.env.DB.db.prepare("SELECT id FROM sync_items WHERE id LIKE 'code:%'").get().id;
+  await rOwner.session();
+  assert.equal(await rOwner.finish(await rOwner.start({ intent: 'passkey-remove', passkey: 'passkey|gone' }), { ...KEYED, auth_time: nowSeconds() }), 'confirm-passkey-remove');
+  await rOwner.session();
+  assert.equal(await rOwner.remove('passkey-remove-passkey|gone'), 'passkey-removed');
+  assert.ok((await rOther.session()).user);
+  assert.equal(rCtx.env.DB.db.prepare("SELECT id FROM sync_items WHERE id LIKE 'code:%'").get().id, beforeCodeId);
+  void savedCode;
+});
+
+test('レビュー修正 フロントエンド: アカウント切替の ended 復帰と /account/ のタブ同期・logout 安全化・NFKC・csrf 非露出', () => {
+  // index.html: accountPrepareSwitch が synced.why === 'ended' で signin 画面へ抜ける
+  const prep = home.slice(home.indexOf('async function accountPrepareSwitch('), home.indexOf('function accountClearStorage('));
+  assert.match(prep, /if \(synced\.why === 'ended'\)/);
+  assert.match(prep, /accountView = 'signin'/);
+  assert.match(prep, /restoreMeditation\(\)/);
+
+  // account/account.js: BroadcastChannel, tk.logout try/catch, NFKC, maxlength=12, csrf 非露出
+  const manageJs = read('account/account.js');
+  assert.match(manageJs, /new BroadcastChannel\('magi-tabs'\)/);
+  assert.match(manageJs, /accountTabs\?\.postMessage\(\{ signedOut: owner \}\)/);
+  assert.match(manageJs, /accountTabs\?\.postMessage\(\{ account: account\.user\.ref \}\)/);
+  const signOutFn = manageJs.slice(manageJs.indexOf('function accountSignOut('), manageJs.indexOf('const addingMethod ='));
+  assert.match(signOutFn, /try \{\s*sessionStorage\.setItem\('tk\.logout'/);
+  assert.doesNotMatch(signOutFn, /accountAction\(/);
+  assert.match(manageJs, /\.normalize\('NFKC'\)\.replace\(\/\\s\+\/g,\s*''\)/);
+  assert.match(manageJs, /data-value="email-code"[^>]*maxlength="12"/);
+  const debugBlock = manageJs.slice(manageJs.indexOf('window.__tkAccount ='));
+  assert.match(debugBlock, /\(\(\{ csrf, \.\.\.rest \}\) => rest\)\(account\)/);
 });
