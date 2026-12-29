@@ -669,20 +669,25 @@ function accountKeepDraft() {
   if (!draft.trim() && !list.length) return true;
   const files = list.map(a => a.kind === 'attachment' ? a : { url: a.url, thumb: a.thumb });
   try {
-    sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref: account?.user?.ref || '', id: saved ? saved.id : currentSessionId, draft, files }));
+    // 期限切れなどでサインインが終わっていても、片付けるサインアウト（left）をしていなければ、書いたのは前の人
+    const state = account?.user ? null : accountSync?.state(), ref = account?.user?.ref || state && !state.left && state.owner || '';
+    sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref, out: !account?.user, id: saved ? saved.id : currentSessionId, draft, files }));
     return true;
   } catch (_) { return false; } // 添付が大きくて入らないか、保存できないブラウザ
 }
+const accountDropDraft = () => confirm(tr('Your unsent message or attachments are too large to keep while you sign in. Continue without them?', '書きかけの質問か添付が大きいため、サインインの間は残せません。破棄して進みますか？'));
 // サインインする前に書いたものは、すぐに戻して続けてもらう。サインイン中に書いたものは、いまの人が分かってから（known）、同じ人のときだけ戻し、別の人には見せない
 async function accountRestoreDraft(known = false) {
   let kept = null;
   try { kept = JSON.parse(sessionStorage.getItem(accountKeptKey)); } catch (_) {}
   if (kept?.ref && !known) return;
   accountForgetKept();
-  if (!kept || !(Date.now() - kept.at < ACCOUNT_AWAY) || kept.ref && kept.ref !== account?.user?.ref) return;
+  const theirs = () => kept.ref && kept.ref !== account?.user?.ref && !(kept.out && !account?.user); // 終わったサインインのまま戻ったなら、離れる前と同じ画面
+  if (!kept || !(Date.now() - kept.at < ACCOUNT_AWAY) || theirs()) return;
   if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
-  if (kept.ref && kept.ref !== account?.user?.ref || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
+  if (theirs() || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
   if (kept.id && kept.id !== currentSessionId) loadSavedSession(kept.id); // 離れている間に、別のタブが別の会話を開いていた
+  if ((kept.id || null) !== (currentSessionId || null)) resetAgent(true, true); // 新しい会話に書いていたか、その会話が消えていた。ほかの会話の続きにしない
   agentInput.value = String(kept.draft || '');
   attachments = Array.isArray(kept.files) ? kept.files : [];
   renderAttachTray(); fitAgentInput(); renderAgentSuggest();
@@ -1035,7 +1040,8 @@ const accountBase64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\
 const accountPlugin = () => window.Capacitor?.Plugins?.MagiAccount;
 async function accountStart(intent, method, buttonValue = '') {
   if (accountBusy) return;
-  if (!nativeAndroid && !accountKeepDraft() && !confirm(tr('Your unsent message or attachments are too large to keep while you sign in. Continue without them?', '書きかけの質問か添付が大きいため、サインインの間は残せません。破棄して進みますか？'))) return; // アプリの画面は残るので、控えない
+  const fits = nativeAndroid || accountKeepDraft();
+  if (!fits && !accountDropDraft()) return; // アプリの画面は残るので、控えない
   accountBusy = true; accountBusyValue = buttonValue; setAccountNote(''); renderAccount();
   try {
     if (!agentTemporary()) syncCurrentToSaved(); // 画面を離れるので、今の会話を保存しておく
@@ -1054,6 +1060,7 @@ async function accountStart(intent, method, buttonValue = '') {
     const { url } = await accountRequest('POST', 'login', { intent, method, page: 'magi', lang });
     accountStore(accountStartKey, String(Date.now()));
     if (method) accountStore(accountPendingMethodKey, method);
+    if (!accountKeepDraft() && fits && !accountDropDraft()) { accountForgetKept(); accountBusy = false; accountBusyValue = ''; renderAccount(); return; }
     location.assign(url);
   } catch (error) {
     accountForgetKept();
@@ -1341,7 +1348,8 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
 // 認証の画面から「戻る」で復元されたページは、押せないままの状態で止まっている
 window.addEventListener('pageshow', event => {
   if (!event.persisted || !account) return;
-  accountBusy = false; accountBusyValue = ''; accountForgetKept();
-  refreshAccount().catch(() => {}).then(() => renderAccount());
+  accountBusy = false; accountBusyValue = '';
+  if (nativeAndroid || agentInput.value || attachments.length) accountForgetKept(); // 一時チャットは離れたときに終わり、よけてあった書きかけも画面には残っていない
+  refreshAccount().catch(() => {}).then(() => { accountRestoreDraft(true); renderAccount(); });
 });
 if (accountSync) initAccount();

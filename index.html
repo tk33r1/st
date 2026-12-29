@@ -10747,7 +10747,7 @@ function cleanAgentAlternativesItem(item) {
       }
 
       // 起動演出の間に Explorer やパレットで開いた文書をそのまま見せる。
-      const kept = takeTabs(), again = !!kept && !targetCmd && !group.active;
+      const kept = takeTabs(), again = !!kept && !group.active;
       if (!group.active && !again) openDoc('welcome', welcomeHTML());
       // 保存した言語と旧リンクの指定を、起動した各ビューに反映する。
       if (currentLang === 'ja') applyLang();
@@ -10861,14 +10861,13 @@ function cleanAgentAlternativesItem(item) {
       const usable = c => c === 'welcome' || hasCmd(c) && cmdMeta(c).doc && !cmdMeta(c).ext;
       const list = kept.groups.map(g => ({ ...g, tabs: g.tabs.filter(usable) })).filter((g, i) => g.tabs.length || !i && kept.groups.length === 1 && !g.active);
       if (!list.length) return false;
-      const held = document.activeElement;
+      const held = document.activeElement, tops = new Map();
       const fill = ({ tabs, active, top }) => {
         for (const c of tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c]();
         const shown = tabs.includes(active) ? active : tabs[0] || null;
         Object.assign(group, { tabs, active: null, trail: [], at: -1 });
         showTab(group, shown);
-        group.top = top || 0;
-        group.editor.scrollTo({ top: group.top, behavior: 'instant' });
+        tops.set(group, top || 0);
       };
       fill(list[0]);
       for (const g of list.slice(1)) {
@@ -10876,6 +10875,7 @@ function cleanAgentAlternativesItem(item) {
         else { group.tabs.push(...g.tabs.filter(c => !group.tabs.includes(c))); for (const c of g.tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c](); paintTabs(group); }
       }
       activateGroup(groups[kept.on] || groups[0]);
+      for (const [g, top] of tops) { g.top = top; g.editor.scrollTo({ top, behavior: 'instant' }); } // 分け終えて、幅が決まってから
       if (held && held !== document.body && held.isConnected) held.focus({ preventScroll: true }); // 起動の間に始めた入力から、焦点を奪わない
       return true;
     }
@@ -20382,20 +20382,25 @@ function accountKeepDraft() {
   if (!draft.trim() && !list.length) return true;
   const files = list.map(a => a.kind === 'attachment' ? a : { url: a.url, thumb: a.thumb });
   try {
-    sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref: account?.user?.ref || '', id: saved ? saved.id : currentSessionId, draft, files }));
+    // 期限切れなどでサインインが終わっていても、片付けるサインアウト（left）をしていなければ、書いたのは前の人
+    const state = account?.user ? null : accountSync?.state(), ref = account?.user?.ref || state && !state.left && state.owner || '';
+    sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref, out: !account?.user, id: saved ? saved.id : currentSessionId, draft, files }));
     return true;
   } catch (_) { return false; } // 添付が大きくて入らないか、保存できないブラウザ
 }
+const accountDropDraft = () => confirm(tr('Your unsent message or attachments are too large to keep while you sign in. Continue without them?', '書きかけの質問か添付が大きいため、サインインの間は残せません。破棄して進みますか？'));
 // サインインする前に書いたものは、すぐに戻して続けてもらう。サインイン中に書いたものは、いまの人が分かってから（known）、同じ人のときだけ戻し、別の人には見せない
 async function accountRestoreDraft(known = false) {
   let kept = null;
   try { kept = JSON.parse(sessionStorage.getItem(accountKeptKey)); } catch (_) {}
   if (kept?.ref && !known) return;
   accountForgetKept();
-  if (!kept || !(Date.now() - kept.at < ACCOUNT_AWAY) || kept.ref && kept.ref !== account?.user?.ref) return;
+  const theirs = () => kept.ref && kept.ref !== account?.user?.ref && !(kept.out && !account?.user); // 終わったサインインのまま戻ったなら、離れる前と同じ画面
+  if (!kept || !(Date.now() - kept.at < ACCOUNT_AWAY) || theirs()) return;
   if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
-  if (kept.ref && kept.ref !== account?.user?.ref || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
+  if (theirs() || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
   if (kept.id && kept.id !== currentSessionId) loadSavedSession(kept.id); // 離れている間に、別のタブが別の会話を開いていた
+  if ((kept.id || null) !== (currentSessionId || null)) resetAgent(true, true); // 新しい会話に書いていたか、その会話が消えていた。ほかの会話の続きにしない
   agentInput.value = String(kept.draft || '');
   attachments = Array.isArray(kept.files) ? kept.files : [];
   renderAttachTray(); fitAgentInput(); renderAgentSuggest();
@@ -20744,7 +20749,8 @@ async function accountRestoreDraft(known = false) {
     }
     async function accountStart(intent, method, more, buttonValue = '', prepare = null) {
       if (accountBusy) return;
-      if (!accountKeepDraft() && !prepare && !confirm(tr('Your unsent message or attachments are too large to keep while you sign in. Continue without them?', '書きかけの質問か添付が大きいため、サインインの間は残せません。破棄して進みますか？'))) return;
+      const fits = accountKeepDraft();
+      if (!fits && !accountDropDraft()) return;
       accountBusy = true; accountBusyValue = buttonValue; setAccountNote(''); renderAccount();
       accountDropSwitch();
       const attempt = accountAttempt, stay = () => { accountForgetKept(); accountDropSwitch(); accountBusy = false; accountBusyValue = ''; accountTouch(); renderAccount(); };
@@ -20758,6 +20764,7 @@ async function accountRestoreDraft(known = false) {
           sessionStorage.setItem(accountStartKey, String(Date.now()));
           if (method) sessionStorage.setItem(accountPendingMethodKey, method);
         } catch (_) {}
+        if (!accountKeepDraft() && fits && !accountDropDraft()) return stay(); // 待つ間に、止めた送信の文が入力欄に戻ることがある
         keepTabs();
         location.assign(url);
       } catch (error) {
@@ -20901,7 +20908,7 @@ async function accountRestoreDraft(known = false) {
       const legalUrls = currentLang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/'];
       if (guest) {
         title(tr('Account', 'アカウント'));
-        if (account?.enabled) row('signin', tr('Sign in / Create account', 'サインイン / アカウント作成'), () => showAccountView('signin'));
+        if (account?.enabled) row('signin', tr('Sign in / Create account', 'サインイン / 新規作成'), () => showAccountView('signin'));
         else text(tr('Sign-in is currently unavailable. Try again later.', '現在サインインを受け付けていません。時間をおいてお試しください。'));
         line();
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
@@ -21183,8 +21190,10 @@ async function accountRestoreDraft(known = false) {
     window.addEventListener('pageshow', event => {
       if (!event.persisted || !account) return;
       accountBusy = false; accountBusyValue = '';
-      accountDropSwitch(); accountForgetKept(); takeTabs();
-      refreshAccount().catch(() => {}).then(() => renderAccount());
+      accountDropSwitch(); takeTabs();
+      // 一時チャットは離れたときに終わり、よけてあった書きかけも画面には残っていない
+      if (agentInput.value || attachments.length) accountForgetKept();
+      refreshAccount().catch(() => {}).then(() => { accountRestoreDraft(true); renderAccount(); });
     });
     if (accountAllowed) initAccount();
     else restoreMeditation();
