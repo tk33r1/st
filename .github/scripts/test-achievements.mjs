@@ -304,7 +304,7 @@ test('ポートの Buy Me Oil の番号は、最新のハイオクの価格に�
   await page.waitForFunction(() => document.querySelector('.port-oil').textContent === '201');
   assert.equal(await page.locator('#panel-ports .port-link', { hasText: 'buy-me-oil / ko-fi' }).getAttribute('href'), 'https://ko-fi.com/shinyatakeda');
   // 開き直すと読み直す。読めないとき・おかしな値のときは、前の番号のまま
-  for (const [next, shown] of [[{ price: 184.6 }, '185'], [null, '185'], [{ price: 'x' }, '185'], [{ price: -1 }, '185'], [{ price: 190 }, '190']]) {
+  for (const [next, shown] of [[{ price: 192.4 }, '192'], [null, '192'], [{ price: 'x' }, '192'], [{ price: 18.46 }, '192'], [{ price: 189.5 }, '190']]) {
     price = next;
     await tab('terminal');
     const done = page.waitForEvent(next ? 'requestfinished' : 'requestfailed', r => r.url().endsWith('/data/oil-price.json'));
