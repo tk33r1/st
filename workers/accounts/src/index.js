@@ -31,6 +31,10 @@
 //   POST /user/api/profile        画面に出す名前とアイコンを変える（取得は session）
 //   POST /user/api/meditation     完遂した瞑想の段階を保存する（取得は session）
 //   POST /user/api/achievements   取った実績と途中までの分を足し合わせて保存する（取得は session）
+//   POST /user/api/kofi           Ko-fi からの、支払いの知らせ（合い言葉は KOFI_TOKEN）
+//   POST /user/api/sponsors       GitHub Sponsors からの、支援の知らせ（署名は SPONSORS_SECRET）
+//   POST /user/api/tip            自分の投げ銭を探して実績を付ける。email を付けると、投げ銭に使ったそのアドレスへ確認のコードを送る
+//   POST /user/api/tip/verify     届いたコードを確かめて、実績を付ける
 //   GET  /user/api/magi/sync      ほかの端末の変更を受け取る
 //   POST /user/api/magi/sync      この端末の変更を送る
 //
@@ -38,12 +42,12 @@
 //
 // ブラウザに渡すのは HttpOnly の Cookie だけ。Auth0 のトークンは渡さず、保存もしない（パスキーを足す間だけ、暗号にして途中の記録に置く）。
 // Android アプリは Cookie を使わず、Authorization の合い鍵で名乗る（画面からではなくアプリ本体が送るので、CORS は開けない）。APP_SIGN_IN が "true" のときだけ受け付ける。
-import { HttpError, base64url, cookie, hmac, ipGroup, randomToken, readCookie, readForm, readJson, sha256, timingSafeEqual } from './util.js';
+import { HttpError, base64url, cookie, hmac, hmacHex, ipGroup, randomToken, readCookie, readForm, readJson, readText, sha256, timingSafeEqual } from './util.js';
 import { appPage } from './app-page.js';
 import { FIXED_ACCENTS, FIXED_THEMES, SAVE_PATH, codePage, savePage } from './code-page.js';
 import { passkeyPage } from './passkey-page.js';
-import { sendChanged, sendCode, sendNotice, sendSignInCode, sendVerifyCode } from './mail.js';
-import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, userState, isSecurityKey, SECURITY_KEY } from './oidc.js';
+import { sendChanged, sendCode, sendNotice, sendSignInCode, sendTipCode, sendVerifyCode } from './mail.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, subsOfEmail, userState, verifiedEmail, isSecurityKey, SECURITY_KEY } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, RECOVERY_CODES, seal, unseal } from './totp.js';
 import { issue, judge, partsOf, turnDue } from './turn.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
@@ -70,6 +74,7 @@ const DAILY = { login: 60, create: 10 };
 const MAIL_DAILY_ALL = 60;
 const EMAIL_DAILY = { person: 5, line: 5, young: 5, all: 10 };
 const RESET_DAILY = { person: 5, line: 5, young: 5, all: 10 };
+const TIP_DAILY = { person: 5, line: 10, address: 5, all: 10 };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 
 const json = (data, status = 200, cookies = []) => {
@@ -98,23 +103,23 @@ const counter = (env, day = utcDay()) => async (key, limit, amount = 1) => {
 };
 const ipKey = async (env, request, kind) =>
   `${kind}:${await hmac(env.IP_SALT, ipGroup(request.headers.get('CF-Connecting-IP')))}`;
-// コード・メール変更・再設定の全体枠を1文で予約する。個別上限と共通上限（mail-all: 60通/日）の両方に空きがあるときだけ加算する
+// コード・メール変更・再設定・投げ銭の全体枠を1文で予約する。個別上限と共通上限（mail-all: 60通/日）の両方に空きがあるときだけ加算する
 async function takeSharedMail(env, key, limit, day) {
   const row = await env.DB.prepare(
     `INSERT INTO counters (key, day, count)
      SELECT ?1, ?2, 1
      WHERE 1 <= ?3
-       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all')), 0) + 1 <= ?4
+       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all', 'tip-all')), 0) + 1 <= ?4
      ON CONFLICT (key, day) DO UPDATE SET count = count + 1
      WHERE counters.count + 1 <= ?3
-       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all')), 0) + 1 <= ?4
+       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all', 'tip-all')), 0) + 1 <= ?4
      RETURNING count`
   ).bind(key, day, limit, MAIL_DAILY_ALL).first();
   if (row) return { ok: true };
   const state = await env.DB.prepare(
     `SELECT COALESCE(SUM(CASE WHEN key = ?1 THEN count ELSE 0 END), 0) AS own,
             COALESCE(SUM(count), 0) AS total
-     FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all')`
+     FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all', 'tip-all')`
   ).bind(key, day).first();
   return { ok: false, name: state && state.own < limit && state.total >= MAIL_DAILY_ALL ? 'mail-all' : key };
 }
@@ -303,6 +308,7 @@ async function checkAuth0(env, { user, hash, state }, log) {
       ]);
       if (results.length) emit({ action: 'auto', result: found.some(one => one) ? 'auth0-blocked-out' : 'auth0-gone-out', user });
     }
+    await claimQuietly(env, user, log, new Map(asked.map((row, i) => [row.sub, found[i]?.email || '']))); // 聞いたばかりの分は、渡して使い回す
     await env.DB.prepare("UPDATE sync_items SET body = json_set(body, '$.seen', ?3) WHERE user_id = ?1 AND app = 'session' AND id = ?2").bind(user, hash, Date.now()).run();
   } catch (error) { log('auth0_unknown', String(error?.message).slice(0, 80)); }
 }
@@ -493,21 +499,163 @@ async function achievements(request, env) {
     || ![...Object.keys(sent.got), ...Object.keys(sent.parts)].every(id => ACH_ID.test(id))
     || !Object.values(sent.got).every(at => Number.isSafeInteger(at) && at > 0)
     || !Object.values(sent.parts).every(list => Array.isArray(list) && list.every(part => typeof part === 'string' && ACH_PART.test(part)))) throw new HttpError(400, 'invalid_achievements');
-  // 読んでから書くまでに別の端末が書いていたら（rev が進む）、読み直して足し直す
+  // 投げ銭の実績は、支払いの知らせを受けたサーバーだけが付ける。まだ付いていない人から届いた分は捨てる
+  const { [TIP]: _got, ...got } = sent.got, { [TIP]: _parts, ...parts } = sent.parts;
+  return json({ achievements: await putAchievements(env, user.id, (saved, now) => mergeAchievements(saved, hasTip(saved) ? sent : { got, parts }, now)) });
+}
+// 今の記録を change で変えて保存し、保存した記録を返す。読んでから書くまでに別の端末が書いていたら（rev が進む）、読み直してやり直す
+async function putAchievements(env, userId, change) {
   for (let i = 0; i < 4; i++) {
-    const row = await achievementsRow(env, user.id).first(), now = Date.now();
-    const next = mergeAchievements(JSON.parse(row?.body || NO_ACHIEVEMENTS), sent, now), body = JSON.stringify(next);
-    if (body === row?.body) return json({ achievements: next });
+    const row = await achievementsRow(env, userId).first(), now = Date.now();
+    const next = change(JSON.parse(row?.body || NO_ACHIEVEMENTS), now), body = JSON.stringify(next);
+    if (body === row?.body) return next;
     if (body.length > ACH_MAX) throw new HttpError(413, 'too_large');
     const done = await env.DB.prepare(
       `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at)
        SELECT id, 'achievements', 'record', ?2 + 1, ?3, ?4, ?5 FROM users WHERE id = ?1 AND status = 'active'
        ON CONFLICT (user_id, app, id) DO UPDATE SET rev = excluded.rev, body = excluded.body, size = excluded.size, updated_at = excluded.updated_at
          WHERE sync_items.rev = ?2 RETURNING rev`
-    ).bind(user.id, row?.rev ?? 0, body, body.length, now).first();
-    if (done) return json({ achievements: next });
+    ).bind(userId, row?.rev ?? 0, body, body.length, now).first();
+    if (done) return next;
   }
   throw new HttpError(409, 'busy');
+}
+
+// 投げ銭の実績（README「投げ銭の実績」）。知らせが来たとき、同じアドレス（Ko-fi）か同じ GitHub の人がいればすぐに付ける。
+// いなければ、だれの投げ銭かを見分ける hash だけを tips に置き、その人がサインインしたか、方法を足したか、1日1回の確認のときに付ける。
+// アドレス、名前、金額、メッセージは、保存も記録もしない。返金の知らせは Ko-fi から来ないので、付けた実績は外さない
+const TIP = 'oil', TIP_KEPT = 365 * DAY;
+const tipKey = (env, who) => hmac(env.IP_SALT, 'tip:' + who); // who は、mail:アドレス か、GitHub の sub
+const hasTip = saved => !!(saved.got[TIP] || saved.parts[TIP]);
+// parts に入れておくと、次に画面が開いたときに、画面が獲得にして知らせる
+const giveTip = (env, userId) => putAchievements(env, userId, saved => hasTip(saved) ? saved : { ...saved, parts: { ...saved.parts, [TIP]: ['on'] } });
+async function receiveTip(env, who, findSubs) {
+  const key = await tipKey(env, who);
+  // 先に置く。この後で失敗しても、本人が次に入ったときに付く
+  await env.DB.prepare('INSERT INTO tips (key, created_at) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET created_at = excluded.created_at').bind(key, Date.now()).run();
+  // 同じアドレスのアカウントが2つあれば、どちらも本人のものなので、両方に付ける
+  const { results } = await env.DB.prepare(
+    "SELECT DISTINCT u.id FROM identities i JOIN users u ON u.id = i.user_id WHERE i.issuer = ?1 AND i.sub IN (SELECT value FROM json_each(?2)) AND u.status = 'active'"
+  ).bind(issuerOf(env), JSON.stringify(await findSubs())).all();
+  for (const { id } of results) await giveTip(env, id);
+  if (results.length) await dropTips(env, [key]);
+  return results.length ? 'given' : 'kept';
+}
+// 送った数を数えた行（tip-to）にも同じ hash が入っているので、一緒に消す
+const dropTips = (env, keys) => env.DB.batch([
+  env.DB.prepare('DELETE FROM tips WHERE key IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(keys)),
+  env.DB.prepare("DELETE FROM counters WHERE key IN (SELECT 'tip-to:' || value FROM json_each(?1))").bind(JSON.stringify(keys)),
+]);
+const tipOf = async (env, userId) => hasTip(JSON.parse((await achievementsRow(env, userId).first())?.body || NO_ACHIEVEMENTS));
+// 待っている投げ銭の中に、この人の方法（subs）のものがあれば付ける。1つも待っていないか、もう付いている人なら、Auth0 には聞かない。
+// GitHub は番号で分かるので先に見る。known は、もう分かっている確かめ済みのアドレス（方法の sub ごと。無ければ空）
+async function claimTips(env, userId, known) {
+  if (!await env.DB.prepare('SELECT 1 FROM tips LIMIT 1').first() || await tipOf(env, userId)) return false;
+  const subs = await subsOf(env, userId), claim = async who => {
+    const keys = await Promise.all(who.map(one => tipKey(env, one)));
+    const { results } = await env.DB.prepare('SELECT key FROM tips WHERE key IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(keys)).all();
+    if (!results.length) return false;
+    await giveTip(env, userId);
+    await dropTips(env, results.map(row => row.key));
+    return true;
+  };
+  if (await claim(subs.filter(sub => sub.startsWith('github|')))) return true;
+  const emails = new Map(known), asked = subs.filter(sub => !emails.has(sub) && !sub.startsWith('line|')); // LINE からは、アドレスを受け取っていない
+  if (asked.length && deletable(env)) { const call = await management(env); for (const sub of asked) emails.set(sub, await verifiedEmail(call, sub)); } // 1秒に聞ける数が少ないので、1つずつ
+  return claim([...emails.values()].filter(Boolean).map(email => 'mail:' + email));
+}
+// 失敗しても止めない。分からなかったときは undefined
+const claimQuietly = (env, userId, log, known) => claimTips(env, userId, known).catch(error => log('tip_unknown', String(error?.message).slice(0, 80)));
+
+// Ko-fi の知らせ（https://help.ko-fi.com/hc/en-us/articles/360004162298 ）。フォームの data に JSON が入る。200 を返さないと、同じ中身でまた届く
+async function kofi(request, env) {
+  const token = (env.KOFI_TOKEN || '').trim();
+  if (!token || !deletable(env)) throw new HttpError(503, 'tips_closed');
+  const form = await readForm(request, 50_000);
+  let data = null;
+  try { data = JSON.parse(form.get('data')); } catch (_) {}
+  if (!plainObject(data)) throw new HttpError(400, 'invalid_json');
+  if (!timingSafeEqual(String(data.verification_token), token)) throw new HttpError(403, 'wrong_token');
+  const email = typeof data.email === 'string' ? data.email.trim() : '';
+  // 1回と毎月の投げ銭だけ。example.com は、Ko-fi のテスト送信の見本のアドレス（RFC 2606 で、だれのものにもならない）
+  const result = !['Donation', 'Subscription'].includes(data.type) ? 'other' : /@example\.(?:com|net|org)$/i.test(email) ? 'test' : !EMAIL.test(email) ? 'no-address'
+    : await receiveTip(env, 'mail:' + email.toLowerCase(), async () => subsOfEmail(await management(env), email));
+  note(request, { result });
+  return json({ ok: true });
+}
+// GitHub Sponsors の知らせ（https://docs.github.com/webhooks/webhook-events-and-payloads#sponsorship ）。アドレスは無く、GitHub の番号で見分ける
+async function sponsors(request, env) {
+  const secret = (env.SPONSORS_SECRET || '').trim();
+  if (!secret) throw new HttpError(503, 'tips_closed');
+  const text = await readText(request, 100_000);
+  if (!timingSafeEqual(request.headers.get('X-Hub-Signature-256') || '', 'sha256=' + await hmacHex(secret, text))) throw new HttpError(403, 'wrong_signature');
+  let data = null;
+  try { data = JSON.parse(text); } catch (_) {}
+  if (!plainObject(data)) throw new HttpError(400, 'invalid_json');
+  const event = request.headers.get('X-GitHub-Event'), { id, type } = data.sponsorship?.sponsor || {};
+  const result = event === 'ping' ? 'test' : event !== 'sponsorship' || data.action !== 'created' || type !== 'User' || !Number.isSafeInteger(id) || id < 1 ? 'other'
+    : await receiveTip(env, 'github|' + id, async () => ['github|' + id]);
+  note(request, { result });
+  return json({ ok: true });
+}
+
+// 投げ銭に使ったアドレスが、サインインの方法のアドレスと違う人のために（/account/#tip）。
+// アドレスは保存せず、hash とコードの hash だけを、本人の行（sync_items の app = 'tip'）に10分置く。投げ銭が見つからなくても同じ返事をし、だれが投げ銭をしたかを他人に教えない
+const tipHash = (env, userId, key, code) => hmac(env.IP_SALT, `tip-code:${userId}:${key}:${code}`);
+const tipWaits = (env, key) => env.DB.prepare('SELECT 1 FROM tips WHERE key = ?1').bind(key).first();
+async function tip(request, env, log, ctx) {
+  const user = await requireSyncUser(request, env, { write: true }), body = await readJson(request, 1000), day = utcDay(), count = counter(env, day);
+  if (await tipOf(env, user.id)) return json({ got: true });
+  if (body.email === undefined) {
+    const got = await count('tip-look:' + user.id, 20) ? await claimQuietly(env, user.id, log) : undefined;
+    return json({ got: !!got, ...got === undefined && { unsure: true } }); // unsure は、確かめられなかったとき
+  }
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!EMAIL.test(email)) throw new HttpError(400, 'invalid_email');
+  if (!env.RESEND_API_KEY) throw new HttpError(503, 'tips_closed');
+  if (!await count('tip-try:' + user.id, TIP_DAILY.person) || !await count(await ipKey(env, request, 'tip-try-line'), TIP_DAILY.line)) throw new HttpError(429, 'too_many_mails');
+  const key = await tipKey(env, 'mail:' + email), code = sixDigits();
+  // 先に送ったコードも、10分の間は使えるままにする（メールが遅れて押し直したときや、もう送れなかったときのため）。5回まちがえたら、前の分は捨てる
+  const last = JSON.parse((await env.DB.prepare("SELECT body FROM sync_items WHERE user_id = ?1 AND app = 'tip' AND id = 'code'").bind(user.id).first())?.body || '{}'), until = Date.now() + MAIL_CODE;
+  const codes = [...(last.tries < 5 ? last.codes : []).filter(one => one.until > Date.now()), { key, hash: await tipHash(env, user.id, key, code), until }].slice(-TIP_DAILY.person);
+  const saved = JSON.stringify({ codes, tries: 0, until });
+  await env.DB.prepare(
+    `INSERT INTO sync_items (user_id, app, id, rev, body, size, updated_at) SELECT id, 'tip', 'code', 1, ?2, ?3, ?4 FROM users WHERE id = ?1 AND status = 'active'
+     ON CONFLICT (user_id, app, id) DO UPDATE SET body = excluded.body, size = excluded.size, updated_at = excluded.updated_at`
+  ).bind(user.id, saved, saved.length, Date.now()).run();
+  // 投げ銭があるかどうかで変わることは、返事をしたあとに行う。返事の中身からも、かかった時間からも、あるかは分からない
+  await later(ctx, mailTip(env, email, key, code, day, log));
+  return json({ sent: true });
+}
+async function mailTip(env, email, key, code, day, log) {
+  let quota;
+  try {
+    if (!await tipWaits(env, key)) return;
+    quota = await takeQuota(env, [['tip-to:' + key, TIP_DAILY.address], ['tip-all', TIP_DAILY.all]], day, { shared: true });
+    if (!quota.ok) return log('code_limit', quota.name.split(':')[0]);
+    await sendTipCode(env, email, code);
+  } catch (error) {
+    log('mail_failed', String(error?.message).slice(0, 80));
+    if (/^mail_\d+$/.test(error?.message)) await quota.forget().catch(() => {});
+  }
+}
+async function tipVerify(request, env) {
+  const user = await requireSyncUser(request, env, { write: true }), body = await readJson(request, 200);
+  // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
+  const row = await env.DB.prepare(
+    `UPDATE sync_items SET body = json_set(body, '$.tries', json_extract(body, '$.tries') + 1)
+     WHERE user_id = ?1 AND app = 'tip' AND id = 'code' AND json_extract(body, '$.tries') < 5 AND json_extract(body, '$.until') > ?2 RETURNING body`
+  ).bind(user.id, Date.now()).first();
+  if (!row) throw new HttpError(403, 'code_expired');
+  const code = typeof body.code === 'string' ? body.code.normalize('NFKC').replace(/\s+/g, '') : '';
+  let key = '';
+  if (/^\d{6}$/.test(code)) for (const one of JSON.parse(row.body).codes) if (one.until > Date.now() && timingSafeEqual(one.hash, await tipHash(env, user.id, one.key, code))) key = one.key;
+  if (!key) throw new HttpError(400, 'wrong_code');
+  if (!await tipWaits(env, key)) throw new HttpError(409, 'tip_used'); // 待つ間に、別のアカウントに付いた
+  await giveTip(env, user.id);
+  await dropTips(env, [key]);
+  await env.DB.prepare("DELETE FROM sync_items WHERE user_id = ?1 AND app = 'tip'").bind(user.id).run();
+  return json({ got: true });
 }
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
@@ -708,7 +856,7 @@ async function callback(request, env, log, ctx) {
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known, log);
     if (result !== 'linked' && !known) await dropStranger(env, identity, log);
-    if (result === 'linked' && !known) await firstPassword(env, transaction.user_id, identity, log);
+    if (result === 'linked' && !known) { await firstPassword(env, transaction.user_id, identity, log); await later(ctx, claimQuietly(env, transaction.user_id, log)); }
     const all = result === 'linked' && identity.method === 'passkey' ? await trustKeys(env, transaction.user_id, { sub: identity.sub, started, via: identity.via, sure: !known }, log) : null;
     // 足した人が本人とは限らないので、前からある方法のアドレスに知らせる
     if (result === 'linked') await (known ? tellNew(transaction.user_id, all) : later(ctx, notify(env, transaction.user_id, (await subsOf(env, transaction.user_id)).filter(sub => sub !== identity.sub), 'method-added', log, { method: identity.method })));
@@ -830,6 +978,7 @@ async function callback(request, env, log, ctx) {
   }
   const entered = await enter(request, env, userId, key, entry, log, own);
   if (!entered) return back('expired', done);
+  await later(ctx, claimQuietly(env, userId, log)); // 待っている投げ銭があれば、実績を付ける。サインインは待たせない
   return entry.sub ? withCode(request, env, userId, entered, { started, limit, lang, own, via: identity.via }, log) : entered;
 }
 
@@ -1099,7 +1248,10 @@ async function codeAnswer(request, env, log, ctx) {
       }
     }
     else if (used?.pending) response = await recoverApp(request, env, mine.user_id, key, entry, used.pending, log);
-    else response = await enter(request, env, mine.user_id, key, entry, log);
+    else {
+      response = await enter(request, env, mine.user_id, key, entry, log);
+      if (response) await later(ctx, claimQuietly(env, mine.user_id, log));
+    }
   } catch (error) {
     await env.DB.prepare("UPDATE login_transactions SET used = 5, verifier = json_set(verifier, '$.tries', json_extract(verifier, '$.tries') - 1) WHERE state_hash = ?1 AND used = 1").bind(key).run(); // 同じコードで、もう一度試せるように戻す
     await used?.undo?.();
@@ -2117,6 +2269,10 @@ const ROUTES = {
   'POST /user/api/profile': saveProfile,
   'POST /user/api/meditation': meditation,
   'POST /user/api/achievements': achievements,
+  'POST /user/api/kofi': kofi,
+  'POST /user/api/sponsors': sponsors,
+  'POST /user/api/tip': tip,
+  'POST /user/api/tip/verify': tipVerify,
   'GET /user/api/magi/sync': async (request, env) => json(await pull(env, await requireSyncUser(request, env), new URL(request.url))),
   'POST /user/api/magi/sync': async (request, env) => json(await push(env, await requireSyncUser(request, env, { write: true }), request, counter(env))),
 };
@@ -2204,7 +2360,8 @@ export default {
       env.DB.prepare('DELETE FROM counters WHERE day < ?1').bind(utcDay(now - 8 * DAY)),
       // 消した会話の印は、1年で片付ける。入ったことのあるブラウザは、2026-12-28 から覚えないので、残っていれば消す（表を読むのは1回で済ませる）
       // 端末の名前と、サインインの状態は、サインインが終わっていたら片付ける
-      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app IN ('device', 'session') AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id AND expires_at > 0) OR app = 'password' AND id = 'rescue' AND updated_at < ?3").bind(now - DELETED_FOR, now - KNOWN_FOR, now - OPEN_FOR),
+      env.DB.prepare("DELETE FROM sync_items WHERE body IS NULL AND updated_at < ?1 OR app = 'app-browser' AND updated_at < ?2 OR app = 'browser' OR app IN ('device', 'session') AND NOT EXISTS (SELECT 1 FROM web_sessions WHERE secret_hash = sync_items.id AND expires_at > 0) OR app = 'password' AND id = 'rescue' AND updated_at < ?3 OR app = 'tip' AND updated_at < ?4").bind(now - DELETED_FOR, now - KNOWN_FOR, now - OPEN_FOR, now - MAIL_CODE),
+      env.DB.prepare('DELETE FROM tips WHERE created_at < ?1').bind(now - TIP_KEPT),
     ]);
     // 1回の実行で呼べる数に上限がある（Workers の無料プランは、外への通信が50回まで）。1人に多くて5回と、やり直しが要る。いつも失敗する人で詰まらないように、順番は毎回変える
     const { results } = await env.DB.prepare("SELECT id FROM users WHERE status IN ('deleting', 'removing') ORDER BY RANDOM() LIMIT 5").all();

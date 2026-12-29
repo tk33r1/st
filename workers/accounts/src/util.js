@@ -17,6 +17,12 @@ export async function hmac(secret, text) {
   return base64url(await crypto.subtle.sign('HMAC', key, bytes(text)));
 }
 
+// GitHub の通知の署名と同じ形（16進）
+export async function hmacHex(secret, text) {
+  const key = await crypto.subtle.importKey('raw', bytes(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, bytes(text)))].map(one => one.toString(16).padStart(2, '0')).join('');
+}
+
 // 定数時間比較。Workers では Web Crypto の timingSafeEqual を使い、Node の試験では定数時間ループにフォールバックする
 export function timingSafeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -49,7 +55,7 @@ export function ipGroup(ip) {
 }
 
 // 本文を、上限まで読む。Content-Length が無い・嘘の要求も、読みながら上限で止める
-async function readText(request, limit) {
+export async function readText(request, limit) {
   if (Number(request.headers.get('Content-Length')) > limit) throw new HttpError(413, 'too_large');
   const reader = request.body?.getReader(), chunks = [];
   let size = 0;

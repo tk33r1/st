@@ -108,7 +108,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 | `workers/magi` | tk-st-magi-api | `workers.tk.st/magi*` | MAGI 旧版（`magi/` が呼ぶ）。推論は自宅サーバー（`magi.tk.st`）で動き、この Worker は中継と回数・大きさの上限だけを受け持つ。secret: `MAGI_API_KEY`、`CLIENT_API_KEY` |
 | `workers/magi2` | tk-st-magi2-api | `workers.tk.st/magi2*`、`tk.st/search/api/*` | MAGI 現行（3人格＋統合、SSE ストリーミング（トップページと PWA は同じイベントを WebSocket の `/magi2/ws` で受け、開けなければ SSE。止めるのは `WS_ENABLED`）、画像対応。後述「magi2 の人格設定」）。D1: `tk-st-magi2-db`。secret: `MAGI_OPENAI_API_KEY`・`MAGI_DEEPSEEK_API_KEY`・`MAGI_ANTHROPIC_API_KEY`、`CLIENT_API_KEY`。任意で `MAGI_TYPESAFE_API_KEY`（発言の分類と会話の初回の言語判定、404 のサイト内検索の②。無ければ手元の規則、②は使えない）、`SEARCH_CLICK_SALT`（共通検索の候補クリックの記録で IP をハッシュにする塩。無ければ記録しない）、`RESEND_API_KEY`・`ALERT_TO`・`ALERT_FROM`（各社の残高切れ・キーの失効をメールで知らせる。同 README.md）、`MAGI_FISH_AUDIO_API_KEY`・`SPEECH_SIGN_KEY`（統合人格の回答の読み上げ。`SPEECH_ENABLED` と3つそろったときだけ開く。同 README.md「読み上げ」） |
 | `workers/magi2`（env.eval） | tk-st-magi2-eval | `magi2-eval.tk.st/magi2*` | 評価専用（DB未作成）。専用DB `tk-st-magi2-eval-db` とAccessを先に設定し、手動で `--env eval` を付けて公開する。通常のdeploy-worker.ymlには入れず、評価後の片付けはmagi2/README.mdに従う |
-| `workers/accounts` | tk-st-accounts | `tk.st/user/*`、`passkey.auth.tk.st`（2つ目のパスキーを作るページだけ） | tk.st のアカウント（Auth0 でのサインイン）と、MAGI の会話・設定の端末間の同期。D1: `tk-st-accounts-db`。secret: `AUTH0_CLIENT_SECRET`、`IP_SALT`、アカウントの削除用の `AUTH0_MGMT_CLIENT_ID`・`AUTH0_MGMT_CLIENT_SECRET`（そろうまで削除の項目を出さない）。画面はトップページの歯車の上のボタンで、`ACCOUNT_PUBLIC` を `false` にすると隠れる。**準備と残りは同ディレクトリの README.md** |
+| `workers/accounts` | tk-st-accounts | `tk.st/user/*`、`passkey.auth.tk.st`（2つ目のパスキーを作るページだけ） | tk.st のアカウント（Auth0 でのサインイン）と、MAGI の会話・設定の端末間の同期。D1: `tk-st-accounts-db`。secret: `AUTH0_CLIENT_SECRET`、`IP_SALT`、アカウントの削除用の `AUTH0_MGMT_CLIENT_ID`・`AUTH0_MGMT_CLIENT_SECRET`（そろうまで削除の項目を出さない）、投げ銭の実績用の `KOFI_TOKEN`・`SPONSORS_SECRET`（無い間は知らせを受け付けない）。画面はトップページの歯車の上のボタンで、`ACCOUNT_PUBLIC` を `false` にすると隠れる。**準備と残りは同ディレクトリの README.md** |
 | `workers/games` | st-games-api | ルートなし（`*.workers.dev` 直叩き） | ゲーム共通 API（ランキング、AI 呼び出し）。2026-10-17、代表7場面の確認後にHaikuを採用。D1: `st-games-ranking-db`。secret: `GAME_ANTHROPIC_API_KEY`（現行）、`GAME_OPENAI_API_KEY`（旧OpenAI設定用）。モデルはWorkerの`GAME_AI_PROVIDER`で選び、クライアントから変更させない |
 
 ## ビルドとテスト
@@ -181,7 +181,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
     書く。数分かかる取得を、翌日 02:05 の日刊ニトリの発行から外すため前日に回している。
   - `deploy-worker.yml`（手動のみ）: 選んだ Worker を `wrangler deploy` で出す（`dry-run` ならバンドルの確認だけ）。
     リポジトリ Secrets に `CLOUDFLARE_API_TOKEN`（テンプレート「Edit Cloudflare Workers」で作り、ゾーン tk.st の
-    Workers Routes の編集権限を含める）と `CLOUDFLARE_ACCOUNT_ID` を置く。`dj-request`・`games` の DB 更新には対象アカウントの
+    Workers Routes の編集権限を含める）と `CLOUDFLARE_ACCOUNT_ID` を置く。`dj-request`・`games`・`accounts` の DB 更新には対象アカウントの
     `Account > D1 > Edit` も追加する（上記テンプレートには含まれない。magi2 の価格表のテーブル作成にも使う）。DB 更新後、リポジトリ Secret `TYPESAFE_API_KEY` が
     あれば Worker へ同期する。`magi2` は出すたびに、リポジトリ Secret `ANTHROPIC_API_KEY` を Worker の `MAGI_ANTHROPIC_API_KEY` へ
     同期する（未設定ならデプロイを止める）。Anthropic のキーを入れ替えるときは、Cloudflare 側だけでなくリポジトリ Secret も替える

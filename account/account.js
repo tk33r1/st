@@ -10,7 +10,7 @@
   const langKey = 'tk.language', colorKey = 'magi_color_mode';
   const accountStartKey = 'tk.account.start', accountFlowKey = 'tk.account.flow', accountManageKey = 'tk.account.manage';
   const accountLastMethodKey = 'tk.account.last_method', accountPendingMethodKey = 'tk.account.pending_method';
-  const accountKeyKey = 'tk.account.key', accountBareKey = 'tk.account.bare', accountMailKey = 'tk.account.mail', accountAppKey = 'tk.account.totp', accountAddKey = 'tk.account.add';
+  const accountKeyKey = 'tk.account.key', accountBareKey = 'tk.account.bare', accountMailKey = 'tk.account.mail', accountAppKey = 'tk.account.totp', accountAddKey = 'tk.account.add', accountTipKey = 'tk.account.tip';
   const ACH_KEY = 'tk.achievements.v1';
   const coarsePointer = matchMedia('(pointer: coarse)');
 
@@ -113,7 +113,7 @@
   let accountTotp, accountCodesLeft = null, accountPasskeys = [], accountEmails = {}, accountMailable = false;
   let accountDevices, accountDevice = null, accountKeyDraft = null;
   let accountMail = null, accountApp = null, accountCodes = null, accountCodesFor = '', accountAppCode = '', accountHold = false, accountDraft = null;
-  let accountQr = null;
+  let accountQr = null, accountTip = null; // 投げ銭の実績を受け取る画面。at は looking 探している、form アドレスを聞く、got 付いている
   const accountTabs = (() => { try { return new BroadcastChannel('magi-tabs'); } catch (_) { return null; } })();
   accountTabs?.addEventListener('message', ({ data }) => {
     if (accountBusy || accountHold || !account || accountView === 'totp-saved' && accountCodes) return;
@@ -316,7 +316,7 @@
     else checkZen(current.user);
     if (before && before.user?.ref !== current.user?.ref) {
       accountDeleting = false;
-      forgetAuth0(); keepMail(null); keepApp(null); accountCodes = null; accountAppCode = ''; accountKeyDraft = null; accountDraft = null;
+      forgetAuth0(); keepMail(null); keepApp(null); accountCodes = null; accountAppCode = ''; accountKeyDraft = null; accountDraft = null; accountTip = null; keepTip(null);
       setNote('');
       accountView = current.user ? 'manage' : 'signin';
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
@@ -727,6 +727,30 @@
     }
   });
 
+  // 投げ銭の実績（/account/#tip。Ko-fi のお礼の文と、特定商取引法に基づく表記から来る）。サインインの方法のアドレスか GitHub で見つかれば、何も聞かずに付ける
+  const tipNeeded = () => { try { return sessionStorage.getItem(accountTipKey) === '1'; } catch (_) { return false; } };
+  const tipSignIn = () => tr('Sign in to get the achievement for your tip.', 'サインインすると、投げ銭の実績を受け取れます。');
+  const needTip = on => { try { on ? sessionStorage.setItem(accountTipKey, '1') : sessionStorage.removeItem(accountTipKey); } catch (_) {} };
+  // コードを送ったあと。メールのアプリを見に行く間にページが読み直されても、コードを入れるところから続ける
+  const keepTip = tip => { try { tip ? sessionStorage.setItem(accountTipKey + '.sent', JSON.stringify({ ref: account.user.ref, to: tip.to, until: tip.until })) : sessionStorage.removeItem(accountTipKey + '.sent'); } catch (_) {} };
+  const keptTip = () => {
+    try {
+      const tip = JSON.parse(sessionStorage.getItem(accountTipKey + '.sent'));
+      return tip && tip.ref === account?.user?.ref && tip.to && tip.until > Date.now() ? { at: 'form', to: tip.to, until: tip.until, code: '', sent: true } : null;
+    } catch (_) { return null; }
+  };
+  async function openTip() {
+    const tip = accountTip = { at: 'looking', to: '', code: '', sent: false }, owner = account.user.ref;
+    needTip(false); keepTip(null); accountView = 'tip'; setNote('');
+    let got = false, unsure = true;
+    try { ({ got, unsure } = await accountRequest('POST', 'tip', {})); }
+    catch (error) { if (error.status === 401 && account?.user?.ref === owner) { needTip(true); accountSignedOut(); return; } }
+    if (accountTip !== tip) return;
+    tip.at = got ? 'got' : 'form';
+    if (unsure && accountView === 'tip') setNote(tr('We could not check your account right now. Try again later.', 'いまは、アカウントの投げ銭を確かめられませんでした。時間をおいてお試しください。'), 'error');
+    if (accountView === 'tip') renderAccount(true, got ? 'tip-see' : 'tip-to');
+  }
+
   function showAccountView(view, focusKey = accountView) {
     accountView = view;
     setNote('');
@@ -769,17 +793,18 @@
     if (accountView === 'password-settings' && !user?.methods.includes('passkey')) accountView = 'manage';
     const linked = user?.methods.find(method => accountView === 'method-' + method);
     if (accountView.startsWith('method-') && !linked) accountView = 'manage';
-    if (!force && ['profile', 'photo', 'confirm-email', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].concat(accountAdding === 'code' ? ['passkey', 'add-' + addingMethod()] : []).includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
+    if (accountView === 'tip' && (!user || !accountTip)) accountView = user ? 'manage' : 'signin';
+    if (!force && ['profile', 'photo', 'confirm-email', 'tip', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].concat(accountAdding === 'code' ? ['passkey', 'add-' + addingMethod()] : []).includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
     const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
     const removing = user?.methods.find(method => accountView === 'confirm-unlink-' + method), confirmed = accountView.startsWith('confirm-');
     const adding = user && hasOwn(ACCOUNT_METHODS, addingMethod()) ? addingMethod() : '', coding = !!user && !confirmed && accountAdding === 'code' && (!!adding || accountView === 'passkey' && (accountAdds !== false || !accountPasskeys.length));
     const confirming = user && !coding && (accountDeleting || removing || adding || ['password-reset', 'passkey', 'confirm-passkey-remove', 'confirm-password-open', 'totp-add', 'confirm-codes', 'device-out', 'devices-out', 'all-out'].includes(accountView));
     const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
     const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
-    const mailing = !!user && !confirming && accountView === 'confirm-email';
+    const mailing = !!user && !confirming && accountView === 'confirm-email', tipping = !!user && !confirming && accountView === 'tip';
     const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey()?.id;
     const pairing = !!user && !confirming && accountView === 'confirm-totp-add', proving = coding || !!user && !confirming && ['totp-change', 'totp-codes', 'totp-remove'].includes(accountView), saving = !!user && !confirming && accountView === 'totp-saved' && !!accountCodes;
-    const editing = adjusting || mailing || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
+    const editing = adjusting || mailing || tipping || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
 
     panel.classList.toggle('managing', managing);
     panel.classList.toggle('overview', managing && accountView === 'manage');
@@ -1156,6 +1181,55 @@
       for (const input of [to, code]) enterPresses(input, next);
       actions.prepend(big('cancel', tr('Cancel', 'キャンセル'), () => { keepMail(null); showAccountView('manage'); }));
       actions.append(next); accountOptions.append(actions);
+    } else if (tipping) {
+      const tip = accountTip, back = big => { const button = big('cancel', tip.at === 'got' ? tr('Close', '閉じる') : tr('Cancel', 'キャンセル'), () => { accountTip = null; keepTip(null); showAccountView('manage'); }); return button; };
+      title(tr('Achievement for your tip', '投げ銭の実績'));
+      if (tip.at === 'looking') text(tr('Checking…', '確認しています…'), 'account-guide');
+      else if (tip.at === 'got') {
+        text(tr('You have the “Full tank” achievement. Thank you!', '実績「満タン」が付いています。ありがとうございます。'), 'account-guide');
+        const actions = document.createElement('div'); actions.className = 'account-actions';
+        const see = big('tip-see', tr('View achievements', '実績を見る'), () => location.assign('/?cmd=achievements')); see.classList.add('primary');
+        actions.append(back(big), see); accountOptions.append(actions);
+      } else {
+        if (!tip.sent) text(tr('Enter the email address you used on Ko-fi. For GitHub Sponsors, add GitHub as a sign-in method.', 'Ko-fi の支払いに使ったメールアドレスを入れてください。GitHub Sponsors の方は、サインインの方法に GitHub を追加してください。'), 'account-guide');
+        note('account-alert');
+        accountOptions.insertAdjacentHTML('beforeend', '<label class="account-field account-first"><span></span><input type="email" class="account-input" data-value="tip-to" maxlength="254" autocomplete="email" /></label><label class="account-field" hidden><span></span><input type="text" class="account-input" data-value="tip-code" inputmode="numeric" maxlength="12" autocomplete="one-time-code" /></label>');
+        const [to, code] = accountOptions.querySelectorAll('.account-input'), actions = document.createElement('div');
+        to.previousElementSibling.textContent = tr('Email address used on Ko-fi', 'Ko-fi で使ったメールアドレス'); to.value = tip.to; to.disabled = accountBusy; to.readOnly = tip.sent;
+        code.previousElementSibling.textContent = tr('6-digit code from the email', 'メールに届いた6桁のコード'); code.value = tip.code; code.disabled = accountBusy; code.parentElement.hidden = !tip.sent;
+        to.addEventListener('input', () => { tip.to = to.value; }); code.addEventListener('input', () => { tip.code = code.value; });
+        const fail = (message, value) => { setNote(message, 'error'); accountBusy = false; renderAccount(true, value); };
+        const run = (path, body, done, value) => {
+          setNote('');
+          accountAction(async () => {
+            try { await accountRequest('POST', path, body); }
+            catch (error) {
+              const notes = {
+                invalid_email: tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), too_many_mails: tr('No more codes can be sent today. Try again tomorrow.', '今日はもうコードを送れません。明日お試しください。'),
+                wrong_code: tr('That code is not right.', 'コードが違います。'), code_expired: tr('That code no longer works. Send a new one from “Edit”.', 'このコードはもう使えません。「直す」から送り直してください。'),
+                tip_used: tr('This tip was already added to another account.', 'この投げ銭の実績は、別のアカウントに付いています。')
+              };
+              if (accountTip !== tip || !hasOwn(notes, error.code)) throw error;
+              fail(notes[error.code], value); return;
+            }
+            if (accountTip === tip) done();
+          }).then(() => { if (accountTip === tip && accountView === 'tip') renderAccount(true, tip.at === 'got' ? 'tip-see' : tip.sent ? 'tip-code' : 'tip-to'); });
+        };
+        const send = () => to.value.trim() && to.checkValidity()
+          ? run('tip', { email: tip.to.trim() }, () => { Object.assign(tip, { sent: true, code: '', to: tip.to.trim(), until: Date.now() + 600000 }); keepTip(tip); setNote(tr('If there is a tip from this address, a code will arrive. It works for 10 minutes.', 'このアドレスの投げ銭があれば、コードが届きます。10分以内に入れてください。'), 'info'); }, 'tip-to')
+          : fail(tr('Enter a valid email address.', 'メールアドレスを確かめてください。'), 'tip-to');
+        const check = () => {
+          const clean = tip.code.normalize('NFKC').replace(/\s+/g, '');
+          if (/^[0-9]{6}$/.test(clean)) run('tip/verify', { code: clean }, () => { tip.at = 'got'; keepTip(null); }, 'tip-code');
+          else fail(tr('Enter the 6-digit code from the email.', 'メールに届いた6桁のコードを入れてください。'), 'tip-code');
+        };
+        actions.className = 'account-actions';
+        if (tip.sent) { to.parentElement.classList.add('fixed'); to.parentElement.append(row('again', tr('Edit', '直す'), () => { tip.sent = false; showAccountView('tip', 'tip-to'); })); }
+        const next = tip.sent ? big('tip-check', tr('Confirm', '確認する'), check) : big('tip-send', tr('Send code', 'コードを送る'), send);
+        next.classList.add('primary');
+        for (const input of [to, code]) enterPresses(input, next);
+        actions.append(back(big), next); accountOptions.append(actions);
+      }
     } else if (pairing) {
       title(tr('Add your authenticator app', '認証アプリを登録'));
       note('account-alert');
@@ -1423,6 +1497,8 @@
   async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash)) {
     paintChrome();
     const shut = /-shut$/.test(hash?.[1]), rescued = /-rescued$/.test(hash?.[1]), result = hash?.[1]?.replace(/-(shut|rescued)$/, '') || '';
+    const tipNow = location.hash === '#tip';
+    if (tipNow) { needTip(true); history.replaceState(history.state, '', location.pathname + location.search); }
     if (result) history.replaceState(history.state, '', location.pathname + (result === 'sign-in' ? '' : location.search));
     renderAccount(false);
     try { await refreshAccount(); }
@@ -1503,10 +1579,19 @@
       accountView = 'confirm-email';
     } else if (account.user && keptApp()) {
       accountView = 'confirm-totp-add';
+    } else if (account.user && !tipNow && keptTip()) {
+      accountTip = keptTip();
+      accountView = 'tip';
     } else {
       accountView = account.user ? 'manage' : 'signin';
     }
 
+    if (tipNeeded()) {
+      // パスキーを失くした人と、パスワードの入口が閉じた人には、その知らせを先に見せる。次にこのページを開いたときに出す
+      const told = shut || rescued;
+      if (account.user) { if (told) needTip(true); else if (tipNow || accountView === 'manage') openTip(); else needTip(false); }
+      else if (!accountNote) setNote(tipSignIn(), 'info');
+    }
     renderAccount(true);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && account && !accountBusy) {
@@ -1514,6 +1599,15 @@
       }
     });
   }
+
+  // 開いたままのこのページで、#tip のリンクを開いたとき
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== '#tip') return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (account?.user && !accountBusy) { if (accountLeave()) { openTip(); renderAccount(true); } return; }
+    needTip(true); // まだ読み込んでいるか、サインインしていない。initAccount か、サインインのあとに出す
+    if (account && !account.user && !accountBusy) { setNote(tipSignIn(), 'info'); renderAccount(true); }
+  });
 
   window.addEventListener('pageshow', event => {
     if (!event.persisted || !account) return;

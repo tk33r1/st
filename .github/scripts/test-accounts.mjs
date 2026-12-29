@@ -124,6 +124,15 @@ function setup(overrides = {}) {
       const whole = { user_id: 'auth0|1', email: 'me@example.com', created_at: '2026-01-01T00:00:00.000Z', updated_at: new Date().toISOString(), last_login: new Date().toISOString(), logins_count: 3 };
       return Response.json(auth0.changed ? { ...whole, last_password_reset: auth0.changed } : whole, { status: auth0.changed === '' ? 500 : 200 });
     }
+    // 投げ銭の持ち主を探す。unsure に入れた人のアドレスは、確かめ済みではない
+    const sure = sub => ({ user_id: sub, email: auth0.emails[sub], email_verified: !auth0.unsure?.includes(sub) });
+    if (url.startsWith(`https://${TENANT}/api/v2/users-by-email?`)) {
+      assert.equal(init.headers.Authorization, 'Bearer mgmt'); const wanted = new URL(url).searchParams.get('email'); (auth0.searched ||= []).push(wanted);
+      if (auth0.searchStatus) return Response.json({}, { status: auth0.searchStatus });
+      return Response.json(Object.keys(auth0.emails).filter(sub => auth0.emails[sub] === wanted).map(sure));
+    }
+    const checked = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email,email_verified&include_fields=true$`));
+    if (checked) { const sub = decodeURIComponent(checked[1]); (auth0.checked ||= []).push(sub); return auth0.emailStatus ? Response.json({}, { status: auth0.emailStatus }) : Response.json(sure(sub)); }
     const email = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email&include_fields=true$`));
     if (email) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt');
@@ -2822,7 +2831,7 @@ test('Management API のトークンは、メモリで使い回し、使えな�
   const env = { AUTH0_TENANT_DOMAIN: 'kept.example.test', AUTH0_MGMT_CLIENT_ID: 'k', AUTH0_MGMT_CLIENT_SECRET: 's' }, real = globalThis.fetch; let made = 0, good = 1; const used = [];
   globalThis.fetch = async (url, init) => { if (String(url).endsWith('/oauth/token')) return Response.json({ access_token: 't' + ++made, scope: 'read:users', expires_in: 86400 }); used.push(init.headers.Authorization); return init.headers.Authorization === 'Bearer t' + good ? Response.json({}) : new Response('x', { status: 401 }); };
   try {
-    for (let i = 0; i < 3; i++) { const call = await management(env); assert.ok(call.can('read:users')); assert.deepEqual(await userState(call, 'a|1'), { blocked: false, reset: 0 }); } assert.equal(made, 1);
+    for (let i = 0; i < 3; i++) { const call = await management(env); assert.ok(call.can('read:users')); assert.deepEqual(await userState(call, 'a|1'), { blocked: false, reset: 0, email: '' }); } assert.equal(made, 1);
     good = 2; assert.equal((await (await management(env))('GET', 'a|1')).status, 200); assert.equal(made, 2); assert.equal((await (await management(env))('GET', 'a|1')).status, 200); assert.equal(made, 2);
     good = 3; const call = await management(env); assert.deepEqual((await Promise.all([1, 2, 3].map(n => call('GET', 'a|' + n)))).map(one => one.status), [200, 200, 200]); assert.equal(made, 3); // 同時に断られても、取り直すのは1回
     used.length = 0; good = 9; assert.equal((await (await management(env))('GET', 'a|1')).status, 401); assert.equal(made, 4); assert.equal(used.length, 2); // 取り直しても断られたら、そのまま返す
@@ -3807,4 +3816,113 @@ test('段階2: メール共通枠（60通）の並行予約・個別枠・導入
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('salt'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     return Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(ip))).toString('base64url');
   }
+});
+
+// 投げ銭の実績（README「投げ銭の実績」）
+const TIPS = { ...CODE, KOFI_TOKEN: 'kofi-token', SPONSORS_SECRET: "It's a Secret to Everybody", AUTH0_GITHUB_CONNECTION: 'github' };
+const github = { sub: 'github|42', name: 'Octo', nickname: 'octo' };
+const tipCount = ctx => count(ctx, 'tips');
+const hook = async (ctx, path, body, headers) => { const response = await worker.fetch(new Request(ORIGIN + path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '198.51.100.9', ...headers } }), ctx.env); return [response.status, await response.json()]; };
+// 公式の見本（https://help.ko-fi.com/hc/en-us/articles/360004162298 ）と同じ形
+const kofi = (ctx, over = {}, raw) => hook(ctx, '/user/api/kofi', new URLSearchParams({ data: raw ?? JSON.stringify({ verification_token: 'kofi-token', message_id: 'm-1', timestamp: '2026-12-30T00:00:00Z', type: 'Donation', is_public: true, from_name: 'Jo Tipper', message: 'Good luck', amount: '3.00',
+  url: 'https://ko-fi.com/x', email: 'payer@tips.test', currency: 'JPY', is_subscription_payment: false, is_first_subscription_payment: false, kofi_transaction_id: 't-1', shop_items: null, tier_name: null, shipping: null, ...over }) }).toString(), { 'Content-Type': 'application/x-www-form-urlencoded' });
+const sign = async (secret, text) => { const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return 'sha256=' + Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text))).toString('hex'); };
+const sponsor = async (ctx, over = {}, { event = 'sponsorship', signature } = {}) => { const text = JSON.stringify({ action: 'created', sponsorship: { sponsor: { login: 'octo', id: 42, type: 'User' }, privacy_level: 'private', tier: { is_one_time: true } }, ...over }); return hook(ctx, '/user/api/sponsors', text, { 'Content-Type': 'application/json', 'X-GitHub-Event': event, 'X-Hub-Signature-256': signature ?? await sign(TIPS.SPONSORS_SECRET, text) }); };
+const tipped = async who => { const { got, parts } = (await who.session()).user.achievements; return !!(got.oil || parts.oil); };
+
+test('投げ銭: 同じアドレスの人にすぐ付け、二重の知らせと毎月の支払いでも1回だけ。名前もアドレスも金額も残さない', async () => {
+  const ctx = setup(TIPS), me = browser(ctx); ctx.auth0.emails['google-oauth2|1'] = 'payer@tips.test'; await me.signIn(google);
+  assert.deepEqual(await kofi(ctx, { email: 'Payer@Tips.test' }), [200, { ok: true }]); assert.equal(await tipped(me), true); assert.equal(tipCount(ctx), 0);
+  assert.deepEqual(ctx.auth0.searched, ['payer@tips.test', 'Payer@Tips.test']); // 探す所は大文字と小文字を区別する
+  const before = JSON.stringify((await me.session()).user.achievements);
+  await kofi(ctx); await kofi(ctx, { type: 'Subscription', is_subscription_payment: true }); assert.equal(JSON.stringify((await me.session()).user.achievements), before); assert.equal(tipCount(ctx), 0);
+  const all = JSON.stringify(['users', 'sync_items', 'tips', 'counters'].map(table => ctx.env.DB.db.prepare('SELECT * FROM ' + table).all())); assert.doesNotMatch(all, /payer|tips\.test|Tipper|Good luck|3\.00/);
+  // 画面が獲得にすると、取った時刻が残る。消えたり、戻ったりしない
+  const at = Date.now() - 1000; await me.send('POST', '/user/api/achievements', { body: { got: { oil: at }, parts: {} } }); await kofi(ctx);
+  assert.deepEqual((await me.session()).user.achievements, { got: { oil: at }, parts: {} });
+});
+
+test('投げ銭: 画面から送っただけでは付かない。ほかの実績は、そのまま保存する', async () => {
+  const ctx = setup(TIPS), me = browser(ctx); await me.signIn(google);
+  const { achievements } = await (await me.send('POST', '/user/api/achievements', { body: { got: { oil: 1, mat: 1700000000000 }, parts: { oil: ['on'], file: ['about'] } } })).json();
+  assert.deepEqual(achievements, { got: { mat: 1700000000000 }, parts: { file: ['about'] } });
+});
+
+test('投げ銭: 偽の知らせ、鍵が無いとき、投げ銭ではないもの、テスト送信は、何も残さない', async () => {
+  const ctx = setup(TIPS), me = browser(ctx); ctx.auth0.emails['google-oauth2|1'] = 'payer@tips.test'; await me.signIn(google);
+  assert.equal((await kofi(ctx, { verification_token: 'x' }))[0], 403); assert.equal((await kofi(ctx, { verification_token: undefined }))[0], 403); assert.equal((await kofi(ctx, {}, 'null'))[0], 400); assert.equal((await kofi(ctx, {}, '{'))[0], 400);
+  assert.equal((await hook(ctx, '/user/api/kofi', '{}', { 'Content-Type': 'application/json' }))[0], 415);
+  for (const over of [{ type: 'Shop Order' }, { type: 'Commission' }, { email: null }, { email: 'jo.example@example.com' }]) assert.equal((await kofi(ctx, over))[0], 200);
+  assert.equal((await sponsor(ctx, {}, { signature: 'sha256=' + '0'.repeat(64) }))[0], 403); assert.equal((await sponsor(ctx, {}, { signature: '' }))[0], 403);
+  for (const [over, options] of [[{ action: 'cancelled' }], [{ action: 'edited' }], [{ zen: 'x' }, { event: 'ping' }], [{ sponsorship: { sponsor: { id: 7, type: 'Organization' } } }], [{ sponsorship: { sponsor: null } }]]) assert.deepEqual(await sponsor(ctx, over, options), [200, { ok: true }]);
+  assert.equal(tipCount(ctx), 0); assert.equal(await tipped(me), false);
+  for (const [path, off] of [['/user/api/kofi', { KOFI_TOKEN: '' }], ['/user/api/kofi', { KOFI_TOKEN: undefined }], ['/user/api/sponsors', { SPONSORS_SECRET: ' ' }]]) { const shut = setup({ ...TIPS, ...off }); assert.equal((path.endsWith('kofi') ? await kofi(shut, { verification_token: '' }) : await sponsor(shut))[0], 503); assert.equal(tipCount(shut), 0); }
+  // GitHub の資料にある、署名の見本
+  assert.equal(await sign("It's a Secret to Everybody", 'Hello, World!'), 'sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17');
+  const { hmacHex } = await import(new URL('workers/accounts/src/util.js', root)); assert.equal('sha256=' + await hmacHex("It's a Secret to Everybody", 'Hello, World!'), 'sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17');
+});
+
+test('投げ銭: まだアカウントが無い人は、同じアドレスでサインインしたときに付く。待っている投げ銭が無ければ、Auth0 には聞かない', async () => {
+  const ctx = setup(TIPS), me = browser(ctx); await kofi(ctx); await kofi(ctx); assert.equal(tipCount(ctx), 1);
+  ctx.auth0.emails['google-oauth2|1'] = 'payer@tips.test'; ctx.auth0.unsure = ['google-oauth2|1']; await me.signIn(google); assert.equal(await tipped(me), false); assert.equal(tipCount(ctx), 1); // 確かめていないアドレスでは付けない
+  ctx.auth0.unsure = []; await me.signIn(google); assert.equal(await tipped(me), true); assert.equal(tipCount(ctx), 0);
+  const asked = ctx.auth0.checked.length; await me.signIn(google); assert.equal(ctx.auth0.checked.length, asked);
+  // Auth0 に聞けなくても、サインインはできる
+  const down = setup(TIPS), you = browser(down); await kofi(down); down.auth0.emailStatus = 500; assert.equal(await you.signIn(google), 'created'); assert.equal(await tipped(you), false); assert.equal(tipCount(down), 1);
+  // 表がまだ無くても、サインインはできる
+  const bare = setup(TIPS), they = browser(bare); bare.env.DB.db.exec('DROP TABLE tips'); assert.equal(await they.signIn(google), 'created');
+});
+
+test('投げ銭: 方法を足したとき、1日1回の確認のときにも付く。知らせのときに Auth0 に聞けなければ、もう一度届くようにする', async () => {
+  const ctx = setup(TIPS), me = browser(ctx); await me.signIn(google); ctx.auth0.searchStatus = 500; assert.equal((await kofi(ctx))[0], 500); assert.equal(tipCount(ctx), 1);
+  ctx.auth0.states = { 'google-oauth2|1': { email: 'Payer@tips.test', email_verified: true } }; shiftSeats(ctx, 25 * HOUR, ['seen']); await me.session(); assert.equal(await tipped(me), true); assert.equal(tipCount(ctx), 0);
+  const hub = setup(TIPS), you = browser(hub); await you.signIn(google); await sponsor(hub); assert.equal(tipCount(hub), 1); assert.equal(await tipped(you), false);
+  assert.equal(await you.finish(await you.start({ intent: 'link', method: 'github' }), github), 'linked'); assert.equal(await tipped(you), true); assert.equal(tipCount(hub), 0);
+  await sponsor(hub); assert.equal(tipCount(hub), 0); // もうつないである人には、すぐに付く
+});
+
+test('投げ銭: 同じアドレスのアカウントが2つあれば両方に付き、消したアカウントには付けない', async () => {
+  const ctx = setup(TIPS), a = browser(ctx), b = browser(ctx); await a.signIn(google); await b.signIn(github);
+  ctx.auth0.emails['google-oauth2|1'] = ctx.auth0.emails['github|42'] = 'payer@tips.test'; await kofi(ctx); assert.deepEqual([await tipped(a), await tipped(b)], [true, true]);
+  const gone = setup(TIPS), me = browser(gone); await me.signIn(google); gone.auth0.emails['google-oauth2|1'] = 'payer@tips.test'; gone.env.DB.db.exec("UPDATE users SET status = 'deleting'"); await kofi(gone); assert.equal(tipCount(gone), 1);
+});
+
+test('投げ銭: アドレスが違う人は、届いたコードで受け取る。投げ銭が無いアドレスには送らず、同じ返事をする', async () => {
+  const ctx = setup(TIPS), me = browser(ctx); await me.signIn(google); await kofi(ctx);
+  const send = async (who, path, body) => { const response = await who.send('POST', path, { body }); return [response.status, await response.json()]; }, mailed = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  assert.deepEqual(await send(me, '/user/api/tip', {}), [200, { got: false }]); assert.equal((await send(me, '/user/api/tip', { email: 'x' }))[0], 400);
+  const none = await send(me, '/user/api/tip', { email: 'other@tips.test' }); assert.equal(ctx.auth0.mails.length, 0); assert.equal((await send(me, '/user/api/tip/verify', { code: '000000' }))[1].error, 'wrong_code');
+  assert.deepEqual(await send(me, '/user/api/tip', { email: ' Payer@tips.test ' }), none); assert.deepEqual(none, [200, { sent: true }]); assert.deepEqual(ctx.auth0.mails.at(-1).to, ['payer@tips.test']);
+  assert.doesNotMatch(JSON.stringify(ctx.env.DB.db.prepare("SELECT * FROM sync_items WHERE app = 'tip'").all()), new RegExp('payer|' + mailed()));
+  const wrong = mailed() === '111111' ? '222222' : '111111'; assert.equal((await send(me, '/user/api/tip/verify', { code: wrong }))[1].error, 'wrong_code');
+  // コードは、頼んだ人のものだけ
+  const you = browser(ctx); await you.signIn(github); assert.equal((await send(you, '/user/api/tip/verify', { code: mailed() }))[1].error, 'code_expired');
+  assert.deepEqual(await send(me, '/user/api/tip/verify', { code: ' ' + mailed() }), [200, { got: true }]); assert.equal(await tipped(me), true); assert.equal(tipCount(ctx), 0); assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'tip'").get().n, 0);
+  assert.deepEqual(await send(me, '/user/api/tip', {}), [200, { got: true }]);
+  assert.equal(ctx.env.DB.db.prepare("SELECT COUNT(*) AS n FROM counters WHERE key LIKE 'tip-to:%'").get().n, 0);
+  // 確かめられなければ、そう返す
+  await kofi(ctx, { email: 'else@tips.test' }); ctx.auth0.emailStatus = 500; assert.deepEqual(await send(you, '/user/api/tip', {}), [200, { got: false, unsure: true }]); ctx.auth0.emailStatus = 0;
+  // 自分のアドレスで見つかれば、何も聞かない
+  await kofi(ctx, { email: 'you@tips.test' }); ctx.auth0.emails['github|42'] = 'you@tips.test'; assert.deepEqual(await send(you, '/user/api/tip', {}), [200, { got: true }]);
+});
+
+test('投げ銭: コードは5回まで、10分まで。送るのは1人1日5通、1つのアドレスに5通、全員で10通まで。残ったものは片付ける', async () => {
+  const ctx = setup(TIPS), db = ctx.env.DB.db, me = browser(ctx); await me.signIn(google); await kofi(ctx);
+  const ask = (who = me) => who.send('POST', '/user/api/tip', { body: { email: 'payer@tips.test' } }), answer = async code => { const response = await me.send('POST', '/user/api/tip/verify', { body: { code } }); return response.ok ? 'got' : (await response.json()).error; }, mailed = () => /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1];
+  assert.equal((await ask()).status, 200); const code = mailed(), wrong = code === '111111' ? '222222' : '111111';
+  for (let i = 0; i < 5; i++) assert.equal(await answer(wrong), 'wrong_code'); assert.equal(await answer(code), 'code_expired');
+  assert.equal((await ask()).status, 200); db.exec("UPDATE sync_items SET body = json_set(body, '$.until', 1) WHERE app = 'tip'"); assert.equal(await answer(mailed()), 'code_expired');
+  for (let i = 0; i < 3; i++) assert.equal((await ask()).status, 200); assert.equal(ctx.auth0.mails.length, 5); assert.equal((await ask()).status, 429);
+  const you = browser(ctx, '192.0.2.77'); await you.signIn(github); assert.equal((await ask(you)).status, 200); assert.equal(ctx.auth0.mails.length, 5); // 同じアドレスには、別の人からも送らない。返事は変えない（投げ銭があると分かってしまう）
+  // 送れなかった分は数えない
+  db.exec("DELETE FROM counters"); ctx.auth0.mailStatus = 500; assert.equal((await ask()).status, 200); assert.equal(db.prepare("SELECT count FROM counters WHERE key = 'tip-all'").get().count, 0); ctx.auth0.mailStatus = 0;
+  // 共通の60通にも入る
+  db.exec("DELETE FROM counters"); db.prepare("INSERT INTO counters (key, day, count) VALUES ('code-all', ?, 60)").run(new Date().toISOString().slice(0, 10)); const sent = ctx.auth0.mails.length; assert.equal((await ask()).status, 200); assert.equal(ctx.auth0.mails.length, sent);
+  db.exec("UPDATE sync_items SET updated_at = 1 WHERE app = 'tip'; INSERT INTO tips VALUES ('old', 1)"); await worker.scheduled({ cron: '27 15 * * *' }, ctx.env); assert.equal(tipCount(ctx), 1); assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sync_items WHERE app = 'tip'").get().n, 0);
+  // 送り直しても、先に届いたコードは使える。送れなかったときも同じ。5回まちがえたあとに送り直したら、前の分は使えない
+  db.exec("DELETE FROM counters; DELETE FROM sync_items WHERE app = 'tip'"); await ask(); const first = mailed(); await ask(); const second = mailed(), miss = ['111111', '222222', '333333'].find(one => one !== first && one !== second);
+  for (let i = 0; i < 5; i++) await answer(miss); ctx.auth0.mailStatus = 500; await ask(); assert.equal(await answer(first), 'wrong_code'); ctx.auth0.mailStatus = 0;
+  db.exec("DELETE FROM sync_items WHERE app = 'tip'"); await ask(); const early = mailed(); ctx.auth0.mailStatus = 500; await ask(); ctx.auth0.mailStatus = 0; assert.equal(await answer(early), 'got');
+  // サインインしていなければ、受け付けない
+  assert.equal((await browser(ctx).send('POST', '/user/api/tip', { body: {} })).status, 401);
 });

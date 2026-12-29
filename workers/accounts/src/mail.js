@@ -39,6 +39,16 @@ ${minutes}分以内に、本人確認を始めた画面で入れてください�
 心当たりが無ければ、だれかが、あなたがサインインしたままの画面を使っています。このコードが無いと進めないので、まだ何も変わっていません。https://tk.st/ の「アカウントの管理」で、すべての端末からサインアウトし、覚えのないパスキーを外してください。パスワードを使っている方は、決め直してください。
 
 Your tk.st verification code is ${code}. It works for ${minutes} minutes. Do not share it. It was requested for an identity check in Manage account. If this was not you, someone is using a screen where you are signed in. Nothing has changed yet. Open Manage account at https://tk.st/, sign out of all devices, and remove any passkey you do not recognize. If you use a password, choose a new one.`);
+// 投げ銭に使ったアドレスが、本人のものかを確かめる。送るのは、そのアドレスの投げ銭が待っているときだけ
+export const sendTipCode = (env, to, code) => send(env, to, `tk.st の確認コード: ${code}`,
+  `Ko-fi の投げ銭にこのアドレスを使った方に、tk.st の実績を付けるための確認コードです。
+
+${code}
+
+10分以内に、tk.st の画面で入れてください。このコードは、だれにも教えないでください。
+心当たりが無ければ、このメールは無視してください。何も変わりません。
+
+Your tk.st confirmation code is ${code}. It adds an achievement for your Ko-fi tip to a tk.st account. It works for 10 minutes. Do not share it. If you did not ask for this, ignore this email.`);
 // 前のアドレスへの知らせ。新しいアドレスは書かない（このアドレスを、もう本人が使っていないことがある）
 // maybe は、変えたあとの返事が届かず、変わったかどうかを確かめられなかったとき
 export const sendChanged = (env, to, maybe = false) => send(env, to, maybe ? 'tk.st のメールアドレスの変更について' : 'tk.st のメールアドレスが変わりました',

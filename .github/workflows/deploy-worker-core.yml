@@ -204,6 +204,19 @@ jobs:
           npx wrangler d1 execute tk-st-magi2-db --remote --config magi2/wrangler.toml --file "$migration"
         fi
 
+    # 投げ銭の実績の表。すでにあれば何もしない
+    - name: Prepare account tips
+      if: ${{ inputs.worker == 'accounts' && !inputs.dry-run }}
+      working-directory: workers
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      run: |
+        migration=accounts/migrations/0001_tips.sql
+        if [ -f "$migration" ]; then
+          npx wrangler d1 execute tk-st-accounts-db --remote --config accounts/wrangler.toml --file "$migration"
+        fi
+
     # 条件付き移行の採用後だけ同期する。評価前のopenai設定では既存のキーを触らない。
     - name: Prepare auxiliary Anthropic
       if: ${{ (inputs.worker == 'games' || inputs.worker == 'dj-request') && !inputs.dry-run }}

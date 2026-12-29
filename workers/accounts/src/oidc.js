@@ -166,8 +166,8 @@ export async function management(env, { wait = 2000 } = {}) {
   };
   const kept = tokens.get(key), reused = kept?.until > Date.now();
   let held = reused ? kept : await take(), renewed;
-  const call = async (method, sub, path = '', body) => {
-    const send = () => patient(`${origin}/api/v2/users/${encodeURIComponent(sub)}${path}`, {
+  const ask = async (method, path, body) => {
+    const send = () => patient(`${origin}/api/v2/${path}`, {
       method, headers: { Authorization: `Bearer ${held.token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const sent = held, response = await send();
@@ -178,7 +178,8 @@ export async function management(env, { wait = 2000 } = {}) {
     held = await (renewed ||= take());
     return send();
   };
-  return Object.assign(call, { can: name => held.scope.split(' ').includes(name) });
+  const call = (method, sub, path = '', body) => ask(method, `users/${encodeURIComponent(sub)}${path}`, body);
+  return Object.assign(call, { can: name => held.scope.split(' ').includes(name), byEmail: email => ask('GET', `users-by-email?fields=user_id,email,email_verified&include_fields=true&email=${encodeURIComponent(email)}`) });
 }
 // Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
 export async function deleteAuth0Users(env, subs) {
@@ -196,6 +197,24 @@ export const emailsOf = (call, subs) => Promise.allSettled(subs.map(async sub =>
   const { email } = await response.json();
   return typeof email === 'string' ? email : '';
 }));
+// 投げ銭の持ち主を探すとき用。Auth0 で確かめ済みのアドレスだけを、小文字にそろえて使う
+const verified = ({ email, email_verified: sure }) => sure === true && typeof email === 'string' ? email.toLowerCase() : '';
+// そのアドレスの人。探す所は大文字と小文字を区別する（Search Users by Email の資料）ので、届いたままの形でも探す
+export async function subsOfEmail(call, email) {
+  const found = [];
+  for (const one of new Set([email.toLowerCase(), email])) {
+    const response = await call.byEmail(one);
+    if (!response.ok) throw new Error('mgmt_by_email_' + response.status);
+    found.push(...await response.json());
+  }
+  return [...new Set(found.filter(user => verified(user) === email.toLowerCase()).map(user => String(user.user_id)))];
+}
+export async function verifiedEmail(call, sub) {
+  const response = await call('GET', sub, '?fields=email,email_verified&include_fields=true');
+  if (response.status === 404) return '';
+  if (!response.ok) throw new Error('mgmt_email_' + response.status);
+  return verified(await response.json());
+}
 // 並びの早いものを選ぶ。どの方法にも無ければ空
 export function firstEmail(found, sure = false) {
   const email = found.find(({ value }) => value)?.value, failed = found.find(({ reason }) => reason);
@@ -217,12 +236,12 @@ export const resetAt = async (call, sub) => { const user = await userState(call,
 // Auth0 側の今の状態。もう居ない人は null。blocked は、管理画面で止めた人（Get a User の資料）
 export async function userState(call, sub) {
   // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けず、付けずに聞くと気付けた（2026-12-25）。絞ると返らないことは、資料には無い。
-  // ほかの項目は使わず、保存も記録もしない
+  // email は、待っている投げ銭と合わせるためだけに使う（index.js の claimTips）。ほかの項目は使わない。どれも保存も記録もしない
   const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
-  const { blocked, last_password_reset: reset } = await response.json();
-  return { blocked: blocked === true, reset: Date.parse(reset) || 0 };
+  const user = await response.json();
+  return { blocked: user.blocked === true, reset: Date.parse(user.last_password_reset) || 0, email: verified(user) };
 }
 // パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにサインインできませんか？」と同じもの）
 export async function mailReset(env, email) {

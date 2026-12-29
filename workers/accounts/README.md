@@ -45,6 +45,27 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 通信の失敗でサインインの状態が分からない間は、`tk.achievements.v1.owner`（最後にサインインしていた人の `ref`。サインアウトで消す）の記録を見せる。
 `user.achievements` を返さない前の Worker のときは、送らずにブラウザだけに残す。
 
+## 投げ銭の実績
+
+💎「満タン」（`oil`）は、Ko-fi か GitHub Sponsors で投げ銭をした人のアカウントに付く。33個目の実績で、「つながる」（ポートの SNS、手紙、別々の日の訪問と一緒）に置く。この区分とコンプリートのトロフィーに要る（2026-12-30 に本人が決定）。ほかの💎と同じく、取るまで名前と条件を隠す。これを足す前にコンプリートした人のトロフィーは、満タンを取るまで外れる（`achMerge`）。
+
+- **知らせ**: 支払いがあると、Ko-fi が `POST /user/api/kofi`（合い言葉 `KOFI_TOKEN`。[資料](https://help.ko-fi.com/hc/en-us/articles/360004162298)）、GitHub が `POST /user/api/sponsors`（署名 `SPONSORS_SECRET`。[資料](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)）に送る。Ko-fi は支払いのメールアドレス、GitHub は利用者の番号（Auth0 の `github|番号` と同じ）で見分ける。数えるのは、1回と毎月の投げ銭だけ。
+- **付ける時**: 同じアドレス（Auth0 で確かめ済みのもの）か同じ GitHub の人がいれば、すぐに付ける。いなければ、`IP_SALT` で変えた hash だけを `tips` に最長1年置き、サインイン、方法の追加、1日1回の Auth0 の確認のときに、本人のすべての方法と照らして付けて消す。画面は待たせず、裏で行う。待っている投げ銭が無い間は、Auth0 に余分に聞かない。別のアドレスで毎月払っている人の分は、支払いのたびに `tips` に置かれ、最後の支払いから1年で消える。
+- **アドレスが違う人**: `/account/#tip` で、支払いに使ったアドレスを入れ、届いたコードで確かめる（`POST tip`・`tip/verify`）。メールは、そのアドレスの投げ銭が待っているときだけ送る。無くても同じ返事をするので、だれが投げ銭をしたかは分からない。1人5回、1つのアドレスに5通、全員で10通まで（`TIP_DAILY`）で、共通枠の60通にも入る。行き方は、Ko-fi のお礼の文と、特定商取引法に基づく表記のリンク。
+- **画面との分担**: サーバーは `parts` に `oil` を入れ、次に画面が開いたときに画面が獲得にして知らせる。画面から届いた `oil` は、サーバーが付けた人の分だけ受け取る。
+- **付かないもの**: Lightning（だれの支払いか分からない）、支払いのときに知らせを受け取る用意が無かったもの。返金の知らせは Ko-fi から来ないので、返金しても外さない。
+- **残さないもの**: 名前、メッセージ、金額、メールアドレス。記録（Workers Logs）には結果だけを書く。`given` 付けた、`kept` 待っている、`other` 投げ銭ではない、`test` テスト送信、`no-address` アドレスが無い。
+- `IP_SALT` を替えると、待っている投げ銭は、だれのものか分からなくなる。
+
+準備（本人が行う。順番どおりに。合い言葉と鍵は、チャットにもリポジトリにも書かない）:
+
+1. `deploy-worker.yml` で `accounts` を出す（`tips` の表は、このとき作る）
+2. Ko-fi の Webhooks の画面（https://ko-fi.com/manage/webhooks ）の Verification Token を、secret の `KOFI_TOKEN` に入れる。Webhook URL に `https://tk.st/user/api/kofi` を入れ、テスト送信をする。記録に `test` が出れば届いている
+3. GitHub Sponsors の Dashboard > Webhooks > Add webhook で、Payload URL を `https://tk.st/user/api/sponsors`、Content type を `application/json`、Secret を `SPONSORS_SECRET` と同じ値にする
+4. Ko-fi の Payment Settings のお礼の文に、`https://tk.st/account/#tip` を書く
+
+止めるときは、`KOFI_TOKEN` か `SPONSORS_SECRET` を消す。付いた実績は残る。
+
 ## 止め方
 
 | 止めるもの | 操作 |
@@ -154,7 +175,7 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 ## パスワードで入る人へのメールのコード
 
 - パスワードで入る人に、毎回、登録したアドレスに届くコードを聞く。画面は Worker が出す `/user/code` の1つだけで、サイト、MAGI の Web アプリ、Android アプリ（端末のブラウザ）が同じものを通る。未確認のパスキーが残っている人が、パスキーで本人確認をするとき（アカウントの削除など）も、同じ画面でコードを聞く。
-- 送れるのは1日に、1人が同じ回線で入れないまま5通（入れたら数え直す）、どの回線からでも合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で50通まで（`CODE_DAILY`）。メール変更コード（`EMAIL_DAILY`: 1人5・回線5・新規5・全体10）とパスワード再設定メール（`RESET_DAILY`: 1人5・回線5・新規5・全体10）と合わせて、共通枠 `mail-all` を1日60通（UTC）で頭打ちにする（D1 の1文で個別上限と `code-all`・`email-all`・`password-all` の合計を同時に検査し、予約と取消しで同じ UTC 日を使う。止めたのはログの `code_limit` で分かり、`code_limit mail-all` と機能別の制限を区別できる）。
+- 送れるのは1日に、1人が同じ回線で入れないまま5通（入れたら数え直す）、どの回線からでも合わせて10通、同じ回線から20通、作って7日たたないアカウントを合わせて20通、全員で50通まで（`CODE_DAILY`）。メール変更コード（`EMAIL_DAILY`: 1人5・回線5・新規5・全体10）とパスワード再設定メール（`RESET_DAILY`: 1人5・回線5・新規5・全体10）と合わせて、共通枠 `mail-all` を1日60通（UTC）で頭打ちにする（投げ銭のコード `TIP_DAILY`: 全体10 も同じ枠。D1 の1文で個別上限と `code-all`・`email-all`・`password-all`・`tip-all` の合計を同時に検査し、予約と取消しで同じ UTC 日を使う。止めたのはログの `code_limit` で分かり、`code_limit mail-all` と機能別の制限を区別できる）。
 - Resend の無料プランは1日100通・月3,000通まで（https://resend.com/pricing 、2026-12-25 に確認）。2026-12-30 に Resend ダッシュボード（Free プラン・ドメイン `tk.st`）のキー名から、`workers/accounts`・`workers/magi2`・`workers/dj-offer`・Auth0 に加え、GitHub Actions（送信のみ）と Gmail SMTP（フルアクセス）のキーも同じアカウントで枠を共有していることを確認した（各サービスの環境変数との照合は未実施）。同じ枠を使う送信の内訳は、`workers/accounts` の共通枠60通＋セキュリティ通知15通＋リカバリーコード停止通知5通＝最大80通、`workers/magi2` のバグ報告（全体10通/日、1 IP 5通/日）と運用通知、Auth0 の直接送信（サインアップ OTP・ログイン画面のパスワード再設定）、`workers/dj-offer` の出演オファー、および GitHub Actions / Gmail SMTP。Worker の上限は受付上限であり、Resend の残量や受信者への到達を保証しない。公開時と日々の確認では Resend の Usage で日次（UTC 0時更新）・月次の残量と更新日を確認し、月次残量を当日を含む残り日数で割った1日あたりの残量が直近7日の平均を下回る場合は、送信抑制や有料化を検討する。使い切ると、その日はパスワードで入れない。会員が増えて Resend を有料にしたら上限を上げる。ログの `code_asked` の後ろに `sent`・`unsent`・`own`（その人の分を使い切った）・`many`（回線か全員・共通枠の分を使い切った。パスキーの人は、その人の分も）・`unsure`・`late` が出る。
 - 送れない障害が続くときは、`PASSWORD_CODE` を空にしてデプロイすると、聞かずに通す。戻すときは、前と同じ日時を入れる（新しくすると、その間に他人が作ったパスキーも、確かめたことになる）。
 - パスワードで入るたびに1通使うので、使う人が増えると50（共通60）に届きやすい。`code_limit code-all` や `code_limit mail-all` が出たら、Resend の残量を確認して有料化と上限引き上げを検討する。

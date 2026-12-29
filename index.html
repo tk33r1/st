@@ -5100,6 +5100,7 @@
     <symbol id="ic-ach-app" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.8" width="12" height="18.4" rx="2"/><path d="M10.5 18.4h3M9 9.5v.1M12 9.5v.1M15 9.5v.1M9 13v.1M12 13v.1M15 13v.1"/></symbol>
     <symbol id="ic-ach-dup" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7.5" r="3.5"/><path d="M10.5 7.5H21v3M17 7.5v2.5"/><circle cx="7" cy="16.5" r="3.5"/><path d="M10.5 16.5H21v3M17 16.5V19"/></symbol>
     <symbol id="ic-ach-aal" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><circle cx="12" cy="10.4" r="1.8"/><path d="M12 12.2v3.3"/></symbol>
+    <symbol id="ic-ach-oil" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7.5 7.5h4v3.5h-4zM14 12h1.5a1.5 1.5 0 0 1 1.5 1.5v3a1.7 1.7 0 0 0 3.4 0V9.5L17 6"/></symbol>
     <symbol id="ic-ach-dnc" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c1.5-5 3-7.5 4.5-7.5S10.5 8 12 12s3 7.5 4.5 7.5S19.5 17 21 12"/></symbol>
     <symbol id="ic-ach-zen" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c2.4 2.3 3.4 4.7 3.4 7.2S14.4 17 12 19c-2.4-2-3.4-4.3-3.4-6.8S9.6 7.3 12 5z"/><path d="M8.6 11C6.6 9.9 4.8 9.5 3 9.6c.1 5 3.5 8.9 9 9.4 5.5-.5 8.9-4.4 9-9.4-1.8-.1-3.6.3-5.6 1.4"/></symbol>
     <symbol id="ic-ach-q" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9a3.6 3.6 0 1 1 5.3 3.2c-1.3.7-1.8 1.4-1.8 2.8"/><path d="M12 18.5v.1"/></symbol>
@@ -11090,11 +11091,11 @@ function cleanAgentAlternativesItem(item) {
 
 
     // --- 実績 -------------------------------------------------------------
-    // このページの機能を試すと取れる32個。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
+    // このページの機能を試すと取れる33個（投げ銭の oil だけは、サーバーが付ける）。記録はこのブラウザ（localStorage）に残し、サインイン中はアカウントにも保存する（保存する内容を変えたら、privacy/ も直す）。
     //   tier   b ブロンズ・s シルバー・g ゴールド・d ダイヤモンド。区分ごとと全部をそろえたトロフィーは p プラチナ
     //   need   何種類（何回）で取れるか。earn(id, part) の part が違うものだけを数え、part が無ければ回数を数える
     //   of     数えてよい part の一覧。なくした拡張機能の記録を数えない
-    //   secret 取るまで名前と条件を隠す。中身に合う区分の最後に置く
+    //   secret 取るまで名前と条件を隠す（ダイヤモンドだけ）。中身に合う区分の最後に置く
     const ACH_KEY = 'tk.achievements.v1';
     const ACH_TIERS = { p: ['🏆', 'Platinum', 'プラチナ'], d: ['💎', 'Diamond', 'ダイヤモンド'], g: ['🥇', 'Gold', 'ゴールド'], s: ['🥈', 'Silver', 'シルバー'], b: ['🥉', 'Bronze', 'ブロンズ'] };
     // 画面には絵文字だけを出し、名前は読み上げと、指したときの説明に使う
@@ -11106,10 +11107,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'file', tier: 'b', need: 5, name: ['Once around', 'ひととおり'], desc: ['Open 5 files', 'ファイルを5つ開く'] },
         { id: 'time', tier: 'b', need: 4, name: ['Down the timeline', '年表めぐり'], desc: ['View the timeline in 4 categories', '4つの分類で年表を見る'] },
         { id: 'id', tier: 'b', need: 2, name: ['Then and now', '昔と今'], desc: ['Compare personality versions', '人格のバージョンを見比べる'] },
-        { id: 'faq', tier: 'b', name: ['Curious', '知りたいこと'], desc: ['Open a question in help.md', 'help.md の質問を開く'] },
-        { id: 'prt', tier: 'b', name: ['Elsewhere', 'つながる先'], desc: ['Open a profile from Ports', '「ポート」から SNS を開く'] },
-        { id: 'let', tier: 'g', secret: true, name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
-        { id: 'day', tier: 'g', need: 7, secret: true, name: ['A regular', '通い続ける'], desc: ['Come back on 7 different days', '別々の日に7日訪れる'] }
+        { id: 'faq', tier: 'b', name: ['Curious', '知りたいこと'], desc: ['Open a question in help.md', 'help.md の質問を開く'] }
       ] },
       { id: 'magi6', title: ['MAGI', 'MAGI'], items: [
         { id: 'chat', tier: 'b', name: ['First question', '最初の相談'], desc: ['Ask MAGI something', 'MAGI に1つ聞く'] },
@@ -11117,14 +11115,14 @@ function cleanAgentAlternativesItem(item) {
         { id: 'rct', tier: 'b', name: ['A quick reaction', 'ひとこと返す'], desc: ['React to a MAGI reply', '返答にリアクションを付ける'] },
         { id: 'way', tier: 's', need: 3, name: ['Different angles', '聞き方いろいろ'], desc: ['Try debate, fast and vote', '討議・高速・採決を試す'] },
         { id: 'img', tier: 's', name: ['See for yourself', '百聞は一見'], desc: ['Ask about an image', '画像を見せて聞く'] },
-        { id: 'rej', tier: 'g', secret: true, name: ['Three against one', '全員反対'], desc: ['Have all three vote against you', '採決で3人格全員に反対される'] }
+        { id: 'rej', tier: 'g', name: ['Three against one', '全員反対'], desc: ['Have all three vote against you', '採決で3人格全員に反対される'] }
       ] },
       { id: 'mine6', title: ['Make it yours', '自分好みにする'], items: [
         { id: 'pal', tier: 'b', name: ['Favorite color', '好きな色'], desc: ['Change the theme color', 'テーマカラーを変える'] },
         { id: 'thm', tier: 'b', name: ['Day and night', '昼と夜'], desc: ['Switch between light and dark', 'ライトとダークを切り替える'] },
         { id: 'lang', tier: 'b', name: ['In other words', 'もう1つの言葉'], desc: ['Switch the display language', '表示言語を切り替える'] },
         { id: 'all', tier: 's', need: achExtensions.length, of: achExtensions, name: ['The full set', '全部入り'], desc: ['Install every extension', '拡張機能をすべて入れる'] },
-        { id: 'who', tier: 'g', need: 2, secret: true, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] }
+        { id: 'who', tier: 'g', need: 2, name: ['Two titles', '二つの肩書き'], desc: ['See about.yaml in light and dark', 'about.yaml を明暗の両方で見る'] }
       ] },
       { id: 'acct3', title: ['Account', 'アカウント'], items: [
         { id: 'in', tier: 'b', name: ['Your own seat', '自分の席'], desc: ['Sign in to your account', 'アカウントにサインインする'] },
@@ -11132,7 +11130,7 @@ function cleanAgentAlternativesItem(item) {
         { id: 'two', tier: 's', name: ['Another way in', '別の入り口'], desc: ['Connect 2 or more sign-in methods', 'サインインの方法を2つ以上つなぐ'] },
         // 下の3つは「アカウントの管理」（account/account.js）が数え、ここで渡して知らせる
         { id: 'app', tier: 's', need: 1, name: ['Double doors', '二重の扉'], desc: ['Add an authenticator app', '認証アプリを登録する'] },
-        { id: 'dup', tier: 'g', need: 1, secret: true, name: ['A spare key', '合鍵'], desc: ['Add 2 or more passkeys', 'パスキーを2つ以上登録する'] },
+        { id: 'dup', tier: 'g', need: 1, name: ['A spare key', '合鍵'], desc: ['Add 2 or more passkeys', 'パスキーを2つ以上登録する'] },
         { id: 'aal', tier: 'd', need: 1, secret: true, name: ['Impregnable', '難攻不落'], desc: ['Raise your security level to AAL3', 'セキュリティレベルを AAL3 にする'] }
       ] },
       { id: 'play7', title: ['Play', '遊ぶ'], items: [
@@ -11141,8 +11139,15 @@ function cleanAgentAlternativesItem(item) {
         { id: 'gun', tier: 's', need: 8, name: ['Let loose', 'ひと暴れ'], desc: ['Use 8 weapons in rampage', 'rampage で8種類使う'] },
         { id: 'reb', tier: 's', name: ['Break it, fix it', '壊して直す'], desc: ['Rebuild after a meltdown', 'meltdown から rebuild'] },
         { id: 'dnc', tier: 's', name: ['Dance it out', '踊り明かす'], desc: ['Keep choreomania going for a minute', 'choreomania を1分続ける'] },
-        { id: 'zen', tier: 'g', need: 5, secret: true, name: ['A quiet place', '静かな場所'], desc: ['Meditate in all 5 places', '5つの場所で瞑想を続ける'] },
-        { id: 'sat', tier: 'g', secret: true, name: ['Satori', '悟り'], desc: ['Arrive at satori', 'satori にたどり着く'] }
+        { id: 'zen', tier: 'g', need: 5, name: ['A quiet place', '静かな場所'], desc: ['Meditate in all 5 places', '5つの場所で瞑想を続ける'] },
+        { id: 'sat', tier: 'g', name: ['Satori', '悟り'], desc: ['Arrive at satori', 'satori にたどり着く'] }
+      ] },
+      { id: 'link4', title: ['Stay in touch', 'つながる'], items: [
+        { id: 'prt', tier: 'b', name: ['Elsewhere', 'つながる先'], desc: ['Open a profile from Ports', '「ポート」から SNS を開く'] },
+        { id: 'let', tier: 'g', name: ['A letter arrives', '届いた手紙'], desc: ['Open the locked letter', '鍵のかかった手紙を開く'] },
+        { id: 'day', tier: 'g', need: 7, name: ['A regular', '通い続ける'], desc: ['Come back on 7 different days', '別々の日に7日訪れる'] },
+        // 投げ銭。支払いの知らせを受けたサーバーだけが付ける（workers/accounts/README.md の「投げ銭の実績」）
+        { id: 'oil', tier: 'd', need: 1, secret: true, name: ['Full tank', '満タン'], desc: ['Buy Me Oil', 'Buy Me Oil で支援する'] }
       ] }
     ];
     const ACHIEVEMENTS = ACH_GROUPS.flatMap(g => g.items);
@@ -11173,7 +11178,11 @@ function cleanAgentAlternativesItem(item) {
       }
       return next;
     }
-    const readAchievements = () => { achState = achMerge(achSaved, achStored(achKey()), achState); };
+    function readAchievements() {
+      achState = achMerge(achSaved, achStored(achKey()), achState);
+      // アカウントに無い投げ銭の実績は、このブラウザだけのもの。サーバーは受け取らないので、残すと送り続けてしまう。もう一度合わせると、それでそろっていたトロフィーも外れる
+      if (achSaved && !achSaved.got.oil && !achSaved.parts.oil) { delete achState.got.oil; delete achState.parts.oil; achState = achMerge(achState); }
+    }
     readAchievements();
     const achGot = a => !!achState.got[a.id];
     const achDone = a => achGot(a) ? a.need : (achState.parts[a.id] || []).length;

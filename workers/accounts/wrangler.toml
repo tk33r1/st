@@ -58,6 +58,8 @@ COOKIE_TURN = "true"
 #                         そろうまで、画面に「アカウントを削除」を出さない
 #   TOTP_KEY            … 認証アプリの鍵を暗号にする値（openssl rand -hex 32）。無い間は、画面に「認証アプリ」を出さない。入れたあとに替えるか消すと、登録した人のアプリのコードが使えなくなる（リカバリーコードは使える）
 #   RESEND_API_KEY      … メールアドレスを変えるときの確認コードを送る Resend の鍵（tk.st 限定・送信専用）。無い間は、変更のボタンを出さず、受け付けない
+#   KOFI_TOKEN          … Ko-fi の支払いの知らせの合い言葉（Ko-fi の Webhooks の画面に出る Verification Token）。無い間は、知らせを受け付けない（README「投げ銭の実績」）
+#   SPONSORS_SECRET     … GitHub Sponsors の知らせの署名の鍵（openssl rand -hex 32。GitHub の Webhook の Secret と同じ値）。無い間は、知らせを受け付けない
 # 事故のあとで調べるための記録（Workers Logs）。最長7日で消える（README「記録」）。
 # invocation_logs は、通信ごとに URL とヘッダー（接続元の IP アドレス、サインインの途中の code と state）まで残すので、必ず切る
 [observability]

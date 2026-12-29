@@ -50,6 +50,7 @@ async function start(t, api = {}) {
       for (const id of new Set([...Object.keys(saved.parts), ...Object.keys(sent.parts)])) if (!got[id]) parts[id] = [...new Set([...(saved.parts[id] || []), ...(sent.parts[id] || [])])];
       return route.fulfill({ json: { achievements: api.records[owner] = { got, parts } } });
     }
+    if (path === 'tip' || path === 'tip/verify') { (api.tips ||= []).push([path, req.postDataJSON()]); const [status, json] = api.tip(path, req.postDataJSON()); return route.fulfill({ status, json }); }
     if (path === 'passkey' && api.passkey) return route.fulfill({ json: api.passkey });
     return route.abort();
   });
@@ -264,14 +265,14 @@ test('なくした拡張機能の記録は「全部入り」に数えず、残�
   assert.ok((await got(await open())).includes('all'));
 });
 
-test('32個あり、どれにもアイコンがある。見ただけのブラウザには何も残さない', async t => {
+test('33個あり、どれにもアイコンがある。見ただけのブラウザには何も残さない', async t => {
   const { open } = await start(t);
   const page = await open();
-  assert.equal(await page.evaluate(() => ACHIEVEMENTS.length), 32);
+  assert.equal(await page.evaluate(() => ACHIEVEMENTS.length), 33);
   assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => !document.getElementById('ic-ach-' + a.id)).map(a => a.id)), []);
   assert.equal(await stored(page, KEY), null);
-  // ゴールドとダイヤモンドは、取るまで条件を隠す
-  assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => ['g', 'd'].includes(a.tier) !== !!a.secret).map(a => a.id)), []);
+  // 取るまで名前と条件を隠すのは、ダイヤモンドだけ（2026-12-30 に本人が決定）
+  assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => (a.tier === 'd') !== !!a.secret).map(a => a.id)), []);
 });
 
 test('一覧の区分には数を出さず、途中の実績だけに進み具合を出す', async t => {
@@ -282,12 +283,13 @@ test('一覧の区分には数を出さず、途中の実績だけに進み具�
     const box = document.createElement('div'); box.innerHTML = achievementsHTML();
     const text = id => box.querySelector(`[data-ach="${id}"]`).textContent;
     return { heads: [...box.querySelectorAll('h2')].map(e => e.textContent).join(''),
-      file: text('file'), zen: text('zen'), on: [...box.querySelectorAll('.ach-row.on')].map(e => e.dataset.ach),
+      file: text('file'), zen: text('zen'), aal: text('aal'), on: [...box.querySelectorAll('.ach-row.on')].map(e => e.dataset.ach),
       groups: ACH_GROUPS.map(g => g.items.map(a => !!a.secret)) };
   });
   assert.doesNotMatch(view.heads, /\d/);
   assert.match(view.file, /1 \/ 5/);
-  assert.doesNotMatch(view.zen, /\d|瞑想/); // 隠した実績は、進み具合も見せない
+  assert.match(view.zen, /静かな場所\s*5つの場所で瞑想を続ける/); assert.match(view.zen, /1 \/ 5/); // ゴールドは見せる
+  assert.match(view.aal, /？？？/); assert.doesNotMatch(view.aal, /難攻不落|AAL3|\d/); // 隠した実績は、進み具合も見せない
   assert.deepEqual(view.on, ['mat']);
   // 隠した実績は、中身に合う区分の最後に置く
   for (const g of view.groups) assert.deepEqual(g, [...g].sort((a, b) => a - b));
@@ -376,7 +378,7 @@ test('タブの名前は、日本語の画面でも英語で出す', async t => 
   assert.match(await page.locator('[role="tab"][aria-selected="true"]').first().textContent(), /Achievements/);
 });
 
-test('中身を入れ替える前にそろえた印は引き継がず、今の32個をそろえたときに知らせる', async t => {
+test('中身を入れ替える前にそろえた印は引き継がず、今の33個をそろえたときに知らせる', async t => {
   const { api, open } = await start(t);
   const page = await open();
   const all = await page.evaluate(() => ACHIEVEMENTS.map(a => a.id));
@@ -544,4 +546,97 @@ test('認証アプリのコードをいつ聞くかは、一覧ではなく、�
     assert.equal(await when.count(), 1);
     assert.equal(await page.getByText('メールのコードの代わりに').count(), mail); // メールのコードを使っている人にだけ
   }
+});
+
+test('投げ銭の実績は、取るまで名前と条件を隠し、「つながる」に置く。その区分とコンプリートのトロフィーに要る', async t => {
+  const { api, open } = await start(t);
+  const page = await open();
+  const view = () => page.evaluate(() => { const box = document.createElement('div'); box.innerHTML = achievementsHTML(); return { row: box.querySelector('[data-ach="oil"]').textContent.replace(/\s+/g, ' ').trim(), sum: box.querySelector('.ach-sum').textContent, rows: box.querySelectorAll('.ach-row').length }; });
+  const before = await view(); assert.match(before.row, /？？？/); assert.doesNotMatch(before.row, /満タン|Buy Me Oil/); assert.equal(before.sum, '0 / 33'); assert.equal(before.rows, 33);
+  assert.deepEqual(await page.evaluate(() => { const box = document.createElement('div'); box.innerHTML = achievementsHTML(); const h = [...box.querySelectorAll('h2')].at(-1); return [h.firstChild.textContent, [...h.nextElementSibling.children].map(e => e.dataset.ach)]; }), ['つながる', ['prt', 'let', 'day', 'oil']]);
+  assert.deepEqual(await page.evaluate(() => ACH_GROUPS.map(g => g.items.length)), [5, 6, 5, 6, 7, 4]);
+  api.ref = 'alice'; api.records.alice = { got: {}, parts: { oil: ['on'] } }; // サーバーが付けた形
+  await page.evaluate(() => refreshAccount());
+  await page.locator('.ach-toast-open', { hasText: '満タン' }).waitFor({ timeout: 20000 });
+  const { row, sum } = await view(); assert.match(row, /満タン ?Buy Me Oil で支援する/); assert.match(row, /💎/); assert.match(sum, /^2 \/ 33/); assert.match(sum, /💎 1/);
+  await page.waitForFunction(() => !!achSaved?.got.oil); assert.ok(api.records.alice.got.oil); // 取った時刻を保存する
+  // 足す前に全部そろえた人の 🏆 は、投げ銭の実績が付くまで外れる。付くと戻って知らせる。ほかの区分の 🏆 は変わらない
+  const old = Object.fromEntries((await page.evaluate(() => ACH_ALL.map(a => a.id))).filter(id => !['oil', 'link4'].includes(id)).map(id => [id, 1700000000000]));
+  const cups = () => page.evaluate(() => ACH_ALL.filter(a => a.tier === 'p' && !achGot(a)).map(a => a.id));
+  api.ref = 'bob'; api.records.bob = { got: { ...old }, parts: {} };
+  await page.evaluate(() => refreshAccount()); assert.deepEqual(await cups(), ['link4', 'all30']);
+  await page.waitForTimeout(1500); assert.ok(!api.writes.includes('bob')); // 外れても、送り直さない
+  api.records.bob.parts.oil = ['on'];
+  await page.evaluate(() => refreshAccount()); assert.deepEqual(await cups(), []);
+  assert.deepEqual((await page.evaluate(() => achToasts.map(a => a.id))).filter(id => /^(look8|magi6|mine6|acct3|play7|link4|all30)$/.test(id)), ['link4', 'all30']);
+});
+
+test('アカウントに無い投げ銭の実績がブラウザに残っていても、消して、送り続けない', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice'; api.records.alice = { got: { in: 1700000000000 }, parts: { day: [new Date().toLocaleDateString('sv')] } };
+  const page = await open();
+  await page.evaluate(key => localStorage.setItem(key + '.alice', JSON.stringify({ got: { oil: 1700000000000 }, parts: {} })), KEY);
+  await page.reload(); await page.waitForFunction(() => booted && achReady);
+  assert.deepEqual(await got(page), []); assert.doesNotMatch(await stored(page, KEY + '.alice') || '', /oil/);
+  await page.waitForTimeout(1500); assert.deepEqual(api.writes, []);
+  // それで全部そろっていても、コンプリートのトロフィーごと消す
+  await page.evaluate(key => localStorage.setItem(key + '.alice', JSON.stringify({ got: Object.fromEntries(ACH_ALL.map(a => a.id).map(id => [id, 1700000000000])), parts: {} })), KEY);
+  assert.deepEqual(await page.evaluate(() => { readAchievements(); return [achGot(ACH_PLATINUM), !!achState.got.oil]; }), [false, false]);
+  await page.evaluate(key => { localStorage.removeItem(key + '.alice'); achState = { got: {}, parts: {} }; readAchievements(); }, KEY);
+  // 開いている間に紛れ込んでも同じ
+  await page.evaluate(key => localStorage.setItem(key + '.alice', JSON.stringify({ got: { in: 1700000000000, oil: 1700000000000 }, parts: {} })), KEY);
+  await page.evaluate(() => earn('mat')); await page.waitForTimeout(2800); assert.equal(api.writes.length, 1); assert.deepEqual(await got(page), ['mat']);
+});
+
+const manage = async (context, url) => { const page = await context.newPage(); page.setDefaultTimeout(8000); await page.goto(url); return page; };
+test('投げ銭の実績の受け取り: 見つかれば、何も聞かずに付いたことを出す', async t => {
+  const { api, context } = await start(t); api.ref = 'alice'; api.tip = () => [200, { got: true }];
+  const page = await manage(context, manageUrl + '#tip');
+  await page.getByText('実績「満タン」が付いています').waitFor(); assert.equal(page.url(), manageUrl); assert.deepEqual(api.tips, [['tip', {}]]);
+  await page.getByRole('button', { name: '実績を見る' }).waitFor(); await page.getByRole('button', { name: '閉じる' }).click(); await page.getByRole('heading', { name: 'アカウントの管理' }).waitFor();
+  // 開いたままのページでリンクを開いたとき。確かめられなければ、そう知らせる
+  api.tip = () => [200, { got: false, unsure: true }]; await page.evaluate(() => { location.hash = 'tip'; });
+  await page.getByText('確かめられませんでした').waitFor(); await page.locator('[data-value="tip-to"]').waitFor(); assert.equal(page.url(), manageUrl);
+});
+
+test('投げ銭の実績の受け取り: アドレスが違う人は、アドレスとコードを入れる。直しとまちがいもできる', async t => {
+  const { api, context } = await start(t); api.ref = 'alice';
+  api.tip = (path, body) => path === 'tip' ? body.email ? [200, { sent: true }] : [200, { got: false }] : body.code === '123456' ? [200, { got: true }] : [400, { error: 'wrong_code' }];
+  const page = await manage(context, manageUrl + '#tip'), to = page.locator('[data-value="tip-to"]'), code = page.locator('[data-value="tip-code"]'), alert = page.locator('.account-alert');
+  await to.fill('x'); await to.press('Enter'); assert.match(await alert.innerText(), /メールアドレスを確かめて/);
+  await to.fill('a@b.test'); await page.getByRole('button', { name: 'コードを送る' }).click(); await page.waitForFunction(() => document.activeElement?.dataset.value === 'tip-code');
+  assert.match(await alert.innerText(), /投げ銭があれば、コードが届きます/);
+  await page.getByRole('button', { name: '直す' }).click(); assert.equal(await to.inputValue(), 'a@b.test'); await to.fill('payer@tips.test'); await to.press('Enter'); await code.waitFor();
+  await code.fill('12'); await code.press('Enter'); assert.match(await alert.innerText(), /6桁/);
+  await code.fill('111111'); await code.press('Enter'); await page.getByText('コードが違います').waitFor(); assert.equal(await code.inputValue(), '111111');
+  await code.fill('１２３ 456'); await code.press('Enter'); await page.getByText('実績「満タン」が付いています').waitFor();
+  assert.deepEqual(api.tips.map(([path, body]) => [path, body.email || body.code]), [['tip', undefined], ['tip', 'a@b.test'], ['tip', 'payer@tips.test'], ['tip/verify', '111111'], ['tip/verify', '123456']]);
+});
+
+test('投げ銭の実績の受け取り: サインインしていなければ、サインインしてから続ける', async t => {
+  const { api, context } = await start(t); api.tip = () => [200, { got: false }];
+  const page = await manage(context, manageUrl + '#tip');
+  await page.getByText('サインインすると、投げ銭の実績を受け取れます').waitFor(); assert.equal(api.tips, undefined);
+  api.ref = 'alice'; await page.goto(manageUrl + '?x#account=signed-in');
+  await page.locator('[data-value="tip-to"]').waitFor(); await page.getByRole('button', { name: 'キャンセル' }).click(); await page.getByRole('heading', { name: 'アカウントの管理' }).waitFor();
+  await page.reload(); await page.getByRole('heading', { name: 'アカウントの管理' }).waitFor(); assert.equal(api.tips.length, 1); // もう一度は出さない
+});
+
+test('投げ銭の実績の受け取り: コードを待つ間に読み直されても続きから。開いたままのページでも、大事な知らせのあとでも、受け取れる', async t => {
+  const { api, context } = await start(t); api.ref = 'alice';
+  api.tip = (path, body) => path === 'tip' ? [200, body.email ? { sent: true } : { got: false }] : [200, { got: true }];
+  const page = await manage(context, manageUrl + '#tip'), code = page.locator('[data-value="tip-code"]');
+  await page.locator('[data-value="tip-to"]').fill('payer@tips.test'); await page.getByRole('button', { name: 'コードを送る' }).click(); await code.waitFor();
+  await page.reload(); await code.waitFor(); assert.equal(await page.locator('[data-value="tip-to"]').inputValue(), 'payer@tips.test');
+  await code.fill('123456'); await code.press('Enter'); await page.getByText('実績「満タン」が付いています').waitFor();
+  await page.reload(); await page.getByRole('heading', { name: 'アカウントの管理' }).waitFor(); // 受け取ったあとは、もう出さない
+  // リカバリーコードで入った人には、失くしたパスキーの知らせを先に見せ、次に開いたときに出す
+  await page.evaluate(() => { sessionStorage.setItem('tk.account.tip', '1'); sessionStorage.setItem('tk.account.flow', String(Date.now())); }); const asked = api.tips.length;
+  await page.goto('about:blank'); await page.goto(manageUrl + '#account=signed-in-rescued');
+  await page.getByText('失くしたパスキー').first().waitFor(); assert.equal(api.tips.length, asked);
+  await page.reload(); await page.getByRole('heading', { name: '投げ銭の実績' }).waitFor();
+  // サインインしていない人が、開いたままのページで #tip のリンクを開いたとき
+  api.ref = null; await page.evaluate(() => sessionStorage.clear()); await page.goto('about:blank'); await page.goto(manageUrl); await page.getByRole('button', { name: /Google/ }).first().waitFor();
+  await page.evaluate(() => { location.hash = 'tip'; }); await page.getByText('サインインすると、投げ銭の実績を受け取れます').waitFor(); assert.equal(page.url(), manageUrl);
+  api.ref = 'alice'; await page.goto('about:blank'); await page.goto(manageUrl + '#account=signed-in'); await page.getByRole('heading', { name: '投げ銭の実績' }).waitFor();
 });
