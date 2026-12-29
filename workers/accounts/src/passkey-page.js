@@ -1,7 +1,8 @@
 // パスキーを作るページ（PASSKEY_ORIGIN）。「アカウントの管理」の「パスキーを追加」で、本人確認が済んだ人が来る。
 // パスキーは auth.tk.st のものなので、作れるのは auth.tk.st か、その下のホストのページだけ（WebAuthn の RP ID の決まり）。auth.tk.st は Auth0 が使うので、その下に置く。
 // ページは値を何も持たない。作るための値と登録は、tk.st の API を、同じサイトなので届く Cookie で呼ぶ。Auth0 の画面の続きなので、色と形は code-page.js と同じ。
-// 選び方は Google の「パスキーを作成」と「別のデバイスを使用」に合わせる（https://support.google.com/accounts/answer/13548313）
+// 保存先は、アイコンと名前と短い説明の行で選ぶ。Microsoft の「サインイン方法の追加」と、「アカウントの管理」の行と同じ形（https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-register-passkey）。
+// 分け方は Google と同じで、このデバイスと、別のデバイスの2つ（https://support.google.com/accounts/answer/13548313）
 import { shell } from './code-page.js';
 import { randomToken } from './util.js';
 
@@ -24,13 +25,13 @@ const ENDS = {
 // ブラウザの中で動く部分。words は知らせの文、home は tk.st。
 // 文字列で書く。関数で書いて埋め込むと、wrangler がまとめるときに、ブラウザに無い補助（__name）を足し、ページが動かなくなる
 const RUN = String.raw`function (words, ends, home) {
-  const api = home + '/user/api/passkey/new', buttons = [...document.querySelectorAll('button')], note = document.querySelector('.note'), quit = document.querySelector('.quit'), over = document.querySelector('.over');
+  const api = home + '/user/api/passkey/new', buttons = [...document.querySelectorAll('button')], note = document.querySelector('.note'), lead = document.querySelector('.lead'), over = document.querySelector('.over');
   const bytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), letter => letter.charCodeAt(0));
   const text = buffer => btoa(Array.from(new Uint8Array(buffer), byte => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let busy = false, kept = null;
   const wait = on => { busy = on; for (const button of buttons) button.setAttribute('aria-disabled', String(on)); };
   const tell = name => { note.textContent = ''; note.hidden = !name; if (name) note.textContent = words[name]; };
-  const end = name => { for (const element of [...buttons, quit, document.querySelector('.lead')]) element.hidden = true; note.hidden = false; note.textContent = ends[name] || ends.unavailable; over.hidden = false; over.focus(); };
+  const end = name => { for (const element of [note, document.querySelector('.rows'), document.querySelector('.quit')]) element.hidden = true; lead.setAttribute('role', 'alert'); lead.textContent = ends[name] || ends.unavailable; over.hidden = false; over.focus(); };
   const call = async (path, body) => {
     const response = await fetch(api + path, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
     const data = await response.json();
@@ -92,15 +93,19 @@ const RUN = String.raw`function (words, ends, home) {
   addEventListener('pageshow', event => { if (event.persisted) { leaving = false; wait(false); } });
 }`;
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
+const row = (icon, name, about) => `<button type="button"><svg aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span><b>${name}</b><small>${about}</small></span><svg class="go" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>`;
+const HERE = '<path d="M20 8V6.5A1.5 1.5 0 0 0 18.5 5h-13A1.5 1.5 0 0 0 4 6.5V16M2 19h10"/><rect x="15" y="11" width="6.5" height="10" rx="1.5"/>', KEY = '<rect x="8" y="2" width="8" height="5" rx="1"/><rect x="6" y="7" width="12" height="15" rx="2.5"/><circle cx="12" cy="14.5" r="2.5"/>';
 export function passkeyPage(headers, { ja, home }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, exit = home + '/user/api/passkey/new/done';
   const response = shell(headers, { ja, nonce, title: tr('Add a passkey', 'パスキーを追加'), calls: home, script: `(${RUN})(${JSON.stringify(pick(NOTES, ja))}, ${JSON.stringify(pick(ENDS, ja))}, ${JSON.stringify(home)});`, body: `
-<p class="lead">${tr('Choose where to save your new passkey.', '新しいパスキーの保存先を<wbr>選んでください。')}</p>
+<p class="lead">${tr('Choose where to save it.', '保存先を選んでください。')}</p>
 <p class="note bad" role="alert" hidden></p>
-<button type="button">${tr('Create a passkey', 'パスキーを作成')}<small>${tr('This device or your password manager', 'この端末、パスワードマネージャー')}</small></button>
-<button type="button" class="plain">${tr('Use another device', '別のデバイスを使用')}<small>${tr('Phone, security key (YubiKey), and more', 'スマートフォン、YubiKey など')}</small></button>
+<div class="rows">
+${row(HERE, tr('This device', 'このデバイス'), tr('Including password managers', 'パスワードマネージャーなど'))}
+${row(KEY, tr('Another device', '別のデバイス'), tr('YubiKey, phone, and more', 'YubiKey、スマートフォンなど'))}
+</div>
 <a class="button over" href="${exit}" hidden>${tr('Back to Manage account', 'アカウントの管理に戻る')}</a>
-<p class="quit"><a href="${exit}">${tr('Cancel', 'やめる')}</a></p>` });
+<p class="quit"><a href="${exit}">${tr('Cancel', 'キャンセル')}</a></p>` });
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   return response;
 }

@@ -46,7 +46,6 @@ p { margin: 0 0 16px }
 label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600 }
 input { display: block; width: 100%; height: 52px; margin-bottom: 14px; border: 1px solid #7d8995; border-radius: 8px; background: #fff; color: inherit; font: 600 24px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .3em; text-align: center }
 button, .button { display: block; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #08734f; color: #fff; font: inherit; font-size: 16px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer }
-button small { display: block; font-size: 13px; font-weight: 400; line-height: 1.5 }
 button.plain { margin-top: 10px; border: 1px solid #dfe4e8; background: #fff; color: #172331 }
 button[aria-disabled="true"] { opacity: .6; cursor: default }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #08734f; outline-offset: 2px }
@@ -63,6 +62,16 @@ output { flex: 1; min-width: 0; padding: 14px 0 14px 16px; font: 600 18px/1.4 ui
 .copy[data-state="done"] .ok { display: block; color: #08734f }
 .told { margin: 6px 0 0; min-height: 20px; color: #505f70; font-size: 13px; line-height: 20px; text-align: center }
 .next { margin-top: 10px }
+.rows { border: 1px solid #dfe4e8; border-radius: 8px; overflow: hidden }
+.rows button { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 14px 10px 16px; border-radius: 0; background: none; color: inherit; text-align: left }
+.rows button + button { border-top: 1px solid #dfe4e8 }
+.rows button:focus-visible { outline-offset: -3px }
+.rows span { flex: 1; min-width: 0; line-height: 1.45 }
+.rows b { display: block; font-size: 15px; font-weight: 600 }
+.rows small { display: block; color: #505f70; font-size: 13px; font-weight: 400 }
+.rows svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+.rows .go { width: 18px; height: 18px; color: #7d8995 }
+@media (hover: hover) { .rows button:hover { background: #f5f7f8 } }
 [hidden] { display: none }
 .quit { margin: 14px 0 0; text-align: center; font-size: 14px }
 .quit a { color: #505f70 }`;

@@ -766,11 +766,11 @@
     const openAdd = (method, kind) => { try { kind ? sessionStorage.setItem(accountAddKey, kind) : sessionStorage.removeItem(accountAddKey); } catch (_) {} accountAppCode = ''; showAccountView('add-' + method); };
     const addTitle = () => adding && adding !== 'passkey' ? tr(`Add ${rowName(adding)}`, `${rowName(adding)} を追加`) : adding && addKind() === 'password' ? tr('Add a password', 'パスワードを追加') : tr('Add a passkey', 'パスキーを追加');
     // 本人確認は、パスキーがあればパスキー、無ければメールアドレスとパスワード。分からないときは、どちらでも通じる言い方にする
-    const passkeyGuide = () => accountAdds === undefined ? tr('On the next page, confirm it’s you.', '次の画面で、本人確認をしてください。') : accountAdds ? (accountPasskeys.length ? tr('On the next page, confirm it’s you with a passkey you already have. Then choose where to save the new one.', '次の画面で、いまのパスキーを使って本人確認をしてください。そのあと、新しいパスキーの保存先を選べます。')
-      : accountPasskey === false ? tr('On the next page, confirm it’s you with your email and password. Then choose where to save your passkey.', '次の画面で、メールアドレスとパスワードを入れて、本人確認をしてください。そのあと、パスキーの保存先を選べます。')
+    const passkeyGuide = () => accountAdds === undefined ? tr('First, confirm it’s you.', 'まず、本人確認をします。') : accountAdds ? (accountPasskeys.length ? tr('First, confirm it’s you with a passkey you already have.', 'まず、いまのパスキーで本人確認をします。')
+      : accountPasskey === false ? tr('First, confirm it’s you with your email and password.', 'まず、メールアドレスとパスワードで本人確認をします。')
         + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
         + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '')
-      : tr('On the next page, confirm it’s you. Then choose where to save your passkey.', '次の画面で、本人確認をしてください。そのあと、パスキーの保存先を選べます。'))
+      : tr('First, confirm it’s you.', 'まず、本人確認をします。'))
       : tr('On the next page, sign in with your email and password, not with “Continue with a passkey”.', '次の画面で、メールアドレスとパスワードを入れてください。「パスキーを使用して続行する」は押しません。')
       + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
       + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '');
