@@ -88,6 +88,9 @@
     return [day ? tr(`Added ${day}${device ? ' on ' + device : ''}`, `${day}に${device ? ' ' + device + ' で' : ''}追加`) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : '',
       key.synced === false ? tr('Not synced', '同期なし') : ''].filter(Boolean).join(tr(' · ', '・'));
   };
+  // NIST SP 800-63B-4 の認証保証レベル（AAL）の目安。割り当ては本人の決定（2026-12-29）。同期できるパスキーは、AAL3 には使えない（2.3.2）。
+  // 同期できるか分からないときは、低いほうの2にする。セキュリティキーは、作りとして同期しない
+  const passkeyAal = key => key.synced === false || key.synced !== true && ['Security key', 'YubiKey'].includes(key.store) ? 3 : 2;
   const passkeyDetail = key => [key.sure === false ? tr('Not confirmed', '未確認') : '', key.name && key.store ? passkeyStore(key) : '', key.used ? tr('Last used ' + accountDay(key.used), '最終使用 ' + accountDay(key.used)) : ''].filter(Boolean).join(tr(' · ', '・'));
   const deviceName = ({ device, browser }) => {
     const place = device === 'Mac' ? tr('Mac or iPad', 'Mac か iPad') : device, app = browser === 'app' ? tr('MAGI app', 'MAGI アプリ') : browser;
@@ -308,8 +311,10 @@
     accountPasskeyRemovable = !!removable;
     accountPassword = password;
     const earned = [];
-    if (accountPasskeys.length) earned.push(['key', 'passkey']);
-    if (accountTotp?.on) earned.push(['key', 'totp']);
+    if (accountTotp?.on) earned.push(['app', 'on']);
+    const own = accountPasskeys.filter(key => key.sure !== false); // 未確認のものは、本人のものか分からないので数えない
+    if (own.length > 1) earned.push(['dup', 'on']);
+    if (own.some(key => passkeyAal(key) === 3)) earned.push(['aal', 'on']);
     recordAccountAchievements(owner, earned);
     renderAccount();
     paintEmail();
@@ -463,7 +468,7 @@
     let codes;
     try { ({ codes } = await accountRequest('POST', path, body)); } finally { accountHold = false; }
     if (account?.user && account.user.ref !== owner) return;
-    if (account?.user && path !== 'codes') recordAccountAchievements(owner, [['key', 'totp']]);
+    if (account?.user && path !== 'codes') recordAccountAchievements(owner, [['app', 'on']]);
     forgetAuth0(); keepApp(null); accountAppCode = '';
     if (!account?.user) { showToast(tr('Could not show your recovery codes. Make new ones from Manage account.', 'リカバリーコードを出せませんでした。「アカウントの管理」で作り直してください。')); return; }
     accountCodes = codes; accountCodesFor = path === 'codes' ? 'passkey' : 'app'; accountView = 'totp-saved'; setNote('');
@@ -1301,12 +1306,15 @@
       if (accountAppRef && accountAppRef !== user.ref) text(tr('This is not the account you use in the MAGI app. To manage that one, sign out and sign in with it.',
         'MAGI のアプリとは別のアカウントです。アプリの方を管理するには、サインアウトして入り直してください。'), 'account-alert is-error');
       const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
+      accountOptions.lastChild.before(text(tr('AAL is a guide to authentication strength, based on NIST SP 800-63B-4.', 'AAL は認証の強さの目安です（NIST SP 800-63B-4）。'), 'account-when'));
+      const aal = (item, level) => { if (level) item.querySelector('.account-words').after(Object.assign(document.createElement('span'), { className: 'account-aal', textContent: 'AAL' + level })); };
       for (const method of [...new Set([...offered, ...user.methods])]) {
         const own = user.methods.includes(method), email = method === 'passkey', label = rowName(method);
         if (email && own) {
-          methods(label, accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountGate !== 'open' && accountPassword === false ? tr('Not set', '未設定') : ['shut', 'open'].includes(accountGate) ? gateFact() : accountPassword ? tr('Set', '設定済み') : tr('Email registered', 'メールアドレスを登録済み'), 'lock', 'password-settings', () => showAccountView('password-settings'));
-        } else methods(label, email ? tr('Not set', '未設定') : own ? tr('Connected', '接続済み') + (accountEmails[method] && accountEmails[method].toLowerCase() !== accountEmail.value.toLowerCase() ? ' · ' + accountEmails[method] : '') : tr('Not connected', '未接続'), email ? 'lock' : method,
-          own ? 'method-' + method : 'link-' + method, () => own ? showAccountView('method-' + method) : openAdd(method, 'link-' + method, email && 'password'));
+          const usable = accountGate === 'open' || accountGate !== 'shut' && accountPassword === true; // オフか、まだ分からないときは出さない
+          aal(methods(label, accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountGate !== 'open' && accountPassword === false ? tr('Not set', '未設定') : ['shut', 'open'].includes(accountGate) ? gateFact() : accountPassword ? tr('Set', '設定済み') : tr('Email registered', 'メールアドレスを登録済み'), 'lock', 'password-settings', () => showAccountView('password-settings')), usable && 1);
+        } else aal(methods(label, email ? tr('Not set', '未設定') : own ? tr('Connected', '接続済み') + (accountEmails[method] && accountEmails[method].toLowerCase() !== accountEmail.value.toLowerCase() ? ' · ' + accountEmails[method] : '') : tr('Not connected', '未接続'), email ? 'lock' : method,
+          own ? 'method-' + method : 'link-' + method, () => own ? showAccountView('method-' + method) : openAdd(method, 'link-' + method, email && 'password')), own && 1);
         if (method === 'passkey' && offered.includes(method) && !accountPasskeys.length) methods(tr('Passkey', 'パスキー'),
           own && accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : own && accountPasskey ? tr('Added', '登録済み') : own && accountPasskey === null ? '' : tr('Not added', '未登録'), 'key',
           ...(own && accountPasskey === true ? accountPasskeyRemovable && account.enabled ? ['passkey-remove', () => removeKey({ all: true })] : [] : own && accountPasskey ? [] : ['passkey', () => own ? showAccountView('passkey') : openAdd('passkey', 'passkey', 'passkey')]));
@@ -1315,8 +1323,8 @@
         const keys = section(tr('Passkeys', 'パスキー'));
         for (const key of accountPasskeys) {
           const label = passkeyName(key);
-          keys(label, passkeyDetail(key), 'key',
-            account.enabled && account.deletable && 'passkey-edit-' + key.id, () => { savePasskey({ ...key, others: accountPasskeys.length > 1, reopens: ['shut', 'open'].includes(accountGate) }); accountKeyDraft = { first: label, name: label }; showAccountView('passkey-edit', 'passkey-name'); });
+          aal(keys(label, passkeyDetail(key), 'key',
+            account.enabled && account.deletable && 'passkey-edit-' + key.id, () => { savePasskey({ ...key, others: accountPasskeys.length > 1, reopens: ['shut', 'open'].includes(accountGate) }); accountKeyDraft = { first: label, name: label }; showAccountView('passkey-edit', 'passkey-name'); }), key.sure !== false && passkeyAal(key));
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
         // パスキーがあれば、説明の画面をはさまずに、本人確認へ進む

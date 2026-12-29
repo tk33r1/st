@@ -262,14 +262,14 @@ test('なくした拡張機能の記録は「全部入り」に数えず、残�
   assert.ok((await got(await open())).includes('all'));
 });
 
-test('30個あり、どれにもアイコンがある。見ただけのブラウザには何も残さない', async t => {
+test('32個あり、どれにもアイコンがある。見ただけのブラウザには何も残さない', async t => {
   const { open } = await start(t);
   const page = await open();
-  assert.equal(await page.evaluate(() => ACHIEVEMENTS.length), 30);
+  assert.equal(await page.evaluate(() => ACHIEVEMENTS.length), 32);
   assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => !document.getElementById('ic-ach-' + a.id)).map(a => a.id)), []);
   assert.equal(await stored(page, KEY), null);
-  // ゴールドは、取るまで条件を隠す
-  assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => (a.tier === 'g') !== !!a.secret).map(a => a.id)), []);
+  // ゴールドとダイヤモンドは、取るまで条件を隠す
+  assert.deepEqual(await page.evaluate(() => ACHIEVEMENTS.filter(a => ['g', 'd'].includes(a.tier) !== !!a.secret).map(a => a.id)), []);
 });
 
 test('一覧の区分には数を出さず、途中の実績だけに進み具合を出す', async t => {
@@ -349,7 +349,7 @@ test('タブの名前は、日本語の画面でも英語で出す', async t => 
   assert.match(await page.locator('[role="tab"][aria-selected="true"]').first().textContent(), /Achievements/);
 });
 
-test('中身を入れ替える前にそろえた印は引き継がず、今の30個をそろえたときに知らせる', async t => {
+test('中身を入れ替える前にそろえた印は引き継がず、今の32個をそろえたときに知らせる', async t => {
   const { api, open } = await start(t);
   const page = await open();
   const all = await page.evaluate(() => ACHIEVEMENTS.map(a => a.id));
@@ -409,7 +409,7 @@ test('別々の日に7日で取れる。同じ日は1日に数える', async t =
   assert.ok((await got(page)).includes('day'));
 });
 
-test('サインイン、2つの方法、パスキーと認証アプリ', async t => {
+test('サインイン、2つの方法、認証アプリ、2つのパスキー、AAL3', async t => {
   const { api, open } = await start(t);
   api.ref = 'alice';
   api.passkey = { passkey: true, password: true, passkeys: [{ id: 'k1' }], emails: {}, totp: { on: false } };
@@ -426,8 +426,51 @@ test('サインイン、2つの方法、パスキーと認証アプリ', async t
     await page.waitForFunction(() => booted && achReady);
   };
   await checkManage();
-  await page.waitForFunction(() => achState.parts.key?.join() === 'passkey');
+  assert.deepEqual(await got(page), ['two']); // 同期するか分からないパスキーが1つだけでは、何も取れない
   api.passkey.totp = { on: true, at: 1, left: 10 };
+  api.passkey.passkeys = [{ id: 'k1', synced: true }, { id: 'k2', synced: true }];
   await checkManage();
-  await page.waitForFunction(() => !!achState.got.key);
+  await page.waitForFunction(() => achState.got.app && achState.got.dup);
+  assert.deepEqual(await got(page), ['app', 'dup', 'two']);
+  api.passkey.passkeys = [{ id: 'k3', synced: false, sure: false }]; // 未確認のものでは取れない
+  await checkManage();
+  assert.deepEqual(await got(page), ['app', 'dup', 'two']);
+  api.passkey.passkeys = [{ id: 'k3', synced: false, sure: true }];
+  await checkManage();
+  await page.waitForFunction(() => !!achState.got.aal);
+  assert.ok(await page.evaluate(() => achToasts.some(a => a.id === 'aal') || document.querySelector('.ach-toast-open')?.textContent.includes('難攻不落')));
+  // 外しても、取った実績は残る
+  api.passkey.passkeys = []; api.passkey.totp = { on: false };
+  await checkManage();
+  assert.deepEqual(await got(page), ['aal', 'app', 'dup', 'two']);
+});
+
+test('なくした「戸締まり」の記録は「二重の扉」に替えて黙って引き継ぎ、「アカウント」のそろった印は外れる', async t => {
+  const { api, open } = await start(t);
+  api.ref = 'alice';
+  api.records.alice = { got: Object.fromEntries(['in', 'pic', 'two', 'key', 'acct3'].map(id => [id, 1700000000000])), parts: {} };
+  const page = await open();
+  assert.deepEqual(await got(page), ['app', 'pic', 'two']);
+  assert.deepEqual(await page.evaluate(() => [achCount(), achState.got.app, achToasts.length]), [4, 1700000000000, 0]);
+  assert.doesNotMatch(await page.evaluate(() => achievementsHTML()), /戸締まり/);
+});
+
+test('アカウントの管理は、使える方法にだけ AAL の目安を出す', async t => {
+  const { api, context } = await start(t);
+  Object.assign(api, { ref: 'alice', methods: ['google', 'passkey'] });
+  const page = await context.newPage();
+  const levels = async passkey => {
+    api.passkey = { passkey: passkey.passkeys.length > 0, emails: {}, totp: { on: false }, ...passkey };
+    await page.goto('about:blank');
+    await page.goto(manageUrl);
+    await page.waitForFunction(() => [...document.querySelectorAll('.account-item')].length > 3 && !document.body.textContent.includes('確認しています'));
+    return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.account-item:has(.account-aal)')].map(item => [item.querySelector('strong').textContent, item.querySelector('.account-aal').textContent])));
+  };
+  assert.deepEqual(await levels({ password: true, gate: null, passkeys: [] }), { Google: 'AAL1', パスワード: 'AAL1' });
+  // パスワードがオフの間は、パスワードに出さない。同期するか分からなければ AAL2、セキュリティキーは AAL3
+  assert.deepEqual(await levels({ password: true, gate: 'shut', passkeys: [
+    { id: 'a', name: '同期', synced: true }, { id: 'b', name: '不明', synced: null }, { id: 'c', name: '非同期', synced: false }, { id: 'd', name: '鍵', synced: null, store: 'Security key' }, { id: 'e', name: 'だれか', synced: false, sure: false },
+  ] }), { Google: 'AAL1', 同期: 'AAL2', 不明: 'AAL2', 非同期: 'AAL3', 鍵: 'AAL3' });
+  assert.deepEqual(await levels({ password: null, gate: null, passkeys: [] }), { Google: 'AAL1' }); // あるか分からないパスワードにも出さない
+  assert.deepEqual(await levels({ password: true, gate: 'open', left: 60000, passkeys: [{ id: 'a', name: '同期', synced: true }] }), { Google: 'AAL1', パスワード: 'AAL1', 同期: 'AAL2' });
 });

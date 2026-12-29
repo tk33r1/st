@@ -285,9 +285,9 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 
 #account-options .account-button small { display: inline-block; width: 100%; color: var(--secondary-color); font-size: var(--fs-xs); font-weight: 400 }
 
-.account-last-badge {
-  position: absolute;
-  right: 10px;
+.account-last-badge { position: absolute; right: 10px }
+.account-aal { flex: none }
+.account-last-badge, .account-aal {
   padding: 2px 6px;
   border-radius: var(--radius-pill);
   background: var(--primary-bg);
