@@ -1374,8 +1374,8 @@ const TOTP = { ...CODE, TOTP_KEY: 'k'.repeat(40) }, PWD = { ...passkey, [VIA]: '
 const post = async (who, path, body = {}) => { const response = await who.send('POST', '/user/api/totp' + path, { body }), data = await response.json(); return response.ok ? data : response.status + ' ' + data.error; };
 const appOf = async who => (await (await who.send('GET', '/user/api/passkey')).json()).totp;
 // 登録まで済ませる。時刻をまたいでも揺れないように、登録には1つ前のコードを使う
-async function withApp(ctx, who) {
-  await who.signIn(PWD); assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...PWD, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session();
+async function withApp(ctx, who, claims = PWD) {
+  await who.signIn(claims); assert.equal(await who.finish(await who.start({ intent: 'totp-add' }), { ...claims, auth_time: nowSeconds() }), 'confirm-totp-add'); await who.session();
   const { secret, uri } = await post(who, ''), { codes } = await post(who, '/verify', { code: appCode(secret, -1) });
   return { secret, uri, codes };
 }
@@ -2033,6 +2033,23 @@ test('パスキーを追加: 未確認のパスキーが残っていれば、先
   // 止めている間と、上限
   await bare.begin(); bare.ctx.env.PASSKEY_ADD = 'false'; assert.equal((await place(bare.me)).error, 'login_disabled'); assert.equal((await (await bare.me.send('GET', '/user/api/passkey')).json()).adds, undefined); assert.match(await bare.begin(), /account=passkey-done$/);
   const full = await addUser({}, Array.from({ length: 20 }, (_, at) => OLDKEY('passkey|' + at))); await full.begin(); assert.equal((await place(full.me)).error, 'too_many_passkeys');
+});
+
+test('パスキーを追加: 認証アプリの人にも、確かめたパスキーで本人確認が済めばコードを聞かず、ほかの方法か分からないときは聞く', async () => {
+  const older = one => { one.ctx.env.DB.db.exec('UPDATE identities SET created_at = 1'); return one; }; // 足したばかりの方法では、認証アプリを登録できない
+  const { ctx, me, begin } = older(await addUser()), { secret, codes } = await withApp(ctx, me, KEYED), { sub, [VIA]: _, ...unknown } = KEYED;
+  assert.equal((await (await me.send('GET', '/user/api/passkey')).json()).adding, 'code'); assert.equal(await begin(), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
+  // 何で確かめたか分からない（Action が外れている）
+  assert.match(await begin({ sub, ...unknown }), /^\/user\/code\?s=app/); assert.equal((await place(me)).error, 'confirm_required');
+  assert.equal((await codeAnswer(me, { code: '000000' === appCode(secret) ? '000001' : '000000' })).headers.get('Location').includes('s=badapp'), true); assert.equal((await place(me)).error, 'confirm_required');
+  assert.equal((await codeAnswer(me, { recovery: codes[0] })).headers.get('Location'), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
+  // 未確認のパスキーが残っていれば、パスキーでも聞く
+  ctx.auth0.methods[1].push(KEY('passkey|odd', Date.now() - 60000)); assert.match(await begin(), /^\/user\/code\?s=app/); ctx.auth0.methods[1].pop();
+  // 始めたあとにパスキーが無くなり、Auth0 の画面で、パスワードで入って作った。コードを入れていないので、確かめたことにしない
+  const start = await me.start({ intent: 'passkey', page: 'account' }); ctx.auth0.methods[1] = [NEWKEY('passkey|auth0')]; ctx.env.DB.db.prepare("UPDATE sync_items SET body = ? WHERE app = 'password' AND id = 'gate'").run('open:' + (Date.now() + 600000)); assert.equal(gateRow(ctx), 'open'); await me.finish(start, PWD); assert.ok(!okKeys(ctx).includes('passkey|auth0'));
+  // まだパスキーが無い人と、一覧を聞けないときは、始める前に聞く。同じコードを、戻ったあとにもう一度は聞かない
+  const none = older(await addUser({}, [])), app = await withApp(none.ctx, none.me, PWD); assert.equal((await (await none.me.send('POST', '/user/api/login', { body: { intent: 'passkey', page: 'account' } })).json()).error, 'code_required');
+  assert.equal(await none.begin(PWD, { code: app.codes[0] }), PLACE + '/?l=ja'); assert.equal((await place(none.me)).status, 200);
 });
 
 test('同期: 2台の会話と設定が合わさり、続き・名前の変更・削除が伝わる', async () => {

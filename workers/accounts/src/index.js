@@ -445,9 +445,9 @@ async function achievements(request, env) {
 
 const PASSKEY_ID = /^[\w|.:+/=-]{1,200}$/;
 // パスキーがある人（分からないときも）には、メールアドレスを入れておかない。入れておくと Auth0 は、パスキーのボタンがある画面を飛ばして、パスワードを聞く（設計書「パスキーを使えないときのリカバリーコード」）
-const addHint = async (env, userId) => {
-  const [own] = await methodsOf(env, userId);
-  return own?.method === 'passkey' && await passkeysOf(env, own.sub).then(({ list }) => !list.length, () => false) ? hintOf(env, userId) : '';
+const keysHeld = async (env, userId) => { // いくつあるか。分からなければ null
+  const own = (await methodsOf(env, userId)).find(one => one.method === 'passkey');
+  return own ? passkeysOf(env, own.sub).then(({ list }) => list.length, () => null) : null;
 };
 const hintOf = async (env, userId) => userId && deletable(env) ? management(env).then(call => emailOfUser(env, call, userId)).catch(() => '') : '';
 async function login(request, env, log, ctx) {
@@ -478,17 +478,17 @@ async function login(request, env, log, ctx) {
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「サインイン」から進める）
   const signup = body.intent === 'signup' || link && body.method === 'passkey';
   // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
-  const hint = connection && own && (passkey || body.method === 'passkey') ? await (adding ? addHint : hintOf)(env, user.id) : '';
-  const proof = link || passkey ? await mayAdd(request, env, user, body, log) : null;
+  const held = adding ? await keysHeld(env, user.id) : 0, hint = connection && own && (passkey || body.method === 'passkey') && held === 0 ? await hintOf(env, user.id) : '';
+  const proof = (link || passkey) && !(held && body.code === undefined) ? await mayAdd(request, env, user, body, log) : null;
   const { url, browser } = await begin(env, { signup, connection, mark: page && '.' + page, hint, adding, lang },
-    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : one }).catch(async error => { await proof?.undo(); throw error; });
+    { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : passkey && proof ? CODED : one }).catch(async error => { await proof?.undo(); throw error; });
   if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
 }
 // 入る方法を足すと、次からはそれだけで入れる。開いたままの画面を使った他人が足せないように、先に本人だと確かめる（NIST SP 800-63B-4 の 4.1.2.1、800-63C-4 の 3.8.1）。
-// code 認証アプリを登録した人は、いまのコードかリカバリーコード。confirm そのほかの人は、いまある方法でもう一度入る（add）。open 作ったばかりのアカウントなら、聞かない。
+// code 認証アプリを登録した人は、いまのコードかリカバリーコード（パスキーがある人がパスキーを足すときは、先には聞かない。確かめたパスキーで本人確認が済めば、それだけで2要素になるので要らず、ほかの方法で済ませたときは callback が聞く）。confirm そのほかの人は、いまある方法でもう一度入る（add）。open 作ったばかりのアカウントなら、聞かない。
 // 「サインインしたばかり」では決めない。ふつうのサインインは、どの方法で入ったかを問わない
-const JUST_MADE = 10 * 60_000;
+const JUST_MADE = 10 * 60_000, CODED = 'code'; // CODED は、始める前にコードを確かめた印（パスキーを足すとき）
 const askCode = async (env, userId) => asksCode(env) && await hasTotp(env, userId);
 const addingNeeds = async (env, user) => await askCode(env, user.id) ? 'code'
   : await env.DB.prepare('SELECT 1 FROM users WHERE id = ?1 AND created_at > ?2').bind(user.id, Date.now() - JUST_MADE).first() ? 'open' : 'confirm';
@@ -644,9 +644,11 @@ async function callback(request, env, log, ctx) {
     // パスキーを作るページへ進むか。Auth0 の画面で、もう作ってきた人は、そこで終わり（パスワードで入った人には、Auth0 も作る画面を出す）
     const adding = transaction.intent === 'passkey' && adds(env), own = verify || adding ? await askedKeys(env, identity, log) : undefined;
     const made = adding && !!own?.list.some(({ created }) => created >= started);
+    // 認証アプリを登録した人が、コードを入れずに、パスキー以外（分からないときも）で確かめた
+    const uncoded = adding && identity.via !== 'passkey' && transaction.method !== CODED && await askCode(env, user.id);
     // パスキーを作ったかどうかは、Auth0 からは伝わらない。作ったものは確かめたことにするが、パスワードの入口が閉じている人がパスワードで入ったときは、知らせるだけにする（開いたままの画面とパスワードだけで、次からコード無しで入れるパスキーを作れる）
     if (transaction.intent === 'passkey' && (!adding || made)) {
-      if (identity.method === 'passkey') await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, sure: !await refused(env, user.id, identity, started, log) }, log));
+      if (identity.method === 'passkey') await tellNew(user.id, await trustKeys(env, user.id, { sub: identity.sub, started, sure: !uncoded && !await refused(env, user.id, identity, started, log) }, log));
       return withCode(request, env, user.id, back(await told(user.id, made ? 'passkey-added' : 'passkey-done', user.hash), done), { started, lang }, log);
     }
     // 本人確認の途中で作ったか使ったパスキーは、知らせるだけで、確かめたことにしない（下でコードを入れたときは別）
@@ -667,9 +669,10 @@ async function callback(request, env, log, ctx) {
     const page = markOf(state)[1] || '', key = await sha256(state), proven = { issuer: identity.issuer, sub: identity.sub, name: identity.name, ...adding && { token: await seal(env, user.id, identity.token, 'token'), started, ...lang && { lang } } };
     // パスワードを知った他人は、tk.st に戻らずに自分のパスキーを作れるので、開いたままの画面でも本人確認を通れてしまう。確かめていないパスキーが1つでもあれば（聞けないときも）、サインインと同じコードを聞く。
     // どのパスキーを使ったかは分からないので、確かめたものを使った本人にも聞く。認証アプリのコードは、覚えたブラウザでも聞く（開いたままの画面が、そのブラウザ）
-    // パスキーを足すときは、足したものを確かめたことにするので、パスワードで確かめた人にも聞く
-    if (own !== undefined && (adding || identity.via !== 'password') && await unsureKeys(env, user.id, own)) {
-      const totp = await hasTotp(env, user.id), entry = { page, started, at: Date.now(), method: identity.method, ...lang && { lang }, sub: identity.sub, via: identity.via, until: started + CODE_UNTIL.web, verify: own ? 'unsure' : 'unknown', proven };
+    // パスキーを足すときは、足したものを確かめたことにするので、パスワードで確かめた人にも聞く。認証アプリを登録した人には、パスキーが確かめたものだけでも聞く（uncoded）
+    const unsure = own !== undefined && (adding || identity.via !== 'password') && await unsureKeys(env, user.id, own);
+    if (unsure || uncoded) {
+      const totp = await hasTotp(env, user.id), entry = { page, started, at: Date.now(), method: identity.method, ...lang && { lang }, sub: identity.sub, via: identity.via, until: started + CODE_UNTIL.web, verify: unsure && own ? 'unsure' : 'unknown', proven };
       if (own) entry.keys = keysIn(own.list, entry, await trustedKeys(env, user.id, own.list));
       await holdCode(env, browser, key, user.id, { ...entry, ...totp && { totp } });
       const notice = totp ? 'app' : await mailSignIn(request, env, key, log); log('code_asked', notice);
