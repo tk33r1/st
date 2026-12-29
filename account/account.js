@@ -1349,7 +1349,7 @@
   function hasRecentFlow() {
     const now = Date.now();
     try {
-      return [accountFlowKey, accountStartKey].some(key => now - Number(sessionStorage.getItem(key) || 0) < 3600000);
+      return [accountFlowKey, accountStartKey].some(key => now - Number(sessionStorage.getItem(key) || 0) < 75 * 60000); // 認証の画面で最長1時間と、そのあとのコードの10分
     } catch (_) {}
     return false;
   }

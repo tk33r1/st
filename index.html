@@ -10747,9 +10747,14 @@ function cleanAgentAlternativesItem(item) {
       }
 
       // 起動演出の間に Explorer やパレットで開いた文書をそのまま見せる。
-      if (!group.active) openDoc('welcome', welcomeHTML());
+      const kept = takeTabs(), again = !!kept && !group.active;
+      if (!group.active && !again) openDoc('welcome', welcomeHTML());
       // 保存した言語と旧リンクの指定を、起動した各ビューに反映する。
       if (currentLang === 'ja') applyLang();
+      if (again) { // 描き直しで読んでいた位置が消えないように、言語のあと
+        if (!restoreTabs(kept)) openDoc('welcome', welcomeHTML());
+        else if (groups.some(g => g.tabs.includes(targetCmd))) targetCmd = ''; // 「戻る」で読み直した ?cmd= で開き直すと、位置が先頭へ戻る
+      }
       DOM.inputLine.classList.remove('hidden'); DOM.inputLine.classList.add('flex', 'fade-in');
       scrollTerminal();
       // Don't take focus from a field the visitor started typing in during the ~1s boot (the MAGI
@@ -10838,6 +10843,47 @@ function cleanAgentAlternativesItem(item) {
       if (!window.getSelection().toString() && !e.target.closest('a, button, summary, select, textarea, label, input, [role="button"], [role="tab"], .window-btn, #sidebar, #activitybar, #agentdock')) DOM.input.focus({ preventScroll: true });
     });
     document.getElementById('copyright-year').textContent = new Date().getFullYear();
+
+    // サインインの画面へ進む前に開いていたタブ。戻ったところで1回だけ開き直す（読んでいた位置と左右の分割も）。拡張機能のファイルは、読み込み直すと外れるので戻さない
+    const keptTabsKey = 'tk.signin.tabs';
+    function keepTabs() {
+      try {
+        sessionStorage.removeItem(keptTabsKey);
+        if (!booted || isMeltdown || rampageTeardown) return;
+        sessionStorage.setItem(keptTabsKey, JSON.stringify({ at: Date.now(), groups: groups.map(g => ({ on: g === group, tabs: g.tabs, active: g.active, top: g.el.offsetWidth ? g.editor.scrollTop : g.top })) }));
+      } catch (_) {}
+    }
+    function takeTabs() {
+      try {
+        const kept = JSON.parse(sessionStorage.getItem(keptTabsKey));
+        sessionStorage.removeItem(keptTabsKey);
+        return kept && Date.now() - kept.at < ACCOUNT_AWAY && Array.isArray(kept.groups) ? kept : null;
+      } catch (_) { return null; }
+    }
+    function restoreTabs(kept) {
+      const usable = c => c === 'welcome' || hasCmd(c) && cmdMeta(c).doc && !cmdMeta(c).ext;
+      const list = kept.groups.map(g => ({ ...g, tabs: g.tabs.filter(usable) })).filter((g, i) => g.tabs.length || !i && kept.groups.length === 1 && !g.active);
+      if (!list.length) return false;
+      const held = document.activeElement, tops = new Map();
+      let on = null;
+      const fill = ({ tabs, active, top, on: chosen }) => {
+        for (const c of tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c]();
+        const shown = tabs.includes(active) ? active : tabs[0] || null;
+        Object.assign(group, { tabs, active: null, trail: [], at: -1 });
+        showTab(group, shown);
+        tops.set(group, shown === active && top || 0);
+        if (chosen) on = group;
+      };
+      fill(list[0]);
+      for (const g of list.slice(1)) {
+        if (canSplit()) { splitEditor(); fill(g); }
+        else { group.tabs.push(...g.tabs.filter(c => !group.tabs.includes(c))); for (const c of g.tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c](); if (g.on && g.tabs.includes(g.active)) { showTab(group, g.active); tops.set(on = group, g.top || 0); } else paintTabs(group); }
+      }
+      activateGroup(on || groups[0]);
+      for (const [g, top] of tops) { g.top = top; g.editor.scrollTo({ top, behavior: 'instant' }); } // 分け終えて、幅が決まってから
+      if (held && held !== document.body && held.isConnected) held.focus({ preventScroll: true }); // 起動の間に始めた入力から、焦点を奪わない
+      return true;
+    }
 
     // Guards against a double-click on ⟳ (and on the close overlay): softReload awaits a
     // 300ms fade and then a ~1s boot with the button still live, so a second click used to
@@ -20244,7 +20290,7 @@ async function accountBeforeStart() {
   await refreshAccount();
   if (localStorage.getItem(accountGoneKey) !== null) throw new Error('sign_out_pending');
 }
-// 先に全部同期し、端末には何も残さない（2026-12-28 の本人の希望）。送れないものがあるときだけ止まって理由を出し、force（同期せずにサインアウト）を選べるようにする
+// 先に全部同期し、端末には何も残さない（2026-12-28 の本人の希望）。「前回使用」の印（方法の名前だけ）は残す（2026-12-29 の本人の希望）。送れないものがあるときだけ止まって理由を出し、force（同期せずにサインアウト）を選べるようにする
 async function accountLogout(all = false, force = false) {
   if (accountBusy || !account?.user) return;
   const owner = account.user.ref;
@@ -20292,7 +20338,6 @@ async function accountLogout(all = false, force = false) {
     if (account?.user?.ref !== owner) accountExit = null;
     else if (signedOut) {
       accountExit = null;
-      try { if (!accountNative()) localStorage.removeItem(accountLastMethodKey); } catch (_) {}
       const result = unconfirmed ? tr('Signed out on this device. To check your other devices, sign in again.', 'この端末ではサインアウトしました。ほかの端末の状態を確認するには、もう一度サインインしてください。')
         : all ? tr('Signed out on all devices.', 'すべての端末でサインアウトしました。')
         : pending ? tr('Signed out on this device. It will finish when you are back online.', 'この端末からサインアウトしました。残りの手続きは、次につながったときに終わります。') : tr('Signed out.', 'サインアウトしました。');
@@ -20306,6 +20351,7 @@ async function accountLogout(all = false, force = false) {
 }
 // MAGI のほかに、この人のものとして端末に置いているもの（瞑想の進みと、トップページの実績の写し）
 function accountForget(owner) {
+  if (accountWas === owner) accountWas = ''; // 書きかけも片付けた
   try {
     for (const end of ['', '.zen', '.mode']) sessionStorage.removeItem('tk.meditation.v1.' + owner + end);
     if (typeof ACH_KEY !== 'undefined') localStorage.removeItem(ACH_KEY + '.' + owner);
@@ -20329,6 +20375,44 @@ function accountExitControls(container, addButton, cancel) {
   if (!others) say(tr('Chats that are only on this device will be deleted.', 'この端末にしかない会話は消えます。'), 'account-small');
 }
 // ACCOUNT_LOGOUT_END
+// ACCOUNT_KEEP_BEGIN（トップページと MAGI のウェブ版で共通。サインインの画面へ進むとページごと離れるので、MAGI の書きかけをこのタブに控え、戻ったところで1回だけ戻す）
+const accountKeptKey = 'tk.signin.kept';
+let accountWas = ''; // この画面で、最後にサインインしていた人（ref）
+const ACCOUNT_AWAY = 75 * 60000; // 認証の画面で最長1時間と、そのあとのコードの10分
+function accountForgetKept() { try { sessionStorage.removeItem(accountKeptKey); } catch (_) {} }
+// 控えられたら true。一時チャットの中身は控えず（離れると消える約束）、よけてある通常チャットの書きかけだけを控える
+function accountKeepDraft() {
+  accountForgetKept();
+  const saved = agentTemporary() ? agentPrivacyState.suspended : null;
+  if (agentTemporary() && (!saved || saved.deleted)) return true;
+  const draft = saved ? saved.draft : agentInput.value, list = saved ? saved.attachments : attachments;
+  if (!draft.trim() && !list.length) return true;
+  const files = list.map(a => a.kind === 'attachment' ? a : { url: a.url, thumb: a.thumb });
+  try {
+    const ref = account?.user?.ref || accountWas; // この画面でサインインの期限が切れたなら、書いたのは前の人
+    sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref, out: !account?.user, id: saved ? saved.id : currentSessionId, draft, files }));
+    return true;
+  } catch (_) { return false; } // 添付が大きくて入らないか、保存できないブラウザ
+}
+const accountDropDraft = () => confirm(tr('Your unsent message or attachments are too large to keep while you sign in. Continue without them?', '書きかけの質問か添付が大きいため、サインインの間は残せません。破棄して進みますか？'));
+// サインインする前に書いたものは、すぐに戻して続けてもらう。サインイン中に書いたものは、いまの人が分かってから（known）、同じ人のときだけ戻し、別の人には見せない
+async function accountRestoreDraft(known = false) {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(accountKeptKey)); } catch (_) {}
+  if (kept?.ref && !known) return;
+  accountForgetKept();
+  const theirs = () => kept.ref && kept.ref !== account?.user?.ref && !(kept.out && !account?.user); // 終わったサインインのまま戻ったなら、離れる前と同じ画面
+  if (!kept || !(Date.now() - kept.at < ACCOUNT_AWAY) || theirs()) return;
+  if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
+  if (theirs() || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
+  if (kept.id && kept.id !== currentSessionId) loadSavedSession(kept.id); // 離れている間に、別のタブが別の会話を開いていた
+  if ((kept.id || null) !== (currentSessionId || null)) resetAgent(true, true); // 新しい会話に書いていたか、その会話が消えていた。ほかの会話の続きにしない
+  if (kept.ref) accountWas = kept.ref; // 取り消して、サインインしていないまま戻っても、書いた人は変わらない
+  agentInput.value = String(kept.draft || '');
+  attachments = Array.isArray(kept.files) ? kept.files : [];
+  renderAttachTray(); fitAgentInput(); renderAgentSuggest();
+}
+// ACCOUNT_KEEP_END
     const accountButton = document.querySelector('[data-act="account"]'), signInButton = document.getElementById('btn-sign-in');
     const accountDialog = document.getElementById('site-account');
     const accountOptions = document.getElementById('account-options');
@@ -20589,6 +20673,7 @@ function accountExitControls(container, addButton, cancel) {
     }
     const accountChoice = () => accountSyncing() && accountSync.choices().includes('magi_personalization_v1');
     function paintAccountButton() {
+      if (account?.user) accountWas = account.user.ref;
       const user = account?.user;
       accountButton.classList.toggle('signed-in', !!user);
       signInButton.hidden = !account?.enabled || !!user;
@@ -20672,9 +20757,11 @@ function accountExitControls(container, addButton, cancel) {
     }
     async function accountStart(intent, method, more, buttonValue = '', prepare = null) {
       if (accountBusy) return;
+      const fits = accountKeepDraft();
+      if (!fits && !accountDropDraft()) return;
       accountBusy = true; accountBusyValue = buttonValue; setAccountNote(''); renderAccount();
       accountDropSwitch();
-      const attempt = accountAttempt, stay = () => { accountDropSwitch(); accountBusy = false; accountBusyValue = ''; accountTouch(); renderAccount(); };
+      const attempt = accountAttempt, stay = () => { accountForgetKept(); accountDropSwitch(); accountBusy = false; accountBusyValue = ''; accountTouch(); renderAccount(); };
       try {
         if (!agentTemporary()) syncCurrentToSaved(); // ページを離れるので、今の会話を保存しておく
         if (prepare && !await prepare() || prepare && attempt !== accountAttempt) return stay();
@@ -20685,6 +20772,8 @@ function accountExitControls(container, addButton, cancel) {
           sessionStorage.setItem(accountStartKey, String(Date.now()));
           if (method) sessionStorage.setItem(accountPendingMethodKey, method);
         } catch (_) {}
+        if (!accountKeepDraft() && fits && !accountDropDraft()) return stay(); // 待つ間に、止めた送信の文が入力欄に戻ることがある
+        keepTabs();
         location.assign(url);
       } catch (error) {
         stay();
@@ -20715,7 +20804,7 @@ function accountExitControls(container, addButton, cancel) {
       try {
         const from = safeParse(sessionStorage.getItem(accountSwitchKey), null);
         sessionStorage.removeItem(accountSwitchKey);
-        return from && Date.now() - from.at < 3600000 ? from : null;
+        return from && Date.now() - from.at < ACCOUNT_AWAY ? from : null;
       } catch (_) { return null; }
     }
     // 切り替えて戻ったとき、前のアカウントの内容を端末から消す。進んだ後に変わっていれば残し、accountAutoSync が扱いを聞く
@@ -20827,7 +20916,7 @@ function accountExitControls(container, addButton, cancel) {
       const legalUrls = currentLang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/'];
       if (guest) {
         title(tr('Account', 'アカウント'));
-        if (account?.enabled) row('signin', tr('Sign in / Create account', 'サインイン / アカウント作成'), () => showAccountView('signin'));
+        if (account?.enabled) row('signin', tr('Sign in / Create account', 'サインイン / 新規作成'), () => showAccountView('signin'));
         else text(tr('Sign-in is currently unavailable. Try again later.', '現在サインインを受け付けていません。時間をおいてお試しください。'));
         line();
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
@@ -21009,6 +21098,7 @@ function accountExitControls(container, addButton, cancel) {
       const entry = ['sign-in', 'new-password'].includes(result);
       if (result === 'new-password') hash.failed ??= new URLSearchParams(location.search).get('success') === 'false'; // 決められなかったとき
       if (result && !retried) history.replaceState(history.state, '', location.pathname + (entry ? '' : location.search));
+      if (!retried) accountRestoreDraft();
       try { await refreshAccount(transfer, result === 'new-password' && !hash.failed ? '?after=new-password' : ''); }
       catch (_) {
         restoreMeditation();
@@ -21026,13 +21116,14 @@ function accountExitControls(container, addButton, cancel) {
       }
       const leaving = result === 'sign-out' ? accountTakeLogout() : null;
       if (leaving && !account.user) accountResumeLogout(leaving);
+      accountRestoreDraft(true);
       const out = account.ended ? tr('The password was changed, so you were signed out. ', 'パスワードが変更されたため、サインアウトしました。') : '';
       if (!account.enabled && !account.user) { if (out && entry) showToast(out, 'info'); return; }
       accountButton.hidden = false;
       // 入口（entry）以外の結果は、このタブから開始した直後だけ扱う。入口は、だれでも開ける。言ってよいのは、うそでも困らないことだけ
       let started = false;
       if (result && !entry && result !== 'sign-out') try {
-        started = Date.now() - Number(sessionStorage.getItem(accountStartKey) || 0) < 3600000;
+        started = Date.now() - Number(sessionStorage.getItem(accountStartKey) || 0) < ACCOUNT_AWAY;
         sessionStorage.removeItem(accountStartKey);
         const pending = sessionStorage.getItem(accountPendingMethodKey);
         sessionStorage.removeItem(accountPendingMethodKey);
@@ -21107,8 +21198,10 @@ function accountExitControls(container, addButton, cancel) {
     window.addEventListener('pageshow', event => {
       if (!event.persisted || !account) return;
       accountBusy = false; accountBusyValue = '';
-      accountDropSwitch();
-      refreshAccount().catch(() => {}).then(() => renderAccount());
+      accountDropSwitch(); takeTabs();
+      // 一時チャットは離れたときに終わり、よけてあった書きかけも画面には残っていない
+      if (agentInput.value || attachments.length) accountForgetKept();
+      refreshAccount().catch(() => {}).then(() => { accountRestoreDraft(true); renderAccount(); });
     });
     if (accountAllowed) initAccount();
     else restoreMeditation();

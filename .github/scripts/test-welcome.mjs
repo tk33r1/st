@@ -1026,6 +1026,11 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別
 });
 
 // 認証先・計測・同期サーバーを使わず、実際の IndexedDB とメニューで往復する。
+const serveMagi = page => page.context().route('http://localhost/magi-app/www/**', route => {
+  const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+  if (!['index.html', 'app.js', 'account.js', 'app-theme.js', 'share-image.js', 'web-history.js'].includes(name)) return route.abort();
+  return route.fulfill({ path: fileURLToPath(new URL('../../magi-app/www/' + name, import.meta.url)) });
+});
 async function logoutScreen(t) {
   const page = await start(t, 390, 844);
   const api = { logouts: [], saved: [], signed: true, ref: 'tester' };
@@ -1056,11 +1061,7 @@ async function logoutScreen(t) {
     }
     return send({});
   });
-  await page.context().route('http://localhost/magi-app/www/**', route => {
-    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
-    if (!['index.html', 'app.js', 'account.js', 'app-theme.js', 'share-image.js', 'web-history.js'].includes(name)) return route.abort();
-    return route.fulfill({ path: fileURLToPath(new URL('../../magi-app/www/' + name, import.meta.url)) });
-  });
+  await serveMagi(page);
   await page.reload();
   await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
   await page.evaluate(async () => {
@@ -1222,12 +1223,13 @@ test('アカウント: MAGI アプリでもサインアウト後に日本語で�
   });
   await page.goto('http://localhost/magi-app/www/');
   await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded);
-  await page.evaluate(() => { document.documentElement.lang = 'ja'; showAccountPanel(); });
+  await page.evaluate(() => { document.documentElement.lang = 'ja'; localStorage.setItem('tk.account.last_method', 'passkey'); showAccountPanel(); });
   await page.click('#agent-account-panel [data-value=logout]');
   await page.waitForFunction(() => !account.user);
   assert.equal(api.logouts.length, 1);
   assert.deepEqual(await page.evaluate(() => agentStoredSessions()), []);
   await page.evaluate(() => { if (!document.getElementById('agent-account-panel')) showAccountPanel(); });
+  assert.equal(await page.locator('#agent-account-panel [data-value=email] .account-last-badge').textContent(), '前回使用');
   for (const key of ['email', 'email-signup']) {
     await page.click('#agent-account-panel [data-value=' + key + ']');
     await page.waitForFunction(() => !accountBusy);
@@ -1255,8 +1257,9 @@ for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI �
     await page.evaluate(PHOTO);
     if (url !== page.url()) { await page.goto(url); await page.waitForFunction(() => account?.user && accountSyncing() && webHistory.loaded); }
     await page.evaluate(() => sessionStorage.setItem('tk.meditation.v1.tester', '3'));
-    await page.evaluate(() => { accountLogout(); });
+    await page.evaluate(() => { localStorage.setItem('tk.account.last_method', 'google'); accountLogout(); });
     await signedOut(page);
+    assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.last_method')), 'google'); // 「前回使用」の印は、サインアウトしても残す
     assert.deepEqual(api.logouts, [{ all: false }]);
     assert.deepEqual([await remains(page), await page.evaluate(() => [sessionStorage.getItem('tk.meditation.v1.tester'), Object.values({ ...localStorage }).some(value => /hoto|hello/.test(value))])], [NOTHING, [null, false]]);
     assert.ok(api.saved.some(item => item.id === 'chat:photo1' && item.body.history[0].content[0].type === 'image_url'));
@@ -1640,6 +1643,100 @@ async function switchScreen(t) {
     await press('switch');
   } };
 }
+// サインインの画面へ進んで戻る。書きかけと開いていたタブを、このタブに控えて戻す
+async function awayScreen(t, { user = null, url = 'http://localhost/' } = {}) {
+  const page = await start(t, 1280, 800), api = { ref: user, result: 'signed-in', next: 'alice', count: 0 };
+  await page.context().route('**/user/api/**', route => {
+    const req = route.request(), path = new URL(req.url()).pathname.split('/user/api/')[1], send = json => route.fulfill({ json });
+    if (path === 'session') return send({ enabled: true, csrf: 'token', methods: ['google', 'passkey'], user: api.ref ? { ref: api.ref, epoch: 1, name: api.ref, methods: ['google'] } : null });
+    if (path === 'login') { const to = '/' + (req.postDataJSON().page === 'magi' ? 'magi-app/www/' : ''); if (api.result === 'signed-in') api.ref = api.next; return send({ url: to + '?auth=' + ++api.count + (api.query || '') + '#account=' + api.result }); }
+    if (path === 'magi/sync') return send(req.method() === 'POST' ? { results: req.postDataJSON().items.map(({ id }) => ({ id, rev: 1, status: 'ok' })) } : { items: [], cursor: 0, more: false });
+    return send({});
+  });
+  await page.context().route('http://localhost/?*', route => route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' }));
+  await serveMagi(page);
+  await page.goto(url);
+  await page.waitForFunction(() => account && webHistory.loaded);
+  return { page, api };
+}
+const drafted = page => page.evaluate(() => [agentInput.value, attachments.map(a => a.name || a.thumb), sessionStorage.getItem('tk.signin.kept')]);
+const FILES = [{ kind: 'attachment', name: 'memo.txt', text: 'memo', truncated: false }, { url: 'data:image/jpeg;base64,AAAA', thumb: 'data:image/jpeg;base64,BBBB' }];
+const write = (page, text) => page.evaluate(([text, files]) => { agentInput.value = text; attachments = files; renderAttachTray(); }, [text, FILES]);
+const go = page => Promise.all([page.waitForEvent('load'), page.evaluate(() => { accountStart('login', 'google'); })]);
+
+for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI アプリ', 'http://localhost/magi-app/www/']]) for (const result of ['signed-in', 'denied', 'expired'])
+  test(`アカウント: サインインの画面から戻ると、書きかけと添付を1回だけ戻す（${name}・${result}）`, async t => {
+    const { page, api } = await awayScreen(t, { url }); api.result = result;
+    await write(page, 'half-written'); await go(page);
+    await page.waitForFunction(() => agentInput.value);
+    assert.deepEqual(await drafted(page), ['half-written', ['memo.txt', 'data:image/jpeg;base64,BBBB'], null]);
+    await page.reload(); await page.waitForFunction(() => account && webHistory.loaded); await page.waitForTimeout(200);
+    assert.deepEqual(await drafted(page), ['', [], null]);
+  });
+
+test('アカウント: サインイン中に書いたものは、別の人には戻さず、同じ人には戻す', async t => {
+  const { page, api } = await awayScreen(t, { user: 'alice' });
+  await write(page, 'for alice'); await go(page);
+  await page.waitForFunction(() => agentInput.value === 'for alice');
+  api.next = 'bob'; await go(page);
+  await page.waitForFunction(() => account?.user?.ref === 'bob' && webHistory.loaded); await page.waitForTimeout(300);
+  assert.deepEqual(await drafted(page), ['', [], null]);
+  // 期限切れのあとに進んでも、書いた人のものとして扱う。取り消して戻っただけなら、離れる前と同じに戻す
+  await write(page, 'for bob'); await page.evaluate(() => { localStorage.setItem('magi_sync_v1', JSON.stringify({ ...accountSync.state(), owner: 'alice', on: false })); accountSignedOut(); }); api.ref = null; api.result = 'denied'; await go(page);
+  await page.waitForFunction(() => agentInput.value === 'for bob'); assert.equal(await page.evaluate(() => account.user), null);
+  api.result = 'signed-in'; api.next = 'alice'; await go(page);
+  await page.waitForFunction(() => account?.user?.ref === 'alice' && webHistory.loaded); await page.waitForTimeout(300);
+  assert.deepEqual(await drafted(page), ['', [], null]);
+});
+
+test('アカウント: 一時チャットの中身は控えず、よけてある通常の書きかけは、ブラウザが画面ごと戻したときも戻す', async t => {
+  const { page } = await awayScreen(t);
+  await write(page, 'normal words'); await page.evaluate(async () => { await toggleAgentTemporary(); agentInput.value = 'secret words'; });
+  assert.deepEqual(await page.evaluate(() => { accountKeepDraft(); const kept = sessionStorage.getItem('tk.signin.kept'); return [kept.includes('normal words'), kept.includes('secret words')]; }), [true, false]);
+  await page.evaluate(() => { for (const type of ['pagehide', 'pageshow']) dispatchEvent(new PageTransitionEvent(type, { persisted: true })); });
+  await page.waitForFunction(() => agentInput.value === 'normal words' && !agentTemporary());
+  // 画面に残っていれば、控えは捨てるだけ
+  await page.evaluate(() => { accountKeepDraft(); agentInput.value = 'newer words'; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }); await page.waitForTimeout(200);
+  assert.deepEqual((await drafted(page)).toSpliced(1, 1), ['newer words', null]);
+});
+
+test('アカウント: 離れている間に別のタブが別の会話を開いていても、書きかけは元の会話か新しい会話に戻す', async t => {
+  const { page } = await awayScreen(t); const talk = text => [{ role: 'user', content: text }, { role: 'assistant', content: 'ok' }];
+  await page.evaluate(list => agentStoreSessions(list), [{ id: 'one', timestamp: 1, title: 'One', history: talk('one') }, { id: 'two', timestamp: 2, title: 'Two', history: talk('two') }]);
+  const back = () => page.evaluate(async () => { loadSavedSession('two'); await accountRestoreDraft(); return [currentSessionId, agentHistory.length, agentInput.value]; });
+  await page.evaluate(() => { loadSavedSession('one'); agentInput.value = 'about one'; accountKeepDraft(); });
+  assert.deepEqual(await back(), ['one', 2, 'about one']);
+  await page.evaluate(() => { resetAgent(true); agentInput.value = 'brand new'; accountKeepDraft(); });
+  const [id, length, value] = await back(); assert.ok(id !== 'two'); assert.deepEqual([length, value], [0, 'brand new']);
+});
+
+test('アカウント: 控えられないほど大きければ、進む前に聞き、やめれば残る', async t => {
+  const { page } = await awayScreen(t);
+  await write(page, 'x'); await page.evaluate(() => { attachments = [{ kind: 'attachment', name: 'big', text: 'x'.repeat(12e6) }]; });
+  let asked = ''; page.once('dialog', dialog => { asked = dialog.message(); dialog.dismiss(); });
+  await page.evaluate(() => accountStart('login', 'google'));
+  assert.match(asked, /too large to keep/); assert.equal(await page.evaluate(() => [agentInput.value, attachments.length, accountBusy].join()), 'x,1,false');
+});
+
+test('アカウント: サインインの画面から戻ると、開いていたタブと左右の分割と読んでいた位置を戻す', async t => {
+  const { page, api } = await awayScreen(t); api.result = 'denied';
+  await page.waitForFunction(() => booted);
+  await page.evaluate(async () => { await handleCommand('pages'); await handleCommand('timeline'); splitEditor(); await handleCommand('about'); activateGroup(groups[0]); group.editor.scrollTo({ top: 1e6, behavior: 'instant' }); });
+  const state = () => page.evaluate(() => ({ groups: groups.map(g => [g.tabs, g.active]), on: groups.indexOf(group), top: Math.round(groups[0].editor.scrollTop) }));
+  const before = await state(); assert.equal(before.groups.length, 2); assert.ok(before.top > 200, String(before.top));
+  // 「戻る」で ?cmd= のアドレスが読み直されても、開き直して位置を先頭へ戻さない
+  api.query = '&cmd=timeline'; await go(page); await page.waitForFunction(() => booted); await page.waitForTimeout(800);
+  assert.deepEqual(await state(), before);
+  // 戻る前に幅が狭くなって分けられなければ、選んでいた方を前に出して1つにまとめる
+  api.query = ''; await page.evaluate(() => activateGroup(groups[1])); await Promise.all([page.waitForEvent('load'), page.setViewportSize({ width: 390, height: 800 }), page.evaluate(() => { accountStart('login', 'google'); })]);
+  await page.waitForFunction(() => booted); const narrow = await state();
+  assert.deepEqual([narrow.groups.length, narrow.groups[0][1], before.groups.flatMap(g => g[0]).every(c => narrow.groups[0][0].includes(c))], [1, 'about', true]);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.signin.tabs')), null);
+  // 次に開いたときは、いつもの最初の画面
+  await page.goto('http://localhost/'); await page.waitForFunction(() => booted);
+  assert.deepEqual((await state()).groups, [[['welcome'], 'welcome']]);
+});
+
 const local = page => page.evaluate(() => [agentStoredSessions().map(row => row.id), localStorage.getItem('magi_memory_v1')]);
 const holds = (rows, text) => JSON.stringify(rows).includes(text);
 

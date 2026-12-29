@@ -47,6 +47,9 @@ const DAY = 86_400_000;
 const SESSION_IDLE = 30 * DAY, SESSION_MAX = 90 * DAY, TRANSACTION = 10 * 60_000, CONFIRM = 5 * 60_000, APP_CODE = 2 * 60_000, SAVING = 10 * 60_000, MAIL_CODE = 10 * 60_000;
 // メールのコードを待つ間は、送り直しても、サインインを始めてからここまで。アプリは、始めて15分を過ぎた戻りを受け取らない（magi-app/www/account.js）
 const CODE_UNTIL = { app: 14 * 60_000, web: 60 * 60_000 };
+// 認証の画面へ進んでから戻るまで。ブラウザのサインインと新規作成は、Auth0 が待つ最長（1時間）にそろえる（2026-12-29 の本人の決定）。先に切れると、Auth0 では登録まで済んだのに tk.st で断ることになる。
+// アプリは15分を過ぎた戻りを受け取らず、本人確認と方法の追加は開いたままの画面から使われないように、短いまま
+const spanOf = (intent, state) => intent === 'login' && markOf(state)[1] !== 'app' ? CODE_UNTIL.web : TRANSACTION;
 // Android アプリの合い鍵は、使うたびに期限を延ばす（設計書 4 の「MAGI のアプリ」）。ブラウザは上の2つのまま。
 // アプリの行は expires_at が created_at + SESSION_MAX より後になるので、列を足さずに見分けられる（APP_IDLE は SESSION_MAX より長くする）
 const APP_IDLE = 365 * DAY;
@@ -493,12 +496,12 @@ async function mayAdd(request, env, user, { intent, method, code }, log) {
 }
 // 途中の記録を置き、Auth0 の URL と、始めたブラウザに持たせる Cookie を返す
 async function begin(env, options, { intent, userId = null, method = null, browser = randomToken() }) {
-  const start = await authorizeRequest(env, options);
+  const start = await authorizeRequest(env, options), span = spanOf(intent, start.state);
   await env.DB.prepare(
     `INSERT INTO login_transactions (state_hash, browser_hash, intent, user_id, method, nonce, verifier, expires_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
-  ).bind(await sha256(start.state), await sha256(browser), intent, userId, method, start.nonce, start.verifier, Date.now() + TRANSACTION).run();
-  return { url: start.url, browser: cookie(BROWSER, browser, TRANSACTION / 1000) };
+  ).bind(await sha256(start.state), await sha256(browser), intent, userId, method, start.nonce, start.verifier, Date.now() + span).run();
+  return { url: start.url, browser: cookie(BROWSER, browser, span / 1000) };
 }
 
 // Android アプリのサインイン。アプリの中の画面（WebView）では Google に入れないので、端末のブラウザで開く。
@@ -579,7 +582,7 @@ async function callback(request, env, log, ctx) {
     ? toCode(env, notice, markOf(state)[1] || '', browser, false, langOfNonce(transaction.nonce)) : back(result, done);
   // そのトークンも頼んだ1回分なら、頼まずに1回だけやり直す。Auth0 で許可が外れていても、サインインは止めない。
   // ほかの名前の断りは、時間がたっていれば本人が画面で進んだあとなので、やり直さずに下で知らせる（短い間に本人が断られたときは、もう1回だけ画面が出る）
-  const refusal = params.get('error'), took = Date.now() - transaction.expires_at + TRANSACTION;
+  const started = transaction.expires_at - spanOf(transaction.intent, state), refusal = params.get('error'), took = Date.now() - started;
   const lang = langOfNonce(transaction.nonce);
   const asked = refusal && (API_REFUSALS.includes(refusal) || took < REFUSED_AT_ONCE) && ASKED.exec(transaction.nonce);
   if (asked && allowed(env, transaction.intent)) {
@@ -597,7 +600,6 @@ async function callback(request, env, log, ctx) {
   const verify = VERIFY.includes(transaction.intent);
   if (!allowed(env, transaction.intent) || pageOf(state) === APP_PATH && !appOpen(env)) return back('failed', done);
 
-  const started = transaction.expires_at - TRANSACTION;
   let identity;
   try { identity = await redeemCode(env, { code: params.get('code'), nonce: transaction.nonce, verifier: transaction.verifier, started, fresh: verify }); }
   catch (error) { log('redeem_failed', String(error?.code || error?.message).slice(0, 80)); return again('failed'); }
@@ -688,7 +690,8 @@ async function callback(request, env, log, ctx) {
   // パスワードを知った他人は、Auth0 の画面で、コードを聞かれる前に自分のパスキーを作れる。確かめていないパスキーが1つでもあれば（聞けないときも）、パスキーで入った人にも聞く
   // メールのコードは、前に入ったブラウザでも毎回聞く。認証アプリのコードは、初めてのブラウザのときだけ聞く（2026-12-28 の本人の決定。設計書「2つのコードの聞き方」）
   // Google などで入る人には、認証アプリを登録したときだけ聞く（2026-12-28 の本人の希望）。登録していない人にメールで送っても、その Google のアドレスに届くことが多く、LINE にはアドレスが無いことがある
-  const until = Math.min(limit, started + (page === 'app' ? CODE_UNTIL.app : CODE_UNTIL.web));
+  // ブラウザでは、1時間の終わり近くに戻った人にも、コード1つ分（10分）は残す
+  const until = Math.min(limit, page === 'app' ? started + CODE_UNTIL.app : Math.max(started + CODE_UNTIL.web, Date.now() + MAIL_CODE));
   // 「パスキーで続ける」から、またパスワードで入ってきた人の、前の分は残さない（toPasskey は、同じブラウザの印を使い続ける）
   const wait = extra => holdCode(env, browser, key, userId, { ...entry, until, ...extra });
   if (rescue) { await wait({ rescue, ten: await hasTotp(env, userId) }); log('code_asked', 'rescue'); return toCode(env, 'rescue', page, browser, false, lang); }

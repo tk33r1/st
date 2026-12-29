@@ -6,10 +6,16 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - API: `tk.st/user/*`（一覧は `src/index.js` の冒頭）
 - DB: D1 `tk-st-accounts-db`
 
+## サインインの画面へ進む間
+
+- ブラウザのサインインと新規作成は、始めてから1時間まで受け取る（`spanOf`。Auth0 が画面を待つ最長と同じ。2026-12-29 の本人の決定）。終わり近くに戻っても、コードには10分残す。アプリは、15分を過ぎた戻りを受け取らないので10分のまま。本人確認と方法の追加も、開いたままの画面から使われないように10分のまま。
+- 画面は、離れてから75分までの戻りを、このタブで始めたサインインとして扱う（`ACCOUNT_AWAY`）。
+- MAGI の書きかけ（文と添付）は `tk.signin.kept`、トップページで開いていたタブは `tk.signin.tabs` に、`sessionStorage` で控え、戻ったところで1回だけ戻す。取り消しても戻す。サインイン中に書いたものは、同じ人のときだけ戻す。一時チャットの中身は控えない。Android アプリは画面が残るので控えない。
+
 ## サインアウト
 
 - トップページと MAGI の `ACCOUNT_LOGOUT` が同じ判断をする。管理画面は同じタブの sessionStorage に対象と時刻を置いてトップページへ戻す。URL だけでは実行せず、60秒以内で同じ利用者のときだけ受け付ける。押す前に、ほかの端末からのサインアウトや期限切れでサインインが終わっていても、管理画面が最後に見ていた利用者（`user`）として同じ手順に進み、端末を片付ける（`accountResumeLogout`）。別の人がサインインしていれば、何もしない。
-- 先に全部同期し、端末には何も残さない（2026-12-28 の本人の希望）。`accountSyncAll` が、つながるかを確かめ、途中の回答を止め、一時チャットと設定の書きかけを閉じ、画面の会話を保存し、同期し、端末の内容がすべてアカウントにあること（`accountUnsaved`）を確かめる。同期の時刻だけでは判断しない。
+- 先に全部同期し、端末には何も残さない（2026-12-28 の本人の希望）。例外は「前回使用」の印（`tk.account.last_method`。方法の名前だけで、だれのものかは入れない）で、サインアウトしても残す（2026-12-29 の本人の希望）。`accountSyncAll` が、つながるかを確かめ、途中の回答を止め、一時チャットと設定の書きかけを閉じ、画面の会話を保存し、同期し、端末の内容がすべてアカウントにあること（`accountUnsaved`）を確かめる。同期の時刻だけでは判断しない。
 - 確かめられたら `POST logout` を送り、確かめた中身と同じときだけ端末から消す。ほかのタブには `BroadcastChannel`（`magi-tabs`）の `signedOut` で伝え、書きかけと一時チャットも片付ける。消すのを待つ間に書き始めた入力・設定は残して知らせる（`accountResetCleared`）。同期の削除要求は送らない。
 - 送れないものがあるとき（つながらない、期限切れ、保存量の上限、大きすぎる会話、選んでいないカスタム指示、保存した会話を開けない）だけ止まり、理由と「再試行・キャンセル・同期せずにサインアウト」を出す。共有の端末で終われなくならないように、出口は必ず1つ置く。「同期せずにサインアウト」は、端末にしかない内容も消す。
 - `POST logout` が届かないときも、この端末は片付ける。`tk.account.gone` に `ref` を残し、次に `GET session` が返ったところで `accountFinishGone` が終わらせる。それまではサインインしていないものとして見せ、新しいサインインの前にも終わらせる（トップページ・MAGI・`/account/` とも同じ）。全端末のサインアウトは、届くまで終えたことにしない。
@@ -81,6 +87,16 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）。GitHub の接続には、GitHub の Settings > Developer settings > OAuth Apps で作ったアプリを設定する。Authorization callback URL は同じ `https://auth.tk.st/login/callback`、Permissions は何も選ばない（公開プロフィールだけを受け取る）。LINE の接続には、LINE Developers で作った LINE ログインのチャネルを設定する。コールバック URL は同じで、チャネルを「公開」にするまで作った本人しか入れない
 4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。Attributes の Email で「Verify email on sign up」をオン、方法を OTP にする（コードを入れるまで利用者ができない。切ると、他人のアドレスで先に作れてしまうので切らない）。ほかの接続はこのアプリで切る
    - 画面の文言は、Branding > Universal Login > Edit text and translations で、日本語も英語も「サインイン」（Sign in）にそろえる。`login-id` の `forgotPasswordText`（「アカウントにサインインできませんか？」/ Can't sign in to your account?）は、`/account/` とメールの文が名前で引用しているので、変えたら `account/account.js` と `src/mail.js` も直す。既定に戻すと「ログイン」になる
+   - 説明の文は、テナント名（`${companyName}`）を使わず「tk.st」と書き、新しく作る操作は「新規作成」と呼ぶ（2026-12-29 の本人の決定）。変えるのは次の6つ。
+
+     | 画面 | 項目 | 日本語 | English |
+     | --- | --- | --- | --- |
+     | `login-id` | `description` | tk.st にサインインします。 | Sign in to tk.st. |
+     | `login-id`・`login-password` | `signupActionLinkText` | 新規作成 | Create an account |
+     | `login-password` | `description` | パスワードを入力してください。 | Enter your password. |
+     | `signup-id` | `title` | アカウントを新規作成 | Create an account |
+     | `signup-id` | `description` | tk.st のアカウントを作ります。 | Create your tk.st account. |
+     | `signup-password` | `description` | tk.st で使うパスワードを決めてください。 | Set your password for tk.st. |
 5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
    npx wrangler d1 create tk-st-accounts-db

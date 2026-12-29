@@ -2748,6 +2748,33 @@ test('静的セキュリティヘッダー（_headers）と英語規約ページ
   }
 });
 
+test('サインインの期限: ブラウザは1時間、アプリと本人確認は10分。終わり近くに戻っても、コードは10分使える', async () => {
+  const ctx = setup({ ...CODE, APP_SIGN_IN: 'true' }), db = ctx.env.DB.db, me = browser(ctx);
+  const left = used => Math.round((db.prepare('SELECT expires_at FROM login_transactions WHERE used = ?').get(used).expires_at - Date.now()) / 60000);
+  const pass = minutes => db.prepare('UPDATE login_transactions SET expires_at = expires_at - ?').run(minutes * 60000);
+  const PWD = { ...passkey, [VIA]: 'password' };
+  // 登録に手間取って、55分たってから戻る
+  const first = await me.start({ intent: 'signup' }); assert.equal(left(0), 60); pass(55);
+  assert.equal(await me.finish(first, PWD), 'created');
+  // 59分たって戻っても、メールのコードは10分使える
+  db.exec('DELETE FROM login_transactions'); const late = browser(ctx), url = await late.start(); pass(59);
+  assert.equal(await late.finish(url, PWD), '/user/code?s=sent'); assert.equal(left(5), 10);
+  // 始める前に Auth0 に入ったままだった分は、長くしても受け取らない
+  db.exec('DELETE FROM login_transactions'); const stale = browser(ctx);
+  assert.equal(await stale.finish(await stale.start(), { ...google, auth_time: nowSeconds() - 600 }), 'failed');
+  // 1時間を過ぎたら断る
+  const gone = browser(ctx), old = await gone.start(); pass(61); assert.equal(await gone.finish(old, google), 'expired');
+  db.exec('DELETE FROM login_transactions');
+  await browser(ctx).send('GET', '/user/api/app/start?' + new URLSearchParams({ intent: 'login', method: 'google', challenge: 'a'.repeat(43) }), { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } });
+  assert.equal(left(0), 10); db.exec('DELETE FROM login_transactions');
+  await me.session(); await me.start({ intent: 'delete' }); assert.equal(left(0), 10);
+});
+
+test('サインインの間に控える書きかけの扱いは、トップページとアプリで同一', () => {
+  const block = file => read(file).split('// ACCOUNT_KEEP_BEGIN')[1].split('// ACCOUNT_KEEP_END')[0].replaceAll('\r', '');
+  assert.equal(block('index.html'), block('magi-app/www/account.js'));
+});
+
 test('サインアウトの判断はトップページとアプリで同一', () => {
   const block = file => read(file).split('// ACCOUNT_LOGOUT_BEGIN')[1].split('// ACCOUNT_LOGOUT_END')[0].replaceAll('\r', '');
   assert.equal(block('index.html'), block('magi-app/www/account.js'));
