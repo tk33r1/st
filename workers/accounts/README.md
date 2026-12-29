@@ -138,7 +138,7 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 
 15. 「パスキーを追加」でパスキーを作るページ（使うときだけ）: 手順10・12のあとに、次の順に行う
     1. Auth0 の Applications > APIs > My Account API > **Application Access** で、手順1のアプリの User-Delegated Access に `create:me:authentication_methods` を足す（`read:me:authentication_methods` は残す）
-    2. Auth0 の Applications > 手順1のアプリ > Settings の Application URIs で、Allowed Origins (CORS) に `https://passkey.auth.tk.st` を足す。無いと、登録のときに Auth0 が断る（ログの `passkey_add_failed`）
+    2. Auth0 の Applications > 手順1のアプリ > Settings の **Cross-Origin Authentication** で、Allow Cross-Origin Authentication をオンにし、Allowed Origins (CORS) に `https://passkey.auth.tk.st` を足す（オフの間は入力できない。[サポートの記事](https://support.auth0.com/center/s/article/auth0-myaccount-api-passkey-enrollment-returns-unexpected-registration-response-origin-error)）。Allowed Web Origins は空のままにする。無いと、登録のときに Auth0 が断る（ログの `passkey_add_failed`）
     3. `PASSKEY_ADD` が `"false"` のまま Worker を出す。`passkey.auth.tk.st` の DNS の行と証明書は、このとき Cloudflare が作る（[Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)）
     4. `https://passkey.auth.tk.st/` が開くことを確かめてから、`PASSKEY_ADD` を `"true"` にして出し直す
 
