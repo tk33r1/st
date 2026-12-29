@@ -435,7 +435,10 @@ test('サインイン、2つの方法、認証アプリ、2つのパスキー、
   api.passkey.passkeys = [{ id: 'k3', synced: false, sure: false }]; // 未確認のものでは取れない
   await checkManage();
   assert.deepEqual(await got(page), ['app', 'dup', 'two']);
-  api.passkey.passkeys = [{ id: 'k3', synced: false, sure: true }];
+  api.passkey.passkeys = [{ id: 'k3', synced: false, sure: true }]; // Google が残っている間は、全体が AAL1 なので取れない
+  await checkManage();
+  assert.deepEqual(await got(page), ['app', 'dup', 'two']);
+  Object.assign(api, { methods: ['passkey'] }); api.passkey.gate = 'shut';
   await checkManage();
   await page.waitForFunction(() => !!achState.got.aal);
   assert.ok(await page.evaluate(() => achToasts.some(a => a.id === 'aal') || document.querySelector('.ach-toast-open')?.textContent.includes('難攻不落')));
@@ -455,22 +458,30 @@ test('なくした「戸締まり」の記録は「二重の扉」に替えて�
   assert.doesNotMatch(await page.evaluate(() => achievementsHTML()), /戸締まり/);
 });
 
-test('アカウントの管理は、使える方法にだけ AAL の目安を出す', async t => {
+test('アカウントの管理は、いちばん弱い方法に合わせた全体の強さと、使える方法ごとの AAL の目安を出す', async t => {
   const { api, context } = await start(t);
-  Object.assign(api, { ref: 'alice', methods: ['google', 'passkey'] });
+  api.ref = 'alice';
   const page = await context.newPage();
-  const levels = async passkey => {
-    api.passkey = { passkey: passkey.passkeys.length > 0, emails: {}, totp: { on: false }, ...passkey };
+  const levels = async (methods, passkey) => {
+    api.methods = methods;
+    api.passkey = passkey && { passkey: passkey.passkeys.length > 0, emails: {}, totp: { on: false }, ...passkey };
     await page.goto('about:blank');
     await page.goto(manageUrl);
-    await page.waitForFunction(() => [...document.querySelectorAll('.account-item')].length > 3 && !document.body.textContent.includes('確認しています'));
-    return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.account-item:has(.account-aal)')].map(item => [item.querySelector('strong').textContent, item.querySelector('.account-aal').textContent])));
+    await page.waitForFunction(() => document.querySelectorAll('.account-item').length > 3 && !document.body.textContent.includes('確認しています'));
+    return page.evaluate(() => {
+      const whole = [...document.querySelectorAll('h3')].find(h => h.textContent === '全体の強さ')?.nextElementSibling.querySelector('strong').textContent;
+      return [whole || '', Object.fromEntries([...document.querySelectorAll('.account-item')].map(item => [item.querySelector('strong')?.textContent, /AAL\d$/.exec(item.querySelector('strong + span')?.textContent)?.[0]]).filter(([, level]) => level))];
+    });
   };
-  assert.deepEqual(await levels({ password: true, gate: null, passkeys: [] }), { Google: 'AAL1', パスワード: 'AAL1' });
-  // パスワードがオフの間は、パスワードに出さない。同期するか分からなければ AAL2、セキュリティキーは AAL3
-  assert.deepEqual(await levels({ password: true, gate: 'shut', passkeys: [
-    { id: 'a', name: '同期', synced: true }, { id: 'b', name: '不明', synced: null }, { id: 'c', name: '非同期', synced: false }, { id: 'd', name: '鍵', synced: null, store: 'Security key' }, { id: 'e', name: 'だれか', synced: false, sure: false },
-  ] }), { Google: 'AAL1', 同期: 'AAL2', 不明: 'AAL2', 非同期: 'AAL3', 鍵: 'AAL3' });
-  assert.deepEqual(await levels({ password: null, gate: null, passkeys: [] }), { Google: 'AAL1' }); // あるか分からないパスワードにも出さない
-  assert.deepEqual(await levels({ password: true, gate: 'open', left: 60000, passkeys: [{ id: 'a', name: '同期', synced: true }] }), { Google: 'AAL1', パスワード: 'AAL1', 同期: 'AAL2' });
+  const [synced, unknown, hard, usb] = [{ id: 'a', name: '同期', synced: true }, { id: 'b', name: '不明', synced: null }, { id: 'c', name: '非同期', synced: false }, { id: 'd', name: '鍵', synced: null, store: 'Security key' }];
+  assert.deepEqual(await levels(['google', 'passkey'], { password: true, gate: null, passkeys: [] }), ['AAL1', { Google: 'AAL1', パスワード: 'AAL1' }]);
+  assert.deepEqual(await levels(['google', 'passkey'], { password: true, gate: 'shut', passkeys: [synced, hard] }), ['AAL1', { Google: 'AAL1', 同期: 'AAL2', 非同期: 'AAL3' }]);
+  // オフのパスワードは数えない。オンの間は AAL1 に下がる
+  assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', passkeys: [synced, unknown, hard, usb] }), ['AAL2', { 同期: 'AAL2', 不明: 'AAL2', 非同期: 'AAL3', 鍵: 'AAL3' }]);
+  assert.deepEqual(await levels(['passkey'], { password: true, gate: 'shut', passkeys: [hard, usb] }), ['AAL3', { 非同期: 'AAL3', 鍵: 'AAL3' }]);
+  assert.deepEqual(await levels(['passkey'], { password: true, gate: 'open', left: 60000, passkeys: [hard] }), ['AAL1', { パスワード: 'AAL1', 非同期: 'AAL3' }]);
+  // パスワードがあるか分からないときと、一覧を読めないときは、全体の強さを出さない
+  assert.deepEqual(await levels(['passkey'], { password: null, gate: null, passkeys: [hard] }), ['', { 非同期: 'AAL3' }]);
+  assert.deepEqual(await levels(['passkey'], null), ['', {}]);
+  assert.deepEqual(await levels(['google'], null), ['AAL1', { Google: 'AAL1' }]);
 });
