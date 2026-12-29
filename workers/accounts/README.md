@@ -19,7 +19,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 - 確かめられたら `POST logout` を送り、確かめた中身と同じときだけ端末から消す。ほかのタブには `BroadcastChannel`（`magi-tabs`）の `signedOut` で伝え、書きかけと一時チャットも片付ける。消すのを待つ間に書き始めた入力・設定は残して知らせる（`accountResetCleared`）。同期の削除要求は送らない。
 - 送れないものがあるとき（つながらない、期限切れ、保存量の上限、大きすぎる会話、選んでいないカスタム指示、保存した会話を開けない）だけ止まり、理由と「再試行・キャンセル・同期せずにサインアウト」を出す。共有の端末で終われなくならないように、出口は必ず1つ置く。「同期せずにサインアウト」は、端末にしかない内容も消す。
 - `POST logout` が届かないときも、この端末は片付ける。`tk.account.gone` に `ref` を残し、次に `GET session` が返ったところで `accountFinishGone` が終わらせる。それまではサインインしていないものとして見せ、新しいサインインの前にも終わらせる（トップページ・MAGI・`/account/` とも同じ）。全端末のサインアウトは、届くまで終えたことにしない。
-- 「アカウントの切り替え」も、進む前に同じ `accountSyncAll` を通す。送れなければ進まない。
+- 「アカウントの切り替え」も、進む前に同じ `accountSyncAll` を通す。送れなければ進まない。選ぶ画面では、今のサインインに使った方法に「現在使用」と付ける（2026-12-29 の本人の希望）。`GET /user/api/session` の `user.by`（サインインの記録にある方法）を使い、それが無い古いサインインだけ `tk.account.last_method` で補う。どちらも無いか、このアカウントにつながっていない方法なら付けない。
 - 別の人の内容が端末に残っているときは、送りも消しもせずにサインアウトし、残っていると知らせる。別の端末を遠隔でサインアウトしても、その端末の保存内容は消えない。
 - Android アプリと端末のブラウザのセッションは別。サインアウトしても、認証アプリのコードを入れたブラウザは覚えておく（すべての端末のサインアウトで忘れる）。メールのコードは、毎回聞く。前の画面が送る `forget` は読まない。
 - 公開は accounts Worker → 画面の順。スキーマ変更なし。
@@ -88,7 +88,7 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）。GitHub の接続には、GitHub の Settings > Developer settings > OAuth Apps で作ったアプリを設定する。Authorization callback URL は同じ `https://auth.tk.st/login/callback`、Permissions は何も選ばない（公開プロフィールだけを受け取る）。LINE の接続には、LINE Developers で作った LINE ログインのチャネルを設定する。コールバック URL は同じで、チャネルを「公開」にするまで作った本人しか入れない
 4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。Attributes の Email で「Verify email on sign up」をオン、方法を OTP にする（コードを入れるまで利用者ができない。切ると、他人のアドレスで先に作れてしまうので切らない）。ほかの接続はこのアプリで切る
    - 画面の文言は、Branding > Universal Login > Edit text and translations で、日本語も英語も「サインイン」（Sign in）にそろえる。`login-id` の `forgotPasswordText`（「アカウントにサインインできませんか？」/ Can't sign in to your account?）は、`/account/` とメールの文が名前で引用しているので、変えたら `account/account.js` と `src/mail.js` も直す。既定に戻すと「ログイン」になる
-   - 説明の文は、テナント名（`${companyName}`）を使わず「tk.st」と書き、新しく作る操作は「新規作成」と呼ぶ（2026-12-29 の本人の決定）。変えるのは次の6つ。
+   - 説明の文は、テナント名（`${companyName}`）を使わず「tk.st」と書き、新しく作る操作は「新規作成」と呼ぶ（2026-12-29 の本人の決定）。変えるのは次のとおり。`pageTitle` は、うしろの「| ${clientName}」を残す。
 
      | 画面 | 項目 | 日本語 | English |
      | --- | --- | --- | --- |
@@ -97,7 +97,12 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
      | `login-password` | `description` | パスワードを入力してください。 | Enter your password. |
      | `signup-id` | `title` | アカウントを新規作成 | Create an account |
      | `signup-id` | `description` | tk.st のアカウントを作ります。 | Create your tk.st account. |
+     | `signup-id` | `pageTitle` | アカウントを新規作成 | Create an account |
+     | `signup-password` | `title` | アカウントを新規作成 | Create an account |
      | `signup-password` | `description` | tk.st で使うパスワードを決めてください。 | Set your password for tk.st. |
+     | `signup-password` | `pageTitle` | パスワードを決める | Create a password |
+     | `passkey-enrollment`・`passkey-enrollment-local` | `description` | tk.st で使うパスキーを作ります。 | Create a passkey for tk.st. |
+     | `email-identifier-challenge` | `invalid-user` | （既定の文の「サインアップ」だけを「新規作成」に替える） | Account not found. Go back and select Create an account. |
 5. D1 を作り、出力の `database_id` を `wrangler.toml` に貼る（2026-12-23 に作成済み）
    ```bash
    npx wrangler d1 create tk-st-accounts-db

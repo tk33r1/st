@@ -1618,7 +1618,7 @@ async function switchScreen(t) {
   await page.context().route('**/user/api/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname.split('/user/api/')[1], ref = req.headers()['x-st-account'];
     const send = (json, status = 200) => route.fulfill({ json, status });
-    if (path === 'session') return send({ enabled: true, csrf: 'token', methods: ['google', 'github', 'passkey'], user: { ref: api.ref, epoch: 1, name: api.ref, methods: ['google'] } });
+    if (path === 'session') return send({ enabled: true, csrf: 'token', methods: ['google', 'github', 'passkey'], user: { ref: api.ref, epoch: 1, name: api.ref, methods: api.methods || ['google'], ...api.by && { by: api.by } } });
     if (path === 'login') { api.logins.push(req.postDataJSON()); return send({ url: '/?auth=' + api.logins.length + '#account=' + api.result }); }
     if (path === 'logout') { api.logouts++; return send({ user: null }); }
     if (ref !== api.ref) return send({ error: 'account_changed' }, 409);
@@ -1747,7 +1747,7 @@ test('アカウントの切り替え: 送り切ってから入れ替え、前の
   // 説明は付けない（先に全部同期するので、知らせることがない）。下はサインインの画面と同じ「サインインできない場合」
   assert.equal(await page.locator('#account-options .account-lead').count(), 0);
   assert.equal(await page.locator('#account-options .account-help').count(), 1);
-  assert.equal(await page.locator('#account-options .account-last-badge').count(), 0);
+  assert.equal(await page.locator('#account-options .account-last-badge').count(), 0); // どの方法で入ったかの記録が無いブラウザ
   await afterLayout(page); // 動きを減らす設定では、幅が次の描画で決まる
   const box = await page.locator('#site-account').evaluate(el => ({ name: el.className, scroll: el.scrollWidth, client: el.clientWidth, width: el.offsetWidth, bottom: el.getBoundingClientRect().bottom, screen: [innerWidth, innerHeight] }));
   assert.ok(box.scroll <= box.client && box.width === 336 && box.bottom <= 740, JSON.stringify(box));
@@ -1870,6 +1870,31 @@ test('アカウントの切り替え: 認証の画面にいる間に別のタブ
   await tab.waitForFunction(() => account.user.ref === 'bob' && !agentStoredSessions().length);
   await tab.evaluate(() => runAccountSync());
   assert.ok(!holds(api.saved.bob, 'alice'));
+});
+
+test('アカウントの切り替え: 今のサインインに使った方法だけに「現在使用」と付け、替えたら付け替え、取りやめたら変えない', async t => {
+  const { page, api, ready, press, open } = await switchScreen(t); api.methods = ['google', 'github', 'passkey'];
+  const badges = () => page.locator('#account-options .account-last-badge').evaluateAll(all => all.map(el => [el.closest('button').dataset.value, el.textContent]));
+  const shown = async () => { await page.evaluate(() => { if (accountDialog.open) accountDialog.close(); }); await open(); return badges(); };
+  await page.evaluate(() => localStorage.setItem('tk.account.last_method', 'google')); await page.reload(); await ready('alice');
+  assert.deepEqual(await shown(), [['google', 'Current']]);
+  await press('github'); await page.waitForURL('**/?auth=1'); await ready('bob');
+  assert.deepEqual(await shown(), [['github', 'Current']]);
+  // 「現在使用」の付いたボタンも、そのまま押せる（同じ方法の別のアカウントへ替える人）。取りやめたら、今の方法のまま
+  api.result = 'denied'; await press('github'); await page.waitForURL('**/?auth=2'); await ready('bob'); await page.waitForFunction(() => accountDialog.open);
+  assert.deepEqual(await badges(), [['github', 'Current']]); assert.equal(api.logins.length, 2);
+  // メールアドレスで入った人。いちばん長いボタンでも、狭い画面で文と重ならず1行に収まる
+  await page.evaluate(() => { localStorage.setItem('tk.account.last_method', 'passkey'); });
+  for (const [lang, word] of [['en', 'Current'], ['ja', '現在使用']]) {
+    await page.evaluate(lang => setLanguage(lang), lang); assert.deepEqual(await shown(), [['email', word]]); await afterLayout(page);
+    const at = await page.locator('#account-options [data-value="email"]').evaluate(el => { const range = document.createRange(); range.selectNodeContents(el.querySelector('.setting-name').firstChild); const lines = [...range.getClientRects()], badge = el.querySelector('.account-last-badge').getBoundingClientRect(), box = el.getBoundingClientRect(); return { tops: new Set(lines.map(line => Math.round(line.top))).size, gap: badge.left - Math.max(...lines.map(line => line.right)), inside: badge.right <= box.right && badge.top >= box.top }; });
+    assert.ok(at.tops === 1 && at.gap >= 0 && at.inside, lang + JSON.stringify(at));
+  }
+  // 端末の記録と違えば、サーバーの記録に合わせる（サインインから戻ったところで通信が切れると、端末には前の方法が残る）
+  api.by = 'google'; await page.reload(); await ready('bob'); assert.deepEqual(await shown(), [['google', '現在使用']]); api.by = null;
+  // このアカウントにつながっていない方法の記録には付けない
+  api.methods = ['google']; await page.reload(); await ready('bob');
+  assert.deepEqual(await shown(), []);
 });
 
 // 切り替えの控えに、確かめた中身の印が入らない（待つ間に中身が変わったときと同じく、前の人の内容が端末に残る）

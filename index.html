@@ -3384,7 +3384,7 @@
     #site-account.centered #account-options .account-divider::before, #site-account.centered #account-options .account-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border-color) }
     #site-account.centered #account-options .account-button { position: relative; justify-content: center; min-height: 44px; margin-top: var(--space-10); padding: var(--space-8) 44px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-color); color: var(--text-color); font-weight: 600; text-align: center; text-wrap: balance; word-break: auto-phrase; transition: background-color var(--duration-fast), border-color var(--duration-fast), filter var(--duration-fast) }
     #site-account.centered #account-options .account-button:hover:not(:disabled) { background: var(--surface-hover); border-color: color-mix(in srgb, var(--primary-color) 45%, var(--border-color)) }
-    #site-account.centered #account-options .account-button.has-last { padding-right: 76px }
+    #site-account.centered #account-options .account-button:is(.has-last, .has-current) { padding-right: 76px }
     #site-account.centered #account-options :is(.account-button, .account-alert):first-child { margin-top: var(--space-16) }
     #site-account.centered #account-options .account-button svg { position: absolute; left: 15px; width: var(--icon-md); height: var(--icon-md) }
     #site-account.centered #account-options .account-button:not([data-value^="email"]) svg { stroke: none }
@@ -3395,6 +3395,7 @@
     @keyframes account-spin { to { transform: rotate(360deg) } }
     @media (prefers-reduced-motion: reduce) { #site-account.centered #account-options .account-spinner { animation: none; border-right-color: currentColor } }
     #site-account.centered #account-options .has-last { border-color: var(--primary-color) }
+    #site-account.centered #account-options .has-current .account-last-badge { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); color: var(--secondary-color) }
     #site-account.centered #account-options [data-value="email-signup"]:hover { text-decoration: underline }
     .account-help { color: var(--secondary-color); font-size: var(--fs-xs); line-height: var(--leading-body); text-align: left }
     .account-help summary { padding: var(--space-8) 0; cursor: pointer; text-align: center; list-style-position: inside }
@@ -3404,7 +3405,7 @@
     #site-account.centered #account-options .account-button[data-value="email-signup"] { padding: var(--space-6); border-color: transparent; margin-top: var(--space-4); background: transparent; color: var(--primary-color) }
     @media (max-width: 360px) {
       #site-account.sign-in #account-options { padding-inline: var(--space-16) }
-      #site-account.sign-in #account-options .account-button.has-last { padding-right: 68px }
+      #site-account.sign-in #account-options .account-button:is(.has-last, .has-current) { padding-right: 68px }
     }
     /* 確認画面は、文が長いので左にそろえる */
     #site-account.centered:not(.sign-in) .layout-head { align-items: flex-start; padding-right: 52px; text-align: left }
@@ -20931,14 +20932,15 @@ async function accountRestoreDraft(known = false) {
           text(tr('Sign-in is currently unavailable. Try again later.', '現在サインインを受け付けていません。時間をおいてお試しください。'), 'account-alert');
           return;
         }
-        const lastMethod = choosing ? null : safeGet(accountLastMethodKey); // 切り替えでは、今のアカウントの方法を勧めない
+        // 切り替えでは、今のサインインに使った方法に「現在使用」と付ける（勧める印ではないので、枠は目立たせない）。サーバーの記録が無い古いサインインだけ、端末の記録で補う。このアカウントにつながっていない方法には付けない
+        const last = choosing && user.by || safeGet(accountLastMethodKey), lastMethod = choosing && !user.methods.includes(last) ? null : last;
         const start = (intent, method, value) => accountStart(intent, method, undefined, value, choosing ? accountPrepareSwitch : null);
         const addBadge = (btn, method) => {
           if (lastMethod !== method || accountBusyValue === btn.dataset.value) return;
-          btn.classList.add('has-last');
+          btn.classList.add(choosing ? 'has-current' : 'has-last');
           const badge = document.createElement('span');
           badge.className = 'account-last-badge';
-          badge.textContent = tr('Last used', '前回使用');
+          badge.textContent = choosing ? tr('Current', '現在使用') : tr('Last used', '前回使用');
           btn.append(badge);
         };
         const socials = accountOffered().filter(method => method !== 'passkey');
