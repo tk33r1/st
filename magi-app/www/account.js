@@ -656,6 +656,38 @@ function accountExitControls(container, addButton, cancel) {
   if (!others) say(tr('Chats that are only on this device will be deleted.', 'この端末にしかない会話は消えます。'), 'account-small');
 }
 // ACCOUNT_LOGOUT_END
+// ACCOUNT_KEEP_BEGIN（トップページと MAGI のウェブ版で共通。サインインの画面へ進むとページごと離れるので、MAGI の書きかけをこのタブに控え、戻ったところで1回だけ戻す）
+const accountKeptKey = 'tk.signin.kept';
+const ACCOUNT_AWAY = 75 * 60000; // 認証の画面で最長1時間と、そのあとのコードの10分
+function accountForgetKept() { try { sessionStorage.removeItem(accountKeptKey); } catch (_) {} }
+// 控えられたら true。一時チャットの中身は控えず（離れると消える約束）、よけてある通常チャットの書きかけだけを控える
+function accountKeepDraft() {
+  accountForgetKept();
+  const saved = agentTemporary() ? agentPrivacyState.suspended : null;
+  if (agentTemporary() && (!saved || saved.deleted)) return true;
+  const draft = saved ? saved.draft : agentInput.value, list = saved ? saved.attachments : attachments;
+  if (!draft.trim() && !list.length) return true;
+  const files = list.map(a => a.kind === 'attachment' ? a : { url: a.url, thumb: a.thumb });
+  try {
+    sessionStorage.setItem(accountKeptKey, JSON.stringify({ at: Date.now(), ref: account?.user?.ref || '', id: saved ? saved.id : currentSessionId, draft, files }));
+    return true;
+  } catch (_) { return false; } // 添付が大きくて入らないか、保存できないブラウザ
+}
+// サインインする前に書いたものは、すぐに戻して続けてもらう。サインイン中に書いたものは、いまの人が分かってから（known）、同じ人のときだけ戻し、別の人には見せない
+async function accountRestoreDraft(known = false) {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(accountKeptKey)); } catch (_) {}
+  if (kept?.ref && !known) return;
+  accountForgetKept();
+  if (!kept || !(Date.now() - kept.at < ACCOUNT_AWAY) || kept.ref && kept.ref !== account?.user?.ref) return;
+  if (webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
+  if (kept.ref && kept.ref !== account?.user?.ref || agentTemporary() || agentBusy || agentInput.value || attachments.length) return; // 待つ間に始めた操作を上書きしない
+  if (kept.id && kept.id !== currentSessionId) loadSavedSession(kept.id); // 離れている間に、別のタブが別の会話を開いていた
+  agentInput.value = String(kept.draft || '');
+  attachments = Array.isArray(kept.files) ? kept.files : [];
+  renderAttachTray(); fitAgentInput(); renderAgentSuggest();
+}
+// ACCOUNT_KEEP_END
 // サインインのボタンのマーク（Iconify の logos と simple-icons、CC0）
 const ACCOUNT_ICONS = {
   google: '<svg aria-hidden="true" viewBox="0 0 256 262"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></svg>',
@@ -1003,6 +1035,7 @@ const accountBase64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\
 const accountPlugin = () => window.Capacitor?.Plugins?.MagiAccount;
 async function accountStart(intent, method, buttonValue = '') {
   if (accountBusy) return;
+  if (!nativeAndroid && !accountKeepDraft() && !confirm(tr('Your unsent message or attachments are too large to keep while you sign in. Continue without them?', '書きかけの質問か添付が大きいため、サインインの間は残せません。破棄して進みますか？'))) return; // アプリの画面は残るので、控えない
   accountBusy = true; accountBusyValue = buttonValue; setAccountNote(''); renderAccount();
   try {
     if (!agentTemporary()) syncCurrentToSaved(); // 画面を離れるので、今の会話を保存しておく
@@ -1023,6 +1056,7 @@ async function accountStart(intent, method, buttonValue = '') {
     if (method) accountStore(accountPendingMethodKey, method);
     location.assign(url);
   } catch (error) {
+    accountForgetKept();
     accountBusy = false; accountBusyValue = '';
     setAccountNote(error.status === 429 ? tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。')
       : tr('Could not open the sign-in page. Try again later.', 'サインインの画面を開けませんでした。時間をおいてお試しください。'), 'error');
@@ -1273,6 +1307,7 @@ function renderAccount() {
 
 async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$/.exec(location.hash)?.[1], retried = false) {
   if (result && !retried) history.replaceState(history.state, '', location.pathname + location.search);
+  if (!nativeAndroid && !retried) accountRestoreDraft();
   try { await refreshAccount(); }
   catch (_) {
     // つながらなければ入口を出さず、つながったときか、画面に戻ったときにやり直す
@@ -1286,8 +1321,9 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
     document.addEventListener('visibilitychange', retry);
     return;
   }
+  if (!nativeAndroid) await accountRestoreDraft(true);
   if (!nativeAndroid && webHistory && !webHistory.loaded) await webHistory.ready.catch(() => {});
-  if (result) { const started = Date.now() - accountStored(accountStartKey) < 3600000; accountStore(accountStartKey, null); accountArrived(result, started); } else { accountAutoSync(false, true); renderAccount(); }
+  if (result) { const started = Date.now() - accountStored(accountStartKey) < ACCOUNT_AWAY; accountStore(accountStartKey, null); accountArrived(result, started); } else { accountAutoSync(false, true); renderAccount(); }
   accountTouch(1500);
   // 開いたままで何もしていない間は、通信しない。ほかの端末の変更は、画面を触ったときに受け取る（続けて使っている間は、多くても1分に1回）
   for (const type of ['pointerdown', 'keydown', 'focusin']) document.addEventListener(type, () => {
@@ -1305,7 +1341,7 @@ async function initAccount(result = nativeAndroid ? null : /^#account=([a-z-]+)$
 // 認証の画面から「戻る」で復元されたページは、押せないままの状態で止まっている
 window.addEventListener('pageshow', event => {
   if (!event.persisted || !account) return;
-  accountBusy = false; accountBusyValue = '';
+  accountBusy = false; accountBusyValue = ''; accountForgetKept();
   refreshAccount().catch(() => {}).then(() => renderAccount());
 });
 if (accountSync) initAccount();
