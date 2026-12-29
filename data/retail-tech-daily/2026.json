@@ -1,5 +1,159 @@
 [
   {
+    "date": "20261229",
+    "title": "2026年12月29日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "ドン・キホーテでリアル脱出ゲームを活用した体験型リテールメディアが始まり、店舗での体験そのものを広告接点にする動きが広がっている。 セルフレジをめぐる生活者の反応は、万引きの疑いや操作しにくさなど、運用と体験設計の課題が依然として大きいことを示している。",
+    "count": 6,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ドン・キホーテでリアル脱出ゲームを活用した体験型リテールメディアが始まり、店舗での体験そのものを広告接点にする動きが広がっている。",
+      "セルフレジをめぐる生活者の反応は、万引きの疑いや操作しにくさなど、運用と体験設計の課題が依然として大きいことを示している。",
+      "スキャン不要の無人決済店や無人店舗の展開が続き、人手に頼らない店舗運営が都心と地方の両方で現実味を帯びている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "リアル脱出ゲーム「謎にまみれたドン・キホーテからの脱出」で体験型リテールメディアが提供開始",
+        "original_title": "",
+        "source": "北海道新聞デジタル",
+        "source_id": "JP-01",
+        "summary": "リアル脱出ゲーム「謎にまみれたドン・キホーテからの脱出」を活用した、新たな体験型リテールメディアの提供が始まった。画面上の広告とは異なり、買い物客が店内を実際に回遊しながら謎解きに参加する体験そのものを、広告の接点として設計している点が特徴だ。北海道新聞デジタルが報じた。店舗空間を媒体として活かす試みとして注目される。",
+        "why_it_matters": "リテールメディアは、デジタル画面での配信から店舗体験そのものを媒体化する方向へ広がりつつある。ゲーム型の回遊施策は、滞在時間の延長や売場の見直しと組み合わせることで、広告主にとって効果を把握しやすい接点になり得る。店舗ならではの空間や体験をどう商品化し、成果を測定できる形にするかが今後の論点だ。",
+        "tags": [
+          "リテールメディア",
+          "体験型広告",
+          "店内回遊"
+        ],
+        "search_terms": [
+          "体験型リテールメディア",
+          "experiential retail media",
+          "リアル脱出ゲーム 店舗",
+          "in-store game marketing"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNSnVXQUR4dTkzTlNxcUNGdEx0Q2dLVjFXQVhUTG5CWlJ0bHFPOTZ4MVRscE9GUDh5X0RfRWJseXVtYnBXTzJvdzhkNkFSRmNqaXYyVkVPQmpnVXlsbzdsV2JVLXNtUnljR1dvSkhRTGtaYnVPTkZBY3ZWRnNmWDUwZEpEa3RhUTls?oc=5",
+        "source_pub_ts": 1798494897
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "「その豆腐、通しましたか？」セルフレジで万引きを疑われた男性の投稿に反響",
+        "original_title": "",
+        "source": "Yahoo!ニュース",
+        "source_id": "JP-02",
+        "summary": "セルフレジで商品を通したかどうかをめぐり、万引きを疑われた男性が、会計後のレシートを見ると…という内容の投稿をしたことがSNSで話題になった。投稿には共感や疑問などさまざまな反応が寄せられている。西日本新聞meの話題班特集で取り上げられた。セルフレジの運用では、疑いを向けられた客の心理的な負担も見過ごせない課題として浮かび上がっている。",
+        "why_it_matters": "セルフレジは効率化の一方で、スキャン漏れや操作の行き違いが不信感に直結しやすい。店舗側は防犯カメラや精算後の確認の仕組みを整えつつ、疑われた客の体験を損なわない案内や声かけを設計する必要がある。レシートや商品情報を分かりやすく示す工夫は、誤解を防ぐ小さなDXの余地でもある。",
+        "tags": [
+          "セルフレジ",
+          "SNS反響",
+          "防犯・信頼"
+        ],
+        "search_terms": [
+          "セルフレジ 万引き疑い",
+          "self-checkout shoplifting suspicion",
+          "セルフレジ 客の反応",
+          "self-checkout customer backlash"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE5leWU5RzNTWHpId0NzUGVMZnpoZ1JTeDdsdjlZWEFsY3FlZXNiVmpvcTFsbEVIZlJwOHFmcDFzNDlCRmtPdExObk4yUEotTFZqZjBfTlVVdXZUUTE4ZVVySk1hQzZUMjltNnJZWnQxV3RlUHQ2b2hpSGVFYUxfaE0?oc=5",
+        "source_pub_ts": 1798468200
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "ファミマの新型POSレジ導入で、利用者から操作しにくさを指摘する声",
+        "original_title": "",
+        "source": "X",
+        "source_id": "JP-05",
+        "summary": "ファミマの新型POSレジが導入されたことを受け、利用者から操作のしにくさを指摘する声がSNS上に投稿された。レジ画面の操作性は会計のスピードや利用者の満足度に直結する要素である。X上の投稿として広がっており、現場の声を集める段階の反応といえる。新しい仕組みへの慣れや、店員と客それぞれの使い方の違いも背景にあるとみられる。",
+        "why_it_matters": "新型レジの刷新は決済や販促機能の高度化を支える一方で、一般客の操作負荷を増やすと受け止められやすい。導入直後の反応を踏まえ、画面導線の改善や、有人とセルフの切り替えに関する案内を丁寧に行うことが定着の鍵になる。利用者の使いやすさを起点にした設計が、店舗DXの成否を左右する。",
+        "tags": [
+          "POSレジ",
+          "UX",
+          "SNS反響"
+        ],
+        "search_terms": [
+          "新型POSレジ 操作性",
+          "new POS register usability",
+          "コンビニ レジ 不満",
+          "convenience store POS feedback"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE5VYTFmUmdTZTZSOGxaREJQZXJCb3JxcW8ybk15eHJlWl9wREJGVkdRbUF4YUM1Y1ViZG1NdUtQSDViNmN2aUZCR2x5MUVlUWlaUTRsaVVGaw?oc=5",
+        "source_pub_ts": 1798443119
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "住友不動産の芝公園ファーストビルに、商品スキャン不要の無人決済コンビニ3号店がオープン",
+        "original_title": "",
+        "source": "PR TIMES",
+        "source_id": "JP-08",
+        "summary": "住友不動産が運営する芝公園ファーストビルに、商品スキャン不要の無人決済コンビニ3号店がオープンした。PR TIMESを通じて発表された。スキャン作業を経ずに買い物を完了できる仕組みは、人手に頼らない店舗運営の代表的な形として注目される。オフィス街の立地で無人店舗を展開する点も特徴であり、同モデルの拡大を示す動きといえる。",
+        "why_it_matters": "スキャン不要の無人決済は、レジ待ちの解消と省人化を同時に狙える次世代店舗モデルだ。オフィス街やビル内という立地は、ピーク時の需要と少人数運営のバランスを取りやすい。3号店という展開の速さは、同モデルが事業として再現性を持ち始めた兆しとも読め、他の商業施設への波及も注目される。",
+        "tags": [
+          "無人決済",
+          "省人化",
+          "オフィス立地"
+        ],
+        "search_terms": [
+          "無人決済コンビニ",
+          "unmanned convenience store",
+          "スキャン不要 店舗",
+          "cashierless store Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFBfcTlpVDJvb04ybU81cGt4YVZINi1GaGRJdThXVVpaVkwweWxxLTdZRFh2Nm84Z2IyMXFBV0xHZTdONjVMcWlZTVpENXFjeTJoTlVwWkxwemw3X3F5cVVwakxiMHhNM1FFODl3?oc=5",
+        "source_pub_ts": 1798430402
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "カインズ、食品の消費減税を見据えた2027年の成長戦略　搬送ロボットやAI活用も",
+        "original_title": "",
+        "source": "AdverTimes.（アドタイ） by 宣伝会議",
+        "source_id": "JP-10",
+        "summary": "ホームセンターのカインズが、食品の消費減税を見据えた2027年の成長戦略を示した。スーパーや書店への販路拡大を進めるほか、搬送ロボットやAIの活用も柱として挙げられている。アドタイ（宣伝会議）が報じた。非食品中心の業態が食品分野へ領域を広げる構想が読み取れ、ロボットやAIがその実現を支える位置づけとなっている。",
+        "why_it_matters": "食品の税率変更は、非食品中心の業態にとって新たな来店動機と販路を生む契機になり得る。異業種の売場拡張には、搬送ロボットやAIによる在庫管理と作業の効率化が前提となる。ホームセンターのDXがどこまで食品流通に応用できるかは、2027年に向けた注目点だ。",
+        "tags": [
+          "ホームセンター",
+          "搬送ロボット",
+          "成長戦略"
+        ],
+        "search_terms": [
+          "カインズ 成長戦略",
+          "Cainz growth strategy 2027",
+          "搬送ロボット 小売",
+          "retail transport robots AI"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE8zQkJMN1NFdGtOZUlnLXdMdU1XSUF1Sk52VkVvUU5BcmhkTm4yOXBudTM5YUpRSi00VWk4eGlGTFZodUNTZUJkdzB6ekxLSkIyU0pRZGNmczFFejRDOWlOMk1B?oc=5",
+        "source_pub_ts": 1798426544
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "ポプラの無人店が岡山・真庭市にオープン",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-11",
+        "summary": "ポプラの無人店が岡山県真庭市にオープンした。ダイヤモンド・チェーンストアオンラインの「週刊リテールテック」で紹介された。人の常駐に頼らない店舗運営が、地方の小商圏にも広がっていることを示す事例である。同じ岡山県では市役所新庁舎への無人コンビニ設置も話題になっており、無人化の動きが地域インフラとして進みつつあることがうかがえる。",
+        "why_it_matters": "地方の小商圏で無人店舗が成立するかは、無人化モデルの実証として重要な論点だ。常駐人員を減らせる一方、商品補充や防犯、機器の故障時対応をどう組み込むかが運営の鍵になる。地域に根差した無人店の運営モデルは、今後の展開を考えるうえで参考になる。",
+        "tags": [
+          "無人店舗",
+          "地方展開",
+          "店舗自動化"
+        ],
+        "search_terms": [
+          "ポプラ 無人店",
+          "Poplar unmanned store",
+          "真庭市 無人店舗",
+          "rural unmanned retail Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE8xSW1FSFlKZVd4ZWJoSlR6UlRNTEZnZFVuMlpCZmhYaHRSa3c1bWRpajFSSUVNbkFrbzVvNkpqbjBtYjVyOEtESTNRVjJDZ0ZYM3cw?oc=5",
+        "source_pub_ts": 1798419540
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261228",
     "title": "2026年12月28日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "セルフレジやセルフオーダーの「使いやすさ」と「店員の関わり方」が生活者の賛否を呼んでおり、店舗DXはUXの設計まで含めて評価される段階に入っています。 AIによる需要予測は単体の予測から、在庫・生産・調達を横断した判断支援へと広がりつつあります。",

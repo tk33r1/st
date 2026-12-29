@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Mon, 28 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Mon, 28 Dec 2026 06:14:41 +0900</lastBuildDate>
+    <pubDate>Tue, 29 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Tue, 29 Dec 2026 09:51:19 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月29日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261229/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261229/</guid>
+      <pubDate>Tue, 29 Dec 2026 08:00:00 +0900</pubDate>
+      <description>ドン・キホーテでリアル脱出ゲームを活用した体験型リテールメディアが始まり、店舗での体験そのものを広告接点にする動きが広がっている。 セルフレジをめぐる生活者の反応は、万引きの疑いや操作しにくさなど、運用と体験設計の課題が依然として大きいことを示している。</description>
+    </item>
     <item>
       <title>2026年12月28日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261228/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261215/</guid>
       <pubDate>Tue, 15 Dec 2026 08:00:00 +0900</pubDate>
       <description>消費税減税を背景に、電子棚札が値札切り替えの効率化策として異業種からも注目されている 需要予測は精度向上の段階から、予測値を発注業務の成果へ結びつける段階に移りつつある</description>
-    </item>
-    <item>
-      <title>2026年12月14日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261214/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261214/</guid>
-      <pubDate>Mon, 14 Dec 2026 08:00:00 +0900</pubDate>
-      <description>無人店舗が「点」から「面」へ広がり始めた。三洋堂書店が41店舗でHOUSEIの無人店舗ソリューションを導入し、ローソンも広島で病院職員向けのレジなし店舗を開店する。 無人化には後方業務の自動化が欠かせない。イオン北海道は無人店舗への自動運転配送を実証し、日本気象協会は需要予測サービス「サキミル」の受付を終了して予測基盤の見直しを迫っている。</description>
     </item>
   </channel>
 </rss>
