@@ -118,17 +118,19 @@ async function accountShellUpdate(browser) {
   const sw = read('sw.js').toString(), cache = sw.match(/var CACHE = '([^']+)'/)[1];
   const accountUrl = sw.match(/\.\/(account\.js\?v=[^']+)/)[1];
   const files = new Set([...sw.matchAll(/'\.\/([\w.-]+)(?:\?[^']*)?'/g)].map(m => m[1]));
+  const directory = '/magi-app/www/', requests = [];
   let old = true;
   const server = createServer((req, res) => {
     const request = new URL(req.url, 'http://localhost');
-    const name = request.pathname.slice(1) || 'index.html';
-    if (name === 'user/api/session') {
+    if (request.pathname === '/user/api/session') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ enabled: true, methods: ['google', 'passkey'], user: null }));
     }
-    if (name !== 'sw.js' && !files.has(name)) { res.writeHead(404); return res.end(); }
+    const name = request.pathname.slice(directory.length) || 'index.html';
+    if (!request.pathname.startsWith(directory) || name !== 'sw.js' && !files.has(name)) { res.writeHead(404); return res.end(); }
     const type = { '.js': 'text/javascript', '.html': 'text/html', '.png': 'image/png' }[extname(name)] || 'application/json';
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    if (['index.html', 'sw.js', 'account.js'].includes(name)) requests.push([old ? 'before' : 'after', req.url]);
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': name === 'sw.js' ? 'no-cache' : 'public, max-age=14400' });
     let body = read(name);
     if (name === 'account.js' && request.search === '?v=old') body = body.toString().replace('Your password is off.', 'OLD PASSWORD MESSAGE');
     if (old && ['sw.js', 'index.html'].includes(name)) body = body.toString().replace(cache, 'magi-shell-old').replace(accountUrl, 'account.js?v=old');
@@ -137,7 +139,7 @@ async function accountShellUpdate(browser) {
   await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok));
   const ctx = await browser.newContext({ locale: 'en-US' });
   try {
-    const url = 'http://localhost:' + server.address().port + '/';
+    const url = 'http://localhost:' + server.address().port + directory;
     await ctx.route(u => u.origin !== new URL(url).origin, r => r.abort());
     const page = await ctx.newPage();
     page.setDefaultTimeout(12000);
@@ -168,13 +170,18 @@ async function accountShellUpdate(browser) {
       const keys = await caches.keys();
       return keys.includes(cache) && !keys.includes('magi-shell-old') && (await navigator.serviceWorker.getRegistration()).active?.state === 'activated';
     }, cache);
-    const installed = await page.evaluate(async ({ cache, accountUrl }) => {
+    const installed = await page.evaluate(async ({ cache, accountUrl, url }) => {
       const shell = await caches.open(cache);
-      const html = await (await shell.match('./')).text();
-      const script = await (await shell.match(accountUrl)).text();
-      return [html.includes('src="' + accountUrl + '"'), script.includes('Your password is off. Use your passkey or another method.')];
-    }, { cache, accountUrl });
-    assert.deepEqual(installed, [true, true], '新しいキャッシュの HTML とアカウント画面');
+      const html = await shell.match(url);
+      const script = await shell.match(new URL(accountUrl, url).href);
+      return {
+        files: (await shell.keys()).map(r => r.url),
+        entry: !!html && (await html.text()).includes('src="' + accountUrl + '"'),
+        guide: !!script && (await script.text()).includes('Your password is off. Use your passkey or another method.')
+      };
+    }, { cache, accountUrl, url });
+    console.log('PWA shell update', JSON.stringify({ requests, installed }));
+    assert.ok(installed.entry && installed.guide, '新しいキャッシュの HTML とアカウント画面');
     const loaded = tab => tab.evaluate(() => [...document.scripts].find(s => s.src.includes('/account.js?'))?.src);
     assert.equal(await loaded(page), url + 'account.js?v=old');
     await page.reload();
