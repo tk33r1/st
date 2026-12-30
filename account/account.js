@@ -865,10 +865,10 @@
     };
     const addTitle = () => adding && adding !== 'passkey' ? tr(`Add ${rowName(adding)}`, `${rowName(adding)} を追加`) : adding && addKind() === 'password' ? tr('Add a password', 'パスワードを追加') : tr('Add a passkey', 'パスキーを追加');
     // 本人確認は、パスキーがあればパスキー、無ければメールアドレスとパスワード。分からないときは、どちらでも通じる言い方にする
-    const passkeyGuide = () => accountAdds === undefined ? tr('First, confirm it’s you.', 'まず、本人確認をします。') : accountAdds ? (accountPasskey === false ? (coding ? tr('Then sign in again with your email and password.', '次に、メールアドレスとパスワードで再サインインします。') : tr('First, confirm it’s you with your email and password.', 'まず、メールアドレスとパスワードで本人確認をします。'))
+    const passkeyGuide = () => accountAdds === undefined ? signAgain : accountAdds ? (accountPasskey === false ? (coding ? tr('Then sign in again with your email and password.', '次に、メールアドレスとパスワードで再サインインします。') : tr('Sign in again with your email and password.', 'メールアドレスとパスワードで再サインインします。'))
         + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
         + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '')
-      : coding ? tr('Then sign in again with your passkey.', '次に、いまのパスキーで再サインインします。') : tr('First, confirm it’s you.', 'まず、本人確認をします。'))
+      : coding ? tr('Then sign in again with your passkey.', '次に、いまのパスキーで再サインインします。') : signAgain)
       : tr('On the next page, sign in with your email and password, not with “Continue with a passkey”.', '次の画面で、メールアドレスとパスワードを入れてください。「パスキーを使用して続行する」は押しません。')
       + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
       + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '');
@@ -918,9 +918,8 @@
     }
 
     if (!user) {
-      const accountManaging = fromMagi;
-      title(accountManaging ? tr('Manage account', 'アカウントの管理') : tr('Sign in', 'サインイン'));
-      text(accountManaging
+      title(fromMagi ? tr('Manage account', 'アカウントの管理') : tr('Sign in', 'サインイン'));
+      text(fromMagi
         ? tr('Sign in with the account you use in the MAGI app. MAGI in this browser syncs with it too.', 'MAGI のアプリと同じアカウントでサインインしてください。このブラウザの MAGI も同期します。')
         : tr('Save your AI chats and progress, and sync across devices.', 'AIとの会話や進捗を保存し、他端末と同期できます'), 'account-lead');
       note('account-alert');
@@ -952,7 +951,7 @@
         }
         const btn = hint(big('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
         addBadge(btn, 'passkey');
-        if (!accountManaging) big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
+        if (!fromMagi) big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
       }
       accountHelp(accountOptions);
       const terms = text('', 'account-small');
@@ -1526,20 +1525,29 @@
     return false;
   }
 
+  // Web 版 MAGI の入口とパスキー作成のキャンセルは、どちらも #account=manage。
+  // コード入力のキャンセルは /account/ に戻る。どちらも直前の管理操作の開始元を優先する。
+  function managementSource(result, ref, recent) {
+    if (result === 'manage' && ref) return ref;
+    if (recent && result !== 'sign-in' && (result || !location.hash)) {
+      try {
+        if (sessionStorage.getItem(accountFlowKey)) return sessionStorage.getItem(accountManageKey);
+      } catch (_) {}
+    }
+    if (result === 'manage') return '1';
+    return !location.hash && history.state?.magi;
+  }
+
   async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash)) {
     const shut = /-shut$/.test(hash?.[1]), rescued = /-rescued$/.test(hash?.[1]), result = hash?.[1]?.replace(/-(shut|rescued)$/, '') || '';
-    // 同じ履歴項目の再読み込みと、本人確認からの帰りだけ開始元を引き継ぐ。
     const recent = hasRecentFlow();
-    let source = result === 'manage' ? hash[2] || '1' : !location.hash && history.state?.magi;
-    if (recent && result && !['manage', 'sign-in'].includes(result)) {
-      try { source = sessionStorage.getItem(accountManageKey); } catch (_) {}
-    }
+    const source = managementSource(result, hash?.[2], recent);
     fromMagi = !!source;
     accountAppRef = fromMagi && source !== '1' ? source : '';
     paintChrome();
     const tipNow = location.hash === '#tip';
     if (tipNow) { needTip(true); history.replaceState(history.state, '', location.pathname + location.search); }
-    if (result) history.replaceState({ ...history.state, magi: source || null }, '', location.pathname + (result === 'sign-in' ? '' : location.search));
+    if (result || source) history.replaceState({ ...history.state, magi: source || null }, '', location.pathname + (result === 'sign-in' ? '' : location.search));
     renderAccount(false);
     try { await refreshAccount(); }
     catch (_) {
@@ -1605,7 +1613,7 @@
       }
       accountDeleting = result === 'confirm-delete' && !!account.user;
       accountView = confirmViewName ? result : account.user ? 'manage' : 'signin';
-    } else if (fromMagi) {
+    } else if (result === 'manage') {
       accountView = account.user ? 'manage' : 'signin';
     } else if (account.user && keptMail()) {
       accountMail = keptMail();

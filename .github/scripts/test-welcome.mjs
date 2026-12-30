@@ -2034,6 +2034,7 @@ test('サインイン3か所で順序・規約・前回使用・パスワード�
         localStorage.setItem('tk.account.last_method', 'passkey');
         sessionStorage.setItem('tk.account.start', String(Date.now()));
       }, lang);
+      await page.goto('about:blank'); // 同じページ内のハッシュ移動では初期化されない
       await page.goto('http://localhost' + path + '#account=password-off');
       const app = path === '/magi-app/www/';
       const panel = page.locator(app ? '#agent-account-panel' : '#account-options');

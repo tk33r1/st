@@ -3957,3 +3957,24 @@ test('段階3: サインイン3か所の結果案内（日英）とアプリ復�
   open('https://tk.st/user/app#account=denied');
   assert.equal(calls[0][0], 'denied');
 });
+
+test('段階3: パスキー作成とコード入力のキャンセル後も管理の開始元を保つ', () => {
+  const src = read('account/account.js');
+  const source = src.slice(src.indexOf('function managementSource('), src.indexOf('async function initAccount('));
+  const storage = new Map(), location = { hash: '#account=manage' }, history = { state: null };
+  const from = new Function('sessionStorage', 'location', 'history', "const accountFlowKey='tk.account.flow',accountManageKey='tk.account.manage';" + source + ';return managementSource;')(
+    { getItem: key => storage.get(key) ?? null }, location, history);
+  assert.equal(from('manage'), '1');
+  assert.equal(from('manage', 'alice'), 'alice');
+  storage.set('tk.account.flow', '1');
+  assert.equal(from('manage', null, true), null);
+  storage.set('tk.account.manage', 'alice');
+  assert.equal(from('manage', null, true), 'alice');
+  assert.equal(from('denied', null, true), 'alice');
+  assert.equal(from('manage', null, false), '1');
+  location.hash = '';
+  assert.equal(from('', null, true), 'alice');
+  assert.ok(!from('', null, false));
+  history.state = { magi: '1' };
+  assert.equal(from(''), '1');
+});
