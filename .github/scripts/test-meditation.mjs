@@ -1243,14 +1243,15 @@ test('管理画面の見出しで階層を戻り、削除の確認を Esc で閉
   assert.deepEqual(api.cspViolations, []);
 });
 
-test('管理画面を別オリジンのまま開閉し、本人確認から削除の最終確認に戻る', async t => {
+async function panelFixture(t, options = {}) {
   const { panelPage, PANEL, allowPanel, preflight } = await import('../../workers/accounts/src/panel.js');
   const home = 'https://tk.st', env = { PUBLIC_ORIGIN: home, PANEL_ORIGIN: PANEL };
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ locale: 'ja-JP' });
+  const page = await browser.newPage({ locale: 'ja-JP', ...options });
   page.setDefaultTimeout(10000);
   let user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 5, achievements: { got: {}, parts: {} } };
+  let noPanelSession = false;
   let achFailOnce = true, logoutBlockOnce = true;
   const errors = [], deleted = [], analytics = [], achPosts = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -1270,6 +1271,9 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
       const headers = new Headers(), key = u.pathname.slice(10);
       if (req.method() === 'OPTIONS') return send(preflight(new Request(u, { method: 'OPTIONS', headers: await req.allHeaders() }), env));
       if ((await req.allHeaders()).origin === PANEL) allowPanel(headers);
+      if (key === 'session' && noPanelSession && (await req.allHeaders()).origin === PANEL) {
+        return route.fulfill({ headers: Object.fromEntries(headers), json: { user: null, enabled: true } });
+      }
       if (key === 'achievements') {
         const body = req.postDataJSON(), fromPanel = (await req.allHeaders()).origin === PANEL;
         if (fromPanel) achPosts.push(body);
@@ -1298,6 +1302,12 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
     await page.click('#account-options [data-value=manage]');
   };
   const panel = page.frameLocator('#manage-panel iframe');
+  return { page, home, open, panel, errors, deleted, analytics, achPosts,
+    omitPanelSession(value) { noPanelSession = value; } };
+}
+
+test('管理画面を別オリジンのまま開閉し、本人確認から削除の最終確認に戻る', async t => {
+  const { page, home, open, panel, errors, deleted, analytics, achPosts } = await panelFixture(t);
   // テーマ（ダーク・青）と ZEN アクセントが子フレームに引き継がれ、実績の初回送信失敗も開き直しで再送される
   await page.evaluate(async () => {
     applyTheme(true);
@@ -1382,3 +1392,56 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   assert.equal(await page.evaluate(() => agentStoredSessions().some(item => item.id === 'keep-1')), true);
   assert.deepEqual([errors, deleted, analytics], [[], ['delete'], []]);
 });
+
+for (const [width, height, locale, dark] of [[320, 568, 'ja-JP', true], [390, 844, 'en-US', false]]) {
+  test('管理画面のスマホ幅 ' + width + 'px で表示と離脱を確認し、子だけ未認証でも再試行できる', async t => {
+    // Chromium の画面寸法とタッチ入力。実機のキーボードと Cookie 設定は別途確認する。
+    const { page, home, open, panel, errors, deleted, analytics, omitPanelSession } =
+      await panelFixture(t, { viewport: { width, height }, locale, isMobile: true, hasTouch: true });
+    const frame = page.locator('#manage-panel iframe');
+    const profile = panel.locator('[data-value=profile]');
+    const closed = async () => {
+      await frame.waitFor({ state: 'detached' });
+      assert.equal(page.url(), home + '/');
+      assert.deepEqual(await page.evaluate(() => [window.samePage, agentInput.value]), [true, 'draft']);
+    };
+    await page.evaluate(dark => {
+      applyTheme(dark);
+      chooseAccent(dark ? 'zen' : 'blue');
+      agentInput.value = 'draft';
+      window.samePage = true;
+    }, dark);
+    await open();
+    await profile.waitFor();
+    assert.deepEqual(await panel.locator(':root').evaluate(el =>
+      [el.lang, el.dataset.theme, el.dataset.accent, el.scrollWidth]),
+      [locale.slice(0, 2), dark ? 'dark' : 'light', dark ? 'zen' : 'blue', width]);
+    assert.equal(await panel.locator('#site-account').evaluate(el => el.offsetWidth), width);
+    await profile.tap();
+    const name = panel.locator('#account-name');
+    await name.fill('Unsent');
+    await page.setViewportSize({ width, height: 310 });
+    const close = panel.locator('#acc-home');
+    await close.tap();
+    const buttons = panel.locator('dialog[open] button');
+    await buttons.first().tap();
+    assert.equal(await name.inputValue(), 'Unsent');
+    await close.tap();
+    await buttons.last().tap();
+    await closed();
+    await page.setViewportSize({ width, height });
+    // 親にはセッションがあり子の取得だけ未認証となった場合を模擬。
+    omitPanelSession(true);
+    const missing = page.waitForResponse(res => res.url() === home + '/user/api/session' &&
+      res.request().method() === 'GET' && res.request().frame() !== page.mainFrame());
+    await open();
+    await missing;
+    await closed();
+    omitPanelSession(false);
+    await open();
+    await profile.waitFor();
+    await close.tap();
+    await closed();
+    assert.deepEqual([errors, deleted, analytics], [[], [], []]);
+  });
+}
