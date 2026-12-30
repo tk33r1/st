@@ -1,5 +1,67 @@
 [
   {
+    "date": "20261231",
+    "title": "2026年12月31日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "国内では人手不足を背景に、無人店舗やAI購買を含むリテールテックの現在地を整理する報道が目立った。 欧州の展示会からは、サプライチェーン管理（SCM）とユニファイドコマースを組み合わせた小売革新に関する現地レポートが届いた。",
+    "count": 2,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "国内では人手不足を背景に、無人店舗やAI購買を含むリテールテックの現在地を整理する報道が目立った。",
+      "欧州の展示会からは、サプライチェーン管理（SCM）とユニファイドコマースを組み合わせた小売革新に関する現地レポートが届いた。",
+      "直近掲載済みの話題との重複が多く、新規性のある候補は限られたため、今回は厳格に絞り込んで2件のみを選定した。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "「NRF EUROPE」現地レポート　SCM×ユニファイドコマースの小売革新",
+        "original_title": "",
+        "source": "ダイヤモンド・チェーンストアオンライン",
+        "source_id": "JP-01",
+        "summary": "「NRF EUROPE」の現地レポートとして、サプライチェーン管理（SCM）とユニファイドコマースを組み合わせた小売の革新を取り上げた記事。ユニファイドコマースとは、店舗・EC・アプリなど複数の販売チャネルで在庫や顧客情報をつなぎ、一貫した購買体験を提供する考え方を指す。欧州の小売業界の最新動向を、現地取材の視点から伝えている。",
+        "why_it_matters": "チャネルを横断して在庫を可視化することは、店舗とECの在庫引き当てや欠品対策に直結する。SCMと販売の現場データを一体で捉える発想は、AI需要予測や電子棚札との親和性も高く、国内流通企業の次の投資判断の材料になる。ただし欧州と国内では物流制約や店舗規模が異なるため、自社の課題に合わせた取り込みが求められる。",
+        "tags": [
+          "ユニファイドコマース",
+          "SCM",
+          "欧州小売"
+        ],
+        "search_terms": [
+          "ユニファイドコマース 小売",
+          "unified commerce retail",
+          "サプライチェーン管理 SCM",
+          "NRF Europe"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1sTkFrSUtVOUdhRkNuT2hBNi1jNUNLNHVHN3k5dEZFeS1pc25yU0ZsbWMxRWtRQ19vLVE0NlVLdVk0VFVXSVRuUWFoc25MRldrN3FOUzB6WE8ybTl4bldQSDJlQnPSAWpBVV95cUxOeVdjYXlJT0xmSk5iOWJDRm0zWjh0a0k5ZzhLS05jZVVicWxvbUVBN3FmOGcxMjIyMEhHakFGa0stY3JTSXhXQ3hMbElUbjFsR1FpT2RNcHZrSy1ld3M3Z3YzMUJJbFRlSW1n?oc=5",
+        "source_pub_ts": 1798592738
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "小売業界の人手不足とリテールテック、無人店舗やAI購買の現在地",
+        "original_title": "",
+        "source": "Dosya Haber",
+        "source_id": "JP-03",
+        "summary": "小売業界の人手不足を背景に、リテールテックの活用状況を整理した記事。無人店舗やAIによる購買支援など、各取り組みが現在どの段階にあるかを概観している。店舗運営の省人化がテーマとなる中で、現場の実情と技術導入の関係に焦点を当てた内容となっている。全体像を把握する入門的な位置づけの記事として、業界動向の確認に適している。",
+        "why_it_matters": "人手不足は、無人店舗やセルフレジ、AI需要予測などを導入する最大の動機になりつつある。ただし省人化は技術を入れるだけでは成果が出ず、運用設計や顧客の受容性とセットで考える必要がある。自社の人員配置や業務フローを棚卸しし、どの業務から自動化するかの優先順位づけに本記事の整理を活用したい。",
+        "tags": [
+          "人手不足",
+          "無人店舗",
+          "AI購買"
+        ],
+        "search_terms": [
+          "小売 人手不足 省人化",
+          "retail labor shortage automation",
+          "無人店舗 AI購買",
+          "unmanned store retail tech"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFBDUENXc2JXMDFySjlqMko4bTFyNE5saWN5OHZxb3BsUE1sMnl3UnpWelBWc2NzQzJuLXhTRHpld3V6cXo3U3ZMdzI2VTJZUGc0akM4c3BmMlROU2J2RHppVU9Oeng?oc=5",
+        "source_pub_ts": 1798587600
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20261230",
     "title": "2026年12月30日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "混雑したセルフレジをめぐる親子連れの利用実録がSNSで議論を呼び、セルフレジ運用における利用者同士のマナー問題が改めて浮き彫りになった。 AI導入事例64件の分類では需要予測が最多となり、AI活用の中で需要予測が最も実装が進んでいる領域であることが示された。",

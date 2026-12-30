@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Wed, 30 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Wed, 30 Dec 2026 07:34:25 +0900</lastBuildDate>
+    <pubDate>Thu, 31 Dec 2026 08:00:00 +0900</pubDate>
+    <lastBuildDate>Thu, 31 Dec 2026 07:39:45 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2026年12月31日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20261231/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261231/</guid>
+      <pubDate>Thu, 31 Dec 2026 08:00:00 +0900</pubDate>
+      <description>国内では人手不足を背景に、無人店舗やAI購買を含むリテールテックの現在地を整理する報道が目立った。 欧州の展示会からは、サプライチェーン管理（SCM）とユニファイドコマースを組み合わせた小売革新に関する現地レポートが届いた。</description>
+    </item>
     <item>
       <title>2026年12月30日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261230/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261217/</guid>
       <pubDate>Thu, 17 Dec 2026 08:00:00 +0900</pubDate>
       <description>消費税率引き下げが決まり、レジや基幹システムの税率対応が小売現場の実務課題として浮上している ローソンはアバター接客の導入店舗を地域別に広げており、人手不足対策として段階的な展開が進んでいる</description>
-    </item>
-    <item>
-      <title>2026年12月16日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261216/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261216/</guid>
-      <pubDate>Wed, 16 Dec 2026 08:00:00 +0900</pubDate>
-      <description>店内リテールメディアが参加型の仕組みやカテゴリ拡張へ進み、広告主と店舗の双方に新たな収益機会を生み出している 無人店舗が空港や大学構内など人流の読みやすい施設へ広がり、省人化型の店舗モデルの検証が進んでいる</description>
     </item>
   </channel>
 </rss>
