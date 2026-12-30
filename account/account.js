@@ -1274,8 +1274,9 @@
         const copy = row('totp-copy', tr('Copy key', 'キーをコピー'), () => accountCopy(copy, app.secret)); tools.append(copy);
         field.firstChild.textContent = tr('6-digit code from the app', 'アプリに出た6桁'); code.value = app.code; code.disabled = accountBusy;
         code.addEventListener('input', () => { app.code = code.value; });
-        text(tr('On new browsers, we’ll ask for a code from the app, usually only if you don’t use a passkey. Your other devices will be signed out. Any current recovery codes will stop working and you’ll get 10 new ones.',
-          '登録すると、初めてのブラウザでのサインイン時にアプリのコードを聞きます。パスキーで入るときは、ふだんは聞きません。ほかの端末はサインアウトします。いまのリカバリーコードは使えなくなり、新しいコードを10個発行します。'), 'account-guide');
+        const replacesMail = !app.at && user.methods.includes('passkey') && !passwordless();
+        text(tr('On new browsers, we’ll ask for a code from the app' + (replacesMail ? ' instead of an email code' : '') + ', usually only if you don’t use a passkey. Your other devices will be signed out. Any current recovery codes will stop working and you’ll get 10 new ones.',
+          '登録すると、初めてのブラウザからサインインするときに、' + (replacesMail ? 'メールのコードの代わりに、' : '') + 'アプリのコードを聞きます。パスキーで入るときは、ふだんは聞きません。ほかの端末はサインアウトします。いまのリカバリーコードは使えなくなり、新しいコードを10個発行します。'), 'account-guide');
         const actions = document.createElement('div'), next = big('totp-verify', tr('Add', '登録する'), () => {
           if (!/^\d{6}$/.test(app.code.normalize('NFKC').replace(/\s/g, ''))) { setNote(tr('Enter the 6-digit code.', '6桁のコードを入れてください。'), 'error'); renderAccount(true, 'totp-code'); return; }
           accountVerifyApp(app);

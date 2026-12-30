@@ -532,19 +532,35 @@ test('アカウントの管理は、いちばん弱い方法に合わせたセ�
   await guide.waitFor({ state: 'hidden' });
 });
 
-test('認証アプリのコードをいつ聞くかは、一覧ではなく、押したあとの画面に書く', async t => {
+test('認証アプリのコードをいつ聞くかは、登録前は本人確認後の画面に、登録済みは詳細に書く', async t => {
   const { api, context } = await start(t);
   Object.assign(api, { ref: 'alice', methods: ['google', 'passkey'] });
   const page = await context.newPage(), when = page.getByText('初めてのブラウザからサインインするときに');
+  const logins = [];
+  await page.route('**/user/api/login', route => {
+    logins.push(route.request().postDataJSON());
+    return route.fulfill({ json: { url: manageUrl + '?verified#account=confirm-totp-add' } });
+  });
+  await page.route('**/user/api/totp', route => route.fulfill({ json: { secret: 'TESTTEST', uri: 'otpauth://totp/test' } }));
   for (const [totp, password, mail] of [[{ on: true, at: 1, left: 10 }, true, 0], [{ on: false }, true, 1], [{ on: false }, false, 0]]) {
     api.passkey = { passkey: false, password, passkeys: [], emails: {}, totp };
     await page.goto('about:blank');
     await page.goto(manageUrl);
     await page.locator('[data-value="totp"]').waitFor();
     assert.equal(await when.count(), 0);
+    const before = logins.length;
     await page.locator('[data-value="totp"]').click();
+    if (totp.on) {
+      await page.locator('[data-value="totp-change"]').waitFor();
+      assert.equal(logins.length, before);
+    } else {
+      await page.locator('[data-value="totp-verify"]').waitFor();
+      assert.equal(logins.length, before + 1);
+      assert.deepEqual(logins.at(-1), { intent: 'totp-add', page: 'account', lang: 'ja' });
+    }
     assert.equal(await when.count(), 1);
     assert.equal(await page.getByText('メールのコードの代わりに').count(), mail); // メールのコードを使っている人にだけ
+    if (!totp.on) await page.click('[data-value="cancel"]');
   }
 });
 
