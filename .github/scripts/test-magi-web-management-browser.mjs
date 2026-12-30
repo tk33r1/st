@@ -120,7 +120,8 @@ async function accountShellUpdate(browser) {
   const files = new Set([...sw.matchAll(/'\.\/([\w.-]+)(?:\?[^']*)?'/g)].map(m => m[1]));
   let old = true;
   const server = createServer((req, res) => {
-    const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
+    const request = new URL(req.url, 'http://localhost');
+    const name = request.pathname.slice(1) || 'index.html';
     if (name === 'user/api/session') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ enabled: true, methods: ['google', 'passkey'], user: null }));
@@ -129,7 +130,7 @@ async function accountShellUpdate(browser) {
     const type = { '.js': 'text/javascript', '.html': 'text/html', '.png': 'image/png' }[extname(name)] || 'application/json';
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     let body = read(name);
-    if (old && name === 'account.js') body = body.toString().replace('Your password is off.', 'OLD PASSWORD MESSAGE');
+    if (name === 'account.js' && request.search === '?v=old') body = body.toString().replace('Your password is off.', 'OLD PASSWORD MESSAGE');
     if (old && ['sw.js', 'index.html'].includes(name)) body = body.toString().replace(cache, 'magi-shell-old').replace(accountUrl, 'account.js?v=old');
     res.end(body);
   });
@@ -137,7 +138,7 @@ async function accountShellUpdate(browser) {
   const ctx = await browser.newContext({ locale: 'en-US' });
   try {
     const url = 'http://localhost:' + server.address().port + '/';
-    await ctx.route('**/*', r => r.request().url().startsWith(url) ? r.continue() : r.abort());
+    await ctx.route(u => u.origin !== new URL(url).origin, r => r.abort());
     const page = await ctx.newPage();
     page.setDefaultTimeout(12000);
     await page.goto(url);
@@ -146,19 +147,48 @@ async function accountShellUpdate(browser) {
     await page.evaluate(() => accountArrived('password-off'));
     assert.match(await page.innerText('#agent-account-panel'), /OLD PASSWORD MESSAGE/);
     old = false;
-    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    // 更新要求の完了と、開いているタブの制御が新しい版に切り替わる時点は別。
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      const previous = navigator.serviceWorker.controller;
+      await registration.update();
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Service worker did not take control')), 10000);
+        const check = () => {
+          if (!navigator.serviceWorker.controller || navigator.serviceWorker.controller === previous) return;
+          clearTimeout(timeout);
+          navigator.serviceWorker.removeEventListener('controllerchange', check);
+          resolve();
+        };
+        navigator.serviceWorker.addEventListener('controllerchange', check);
+        check();
+      });
+    });
     await page.waitForFunction(async cache => {
       const keys = await caches.keys();
       return keys.includes(cache) && !keys.includes('magi-shell-old') && (await navigator.serviceWorker.getRegistration()).active?.state === 'activated';
     }, cache);
+    const installed = await page.evaluate(async ({ cache, accountUrl }) => {
+      const shell = await caches.open(cache);
+      const html = await (await shell.match('./')).text();
+      const script = await (await shell.match(accountUrl)).text();
+      return [html.includes('src="' + accountUrl + '"'), script.includes('Your password is off. Use your passkey or another method.')];
+    }, { cache, accountUrl });
+    assert.deepEqual(installed, [true, true], '新しいキャッシュの HTML とアカウント画面');
+    const loaded = tab => tab.evaluate(() => [...document.scripts].find(s => s.src.includes('/account.js?'))?.src);
+    assert.equal(await loaded(page), url + 'account.js?v=old');
     await page.reload();
+    assert.equal(await loaded(page), url + accountUrl);
     await page.waitForFunction(() => account && !account.user);
     await page.evaluate(() => accountArrived('password-off'));
     assert.match(await page.innerText('#agent-account-panel'), /Your password is off\. Use your passkey or another method\./);
+    await page.close();
     await ctx.setOffline(true);
-    await page.reload();
-    assert.equal(await page.evaluate(() => typeof accountArrived), 'function');
-    assert.ok(await page.evaluate(url => [...document.scripts].some(s => s.src.endsWith('/' + url)), accountUrl));
+    const offline = await ctx.newPage();
+    const response = await offline.goto(url);
+    assert.equal(response.fromServiceWorker(), true);
+    assert.equal(await loaded(offline), url + accountUrl);
+    assert.equal(await offline.evaluate(() => typeof accountArrived), 'function');
   } finally {
     await ctx.close();
     server.closeAllConnections();
