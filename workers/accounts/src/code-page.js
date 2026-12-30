@@ -217,7 +217,7 @@ ${coded ? `<form method="post" action="${path}">
 <p class="quit"><a href="${back}">${quit}</a></p>` : `
 <p class="lead">${broken ? tr('Wait a moment and try again.', '少し待って、もう一度お試しください。') : verify ? tr('Start again.', '始めからやり直してください。') : tr('Sign in again.', 'もう一度サインインしてください。')}</p>
 <a class="button" href="${back}">${broken ? tr('Try again', 'もう一度開く') : tr('Go back', '戻る')}</a>`;
-  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status, to: waiting && rescue && auth ? ' ' + new URL(auth).origin : waiting && next ? ' ' + next : '' });
+  return shell(headers, { ja, nonce, title, body, script: SCRIPT, status, to: waiting ? [rescue && auth && new URL(auth).origin, next].filter(Boolean).map(one => ' ' + one).join('') : '' });
 }
 // to は、フォームのあとに移る先。Chrome は、form-action に無い先への移動を止める。calls は、スクリプトが呼ぶ先。fixed は別オリジン（passkey.auth.tk.st）向けの許可済み表示設定
 export const shell = (headers, { ja, nonce, title, heading = title, body, script, status = 200, to = '', calls = '', fixed = null }) => {
@@ -250,8 +250,8 @@ if (next) {
   next.addEventListener('click', function () { leaving = true; try { sessionStorage.removeItem(key); } catch (_) {} });
   addEventListener('beforeunload', function (event) { if (!leaving) event.preventDefault(); });
 } else try {
-  var kept = JSON.parse(sessionStorage.getItem(key)), on = document.querySelector('.on');
-  if (kept && Date.now() < kept.until && new URL(kept.url).origin === location.origin) { on.href = kept.url; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
+  var kept = JSON.parse(sessionStorage.getItem(key)), on = document.querySelector('.on'), target = kept && Date.now() < kept.until ? new URL(kept.url) : null;
+  if (target && target.protocol === location.protocol && (target.host === location.host || target.host === 'account.' + location.host)) { on.href = target.href; on.hidden = false; on.addEventListener('click', function () { sessionStorage.removeItem(key); }); }
 } catch (_) {}
 // アプリへ戻れる残りが3分になったら出す。裏にいる間はタイマーが止まることがあるので、戻ったときにも見直す
 var limit = document.querySelector('.limit'), end = limit && Date.now() + Number(next.dataset.left);

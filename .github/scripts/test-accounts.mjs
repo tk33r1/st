@@ -4025,3 +4025,39 @@ test('管理モーダル専用ホストは固定の API と送信元だけを許
   assert.equal((await ask('POST', 'delete', {}, {})).status, 200);
   assert.equal((await me.session()).user, null);
 });
+
+test('管理モーダルからのパスキー追加でコード確認を挟むとき、CSP form-action に passkey と account の両方を許可する', async () => {
+  const panel = 'https://account.tk.st', passkeyOrigin = 'https://passkey.auth.tk.st';
+  const ctx = setup({
+    ...MANAGEMENT, PANEL_ORIGIN: panel, PASSKEY_ORIGIN: passkeyOrigin, PASSKEY_ADD: 'true',
+    PASSWORD_CODE: '2026-12-26T00:00:00+09:00', RESEND_API_KEY: 're_test',
+  });
+  ctx.auth0.methods = [200, [{ id: 'passkey|old', type: 'passkey', created_at: '2026-12-25T00:00:00.000Z' }]];
+  const me = browser(ctx);
+  await me.signIn({ sub: 'auth0|1', name: 'Me', 'https://tk.st/via': 'passkey' });
+  const ask = (method, key, body) => worker.fetch(new Request(ORIGIN + '/user/api/' + key, {
+    method, headers: { Origin: panel, 'Sec-Fetch-Site': 'same-site', 'CF-Connecting-IP': '192.0.2.1',
+      Cookie: [...me.jar].map(([k, v]) => k + '=' + v).join('; '), 'Content-Type': 'application/json',
+      'X-ST-CSRF': me.csrf, 'X-ST-Account': me.ref }, body: JSON.stringify(body),
+  }), ctx.env);
+  const login = await ask('POST', 'login', { intent: 'passkey', page: 'panel', lang: 'ja' });
+  assert.equal(login.status, 200);
+  const auth = new URL((await login.json()).url);
+  for (const line of login.headers.getSetCookie()) {
+    const [k, v] = line.split(';')[0].split('=');
+    me.jar.set(k, v);
+  }
+  // Auth0 側で新しいパスキーが既に作成された経路（!entry.proven → コード確認後に account.tk.st/return へ戻る）
+  ctx.auth0.methods = [200, [
+    { id: 'passkey|old', type: 'passkey', created_at: '2026-12-25T00:00:00.000Z' },
+    { id: 'passkey|new', type: 'passkey', created_at: new Date(Date.now() + 5000).toISOString() },
+  ]];
+  const toCodeUrl = await me.finish(auth, { sub: 'auth0|1', name: 'Me', 'https://tk.st/via': 'password' });
+  assert.match(toCodeUrl, /\/user\/code\?.*p=panel/);
+  const codeRes = await worker.fetch(new Request(new URL(toCodeUrl, ORIGIN), {
+    headers: { Cookie: [...me.jar].map(([k, v]) => k + '=' + v).join('; ') },
+  }), ctx.env);
+  assert.equal(codeRes.status, 200);
+  const csp = codeRes.headers.get('Content-Security-Policy') || '';
+  assert.match(csp, /form-action 'self' https:\/\/passkey\.auth\.tk\.st https:\/\/account\.tk\.st;/);
+});

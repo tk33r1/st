@@ -50,6 +50,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
   border-bottom: 1px solid var(--border-color);
   gap: var(--space-6);
 }
+.layout-head:has(#acc-back:not([hidden])) { padding-left: var(--space-6) }
 .layout-head h1 { margin: 0 auto 0 0; font-size: var(--fs-sm); font-weight: 600; overflow-wrap: anywhere }
 .layout-head svg {
   width: var(--icon-sm);
@@ -83,7 +84,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 #account-options p:lang(ja) { word-break: auto-phrase }
 #account-options h3 { margin: var(--space-24) 0 var(--space-8); font: 600 var(--fs-sm)/var(--leading-ui) var(--font-sans); color: var(--secondary-color) }
 #account-options .account-section-note { margin: 0 0 var(--space-8) }
-#account-options button:where(:not(.account-item)) {
+#account-options :is(button:where(:not(.account-item)), a.account-button) {
   display: flex;
   width: 100%;
   align-items: center;
@@ -94,6 +95,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
   border-radius: var(--radius-sm);
   transition: background-color var(--duration-fast), border-color var(--duration-fast), filter var(--duration-fast);
 }
+#account-options a.account-button { text-decoration: none }
 #account-options button:hover:not(:disabled) { background: var(--surface-hover) }
 #account-options button:disabled { opacity: var(--opacity-disabled); cursor: default }
 #account-options svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }

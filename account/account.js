@@ -12,7 +12,13 @@
     return;
   }
   const signal = (type, fields = {}) => parent.postMessage({ type: 'tk-panel:' + type, ...fields }, host);
-  let prepared = null, panelOwner = '', initialized = false;
+  let prepared = null, panelOwner = '', initialized = false, panelClosing = false, panelContinue = null, panelJumpTimer = 0;
+  const closePanel = (type = 'close', fields = {}) => {
+    panelClosing = true;
+    clearTimeout(panelJumpTimer);
+    panelJumpTimer = 0;
+    signal(type, fields);
+  };
   const prepare = () => new Promise(resolve => {
     const timer = setTimeout(() => { prepared = null; signal('abort'); resolve(false); }, 60000);
     prepared = yes => { clearTimeout(timer); prepared = null; resolve(yes); };
@@ -59,8 +65,8 @@
       if (data.resume === true && saved && Date.now() - saved.at >= 0 && Date.now() - saved.at < 60000 &&
           /^[a-z-]{1,64}$/.test(saved.result) && hasRecentFlow()) result = saved.result;
     } catch (_) {}
-    signal('ready');
     await initAccount(result ? ['', result] : null);
+    if (!panelClosing) signal('ready');
   }
 
   const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -237,7 +243,7 @@
       }
     };
     mergeFrom(base);
-    try { mergeFrom(JSON.parse(localStorage.getItem(key) || 'null')); } catch (_) {}
+    if (!embedded) try { mergeFrom(JSON.parse(localStorage.getItem(key) || 'null')); } catch (_) {}
     let changed = false;
     for (const [id, part] of entries) {
       if (part) {
@@ -252,12 +258,12 @@
       }
     }
     if (!changed) return;
-    try { localStorage.setItem(key, JSON.stringify({ ...rec, saved: false })); } catch (_) {}
+    if (!embedded) try { localStorage.setItem(key, JSON.stringify({ ...rec, saved: false })); } catch (_) {}
     if (base !== undefined) {
-      accountRequest('POST', 'achievements', rec).then(({ achievements }) => {
+      accountRequest('POST', 'achievements', rec, false, { keepalive: true }).then(({ achievements }) => {
         if (account?.user?.ref !== owner || !achievements) return;
         account.user.achievements = achievements;
-        try { localStorage.setItem(key, JSON.stringify({ ...achievements, saved: true })); } catch (_) {}
+        if (!embedded) try { localStorage.setItem(key, JSON.stringify({ ...achievements, saved: true })); } catch (_) {}
       }).catch(() => {});
     }
   }
@@ -291,16 +297,16 @@
     } catch (_) {}
   }
 
-  async function accountRequest(method, path, body, retried = false) {
+  async function accountRequest(method, path, body, retried = false, { keepalive = false } = {}) {
     const ref = account?.user?.ref, text = body ? JSON.stringify(body) : undefined;
     const response = await fetch((embedded ? host : '') + '/user/api/' + path, {
-      method, credentials: embedded ? 'include' : 'same-origin', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000),
+      method, credentials: embedded ? 'include' : 'same-origin', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000), keepalive,
       headers: { ...(ref ? { 'X-ST-Account': ref } : {}), ...(body ? { 'Content-Type': 'application/json', ...(account?.csrf ? { 'X-ST-CSRF': account.csrf } : {}) } : {}) },
       body: text,
     });
     const data = await response.json().catch(() => null);
     if (response.ok && data) return data;
-    if (data?.error === 'invalid_csrf' && !retried && (await refreshAccount()).user?.ref === ref) return accountRequest(method, path, body, true);
+    if (data?.error === 'invalid_csrf' && !retried && (await refreshAccount()).user?.ref === ref) return accountRequest(method, path, body, true, { keepalive });
     const error = new Error(data?.error || 'http_' + response.status);
     error.code = data?.error;
     error.status = response.status;
@@ -323,7 +329,7 @@
   }
 
   function accountSignedOut() {
-    if (embedded) signal('close');
+    if (embedded) { closePanel('close'); return; }
     clearZen();
     account = { ...(account || {}), user: null };
     accountDeleting = false;
@@ -357,14 +363,14 @@
     if (current.ended || current.why === 'safety' || (before?.user && before.user.ref !== current.user?.ref)) clearZen();
     else if (!embedded) checkZen(current.user);
     if (before && before.user?.ref !== current.user?.ref) {
-      accountDeleting = false;
+      accountDeleting = false; panelContinue = null;
       forgetAuth0(); keepMail(null); keepApp(null); accountCodes = null; accountAppCode = ''; accountKeyDraft = null; accountDraft = null; accountTip = null; keepTip(null);
       setNote('');
       accountView = current.user ? 'manage' : 'signin';
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
     if (embedded && current.user?.ref !== panelOwner && !(accountDeleting === 'sent' && !current.user)) {
-      signal('close');
+      closePanel('close');
       throw new Error('account_changed');
     }
     if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
@@ -484,7 +490,22 @@
         const destination = new URL(url);
         if (destination.origin !== 'https://auth.tk.st' || destination.pathname !== '/authorize') throw new Error('invalid_destination');
         // Auth0 の URL・state は親の JavaScript に渡さない。
-        top.location.href = destination.href;
+        let blocked = false;
+        try { top.location.href = destination.href; } catch (_) { blocked = true; }
+        // 非同期待機でユーザー操作の有効期限が切れ、iframe からの自動遷移が止められた場合の出口
+        const showContinue = () => {
+          panelJumpTimer = 0;
+          if (panelClosing || document.visibilityState === 'hidden') return;
+          accountBusy = false; accountBusyValue = '';
+          panelContinue = { href: destination.href, back: accountView };
+          accountView = 'panel-continue';
+          renderAccount(true, 'panel-continue');
+        };
+        if (blocked) showContinue();
+        else {
+          clearTimeout(panelJumpTimer);
+          panelJumpTimer = setTimeout(showContinue, 2500);
+        }
       } else location.assign(url);
     } catch (error) {
       if (embedded) signal('abort');
@@ -726,7 +747,11 @@
       clearZen();
       markSyncLeft(owner, true);
       safeSet(accountLastMethodKey, null);
-      if (embedded) signal('deleted', { pending: !!pending });
+      if (embedded) {
+        closePanel('deleted', { pending: !!pending });
+        account = { ...account, user: null }; accountDeleting = false;
+        return;
+      }
       accountTabs?.postMessage({ signedOut: owner });
       account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
       setNote(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
@@ -748,7 +773,7 @@
   // 履歴の保存・同期を担当する画面で、ほかの入口と同じ手順でサインアウトする。
   function accountSignOut(all = false) {
     if (accountBusy || !account?.user) return;
-    if (embedded) { signal('logout', { all }); return; }
+    if (embedded) { closePanel('logout', { all }); return; }
     accountBusy = true;
     // サインインが先に終わっていると、トップページではだれのものか分からないので、最後に分かっていた状態も渡す（写真は大きいので除く）
     const { icon, ...user } = account.user;
@@ -782,7 +807,7 @@
   homeLink.addEventListener('click', event => {
     if (embedded) {
       event.preventDefault();
-      leavePanel().then(ok => { if (ok) { keepApp(null); keepMail(null); signal('close'); } });
+      leavePanel().then(ok => { if (ok) { keepApp(null); keepMail(null); closePanel('close'); } });
       return;
     }
     if (accountBusy || !accountLeave()) { event.preventDefault(); return; }
@@ -875,7 +900,10 @@
     container.append(details);
   }
   function renderAccount(opened = false, focusKey = '', force = false) {
+    if (panelClosing) return;
     const user = account?.user, owner = user?.ref;
+    if (accountView !== 'panel-continue') panelContinue = null;
+    if (accountView === 'panel-continue' && (!user || !panelContinue)) accountView = user ? 'manage' : 'signin';
     if (accountView === 'password-settings' && !user?.methods.includes('passkey')) accountView = 'manage';
     const linked = user?.methods.find(method => accountView === 'method-' + method);
     if (accountView.startsWith('method-') && !linked) accountView = 'manage';
@@ -884,7 +912,7 @@
     const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
     const removing = user?.methods.find(method => accountView === 'confirm-unlink-' + method), confirmed = accountView.startsWith('confirm-');
     const adding = user && hasOwn(ACCOUNT_METHODS, addingMethod()) ? addingMethod() : '', coding = !!user && !confirmed && accountAdding === 'code' && (!!adding || accountView === 'passkey' && (accountAdds !== false || !accountPasskeys.length));
-    const confirming = user && !coding && (accountDeleting || removing || adding || ['password-reset', 'passkey', 'confirm-passkey-remove', 'confirm-password-open', 'confirm-codes', 'device-out', 'devices-out', 'all-out'].includes(accountView));
+    const confirming = user && !coding && (accountDeleting || removing || adding || ['panel-continue', 'password-reset', 'passkey', 'confirm-passkey-remove', 'confirm-password-open', 'confirm-codes', 'device-out', 'devices-out', 'all-out'].includes(accountView));
     const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
     const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
     const mailing = !!user && !confirming && accountView === 'confirm-email', tipping = !!user && !confirming && accountView === 'tip';
@@ -998,6 +1026,11 @@
     }
 
     if (!user) {
+      if (embedded) {
+        title(tr('Account', 'アカウント'));
+        note('account-alert');
+        return;
+      }
       title(fromMagi ? tr('Manage account', 'アカウントの管理') : tr('Sign in', 'サインイン'));
       text(fromMagi
         ? tr('Sign in with the account you use in the MAGI app. MAGI in this browser syncs with it too.', 'MAGI のアプリと同じアカウントでサインインしてください。このブラウザの MAGI も同期します。')
@@ -1038,6 +1071,20 @@
       terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
       const legalUrls = currentLang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/'];
       terms.querySelectorAll('a').forEach((link, i) => { link.href = (embedded ? host : '') + legalUrls[i]; link.target = '_blank'; link.rel = 'noopener'; });
+    } else if (accountView === 'panel-continue' && panelContinue) {
+      const next = panelContinue;
+      title(tr('Continue to sign in', '本人確認に進む'));
+      text(tr('Your browser blocked the automatic redirect. Select Continue to open the sign-in screen.', 'ブラウザが自動移動を止めました。「続ける」を押してサインイン画面を開いてください。'), 'account-lead');
+      const link = document.createElement('a');
+      link.className = 'account-button primary'; link.dataset.value = 'panel-continue';
+      link.href = next.href; link.target = '_top';
+      link.textContent = tr('Continue', '続ける');
+      accountOptions.append(link);
+      big('cancel', tr('Cancel', 'キャンセル'), () => {
+        panelContinue = null;
+        signal('abort');
+        showAccountView(next.back || 'manage');
+      });
     } else if (accountDeleting) {
       confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
         tr('Your account and its saved data will be deleted. This cannot be undone. Chats on your devices are kept.', 'アカウントと保存したデータを削除します。元に戻せません。端末にある会話は残ります。'),
@@ -1191,7 +1238,10 @@
       if (accountPasskeyRemovable) {
         text(signAgain, 'account-guide');
         row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), async () => {
-          if ((embedded ? await leavePanel() : accountLeave()) && account?.user?.ref === owner) removeKey(savedPasskey());
+          if ((embedded ? await leavePanel() : accountLeave()) && account?.user?.ref === owner) {
+            accountKeyDraft = null;
+            removeKey(savedPasskey());
+          }
         }).classList.add('account-remove');
       }
       actions.className = 'account-actions';
@@ -1640,6 +1690,7 @@
     renderAccount(false);
     try { await refreshAccount(); }
     catch (_) {
+      if (panelClosing) return;
       account = { enabled: false, methods: [], user: null };
       setNote(tr('Could not load your account right now. Reload and try again.', 'アカウント情報を読み込めませんでした。再読み込みしてお試しください。'), 'error');
       renderAccount(true);
@@ -1739,6 +1790,7 @@
     if (account && !account.user && !accountBusy) { setNote(tipSignIn(), 'info'); renderAccount(true); }
   });
 
+  window.addEventListener('pagehide', () => { clearTimeout(panelJumpTimer); panelJumpTimer = 0; });
   window.addEventListener('pageshow', event => {
     if (!event.persisted || !account) return;
     accountBusy = false; accountBusyValue = '';
@@ -1758,7 +1810,7 @@
       if (!initialized) {
         if (data?.type !== 'tk-panel:init' || !data.owner || typeof data.owner !== 'string') return;
         initialized = true;
-        startPanel(data).catch(() => signal('close'));
+        startPanel(data).catch(() => closePanel('close'));
       } else if (data?.type === 'tk-panel:dismiss') homeLink.click();
       else if (data?.type === 'tk-panel:go' || data?.type === 'tk-panel:stay') prepared?.(data.type === 'tk-panel:go');
       else if (data?.type === 'tk-panel:check' && !accountBusy && !accountHold && !accountCodes) {

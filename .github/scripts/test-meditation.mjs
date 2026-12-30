@@ -1250,8 +1250,9 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'ja-JP' });
   page.setDefaultTimeout(10000);
-  let user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 0 };
-  const errors = [], deleted = [], analytics = [];
+  let user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 5, achievements: { got: {}, parts: {} } };
+  let achFailOnce = true, logoutBlockOnce = true;
+  const errors = [], deleted = [], analytics = [], achPosts = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', async route => {
     const req = route.request(), u = new URL(req.url());
@@ -1269,10 +1270,22 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
       const headers = new Headers(), key = u.pathname.slice(10);
       if (req.method() === 'OPTIONS') return send(preflight(new Request(u, { method: 'OPTIONS', headers: await req.allHeaders() }), env));
       if ((await req.allHeaders()).origin === PANEL) allowPanel(headers);
+      if (key === 'achievements') {
+        const body = req.postDataJSON(), fromPanel = (await req.allHeaders()).origin === PANEL;
+        if (fromPanel) achPosts.push(body);
+        if (fromPanel && achFailOnce) { achFailOnce = false; return route.fulfill({ status: 500, headers: Object.fromEntries(headers), json: { error: 'internal' } }); }
+        if (user) user = { ...user, achievements: body };
+        return route.fulfill({ headers: Object.fromEntries(headers), json: { achievements: body } });
+      }
+      if (key === 'magi/sync' && logoutBlockOnce && req.method() === 'POST') {
+        logoutBlockOnce = false;
+        return route.fulfill({ status: 500, headers: Object.fromEntries(headers), json: { error: 'internal' } });
+      }
       if (key === 'delete') { deleted.push(key); user = null; }
       if (key === 'login') assert.deepEqual(req.postDataJSON(), { intent: 'delete', page: 'panel', lang: 'ja' });
       return route.fulfill({ headers: Object.fromEntries(headers), json: key === 'session' ? { user, enabled: true, csrf: 'test', deletable: true }
-        : key === 'login' ? { url: 'https://auth.tk.st/authorize' } : key === 'passkey' ? { passkey: false, email: 'private@example.com' }
+        : key === 'login' ? { url: 'https://auth.tk.st/authorize' }
+        : key === 'passkey' ? { passkey: false, email: 'private@example.com', totp: { on: true, ready: true, left: 5 } }
         : { items: [], results: [], cursor: 0, more: false } });
     }
     if (req.frame() !== page.mainFrame() && /ahrefs|googletagmanager|clarity/.test(u.hostname)) analytics.push(u.hostname);
@@ -1285,10 +1298,23 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
     await page.click('#account-options [data-value=manage]');
   };
   const panel = page.frameLocator('#manage-panel iframe');
-  await page.evaluate(() => { window.stillHere = true; agentInput.value = 'draft'; });
+  // テーマ（ダーク・青）と ZEN アクセントが子フレームに引き継がれ、実績の初回送信失敗も開き直しで再送される
+  await page.evaluate(async () => {
+    applyTheme(true);
+    chooseAccent('blue');
+    window.stillHere = true;
+    agentInput.value = 'draft';
+    if (webHistory) await webHistory.ready;
+    const sample = [{ id: 'keep-1', title: 'Saved chat', timestamp: Date.now(), history: [{ role: 'user', text: 'hello' }] }];
+    if (webHistory?.active) { webHistory.setSessions(sample); await webHistory.flush(); }
+    else localStorage.setItem('magi_saved_sessions', JSON.stringify(sample));
+  });
   await open();
-  await panel.locator('[data-value=profile]').click();
+  await panel.locator('[data-value=profile]').waitFor();
+  assert.deepEqual(await panel.locator(':root').evaluate(el => [el.dataset.theme, el.dataset.accent, el.hasAttribute('data-zen')]), ['dark', 'blue', false]);
+  assert.equal(achPosts.length, 1);
   assert.equal(await page.evaluate(() => document.querySelector('#manage-panel iframe').contentDocument), null);
+  await panel.locator('[data-value=profile]').click();
   await panel.locator('#account-name').fill('New');
   await panel.locator('#acc-home').click();
   await panel.locator('dialog button').first().click();
@@ -1297,6 +1323,43 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   await panel.locator('dialog button').last().click();
   await page.locator('#manage-panel').waitFor({ state: 'detached' });
   assert.deepEqual(await page.evaluate(() => [window.stillHere, agentInput.value, location.pathname]), [true, 'draft', '/']);
+  // ZEN アクセントで開き直すと ZEN が反映され、前回失敗した実績（app）が再送される
+  await page.evaluate(() => chooseAccent('zen'));
+  await open();
+  await panel.locator('[data-value=profile]').waitFor();
+  assert.deepEqual(await panel.locator(':root').evaluate(el => [el.dataset.theme, el.dataset.accent, el.hasAttribute('data-zen')]), ['dark', 'zen', true]);
+  await page.waitForFunction(() => true);
+  assert.ok(achPosts.length >= 2 && achPosts.at(-1).parts?.app?.includes('on'));
+  // 管理モーダルからサインアウトすると親のサインアウトダイアログが開き、失敗時はキャンセルでアカウントメニューに戻る
+  await panel.locator('[data-value=logout]').click();
+  await page.locator('#site-account[open] [data-value=cancel-logout]').waitFor();
+  await page.click('#site-account[open] [data-value=cancel-logout]');
+  await page.locator('#account-options [data-value=manage]').waitFor();
+  await page.evaluate(() => accountDialog.close());
+  // クロスオリジン iframe からの自動遷移が止められたときは、1クリックで進めるフォールバックリンクを出す
+  await page.evaluate(() => {
+    const orig = document.createElement.bind(document);
+    document.createElement = function (tag, opts) {
+      const el = orig(tag, opts);
+      if (String(tag).toLowerCase() === 'iframe') {
+        el.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
+        document.createElement = orig;
+      }
+      return el;
+    };
+  });
+  await open();
+  await panel.locator('[data-value=delete]').waitFor();
+  await panel.locator('[data-value=delete]').evaluate(el => el.click());
+  const cont = panel.locator('[data-value=panel-continue]');
+  await cont.waitFor();
+  assert.equal(await cont.getAttribute('href'), 'https://auth.tk.st/authorize');
+  assert.equal(await cont.getAttribute('target'), '_top');
+  await panel.locator('[data-value=cancel]').click();
+  await panel.locator('[data-value=profile]').waitFor();
+  await panel.locator('#acc-home').click();
+  await page.locator('#manage-panel').waitFor({ state: 'detached' });
+  // 削除の本人確認 → キャンセル
   await open();
   await panel.locator('[data-value=delete]').click();
   await page.getByText('Verify').click();
@@ -1307,12 +1370,15 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   await panel.locator('#acc-home').click();
   await page.waitForFunction(() => !document.querySelector('#manage-panel') && agentInput.value === 'draft');
   assert.deepEqual([errors, deleted, analytics], [[], [], []]);
-  // 最終確定も通信をすべて代替したテスト用の利用者だけで確認する。
+  // 最終確定時に親側が先に未サインイン（user: null）になっていても、削除完了メッセージでモーダルを閉じて同期を止め、端末の保存済み会話を残す
   await open();
   await panel.locator('[data-value=delete]').click();
   await page.getByText('Verify').click();
+  await panel.locator('[data-value=delete-confirm]').waitFor();
+  await page.evaluate(() => { account = { ...account, user: null }; });
   await panel.locator('[data-value=delete-confirm]').click();
   await page.waitForFunction(() => !document.querySelector('#manage-panel') && account && !account.user);
   assert.equal(await page.evaluate(() => accountSync.state().on === true), false);
+  assert.equal(await page.evaluate(() => agentStoredSessions().some(item => item.id === 'keep-1')), true);
   assert.deepEqual([errors, deleted, analytics], [[], ['delete'], []]);
 });

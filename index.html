@@ -20889,7 +20889,7 @@ async function accountRestoreDraft(known = false) {
         const type = event.data?.type;
         if (type === 'tk-panel:hello') {
           send('init', { lang: currentLang, theme: document.documentElement.dataset.theme,
-            accent: document.documentElement.dataset.accent, resume, owner });
+            accent: themeAccent, resume, owner });
           resume = false;
           return;
         }
@@ -20900,22 +20900,9 @@ async function accountRestoreDraft(known = false) {
           return;
         }
         if (type === 'tk-panel:close') return close();
-        if (!ready || owner !== account?.user?.ref) return;
-        if (type === 'tk-panel:prepare' && !prepared) {
-          syncCurrentToSaved();
-          if (!accountKeepDraft() && !accountDropDraft()) return send('stay');
-          keepTabs();
-          prepared = true;
-          try {
-            sessionStorage.removeItem('tk.account.manage');
-            sessionStorage.setItem(panelKey, JSON.stringify({ at: Date.now(), owner }));
-            send('go');
-          } catch (_) { forget(); send('stay'); }
-        } else if (type === 'tk-panel:abort') forget();
-        else if (type === 'tk-panel:logout') {
-          close(false);
-          accountLogout(event.data.all === true);
-        } else if (type === 'tk-panel:deleted') {
+        if (!ready) return;
+        if (type === 'tk-panel:deleted') {
+          if (account?.user && account.user.ref !== owner) return;
           // 子の保存領域は独立している。同期を止めるのはこの端末の同じ所有者だけ。
           close(false);
           clearTimeout(accountTimer); accountTimer = 0;
@@ -20930,6 +20917,24 @@ async function accountRestoreDraft(known = false) {
             ? tr('Account data deleted. Removing your sign-in will be retried automatically.', 'データを削除しました。認証サービスの登録は自動で再度削除します。')
             : tr('Account deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残ります。'));
           refreshAccount().catch(() => {});
+          return;
+        }
+        if (owner !== account?.user?.ref) return;
+        if (type === 'tk-panel:prepare' && !prepared) {
+          syncCurrentToSaved();
+          if (!accountKeepDraft() && !accountDropDraft()) return send('stay');
+          keepTabs();
+          prepared = true;
+          try {
+            sessionStorage.removeItem('tk.account.manage');
+            sessionStorage.setItem(panelKey, JSON.stringify({ at: Date.now(), owner }));
+            send('go');
+          } catch (_) { forget(); send('stay'); }
+        } else if (type === 'tk-panel:abort') forget();
+        else if (type === 'tk-panel:logout') {
+          close(false);
+          openAccount('logout');
+          accountLogout(event.data.all === true);
         }
       };
       openPanel = { close, owner, check: () => send('check') };

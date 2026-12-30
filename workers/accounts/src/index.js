@@ -1164,7 +1164,7 @@ async function codeView(request, env) {
   if (lang) params.set('l', lang);
   const qs = params.toString();
   return codePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), path: CODE_PATH + (qs ? '?' + qs : ''), waiting: !!waiting, coded: !!waiting?.mail && waiting.tries < 5, minutes: waiting && Math.max(1, Math.floor((waiting.expires_at - Date.now() + 30_000) / 60_000)), notice: query.get('s'),
-    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), next: waiting?.intent === 'passkey' ? env.PASSKEY_ORIGIN : page === 'panel' ? PANEL : '', spent: !!waiting && waiting.tries >= 5,
+    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), next: [waiting?.intent === 'passkey' && env.PASSKEY_ORIGIN, page === 'panel' && PANEL].filter(Boolean).join(' '), spent: !!waiting && waiting.tries >= 5,
     // 待っている行が無ければ、何のコードだったか分からない。「アカウントの管理」から始めた人には、どちらでも通る言い方にする
     verify: waiting ? waiting.verify : ['account', 'panel'].includes(page) && 'unknown',
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面（本人確認なら「アカウントの管理」）に戻して、ほかの方法を選べるようにする

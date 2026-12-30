@@ -23,6 +23,7 @@ export function preflight(request, env) {
   const headers = new Headers({
     'Cache-Control': 'no-store', 'Access-Control-Allow-Methods': method,
     'Access-Control-Allow-Headers': 'Content-Type, X-ST-Account, X-ST-CSRF',
+    'Access-Control-Max-Age': '600',
   });
   allowPanel(headers);
   return new Response(null, { status: 204, headers });
@@ -60,9 +61,10 @@ export async function panelPage(request, url, base) {
   const entry = assets.get(url.pathname);
   if (!entry) return new Response(null, { status: 404, headers });
   const [path, type] = entry;
-  const res = await fetch(HOME + path + (/^\?v=\d+_\d+$/.test(url.search) ? url.search : ''), { redirect: 'manual' });
+  const res = await fetch(HOME + path + (/^\?v=\d+(?:_\d+)?$/.test(url.search) ? url.search : ''), { redirect: 'manual' });
   const mime = res.headers.get('Content-Type')?.split(';')[0].trim();
   if (res.status !== 200 || !(mime === type || type === 'application/javascript' && mime === 'text/javascript')) {
+    await res.body?.cancel();
     return new Response(null, { status: 502, headers });
   }
   headers.set('Content-Type', type + '; charset=utf-8');
