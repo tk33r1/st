@@ -7,7 +7,6 @@
   const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
   const safeGet = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const safeSet = (key, val) => { try { val === null ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch (_) {} };
-  const langKey = 'tk.language', colorKey = 'magi_color_mode';
   const accountStartKey = 'tk.account.start', accountFlowKey = 'tk.account.flow', accountManageKey = 'tk.account.manage';
   const accountLastMethodKey = 'tk.account.last_method', accountPendingMethodKey = 'tk.account.pending_method';
   const accountKeyKey = 'tk.account.key', accountBareKey = 'tk.account.bare', accountMailKey = 'tk.account.mail', accountAppKey = 'tk.account.totp', accountAddKey = 'tk.account.add', accountTipKey = 'tk.account.tip';
@@ -22,8 +21,7 @@
   const panel = document.getElementById('site-account');
   const titleEl = document.getElementById('account-title');
   const accountOptions = document.getElementById('account-options');
-  const langBtn = document.getElementById('acc-lang');
-  const themeBtn = document.getElementById('acc-theme');
+  const backButton = document.getElementById('acc-back');
   const homeLink = document.getElementById('acc-home');
   const toastEl = document.getElementById('acc-toast');
   let toastTimer = 0;
@@ -39,30 +37,10 @@
   function paintChrome() {
     document.documentElement.lang = currentLang;
     document.title = tr('Account | tk.st', 'アカウント | tk.st');
-    langBtn.textContent = currentLang === 'ja' ? 'EN' : '日本語';
-    langBtn.setAttribute('aria-label', currentLang === 'ja' ? 'Switch to English' : '日本語に切り替え');
-    const dark = document.documentElement.dataset.theme === 'dark';
-    themeBtn.setAttribute('aria-label', dark ? tr('Switch to light mode', 'ライトモードに切り替え') : tr('Switch to dark mode', 'ダークモードに切り替え'));
-    themeBtn.setAttribute('title', themeBtn.getAttribute('aria-label'));
-    const destination = fromMagi ? 'MAGI' : 'tk.st';
+    backButton.setAttribute('aria-label', tr('Back', '戻る'));
+    homeLink.setAttribute('aria-label', tr('Close', '閉じる'));
     homeLink.href = !fromMagi ? '/' : accountAppRef ? '/user/app#account=manage' : '/magi-app/www/';
-    document.getElementById('acc-home-label').textContent = destination;
-    homeLink.setAttribute('aria-label', tr('Back to ' + destination, destination + ' に戻る'));
   }
-
-  langBtn.addEventListener('click', () => {
-    currentLang = currentLang === 'ja' ? 'en' : 'ja';
-    safeSet(langKey, currentLang);
-    paintChrome();
-    renderAccount(false, '', true);
-  });
-
-  themeBtn.addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    safeSet(colorKey, next);
-    dispatchEvent(new CustomEvent('tk-account-colors', { detail: next }));
-    paintChrome();
-  });
 
   addEventListener('tk-prefs-change', () => {
     const nextLang = document.documentElement.lang === 'ja' ? 'ja' : 'en';
@@ -726,9 +704,23 @@
 
   let leavingConfirmed = false;
   homeLink.addEventListener('click', event => {
-    if (!accountLeave()) { event.preventDefault(); return; }
+    if (accountBusy || !accountLeave()) { event.preventDefault(); return; }
     leavingConfirmed = true;
     setTimeout(() => { leavingConfirmed = false; }, 1000);
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return;
+    event.preventDefault();
+    homeLink.click();
+  });
+  const backdrop = document.querySelector('.acc-main');
+  let outside = false;
+  backdrop.addEventListener('pointerdown', event => { outside = event.target === backdrop && event.button === 0; });
+  backdrop.addEventListener('pointercancel', () => { outside = false; });
+  backdrop.addEventListener('click', event => {
+    if (outside && event.target === backdrop) homeLink.click();
+    outside = false;
   });
 
   window.addEventListener('beforeunload', event => {
@@ -819,7 +811,13 @@
     const editing = adjusting || mailing || tipping || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
 
     panel.classList.toggle('managing', managing);
-    panel.classList.toggle('overview', managing && accountView === 'manage');
+    backButton.hidden = !managing || accountView === 'manage';
+    backButton.disabled = accountBusy;
+    backButton.onclick = () => {
+      if (!backButton.hidden && !accountBusy && account?.user?.ref === owner) showAccountView('manage', accountView);
+    };
+    if (opened && panel.dataset.view !== accountView) accountOptions.scrollTop = 0;
+    panel.dataset.view = accountView;
     panel.classList.toggle('editing', editing);
     panel.classList.toggle('sign-in', !user);
 
@@ -1331,7 +1329,6 @@
         card(tr('Make new recovery codes', 'リカバリーコードを作り直す'), appCodes(), '', 'totp-codes', () => showAccountView('totp-codes', 'totp-proof')).classList.toggle('account-warn', accountTotp.left < 3);
         card(tr('Remove your authenticator app', '認証アプリを外す'), '', '', 'totp-remove', () => showAccountView('totp-remove', 'totp-proof'), true);
       }
-      big('back', tr('Back', '戻る'), () => showAccountView('manage', 'totp'));
     } else if (editing) {
       const first = Array.from(user.name || '').slice(0, 50).join('').trim();
       const draft = accountDraft ||= { first, name: first, firstIcon: user.icon || '', icon: user.icon || '', loading: null };
@@ -1421,7 +1418,6 @@
       }
       if (!asking && !unknown && (on || !gated)) card(passwordTitle(), '', '', 'password-reset', () => showAccountView('password-reset'));
       if (!asking && !unknown && !gated && removableMethod('passkey')) card(removeTitle(), signAgain, '', 'unlink-passkey', () => accountStart('unlink', 'passkey', undefined, 'unlink-passkey'), true);
-      big('back', tr('Back', '戻る'), () => showAccountView('manage'));
     } else if (accountView === 'devices') {
       if (accountDevices === undefined && !accountBusy) askDevices();
       title(tr('Signed-in devices', 'サインイン中の端末')); note('account-alert');
@@ -1432,14 +1428,12 @@
         !device.here && 'device-' + device.id, () => { accountDevice = device; showAccountView('device-out'); });
       if (list.length > 2) card(tr('Sign out all other devices', 'ほかの端末をすべてサインアウト'), '', '', 'devices-out', () => showAccountView('devices-out'), true);
       card(tr('Sign out everywhere', 'すべての端末からサインアウト'), tr('Includes this browser', 'このブラウザも含みます'), '', 'all-out', () => showAccountView('all-out'));
-      big('back', tr('Back', '戻る'), () => showAccountView('manage', 'devices'));
     } else if (linked) {
       title(rowName(linked)); note('account-alert');
       const card = section(''); accountOptions.querySelector('h3').remove();
       card(tr('Connected', '接続済み'), accountEmails[linked] || '', linked);
       if (removableMethod(linked)) card(tr('Remove ' + rowName(linked), rowName(linked) + ' を外す'), signAgain, '', 'unlink-' + linked, () => accountStart('unlink', linked, undefined, 'unlink-' + linked), true);
       else if (account.enabled && account.deletable) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'), 'account-guide');
-      big('back', tr('Back', '戻る'), () => showAccountView('manage'));
     } else {
       if (accountPasskey === undefined) askPasskey();
       title(tr('Manage account', 'アカウントの管理'));
@@ -1514,7 +1508,7 @@
     }
 
     if (refocus) {
-      const target = focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`)
+      const target = focus === 'back' && !backButton.hidden && backButton || focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`)
         || mailing && accountOptions.querySelector(`[data-value="${accountMail.sent ? 'email-code' : 'email-new'}"]:not(:disabled)`)
         || !managing && accountOptions.querySelector('button:not(:disabled)')
         || accountOptions;

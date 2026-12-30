@@ -384,6 +384,12 @@ test('管理画面で追加を直接始め、10分経過・コード必須・従
   assert.deepEqual(api.cspViolations, []);
 });
 
+// 本体で行った設定変更が管理画面にも伝わる。
+const changePreference = (page, key, value) => page.evaluate(([key, value]) => {
+  localStorage.setItem(key, value);
+  dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+}, [key, value]);
+
 test('管理画面の開始元を本人確認後も保ち、認証アプリの登録前に失効の影響を示す', async t => {
   const { page, api, manage } = await accountPage(t);
   await page.route('**/user/api/passkey', r => r.fulfill({ json: { passkey: false, totp: { on: false, ready: true } } }));
@@ -397,17 +403,17 @@ test('管理画面の開始元を本人確認後も保ち、認証アプリの�
     await page.goto(manage + start);
     await page.waitForSelector('[data-value=totp]');
     assert.equal(await back(), href);
-    assert.equal(await page.textContent('#acc-home-label'), href === '/' ? 'tk.st' : 'MAGI');
+    assert.equal(await page.locator('#acc-home-label, #acc-lang, #acc-theme, .acc-top').count(), 0);
   }
   await page.reload();
-  await page.click('#acc-lang');
+  await changePreference(page, 'tk.language', 'ja');
   assert.match(await page.innerText('[data-value=totp]'), /再サインイン/);
   await page.click('[data-value=totp]');
   await page.waitForSelector('[data-value=totp-verify]');
   assert.deepEqual(api.login, { intent: 'totp-add', page: 'account', lang: 'ja' });
   assert.equal(await back(), '/user/app#account=manage');
   assert.match(await page.innerText('main'), /初めてのブラウザ.*ほかの端末はサインアウト.*リカバリーコードは使えなく.*10個/s);
-  await page.click('#acc-lang');
+  await changePreference(page, 'tk.language', 'en');
   assert.match(await page.innerText('main'), /other devices will be signed out.*recovery codes will stop working.*10 new/s);
   assert.deepEqual(api.cspViolations, []);
 });
@@ -429,7 +435,7 @@ test('管理画面は同じタブだけ ZEN 色を引き継ぎ、明暗の切り
   await other.goto(manage);
   assert.deepEqual(await colors(other), ['blue', false, '#181d21', '#181d21', '#60a5fa']);
   await other.close();
-  await page.click('#acc-theme');
+  await changePreference(page, 'magi_color_mode', 'light');
   assert.deepEqual(await colors(page), ['zen', true, '#f3efe5', '#f3efe5', '#72521d']);
   await page.route(home, r => r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }));
   await page.click('[data-value=logout]');
@@ -773,9 +779,9 @@ test('/account/ で厳格 CSP のままプロフィール写真を切り抜い�
   await page.focus('.account-crop'); for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
   await page.click('#account-options [data-value=crop-save]');
   assert.equal(await page.textContent('#account-title'), 'Edit profile');
-  // 編集中の言語切替で本文も日本語に変わり、入力途中の名前は保持される。未保存のまま「tk.st」を押すと確認で離脱を止められる
+  // 編集中の言語切替で本文も日本語に変わり、入力途中の名前は保持される。未保存のまま × を押すと確認で離脱を止められる
   await page.fill('#account-name', 'Alice Draft');
-  await page.click('#acc-lang');
+  await changePreference(page, 'tk.language', 'ja');
   assert.equal(await page.textContent('#account-title'), 'プロフィールを編集');
   assert.equal(await page.inputValue('#account-name'), 'Alice Draft');
   let leaveDialog = '';
@@ -783,7 +789,7 @@ test('/account/ で厳格 CSP のままプロフィール写真を切り抜い�
   await page.click('#acc-home');
   assert.match(leaveDialog, /破棄/);
   assert.equal(new URL(page.url()).pathname, '/account/');
-  await page.click('#acc-lang');
+  await changePreference(page, 'tk.language', 'en');
   assert.equal(await page.textContent('#account-title'), 'Edit profile');
   await page.fill('#account-name', 'alice');
   const pixel = await page.evaluate(async () => {
@@ -1214,4 +1220,25 @@ test('スマホでの長押し、キャンセル、タブ非表示での一時�
   await modal.locator('[data-exit]').tap();
   await modal.waitFor({ state: 'detached' });
   await page.locator('#terminal-log').getByText('おかえりなさい。').waitFor();
+});
+
+test('管理画面の見出しで階層を戻り、削除の確認を Esc で閉じても実行しない', async t => {
+  const { page, api, home, manage } = await accountPage(t);
+  await page.route('**/user/api/devices', r => r.fulfill({ json: { devices: [] } }));
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.goto(manage);
+  await page.click('[data-value=devices]');
+  await page.waitForSelector('#acc-back');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await page.click('#acc-back');
+  await page.waitForSelector('[data-value=devices]');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.value), 'devices');
+  assert.ok(await page.isHidden('#acc-back'));
+  await page.goto(manage + '?verify#account=confirm-delete');
+  await page.waitForSelector('[data-value=delete-confirm]');
+  await page.keyboard.press('Escape');
+  await page.waitForURL(home);
+  assert.equal(api.ref, 'alice');
+  assert.ok(!api.writes.some(([name]) => name === 'delete'));
+  assert.deepEqual(api.cspViolations, []);
 });
