@@ -47,6 +47,7 @@ import { appPage } from './app-page.js';
 import { FIXED_ACCENTS, FIXED_THEMES, SAVE_PATH, codePage, savePage } from './code-page.js';
 import { passkeyPage } from './passkey-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode, sendTipCode, sendVerifyCode } from './mail.js';
+import { PANEL, active as panelActive, panelRequest, allowPanel, preflight, panelPage } from './panel.js';
 import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, subsOfEmail, userState, verifiedEmail, isSecurityKey, SECURITY_KEY } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, RECOVERY_CODES, seal, unseal } from './totp.js';
 import { issue, judge, partsOf, turnDue } from './turn.js';
@@ -84,11 +85,11 @@ const json = (data, status = 200, cookies = []) => {
 };
 // 結果は # の後ろの短い語だけで伝える（クエリに載せるとアクセス解析に残る。code・state は渡さない）
 // 戻るページは state の後ろに付けた印で決める（state は始めたときの hash と照合するので、書き換えると通らない）。印のない・知らないものはトップページ
-const APP_PATH = '/user/app', CODE_PATH = '/user/code', PAGES = { magi: '/magi-app/www/', account: '/account/' };
+const APP_PATH = '/user/app', CODE_PATH = '/user/code', PAGES = { magi: '/magi-app/www/', account: '/account/', panel: PANEL + '/return' };
 const markOf = state => String(state || '').split('.');
 const pageOf = state => { const [, page] = markOf(state); return page === 'app' ? APP_PATH : Object.hasOwn(PAGES, page) ? PAGES[page] : '/'; };
 const backToPage = (env, state, result, cookies = [], code = '') => {
-  const headers = new Headers({ ...HEADERS, Location: `${env.PUBLIC_ORIGIN}${pageOf(state)}#account=${result}${code && '&code=' + code}` });
+  const headers = new Headers({ ...HEADERS, Location: `${pageOf(state) === PAGES.panel ? PAGES.panel : env.PUBLIC_ORIGIN + pageOf(state)}#account=${result}${code && '&code=' + code}` });
   cookies.forEach(value => headers.append('Set-Cookie', value));
   return new Response(null, { status: 303, headers });
 };
@@ -147,6 +148,7 @@ async function takeQuota(env, used, day, { shared = false } = {}) {
 
 // 画面からの更新だけを通す。tk.st のページ以外からは、Origin が合わないか、Cookie が付かない
 function requireSameOrigin(request, env) {
+  if (panelRequest(request, env)) return;
   const site = request.headers.get('Sec-Fetch-Site');
   if (request.headers.get('Origin') !== env.PUBLIC_ORIGIN || site && site !== 'same-origin') throw new HttpError(403, 'forbidden_origin');
 }
@@ -365,7 +367,7 @@ async function requireUser(request, env, { write = false } = {}) {
   // ブラウザが勝手に付ける Cookie と違い、アプリの合い鍵は知っている人しか付けられない。送信元と CSRF の確認は Cookie のときだけ要る
   if (fromApp(request)) {}
   else if (write) requireSameOrigin(request, env);
-  else if (site && site !== 'same-origin') throw new HttpError(403, 'forbidden_origin');
+  else if (site && site !== 'same-origin' && !panelRequest(request, env)) throw new HttpError(403, 'forbidden_origin');
   const user = await currentUser(request, env);
   if (!user) throw new HttpError(401, 'signed_out');
   if (write && !fromApp(request) && !timingSafeEqual(request.headers.get('X-ST-CSRF') || '', await csrfOf(user.secret))) throw new HttpError(403, 'invalid_csrf');
@@ -688,7 +690,7 @@ async function login(request, env, log, ctx) {
   if (!await counter(env)(await ipKey(env, request, 'login'), DAILY.login)) throw new HttpError(429, 'too_many_logins');
 
   const adding = passkey && adds(env), page = body.page === undefined ? adding ? 'account' : '' : String(body.page);
-  if (page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
+  if ((page === 'panel') !== panelRequest(request, env) || page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   const lang = body.lang === undefined ? '' : String(body.lang);
   if (lang && !['ja', 'en'].includes(lang)) throw new HttpError(400, 'invalid_lang');
   // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「サインイン」から進める）
@@ -995,6 +997,7 @@ async function finishVerify(request, env, key, browser, page, { intent, method }
   if (intent === 'passkey') {
     note(request, { result: 'passkey-choose' });
     const next = new URL('/', env.PASSKEY_ORIGIN), safe = cleanDisplay(display);
+    if (page === 'panel') next.searchParams.set('panel', '1');
     if (stored.lang === 'ja' || stored.lang === 'en') next.searchParams.set('l', stored.lang);
     if (safe?.theme) next.searchParams.set('t', safe.theme);
     if (safe?.accent) next.searchParams.set('a', safe.accent);
@@ -1161,9 +1164,9 @@ async function codeView(request, env) {
   if (lang) params.set('l', lang);
   const qs = params.toString();
   return codePage(HEADERS, { ja: lang ? lang === 'ja' : inJapanese(request), path: CODE_PATH + (qs ? '?' + qs : ''), waiting: !!waiting, coded: !!waiting?.mail && waiting.tries < 5, minutes: waiting && Math.max(1, Math.floor((waiting.expires_at - Date.now() + 30_000) / 60_000)), notice: query.get('s'),
-    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), next: waiting?.intent === 'passkey' && env.PASSKEY_ORIGIN, spent: !!waiting && waiting.tries >= 5,
+    app: !!(waiting?.totp || waiting?.rescue), rescue: !!waiting?.rescue, ten: !!waiting?.ten, recovery: query.has('r'), auth: issuerOf(env), next: waiting?.intent === 'passkey' ? env.PASSKEY_ORIGIN : page === 'panel' ? PANEL : '', spent: !!waiting && waiting.tries >= 5,
     // 待っている行が無ければ、何のコードだったか分からない。「アカウントの管理」から始めた人には、どちらでも通る言い方にする
-    verify: waiting ? waiting.verify : page === 'account' && 'unknown',
+    verify: waiting ? waiting.verify : ['account', 'panel'].includes(page) && 'unknown',
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面（本人確認なら「アカウントの管理」）に戻して、ほかの方法を選べるようにする
     back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : waiting?.verify ? '#account=manage' : '#account=sign-in'), status: waiting ? 200 : 410 });
 }
@@ -2121,8 +2124,9 @@ async function registerPasskey(request, env, log, ctx) {
 }
 // 作り終わったあとの残り（パスワードの入口、初めての人のリカバリーコード）は、tk.st に戻ったここでする。戻らなかったときは、次に「アカウントの管理」を開いたときか、サインインで済む。
 // 作っていなければ、やめたので、途中の記録を消して戻す
+const panelReturn = (request, env) => panelActive(env) && new URL(request.url).searchParams.get('panel') === '1' ? '.panel' : '.account';
 async function passkeyMade(request, env, log, ctx) {
-  const back = (result, cookies) => backToPage(env, '.account', result, cookies), user = await currentUser(request, env);
+  const back = (result, cookies) => backToPage(env, panelReturn(request, env), result, cookies), user = await currentUser(request, env);
   if (!user) return back('manage');
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return back('manage');
   const row = await env.DB.prepare(`DELETE FROM login_transactions WHERE ${MAKING} RETURNING verifier`).bind(...await makingKeys(request, user)).first(), done = row ? [cookie(BROWSER, '', 0)] : [];
@@ -2298,6 +2302,11 @@ const crossing = (request, env, pathname) => FROM_PASSKEY.includes(pathname) && 
 const CROSS = env => ({ 'Access-Control-Allow-Origin': env.PASSKEY_ORIGIN, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' });
 
 async function handle(request, env, pathname, ctx) {
+  if (request.method === 'OPTIONS') {
+    const accepted = preflight(request, env);
+    if (accepted) return accepted;
+  }
+  if (request.headers.get('Origin') === PANEL && !panelRequest(request, env)) return json({ error: 'forbidden_origin' }, 403);
   if (request.method === 'OPTIONS' && crossing(request, env, pathname)) return new Response(null, { status: 204, headers: { ...HEADERS, ...CROSS(env), 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
   const requestId = base64url(crypto.getRandomValues(new Uint8Array(9)));
   // 記録するのは段階の名前だけ。Cookie・URL・本文・名前は書かない
@@ -2318,22 +2327,24 @@ async function handle(request, env, pathname, ctx) {
     response = route === codeAnswer ? toCode(env, 'failed', pageIn(request), null, new URL(request.url).searchParams.has('r'), langIn(request))
       : known ? json({ error: code }, error.status)
       : route === codeView ? codePage(HEADERS, { ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request), broken: true, back: '', status: 500 })
-      : route === passkeyMade ? backToPage(env, '.account', 'manage')
+      : route === passkeyMade ? backToPage(env, panelReturn(request, env), 'manage')
       : route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed')
       : json({ error: code }, 500);
   }
+  if (panelRequest(request, env)) allowPanel(response.headers);
   if (crossing(request, env, pathname)) for (const [name, value] of Object.entries(CROSS(env))) response.headers.set(name, value);
   await care(request, env, action, response, log, ctx);
   if (!QUIET.includes(action)) await record(request, env, requestId, action, response, code);
   return response;
 }
 
-// 別のホストには、パスキーを作るページだけを出す。API は tk.st でしか答えない
+// 専用ホストには管理画面またはパスキーを作るページだけを出す。API は tk.st でしか答えない
 function elsewhere(request, env, url) {
+  if (panelActive(env) && url.origin === PANEL) return panelPage(request, url, HEADERS);
   if (url.origin !== env.PASSKEY_ORIGIN || request.method !== 'GET' || url.pathname !== '/') return json({ error: 'not_found' }, 404);
   return passkeyPage(HEADERS, {
     ja: langIn(request) ? langIn(request) === 'ja' : inJapanese(request),
-    home: env.PUBLIC_ORIGIN,
+    home: env.PUBLIC_ORIGIN, panel: panelActive(env) && url.searchParams.get('panel') === '1',
     theme: onlyParam(url.searchParams, 't', FIXED_THEMES),
     accent: onlyParam(url.searchParams, 'a', FIXED_ACCENTS),
   });

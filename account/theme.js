@@ -20,6 +20,7 @@
     var savedLang = safeGet('tk.language');
     root.lang = (savedLang === 'ja' || savedLang === 'en') ? savedLang : (/^ja(?:-|$)/i.test(navigator.language || '') ? 'ja' : 'en');
   }
+  if (globalThis.location?.origin === 'https://account.tk.st') return;
   apply();
   // 同じ画面での設定変更は storage イベントが来ない。保存できない場合もその場で切り替える。
   addEventListener('tk-account-colors', function (e) { applyColors(e.detail); });

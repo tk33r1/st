@@ -23,7 +23,7 @@ const ENDS = {
 };
 // ブラウザの中で動く部分。words は知らせの文、home は tk.st。
 // 文字列で書く。関数で書いて埋め込むと、wrangler がまとめるときに、ブラウザに無い補助（__name）を足し、ページが動かなくなる
-const RUN = String.raw`function (words, ends, home) {
+const RUN = String.raw`function (words, ends, home, exit) {
   const api = home + '/user/api/passkey/new', button = document.querySelector('button'), note = document.querySelector('.note'), lead = document.querySelector('.lead'), quit = document.querySelector('.quit'), over = document.querySelector('.over');
   const bytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), letter => letter.charCodeAt(0));
   const text = buffer => btoa(Array.from(new Uint8Array(buffer), byte => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -53,7 +53,7 @@ const RUN = String.raw`function (words, ends, home) {
       kept = null;
       if (!given) {
         const { options, made } = await call('', {});
-        if (made) { leaving = true; return location.replace(api + '/done'); }
+        if (made) { leaving = true; return location.replace(exit); }
         given = { options, at: Date.now() };
       }
       const { options } = given, asked = Date.now();
@@ -86,8 +86,8 @@ const RUN = String.raw`function (words, ends, home) {
         return end('not_sure'); // 返事だけが届かなかった
       }
       leaving = true;
-      location.replace(api + '/done');
-    } catch (error) { if (first && error.told === 'confirm_required') { leaving = true; location.replace(api + '/done'); } else failed(error); } finally { if (!leaving) { wait(false); if (over.hidden) quit.hidden = false; } }
+      location.replace(exit);
+    } catch (error) { if (first && error.told === 'confirm_required') { leaving = true; location.replace(exit); } else failed(error); } finally { if (!leaving) { wait(false); if (over.hidden) quit.hidden = false; } }
   }
   if (!window.PublicKeyCredential || !navigator.credentials?.create) return end('unsupported');
   button.addEventListener('click', () => create());
@@ -95,11 +95,11 @@ const RUN = String.raw`function (words, ends, home) {
   create(true);
 }`;
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
-export function passkeyPage(headers, { ja, home, theme = '', accent = '' }) {
-  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, exit = home + '/user/api/passkey/new/done';
+export function passkeyPage(headers, { ja, home, panel = false, theme = '', accent = '' }) {
+  const nonce = randomToken(16), tr = (en, text) => ja ? text : en, exit = home + '/user/api/passkey/new/done' + (panel ? '?panel=1' : '');
   const safeTheme = Object.hasOwn(FIXED_THEMES, theme) ? FIXED_THEMES[theme] : '';
   const safeAccent = Object.hasOwn(FIXED_ACCENTS, accent) ? FIXED_ACCENTS[accent] : 'green';
-  return shell(headers, { ja, nonce, title: tr('Add a passkey', 'パスキーを追加'), calls: home, fixed: { theme: safeTheme, accent: safeAccent }, script: `(${RUN})(${JSON.stringify(pick(NOTES, ja))}, ${JSON.stringify(pick(ENDS, ja))}, ${JSON.stringify(home)});`, body: `
+  return shell(headers, { ja, nonce, title: tr('Add a passkey', 'パスキーを追加'), calls: home, fixed: { theme: safeTheme, accent: safeAccent }, script: `(${RUN})(${JSON.stringify(pick(NOTES, ja))}, ${JSON.stringify(pick(ENDS, ja))}, ${JSON.stringify(home)}, ${JSON.stringify(exit)});`, body: `
 <p class="lead" hidden></p>
 <p class="note bad" role="alert" hidden></p>
 <button type="button" aria-disabled="true">${tr('Create a passkey', 'パスキーを作成')}</button>

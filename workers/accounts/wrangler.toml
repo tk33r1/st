@@ -14,7 +14,13 @@ zone_name = "tk.st"
 pattern       = "passkey.auth.tk.st"
 custom_domain = true
 
+# tk.st の管理モーダル。Cookie と API は tk.st のまま。
+[[routes]]
+pattern       = "account.tk.st"
+custom_domain = true
+
 [vars]
+PANEL_ORIGIN = "https://account.tk.st"
 # "true" で、下の secret が2つともあるときだけサインインを受け付ける。止めても、同期とサインアウトは動く
 LOGIN_ENABLED = "true"
 # "true" で、どのサインインも、始めた後に Auth0 で入った時刻かを確かめる。"false" は、認証先が時刻を返さなくなったときの戻し方

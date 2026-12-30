@@ -3988,3 +3988,36 @@ test('段階3: パスキー作成とコード入力のキャンセル後も管�
   history.state = { magi: '1' };
   assert.equal(from(''), '1');
 });
+
+test('管理モーダル専用ホストは固定の API と送信元だけを許可し、削除には本人確認と最後の確定が必要', async () => {
+  const panel = 'https://account.tk.st', ctx = setup({ ...MANAGEMENT, PANEL_ORIGIN: panel }), me = browser(ctx);
+  await me.signIn(google);
+  const ask = (method, key, headers = {}, body) => worker.fetch(new Request(ORIGIN + '/user/api/' + key, {
+    method, headers: { Origin: panel, 'Sec-Fetch-Site': 'same-site', 'CF-Connecting-IP': '192.0.2.1',
+      Cookie: [...me.jar].map(([k,v]) => k + '=' + v).join('; '), 'Content-Type': 'application/json',
+      'X-ST-CSRF': me.csrf, 'X-ST-Account': me.ref, ...headers }, body: JSON.stringify(body),
+  }), ctx.env);
+  const pre = await ask('OPTIONS', 'delete', { 'Access-Control-Request-Method': 'POST' });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), panel);
+  assert.equal(pre.headers.get('Access-Control-Allow-Credentials'), 'true');
+  for (const [key, headers] of [['magi/sync', {}], ['session', { Origin: 'https://other.tk.st' }], ['session', { 'Sec-Fetch-Site': 'cross-site' }]]) {
+    assert.equal((await ask('GET', key, headers)).headers.get('Access-Control-Allow-Origin'), null);
+  }
+  const profile = await ask('GET', 'session');
+  assert.equal((await profile.json()).user.ref, me.ref);
+  assert.equal(profile.headers.get('Access-Control-Allow-Origin'), panel);
+  assert.equal((await ask('POST', 'delete', { 'X-ST-CSRF': 'wrong' }, {})).status, 403);
+  const denied = await ask('POST', 'delete', {}, {});
+  assert.equal((await denied.json()).error, 'confirm_required');
+  const login = await ask('POST', 'login', {}, { intent: 'delete', page: 'panel', lang: 'ja' });
+  const auth = new URL((await login.json()).url);
+  for (const line of login.headers.getSetCookie()) {
+    const [k,v] = line.split(';')[0].split('=');
+    me.jar.set(k, v);
+  }
+  assert.equal(await me.finish(auth, google), panel + '/return#account=confirm-delete');
+  assert.ok((await me.session()).user);
+  assert.equal((await ask('POST', 'delete', {}, {})).status, 200);
+  assert.equal((await me.session()).user, null);
+});

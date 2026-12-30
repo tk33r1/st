@@ -1242,3 +1242,69 @@ test('管理画面の見出しで階層を戻り、削除の確認を Esc で閉
   assert.ok(!api.writes.some(([name]) => name === 'delete'));
   assert.deepEqual(api.cspViolations, []);
 });
+
+test('管理画面を別オリジンのまま開閉し、本人確認から削除の最終確認に戻る', async t => {
+  const { panelPage, PANEL, allowPanel, preflight } = await import('../../workers/accounts/src/panel.js');
+  const home = 'https://tk.st', env = { PUBLIC_ORIGIN: home, PANEL_ORIGIN: PANEL };
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: 'ja-JP' });
+  page.setDefaultTimeout(10000);
+  const user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 0 };
+  const errors = [], deleted = [], analytics = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', async route => {
+    const req = route.request(), u = new URL(req.url());
+    const send = async res => route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
+    if (u.origin === home && u.pathname === '/') return route.fulfill({ path: file, contentType: 'text/html; charset=utf-8' });
+    if (u.origin === PANEL) {
+      if (u.pathname === '/return' || u.pathname === '/resume.js') return send(await panelPage(new Request(u), u, {}));
+      if (u.pathname === '/design/system.css') return route.fulfill({ body: sampleCss(), contentType: 'text/css' });
+      if (u.pathname === '/') return route.fulfill({ path: accountRoot + 'index.html', contentType: 'text/html; charset=utf-8',
+        headers: { 'Content-Security-Policy': ACCOUNT_CSP.replace("connect-src 'self'", 'connect-src ' + home).replace("frame-ancestors 'none'", 'frame-ancestors ' + home) } });
+      if (/^\/account\/(theme\.js|account\.(js|css))$/.test(u.pathname)) return route.fulfill({ path: accountRoot + u.pathname.slice(9) });
+    }
+    if (u.origin === 'https://auth.tk.st') return route.fulfill({ contentType: 'text/html', body: '<a href="' + PANEL + '/return#account=confirm-delete">Verify</a>' });
+    if (u.origin === home && u.pathname.startsWith('/user/api/')) {
+      const headers = new Headers(), key = u.pathname.slice(10);
+      if (req.method() === 'OPTIONS') return send(preflight(new Request(u, { method: 'OPTIONS', headers: await req.allHeaders() }), env));
+      if ((await req.allHeaders()).origin === PANEL) allowPanel(headers);
+      if (key === 'delete') deleted.push(key);
+      if (key === 'login') assert.deepEqual(req.postDataJSON(), { intent: 'delete', page: 'panel', lang: 'ja' });
+      return route.fulfill({ headers: Object.fromEntries(headers), json: key === 'session' ? { user, enabled: true, csrf: 'test', deletable: true }
+        : key === 'login' ? { url: 'https://auth.tk.st/authorize' } : key === 'passkey' ? { passkey: false, email: 'private@example.com' }
+        : { items: [], results: [], cursor: 0, more: false } });
+    }
+    if (req.frame() !== page.mainFrame() && /ahrefs|googletagmanager|clarity/.test(u.hostname)) analytics.push(u.hostname);
+    return route.abort();
+  });
+  await page.goto(home);
+  await page.waitForFunction(() => booted && account?.user?.ref === 'alice');
+  const open = async () => {
+    await page.evaluate(() => openAccount());
+    await page.click('#account-options [data-value=manage]');
+  };
+  const panel = page.frameLocator('#manage-panel iframe');
+  await page.evaluate(() => { window.stillHere = true; agentInput.value = 'draft'; });
+  await open();
+  await panel.locator('[data-value=profile]').click();
+  assert.equal(await page.evaluate(() => document.querySelector('#manage-panel iframe').contentDocument), null);
+  await panel.locator('#account-name').fill('New');
+  await panel.locator('#acc-home').click();
+  await panel.locator('dialog button').first().click();
+  assert.equal(await panel.locator('#account-name').inputValue(), 'New');
+  await panel.locator('#acc-home').click();
+  await panel.locator('dialog button').last().click();
+  await page.locator('#manage-panel').waitFor({ state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => [window.stillHere, agentInput.value, location.pathname]), [true, 'draft', '/']);
+  await open();
+  await panel.locator('[data-value=delete]').click();
+  await page.getByText('Verify').click();
+  await panel.locator('[data-value=delete-confirm]').waitFor();
+  assert.equal(page.url(), home + '/');
+  await panel.locator('[data-value=cancel]').click();
+  await panel.locator('[data-value=profile]').waitFor();
+  await panel.locator('#acc-home').click();
+  await page.waitForFunction(() => !document.querySelector('#manage-panel') && agentInput.value === 'draft');
+  assert.deepEqual([errors, deleted, analytics], [[], [], []]);
+});

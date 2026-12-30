@@ -4,6 +4,65 @@
 (function () {
   'use strict';
 
+  const embedded = location.origin === 'https://account.tk.st';
+  const host = 'https://tk.st';
+  if (embedded && (parent === window || parent !== top)) {
+    document.body.replaceChildren();
+    if (parent === window) location.replace(host + '/');
+    return;
+  }
+  const signal = (type, fields = {}) => parent.postMessage({ type: 'tk-panel:' + type, ...fields }, host);
+  let prepared = null, panelOwner = '', initialized = false;
+  const prepare = () => new Promise(resolve => {
+    const timer = setTimeout(() => { prepared = null; signal('abort'); resolve(false); }, 60000);
+    prepared = yes => { clearTimeout(timer); prepared = null; resolve(yes); };
+    signal('prepare');
+  });
+
+  // クロスオリジンのフレームではブラウザの confirm が使えない。確認も子の中に閉じる。
+  async function leavePanel() {
+    if (accountHold || accountBusy || document.querySelector('dialog[open]')) return false;
+    const codes = accountCodes && accountView === 'totp-saved';
+    if (!codes && !accountUnsaved()) return true;
+    const dialog = document.createElement('dialog'), message = document.createElement('p');
+    message.id = 'discard-message';
+    message.textContent = codes
+      ? tr('Did you save your recovery codes? They can’t be shown again.', 'リカバリーコードを保存しましたか？閉じると、もう一度は出せません。')
+      : tr('Discard what you entered and leave?', '入力した内容を破棄しますか？');
+    dialog.setAttribute('aria-labelledby', message.id);
+    dialog.append(message);
+    for (const [value, label] of [['stay', tr('Cancel', 'キャンセル')], ['leave', codes ? tr('Saved', '保存しました') : tr('Discard', '破棄する')]]) {
+      const button = document.createElement('button');
+      button.className = 'ds-btn'; button.textContent = label;
+      button.onclick = () => dialog.close(value);
+      dialog.append(button);
+    }
+    document.body.append(dialog);
+    dialog.showModal();
+    const ok = await new Promise(resolve => dialog.onclose = () => resolve(dialog.returnValue === 'leave'));
+    dialog.remove();
+    return ok && !accountBusy && !accountHold;
+  }
+
+  async function startPanel(data) {
+    const root = document.documentElement;
+    root.classList.add('embedded');
+    currentLang = data.lang === 'ja' ? 'ja' : 'en';
+    root.dataset.theme = data.theme === 'dark' ? 'dark' : 'light';
+    root.dataset.accent = ['green','blue','pink','orange','purple','white','red','yellow','cyan','zen'].includes(data.accent) ? data.accent : 'green';
+    root.toggleAttribute('data-zen', root.dataset.accent === 'zen');
+    panelOwner = data.owner;
+    let result = '';
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('tk.panel.result'));
+      sessionStorage.removeItem('tk.panel.result');
+      if (data.resume === true && saved && Date.now() - saved.at >= 0 && Date.now() - saved.at < 60000 &&
+          /^[a-z-]{1,64}$/.test(saved.result) && hasRecentFlow()) result = saved.result;
+    } catch (_) {}
+    signal('ready');
+    await initAccount(result ? ['', result] : null);
+  }
+
   const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
   const safeGet = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const safeSet = (key, val) => { try { val === null ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch (_) {} };
@@ -39,7 +98,7 @@
     document.title = tr('Account | tk.st', 'アカウント | tk.st');
     backButton.setAttribute('aria-label', tr('Back', '戻る'));
     homeLink.setAttribute('aria-label', tr('Close', '閉じる'));
-    homeLink.href = !fromMagi ? '/' : accountAppRef ? '/user/app#account=manage' : '/magi-app/www/';
+    homeLink.href = embedded ? host + '/' : !fromMagi ? '/' : accountAppRef ? '/user/app#account=manage' : '/magi-app/www/';
   }
 
   addEventListener('tk-prefs-change', () => {
@@ -234,8 +293,8 @@
 
   async function accountRequest(method, path, body, retried = false) {
     const ref = account?.user?.ref, text = body ? JSON.stringify(body) : undefined;
-    const response = await fetch('/user/api/' + path, {
-      method, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(30000),
+    const response = await fetch((embedded ? host : '') + '/user/api/' + path, {
+      method, credentials: embedded ? 'include' : 'same-origin', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000),
       headers: { ...(ref ? { 'X-ST-Account': ref } : {}), ...(body ? { 'Content-Type': 'application/json', ...(account?.csrf ? { 'X-ST-CSRF': account.csrf } : {}) } : {}) },
       body: text,
     });
@@ -295,7 +354,7 @@
     const current = await accountFinishGone(await accountRequest('GET', 'session'));
     if (account !== before) return account;
     if (current.ended || current.why === 'safety' || (before?.user && before.user.ref !== current.user?.ref)) clearZen();
-    else checkZen(current.user);
+    else if (!embedded) checkZen(current.user);
     if (before && before.user?.ref !== current.user?.ref) {
       accountDeleting = false;
       forgetAuth0(); keepMail(null); keepApp(null); accountCodes = null; accountAppCode = ''; accountKeyDraft = null; accountDraft = null; accountTip = null; keepTip(null);
@@ -303,6 +362,10 @@
       accountView = current.user ? 'manage' : 'signin';
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
+    if (embedded && current.user?.ref !== panelOwner) {
+      signal('close');
+      throw new Error('account_changed');
+    }
     if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
     else if (current.why === 'safety') setNote(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info');
     return account;
@@ -397,7 +460,11 @@
     try {
       if (!account?.user) await refreshAccount(); // 終わっていないサインアウトを、先に終わらせる
       if (localStorage.getItem('tk.account.gone') !== null) throw new Error('sign_out_pending');
-      const body = { intent, method, page: 'account', lang: currentLang, ...more };
+      if (embedded && !await prepare()) {
+        accountBusy = false; accountBusyValue = ''; renderAccount(true, buttonValue);
+        return;
+      }
+      const body = { intent, method, page: embedded ? 'panel' : 'account', lang: currentLang, ...more };
       if (intent === 'passkey') {
         const { theme, accent } = document.documentElement.dataset;
         Object.assign(body, { theme, accent });
@@ -412,8 +479,14 @@
           if (method) sessionStorage.setItem(accountPendingMethodKey, method);
         }
       } catch (_) {}
-      location.assign(url);
+      if (embedded) {
+        const destination = new URL(url);
+        if (destination.origin !== 'https://auth.tk.st' || destination.pathname !== '/authorize') throw new Error('invalid_destination');
+        // Auth0 の URL・state は親の JavaScript に渡さない。
+        top.location.href = destination.href;
+      } else location.assign(url);
     } catch (error) {
+      if (embedded) signal('abort');
       accountBusy = false; accountBusyValue = '';
       if (error.status === 401) accountSignedOut();
       else if (['confirm_required', 'code_required'].includes(error.code)) {
@@ -652,6 +725,7 @@
       clearZen();
       markSyncLeft(owner, true);
       safeSet(accountLastMethodKey, null);
+      if (embedded) signal('deleted');
       accountTabs?.postMessage({ signedOut: owner });
       account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
       setNote(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',
@@ -673,6 +747,7 @@
   // 履歴の保存・同期を担当する画面で、ほかの入口と同じ手順でサインアウトする。
   function accountSignOut(all = false) {
     if (accountBusy || !account?.user) return;
+    if (embedded) { signal('logout', { all }); return; }
     accountBusy = true;
     // サインインが先に終わっていると、トップページではだれのものか分からないので、最後に分かっていた状態も渡す（写真は大きいので除く）
     const { icon, ...user } = account.user;
@@ -704,13 +779,18 @@
 
   let leavingConfirmed = false;
   homeLink.addEventListener('click', event => {
+    if (embedded) {
+      event.preventDefault();
+      leavePanel().then(ok => { if (ok) { keepApp(null); keepMail(null); signal('close'); } });
+      return;
+    }
     if (accountBusy || !accountLeave()) { event.preventDefault(); return; }
     leavingConfirmed = true;
     setTimeout(() => { leavingConfirmed = false; }, 1000);
   });
 
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return;
+    if (document.querySelector('dialog[open]') || event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return;
     event.preventDefault();
     homeLink.click();
   });
@@ -770,7 +850,8 @@
     if (accountNoteContact) {
       p.append(' ');
       const a = document.createElement('a');
-      a.href = '/contact/';
+      a.href = (embedded ? host : '') + '/contact/';
+      if (embedded) { a.target = '_blank'; a.rel = 'noopener'; }
       a.textContent = tr('Contact us', 'お問い合わせページへ');
       p.append(a);
     }
@@ -955,7 +1036,7 @@
       const terms = text('', 'account-small');
       terms.innerHTML = tr('By creating an account, you agree to the <a>Terms of Use</a> and <a>Privacy Policy</a>.', 'アカウントを作成すると、<a>利用規約</a>と<a>個人情報保護方針</a>に同意したことになります。');
       const legalUrls = currentLang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/'];
-      terms.querySelectorAll('a').forEach((link, i) => { link.href = legalUrls[i]; link.target = '_blank'; link.rel = 'noopener'; });
+      terms.querySelectorAll('a').forEach((link, i) => { link.href = (embedded ? host : '') + legalUrls[i]; link.target = '_blank'; link.rel = 'noopener'; });
     } else if (accountDeleting) {
       confirmView(tr('Delete your account?', 'アカウントを削除しますか？'),
         tr('Your account and its saved data will be deleted. This cannot be undone. Chats on your devices are kept.', 'アカウントと保存したデータを削除します。元に戻せません。端末にある会話は残ります。'),
@@ -1108,7 +1189,9 @@
       if (!accountPasskeyRemovable && accountPasskey === true && !accountPassword && user.methods.length === 1) text(tr('To remove it, add another method first.', '外すには、先にほかの方法を追加してください。'));
       if (accountPasskeyRemovable) {
         text(signAgain, 'account-guide');
-        row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), () => { if (accountLeave()) removeKey(savedPasskey()); }).classList.add('account-remove');
+        row('passkey-remove', tr('Remove this passkey', 'このパスキーを外す'), async () => {
+          if ((embedded ? await leavePanel() : accountLeave()) && account?.user?.ref === owner) removeKey(savedPasskey());
+        }).classList.add('account-remove');
       }
       actions.className = 'account-actions';
       const leave = () => { accountKeyDraft = null; showAccountView('manage'); };
@@ -1340,7 +1423,7 @@
       name.previousElementSibling.textContent = tr('Name', '名前');
       const place = name.closest('label').nextElementSibling;
       place.firstChild.textContent = tr('Email', 'メールアドレス');
-      place.append(row('email', tr('Change', '変更'), () => { if (accountLeave()) { accountDraft = null; accountStart('email', undefined, undefined, 'email'); } }));
+      place.append(row('email', tr('Change', '変更'), async () => { if ((embedded ? await leavePanel() : accountLeave()) && account?.user?.ref === owner) { accountDraft = null; accountStart('email', undefined, undefined, 'email'); } }));
       text(tr('To change your email, sign in again to confirm it’s you.', 'メールアドレスの変更には、本人確認のため再サインインします。'), 'account-email-guide');
       paintEmail();
       name.value = draft.name; name.disabled = accountBusy;
@@ -1648,7 +1731,7 @@
 
   // 開いたままのこのページで、#tip のリンクを開いたとき
   window.addEventListener('hashchange', () => {
-    if (location.hash !== '#tip') return;
+    if (embedded || location.hash !== '#tip') return;
     history.replaceState(history.state, '', location.pathname + location.search);
     if (account?.user && !accountBusy) { if (accountLeave()) { openTip(); renderAccount(true); } return; }
     needTip(true); // まだ読み込んでいるか、サインインしていない。initAccount か、サインインのあとに出す
@@ -1667,5 +1750,20 @@
     showAccountView, refreshAccount, renderAccount,
   };
 
-  initAccount();
+  if (embedded) {
+    window.addEventListener('message', event => {
+      if (event.origin !== host || event.source !== parent) return;
+      const data = event.data;
+      if (!initialized) {
+        if (data?.type !== 'tk-panel:init' || !data.owner || typeof data.owner !== 'string') return;
+        initialized = true;
+        startPanel(data).catch(() => signal('close'));
+      } else if (data?.type === 'tk-panel:dismiss') homeLink.click();
+      else if (data?.type === 'tk-panel:go' || data?.type === 'tk-panel:stay') prepared?.(data.type === 'tk-panel:go');
+      else if (data?.type === 'tk-panel:check' && !accountBusy && !accountHold && !accountCodes) {
+        refreshAccount().then(() => renderAccount(), () => {});
+      }
+    });
+    signal('hello');
+  } else initAccount();
 })();

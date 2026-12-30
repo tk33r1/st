@@ -3364,8 +3364,22 @@
     .account-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover }
     [data-act="account"] .nav-badge, [data-act="account"]:not(.signed-in) .account-avatar, [data-act="account"].signed-in svg, #account-logo { display: none }
     [data-act="account"].attention .nav-badge { display: inline-flex }
-    /* サインインと確認画面は、画面の中央に出す（アカウントの管理は計測無しの /account/ へ分離） */
+    /* サインインと確認画面は、画面の中央に出す（管理画面は計測のない別オリジン） */
     #site-account.centered { inset: 0; margin: auto; width: min(400px, 100vw - 24px); max-height: calc(100dvh - 24px); border-radius: var(--radius-xl); font-size: var(--fs-md) }
+    #manage-panel {
+      position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+      width: 100%; height: 100%; max-width: none; max-height: none;
+      background: transparent; color: var(--text-color);
+    }
+    #manage-panel::backdrop { background: var(--scrim) }
+    #manage-panel iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent }
+    #manage-panel [hidden] { display: none }
+    #manage-panel > div {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      display: grid; gap: var(--space-12); padding: var(--space-16);
+      width: min(90%, 24rem); background: var(--surface-color);
+      border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
+    }
     #site-account.centered::backdrop { background: var(--scrim) }
     #site-account.centered .layout-head { flex-direction: column; gap: var(--space-12); padding: var(--space-32) var(--space-28) 0; border: 0; text-align: center }
     #site-account.centered .layout-head h2 { margin: 0; font-size: var(--fs-xl); line-height: var(--leading-tight) }
@@ -20557,6 +20571,7 @@ async function accountRestoreDraft(known = false) {
         accountDialog.close();
       }
       account = current;
+      if (openPanel && openPanel.owner !== current.user?.ref) openPanel.check();
       // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる（決めて戻ってきたとき（after）は、initAccount が次にすることと一緒に出す）
       if (current.ended) after || showToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
       else if (current.why === 'safety') showToast(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info'); // 前の Cookie が使われたか、Auth0 で止まっていた
@@ -20823,7 +20838,104 @@ async function accountRestoreDraft(known = false) {
       }
     }
     // 管理画面の「tk.st に戻る」は新規の読み込みになる。サインインと同じく、書きかけと開いているタブを控えてから進む
-    function accountManage() {
+    // 通常の開閉ではページも下書きも動かさない。認証へ出る直前だけ退避する。
+    const panelOrigin = 'https://account.tk.st';
+    const panelKey = 'tk.panel.away';
+    const panelEnabled = location.origin === 'https://tk.st';
+    let openPanel = null;
+    function accountManage(resume = false) {
+      if (!panelEnabled) return standaloneManage();
+      if (openPanel || !account?.user) return;
+      const owner = account.user.ref;
+      const dialog = document.createElement('dialog'), frame = document.createElement('iframe');
+      const wait = document.createElement('div'), label = document.createElement('span'), cancel = document.createElement('button');
+      dialog.id = 'manage-panel';
+      frame.title = tr('Manage account', 'アカウントの管理');
+      dialog.setAttribute('aria-label', frame.title);
+      frame.referrerPolicy = 'no-referrer';
+      frame.allow = 'clipboard-write https://account.tk.st';
+      frame.hidden = true;
+      label.setAttribute('role', 'status');
+      label.textContent = tr('Loading account…', 'アカウントを読み込み中…');
+      cancel.type = 'button';
+      cancel.textContent = tr('Close', '閉じる');
+      cancel.className = 'ds-btn';
+      wait.append(label, cancel);
+      dialog.append(wait, frame);
+      let ready = false, gone = false, prepared = false;
+      const send = (type, props = {}) => frame.contentWindow?.postMessage({ type: 'tk-panel:' + type, ...props }, panelOrigin);
+      const timer = setTimeout(() => {
+        if (ready) return;
+        label.textContent = tr('Could not open your account. Close and try again.', '管理画面を開けませんでした。閉じてもう一度お試しください。');
+      }, 15000);
+      const forget = () => {
+        if (!prepared) return;
+        prepared = false;
+        try { sessionStorage.removeItem(panelKey); } catch (_) {}
+        accountForgetKept(); takeTabs();
+      };
+      const close = (refresh = true) => {
+        if (gone) return;
+        gone = true;
+        forget();
+        clearTimeout(timer);
+        window.removeEventListener('message', receive);
+        dialog.close(); dialog.remove(); openPanel = null;
+        accountButton.focus({ preventScroll: true });
+        if (refresh) refreshAccount().then(() => renderAccount(), () => {});
+      };
+      const receive = event => {
+        if (gone || event.source !== frame.contentWindow || event.origin !== panelOrigin) return;
+        const type = event.data?.type;
+        if (type === 'tk-panel:hello') {
+          send('init', { lang: currentLang, theme: document.documentElement.dataset.theme,
+            accent: document.documentElement.dataset.accent, resume, owner });
+          resume = false;
+          return;
+        }
+        if (type === 'tk-panel:ready') {
+          clearTimeout(timer);
+          ready = true; frame.hidden = false; wait.hidden = true;
+          frame.focus();
+          return;
+        }
+        if (type === 'tk-panel:close') return close();
+        if (!ready || owner !== account?.user?.ref) return;
+        if (type === 'tk-panel:prepare' && !prepared) {
+          syncCurrentToSaved();
+          if (!accountKeepDraft() && !accountDropDraft()) return send('stay');
+          keepTabs();
+          prepared = true;
+          try {
+            sessionStorage.removeItem('tk.account.manage');
+            sessionStorage.setItem(panelKey, JSON.stringify({ at: Date.now(), owner }));
+            send('go');
+          } catch (_) { forget(); send('stay'); }
+        } else if (type === 'tk-panel:abort') forget();
+        else if (type === 'tk-panel:logout') {
+          close(false);
+          accountLogout(event.data.all === true);
+        } else if (type === 'tk-panel:deleted') {
+          accountForget(owner); accountForgetKept();
+          try { localStorage.removeItem(accountLastMethodKey); } catch (_) {}
+          accountTabs?.postMessage({ signedOut: owner });
+          agentInvalidateSuspended(null); agentHistory = []; resetAgent(true);
+          refreshAccount().catch(() => {});
+        }
+      };
+      openPanel = { close, owner, check: () => send('check') };
+      window.addEventListener('message', receive);
+      cancel.onclick = () => close(false);
+      dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        if (ready) send('dismiss'); else close(false);
+      });
+      accountDialog.close();
+      frame.src = panelOrigin + '/';
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    function standaloneManage() {
       syncCurrentToSaved();
       if (!accountKeepDraft() && !confirm(tr('Could not keep your unsent message or attachments. Open Manage account without them?',
         '書きかけの質問か添付を保存できませんでした。破棄してアカウントの管理を開きますか？'))) return;
@@ -21255,12 +21367,26 @@ async function accountRestoreDraft(known = false) {
     window.addEventListener('pageshow', event => {
       if (!event.persisted || !account) return;
       accountBusy = false; accountBusyValue = '';
+      openPanel?.close(false);
       accountDropSwitch(); takeTabs();
       // 一時チャットは離れたときに終わり、よけてあった書きかけも画面には残っていない
       if (agentInput.value || attachments.length) accountForgetKept();
       refreshAccount().catch(() => {}).then(() => { accountRestoreDraft(true); renderAccount(); });
     });
-    if (accountAllowed) initAccount();
+    if (accountAllowed) {
+      const returning = panelEnabled && location.hash === '#account-panel';
+      let away;
+      if (returning) history.replaceState(history.state, '', location.pathname + location.search);
+      try {
+        if (returning) away = JSON.parse(sessionStorage.getItem(panelKey));
+        sessionStorage.removeItem(panelKey);
+      } catch (_) {}
+      initAccount().then(() => {
+        if (returning && account?.user) {
+          accountManage(away?.owner === account.user.ref && Date.now() - away.at >= 0 && Date.now() - away.at < ACCOUNT_AWAY);
+        }
+      });
+    }
     else restoreMeditation();
 
     function focusTerminal() {
