@@ -1032,6 +1032,10 @@ test('最初の画面の Web3 は、1回目で言葉が変わり、2回目で別
 });
 
 // 認証先・計測・同期サーバーを使わず、実際の IndexedDB とメニューで往復する。
+const serveAccount = page => page.route('http://localhost/account/**', route => {
+  const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+  return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
+});
 const serveMagi = page => page.context().route('http://localhost/magi-app/www/**', route => {
   const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
   if (!['index.html', 'app.js', 'account.js', 'app-theme.js', 'share-image.js', 'web-history.js'].includes(name)) return route.abort();
@@ -1095,10 +1099,7 @@ test('アカウント: 同期済みなら端末だけ消し、次のサインイ
 
 test('アカウント: アプリからの管理でサインインを取り消しても、新規登録は出さず再試行で別の人なら知らせる', async t => {
   const page = await start(t, 390, 840);
-  await page.route('http://localhost/account/**', route => {
-    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
-    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
-  });
+  await serveAccount(page);
   let attempt = 0;
   await page.route('**/user/api/**', route => {
     if (route.request().url().endsWith('/login')) {
@@ -1148,10 +1149,7 @@ test('アカウント: 管理画面で全端末を選んだときだけ全セッ
 async function managedLogout(t, before) {
   const { page, api } = await logoutScreen(t);
   await before?.(page, api);
-  await page.route('http://localhost/account/**', route => {
-    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
-    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
-  });
+  await serveAccount(page);
   await page.goto('http://localhost/account/');
   await page.locator('[data-value=logout]').waitFor();
   return { page, api, leave: async (value = 'logout') => { api.signed = false; await page.click(`[data-value=${value}]`); await page.waitForURL('http://localhost/'); } };
@@ -1331,10 +1329,7 @@ for (const [name, url] of [['トップページ', 'http://localhost/'], ['MAGI �
 test('アカウント: 終わっていないサインアウトは、管理の画面で開いても終わらせる', async t => {
   const { page, api } = await logoutScreen(t);
   await page.evaluate(() => localStorage.setItem('tk.account.gone', 'tester'));
-  await page.route('http://localhost/account/**', route => {
-    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
-    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
-  });
+  await serveAccount(page);
   await page.goto('http://localhost/account/');
   await page.waitForFunction(() => localStorage.getItem('tk.account.gone') === null);
   assert.deepEqual([api.signed, api.logouts], [false, [{ all: false }]]);
@@ -2018,13 +2013,35 @@ test('アカウントの切り替え: 待つ間に閉じたら進まない。保
   assert.deepEqual(api.saved.bob, []);
 });
 
+test('管理画面からWeb版MAGIに戻ると同じ人にだけ書きかけと添付を一度戻す', async t => {
+  const url = 'http://localhost/magi-app/www/';
+  const { page, api } = await awayScreen(t, { url, user: 'alice' });
+  await serveAccount(page);
+  const visit = async ref => {
+    await write(page, 'for alice');
+    await page.evaluate(() => showAccountPanel());
+    await page.click('#agent-account-panel [data-value=manage]');
+    await page.waitForSelector('#account-options [data-value=logout]');
+    assert.equal(await page.getAttribute('#acc-home', 'href'), '/magi-app/www/');
+    api.ref = ref;
+    await page.click('#acc-home');
+    await page.waitForURL(url);
+    await page.waitForFunction(ref => account?.user?.ref === ref && webHistory.loaded && !sessionStorage.getItem('tk.signin.kept'), ref);
+  };
+  await visit('alice');
+  await page.waitForFunction(() => agentInput.value === 'for alice');
+  assert.deepEqual(await drafted(page), ['for alice', ['memo.txt', 'data:image/jpeg;base64,BBBB'], null]);
+  await page.reload();
+  await page.waitForFunction(() => account?.user?.ref === 'alice' && webHistory.loaded);
+  assert.deepEqual(await drafted(page), ['', [], null]);
+  await visit('bob');
+  assert.deepEqual(await drafted(page), ['', [], null]);
+});
+
 test('サインイン3か所で順序・規約・前回使用・パスワード停止時の連絡先をそろえる', async t => {
   const page = await start(t, 390, 844);
   await serveMagi(page);
-  await page.route('http://localhost/account/**', route => {
-    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
-    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
-  });
+  await serveAccount(page);
   const methods = ['google', 'github', 'line', 'passkey'];
   await page.route('**/user/api/session', r => r.fulfill({ json: { enabled: true, methods, user: null } }));
   for (const lang of ['en', 'ja']) {

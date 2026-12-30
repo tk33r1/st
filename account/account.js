@@ -1525,23 +1525,29 @@
     return false;
   }
 
-  // Web 版 MAGI の入口とパスキー作成のキャンセルは、どちらも #account=manage。
-  // コード入力のキャンセルは /account/ に戻る。どちらも直前の管理操作の開始元を優先する。
-  function managementSource(result, ref, recent) {
+  // 新しい入口は明示する。旧版の Web 版 MAGI だけ、同一サイトの遷移元で見分ける。
+  // パスキー作成の取り消し、コード入力の取り消しは直前の管理操作の開始元に戻す。
+  function managementSource(result, ref, recent, from) {
     if (result === 'manage' && ref) return ref;
+    if (result === 'manage') {
+      if (from === 'magi') return '1';
+      if (document.referrer) {
+        const previous = new URL(document.referrer);
+        if (previous.origin === location.origin && previous.pathname.startsWith('/magi-app/www/')) return '1';
+      }
+    }
     if (recent && result !== 'sign-in' && (result || !location.hash)) {
       try {
         if (sessionStorage.getItem(accountFlowKey)) return sessionStorage.getItem(accountManageKey);
       } catch (_) {}
     }
-    if (result === 'manage') return '1';
     return !location.hash && history.state?.magi;
   }
 
-  async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+))?$/.exec(location.hash)) {
+  async function initAccount(hash = /^#account=([a-z-]+)(?:&ref=([A-Za-z0-9_-]+)|&from=(magi))?$/.exec(location.hash)) {
     const shut = /-shut$/.test(hash?.[1]), rescued = /-rescued$/.test(hash?.[1]), result = hash?.[1]?.replace(/-(shut|rescued)$/, '') || '';
     const recent = hasRecentFlow();
-    const source = managementSource(result, hash?.[2], recent);
+    const source = managementSource(result, hash?.[2], recent, hash?.[3]);
     fromMagi = !!source;
     accountAppRef = fromMagi && source !== '1' ? source : '';
     paintChrome();

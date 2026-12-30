@@ -1148,7 +1148,13 @@ function accountManage() {
   if (nativeAndroid) accountPlugin().open({ url: ACCOUNT_SITE + '/account/#account=manage&ref=' + account.user.ref }).catch(() => {
     setAccountNote(tr('Could not open your browser. Open tk.st/account/ in a browser.', 'ブラウザを開けませんでした。ブラウザで tk.st/account/ を開いてください。'), 'error'); renderAccount();
   });
-  else location.assign('/account/#account=manage');
+  else {
+    // 管理画面の「MAGI に戻る」は新規の読み込みになる。通常チャットの書きかけだけを同じタブに控える。
+    syncCurrentToSaved();
+    if (!accountKeepDraft() && !confirm(tr('Could not keep your unsent message or attachments. Open Manage account without them?',
+      '書きかけの質問か添付を保存できませんでした。破棄してアカウントの管理を開きますか？'))) return;
+    location.assign('/account/#account=manage&from=magi');
+  }
 }
 
 const accountInitial = () => (Array.from((account.user.name || '').trim())[0] || '•').toUpperCase();

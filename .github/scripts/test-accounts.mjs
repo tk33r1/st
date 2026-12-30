@@ -3961,17 +3961,27 @@ test('段階3: サインイン3か所の結果案内（日英）とアプリ復�
 test('段階3: パスキー作成とコード入力のキャンセル後も管理の開始元を保つ', () => {
   const src = read('account/account.js');
   const source = src.slice(src.indexOf('function managementSource('), src.indexOf('async function initAccount('));
-  const storage = new Map(), location = { hash: '#account=manage' }, history = { state: null };
-  const from = new Function('sessionStorage', 'location', 'history', "const accountFlowKey='tk.account.flow',accountManageKey='tk.account.manage';" + source + ';return managementSource;')(
-    { getItem: key => storage.get(key) ?? null }, location, history);
-  assert.equal(from('manage'), '1');
+  const storage = new Map(), location = { hash: '#account=manage', origin: 'https://tk.st' }, history = { state: null };
+  const doc = { referrer: 'https://tk.st/user/recovery' };
+  const from = new Function('sessionStorage', 'location', 'history', 'document', "const accountFlowKey='tk.account.flow',accountManageKey='tk.account.manage';" + source + ';return managementSource;')(
+    { getItem: key => storage.get(key) ?? null }, location, history, doc);
+  // トップで認証を始め、再表示できないリカバリーコードの画面から管理を開く。
+  storage.set('tk.account.start', String(Date.now()));
+  assert.ok(!from('manage', null, true));
+  doc.referrer = 'https://other.example/magi-app/www/';
+  assert.ok(!from('manage'));
+  doc.referrer = 'https://tk.st/magi-app/www/';
+  assert.equal(from('manage'), '1'); // 更新前から開いていた Web 版
+  doc.referrer = '';
+  assert.equal(from('manage', null, false, 'magi'), '1');
   assert.equal(from('manage', 'alice'), 'alice');
   storage.set('tk.account.flow', '1');
   assert.equal(from('manage', null, true), null);
   storage.set('tk.account.manage', 'alice');
   assert.equal(from('manage', null, true), 'alice');
   assert.equal(from('denied', null, true), 'alice');
-  assert.equal(from('manage', null, false), '1');
+  assert.ok(!from('manage', null, false));
+  assert.equal(from('manage', null, true, 'magi'), '1'); // 新しく始めた経路を優先
   location.hash = '';
   assert.equal(from('', null, true), 'alice');
   assert.ok(!from('', null, false));

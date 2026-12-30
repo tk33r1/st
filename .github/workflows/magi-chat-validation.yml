@@ -142,6 +142,7 @@ jobs:
           node --test .github/scripts/test-accounts.mjs
           node --test .github/scripts/test-achievements.mjs
           node --test --test-name-pattern='^管理画面|^アカウント削除' .github/scripts/test-meditation.mjs
+          node --test --test-name-pattern='^サインイン3か所|^アカウント: アプリからの管理|^管理画面からWeb版MAGI' .github/scripts/test-welcome.mjs
       - name: Build the site for the 404 conversation
         if: matrix.site
         # npm・PyPI の取得が一時的に落ちただけなら、1回だけやり直す

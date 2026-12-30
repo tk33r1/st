@@ -393,7 +393,7 @@ test('管理画面の開始元を本人確認後も保ち、認証アプリの�
   });
   await page.route('**/user/api/totp', r => r.fulfill({ json: { secret: 'TESTTEST', uri: 'otpauth://totp/test' } }));
   const back = () => page.locator('#acc-home').getAttribute('href');
-  for (const [start, href] of [['?top', '/'], ['?web#account=manage', '/magi-app/www/'], ['?android#account=manage&ref=alice', '/user/app#account=manage']]) {
+  for (const [start, href] of [['?top', '/'], ['?web#account=manage&from=magi', '/magi-app/www/'], ['?recovery#account=manage', '/'], ['?android#account=manage&ref=alice', '/user/app#account=manage']]) {
     await page.goto(manage + start);
     await page.waitForSelector('[data-value=totp]');
     assert.equal(await back(), href);
