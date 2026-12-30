@@ -1,3 +1,4 @@
+import './test-account-panel.mjs';
 // tk.st のアカウント（workers/accounts）と、トップページの同期の区画（ACCOUNT_SYNC）の試験。
 // node --test .github/scripts/test-accounts.mjs （先に cd workers && npm ci）
 // Auth0 は手元の偽物、D1 は node:sqlite。通信はしない。
@@ -2421,7 +2422,10 @@ test('同期: 別のタブで人が替わったら混ぜず、回答中は通信
 test('トップページ: ボタンは全員に見せ、止めたときは試すブラウザにだけ出し、tk.st 以外では動かさない', () => {
   assert.match(home, /const ACCOUNT_PUBLIC = true;/);
   assert.match(home, /data-act="account"[^>]*\n[^>]* hidden>/);
-  assert.match(home, /if \(accountAllowed\) initAccount\(\);/);
+  const init = home.slice(home.indexOf('if (accountAllowed) {'), home.indexOf('else restoreMeditation();', home.indexOf('if (accountAllowed) {')));
+  assert.match(init, /initAccount\(\)\.then\(/);
+  assert.match(init, /returning && account\?\.user/);
+  assert.match(home, /const panelEnabled = location\.origin === 'https:\/\/tk\.st';/);
   // Auth0 の Action が返す先を、トップページが受け取る
   assert.match(readFileSync(new URL('../../workers/accounts/auth0-reset-action.js', import.meta.url), 'utf8'), /setResultUrl\('https:\/\/tk\.st\/#account=new-password'\)/); assert.match(home, /\['sign-in', 'new-password'\]\.includes\(result\)/);
   // 公開の印を false にして止めたときは、#account=preview を開いたブラウザにだけ出す

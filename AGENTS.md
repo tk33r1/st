@@ -26,7 +26,7 @@
   コマンドとサイトのページを一緒に探す（読む資産と版は `index.html` の `SHARED_SEARCH_ASSETS`。共通検索の版を上げたらここも上げる）。
   tk.st 以外（インスクリプション版など）や読めなかったときは、インラインのコマンド検索のまま動くので、インスクリプション版から落とす行は無い。
   「ポート」を開いたときも、**tk.st の上でだけ** `/data/oil-price.json` を読み、Buy Me Oil のポート番号を東京のハイオク1Lの価格（円）にする。読めないときは `PORTS` に書いた番号のまま出すので、刻み直すときは最新の価格に書き替える。
-  なお「アカウントの管理」は別ページ `/account/`（アクセス解析なし）に分離しており、認証アプリの QR 生成で QR Palette の `qr-core.js` を遅れて読むのは `/account/` 側だけ。
+  なお「アカウントの管理」はトップでは `account.tk.st` の専用 iframe、MAGI・旧リンクでは `/account/`（いずれもアクセス解析なし）に分離しており、認証アプリの QR 生成で QR Palette の `qr-core.js` を遅れて読むのは管理画面の中だけ。
   MAGI の＋で PDF を添付したときも、tk.st の上でだけ同梱の pdf.js（`/assets/vendor/pdfjs-dist@6.4.299/`）を遅れて読む（`index.html` の `AGENT_PDFJS_BASE`）。ほかの場所では PDF だけを断り、画像・テキストの添付はそのまま動く。
   MAGI2の絵文字一覧は、本人了承（2026-11-03）により「＋」を開いたときに`/data/magi-emoji-*.json`を取得してよい。`generate-magi-emoji.mjs`の生成物で、画面が版・SHA-256を検査して端末にキャッシュする。アプリは同じJSONを`magi-app/www/data/`に同梱する。検索語は端末から送らない。
 - **SAFE TOOLS（`tools/` 配下）**: 外部とやりとりするのはアクセス解析だけ（後述「SAFE TOOLS の通信制限」）。
@@ -108,7 +108,7 @@ Cloudflare は route の重複を許さないため、Worker 同士で接頭辞�
 | `workers/magi` | tk-st-magi-api | `workers.tk.st/magi*` | MAGI 旧版（`magi/` が呼ぶ）。推論は自宅サーバー（`magi.tk.st`）で動き、この Worker は中継と回数・大きさの上限だけを受け持つ。secret: `MAGI_API_KEY`、`CLIENT_API_KEY` |
 | `workers/magi2` | tk-st-magi2-api | `workers.tk.st/magi2*`、`tk.st/search/api/*` | MAGI 現行（3人格＋統合、SSE ストリーミング（トップページと PWA は同じイベントを WebSocket の `/magi2/ws` で受け、開けなければ SSE。止めるのは `WS_ENABLED`）、画像対応。後述「magi2 の人格設定」）。D1: `tk-st-magi2-db`。secret: `MAGI_OPENAI_API_KEY`・`MAGI_DEEPSEEK_API_KEY`・`MAGI_ANTHROPIC_API_KEY`、`CLIENT_API_KEY`。任意で `MAGI_TYPESAFE_API_KEY`（発言の分類と会話の初回の言語判定、404 のサイト内検索の②。無ければ手元の規則、②は使えない）、`SEARCH_CLICK_SALT`（共通検索の候補クリックの記録で IP をハッシュにする塩。無ければ記録しない）、`RESEND_API_KEY`・`ALERT_TO`・`ALERT_FROM`（各社の残高切れ・キーの失効をメールで知らせる。同 README.md）、`MAGI_FISH_AUDIO_API_KEY`・`SPEECH_SIGN_KEY`（統合人格の回答の読み上げ。`SPEECH_ENABLED` と3つそろったときだけ開く。同 README.md「読み上げ」） |
 | `workers/magi2`（env.eval） | tk-st-magi2-eval | `magi2-eval.tk.st/magi2*` | 評価専用（DB未作成）。専用DB `tk-st-magi2-eval-db` とAccessを先に設定し、手動で `--env eval` を付けて公開する。通常のdeploy-worker.ymlには入れず、評価後の片付けはmagi2/README.mdに従う |
-| `workers/accounts` | tk-st-accounts | `tk.st/user/*`、`passkey.auth.tk.st`（2つ目のパスキーを作るページだけ） | tk.st のアカウント（Auth0 でのサインイン）と、MAGI の会話・設定の端末間の同期。D1: `tk-st-accounts-db`。secret: `AUTH0_CLIENT_SECRET`、`IP_SALT`、アカウントの削除用の `AUTH0_MGMT_CLIENT_ID`・`AUTH0_MGMT_CLIENT_SECRET`（そろうまで削除の項目を出さない）、投げ銭の実績用の `KOFI_TOKEN`・`SPONSORS_SECRET`（無い間は知らせを受け付けない）。画面はトップページの歯車の上のボタンで、`ACCOUNT_PUBLIC` を `false` にすると隠れる。**準備と残りは同ディレクトリの README.md** |
+| `workers/accounts` | tk-st-accounts | `tk.st/user/*`、`passkey.auth.tk.st`（2つ目のパスキーを作るページだけ）、`account.tk.st`（管理モーダル） | tk.st のアカウント（Auth0 でのサインイン）と、MAGI の会話・設定の端末間の同期。D1: `tk-st-accounts-db`。secret: `AUTH0_CLIENT_SECRET`、`IP_SALT`、アカウントの削除用の `AUTH0_MGMT_CLIENT_ID`・`AUTH0_MGMT_CLIENT_SECRET`（そろうまで削除の項目を出さない）、投げ銭の実績用の `KOFI_TOKEN`・`SPONSORS_SECRET`（無い間は知らせを受け付けない）。画面はトップページの歯車の上のボタンで、`ACCOUNT_PUBLIC` を `false` にすると隠れる。**準備と残りは同ディレクトリの README.md** |
 | `workers/games` | st-games-api | ルートなし（`*.workers.dev` 直叩き） | ゲーム共通 API（ランキング、AI 呼び出し）。2026-10-17、代表7場面の確認後にHaikuを採用。D1: `st-games-ranking-db`。secret: `GAME_ANTHROPIC_API_KEY`（現行）、`GAME_OPENAI_API_KEY`（旧OpenAI設定用）。モデルはWorkerの`GAME_AI_PROVIDER`で選び、クライアントから変更させない |
 
 ## ビルドとテスト
