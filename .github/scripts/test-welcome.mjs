@@ -2013,16 +2013,20 @@ test('アカウントの切り替え: 待つ間に閉じたら進まない。保
   assert.deepEqual(api.saved.bob, []);
 });
 
-test('管理画面からWeb版MAGIに戻ると同じ人にだけ書きかけと添付を一度戻す', async t => {
-  const url = 'http://localhost/magi-app/www/';
+const openManage = async page => {
+  await page.evaluate(() => typeof openAccount === 'function' ? openAccount() : showAccountPanel());
+  await page.click(':is(#agent-account-panel, #account-options) [data-value=manage]');
+  await page.waitForURL(u => u.pathname === '/account/');
+  await page.waitForSelector('#account-options [data-value=logout]');
+};
+for (const [name, path] of [['トップ', '/'], ['Web版MAGI', '/magi-app/www/']]) test(`管理画面から${name}に戻ると同じ人にだけ書きかけと添付を一度戻す`, async t => {
+  const url = 'http://localhost' + path;
   const { page, api } = await awayScreen(t, { url, user: 'alice' });
   await serveAccount(page);
   const visit = async ref => {
     await write(page, 'for alice');
-    await page.evaluate(() => showAccountPanel());
-    await page.click('#agent-account-panel [data-value=manage]');
-    await page.waitForSelector('#account-options [data-value=logout]');
-    assert.equal(await page.getAttribute('#acc-home', 'href'), '/magi-app/www/');
+    await openManage(page);
+    assert.equal(await page.getAttribute('#acc-home', 'href'), path);
     api.ref = ref;
     await page.click('#acc-home');
     await page.waitForURL(url);
@@ -2036,6 +2040,73 @@ test('管理画面からWeb版MAGIに戻ると同じ人にだけ書きかけと�
   assert.deepEqual(await drafted(page), ['', [], null]);
   await visit('bob');
   assert.deepEqual(await drafted(page), ['', [], null]);
+});
+
+test('管理画面からトップに戻ると開いていたタブを戻し、控えられない書きかけは進む前に聞く', async t => {
+  const { page } = await awayScreen(t, { user: 'alice' });
+  await serveAccount(page);
+  await page.waitForFunction(() => booted);
+  await page.evaluate(async () => { await handleCommand('pages'); await handleCommand('timeline'); });
+  const tabs = () => page.evaluate(() => groups.map(g => [g.tabs, g.active])), before = await tabs();
+  await openManage(page);
+  await page.click('#acc-home');
+  await page.waitForFunction(() => typeof booted !== 'undefined' && booted);
+  assert.deepEqual(await tabs(), before);
+  // やめれば、書きかけも画面もそのまま
+  await page.evaluate(() => { agentInput.value = 'x'.repeat(6e6); openAccount(); });
+  const asked = page.waitForEvent('dialog').then(d => d.dismiss());
+  await page.click('#account-options [data-value=manage]'); await asked;
+  assert.deepEqual([await page.evaluate(() => agentInput.value.length), new URL(page.url()).pathname], [6e6, '/']);
+});
+
+test('管理画面からMAGIの本人確認を途中でやめ、トップから開き直すと戻り先はトップになる', async t => {
+  const { page } = await awayScreen(t, { url: 'http://localhost/magi-app/www/', user: 'alice' });
+  await serveAccount(page);
+  await page.route('**/user/api/login', r => r.fulfill({ json: { url: 'http://localhost/?left' } }));
+  await page.route('**/user/api/passkey', r => r.fulfill({ json: { passkey: false, passkeys: [], emails: {}, adds: true, adding: 'confirm' } }));
+  await openManage(page);
+  assert.equal(await page.getAttribute('#acc-home', 'href'), '/magi-app/www/');
+  await page.click('[data-value=link-passkey]');
+  await page.waitForURL('http://localhost/?left');
+  await page.waitForFunction(() => account?.user && webHistory.loaded);
+  await openManage(page);
+  assert.equal(await page.getAttribute('#acc-home', 'href'), '/');
+});
+
+for (const others of [false, true]) test(`管理画面からサインアウトすると、控えた書きかけをトップに戻さない（${others ? '別の人の会話が残る端末' : '本人だけの端末'}）`, async t => {
+  const { page, api } = await awayScreen(t, { user: 'alice' });
+  if (others) await page.evaluate(() => localStorage.setItem('magi_sync_v1', JSON.stringify({ ...accountSync.state(), owner: 'bob', on: false })));
+  await serveAccount(page);
+  await page.route('**/user/api/logout', r => { api.ref = null; return r.fulfill({ json: { ok: true } }); });
+  await write(page, 'for alice');
+  await openManage(page);
+  await page.click('[data-value=logout]');
+  await page.waitForURL('http://localhost/');
+  await page.waitForFunction(() => account && !account.user && webHistory.loaded && !sessionStorage.getItem('tk.signin.kept'));
+  await page.waitForTimeout(300);
+  assert.deepEqual(await drafted(page), ['', [], null]);
+});
+
+test('管理画面からの方法の追加は、再サインインの予告を見出しの下に1回だけ出す', async t => {
+  const page = await start(t, 320, 700, '', 'ja-JP');
+  await serveAccount(page);
+  let adding = 'confirm', methods = ['google'], bare = false;
+  const all = ['google', 'github', 'line', 'passkey'];
+  await page.route('**/user/api/**', r => r.fulfill({ json: r.request().url().endsWith('/session') ? { enabled: true, methods: all, csrf: 'token', user: { ref: 'alice', name: 'alice', methods } }
+    : { passkey: !bare && methods.includes('passkey'), password: true, gate: bare ? 'none' : 'shut', passkeys: !bare && methods.includes('passkey') ? [{ id: 'k1', name: '鍵' }] : [], emails: {}, adds: true, adding } }));
+  const note = '追加するときは、先にいまの方法で再サインインします。';
+  for (const [need, own, count, key] of [['confirm', ['google'], 1], ['open', ['google'], 0], ['code', ['google'], 0], ['confirm', all, 0], ['confirm', ['passkey'], 1, 'none']]) {
+    adding = need; methods = own; bare = !!key;
+    await page.goto('http://localhost/account/');
+    await page.waitForFunction(() => document.querySelectorAll('.account-item').length > 5 && !document.body.textContent.includes('確認しています'));
+    assert.equal((await page.innerText('main')).split(note).length - 1, count, need + own);
+    if (count) {
+      assert.equal(await page.locator('.account-section-note').evaluate(p => p.previousElementSibling.textContent + p.nextElementSibling.className), 'サインインの方法account-card');
+      assert.match(await page.innerText('[data-value=link-github]'), /^GitHub\s+未接続$/);
+      if (key) assert.match(await page.innerText('[data-value=passkey]'), /^パスキー\s+未登録・作るとパスワードはオフになります。$/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+  }
 });
 
 test('サインイン3か所で順序・規約・前回使用・パスワード停止時の連絡先をそろえる', async t => {

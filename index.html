@@ -20822,6 +20822,16 @@ async function accountRestoreDraft(known = false) {
         renderAccount();
       }
     }
+    // 管理画面の「tk.st に戻る」は新規の読み込みになる。サインインと同じく、書きかけと開いているタブを控えてから進む
+    function accountManage() {
+      syncCurrentToSaved();
+      if (!accountKeepDraft() && !confirm(tr('Could not keep your unsent message or attachments. Open Manage account without them?',
+        '書きかけの質問か添付を保存できませんでした。破棄してアカウントの管理を開きますか？'))) return;
+      keepTabs();
+      try { sessionStorage.removeItem('tk.account.manage'); } catch (_) {} // MAGI から始めて途中でやめた本人確認の印。残すと、管理画面の戻り先が MAGI になる
+      accountDialog.close();
+      location.assign('/account/');
+    }
     // アカウントの切り替え。今のサインインは残したまま別のアカウントの画面へ進み、入れたらサーバーがセッションを入れ替える（取りやめれば、今のアカウントのまま）。
     // 端末の MAGI の保存は1人分なので、サインアウトと同じく、進む前に今のアカウントへ全部送る。送れないものがあれば進まない。戻ったときに中身が同じなら端末から消す
     async function accountPrepareSwitch() {
@@ -21054,7 +21064,7 @@ async function accountRestoreDraft(known = false) {
         if (accountOptions.childElementCount > top) line();
         row('achievements', tr('Achievements', '実績'), () => { accountDialog.close(); openAchievements(); }, `${achCount()} / ${ACHIEVEMENTS.length}`);
         line();
-        row('manage', tr('Manage account', 'アカウントの管理'), () => { accountDialog.close(); location.assign('/account/'); }, '›');
+        row('manage', tr('Manage account', 'アカウントの管理'), accountManage, '›');
         if (account.enabled) row('switch', tr('Switch account', 'アカウントの切り替え'), () => showAccountView('switch'), '›');
         line();
         row('logout', tr('Sign out', 'サインアウト'), () => accountLogout());

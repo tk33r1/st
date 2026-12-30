@@ -370,7 +370,7 @@ test('管理画面で追加を直接始め、10分経過・コード必須・従
   state.adds = false;
   state.totp.ready = false;
   await open();
-  assert.match(await button('link-github').innerText(), /Sign in again/);
+  assert.match(await page.locator('.account-section-note').innerText(), /sign in again/);
   assert.equal(await button('totp').count(), 0);
   await button('passkey').click();
   await button('passkey-start').waitFor();

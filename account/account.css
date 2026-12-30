@@ -107,6 +107,7 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 #account-options p { margin: 0; color: var(--secondary-color); font-size: var(--fs-xs); line-height: var(--leading-body); overflow-wrap: anywhere }
 #account-options p:lang(ja) { word-break: auto-phrase }
 #account-options h3 { margin: var(--space-24) 0 var(--space-8); font: 600 var(--fs-sm)/var(--leading-ui) var(--font-sans); color: var(--secondary-color) }
+#account-options .account-section-note { margin: 0 0 var(--space-8) }
 #account-options button:where(:not(.account-item)) {
   display: flex;
   width: 100%;

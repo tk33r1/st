@@ -698,6 +698,8 @@
     accountBusy = true;
     // サインインが先に終わっていると、トップページではだれのものか分からないので、最後に分かっていた状態も渡す（写真は大きいので除く）
     const { icon, ...user } = account.user;
+    // 管理画面を開く前に控えた書きかけと添付は、サインアウトでは残さない（トップが先に入力欄へ戻すと、次の人に見える）
+    try { sessionStorage.removeItem('tk.signin.kept'); } catch (_) {}
     try {
       sessionStorage.setItem('tk.logout', JSON.stringify({ owner: user.ref, at: Date.now(), all, user }));
     } catch (_) {
@@ -853,8 +855,6 @@
     const addKind = () => { try { return sessionStorage.getItem(accountAddKey) === 'password' ? 'password' : 'passkey'; } catch (_) { return 'passkey'; } };
     const signAgain = tr('Sign in again to confirm it’s you.', '本人確認のため再サインインします。');
     const withSignIn = detail => detail + tr(' · ', '・') + signAgain;
-    const beforeAdd = detail => accountAdding === 'confirm'
-      ? detail + tr(' · Sign in again with your current method before adding.', '・追加前にいまの方法で再サインインします。') : detail;
     const openAdd = (method, value, kind) => {
       try { kind ? sessionStorage.setItem(accountAddKey, kind) : sessionStorage.removeItem(accountAddKey); } catch (_) {}
       accountAppCode = '';
@@ -1465,21 +1465,25 @@
         info.lastChild.append(Object.assign(document.createElement('dt'), { textContent: level }), Object.assign(document.createElement('dd'), { textContent: what }));
       accountOptions.append(info);
       const methods = section(tr('Sign-in methods', 'サインインの方法')), offered = accountOffered();
+      // 追加できる行ごとに繰り返さず、見出しの下で1回だけ伝える
+      const told = accountAdding === 'confirm' && offered.some(method => !user.methods.includes(method));
+      if (told)
+        accountOptions.lastChild.before(text(tr('To add one, first sign in again with a method you already use.', '追加するときは、先にいまの方法で再サインインします。'), 'account-section-note'));
       for (const method of [...new Set([...offered, ...user.methods])]) {
         const own = user.methods.includes(method), email = method === 'passkey', label = rowName(method);
         if (email && own) {
           aal(methods(label, accountPasskey === 'asking' ? tr('Checking…', '確認しています…') : accountGate !== 'open' && accountPassword === false ? tr('Not set', '未設定') : ['shut', 'open'].includes(accountGate) ? gateFact() : accountPassword ? tr('Set', '設定済み') : tr('Email registered', 'メールアドレスを登録済み'), 'lock', 'password-settings', () => showAccountView('password-settings')), passwordAal());
-        } else aal(methods(label, own ? tr('Connected', '接続済み') + (accountEmails[method] && accountEmails[method].toLowerCase() !== accountEmail.value.toLowerCase() ? ' · ' + accountEmails[method] : '') : beforeAdd(email ? tr('Not set', '未設定') : tr('Not connected', '未接続')), email ? 'lock' : method,
+        } else aal(methods(label, own ? tr('Connected', '接続済み') + (accountEmails[method] && accountEmails[method].toLowerCase() !== accountEmail.value.toLowerCase() ? ' · ' + accountEmails[method] : '') : email ? tr('Not set', '未設定') : tr('Not connected', '未接続'), email ? 'lock' : method,
           own ? 'method-' + method : 'link-' + method, () => own ? showAccountView('method-' + method) : openAdd(method, 'link-' + method, email && 'password')), own && baseAal());
         if (!email || !offered.includes(method) || accountPasskeys.length) continue;
         const key = tr('Passkey', 'パスキー'), missing = tr('Not added', '未登録');
-        if (!own) methods(key, beforeAdd(missing), 'key', 'passkey', () => openAdd('passkey', 'passkey', 'passkey'));
+        if (!own) methods(key, missing, 'key', 'passkey', () => openAdd('passkey', 'passkey', 'passkey'));
         else if (accountPasskey === 'asking') methods(key, tr('Checking…', '確認しています…'), 'key');
         else if (accountPasskey === true) {
           const canRemove = accountPasskeyRemovable && account.enabled, added = tr('Added', '登録済み');
           methods(key, canRemove ? withSignIn(added) : added, 'key', canRemove && 'passkey-remove', () => removeKey({ all: true }));
         } else if (accountPasskey === false && accountAdds && accountAdding !== 'code') {
-          const detail = accountGate === 'none' ? tr('Not added · Creating one turns off your password. ', '未登録・作るとパスワードはオフになります。') + signAgain : withSignIn(missing);
+          const detail = accountGate === 'none' ? tr('Not added · Creating one turns off your password. ', '未登録・作るとパスワードはオフになります。') + (told ? '' : signAgain) : told ? missing : withSignIn(missing);
           methods(key, detail, 'key', 'passkey', () => accountStart('passkey', undefined, undefined, 'passkey'));
         } else methods(key, accountPasskey === null ? '' : missing, 'key', 'passkey', () => showAccountView('passkey'));
       }
