@@ -240,15 +240,20 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 
 ## 段階4の表示設定と実機確認
 
-2026-12-30 に確認項目を準備。Auth0 の稼働中の設定は未照合。変更前に `auth.tk.st` のテナントで Branding → Universal Login を開き、下表の現行値と日英の表示を控える。利用できる設定だけを変更し、保存後に同じ画面で確認する。問題があれば変更した項目を元の値に戻し、同じ経路で再確認する。Git を戻しても Auth0 の設定は戻らない。
+2026-12-30（日本時間）、本番のカスタムドメインと RP ID がともに `auth.tk.st` であることを確認。Branding → Universal Login → Update branding theme → Borders で、本人承認のあった角丸3か所だけを公開した。公開完了の表示と、再読み込み後の値を確認した。Login ID の日英プレビューでも説明と新規作成リンクを確認した。実際のサインインと端末での検証は下表のとおり。
 
-| 項目 | 変更前 | tk.st ライトの基準 | 変更後 |
-| --- | --- | --- | --- |
-| Primary Color | 未照合 | `#08734f` | 未変更 |
-| Page Background | 未照合 | `#f5f7f8` | 未変更 |
-| ボタン・入力欄と外枠の角丸 | 未照合 | ボタン・入力欄 4px、管理画面の外枠 12px | 未変更 |
-| ロゴ | 未照合 | 管理画面の ST マークと同じ形と縦横比 | 未変更 |
-| 日英の文言 | 未照合 | 上記の翻訳表と照合し、パスワード再設定のリンクも確認 | 未変更 |
+| 項目 | 変更前 | 変更後 |
+| --- | --- | --- |
+| Primary button | `#08734f` | 変更なし |
+| Background color | `#f5f7f8` | 変更なし |
+| Button border radius | 8px | 4px |
+| Input border radius | 8px | 4px |
+| Widget corner radius | 14px | 12px |
+| ロゴ | `https://tk.st/images/favicons/st-favicon.png`、中央、サイズ 52 | 変更なし |
+| Login ID（日本語） | 「tk.st にサインインします。」「新規作成」 | 変更なし |
+| Login ID（英語） | “Sign in to tk.st.” / “Create an account” | 変更なし |
+
+切り戻す場合は同じ Borders でボタン・入力欄・外枠を順に 8px・8px・14px に戻して公開し、再読み込み後の値と日英の表示を確認する。Git を戻しても Auth0 の設定は戻らない。
 
 実施したら日付・OS・ブラウザまたはアプリの版・結果を記録する。コード、秘密値、個人情報は記録しない。
 
