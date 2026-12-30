@@ -1250,7 +1250,7 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'ja-JP' });
   page.setDefaultTimeout(10000);
-  const user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 0 };
+  let user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 0 };
   const errors = [], deleted = [], analytics = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', async route => {
@@ -1269,7 +1269,7 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
       const headers = new Headers(), key = u.pathname.slice(10);
       if (req.method() === 'OPTIONS') return send(preflight(new Request(u, { method: 'OPTIONS', headers: await req.allHeaders() }), env));
       if ((await req.allHeaders()).origin === PANEL) allowPanel(headers);
-      if (key === 'delete') deleted.push(key);
+      if (key === 'delete') { deleted.push(key); user = null; }
       if (key === 'login') assert.deepEqual(req.postDataJSON(), { intent: 'delete', page: 'panel', lang: 'ja' });
       return route.fulfill({ headers: Object.fromEntries(headers), json: key === 'session' ? { user, enabled: true, csrf: 'test', deletable: true }
         : key === 'login' ? { url: 'https://auth.tk.st/authorize' } : key === 'passkey' ? { passkey: false, email: 'private@example.com' }
@@ -1307,4 +1307,12 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   await panel.locator('#acc-home').click();
   await page.waitForFunction(() => !document.querySelector('#manage-panel') && agentInput.value === 'draft');
   assert.deepEqual([errors, deleted, analytics], [[], [], []]);
+  // 最終確定も通信をすべて代替したテスト用の利用者だけで確認する。
+  await open();
+  await panel.locator('[data-value=delete]').click();
+  await page.getByText('Verify').click();
+  await panel.locator('[data-value=delete-confirm]').click();
+  await page.waitForFunction(() => !document.querySelector('#manage-panel') && account && !account.user);
+  assert.equal(await page.evaluate(() => accountSync.state().on === true), false);
+  assert.deepEqual([errors, deleted, analytics], [[], ['delete'], []]);
 });

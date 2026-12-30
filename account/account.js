@@ -323,6 +323,7 @@
   }
 
   function accountSignedOut() {
+    if (embedded) signal('close');
     clearZen();
     account = { ...(account || {}), user: null };
     accountDeleting = false;
@@ -362,7 +363,7 @@
       accountView = current.user ? 'manage' : 'signin';
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
-    if (embedded && current.user?.ref !== panelOwner) {
+    if (embedded && current.user?.ref !== panelOwner && !(accountDeleting === 'sent' && !current.user)) {
       signal('close');
       throw new Error('account_changed');
     }
@@ -725,7 +726,7 @@
       clearZen();
       markSyncLeft(owner, true);
       safeSet(accountLastMethodKey, null);
-      if (embedded) signal('deleted');
+      if (embedded) signal('deleted', { pending: !!pending });
       accountTabs?.postMessage({ signedOut: owner });
       account = { ...account, user: null }; accountDeleting = false; accountView = 'signin';
       setNote(pending ? tr('Your account data was deleted. Removing your sign-in from the sign-in service (Auth0) has not finished and will be retried automatically. Chats on this device are kept.',

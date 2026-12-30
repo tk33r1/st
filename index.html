@@ -20916,10 +20916,19 @@ async function accountRestoreDraft(known = false) {
           close(false);
           accountLogout(event.data.all === true);
         } else if (type === 'tk-panel:deleted') {
+          // 子の保存領域は独立している。同期を止めるのはこの端末の同じ所有者だけ。
+          close(false);
+          clearTimeout(accountTimer); accountTimer = 0;
+          try { if (accountSync.state().owner === owner) accountSync.turnOff(); } catch (_) {}
           accountForget(owner); accountForgetKept();
           try { localStorage.removeItem(accountLastMethodKey); } catch (_) {}
           accountTabs?.postMessage({ signedOut: owner });
           agentInvalidateSuspended(null); agentHistory = []; resetAgent(true);
+          account = { ...account, user: null };
+          restoreMeditation(); paintAccountButton();
+          showToast(event.data.pending === true
+            ? tr('Account data deleted. Removing your sign-in will be retried automatically.', 'データを削除しました。認証サービスの登録は自動で再度削除します。')
+            : tr('Account deleted. Chats on this device are kept.', 'アカウントを削除しました。この端末の会話は残ります。'));
           refreshAccount().catch(() => {});
         }
       };
