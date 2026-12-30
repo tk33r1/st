@@ -143,33 +143,33 @@ async function accountShellUpdate(browser) {
     await ctx.route(u => u.origin !== new URL(url).origin, r => r.abort());
     const page = await ctx.newPage();
     page.setDefaultTimeout(12000);
+    // 非同期の確認結果を必ず待ってから真偽を判定する。初回の制御開始を更新と取り違えない。
+    const waitForShell = async (name, script, obsolete) => {
+      const until = Date.now() + 15000;
+      let state;
+      do {
+        state = await page.evaluate(async ({ name, script, obsolete, url }) => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          const keys = await caches.keys();
+          const active = registration?.active;
+          const controls = !!active && active.state === 'activated' && navigator.serviceWorker.controller === active;
+          const ready = controls && keys.includes(name) && !keys.includes(obsolete) &&
+            !!await caches.match(url, { cacheName: name }) && !!await caches.match(new URL(script, url).href, { cacheName: name });
+          return { ready, keys, controls };
+        }, { name, script, obsolete, url });
+        if (state.ready) return;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } while (Date.now() < until);
+      assert.fail(JSON.stringify({ name, state, requests }));
+    };
     await page.goto(url);
-    await page.waitForFunction(async () => navigator.serviceWorker.controller && (await caches.keys()).includes('magi-shell-old'));
+    await waitForShell('magi-shell-old', 'account.js?v=old', cache);
     await page.waitForFunction(() => account && !account.user);
     await page.evaluate(() => accountArrived('password-off'));
     assert.match(await page.innerText('#agent-account-panel'), /OLD PASSWORD MESSAGE/);
     old = false;
-    // 更新要求の完了と、開いているタブの制御が新しい版に切り替わる時点は別。
-    await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready;
-      const previous = navigator.serviceWorker.controller;
-      await registration.update();
-      await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('Service worker did not take control')), 10000);
-        const check = () => {
-          if (!navigator.serviceWorker.controller || navigator.serviceWorker.controller === previous) return;
-          clearTimeout(timeout);
-          navigator.serviceWorker.removeEventListener('controllerchange', check);
-          resolve();
-        };
-        navigator.serviceWorker.addEventListener('controllerchange', check);
-        check();
-      });
-    });
-    await page.waitForFunction(async cache => {
-      const keys = await caches.keys();
-      return keys.includes(cache) && !keys.includes('magi-shell-old') && (await navigator.serviceWorker.getRegistration()).active?.state === 'activated';
-    }, cache);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+    await waitForShell(cache, accountUrl, 'magi-shell-old');
     const installed = await page.evaluate(async ({ cache, accountUrl, url }) => {
       const shell = await caches.open(cache);
       const html = await shell.match(url);
