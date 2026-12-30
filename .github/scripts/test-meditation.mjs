@@ -318,6 +318,100 @@ async function accountPage(t) {
   return { page, api, home: 'http://localhost/', manage: 'http://localhost/account/' };
 }
 
+test('管理画面で追加を直接始め、10分経過・コード必須・従来の手順にも対応する', async t => {
+  const { page, api, manage } = await accountPage(t);
+  await page.setViewportSize({ width: 320, height: 660 });
+  const user = { ref: 'alice', methods: ['passkey'], name: 'Alice' };
+  const state = { passkey: false, password: true, gate: 'none', adds: true, adding: 'open', email: 'a@example.com', mail: true, totp: { on: false, ready: true } };
+  let error = 'confirm_required', turn = 0;
+  const posts = [], button = key => page.locator('[data-value="' + key + '"]');
+  await page.route('**/user/api/session', route => route.fulfill({ json: { user, methods: ['google', 'github', 'line', 'passkey'], enabled: true, deletable: true, csrf: 'test' } }));
+  await page.route('**/user/api/passkey', route => route.fulfill({ json: state }));
+  await page.route('**/user/api/login', route => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 403, json: { error } });
+  });
+  const open = async () => {
+    await page.goto(manage + '?test=' + ++turn);
+    await page.waitForFunction(() => document.body.innerText.includes('Authenticator app'));
+  };
+  const send = async key => {
+    const count = posts.length;
+    await button(key).click();
+    await page.waitForFunction(() => !window.__tkAccount.state.accountBusy);
+    assert.equal(posts.length, count + 1);
+    return posts.at(-1);
+  };
+  await open();
+  assert.match(await button('passkey').innerText(), /turns off your password.*Sign in again/s);
+  assert.match(await button('delete').innerText(), /Sign in again/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(await send('link-google'), { intent: 'link', method: 'google', page: 'account', lang: 'en' });
+  assert.equal((await send('add-confirm')).intent, 'add');
+  error = 'code_required';
+  await open();
+  assert.equal((await send('link-line')).method, 'line');
+  await button('totp-proof').fill('123456');
+  assert.deepEqual(await send('totp-next'), { intent: 'link', method: 'line', code: '123456', page: 'account', lang: 'en' });
+  await open();
+  await page.evaluate(() => {
+    sessionStorage.setItem('tk.zen', '1');
+    dispatchEvent(new CustomEvent('tk-account-colors', { detail: 'dark' }));
+  });
+  const key = { intent: 'passkey', page: 'account', lang: 'en', theme: 'dark', accent: 'zen' };
+  assert.deepEqual(await send('passkey'), key);
+  await button('totp-proof').fill('345678');
+  assert.deepEqual(await send('totp-next'), { ...key, code: '345678' });
+  state.adding = 'code';
+  await open();
+  await button('passkey').click();
+  await button('totp-proof').waitFor();
+  state.adding = 'confirm';
+  state.adds = false;
+  state.totp.ready = false;
+  await open();
+  assert.match(await button('link-github').innerText(), /Sign in again/);
+  assert.equal(await button('totp').count(), 0);
+  await button('passkey').click();
+  await button('passkey-start').waitFor();
+  user.methods = ['google'];
+  state.adding = 'open';
+  await open();
+  await button('passkey').click();
+  await button('add-start').waitFor();
+  assert.match(await page.innerText('main'), /a@example.com/);
+  assert.equal(posts.length, 6);
+  assert.deepEqual(api.cspViolations, []);
+});
+
+test('管理画面の開始元を本人確認後も保ち、認証アプリの登録前に失効の影響を示す', async t => {
+  const { page, api, manage } = await accountPage(t);
+  await page.route('**/user/api/passkey', r => r.fulfill({ json: { passkey: false, totp: { on: false, ready: true } } }));
+  await page.route('**/user/api/login', r => {
+    api.login = r.request().postDataJSON();
+    return r.fulfill({ json: { url: manage + '?qr#account=confirm-totp-add' } });
+  });
+  await page.route('**/user/api/totp', r => r.fulfill({ json: { secret: 'TESTTEST', uri: 'otpauth://totp/test' } }));
+  const back = () => page.locator('#acc-home').getAttribute('href');
+  for (const [start, href] of [['?top', '/'], ['?web#account=manage', '/magi-app/www/'], ['?android#account=manage&ref=alice', '/user/app#account=manage']]) {
+    await page.goto(manage + start);
+    await page.waitForSelector('[data-value=totp]');
+    assert.equal(await back(), href);
+    assert.equal(await page.textContent('#acc-home-label'), href === '/' ? 'tk.st' : 'MAGI');
+  }
+  await page.reload();
+  await page.click('#acc-lang');
+  assert.match(await page.innerText('[data-value=totp]'), /再サインイン/);
+  await page.click('[data-value=totp]');
+  await page.waitForSelector('[data-value=totp-verify]');
+  assert.deepEqual(api.login, { intent: 'totp-add', page: 'account', lang: 'ja' });
+  assert.equal(await back(), '/user/app#account=manage');
+  assert.match(await page.innerText('main'), /初めてのブラウザ.*ほかの端末はサインアウト.*リカバリーコードは使えなく.*10個/s);
+  await page.click('#acc-lang');
+  assert.match(await page.innerText('main'), /other devices will be signed out.*recovery codes will stop working.*10 new/s);
+  assert.deepEqual(api.cspViolations, []);
+});
+
 test('管理画面は同じタブだけ ZEN 色を引き継ぎ、明暗の切り替えとサインアウトで面色も更新する', async t => {
   const { page, api, home, manage } = await accountPage(t);
   api.stage = 5;
@@ -773,6 +867,7 @@ test('アカウント削除の応答が失われても本人の進捗とZENだ�
   await page.waitForFunction(() => meditationStage === 5);
   await page.evaluate(() => {
     chooseAccent('zen');
+    localStorage.setItem('tk.account.last_method', 'google');
     sessionStorage.setItem('tk.meditation.v1.guest', '5');
     sessionStorage.setItem('tk.meditation.v1.guest.zen', '1');
   });
@@ -784,6 +879,7 @@ test('アカウント削除の応答が失われても本人の進捗とZENだ�
   await page.waitForFunction(() => !window.__tkAccount.state.accountBusy && !window.__tkAccount.state.account.user);
   assert.deepEqual(await page.evaluate(() => ['alice', 'alice.zen', 'guest', 'guest.zen']
     .map(key => sessionStorage.getItem('tk.meditation.v1.' + key))), [null, null, '5', '1']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.last_method')), null);
   assert.deepEqual(api.writes, [['delete', 'alice', undefined]]);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.zen')), null);
 });

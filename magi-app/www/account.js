@@ -1028,10 +1028,10 @@ async function accountArrived(result, started = true) {
     limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
     busy: tr('Too many attempts today. Try again tomorrow.', '今日の回数の上限に達しました。明日もう一度お試しください。'),
     blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
-    'password-off': tr('Your password is off. Use your passkey or another connected method. If none works, contact us from the Contact page on tk.st.', 'パスワードはオフです。パスキーか、つないであるほかの方法で入ってください。どれも使えないときは、tk.st のお問い合わせページからご連絡ください。'),
-    'method-removed': tr('This sign-in method was removed from its account. Sign in with one of the methods you kept.', 'この方法は、アカウントから外したものです。残した方の方法でサインインしてください。'),
-    deleting: tr('Your previous account is still being deleted. Try again later.', '前のアカウントの削除がまだ終わっていません。時間をおいてお試しください。'),
-    'delete-finished': tr('Your previous account has now been fully deleted. You can create a new one.', '前のアカウントの削除がいま終わりました。もう一度使うときは、新しく作成してください。')
+    'password-off': tr('Your password is off. Use your passkey or another method. If none works, contact us.', 'パスワードはオフです。パスキーか、ほかの方法で入ってください。入れないときは、お問い合わせください。'),
+    'method-removed': tr('You removed this sign-in method. Use another one.', 'この方法は外してあります。ほかの方法でサインインしてください。'),
+    deleting: tr('Your old account is still being deleted. Try again later.', '前のアカウントを削除しています。時間をおいてお試しください。'),
+    'delete-finished': tr('Your old account was deleted. You can create a new one.', '前のアカウントの削除が終わりました。新しく作成できます。')
   };
   setAccountNote(Object.hasOwn(notes, result) ? notes[result] : tr('Could not sign in. Try again later.', 'サインインできませんでした。時間をおいてお試しください。'), result === 'delete-finished' ? 'info' : 'error', result === 'password-off');
   if (!account) { agentToast(accountNote); return; } // つながっておらず、画面に出すものがまだない（initAccount があとでやり直す）
@@ -1079,6 +1079,8 @@ function accountReceive(value) {
   try { url = new URL(value); } catch (_) { return false; }
   if (url.origin !== ACCOUNT_SITE || url.pathname !== ACCOUNT_RETURN) return false;
   const params = new URLSearchParams(url.hash.slice(1) || url.search), pending = accountPending(), code = params.get('code');
+  // 管理画面から戻っただけなら、途中のサインインの結果として扱わない。
+  if (params.get('account') === 'manage' && code === null) return true;
   if (!accountSync || !pending || !(Date.now() - pending.at < 15 * 60000)) return true;
   if (code !== null && (!/^[A-Za-z0-9_-]{43}$/.test(code) || code === accountCode)) return true; // 起動のしかたによって、同じ URL が2回届く
   accountExchange(params.get('account'), code, pending.verifier);

@@ -3926,3 +3926,34 @@ test('投げ銭: コードは5回まで、10分まで。送るのは1人1日5通
   // サインインしていなければ、受け付けない
   assert.equal((await browser(ctx).send('POST', '/user/api/tip', { body: {} })).status, 401);
 });
+
+test('段階3: サインイン3か所の結果案内（日英）とアプリ復帰の扱い', () => {
+  const manage = read('account/account.js'), app = read('magi-app/www/account.js');
+  const note = (src, key) => {
+    const line = src.split('\n').map(s => s.trim()).find(s => s.startsWith(key + ': tr('));
+    assert.ok(line, key);
+    return line.replace(/,$/, '');
+  };
+  for (const key of ['denied', 'limited', 'blocked', "'password-off'", "'method-removed'", 'deleting', "'delete-finished'"]) {
+    for (const src of [manage, app]) assert.equal(note(src, key), note(home, key));
+  }
+  // 端末の合い鍵が違うときもアプリは expired。busy はブラウザの開始時の 429 と同じ案内。
+  assert.equal(note(manage, 'expired'), note(home, 'expired'));
+  assert.match(note(app, 'expired'), /started elsewhere.*別の画面/);
+  for (const src of [home, manage]) assert.ok(src.includes('error.status === 429 ? ' + note(app, 'busy').slice(6)));
+  for (const src of [home, manage, app]) {
+    assert.ok(src.includes("result === 'password-off'"));
+    for (const reason of ['The password was changed, so you were signed out.', 'You were signed out for security.']) {
+      const at = home.indexOf(reason);
+      assert.ok(at > 0 && src.includes(home.slice(at, home.indexOf("')", at))));
+    }
+  }
+  // 管理から戻っただけで、途中の Android サインインを失敗扱いにしない。
+  const receive = app.slice(app.indexOf('function accountReceive('), app.indexOf('const accountPending ='));
+  const calls = [];
+  const open = new Function('accountExchange', 'const ACCOUNT_SITE="https://tk.st", ACCOUNT_RETURN="/user/app", accountSync=true, accountCode=null, accountPending=()=>({at:Date.now()});' + receive + ';return accountReceive;')((...args) => calls.push(args));
+  for (const sep of ['#', '?']) assert.equal(open('https://tk.st/user/app' + sep + 'account=manage'), true);
+  assert.equal(calls.length, 0);
+  open('https://tk.st/user/app#account=denied');
+  assert.equal(calls[0][0], 'denied');
+});

@@ -1,4 +1,5 @@
 // Web/PWAの管理機能。会話は固定SSE、通知はOSへ送らない模擬APIを使う。
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync,existsSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
@@ -109,4 +110,58 @@ try{
   await page.evaluate(()=>{window.Notification=undefined;});await openSettings();assert.equal(await notification.isDisabled(),true);assert.match(await page.locator('#native-notification-status').innerText(),/cannot show|使えません/);
   assert.deepEqual(errors,[]);await context.close();console.log((mobile?'PWA':'home')+': menu parity, location, notification permission/delivery, export privacy, deletion rollback, temp isolation and cross-tab clear PASS');
  }
+ await accountShellUpdate(browser);
 }finally{await browser.close();}
+// 旧版が制御するタブで実際の sw.js を更新し、回線を切ってから開き直す。
+async function accountShellUpdate(browser) {
+  const read = name => readFileSync(resolve(root, 'magi-app/www', name));
+  const sw = read('sw.js').toString(), cache = sw.match(/var CACHE = '([^']+)'/)[1];
+  const accountUrl = sw.match(/\.\/(account\.js\?v=[^']+)/)[1];
+  const files = new Set([...sw.matchAll(/'\.\/([\w.-]+)(?:\?[^']*)?'/g)].map(m => m[1]));
+  let old = true;
+  const server = createServer((req, res) => {
+    const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
+    if (name === 'user/api/session') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ enabled: true, methods: ['google', 'passkey'], user: null }));
+    }
+    if (name !== 'sw.js' && !files.has(name)) { res.writeHead(404); return res.end(); }
+    const type = { '.js': 'text/javascript', '.html': 'text/html', '.png': 'image/png' }[extname(name)] || 'application/json';
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    let body = read(name);
+    if (old && name === 'account.js') body = body.toString().replace('Your password is off.', 'OLD PASSWORD MESSAGE');
+    if (old && ['sw.js', 'index.html'].includes(name)) body = body.toString().replace(cache, 'magi-shell-old').replace(accountUrl, 'account.js?v=old');
+    res.end(body);
+  });
+  await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok));
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const url = 'http://localhost:' + server.address().port + '/';
+    await ctx.route('**/*', r => r.request().url().startsWith(url) ? r.continue() : r.abort());
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(12000);
+    await page.goto(url);
+    await page.waitForFunction(async () => navigator.serviceWorker.controller && (await caches.keys()).includes('magi-shell-old'));
+    await page.waitForFunction(() => account && !account.user);
+    await page.evaluate(() => accountArrived('password-off'));
+    assert.match(await page.innerText('#agent-account-panel'), /OLD PASSWORD MESSAGE/);
+    old = false;
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.waitForFunction(async cache => {
+      const keys = await caches.keys();
+      return keys.includes(cache) && !keys.includes('magi-shell-old') && (await navigator.serviceWorker.getRegistration()).active?.state === 'activated';
+    }, cache);
+    await page.reload();
+    await page.waitForFunction(() => account && !account.user);
+    await page.evaluate(() => accountArrived('password-off'));
+    assert.match(await page.innerText('#agent-account-panel'), /Your password is off\. Use your passkey or another method\./);
+    await ctx.setOffline(true);
+    await page.reload();
+    assert.equal(await page.evaluate(() => typeof accountArrived), 'function');
+    assert.ok(await page.evaluate(url => [...document.scripts].some(s => s.src.endsWith('/' + url)), accountUrl));
+  } finally {
+    await ctx.close();
+    server.closeAllConnections();
+    server.close();
+  }
+}

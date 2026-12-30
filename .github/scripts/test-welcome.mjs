@@ -1115,6 +1115,7 @@ test('アカウント: アプリからの管理でサインインを取り消し
     assert.match(await page.innerText('main'), /Sign in with the account you use in the MAGI app/);
     await page.click('[data-value=google]');
     await page.waitForURL('**/?back=' + n);
+    assert.equal(await page.getAttribute('#acc-home', 'href'), '/user/app#account=manage');
   }
   await page.locator('[data-value=logout]').waitFor();
   assert.match(await page.innerText('main'), /This is not the account you use in the MAGI app/);
@@ -2015,4 +2016,37 @@ test('アカウントの切り替え: 待つ間に閉じたら進まない。保
   await page.waitForURL('**/?auth=1');
   await page.waitForFunction(() => account?.user?.ref === 'bob' && accountOtherOwner && accountDialog.open);
   assert.deepEqual(api.saved.bob, []);
+});
+
+test('サインイン3か所で順序・規約・前回使用・パスワード停止時の連絡先をそろえる', async t => {
+  const page = await start(t, 390, 844);
+  await serveMagi(page);
+  await page.route('http://localhost/account/**', route => {
+    const name = new URL(route.request().url()).pathname.split('/').at(-1) || 'index.html';
+    return ['index.html', 'account.css', 'account.js', 'theme.js'].includes(name) ? route.fulfill({ path: fileURLToPath(new URL('../../account/' + name, import.meta.url)) }) : route.abort();
+  });
+  const methods = ['google', 'github', 'line', 'passkey'];
+  await page.route('**/user/api/session', r => r.fulfill({ json: { enabled: true, methods, user: null } }));
+  for (const lang of ['en', 'ja']) {
+    for (const path of ['/', '/account/', '/magi-app/www/']) {
+      await page.evaluate(lang => {
+        localStorage.setItem('tk.language', lang);
+        localStorage.setItem('tk.account.last_method', 'passkey');
+        sessionStorage.setItem('tk.account.start', String(Date.now()));
+      }, lang);
+      await page.goto('http://localhost' + path + '#account=password-off');
+      const app = path === '/magi-app/www/';
+      const panel = page.locator(app ? '#agent-account-panel' : '#account-options');
+      await panel.locator('.account-alert a').waitFor();
+      if (app) await page.evaluate(lang => { document.documentElement.lang = lang; renderAccount(); }, lang);
+      if (path === '/') await page.evaluate(lang => { setLanguage(lang); renderAccount(true); }, lang);
+      assert.equal(await panel.locator('.account-alert a').evaluate(a => a.pathname), '/contact/');
+      assert.deepEqual(await panel.locator('button[data-value], .account-divider, .account-help').evaluateAll(nodes =>
+        nodes.map(n => n.dataset.value || n.className)), ['google', 'github', 'line', 'account-divider', 'email', 'email-signup', 'account-help']);
+      assert.deepEqual(await panel.locator('.account-last-badge').evaluateAll(nodes => nodes.map(n => [n.closest('button').dataset.value, n.textContent])),
+        [['email', lang === 'ja' ? '前回使用' : 'Last used']]);
+      assert.deepEqual(await panel.locator('.account-small a').evaluateAll(nodes => nodes.map(a => a.pathname)),
+        lang === 'ja' ? ['/terms/', '/privacy/'] : ['/terms/en/', '/privacy/en/']);
+    }
+  }
 });
