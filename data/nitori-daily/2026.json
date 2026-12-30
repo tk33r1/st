@@ -1,5 +1,210 @@
 [
   {
+    "date": "20261231",
+    "title": "2026年12月31日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "冬物需要を取り込む価格施策が続いている。ネコ柄こたつ掛け布団の2793円値下げや、N+のハローキティ×ひつじのフィーフィーコラボ第2弾が、季節商材の訴求を支えている。 「はめてこするだけ」の網戸洗いタワシや、家事を楽にする計量米びつなど、日常の手間を減らす生活実用品が反響を集めている。ヒット商品の源泉としての開発力が改めて示された。",
+    "count": 7,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "冬物需要を取り込む価格施策が続いている。ネコ柄こたつ掛け布団の2793円値下げや、N+のハローキティ×ひつじのフィーフィーコラボ第2弾が、季節商材の訴求を支えている。",
+      "「はめてこするだけ」の網戸洗いタワシや、家事を楽にする計量米びつなど、日常の手間を減らす生活実用品が反響を集めている。ヒット商品の源泉としての開発力が改めて示された。",
+      "アプリの進化やデジタル人材への投資が注目を集める一方、SNSでは価格帯への認識や家庭内の共感を通じてニトリが日常の会話に登場している。ブランドの親しみやすさが広がっている。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ネコ柄こたつ掛け布団が2793円に値下げ 「電源なしでも暖かい」と反響",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-06",
+        "summary": "ニトリはネコ柄のこたつ掛け布団を2793円に値下げした。正方形タイプで豆型こたつにも使え、洗濯機で洗える点が特徴とされる。SNSやレビューでは「電源を入れなくても十分暖かい」「想像以上の厚み」といった声が上がっており、冬の需要期に合わせた価格訴求といえる。",
+        "why_it_matters": "値下げは在庫消化だけでなく、冬の追加需要を取り込む価格戦略の一環とみられる。SPAとして企画・調達を自社で完結できるため、季節商材の価格を素早く調整しやすい強みが背景にある。ネコ柄というキャラクター性が機能訴求と合わさり、購買動機を高めている点も示唆的だ。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "こたつ布団",
+          "冬物"
+        ],
+        "search_terms": [
+          "こたつ掛け布団 値下げ",
+          "ニトリ 価格改定 冬物",
+          "Nitori kotatsu blanket price cut",
+          "winter home textiles Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9zcmFacnp1SjR2cXdPY1ZRWjhvanNBMXI0T18tZ2dZSlNSUFpSMFB0YTdWb1V3VllEQ1ZoY1lnN0pON3hyRVQ0elVUTHo?oc=5",
+        "source_pub_ts": 1798627500
+      },
+      {
+        "region": "JP",
+        "category": "デジタル・EC・アプリ",
+        "title": "進化するニトリアプリと入社時年収1300万円の賃金体系を聞いた",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-02",
+        "summary": "ウォーカープラスが、進化が著しいニトリアプリと、入社時の年収が1300万円とされる賃金体系について聞いた特集記事を掲載した。画像付きの構成で、アプリの現状と社内の待遇という二つの話題を扱っている。店舗とEC双方の顧客接点としてのアプリ施策に注目が集まっている。",
+        "why_it_matters": "アプリは会員接点や購買データを集める中核であり、SPAのDXを支える基盤となる。高水準の賃金体系が語られることは、優秀な人材の確保と内製力の強化を両立させる姿勢を示唆する。デジタル人材の確保が、今後の小売競争力を左右する重要な要素になる。",
+        "tags": [
+          "ニトリ",
+          "アプリ",
+          "DX",
+          "人材"
+        ],
+        "search_terms": [
+          "ニトリアプリ 進化",
+          "ニトリ 賃金体系 年収",
+          "Nitori app digital transformation",
+          "retail app customer engagement Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1FU3ZDMWtZWFloN1pFTV9MRFlsSkJFZ0FHWXhab0xPWGdlcjRwWlVPVWllOE16TGZPNFMxSDc0Q3VOVGNjR0lpWU1Ncm9xbExRcjhGOS0wU3gwVHdGZVc5TlNSWWoycU5uVG9nN3ZB?oc=5",
+        "source_pub_ts": 1798635638
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ハローキティ×N+コラボ第2弾 冬服と防寒小物が登場",
+        "original_title": "",
+        "source": "ニコニコニュース",
+        "source_id": "JP-20",
+        "summary": "アパレルブランドN+が、サンリオのハローキティとひつじのフィーフィーを起用したコラボ第2弾の冬服と防寒小物を発売した。キティとフィーフィーが並ぶデザインのアイテムが揃い、冬の定番である防寒ウェアを含むラインアップとして展開されている。",
+        "why_it_matters": "PBのN+が人気キャラクターとのコラボを重ね、季節ごとの話題性を継続的に作る手法が定着しつつある。SPAとして企画から生産までを内製できるため、キャラクターのデザイン性を素早く商品化できる点が強みとなる。キャラクター目当ての購入を、衣料の日常使いへどう広げるかが今後の焦点になる。",
+        "tags": [
+          "ニトリ",
+          "N+",
+          "PB",
+          "コラボ",
+          "アパレル"
+        ],
+        "search_terms": [
+          "N+ コラボ 冬服",
+          "ハローキティ アパレル コラボ",
+          "Nitori N+ Hello Kitty collaboration",
+          "private brand apparel Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9LMWhka2JWSTcwUjNxM19jam0zd0NONGJPZ1JXeHlUVjBSdjd5b04yZXExeG1YdmQ3enYzaTFtc2ExbU5QVjFMWkVnSzMxNm5jY0hJeg?oc=5",
+        "source_pub_ts": 1798606297
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "デコネコちゃんのハンカチタオルに新柄 「黒猫だけじゃないの」と反響",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-04",
+        "summary": "ニトリの新作「デコネコちゃんのハンカチタオル」に、これまでの黒猫とは異なる柄が加わったと話題になっている。日本製である点も紹介されており、デコネコシリーズの柄展開に注目が集まった。猫好きの層からは「初めましての柄も」「黒猫だけじゃないの」といった反応が寄せられている。",
+        "why_it_matters": "デコネコシリーズは柄を増やすことで、同じキャラクターのコレクション需要を広げている。雑貨でも国内生産を訴求することは品質への安心感を補強する。既存キャラクターの新柄投入は、既存ファンのリピート購入を促す効果的な施策になり得る。",
+        "tags": [
+          "ニトリ",
+          "デコネコ",
+          "雑貨",
+          "新商品"
+        ],
+        "search_terms": [
+          "デコネコ ハンカチタオル 新柄",
+          "ニトリ 日本製 タオル",
+          "Nitori Deco Neko towel new design",
+          "character goods Japan handkerchief"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE1RX3ppZjFwMkxJZnV1Q3oyWGxJckFWa2ZpOFYzb0Z6eTZPd2U4WFBWMFk1QmFIQXJ2eXFaaE9vU2xFYUI5VDNqSzNXRlQ?oc=5",
+        "source_pub_ts": 1798629000
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリの網戸洗いタワシに反響 はめてこするだけで掃除のハードルが下がる",
+        "original_title": "",
+        "source": "ｄメニューニュース",
+        "source_id": "JP-15",
+        "summary": "ニトリの「網戸洗いタワシ」が、網戸掃除を手軽にできると反響を呼んでいる。網戸にはめてこするだけで掃除できる仕組みで、「ハードル下がる」といった声が寄せられている。普段後回しにされがちな住まいの掃除箇所を、簡単に解決できる点が評価されている。",
+        "why_it_matters": "家事の中でも後回しにされやすい網戸掃除を、はめるだけの簡便さで解決する点が支持の理由である。生活者の面倒を一つの道具で取り除く発想は、ニトリの生活雑貨開発の強みを示す。掃除用品は関連品の展開にもつながりやすく、次の商品開発のヒントになる。",
+        "tags": [
+          "ニトリ",
+          "掃除用品",
+          "時短",
+          "反響"
+        ],
+        "search_terms": [
+          "網戸洗いタワシ 反響",
+          "ニトリ 掃除グッズ 時短",
+          "Nitori screen cleaning brush",
+          "household cleaning tool Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxQNlBtYUpHd2Y0ejBvUDNFa3VqSkRFR0pKc3BIN3d1SXFQTm9BRTBWRDctb3VxRnYtSTJJYWNMMDNHRDQ2OUlDSU1nWlNQY0VyQ0tYWVF1M3E1TWV5aFRCa1VweTFCaFJTY2JGdF9JT1FpQ3J0Vi15SVo0ZXBkUnRRb1NpQdIBiAFBVV95cUxOQ2RwNV8wOFBmTzlvLVpMWWR5c1BLV01ac0FPSTZGNVFMMVVqekRaVVZ0X1l1b0JtY3JwSUoyeXBrSlhNVzFJMlNfMEEwLWNQU3lhZ1dYSjFVQmxoVVhxT2tLRlY5RGxpVS1pcXpQSTZjUTRUMTczZ1dtb1FtNWJOMEVxSFRQOWM3?oc=5",
+        "source_pub_ts": 1798596300
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ニトリの計量米びつが家事ラクアイテムとして好評",
+        "original_title": "",
+        "source": "Yahoo!ニュース（ESSE-online）",
+        "source_id": "JP-09",
+        "summary": "ESSE-onlineが紹介した家事ラクアイテム3選の一つに、ニトリの計量米びつが選ばれた。無印良品や話題の洗剤と並べて取り上げられており、家事の手間を減らす道具として評価されている。米の計量と保管を一つにまとめた使い勝手が、暮らしを整える商品として注目されている。",
+        "why_it_matters": "計量と保管を一体化した機能は、毎日の家事動線を短縮する実用性として支持されやすい。他社の人気アイテムと並べて紹介されることは、ニトリ商品が機能性で選ばれる段階に入ったことを示す。日常の「ちょっと楽」を形にする商品設計が、今後の差別化の鍵になる。",
+        "tags": [
+          "ニトリ",
+          "収納",
+          "家事ラク",
+          "商品開発"
+        ],
+        "search_terms": [
+          "計量米びつ ニトリ",
+          "家事ラクアイテム 収納",
+          "Nitori rice storage container",
+          "kitchen storage organization Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE4yTDk0VWYyd2Yxa08wVFVnSzhpb2xickNCeEVwRkhCYm5jdFNLaTFqRkwtWlo1b1MxbVBvM183MFNlSHNZN0w1NUxpcFJLUmFYVVlEWUs1cnF3RXlmNmh0Mk41QXlfc0FqQ0lFaW16NXI0X3ZJZEoxd1dTQjlxTG8?oc=5",
+        "source_pub_ts": 1798614036
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "割れた食器をめぐる夫婦の不満が共感を集める 「価値」と「相場」のずれが焦点",
+        "original_title": "",
+        "source": "X",
+        "source_id": "SNS-01",
+        "summary": "ジノリのティーセット1式を割られた際、ニトリで返されたという投稿が6945いいねを集めた。投稿者は、夫が食器の価値や相場を調べずに済ませた態度に、妻が両方へ怒りを感じるのは当然だと指摘している。ブランドの評価というより、家庭内の不満と価値認識のずれに共感が広がった形である。",
+        "why_it_matters": "投稿の反響は商品そのものの評価ではなく、高価な食器をめぐる価値認識への共感によるものである。ニトリが日常使いの低価格雑貨として生活に入り込んでいるため、こうした対比の語りが生まれやすい構図とも読める。生活者の会話にブランドがどう登場するかは、親しみやすさを測る指標になる。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "生活者の声",
+          "価格認識"
+        ],
+        "search_terms": [
+          "ジノリ 割れ 食器 ニトリ 投稿",
+          "生活者 価格認識 共感",
+          "Nitori social media consumer reaction",
+          "Japanese household dishware X post"
+        ],
+        "url": "https://x.com/sikaban86129433/status/2138035812080173217",
+        "source_pub_ts": 1798628400
+      }
+    ],
+    "sns_buzz": [
+      {
+        "source_id": "SNS-01",
+        "title": "ジノリのティーセット1式割られてニトリで返されたら、そりゃ嫁怒るわな。 しかも旦那も価値やジノリの相場調べもせず、それでいいじゃん的な態度取...",
+        "platform": "x",
+        "author": "@sikaban86129433",
+        "url": "https://x.com/sikaban86129433/status/2138035812080173217",
+        "likes": 6945,
+        "retweets": 361,
+        "views": 0,
+        "comments": 0,
+        "posted_on": "昨日 7:13",
+        "captured_at": "",
+        "text": "ジノリのティーセット1式割られてニトリで返されたら、そりゃ嫁怒るわな。 しかも旦那も価値やジノリの相場調べもせず、それでいいじゃん的な態度取ったら 嫁は両方に怒りを感じるだろうし、身近にいる分旦那の不甲斐なさが浮き彫りになる。小遣い減らせる程度で済めばいいけど…… x.com/aki_yattemiru/…",
+        "tags": [
+          "SNS話題",
+          "生活者UX",
+          "バズアイテム"
+        ]
+      }
+    ]
+  },
+  {
     "date": "20261230",
     "title": "2026年12月30日号：昨日のニトリニュース＆SNS話題まとめ",
     "summary": "ニトリの初売りセールが約500アイテムの特別価格で開催され、家具から家電まで対象を広げて年始の来店動機を高めている。 「やわらかバスブラシ」「しっぽが動く黒猫の掛け時計」など、日用品からインテリア雑貨まで、SPAならではの商品企画力による生活者の共感を呼ぶヒット商品が続いている。",
