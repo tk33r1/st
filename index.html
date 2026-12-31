@@ -6267,9 +6267,7 @@ function cleanAgentAlternativesItem(item) {
     const getPrimaryColor = () => cssVar('--primary-color', '#63e6ae');
     const BASE_BPM = parseInt(cssVar('--bpm-normal', '64'), 10) || 64;
     const getBpm = () => parseInt(cssVar('--bpm', ''), 10) || BASE_BPM;
-    // CSS.escape is unavailable in older WebViews; the raw value is a safe enough
-    // fallback because every selector built with this is an internal id/codename.
-    const cssEsc = v => (window.CSS && CSS.escape) ? CSS.escape(v) : v;
+    const cssEsc = v => CSS.escape(v);
     // Step an index by `dir` within a list of `len`, wrapping at both ends (negative-safe).
     // Every ←/→/↑↓ list in here — both tab bars, IntelliSense, the command palette — wraps
     // the same way, and each used to re-derive the `+ len) % len` trick on its own.
@@ -6328,8 +6326,8 @@ function cleanAgentAlternativesItem(item) {
       setBadge(DOM.probBadge, errorCount + warnCount);
       if (!DOM.panelProblems.classList.contains('hidden')) renderProblems();
     }
-    function addProblem(sev, msg, opts = {}) {
-      problems.push({ sev, msg, file: opts.file || 'terminal', line: opts.line || 0, cmd: opts.cmd || FILE_CMD[opts.file] || null });
+    function addProblem(sev, msg, file = 'terminal') {
+      problems.push({ sev, msg, file, cmd: FILE_CMD[file] || null });
       // Capped like commandHistory / notifications: a long `rampage` (or a stubborn typist)
       // otherwise grows this without limit, and renderProblems() re-renders every row.
       if (problems.length > MAX_HISTORY) problems.shift();
@@ -6338,13 +6336,12 @@ function cleanAgentAlternativesItem(item) {
     function renderProblems() {
       const pane = DOM.panelProblems;
       if (!problems.length) { pane.innerHTML = msgHTML('text-dim', 'No problems have been detected.', '問題は検出されていません。'); return; }
-      pane.innerHTML = problems.map((p, i) => {
+      pane.innerHTML = problems.map(p => {
         const icon = p.sev === 'error' ? '<span class="text-red-500">⊘</span>' : '<span style="color:var(--warn-color)">⚠</span>';
-        const loc = `${esc(p.file)}${p.line ? ':' + p.line : ''}`;
-        return `<div class="prob-row ${p.cmd ? 'clickable' : ''}" data-idx="${i}" ${p.cmd ? `data-cmd="${esc(p.cmd)}" role="button" tabindex="0"` : ''}>
+        return `<div class="prob-row ${p.cmd ? 'clickable' : ''}" ${p.cmd ? `data-cmd="${esc(p.cmd)}" role="button" tabindex="0"` : ''}>
           ${icon}
           <span class="text-normal flex-1">${esc(p.msg)}</span>
-          <span class="text-secondary whitespace-nowrap">${loc}</span>
+          <span class="text-secondary whitespace-nowrap">${esc(p.file)}</span>
         </div>`;
       }).join('');
     }
@@ -6861,8 +6858,7 @@ function cleanAgentAlternativesItem(item) {
     TK.colorMedia.forEach(media => {
       if (!media) return;
       const followDevice = () => { if (TK.colorMode() === 'system') paintColorMode(); };
-      if (media.addEventListener) media.addEventListener('change', followDevice);
-      else if (media.addListener) media.addListener(followDevice);
+      media.addEventListener('change', followDevice);
     });
     window.addEventListener('storage', e => { if (e.key === TK.colorKey) { TK.adoptSavedColorMode(e.newValue); paintColorMode(); } });
 
@@ -6889,14 +6885,13 @@ function cleanAgentAlternativesItem(item) {
       swapAttr('[data-ja-href]', 'jaHref', 'enHref', 'href');
     }
 
+    // `welcome` renders from welcomeHTML() rather than commands{}; that exception lives here once.
+    const docHTML = c => c === 'welcome' ? welcomeHTML() : commands[c]();
     // Re-render the named tabs (CMD_META's `lang` / `theme`) in place, skipping any that aren't open. Three events
     // invalidate an open document — theme switch, language switch, `rebuild` — and each used
-    // to hand-write the same loop. `welcome` renders from welcomeHTML() rather than commands{};
-    // that exception now lives here once instead of at every call site.
+    // to hand-write the same loop.
     const regenTabs = (cmds) => cmds.forEach(c => {
-      const render = c === 'welcome' ? welcomeHTML : commands[c];
-      if (!tabState[c] || !render) return;
-      try { tabState[c] = render(); } catch (e) { }
+      if (tabState[c]) try { tabState[c] = docHTML(c); } catch (e) { }
     });
     // MAGI の会話を最後に描いた言語。起動の終わり（約1秒後）の applyLang() は、同じ言語なら会話を描き直さない
     // （描き直すと、その間に開いた絵文字の画面やメニュー、焦点の戻り先が消える）。
@@ -7487,7 +7482,7 @@ function cleanAgentAlternativesItem(item) {
     });
     window.addEventListener('resize', () => setEditorMenu(null));
     // 幅が変わったら、分割できるかどうかを見直す。分割しても入らない狭さ（スマホの縦など）では、ボタンごと隠す。
-    if (window.ResizeObserver) new ResizeObserver(() => {
+    new ResizeObserver(() => {
       editorRoot.classList.toggle('narrow', editorRoot.clientWidth < GROUP_MIN * 2);
       groups.forEach(paintActions);
     }).observe(editorRoot);
@@ -8901,7 +8896,7 @@ function cleanAgentAlternativesItem(item) {
       },
       async akutagawa(args, { sudo } = {}) {
         if (!sudo) {
-          addProblem('error', tr("Failed to open 'letter.txt': insufficient permissions", "'letter.txt' を開けませんでした: 権限が不足しています"), { file: 'letter.txt' });
+          addProblem('error', tr("Failed to open 'letter.txt': insufficient permissions", "'letter.txt' を開けませんでした: 権限が不足しています"), 'letter.txt');
           await printToTerminal(msgHTML('text-xs my-1 text-red-500', `Failed to open 'letter.txt': Insufficient permissions. Try running with 'sudo'.`,
             `'letter.txt' を開けませんでした: 権限が不足しています。'sudo' を付けて実行してみてください。`), 20);
           return null;
@@ -8942,7 +8937,7 @@ function cleanAgentAlternativesItem(item) {
         if (isMeltdown) return msgHTML('my-3 text-xs text-red-500 font-bold', `System is already in meltdown. Waiting for 'rebuild'.`,
           `システムは既にメルトダウン中です。'rebuild' を待っています。`);
         isMeltdown = true; meltdownElements = [];
-        addProblem('warn', tr('CRITICAL ERROR: SYSTEM MELTDOWN INITIATED...', '重大なエラー: システムメルトダウンを開始しました…'), { file: 'meltdown.sh' });
+        addProblem('warn', tr('CRITICAL ERROR: SYSTEM MELTDOWN INITIATED...', '重大なエラー: システムメルトダウンを開始しました…'), 'meltdown.sh');
         document.body.classList.add('system-meltdown');
         const safeElements = new Set([
           ...ancestorsOf(DOM.inputLine, 'app'),
@@ -9145,6 +9140,13 @@ function cleanAgentAlternativesItem(item) {
         };
         volume.value = '0'; volume.disabled = false; tune();
 
+        // 中心から外へ色が変わる円を塗る
+        const disc = (g, x, y, r, stops, r0 = 0) => {
+          const fill = g.createRadialGradient(x, y, r0, x, y, r);
+          for (const stop of stops) fill.addColorStop(...stop);
+          g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        };
+
         // --- Transient FX layer -------------------------------------------------------
         // Fire, smoke, embers and the shell in flight are simulated here and redrawn each
         // frame on #rampage-fx. Particles carry their own step/draw; additive ones (fire,
@@ -9194,11 +9196,7 @@ function cleanAgentAlternativesItem(item) {
             const w = p.tint * (1 - k);
             const c = `${Math.round(48 + w * 130)},${Math.round(45 + w * 62)},${Math.round(43 + w * 28)}`;
             fx.save(); fx.translate(p.x, p.y); fx.rotate(p.rot); fx.scale(1, p.sq);
-            const g = fx.createRadialGradient(0, 0, 0, 0, 0, p.r);
-            g.addColorStop(0, `rgba(${c},${a})`);
-            g.addColorStop(0.55, `rgba(${c},${a * 0.45})`);
-            g.addColorStop(1, `rgba(${c},0)`);
-            fx.fillStyle = g; fx.beginPath(); fx.arc(0, 0, p.r, 0, Math.PI * 2); fx.fill(); fx.restore();
+            disc(fx, 0, 0, p.r, [[0, `rgba(${c},${a})`], [0.55, `rgba(${c},${a * 0.45})`], [1, `rgba(${c},0)`]]); fx.restore();
           }
         });
         // Fire: a hot lobe that expands fast, decelerates, and cools white -> amber -> deep
@@ -9212,12 +9210,12 @@ function cleanAgentAlternativesItem(item) {
           },
           draw(p, k) {
             const a = (1 - k) * (1 - k);
-            const g = fx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-            g.addColorStop(0, `rgba(255,${Math.round(250 - 130 * k)},${Math.round(215 - 195 * k)},${0.85 * a})`);
-            g.addColorStop(0.42, `rgba(255,${Math.round(172 - 92 * k)},${Math.round(62 - 42 * k)},${0.55 * a})`);
-            g.addColorStop(0.78, `rgba(${Math.round(185 - 70 * k)},48,12,${0.26 * a})`);
-            g.addColorStop(1, 'rgba(120,30,8,0)');
-            fx.fillStyle = g; fx.beginPath(); fx.arc(p.x, p.y, p.r, 0, Math.PI * 2); fx.fill();
+            disc(fx, p.x, p.y, p.r, [
+              [0, `rgba(255,${Math.round(250 - 130 * k)},${Math.round(215 - 195 * k)},${0.85 * a})`],
+              [0.42, `rgba(255,${Math.round(172 - 92 * k)},${Math.round(62 - 42 * k)},${0.55 * a})`],
+              [0.78, `rgba(${Math.round(185 - 70 * k)},48,12,${0.26 * a})`],
+              [1, 'rgba(120,30,8,0)'],
+            ]);
           },
           end(p) {
             if (Math.random() > 0.35) puff(p.x, p.y, p.r * 0.7, rnd(1.1, 2.3), p.vx * 0.25, p.vy * 0.25 - rnd(10, 34), rnd(0.16, 0.3), 0.4);
@@ -9232,9 +9230,8 @@ function cleanAgentAlternativesItem(item) {
             if (!p.mark || p.cool || p.x < 0 || p.x >= width || p.y < 0 || p.y >= height) return;
             const { x, y } = p;
             addMark(p.mark, () => {
-              const r = rnd(2, 6), g = ctx.createRadialGradient(x, y, 0, x, y, r);
-              g.addColorStop(0, 'rgba(10,7,5,0.45)'); g.addColorStop(1, 'rgba(10,7,5,0)');
-              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+              const r = rnd(2, 6);
+              disc(ctx, x, y, r, [[0, 'rgba(10,7,5,0.45)'], [1, 'rgba(10,7,5,0)']]);
             });
           },
           step(p, dt) {
@@ -9472,10 +9469,7 @@ function cleanAgentAlternativesItem(item) {
               const a = (1 - k) * (1 - k), s = 0.6 + 1.5 * k; // punches outward, then dies
               const core = hot ? `rgba(255,246,214,${0.9 * a})` : `rgba(240,244,252,${0.85 * a})`;
               const edge = hot ? `rgba(255,168,54,${0.45 * a})` : `rgba(196,206,224,${0.35 * a})`;
-              const g = fx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R * s * 0.8);
-              g.addColorStop(0, core); g.addColorStop(0.45, edge);
-              g.addColorStop(1, hot ? 'rgba(255,150,40,0)' : 'rgba(190,200,220,0)');
-              fx.fillStyle = g; fx.beginPath(); fx.arc(p.x, p.y, R * s * 0.8, 0, Math.PI * 2); fx.fill();
+              disc(fx, p.x, p.y, R * s * 0.8, [[0, core], [0.45, edge], [1, hot ? 'rgba(255,150,40,0)' : 'rgba(190,200,220,0)']]);
               fx.fillStyle = core; fx.beginPath();
               lens.forEach((l, i) => {
                 const ang = rot + (i / lens.length) * Math.PI * 2, rr = R * l * s;
@@ -9494,7 +9488,6 @@ function cleanAgentAlternativesItem(item) {
 
         // --- Per-section HP. Shots damage the section under the pointer; when its HP
         //     hits 0 the section collapses using the SAME fly-off effect as `meltdown`. ---
-        // Extra selectors collapse with their host section.
         setMaximized(false); // 隠れたグループも撃てるように
         const SECTION_DEFS = [
           ['#titlebar', 'TITLEBAR', 'タイトルバー'],
@@ -9505,11 +9498,10 @@ function cleanAgentAlternativesItem(item) {
           ['#agentdock', 'AGENTDOCK', 'エージェントドック'],
           ['#terminal-footer', 'TERMINAL-FOOTER', 'ターミナルフッター']
         ];
-        const sections = SECTION_DEFS.map(([sel, nameEn, nameJa, extraSels]) => {
+        const sections = SECTION_DEFS.map(([sel, nameEn, nameJa]) => {
           const el = document.querySelector(sel);
           if (!el) return null;
-          const extras = (extraSels || []).map(s => document.querySelector(s)).filter(Boolean);
-          return { el, extras, nameEn, nameJa, hp: 300, max: 300, dead: false, bar: null };
+          return { el, nameEn, nameJa, hp: 300, max: 300, dead: false, bar: null };
         }).filter(Boolean);
         const flownEls = new Set(), strippedEls = new Set(), rampageTimers = [];
         // Staged effects (a blast settling over ~half a second) run on timers; a ceasefire
@@ -9550,10 +9542,10 @@ function cleanAgentAlternativesItem(item) {
           if (s.bar) { s.bar.remove(); s.bar = null; }
           // keep the terminal input usable even if its container collapses
           const safe = ancestorsOf(DOM.inputLine);
-          const els = [s.el, ...s.extras].flatMap(r => [r, ...r.querySelectorAll('*')]).filter(el => !safe.has(el) && !el.closest('#input-line'));
+          const els = [s.el, ...s.el.querySelectorAll('*')].filter(el => !safe.has(el) && !el.closest('#input-line'));
           // The section box itself can't fly when it holds the protected input (e.g. #panel),
           // so strip its frame (border/bg/shadow) — otherwise an empty outline lingers.
-          [s.el, ...s.extras].forEach(r => { if (safe.has(r)) { r.classList.add('rampage-stripped'); strippedEls.add(r); s.stripped.push(r); } });
+          if (safe.has(s.el)) { s.el.classList.add('rampage-stripped'); strippedEls.add(s.el); s.stripped.push(s.el); }
           // 先に位置を読み切り、着弾点に近い要素から外側へ。親の枠は最後に落とす。
           const debris = els.map(el => {
             const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - x;
@@ -9580,7 +9572,7 @@ function cleanAgentAlternativesItem(item) {
             `${nameEn} DOWN — structural integrity lost`,
             `${nameJa} 崩壊 — 構造的整合性喪失`
           );
-          addProblem('error', probMsg, { file: 'rampage.exe' });
+          addProblem('error', probMsg, 'rampage.exe');
           s.problem = problems[problems.length - 1];
         };
 
@@ -9597,9 +9589,9 @@ function cleanAgentAlternativesItem(item) {
         };
 
         // 画面外に退避しているドックや、閉じたサイドバーは被弾しない。
-        const visibleRect = (s, el = s.el) => {
+        const visibleRect = s => {
           if (s.dead || (s.el === sidebarEl && sidebarHidden()) || (s.el === agentDockEl && !agentDockOpen())) return null;
-          const r = el.getBoundingClientRect();
+          const r = s.el.getBoundingClientRect();
           const left = Math.max(0, r.left), top = Math.max(0, r.top);
           const right = Math.min(width, r.right), bottom = Math.min(height, r.bottom);
           return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : null;
@@ -9608,14 +9600,12 @@ function cleanAgentAlternativesItem(item) {
           if (x < 0 || y < 0 || x >= width || y >= height) return null;
           let hit = null, best = Infinity;
           for (const s of sections) {
-            for (const el of [s.el, ...s.extras]) {
-              const r = visibleRect(s, el);
-              if (!r || x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
-              // 重なった部分は前面の MAGI、次にスマホのサイドバーを優先する。
-              if (el === agentDockEl && dockOverlay.matches) return s;
-              const area = el === sidebarEl && isMobile() ? 0 : r.width * r.height;
-              if (area < best) { best = area; hit = s; }
-            }
+            const r = visibleRect(s);
+            if (!r || x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+            // 重なった部分は前面の MAGI、次にスマホのサイドバーを優先する。
+            if (s.el === agentDockEl && dockOverlay.matches) return s;
+            const area = s.el === sidebarEl && isMobile() ? 0 : r.width * r.height;
+            if (area < best) { best = area; hit = s; }
           }
           return hit;
         };
@@ -9890,12 +9880,12 @@ function cleanAgentAlternativesItem(item) {
           addMark(burn, () => {
             const cx = x + rnd(-9, 9), cy = y + rnd(-9, 9), r = rnd(10, 26);
             ctx.save(); // the char that stays on the glass
-            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-            g.addColorStop(0, 'rgba(12,7,4,0.6)');    // burnt through to black at the core
-            g.addColorStop(0.32, 'rgba(45,22,9,0.42)');
-            g.addColorStop(0.62, 'rgba(190,84,28,0.2)'); // still glowing brown at the edge of the burn
-            g.addColorStop(1, 'rgba(255,160,40,0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            disc(ctx, cx, cy, r, [
+              [0, 'rgba(12,7,4,0.6)'], // burnt through to black at the core
+              [0.32, 'rgba(45,22,9,0.42)'],
+              [0.62, 'rgba(190,84,28,0.2)'], // still glowing brown at the edge of the burn
+              [1, 'rgba(255,160,40,0)'],
+            ]);
             ctx.restore();
             // soot laid down in feathered patches, the same deposit a blast leaves — this is
             // what makes a burn read as burnt once the flame has moved on
@@ -9946,26 +9936,19 @@ function cleanAgentAlternativesItem(item) {
         // circle, so the deposit reads as organic carbon rather than painted dots.
         const sootPatch = (x, y, r, alpha) => {
           ctx.save(); ctx.translate(x, y); ctx.rotate(rnd(0, Math.PI * 2)); ctx.scale(1, rnd(0.45, 0.9));
-          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-          g.addColorStop(0, `rgba(8,6,5,${alpha})`); g.addColorStop(0.55, `rgba(10,8,6,${alpha * 0.45})`); g.addColorStop(1, 'rgba(10,8,6,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+          disc(ctx, 0, 0, r, [[0, `rgba(8,6,5,${alpha})`], [0.55, `rgba(10,8,6,${alpha * 0.45})`], [1, 'rgba(10,8,6,0)']]);
           ctx.restore();
         };
         // The lasting scorch: a soft soot-blackened deposit, mottled from overlapping feathered
         // patches and densest at the seat of the blast, with a warm residual heat-burn at the core.
         const drawSoot = (x, y, R) => {
           ctx.save();
-          let g = ctx.createRadialGradient(x, y, R * 0.04, x, y, R);
-          g.addColorStop(0, 'rgba(6,5,4,0.7)'); g.addColorStop(0.22, 'rgba(16,12,9,0.48)');
-          g.addColorStop(0.5, 'rgba(26,20,14,0.24)'); g.addColorStop(1, 'rgba(26,20,14,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+          disc(ctx, x, y, R, [[0, 'rgba(6,5,4,0.7)'], [0.22, 'rgba(16,12,9,0.48)'], [0.5, 'rgba(26,20,14,0.24)'], [1, 'rgba(26,20,14,0)']], R * 0.04);
           for (let i = 0; i < 46; i++) { // overlapping feathered patches → organic mottling
             const a = rnd(0, Math.PI * 2), d = Math.pow(rnd(0, 1), 0.55) * R;
             sootPatch(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(10, 34) * (1 - d / R * 0.4), rnd(0.05, 0.18) * (1 - d / R * 0.7));
           }
-          let e = ctx.createRadialGradient(x, y, 0, x, y, R * 0.42); // residual heat burn
-          e.addColorStop(0, 'rgba(120,45,12,0.20)'); e.addColorStop(0.6, 'rgba(80,28,8,0.09)'); e.addColorStop(1, 'rgba(80,28,8,0)');
-          ctx.fillStyle = e; ctx.beginPath(); ctx.arc(x, y, R * 0.42, 0, Math.PI * 2); ctx.fill();
+          disc(ctx, x, y, R * 0.42, [[0, 'rgba(120,45,12,0.20)'], [0.6, 'rgba(80,28,8,0.09)'], [1, 'rgba(80,28,8,0)']]); // residual heat burn
           ctx.restore();
         };
         // The shell in flight: a true ballistic arc, solved so a shot launched from off-screen
@@ -9986,11 +9969,7 @@ function cleanAgentAlternativesItem(item) {
             draw(p) {
               fx.save(); fx.translate(p.x, p.y);
               fx.globalCompositeOperation = 'lighter'; // burning propellant at the tail
-              const g = fx.createRadialGradient(0, 0, 0, 0, 0, 11);
-              g.addColorStop(0, 'rgba(255,236,190,0.9)');
-              g.addColorStop(0.4, 'rgba(255,150,50,0.45)');
-              g.addColorStop(1, 'rgba(255,120,30,0)');
-              fx.fillStyle = g; fx.beginPath(); fx.arc(0, 0, 11, 0, Math.PI * 2); fx.fill();
+              disc(fx, 0, 0, 11, [[0, 'rgba(255,236,190,0.9)'], [0.4, 'rgba(255,150,50,0.45)'], [1, 'rgba(255,120,30,0)']]);
               fx.globalCompositeOperation = 'source-over';
               fx.rotate(p.rot); // the body, tumbling
               fx.fillStyle = '#3a3226'; fx.strokeStyle = 'rgba(230,200,140,0.65)'; fx.lineWidth = 0.8;
@@ -10141,11 +10120,7 @@ function cleanAgentAlternativesItem(item) {
                 fx.stroke();
               }
               const r = (4 + 13 * c + (c >= 1 ? Math.sin(t / 38) * 2.4 : 0)) * 3.2; // core, jittering once full
-              const g = fx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-              g.addColorStop(0, `rgba(255,255,255,${0.45 + 0.5 * c})`);
-              g.addColorStop(0.3, `rgba(150,205,255,${0.1 + 0.5 * c})`);
-              g.addColorStop(1, 'rgba(90,150,255,0)');
-              fx.fillStyle = g; fx.beginPath(); fx.arc(p.x, p.y, r, 0, Math.PI * 2); fx.fill();
+              disc(fx, p.x, p.y, r, [[0, `rgba(255,255,255,${0.45 + 0.5 * c})`], [0.3, `rgba(150,205,255,${0.1 + 0.5 * c})`], [1, 'rgba(90,150,255,0)']]);
               if (Math.random() > 0.45) { // loose dust dragged in out of the surrounding air
                 const a = rnd(0, Math.PI * 2), d = rnd(90, 260) * (1.1 - c * 0.5);
                 mote(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.x + rnd(-10, 10), p.y + rnd(-10, 10), true);
@@ -10231,24 +10206,19 @@ function cleanAgentAlternativesItem(item) {
                 fx.beginPath(); fx.arc(tx, ty, rr, 0, Math.PI * 2); fx.stroke();
               }
               const cr = (30 + 66 * open) * (0.92 + Math.sin(t * 42) * 0.08); // the bore itself
-              const g = fx.createRadialGradient(tx, ty, 0, tx, ty, cr * 2.6);
-              g.addColorStop(0, `rgba(255,255,255,${0.98 * fade})`);
-              g.addColorStop(0.22, `rgba(215,242,255,${0.85 * fade})`);
-              g.addColorStop(0.55, `rgba(90,165,255,${0.35 * fade})`);
-              g.addColorStop(1, 'rgba(60,120,255,0)');
-              fx.fillStyle = g; fx.beginPath(); fx.arc(tx, ty, cr * 2.6, 0, Math.PI * 2); fx.fill();
+              disc(fx, tx, ty, cr * 2.6, [
+                [0, `rgba(255,255,255,${0.98 * fade})`],
+                [0.22, `rgba(215,242,255,${0.85 * fade})`],
+                [0.55, `rgba(90,165,255,${0.35 * fade})`],
+                [1, 'rgba(60,120,255,0)'],
+              ]);
             }
           });
 
           // --- what it leaves: a hole punched clean through, and everything around it torn ---
           const scorch = () => {
             ctx.save();
-            const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R_BURN);
-            g.addColorStop(0, 'rgba(2,3,7,0.9)');
-            g.addColorStop(0.45, 'rgba(6,8,14,0.62)');
-            g.addColorStop(0.8, 'rgba(12,14,22,0.3)');
-            g.addColorStop(1, 'rgba(12,14,22,0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R_BURN, 0, Math.PI * 2); ctx.fill();
+            disc(ctx, tx, ty, R_BURN, [[0, 'rgba(2,3,7,0.9)'], [0.45, 'rgba(6,8,14,0.62)'], [0.8, 'rgba(12,14,22,0.3)'], [1, 'rgba(12,14,22,0)']]);
             ctx.restore();
             for (let i = 0; i < 26; i++) { // soot banked around the bore
               const a = rnd(0, Math.PI * 2), d = Math.pow(rnd(0, 1), 0.5) * R_BURN;
@@ -10907,7 +10877,7 @@ function cleanAgentAlternativesItem(item) {
       const held = document.activeElement, tops = new Map();
       let on = null;
       const fill = ({ tabs, active, top, on: chosen }) => {
-        for (const c of tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c]();
+        for (const c of tabs) tabState[c] ??= docHTML(c);
         const shown = tabs.includes(active) ? active : tabs[0] || null;
         Object.assign(group, { tabs, active: null, trail: [], at: -1 });
         showTab(group, shown);
@@ -10917,7 +10887,7 @@ function cleanAgentAlternativesItem(item) {
       fill(list[0]);
       for (const g of list.slice(1)) {
         if (canSplit()) { splitEditor(); fill(g); }
-        else { group.tabs.push(...g.tabs.filter(c => !group.tabs.includes(c))); for (const c of g.tabs) tabState[c] ??= c === 'welcome' ? welcomeHTML() : commands[c](); if (g.on && g.tabs.includes(g.active)) { showTab(group, g.active); tops.set(on = group, g.top || 0); } else paintTabs(group); }
+        else { group.tabs.push(...g.tabs.filter(c => !group.tabs.includes(c))); for (const c of g.tabs) tabState[c] ??= docHTML(c); if (g.on && g.tabs.includes(g.active)) { showTab(group, g.active); tops.set(on = group, g.top || 0); } else paintTabs(group); }
       }
       activateGroup(on || groups[0]);
       for (const [g, top] of tops) { g.top = top; g.editor.scrollTo({ top, behavior: 'instant' }); } // 分け終えて、幅が決まってから
@@ -19214,7 +19184,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
       let frame = 0;
       const refresh = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (!g.el.isConnected) return; measure(); updateGutter(g); }); };
       g.refreshGutter = refresh;
-      if (window.ResizeObserver) { g.sizes = new ResizeObserver(refresh); g.sizes.observe(ed); g.sizes.observe(g.output); }
+      g.sizes = new ResizeObserver(refresh); g.sizes.observe(ed); g.sizes.observe(g.output);
       g.tabbar.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.deltaX || g.tabbar.scrollWidth <= g.tabbar.clientWidth) return;
         e.preventDefault();
