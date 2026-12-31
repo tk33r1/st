@@ -20895,8 +20895,12 @@ async function accountRestoreDraft(known = false) {
           else if (why === 'safety') showToast(accountSafetyNote(), 'info');
           else if (user && user !== owner) showToast(tr('The account changed, so Manage account was closed.', '別のアカウントに切り替わったため、アカウントの管理を閉じました。'), 'info');
           else if (!user) showToast(tr('You’re signed out, so Manage account was closed. Sign in again to continue.', 'サインアウトしているため、アカウントの管理を閉じました。続けるにはもう一度サインインしてください。'), 'info');
-          else showToast(tr('Manage account could not confirm your sign-in. Check your browser’s cookie settings and try again.', '管理画面でサインインを確認できませんでした。ブラウザの Cookie の設定を確かめて、もう一度お試しください。'), 'error');
-        }, () => {});
+          else showToast(tr('Manage account could not confirm your sign-in. Check your browser’s cookie settings and try again.', '管理画面でサインインを確認できませんでした。ブラウザの Cookie の設定を確かめて、もう一度お試しください。'), 'warn');
+        }, () => {
+          if (told) return;
+          if (why === 'ended') showToast(accountEndedNote(), 'info');
+          else if (why === 'safety') showToast(accountSafetyNote(), 'info');
+        });
       };
       const receive = event => {
         if (gone || event.source !== frame.contentWindow || event.origin !== panelOrigin) return;
@@ -20958,8 +20962,12 @@ async function accountRestoreDraft(known = false) {
         event.preventDefault();
         if (ready) send('dismiss'); else close(false);
       });
-      // 操作を挟まずに「戻る」や Esc が続くと、ブラウザは cancel を止めさせずに閉じる。ここでも片付けないと、次に開けなくなる
-      dialog.addEventListener('close', () => close());
+      // 操作を挟まずに「戻る」や Esc が続くと、ブラウザは cancel を止めさせずに閉じる。編集中・削除の途中・認証へ移る途中の内容を失わないよう出し直し、閉じてよいかは管理画面に決めさせる
+      dialog.addEventListener('close', () => {
+        if (gone) return;
+        if (!ready) return close(false);
+        try { dialog.showModal(); frame.focus(); send('dismiss'); } catch (_) { close(); }
+      });
       accountDialog.close();
       frame.src = panelOrigin + '/';
       document.body.append(dialog);

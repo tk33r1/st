@@ -496,7 +496,9 @@
         // iframe からの移動は、ブラウザに黙って止められることがある（操作から時間がたったとき）。止められたのか遅いだけなのかは分からないので、しばらく待ってから出口を出す
         const showContinue = () => {
           panelJumpTimer = 0;
-          if (panelClosing || document.visibilityState === 'hidden') return;
+          if (panelClosing) return;
+          // 別のタブを見ている間に出しそびれると、ボタンが押せないまま残る。戻るまで待つ
+          if (document.visibilityState === 'hidden') { panelJumpTimer = setTimeout(showContinue, 1000); return; }
           accountBusy = false; accountBusyValue = '';
           panelContinue = { href: destination.href, back: accountView };
           accountView = 'panel-continue';

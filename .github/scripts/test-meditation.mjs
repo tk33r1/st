@@ -1463,7 +1463,7 @@ for (const [width, height, locale, dark] of [[320, 568, 'ja-JP', true], [390, 84
 
 test('管理画面がサインインの終わりで閉じたら、理由をトップで1回だけ知らせる', async t => {
   const { page, open, panel, errors, answerPanel, omitPanelSession, signOut, signIn } = await panelFixture(t);
-  await page.evaluate(() => { window.told = []; const show = showToast; showToast = (text, type) => { told.push(text); show(text, type); }; });
+  await page.evaluate(() => { window.told = []; const show = showToast; showToast = (text, type) => { told.push(type + ':' + text); show(text, type); }; });
   const told = async wanted => {
     await page.locator('#manage-panel').waitFor({ state: 'detached' });
     await page.waitForFunction(text => told.some(one => one.includes(text)), wanted);
@@ -1476,7 +1476,7 @@ test('管理画面がサインインの終わりで閉じたら、理由をト�
   // 子だけがサインインを確かめられない（Cookie が届かない）
   omitPanelSession(true);
   await open();
-  await told('Cookie の設定');
+  await told('warn:管理画面でサインインを確認できませんでした');
   omitPanelSession(false);
   // パスワードの変更と、安全のためのサインアウト
   answerPanel({ user: null, enabled: true, ended: true });
@@ -1497,7 +1497,7 @@ test('管理画面がサインインの終わりで閉じたら、理由をト�
   assert.deepEqual(errors, []);
 });
 
-test('管理画面は、ブラウザに続けて閉じられても片付き、もう一度開ける', async t => {
+test('管理画面は、ブラウザに続けて閉じられても入力を残し、破棄を選ぶと閉じてもう一度開ける', async t => {
   const { page, open, panel, errors } = await panelFixture(t);
   await open();
   await panel.locator('[data-value=profile]').click();
@@ -1508,11 +1508,18 @@ test('管理画面は、ブラウザに続けて閉じられても片付き、�
     window.closes = [];
     for (const name of ['cancel', 'close']) dialog.addEventListener(name, event => closes.push([name, event.cancelable]));
     dialog.tabIndex = -1;
-    window.hold = setInterval(() => { if (dialog.isConnected) dialog.focus(); }, 20);
+    window.hold = setInterval(() => dialog.focus(), 20);
   });
   for (let i = 0; i < 3; i++) { await new Promise(done => setTimeout(done, 200)); await page.keyboard.press('Escape'); }
+  await new Promise(done => setTimeout(done, 200));
+  const closes = await page.evaluate(() => { clearInterval(hold); return window.closes; });
+  assert.deepEqual(closes[0], ['cancel', true]);
+  assert.ok(closes.some(([name]) => name === 'close'), JSON.stringify(closes));
+  assert.equal(await page.evaluate(() => document.querySelector('#manage-panel')?.open), true);
+  assert.equal(await panel.locator('#account-name').inputValue(), 'Unsent');
+  assert.equal(await panel.locator('dialog[open]').count(), 1);
+  await panel.locator('dialog[open] button').last().click();
   await page.locator('#manage-panel').waitFor({ state: 'detached' });
-  assert.deepEqual(await page.evaluate(() => { clearInterval(hold); return closes; }), [['cancel', true], ['cancel', false], ['close', false]]);
   await open();
   await panel.locator('[data-value=profile]').waitFor();
   assert.deepEqual(errors, []);
@@ -1536,4 +1543,19 @@ test('管理画面からの本人確認は、認証の画面が遅いだけな�
   assert.equal(seen.length, 1);
   assert.ok(seen[0][0] >= 5500, String(seen[0][0]));
   assert.equal(seen[0][1], 'continue:サインイン画面が開かないときは、「続ける」を押してください。');
+});
+
+test('管理画面からの移動が黙って止められ、待つ間に別のタブを見ていても、戻ると進むボタンが出る', async t => {
+  const { page, open, panel } = await panelFixture(t);
+  await open();
+  await panel.locator('[data-value=delete]').waitFor();
+  // 応答の無い移動で、ブラウザが何も言わずに止めた場合を作る
+  await page.route('https://auth.tk.st/**', route => route.fulfill({ status: 204 }));
+  const hide = value => panel.locator(':root').evaluate((_, state) => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }), value);
+  await hide('hidden');
+  await panel.locator('[data-value=delete]').click({ noWaitAfter: true });
+  await new Promise(done => setTimeout(done, 6500));
+  assert.equal(await panel.locator('[data-value=panel-continue]').count(), 0);
+  await hide('visible');
+  await panel.locator('[data-value=panel-continue]').waitFor({ timeout: 3000 });
 });

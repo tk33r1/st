@@ -2242,9 +2242,10 @@ async function mailVerify(request, env, log) {
 async function dropStranger(env, identity, log, since = 0) {
   if (!deletable(env)) return;
   try {
+    if (since && !((await userState(await management(env), identity.sub))?.created >= since)) return;
+    // Auth0 に聞いている間に、別のタブでその登録が tk.st のアカウントになることがある。だれのものでもないことは、消す直前に確かめる
     const used = await env.DB.prepare('SELECT 1 FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
-    if (used || since && !((await userState(await management(env), identity.sub))?.created >= since)) return;
-    await deleteAuth0Users(env, [identity.sub]);
+    if (!used) await deleteAuth0Users(env, [identity.sub]);
   } catch (error) { log('stranger_left', String(error?.message).slice(0, 80)); }
 }
 

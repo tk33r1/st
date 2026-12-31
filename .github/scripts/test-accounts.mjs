@@ -365,6 +365,12 @@ test('メール認証の再接続: 断ったとき、その操作で作られた
   const now = { sub: other, auth_time: nowSeconds() };
   assert.deepEqual(await finish('add', before, now), ['mismatch', []]);
   assert.deepEqual(await finish('add', after, now), ['mismatch', [other]]);
+  // Auth0 に聞いている間に、別のタブでその登録が tk.st のアカウントになったら消さない
+  const start = await me.start({ intent: 'add', method: 'passkey' });
+  ctx.auth0.created = { get [other]() { ctx.env.DB.db.prepare("INSERT OR IGNORE INTO identities (issuer, sub, user_id, method, created_at) SELECT issuer, ?, 'someone', 'passkey', 1 FROM identities LIMIT 1").run(other); return after(); } };
+  assert.equal(await me.finish(start, { sub: other, auth_time: nowSeconds() }), 'mismatch');
+  assert.equal(count(ctx, 'identities'), 2);
+  assert.deepEqual(ctx.removed, []);
   assert.deepEqual((await me.session()).user.methods, ['google']);
 });
 
