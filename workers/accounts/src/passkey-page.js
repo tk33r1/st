@@ -8,6 +8,7 @@ import { randomToken } from './util.js';
 
 // 知らせ。[英語, 日本語]。end のものは、ここではやり直せない
 const NOTES = {
+  saving: ['Saving your passkey…', 'パスキーを登録しています…'], // 端末で作ったあと、登録が終わって戻るまで。ボタンの代わりに出す
   exists: ['You already have a passkey there. Choose another place.', 'その保存先には、もうパスキーがあります。別の保存先を選んでください。'],
   not_added: ['The passkey could not be registered. Try again.', '登録できませんでした。もう一度お試しください。'],
   busy: ['Something went wrong. Try again.', 'うまくいきませんでした。もう一度お試しください。'],
@@ -29,6 +30,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
   const text = buffer => btoa(Array.from(new Uint8Array(buffer), byte => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let busy = false, kept = null, other = false, leaving = false;
   const wait = on => { busy = on; button.setAttribute('aria-disabled', String(on)); };
+  const saving = on => { button.hidden = on; lead.hidden = !on; lead.textContent = on ? words.saving : ''; };
   const tell = name => { note.textContent = ''; note.hidden = !name; if (name) note.textContent = words[name]; };
   const end = name => { for (const element of [note, button, quit]) element.hidden = true; lead.hidden = false; lead.setAttribute('role', 'alert'); lead.textContent = ends[name] || ends.unavailable; over.hidden = false; over.focus(); };
   const call = async (path, body) => {
@@ -76,13 +78,14 @@ const RUN = String.raw`function (words, ends, home, exit) {
       }
       if (!made) return;
       quit.hidden = true; // 登録の途中でやめると、端末とアカウントの片方にだけ残る
+      saving(true); // ボタンが残っていると、作れずに戻ったように見える
       try {
         await call('/verify', { transports: made.response.getTransports?.() || [], credential: { id: made.id, rawId: text(made.rawId), authenticatorAttachment: made.authenticatorAttachment || undefined,
           response: { clientDataJSON: text(made.response.clientDataJSON), attestationObject: text(made.response.attestationObject) } } });
       } catch (error) {
         // 登録できなかったものは、端末の一覧から消してもらう（対応する保存先だけ）
         if (error.told && !['not_sure', 'internal'].includes(error.told)) await PublicKeyCredential.signalUnknownCredential?.({ rpId: options.rp.id, credentialId: made.id }).catch(() => {});
-        if (error.told && error.told !== 'internal') throw error;
+        if (error.told && error.told !== 'internal') { saving(false); throw error; }
         return end('not_sure'); // 返事だけが届かなかった
       }
       leaving = true;
@@ -91,7 +94,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
   }
   if (!window.PublicKeyCredential || !navigator.credentials?.create) return end('unsupported');
   button.addEventListener('click', () => create());
-  addEventListener('pageshow', event => { if (event.persisted) { leaving = quit.hidden = false; wait(false); } });
+  addEventListener('pageshow', event => { if (event.persisted) { if (leaving) saving(false); leaving = quit.hidden = false; wait(false); } });
   create(true);
 }`;
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
@@ -100,7 +103,7 @@ export function passkeyPage(headers, { ja, home, panel = false, theme = '', acce
   const safeTheme = Object.hasOwn(FIXED_THEMES, theme) ? FIXED_THEMES[theme] : '';
   const safeAccent = Object.hasOwn(FIXED_ACCENTS, accent) ? FIXED_ACCENTS[accent] : 'green';
   return shell(headers, { ja, nonce, title: tr('Add a passkey', 'パスキーを追加'), calls: home, fixed: { theme: safeTheme, accent: safeAccent }, script: `(${RUN})(${JSON.stringify(pick(NOTES, ja))}, ${JSON.stringify(pick(ENDS, ja))}, ${JSON.stringify(home)}, ${JSON.stringify(exit)});`, body: `
-<p class="lead" hidden></p>
+<p class="lead" role="status" hidden></p>
 <p class="note bad" role="alert" hidden></p>
 <button type="button" aria-disabled="true">${tr('Create a passkey', 'パスキーを作成')}</button>
 <a class="button over" href="${exit}" hidden>${tr('Back to Manage account', 'アカウントの管理に戻る')}</a>
