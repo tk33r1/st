@@ -125,12 +125,16 @@ function setup(overrides = {}) {
       const whole = { user_id: 'auth0|1', email: 'me@example.com', created_at: '2026-01-01T00:00:00.000Z', updated_at: new Date().toISOString(), last_login: new Date().toISOString(), logins_count: 3 };
       return Response.json(auth0.changed ? { ...whole, last_password_reset: auth0.changed } : whole, { status: auth0.changed === '' ? 500 : 200 });
     }
-    // 投げ銭の持ち主を探す。unsure に入れた人のアドレスは、確かめ済みではない
+    // 投げ銭の持ち主とメール認証の接続を探す。unsure に入れた人のアドレスは、確かめ済みではない
     const sure = sub => ({ user_id: sub, email: auth0.emails[sub], email_verified: !auth0.unsure?.includes(sub) });
     if (url.startsWith(`https://${TENANT}/api/v2/users-by-email?`)) {
       assert.equal(init.headers.Authorization, 'Bearer mgmt'); const wanted = new URL(url).searchParams.get('email'); (auth0.searched ||= []).push(wanted);
       if (auth0.searchStatus) return Response.json({}, { status: auth0.searchStatus });
-      return Response.json(Object.keys(auth0.emails).filter(sub => auth0.emails[sub] === wanted).map(sure));
+      const rows = Object.keys(auth0.emails).filter(sub => auth0.emails[sub] === wanted);
+      if (new URL(url).searchParams.get('fields') === 'identities') return Response.json(rows.map(sub => ({
+        identities: [{ connection: auth0.connections?.[sub] ?? (sub.startsWith('auth0|') ? 'db' : sub.split('|')[0]) }]
+      })));
+      return Response.json(rows.map(sure));
     }
     const checked = init?.method === 'GET' && url.match(new RegExp(`^https://${TENANT}/api/v2/users/([^/?]+)\\?fields=email,email_verified&include_fields=true$`));
     if (checked) { const sub = decodeURIComponent(checked[1]); (auth0.checked ||= []).push(sub); return auth0.emailStatus ? Response.json({}, { status: auth0.emailStatus }) : Response.json(sure(sub)); }
@@ -277,6 +281,74 @@ test('サインイン: 画面で選んだ方法へ直接進み、GitHub は接�
   const dj = browser(setup({ AUTH0_LINE_CONNECTION: 'line' })); // 名前に @ が入っていても、メールアドレスでなければそのまま使う
   assert.equal(await dj.signIn({ sub: 'line|U1', name: 'しんや@DJ' }, { intent: 'login', method: 'line' }), 'created');
   assert.equal((await dj.session()).user.name, 'しんや@DJ');
+});
+
+test('メール認証の再接続: 確認後にだけ本人のアドレスで調べ、古い登録にサインインするまで接続しない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), db = ctx.env.DB.db;
+  const addr = 'test+link@example.com';
+  ctx.auth0.emails = { [google.sub]: 'Test+Link@example.com', [passkey.sub]: addr };
+  await me.signIn(google);
+  db.exec('UPDATE users SET created_at = 1');
+  const link = () => me.start({ intent: 'link', method: 'passkey', email: 'ignored@example.com', page: 'account', lang: 'ja' });
+  assert.equal((await link()).status, 403);
+  assert.equal(ctx.auth0.searched, undefined);
+  assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), passkey), 'mismatch');
+  assert.deepEqual(ctx.removed, []);
+  assert.equal(await me.finish(await me.start({ intent: 'add', method: 'passkey' }), google), 'confirm-add-passkey');
+  const start = await link(), q = start.searchParams;
+  assert.deepEqual(ctx.auth0.searched, [addr]);
+  assert.deepEqual(['screen_hint', 'login_hint', 'connection', 'prompt', 'max_age', 'ui_locales'].map(k => q.get(k)), [null, null, 'db', 'login', '0', 'ja']);
+  assert.deepEqual((await me.session()).user.methods, ['google']);
+  assert.equal((await link()).status, 403);
+  assert.match(await me.finish(start, { ...passkey, [VIA]: 'passkey' }), /#account=linked$/);
+  assert.deepEqual((await me.session()).user.methods, ['google', 'passkey']);
+  assert.deepEqual(ctx.removed, []);
+});
+
+test('メール認証の再接続: 未登録なら新規作成。未確認のアドレスは検索せず、照会失敗でも登録や削除を決めつけない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), addr = 'first@example.com';
+  ctx.auth0.emails = { [google.sub]: addr, 'auth0|else': addr };
+  ctx.auth0.connections = { 'auth0|else': 'other-db' };
+  await me.signIn(google);
+  const link = () => me.start({ intent: 'link', method: 'passkey' });
+  const hints = url => ['screen_hint', 'login_hint'].map(key => url.searchParams.get(key));
+  ctx.auth0.unsure = [google.sub];
+  assert.deepEqual(hints(await link()), [null, null]);
+  assert.equal(ctx.auth0.searched, undefined);
+  ctx.auth0.unsure = [];
+  assert.deepEqual(hints(await link()), ['signup', addr]);
+  ctx.auth0.searchStatus = 500;
+  const unknown = await link();
+  assert.deepEqual(hints(unknown), [null, null]);
+  ctx.auth0.emailStatus = 500;
+  assert.equal(await me.finish(unknown, passkey), 'failed');
+  assert.deepEqual((await me.session()).user.methods, ['google']);
+  assert.deepEqual(ctx.removed, []);
+});
+
+test('メール認証の再接続: 以前の登録と違うアドレスに切り替えたときも、セッションが切れたときも削除しない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx);
+  ctx.auth0.emails = { [google.sub]: 'me@example.com', [passkey.sub]: 'me@example.com', 'auth0|other': 'other@example.com' };
+  await me.signIn(google);
+  const link = () => me.start({ intent: 'link', method: 'passkey' });
+  assert.equal(await me.finish(await link(), { sub: 'auth0|other' }), 'other-email');
+  const start = await link();
+  me.jar.delete('__Host-st_session');
+  assert.equal(await me.finish(start, passkey), 'expired');
+  assert.equal(count(ctx, 'identities'), 1);
+  assert.deepEqual(ctx.removed, []);
+});
+
+test('メール認証の再接続: 同じメールでも別の tk.st アカウントとは統合しない', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), other = browser(ctx);
+  ctx.auth0.emails = { [google.sub]: 'two@example.com', [passkey.sub]: 'two@example.com' };
+  await other.signIn(passkey); await me.signIn(google);
+  const start = await me.start({ intent: 'link', method: 'passkey' });
+  assert.equal(start.searchParams.has('screen_hint'), false);
+  assert.equal(await me.finish(start, passkey), 'in-use');
+  assert.deepEqual((await me.session()).user.methods, ['google']);
+  assert.deepEqual((await other.session()).user.methods, ['passkey']);
+  assert.deepEqual(ctx.removed, []);
 });
 
 test('方法の追加: パスキーと Google を1人に束ね、別の人の方法は奪わない', async () => {
@@ -660,7 +732,7 @@ test('メールアドレス: 本人の分だけを Auth0 から読み、メー�
   assert.deepEqual(await ask(), { passkey: false, email: '', emails: {}, mail: false }); // Auth0 に居ない人
   ctx.auth0.emails = { [first]: 'g@example.com', 'auth0|1': 'G@example.com', 'auth0|3': 'other@example.com' };
   assert.deepEqual(await ask(), { passkey: false, email: 'g@example.com', emails: { google: 'g@example.com' }, mail: false }); assert.deepEqual(ctx.auth0.asked, [first]);
-  // パスワードかパスキーの追加では、同じメールアドレスを入れておき、違うアドレスで登録したら断って、その登録を消す
+  // 初めてならアドレスを入れておく。違うアドレスの登録は接続も削除もしない
   const add = async () => me.start({ intent: 'link', method: 'passkey' });
   assert.equal((await add()).searchParams.get('login_hint'), 'g@example.com');
   assert.equal((await me.start({ intent: 'link', method: 'google' })).status, 409);
@@ -668,7 +740,7 @@ test('メールアドレス: 本人の分だけを Auth0 から読み、メー�
   assert.equal((await me.start({ intent: 'link', method: 'github' })).searchParams.get('login_hint'), null);
   delete ctx.env.AUTH0_GITHUB_CONNECTION;
   Object.assign(ctx.auth0, { emailStatus: 500, emailFails: first }); assert.equal((await add()).searchParams.get('login_hint'), null); Object.assign(ctx.auth0, { emailStatus: 0, emailFails: '' });
-  assert.equal(await me.finish(await add(), { sub: 'auth0|3' }), 'other-email'); assert.deepEqual(ctx.removed.splice(0), ['auth0|3']);
+  assert.equal(await me.finish(await add(), { sub: 'auth0|3' }), 'other-email'); assert.deepEqual(ctx.removed, []);
   assert.deepEqual((await me.session()).user.methods, ['google']);
   assert.equal(await me.finish(await add(), passkey), 'linked');
   assert.equal((await me.start({ intent: 'passkey' })).searchParams.get('login_hint'), 'G@example.com');
@@ -853,7 +925,7 @@ test('パスワードの有無: Auth0 がトークンごと断ったら、頼ま
   // ほかの方法を足す途中でも、だれの操作かは引き継ぐ
   const more = setup({ ...GUARD, AUTH0_ACCOUNT_API: 'true' }), her = browser(more); await her.signIn(google); more.auth0.scope += ' read:users'; more.auth0.emails = { 'google-oauth2|1': 'g@example.com', 'auth0|1': 'g@example.com' }; more.auth0.methods = [200, [KEY()]];
   const url = await her.start({ intent: 'link', method: 'passkey' }), retry = new URL((await her.send('GET', `/user/api/callback?error=unauthorized_client&state=${url.searchParams.get('state')}`, { site: 'cross-site' })).headers.get('Location'));
-  assert.deepEqual([url.searchParams.get('login_hint'), retry.searchParams.get('login_hint')], ['g@example.com', 'g@example.com']);
+  for (const next of [url, retry]) assert.deepEqual([next.searchParams.get('login_hint'), next.searchParams.get('screen_hint')], [null, null]);
   assert.equal(await her.finish(retry, { ...by('passkey'), name: 'g@example.com' }), 'linked');
 });
 

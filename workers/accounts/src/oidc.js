@@ -179,7 +179,28 @@ export async function management(env, { wait = 2000 } = {}) {
     return send();
   };
   const call = (method, sub, path = '', body) => ask(method, `users/${encodeURIComponent(sub)}${path}`, body);
-  return Object.assign(call, { can: name => held.scope.split(' ').includes(name), byEmail: email => ask('GET', `users-by-email?fields=user_id,email,email_verified&include_fields=true&email=${encodeURIComponent(email)}`) });
+  return Object.assign(call, {
+    can: name => held.scope.split(' ').includes(name),
+    byEmail: (email, fields = 'user_id,email,email_verified') => ask('GET', `users-by-email?fields=${fields}&include_fields=true&email=${encodeURIComponent(email)}`),
+  });
+}
+// 本人の確認済みアドレスで、最初に開く画面だけを決める。検索結果からログインや接続はしない。
+// Auth0 のデータベース接続は小文字で保存される。Google など同じアドレスの別の接続は数えない。
+export async function emailLinkScreen(env, subs) {
+  if (!deletable(env)) return { signup: true };
+  const call = await management(env);
+  const hint = firstEmail(await emailsOf(call, subs, { requireVerified: true }), true);
+  if (!hint) return { signup: true };
+  const res = await call.byEmail(hint.toLowerCase(), 'identities');
+  if (!res.ok) throw new Error('mgmt_by_email_' + res.status);
+  const users = await res.json();
+  // login_hint を付けるとパスキー選択を飛ばすため、既存登録や判別不能のときは両方外す。
+  if (!Array.isArray(users)) return {};
+  for (const { identities } of users) {
+    if (!Array.isArray(identities) || !identities.length) return {};
+    if (identities.some(id => !id.connection || id.connection === connectionOf(env, 'passkey'))) return {};
+  }
+  return { signup: true, hint };
 }
 // Auth0 側の利用者を消す。もう居ない人（404）は、消えたものとして扱う
 export async function deleteAuth0Users(env, subs) {
@@ -190,11 +211,12 @@ export async function deleteAuth0Users(env, subs) {
   }
 }
 // 登録したメールアドレスを、方法ごとに読む。権限（read:users）が無いと 403 になる
-export const emailsOf = (call, subs) => Promise.allSettled(subs.map(async sub => {
-  const response = await call('GET', sub, '?fields=email&include_fields=true');
+export const emailsOf = (call, subs, { requireVerified = false } = {}) => Promise.allSettled(subs.map(async sub => {
+  const response = await call('GET', sub, requireVerified ? '?fields=email,email_verified&include_fields=true' : '?fields=email&include_fields=true');
   if (response.status === 404) return '';
   if (!response.ok) throw new Error('mgmt_email_' + response.status);
-  const { email } = await response.json();
+  const { email, email_verified: verified } = await response.json();
+  if (requireVerified && email && verified !== true) throw new Error('unverified_email');
   return typeof email === 'string' ? email : '';
 }));
 // 投げ銭の持ち主を探すとき用。Auth0 で確かめ済みのアドレスだけを、小文字にそろえて使う

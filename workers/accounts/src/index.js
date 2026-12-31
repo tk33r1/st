@@ -48,7 +48,7 @@ import { FIXED_ACCENTS, FIXED_THEMES, SAVE_PATH, codePage, savePage } from './co
 import { passkeyPage } from './passkey-page.js';
 import { sendChanged, sendCode, sendNotice, sendSignInCode, sendTipCode, sendVerifyCode } from './mail.js';
 import { PANEL, active as panelActive, panelRequest, allowPanel, preflight, panelPage } from './panel.js';
-import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, subsOfEmail, userState, verifiedEmail, isSecurityKey, SECURITY_KEY } from './oidc.js';
+import { ASKED, CALLBACK_PATH, authorizeRequest, beginPasskey, changeEmail, configured, connectionOf, deletable, deleteAuth0Users, deviceOf, emailLinkScreen, emailOf, emailsOf, finishPasskey, firstEmail, issuerOf, langOfNonce, mailReset, management, offered, passkeysOf, passwordOf, redeemCode, resetAt, subsOfEmail, userState, verifiedEmail, isSecurityKey, SECURITY_KEY } from './oidc.js';
 import { cleanCode, matchStep, newRecoveryCodes, newSecret, otpauth, RECOVERY, RECOVERY_CODES, seal, unseal } from './totp.js';
 import { issue, judge, partsOf, turnDue } from './turn.js';
 import { calledName, PERSONAL, pull, push, setCalledName } from './sync.js';
@@ -693,15 +693,16 @@ async function login(request, env, log, ctx) {
   if ((page === 'panel') !== panelRequest(request, env) || page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   const lang = body.lang === undefined ? '' : String(body.lang);
   if (lang && !['ja', 'en'].includes(lang)) throw new HttpError(400, 'invalid_lang');
-  // 「パスキーかパスワードを追加」は新しく作る操作なので、登録の画面を直接開く（もう持っている人は、その画面の「サインイン」から進める）
-  const signup = body.intent === 'signup' || link && body.method === 'passkey';
-  // パスワードとパスキーは、プロフィールに出しているメールアドレスで登録してもらう。Auth0 の欄は書き換えられるので、戻ったところでも確かめる（link）
-  const held = adding ? await keysHeld(env, user.id) : 0, hint = connection && own && (passkey || body.method === 'passkey') && held === 0 ? await hintOf(env, user.id) : '';
+  const held = adding ? await keysHeld(env, user.id) : 0;
   const proof = (link || passkey) && !(held && body.code === undefined) ? await mayAdd(request, env, user, body, log) : null;
+  // 確認後にだけ、サーバーで取得した本人のアドレスを調べる。調べられないときはサインインから選べるようにする。
+  const screen = link && body.method === 'passkey'
+    ? await subsOf(env, user.id).then(subs => emailLinkScreen(env, subs)).catch(() => { log('link_screen_unknown'); return {}; })
+    : { signup: body.intent === 'signup', hint: passkey && !held ? await hintOf(env, user.id) : '' };
   // 足す前の本人確認は、いまのサインインに使った方法の画面へ直接進む。全部の方法が並ぶ画面だと、これから足す方法を選んでしまい、別のアカウントになる
   const mine = body.intent === 'add' ? (own => own.find(one => one.method === seats.get(request)?.state.by) || own[0])(await methodsOf(env, user.id)) : null;
   const display = passkey && displays(env) ? cleanDisplay({ theme: body.theme, accent: body.accent }) : null;
-  const { url, browser } = await begin(env, { signup, connection: mine ? connectionOf(env, mine.method) : connection, ...mine && { ask: false }, mark: page && '.' + page, hint, adding, lang },
+  const { url, browser } = await begin(env, { ...screen, connection: mine ? connectionOf(env, mine.method) : connection, ...mine && { ask: false }, mark: page && '.' + page, adding, lang },
     { intent: own ? body.intent : 'login', userId: user?.id ?? null, method: link || unlink || body.intent === 'add' ? body.method : passkey && proof ? CODED : one, display }).catch(async error => { await proof?.undo(); throw error; });
   if (proof?.recovery) await later(ctx, notify(env, user.id, await subsOf(env, user.id), 'recovery-add', log));
   return json({ url }, 200, [browser]);
@@ -830,7 +831,8 @@ async function callback(request, env, log, ctx) {
   if (asked && allowed(env, transaction.intent)) {
     log('account_api_refused', [...API_REFUSALS, 'access_denied', 'server_error', 'temporarily_unavailable', 'login_required'].includes(refusal) ? refusal : 'other', Math.round(took / 1000));
     if (transaction.intent === 'passkey' && adds(env)) return back('passkey-unavailable', done); // 足す権限が目的なので、頼まずにやり直しても足せない
-    const { url, browser: fresh } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint: await hintOf(env, transaction.user_id), lang },
+    const hint = transaction.intent === 'link' && !asked[1] ? '' : await hintOf(env, transaction.user_id);
+    const { url, browser: fresh } = await begin(env, { signup: !!asked[1], connection: connectionOf(env, 'passkey'), mark: state.slice(state.split('.')[0].length), ask: false, hint, lang },
       { intent: transaction.intent, userId: transaction.user_id, method: transaction.method, ...resumed && { browser } });
     note(request, { result: 'retry' });
     return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': fresh } });
@@ -857,7 +859,8 @@ async function callback(request, env, log, ctx) {
   const tellNew = (userId, list) => tellKeys(env, userId, identity.sub, list, log, ctx, started);
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known, log);
-    if (result !== 'linked' && !known) await dropStranger(env, identity, log);
+    // tk.st に未接続でも、本人が以前に作ったパスキーが残っていることがある。
+    if (result !== 'linked' && !known && identity.method !== 'passkey') await dropStranger(env, identity, log);
     if (result === 'linked' && !known) { await firstPassword(env, transaction.user_id, identity, log); await later(ctx, claimQuietly(env, transaction.user_id, log)); }
     const all = result === 'linked' && identity.method === 'passkey' ? await trustKeys(env, transaction.user_id, { sub: identity.sub, started, via: identity.via, sure: !known }, log) : null;
     // 足した人が本人とは限らないので、前からある方法のアドレスに知らせる
@@ -870,7 +873,7 @@ async function callback(request, env, log, ctx) {
     const user = await currentUser(request, env);
     if (!user || user.id !== transaction.user_id) return back('expired', done);
     if (known?.user_id !== user.id) {
-      if (!known) await dropStranger(env, identity, log);
+      if (!known && !(transaction.intent === 'add' && identity.method === 'passkey')) await dropStranger(env, identity, log);
       return back('mismatch', done);
     }
     // パスキーを作るページへ進むか。Auth0 の画面で、もう作ってきた人は、そこで終わり（パスワードで入った人には、Auth0 も作る画面を出す）
@@ -1606,11 +1609,12 @@ async function link(request, env, transaction, identity, known, log) {
     if (!['deleting', 'removing'].includes(owner?.status)) return 'in-use';
     return await finishDeletion(env, known.user_id, log) ? 'link-again' : 'link-pending';
   }
-  // 1つのアカウントに2つのメールアドレスを持たせない（2026-12-25 の本人の希望）。まだ1つも分からない人は、どれでもよい。Auth0 に聞けなかったときは止めない
+  // Auth0 の入力欄は変更できる。戻ったところで照合し直し、通信失敗を「アドレスなし」と扱わない。
   if (identity.method === 'passkey' && deletable(env)) try {
     const call = await management(env), [own, added] = await Promise.all([emailOfUser(env, call, user.id), emailOf(call, [identity.sub])]);
-    if (own && added && own.toLowerCase() !== added.toLowerCase()) return 'other-email';
-  } catch (error) { log('email_unknown', String(error?.message).slice(0, 80)); }
+    if (own && !added) return 'failed';
+    if (own && own.toLowerCase() !== added.toLowerCase()) return 'other-email';
+  } catch { log('email_unknown'); return 'failed'; }
   const row = await env.DB.prepare(
     // 並行して削除が始まっていたら足さない
     `INSERT INTO identities (issuer, sub, user_id, method, created_at) SELECT ?1, ?2, id, ?4, ?5 FROM users WHERE id = ?3 AND status = 'active'
