@@ -659,7 +659,7 @@ test('管理画面のWorker4ページは全配色・幅320pxでコントラス�
   assert.deepEqual(externalRequests, []);
 });
 
-test('パスキーを作るページは、登録が終わるまで「登録しています」を出し、断られたらボタンに戻す', async t => {
+test('パスキーを作るページは、開いたらすぐ端末の画面を出し、取りやめ・登録中・失敗を伝える', async t => {
   const { page } = await accountPage(t), cdp = await page.context().newCDPSession(page), PLACE = 'https://passkey.auth.tk.st', b64 = text => Buffer.from(text).toString('base64url');
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
@@ -674,8 +674,11 @@ test('パスキーを作るページは、登録が終わるまで「登録し�
     return say(200, { options: { challenge: b64('0123456789abcdef'), rp: { id: 'auth.tk.st', name: 'tk.st' }, user: { id: b64(String(Math.random())), name: 'a', displayName: 'a' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], excludeCredentials: [] } });
   });
   const button = page.getByRole('button', { name: 'パスキーを作成' }), saving = page.getByText('パスキーを登録しています…');
+  await page.addInitScript(() => { const create = navigator.credentials.create.bind(navigator.credentials); let first = true; navigator.credentials.create = async options => { if (first) { first = false; await new Promise(done => setTimeout(done, 1100)); throw new DOMException('', 'NotAllowedError'); } return create(options); }; });
   await page.goto(PLACE + '/?panel=1');
-  await saving.waitFor(); assert.equal(await button.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), false);
+  const stopped = page.getByText('パスキーは、まだ追加されていません。'); await stopped.waitFor(); assert.equal(await page.getByText('キャンセル').isVisible(), true); // 押さなくても出し、取りやめた
+  await button.click();
+  await saving.waitFor(); assert.equal(await stopped.isVisible(), false); assert.equal(await button.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), false);
   answer(400, { error: 'not_added' });
   await page.getByText('登録できませんでした。').waitFor(); assert.equal(await saving.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), true);
   await button.click(); await saving.waitFor(); assert.equal(await page.getByText('登録できませんでした。').isVisible(), false);
