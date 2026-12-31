@@ -9,7 +9,11 @@ const read=path=>readFileSync(path,'utf8'), digest=value=>createHash('sha256').u
 const publication=read('.github/site-search/phase4/site-index.json');
 function worker() {
   const files=new Map([['data/site-search.json',publication],...['tools','game'].map(scope=>[`data/${scope}.json`,read(`data/${scope}.json`)])]);
-  for(const media of ['nitoridaily','retailtechdaily']) files.set(`job/${media}/search-index.json`,read(`job/${media}/search-index.json`));
+  // 日刊の索引は、最新の年が search-index.json、それより前の年が search-index-<年>.json。年をまたいだ直後から2つ以上になる
+  for(const media of ['nitoridaily','retailtechdaily']) {
+    const head=read(`job/${media}/search-index.json`);files.set(`job/${media}/search-index.json`,head);
+    for(const year of JSON.parse(head).years.slice(1)) files.set(`job/${media}/search-index-${year}.json`,read(`job/${media}/search-index-${year}.json`));
+  }
   const requests=[],jev=[],counts=new Map(),waits=[];let hook=null;
   const sandbox={aiModels:JSON.parse(read('config/ai-models.json')),bundledContext:JSON.parse(read('data/magi-context.json')),
     Request,Response,ReadableStream,TextEncoder,TextDecoder,AbortController,URL,crypto:webcrypto,setTimeout,clearTimeout,console:{log(){}},
@@ -90,7 +94,9 @@ test('版が変われば固定ソースを1回だけ更新し、同じ明示POST
       const index=JSON.parse(w.files.get('data/site-search.json')),id=(scope==='tools'?'tool:':'game:')+rows[0].id;
       index.pages.find(p=>p.id===id).description=rows[0].shortDescription || rows[0].description;w.files.set('data/site-search.json',JSON.stringify(index));
     } else {
-      const key=`job/${scope==='nitori'?'nitoridaily':'retailtechdaily'}/search-index.json`,head=JSON.parse(w.files.get(key));head.generation='b2';w.files.set(key,JSON.stringify(head));
+      // 号の公開では、最新の年と年別のファイルの世代が一緒に変わる
+      const prefix=`job/${scope==='nitori'?'nitoridaily':'retailtechdaily'}/`;
+      for(const key of [...w.files.keys()].filter(key=>key.startsWith(prefix))) w.files.set(key,JSON.stringify({...JSON.parse(w.files.get(key)),generation:'b2'}));
     }
     // 60秒の間隔が経過した状態だけを再現し、本文や世代の検査は実コードで行う。
     for(const state of w.ctx.helpers.searchSources.values()) state.retryAt=0;
@@ -141,17 +147,18 @@ test('公開索引の混在を検知した後は、世代が同じ旧一覧キ�
 });
 test('60秒後の再試行は、年別の索引もその場で取り直す（ソースごとの間隔を重ねて、古い年の本文で世代の不一致を続けない）',async()=>{
   const w=worker(),key='job/nitoridaily/',head=JSON.parse(w.files.get(key+'search-index.json'));
-  const old=head.records[0],record={...old,date:old.date.replace(/^2026/,'2025'),url:old.url.replace(/^2026/,'2025')};
-  const year=generation=>JSON.stringify({media:head.media,generation,year:'2025',records:[record]});
-  w.files.set(key+'search-index.json',JSON.stringify({...head,years:['2026','2025'],generation:'b2'}));
-  w.files.set(key+'search-index-2025.json',year('b1')); // 公開の途中：年別のファイルだけ古い世代
+  const latest=head.years[0],past=String(latest-1),old=head.records[0];
+  const record={...old,date:past+old.date.slice(4),url:past+old.url.slice(4)};
+  const year=generation=>JSON.stringify({media:head.media,generation,year:past,records:[record]});
+  w.files.set(key+'search-index.json',JSON.stringify({...head,years:[latest,past],generation:'b2'}));
+  w.files.set(key+`search-index-${past}.json`,year('b1')); // 公開の途中：年別のファイルだけ古い世代
   vm.runInContext('globalThis.fakeNow=Date.now();Date.now=()=>globalThis.fakeNow;',w.ctx);
   const t0=w.ctx.fakeNow;let slow=true;
   // 1回目は先頭の索引の応答が遅く、年別のファイルの取得は500ms後に始まる
   w.setHook(url=>{if(slow && url.endsWith('/search-index.json')) w.ctx.fakeNow+=500;return null;});
   const first=await (await w.request(w.body('nitori'))).json();
   assert.equal(first.status,'failed');assert.equal(w.jev.length,0);
-  w.files.set(key+'search-index-2025.json',year('b2'));slow=false;w.ctx.fakeNow=t0+60000;
+  w.files.set(key+`search-index-${past}.json`,year('b2'));slow=false;w.ctx.fakeNow=t0+60000;
   const second=await (await w.request(w.body('nitori'))).json();
   assert.equal(second.status,'results');assert.equal(second.searched.generation,'b2');
 });
