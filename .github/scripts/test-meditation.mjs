@@ -318,6 +318,33 @@ async function accountPage(t) {
   return { page, api, home: 'http://localhost/', manage: 'http://localhost/account/' };
 }
 
+test('管理画面の大きいボタンは文が中央にあり、サインインの印と重ならない', async t => {
+  const { page, api, manage } = await accountPage(t);
+  const looks = () => page.evaluate(() => [...document.querySelectorAll('#account-options .account-button')].map(button => {
+    const box = button.getBoundingClientRect(), icon = button.querySelector('svg')?.getBoundingClientRect(), range = document.createRange();
+    range.selectNodeContents(button.querySelector('.setting-name').firstChild);
+    const text = range.getBoundingClientRect();
+    return { name: button.dataset.value, apart: !icon || icon.right < text.left, off: Math.round(Math.abs((text.left + text.right) - (box.left + box.right)) / 2) };
+  }));
+  const check = async names => {
+    const seen = await looks();
+    assert.deepEqual(seen.map(one => one.name), names);
+    for (const { name, apart, off } of seen) assert.ok(apart && off <= 2, name + ' ' + apart + ' ' + off);
+  };
+  api.ref = null;
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.route('**/user/api/session', route => route.fulfill({ json: { enabled: true, methods: ['google', 'github', 'line', 'passkey'], user: null } }));
+  await page.goto(manage);
+  await page.locator('[data-value=google]').waitFor();
+  await check(['google', 'github', 'line', 'email', 'email-signup']);
+  await page.unroute('**/user/api/session');
+  api.ref = 'alice';
+  await page.reload();
+  await page.locator('[data-value=profile]').waitFor();
+  await page.evaluate(() => __tkAccount.showAccountView('all-out'));
+  await check(['cancel', 'all-out-confirm']);
+});
+
 test('管理画面で追加を直接始め、10分経過・コード必須・従来の手順にも対応する', async t => {
   const { page, api, manage } = await accountPage(t);
   await page.setViewportSize({ width: 320, height: 660 });
