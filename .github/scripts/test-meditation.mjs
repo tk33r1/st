@@ -674,8 +674,12 @@ test('パスキーを作るページは、開いたらすぐ端末の画面を�
     return say(200, { options: { challenge: b64('0123456789abcdef'), rp: { id: 'auth.tk.st', name: 'tk.st' }, user: { id: b64(String(Math.random())), name: 'a', displayName: 'a' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], excludeCredentials: [] } });
   });
   const button = page.getByRole('button', { name: 'パスキーを作成' }), saving = page.getByText('パスキーを登録しています…');
-  await page.addInitScript(() => { const create = navigator.credentials.create.bind(navigator.credentials); let first = true; navigator.credentials.create = async options => { if (first) { first = false; await new Promise(done => setTimeout(done, 1100)); throw new DOMException('', 'NotAllowedError'); } return create(options); }; });
+  await page.addInitScript(() => { const create = navigator.credentials.create.bind(navigator.credentials); let first = true; navigator.credentials.create = async options => { if (first) { first = false; await new Promise(done => setTimeout(done, 1500)); throw new DOMException('', 'NotAllowedError'); } return create(options); }; });
+  let hold = 3400; const card = page.locator('main'), waits = () => new Promise(done => setTimeout(done, hold));
+  await page.route('https://tk.st/user/api/passkey/new', async route => { if (route.request().method() === 'POST') await waits(); await route.fallback(); });
   await page.goto(PLACE + '/?panel=1');
+  assert.equal(await card.isVisible(), false); await page.getByText('準備しています…').waitFor(); assert.equal(await button.isVisible(), false); // 通信が遅いとき
+  await card.waitFor({ state: 'hidden' }); hold = 0; // 端末の画面が出ている間は、後ろに何も見せない
   const stopped = page.getByText('パスキーは、まだ追加されていません。'); await stopped.waitFor(); assert.equal(await page.getByText('キャンセル').isVisible(), true); // 押さなくても出し、取りやめた
   await button.click();
   await saving.waitFor(); assert.equal(await stopped.isVisible(), false); assert.equal(await button.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), false);
