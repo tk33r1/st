@@ -1,0 +1,110 @@
+[
+  {
+    "date": "20270101",
+    "title": "2027年1月1日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "無人店舗は大型店だけでなく、生花店のような専門小売の小規模店舗にも広がりつつあり、少人数運営の新たな業態として注目されます。 補修部品の需要予測では故障データの活用が論点になっており、AI需要予測の応用範囲が販売実績以外の領域にも広がっています。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "無人店舗は大型店だけでなく、生花店のような専門小売の小規模店舗にも広がりつつあり、少人数運営の新たな業態として注目されます。",
+      "補修部品の需要予測では故障データの活用が論点になっており、AI需要予測の応用範囲が販売実績以外の領域にも広がっています。",
+      "セルフレジをめぐる生活者の不満や感情は、店舗運営の議論に直結しており、効率化だけでなく顧客体験への配慮が求められています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "「花束の自販機」で一宮市の生花店が無人店舗をオープン",
+        "original_title": "",
+        "source": "中日新聞Web",
+        "source_id": "JP-04",
+        "summary": "中日新聞Webは、一宮市の生花店が花束を販売する自動販売機を備えた無人店舗をオープンしたと伝えた。店側は「花をもっと身近に感じてほしい」との思いを込めている。生花は日常的に買い求めにくい商材とされるが、無人の売場形式で手に取りやすくする試みとして紹介された。",
+        "why_it_matters": "無人店舗は大型スーパーだけでなく、専門小売の少人数運営にも広がりつつあることを示す。生花は鮮度管理や単価の面で扱いが難しい商材だが、自販機型の販売で来店動機を生み出す取り組みは、人手不足に悩む専門店にとって参考になる。今後は在庫の回転管理や補充の自動化が成否を分けるだろう。",
+        "tags": [
+          "無人店舗",
+          "自販機",
+          "専門小売"
+        ],
+        "search_terms": [
+          "無人店舗 生花",
+          "unmanned flower shop",
+          "vending machine retail",
+          "無人販売 自動販売機"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE5kbl8yemVwNXJMLUhhUFFKSzlpUy1pUWFMOXVpM0h0ZllfUTRpZ0l0OFU5ZHExQkFxb3hCUFpObEZIZDdmdlRiTGhabVJzbnNYUWlOMWdEanVnUGFiNnhkMWln?oc=5",
+        "source_pub_ts": 1798689334
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "故障データを活用した補修部品の需要予測セミナー",
+        "original_title": "",
+        "source": "Dellows News",
+        "source_id": "JP-01",
+        "summary": "Dellows Newsは、機器の故障データをもとに補修部品の需要を予測する手法を紹介するセミナーを伝えた。補修部品は需要が散発的で予測が難しく、在庫の過剰や欠品につながりやすい分野とされる。故障という販売実績とは別の需要発生源をデータとして取り込む考え方が、主要な論点になるとみられる。",
+        "why_it_matters": "小売の需要予測は販売実績を中心に行われることが多いが、補修部品のように故障という別の需要源を持つ分野では、データの取り方が鍵になる。家電の修理や保守部品を扱う店舗・EC事業者にとって、AI需要予測を周辺データと組み合わせて適用する際の応用例となり得る。販売データ以外をどう活用するかが、今後の競争軸になるという視点で見ておきたい。",
+        "tags": [
+          "AI需要予測",
+          "補修部品",
+          "在庫管理"
+        ],
+        "search_terms": [
+          "補修部品 需要予測",
+          "spare parts demand forecasting",
+          "故障データ 在庫最適化",
+          "AI demand forecast failure data"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTE5WRGkzUGMxc05qNDZtLWw5eWNqbW91ZFoyWEVkb3lJVlN4TVJKQkRoV0ZPa05RYS1UcWZINlY2U1I2WVV5aFZB?oc=5",
+        "source_pub_ts": 1798691137
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・生活者のリアル",
+        "title": "「接客のプロ」「セルフレジ」「イライラ」をテーマにしたまとめ漫画",
+        "original_title": "",
+        "source": "ウォーカープラス",
+        "source_id": "JP-05",
+        "summary": "ウォーカープラスは、漫画家のオムニウッチーさんが「接客のプロ」「セルフレジ」「イライラ」をテーマに描いたまとめ漫画を紹介した。全473枚の画像で構成された作品で、セルフレジ利用時の不満や店員の接客に対する受け止め方が題材になっている。買い物客が日常で抱える感情を描いた内容として取り上げられた。",
+        "why_it_matters": "セルフレジの普及により、機械操作や待ち時間へのストレスが、店員の接客への期待と結びついて語られる場面が増えている。こうした生活者の感情は、セルフレジ導入の是非や店員配置の議論に直結する。店舗側は効率化の一方で、客が感じる放置や待たされる感覚への配慮を運用設計に組み込む必要がある。",
+        "tags": [
+          "セルフレジ",
+          "SNS話題",
+          "顧客体験"
+        ],
+        "search_terms": [
+          "セルフレジ 不満 漫画",
+          "self-checkout customer frustration",
+          "接客 セルフレジ 生活者の声",
+          "customer service self checkout"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE81c3J6RTQ1aDNYYWZabWt6QUtSRkVjYS11UVl0by1oMzc3ZTRucnh1MWVWTWVNcXFlQ1N0YWtYQXNRMnhUVnVrYmZ1ZzZSRFZlVGZzQmNiOFZFTE9nWmZNcnM4dUoxTi1mVFhkZ2Fn?oc=5",
+        "source_pub_ts": 1798663623
+      },
+      {
+        "region": "GLOBAL",
+        "category": "グローバル先端トレンド",
+        "title": "2027年にエージェンティックコマースはどう淘汰・再編されるか",
+        "original_title": "How agentic commerce could shake out in 2027",
+        "source": "Modern Retail",
+        "source_id": "GL-01",
+        "summary": "Modern Retailは、2027年にエージェンティックコマース（AIエージェントが消費者に代わって商品の検索や購入を行う取引）がどのように整理されていくかを展望した。AIが買い物の起点になる流れの中で、どの企業や仕組みが残るかが焦点になると位置づけられている。記事は今後の競争環境を見通す予測記事である。",
+        "why_it_matters": "前年の食品小売を主戦場とする議論と同じ文脈にあり、2027年は実験段階から淘汰と統合へ移る年になるかもしれない。AIエージェントが購買判断を担うと、商品情報や在庫・価格データの整備が、ブランドや小売の露出を左右する。国内の小売も、自社サイトや店舗在庫のデータをAIが正しく読み取れる状態にしておく準備が求められる。",
+        "tags": [
+          "エージェンティックコマース",
+          "AI購買",
+          "EC"
+        ],
+        "search_terms": [
+          "エージェンティックコマース 2027",
+          "agentic commerce forecast",
+          "AIエージェント 購買",
+          "AI shopping agents retail"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMijAFBVV95cUxPZ094U29lX21WcnZBLVAyM2NfWUMtd25QSHhRTktsUjJCdURqeF9ZaXBtU19FOEM1ZFNQSEhMcnJ0My1TUldaQWp3TmdzYlZDQXYzSmdJYjFQRHhmdllVVWhfUGZfR2g1a3dna0hxODRXa010M1ZDam45OHhMRGxXUVo1SGE5cEM3Uk5Veg?oc=5",
+        "source_pub_ts": 1798704624
+      }
+    ],
+    "sns_buzz": []
+  }
+]

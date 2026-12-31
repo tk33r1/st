@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Thu, 31 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Thu, 31 Dec 2026 07:39:45 +0900</lastBuildDate>
+    <pubDate>Fri, 01 Jan 2027 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 01 Jan 2027 07:28:03 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2027年1月1日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20270101/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20270101/</guid>
+      <pubDate>Fri, 01 Jan 2027 08:00:00 +0900</pubDate>
+      <description>無人店舗は大型店だけでなく、生花店のような専門小売の小規模店舗にも広がりつつあり、少人数運営の新たな業態として注目されます。 補修部品の需要予測では故障データの活用が論点になっており、AI需要予測の応用範囲が販売実績以外の領域にも広がっています。</description>
+    </item>
     <item>
       <title>2026年12月31日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20261231/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261218/</guid>
       <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
       <description>ビジコムのPOSレジ『BCPOS』が三井住友カードの決済端末『stera terminal unit』と連動を開始し、POSと決済端末の一体化が進んでいる。 セルフレジを見守る店員の業務量が『暇そう』という見え方とのギャップとしてSNSで話題になり、省人化の進め方には生活者への伝え方も設計課題になっている。</description>
-    </item>
-    <item>
-      <title>2026年12月17日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261217/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261217/</guid>
-      <pubDate>Thu, 17 Dec 2026 08:00:00 +0900</pubDate>
-      <description>消費税率引き下げが決まり、レジや基幹システムの税率対応が小売現場の実務課題として浮上している ローソンはアバター接客の導入店舗を地域別に広げており、人手不足対策として段階的な展開が進んでいる</description>
     </item>
   </channel>
 </rss>
