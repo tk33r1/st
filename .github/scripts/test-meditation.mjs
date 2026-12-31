@@ -659,6 +659,30 @@ test('管理画面のWorker4ページは全配色・幅320pxでコントラス�
   assert.deepEqual(externalRequests, []);
 });
 
+test('パスキーを作るページは、登録が終わるまで「登録しています」を出し、断られたらボタンに戻す', async t => {
+  const { page } = await accountPage(t), cdp = await page.context().newCDPSession(page), PLACE = 'https://passkey.auth.tk.st', b64 = text => Buffer.from(text).toString('base64url');
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  let answer;
+  const cors = { 'Access-Control-Allow-Origin': PLACE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST' };
+  await page.route(PLACE + '/**', async route => { const made = passkeyPage({}, { ja: true, home: 'https://tk.st', panel: true }); await route.fulfill({ headers: Object.fromEntries(made.headers), body: await made.text() }); });
+  await page.route('https://tk.st/user/api/passkey/new**', async route => {
+    const path = new URL(route.request().url()).pathname, say = (status, body) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (path.endsWith('/done')) return route.fulfill({ contentType: 'text/html', body: '<p>done' });
+    if (path.endsWith('/verify')) { const { status, body } = await new Promise(done => { answer = (status, body) => done({ status, body }); }); return say(status, body); }
+    return say(200, { options: { challenge: b64('0123456789abcdef'), rp: { id: 'auth.tk.st', name: 'tk.st' }, user: { id: b64(String(Math.random())), name: 'a', displayName: 'a' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], excludeCredentials: [] } });
+  });
+  const button = page.getByRole('button', { name: 'パスキーを作成' }), saving = page.getByText('パスキーを登録しています…');
+  await page.goto(PLACE + '/?panel=1');
+  await saving.waitFor(); assert.equal(await button.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), false);
+  answer(400, { error: 'not_added' });
+  await page.getByText('登録できませんでした。').waitFor(); assert.equal(await saving.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), true);
+  await button.click(); await saving.waitFor(); assert.equal(await page.getByText('登録できませんでした。').isVisible(), false);
+  answer(200, { made: true });
+  await page.waitForURL('https://tk.st/user/api/passkey/new/done?panel=1');
+});
+
 test('ZENモードは同じタブで復元し、別の利用者への切り替えで解除する', async t => {
   const { page, api, home } = await accountPage(t);
   api.stage = 1;
