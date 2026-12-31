@@ -9,6 +9,7 @@ import { randomToken } from './util.js';
 // 知らせ。[英語, 日本語]。end のものは、ここではやり直せない
 const NOTES = {
   saving: ['Saving your passkey…', 'パスキーを登録しています…'], // 端末で作ったあと、登録が終わって戻るまで。ボタンの代わりに出す
+  stopped: ['No passkey was added yet.', 'パスキーは、まだ追加されていません。'], // 取りやめたか、時間が切れた。ボタンの上に出す
   exists: ['You already have a passkey there. Choose another place.', 'その保存先には、もうパスキーがあります。別の保存先を選んでください。'],
   not_added: ['The passkey could not be registered. Try again.', '登録できませんでした。もう一度お試しください。'],
   busy: ['Something went wrong. Try again.', 'うまくいきませんでした。もう一度お試しください。'],
@@ -30,7 +31,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
   const text = buffer => btoa(Array.from(new Uint8Array(buffer), byte => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let busy = false, kept = null, other = false, leaving = false;
   const wait = on => { busy = on; button.setAttribute('aria-disabled', String(on)); };
-  const saving = on => { button.hidden = on; lead.hidden = !on; lead.textContent = on ? words.saving : ''; };
+  const say = name => { button.hidden = name === 'saving'; lead.hidden = !name; lead.textContent = name ? words[name] : ''; };
   const tell = name => { note.textContent = ''; note.hidden = !name; if (name) note.textContent = words[name]; };
   const end = name => { for (const element of [note, button, quit]) element.hidden = true; lead.hidden = false; lead.setAttribute('role', 'alert'); lead.textContent = ends[name] || ends.unavailable; over.hidden = false; over.focus(); };
   const call = async (path, body) => {
@@ -48,7 +49,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
   // first は、開いてすぐの1回。途中の記録がもう無ければ（戻るで開き直したなど）、知らせずに「アカウントの管理」へ戻す
   async function create(first) {
     if (busy) return;
-    wait(true); tell('');
+    wait(true); tell(''); say('');
     try {
       let given = kept && Date.now() - kept.at < 30000 ? kept : null;
       const again = !!given;
@@ -73,19 +74,22 @@ const RUN = String.raw`function (words, ends, home, exit) {
         if (['SecurityError', 'NotSupportedError'].includes(error.name)) return end('unavailable');
         other = false; // 次は、また全部から選べる
         // 押していないか、値を待つ間に押したことが忘れられて、断られたとき（iOS 17.3 までの Safari）。次に押したら、待たずに出す
-        if (Date.now() - asked < 1000) again ? tell('busy') : kept = given;
+        const refused = Date.now() - asked < 1000;
+        if (refused && again) { tell('busy'); return; }
+        if (refused) kept = given;
+        if (!refused || !first) say('stopped'); // 開いてすぐ断られたときは、本人は取りやめていない
         return; // 取りやめたか、時間が切れた。ボタンで、もう一度出せる
       }
       if (!made) return;
       quit.hidden = true; // 登録の途中でやめると、端末とアカウントの片方にだけ残る
-      saving(true); // ボタンが残っていると、作れずに戻ったように見える
+      say('saving'); // ボタンが残っていると、作れずに戻ったように見える
       try {
         await call('/verify', { transports: made.response.getTransports?.() || [], credential: { id: made.id, rawId: text(made.rawId), authenticatorAttachment: made.authenticatorAttachment || undefined,
           response: { clientDataJSON: text(made.response.clientDataJSON), attestationObject: text(made.response.attestationObject) } } });
       } catch (error) {
         // 登録できなかったものは、端末の一覧から消してもらう（対応する保存先だけ）
         if (error.told && !['not_sure', 'internal'].includes(error.told)) await PublicKeyCredential.signalUnknownCredential?.({ rpId: options.rp.id, credentialId: made.id }).catch(() => {});
-        if (error.told && error.told !== 'internal') { saving(false); throw error; }
+        if (error.told && error.told !== 'internal') { say(''); throw error; }
         return end('not_sure'); // 返事だけが届かなかった
       }
       leaving = true;
@@ -94,7 +98,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
   }
   if (!window.PublicKeyCredential || !navigator.credentials?.create) return end('unsupported');
   button.addEventListener('click', () => create());
-  addEventListener('pageshow', event => { if (event.persisted) { if (leaving) saving(false); leaving = quit.hidden = false; wait(false); } });
+  addEventListener('pageshow', event => { if (event.persisted) { if (leaving) say(''); leaving = quit.hidden = false; wait(false); } });
   create(true);
 }`;
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
