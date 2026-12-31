@@ -119,7 +119,7 @@
   const methodName = method => Array.isArray(ACCOUNT_METHODS[method]) ? tr(...ACCOUNT_METHODS[method]) : ACCOUNT_METHODS[method] || method;
   const rowName = method => method === 'passkey' ? tr('Password', 'パスワード') : methodName(method);
   const accountOffered = () => (account?.methods || ['google', 'passkey']).filter(method => hasOwn(ACCOUNT_METHODS, method));
-  const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome', 'Security key': 'セキュリティキー' };
+  const PASSKEY_STORES = { 'Google Password Manager': 'Google パスワードマネージャー', 'Apple Passwords': 'Apple のパスワード', 'Chrome on Mac': 'Mac の Chrome', 'Edge on Mac': 'Mac の Edge', 'Security key': 'セキュリティキー' };
   const passkeyStore = key => key.store ? tr(key.store, PASSKEY_STORES[key.store] || key.store) : tr('Passkey', 'パスキー');
   const passkeyName = key => key.name || passkeyStore(key);
   const accountDay = time => {

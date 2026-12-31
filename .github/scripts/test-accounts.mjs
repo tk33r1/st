@@ -17,7 +17,7 @@ const { SignJWT, exportJWK, generateKeyPair } = await import(pathToFileURL(creat
 const worker = (await import(new URL('workers/accounts/src/index.js', root))).default;
 const totp = await import(new URL('workers/accounts/src/totp.js', root));
 const { ipGroup, sha256 } = await import(new URL('workers/accounts/src/util.js', root));
-const { management, userState } = await import(new URL('workers/accounts/src/oidc.js', root));
+const { STORES, management, userState } = await import(new URL('workers/accounts/src/oidc.js', root));
 const { STYLE: WORKER_STYLE, THEME_SCRIPT: WORKER_THEME_SCRIPT } = await import(new URL('workers/accounts/src/code-page.js', root));
 console.log = console.error = () => {};
 
@@ -1157,6 +1157,13 @@ test('パスキーの一覧: 確かに分かる保存先だけに名前を出し
   // Auth0 の短い名乗りから分かる端末。iPhone と iPad は見分けられない
   const known = ctx.auth0.methods; ctx.auth0.methods = [200, ['Safari 26.0.0 / Mac OS X 10.15.7', 'Chrome 159.0.0 / Chrome OS 14541.0.0', 'Chrome Mobile 159.0.0 / Android 10.0.0', 'Chrome Mobile iOS 159.0.0 / iOS 18.6.0', 'Other 0.0.0 / Other 0.0.0'].map((user_agent, at) => row({ id: 'passkey|' + at, user_agent }))];
   assert.deepEqual((await list()).map(({ device }) => device), ['Mac', 'Chromebook', 'Android', 'iOS', '']); ctx.auth0.methods = known;
+  // 番号の分かる保存先は、大文字で届いても名前を出す。知らない番号には出さない
+  const NAMED = { '53414D53-554E-4700-0000-000000000000': 'Samsung Pass', 'd3452668-01fd-4c12-926c-83a4204853aa': 'Microsoft Password Manager', '771b48fd-d3d4-4f74-9232-fc157ab0507a': 'Edge on Mac', '50726f74-6f6e-5061-7373-50726f746f6e': 'Proton Pass', '53414d53-554e-4700-0000-000000000001': '' };
+  assert.equal(Object.keys(STORES).length, 61); for (const [number, store] of Object.entries(STORES)) { assert.match(number, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/); assert.ok(store); }
+  ctx.auth0.methods = [200, Object.keys(NAMED).map((aaguid, at) => row({ id: 'passkey|' + at, aaguid, transports: ['internal', 'hybrid'] }))];
+  assert.deepEqual((await list()).map(({ store }) => store), Object.values(NAMED));
+  // USB などのキーは、番号が分かる会社のものでも、セキュリティキーと出す（AAL の目安が変わらないように）
+  ctx.auth0.methods = [200, [row({ id: 'passkey|k', aaguid: '39a5647e-1853-446c-a1f6-a79bae9f5bc7', transports: ['usb'] })]]; assert.deepEqual((await list()).map(({ store }) => store), ['Security key']); ctx.auth0.methods = known;
   // 呼びすぎと断られたら、間を空けてやり直す
   ctx.auth0.busy = 2; assert.equal((await list()).length, 3); assert.ok(ctx.auth0.busy <= 0);
   ctx.auth0.full = true; assert.equal((await me.send('POST', '/user/api/passkey/name', { body: { id: 'passkey|a', name: 'x' } })).status, 500); assert.ok(ctx.auth0.refused > 1 && ctx.auth0.refused < 6); ctx.auth0.full = false; // 断られ続けたら、あきらめる
