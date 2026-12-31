@@ -859,8 +859,9 @@ async function callback(request, env, log, ctx) {
   const tellNew = (userId, list) => tellKeys(env, userId, identity.sub, list, log, ctx, started);
   if (transaction.intent === 'link') {
     const result = await link(request, env, transaction, identity, known, log);
-    // tk.st に未接続でも、本人が以前に作ったパスキーが残っていることがある。
-    if (result !== 'linked' && !known && identity.method !== 'passkey') await dropStranger(env, identity, log);
+    // メール認証は、本人が以前に作ったパスキーが残っていることがあるので、いまの操作で作られた登録だけを消す。照合できなかっただけなら、やり直せるように残す
+    const unsure = result === 'failed' && identity.method === transaction.method;
+    if (result !== 'linked' && !known && !unsure) await dropStranger(env, identity, log, identity.method === 'passkey' ? started : 0);
     if (result === 'linked' && !known) { await firstPassword(env, transaction.user_id, identity, log); await later(ctx, claimQuietly(env, transaction.user_id, log)); }
     const all = result === 'linked' && identity.method === 'passkey' ? await trustKeys(env, transaction.user_id, { sub: identity.sub, started, via: identity.via, sure: !known }, log) : null;
     // 足した人が本人とは限らないので、前からある方法のアドレスに知らせる
@@ -873,7 +874,7 @@ async function callback(request, env, log, ctx) {
     const user = await currentUser(request, env);
     if (!user || user.id !== transaction.user_id) return back('expired', done);
     if (known?.user_id !== user.id) {
-      if (!known && !(transaction.intent === 'add' && identity.method === 'passkey')) await dropStranger(env, identity, log);
+      if (!known) await dropStranger(env, identity, log, transaction.intent === 'add' && identity.method === 'passkey' ? started : 0);
       return back('mismatch', done);
     }
     // パスキーを作るページへ進むか。Auth0 の画面で、もう作ってきた人は、そこで終わり（パスワードで入った人には、Auth0 も作る画面を出す）
@@ -2237,11 +2238,13 @@ async function mailVerify(request, env, log) {
 }
 
 // 方法の追加や削除の確認で別の方法を選ぶと、Auth0 にだけ、だれのアカウントでもない利用者が残る。それを消す
-async function dropStranger(env, identity, log) {
+// since があれば、それより後に Auth0 で作られた登録だけを消す。前からあるか、作られた時刻が分からなければ残す
+async function dropStranger(env, identity, log, since = 0) {
   if (!deletable(env)) return;
   try {
     const used = await env.DB.prepare('SELECT 1 FROM identities WHERE issuer = ?1 AND sub = ?2').bind(identity.issuer, identity.sub).first();
-    if (!used) await deleteAuth0Users(env, [identity.sub]);
+    if (used || since && !((await userState(await management(env), identity.sub))?.created >= since)) return;
+    await deleteAuth0Users(env, [identity.sub]);
   } catch (error) { log('stranger_left', String(error?.message).slice(0, 80)); }
 }
 

@@ -258,12 +258,12 @@ export const resetAt = async (call, sub) => { const user = await userState(call,
 // Auth0 側の今の状態。もう居ない人は null。blocked は、管理画面で止めた人（Get a User の資料）
 export async function userState(call, sub) {
   // 資料（Get a User）では、fields を付けなければ全部の項目が返り、その中に last_password_reset がある。fields で絞っていたときは、本物で変更に気付けず、付けずに聞くと気付けた（2026-12-25）。絞ると返らないことは、資料には無い。
-  // email は、待っている投げ銭と合わせるためだけに使う（index.js の claimTips）。ほかの項目は使わない。どれも保存も記録もしない
+  // email は、待っている投げ銭と合わせるためだけに使う（index.js の claimTips）。created は、いまの操作で作られた登録かを見分けるためだけに使う（index.js の dropStranger）。ほかの項目は使わない。どれも保存も記録もしない
   const response = await call('GET', sub);
   if (response.status === 404) return null; // Auth0 から消えた人
   if (!response.ok) throw new Error('mgmt_reset_' + response.status);
   const user = await response.json();
-  return { blocked: user.blocked === true, reset: Date.parse(user.last_password_reset) || 0, email: verified(user) };
+  return { blocked: user.blocked === true, reset: Date.parse(user.last_password_reset) || 0, created: Date.parse(user.created_at) || 0, email: verified(user) };
 }
 // パスワードを決め直すためのメールを、Auth0 に送ってもらう（サインインの画面の「アカウントにサインインできませんか？」と同じもの）
 export async function mailReset(env, email) {

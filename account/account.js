@@ -329,7 +329,7 @@
   }
 
   function accountSignedOut() {
-    if (embedded) { closePanel('close'); return; }
+    if (embedded) { closePanel('close', { why: 'session' }); return; }
     clearZen();
     account = { ...(account || {}), user: null };
     accountDeleting = false;
@@ -370,7 +370,8 @@
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
     if (embedded && current.user?.ref !== panelOwner && !(accountDeleting === 'sent' && !current.user)) {
-      closePanel('close');
+      // 理由はサーバーが1回しか返さないので、トップに渡して知らせてもらう
+      closePanel('close', { why: current.ended ? 'ended' : current.why === 'safety' ? 'safety' : 'session' });
       throw new Error('account_changed');
     }
     if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
@@ -492,7 +493,7 @@
         // Auth0 の URL・state は親の JavaScript に渡さない。
         let blocked = false;
         try { top.location.href = destination.href; } catch (_) { blocked = true; }
-        // 非同期待機でユーザー操作の有効期限が切れ、iframe からの自動遷移が止められた場合の出口
+        // iframe からの移動は、ブラウザに黙って止められることがある（操作から時間がたったとき）。止められたのか遅いだけなのかは分からないので、しばらく待ってから出口を出す
         const showContinue = () => {
           panelJumpTimer = 0;
           if (panelClosing || document.visibilityState === 'hidden') return;
@@ -504,7 +505,7 @@
         if (blocked) showContinue();
         else {
           clearTimeout(panelJumpTimer);
-          panelJumpTimer = setTimeout(showContinue, 2500);
+          panelJumpTimer = setTimeout(showContinue, 6000);
         }
       } else location.assign(url);
     } catch (error) {
@@ -1078,7 +1079,7 @@
     } else if (accountView === 'panel-continue' && panelContinue) {
       const next = panelContinue;
       title(tr('Continue to sign in', '本人確認に進む'));
-      text(tr('Your browser blocked the automatic redirect. Select Continue to open the sign-in screen.', 'ブラウザが自動移動を止めました。「続ける」を押してサインイン画面を開いてください。'), 'account-lead');
+      text(tr('If the sign-in screen doesn’t open, select Continue.', 'サインイン画面が開かないときは、「続ける」を押してください。'), 'account-lead');
       const link = document.createElement('a');
       link.className = 'account-button primary'; link.dataset.value = 'panel-continue';
       link.href = next.href; link.target = '_top';

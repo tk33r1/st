@@ -118,6 +118,9 @@ function setup(overrides = {}) {
       auth0.seen = [...auth0.seen || [], whose]; const one = auth0.states[whose];
       return typeof one === 'number' ? Response.json({}, { status: one }) : Response.json({ user_id: whose, ...one });
     }
+    // 登録が作られた時刻。created に入れた人だけ答える
+    const made = init?.method === 'GET' && Object.keys(auth0.created || {}).find(sub => url === `https://${TENANT}/api/v2/users/${encodeURIComponent(sub)}`);
+    if (made) return typeof auth0.created[made] === 'number' && auth0.created[made] < 600 ? Response.json({}, { status: auth0.created[made] }) : Response.json({ user_id: made, created_at: auth0.created[made] });
     // fields で絞る聞き方に戻さないため。絞っていたときは、本物で変更に気付けなかった（設計書の 7）
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}?fields=last_password_reset&include_fields=true`) return Response.json({});
     if (init?.method === 'GET' && url === `https://${TENANT}/api/v2/users/${encodeURIComponent('auth0|1')}`) {
@@ -337,6 +340,32 @@ test('メール認証の再接続: 以前の登録と違うアドレスに切り
   assert.equal(await me.finish(start, passkey), 'expired');
   assert.equal(count(ctx, 'identities'), 1);
   assert.deepEqual(ctx.removed, []);
+});
+
+test('メール認証の再接続: 断ったとき、その操作で作られた登録だけを Auth0 から消す。前からの登録と、時刻や照合が分からないときは残す', async () => {
+  const ctx = setup(MANAGEMENT), me = browser(ctx), other = 'auth0|other', iso = ms => new Date(ms).toISOString();
+  ctx.auth0.emails = { [google.sub]: 'me@example.com', [other]: 'other@example.com' };
+  await me.signIn(google);
+  const finish = async (intent, made, as = { sub: other }) => {
+    const start = await me.start({ intent, method: 'passkey' });
+    ctx.auth0.created = { [other]: made() };
+    return [await me.finish(start, as), ctx.removed.splice(0)];
+  };
+  const before = () => iso(Date.now() - 60_000), after = () => iso(Date.now() + 5);
+  assert.deepEqual(await finish('link', before), ['other-email', []]);
+  assert.deepEqual(await finish('link', () => undefined), ['other-email', []]);
+  assert.deepEqual(await finish('link', () => 500), ['other-email', []]);
+  assert.deepEqual(await finish('link', after), ['other-email', [other]]);
+  // 照合の通信に失敗しただけなら、作ったばかりの登録も残し、やり直せる
+  ctx.auth0.emailStatus = 500;
+  assert.deepEqual(await finish('link', after), ['failed', []]);
+  ctx.auth0.emailStatus = 0;
+  // 足す前の本人確認で、別のメール認証を選んだとき
+  ctx.env.DB.db.exec('UPDATE users SET created_at = 1; UPDATE identities SET created_at = 1');
+  const now = { sub: other, auth_time: nowSeconds() };
+  assert.deepEqual(await finish('add', before, now), ['mismatch', []]);
+  assert.deepEqual(await finish('add', after, now), ['mismatch', [other]]);
+  assert.deepEqual((await me.session()).user.methods, ['google']);
 });
 
 test('メール認証の再接続: 同じメールでも別の tk.st アカウントとは統合しない', async () => {
@@ -2907,7 +2936,7 @@ test('Management API のトークンは、メモリで使い回し、使えな�
   const env = { AUTH0_TENANT_DOMAIN: 'kept.example.test', AUTH0_MGMT_CLIENT_ID: 'k', AUTH0_MGMT_CLIENT_SECRET: 's' }, real = globalThis.fetch; let made = 0, good = 1; const used = [];
   globalThis.fetch = async (url, init) => { if (String(url).endsWith('/oauth/token')) return Response.json({ access_token: 't' + ++made, scope: 'read:users', expires_in: 86400 }); used.push(init.headers.Authorization); return init.headers.Authorization === 'Bearer t' + good ? Response.json({}) : new Response('x', { status: 401 }); };
   try {
-    for (let i = 0; i < 3; i++) { const call = await management(env); assert.ok(call.can('read:users')); assert.deepEqual(await userState(call, 'a|1'), { blocked: false, reset: 0, email: '' }); } assert.equal(made, 1);
+    for (let i = 0; i < 3; i++) { const call = await management(env); assert.ok(call.can('read:users')); assert.deepEqual(await userState(call, 'a|1'), { blocked: false, reset: 0, created: 0, email: '' }); } assert.equal(made, 1);
     good = 2; assert.equal((await (await management(env))('GET', 'a|1')).status, 200); assert.equal(made, 2); assert.equal((await (await management(env))('GET', 'a|1')).status, 200); assert.equal(made, 2);
     good = 3; const call = await management(env); assert.deepEqual((await Promise.all([1, 2, 3].map(n => call('GET', 'a|' + n)))).map(one => one.status), [200, 200, 200]); assert.equal(made, 3); // 同時に断られても、取り直すのは1回
     used.length = 0; good = 9; assert.equal((await (await management(env))('GET', 'a|1')).status, 401); assert.equal(made, 4); assert.equal(used.length, 2); // 取り直しても断られたら、そのまま返す

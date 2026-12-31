@@ -1256,7 +1256,7 @@ async function panelFixture(t, options = {}) {
   const page = await browser.newPage({ locale: 'ja-JP', ...options });
   page.setDefaultTimeout(10000);
   let user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 5, achievements: { got: {}, parts: {} } };
-  let noPanelSession = false;
+  let noPanelSession = false, panelSession = null, authDelay = 0;
   let achFailOnce = true, logoutBlockOnce = true;
   const errors = [], deleted = [], analytics = [], achPosts = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -1271,6 +1271,7 @@ async function panelFixture(t, options = {}) {
         headers: { 'Content-Security-Policy': ACCOUNT_CSP.replace("connect-src 'self'", 'connect-src ' + home).replace("frame-ancestors 'none'", 'frame-ancestors ' + home) } });
       if (/^\/account\/(theme\.js|account\.(js|css))$/.test(u.pathname)) return route.fulfill({ path: accountRoot + u.pathname.slice(9) });
     }
+    if (u.origin === 'https://auth.tk.st' && authDelay) await new Promise(done => setTimeout(done, authDelay));
     if (u.origin === 'https://auth.tk.st') return route.fulfill({ contentType: 'text/html', body: '<a href="' + PANEL + '/return#account=confirm-delete">Verify</a>' });
     if (u.origin === home && u.pathname.startsWith('/user/api/')) {
       const headers = new Headers(), key = u.pathname.slice(10);
@@ -1279,6 +1280,14 @@ async function panelFixture(t, options = {}) {
       if (key === 'session' && noPanelSession && (await req.allHeaders()).origin === PANEL) {
         return route.fulfill({ headers: Object.fromEntries(headers), json: { user: null, enabled: true } });
       }
+      if (key === 'session' && panelSession && (await req.allHeaders()).origin === PANEL) {
+        // サーバーは、終わらせた理由を最初の1回だけ返す
+        const json = panelSession;
+        panelSession = null;
+        user = json.user;
+        return route.fulfill({ headers: Object.fromEntries(headers), json });
+      }
+      if (key === 'profile' && !user) return route.fulfill({ status: 401, headers: Object.fromEntries(headers), json: { error: 'signed_out' } });
       if (key === 'achievements') {
         const body = req.postDataJSON(), fromPanel = (await req.allHeaders()).origin === PANEL;
         if (fromPanel) achPosts.push(body);
@@ -1308,7 +1317,8 @@ async function panelFixture(t, options = {}) {
   };
   const panel = page.frameLocator('#manage-panel iframe');
   return { page, home, open, panel, errors, deleted, analytics, achPosts,
-    omitPanelSession(value) { noPanelSession = value; } };
+    omitPanelSession(value) { noPanelSession = value; }, answerPanel(json) { panelSession = json; },
+    signOut() { user = null; }, signIn(value) { user = value; }, delayAuth(ms) { authDelay = ms; } };
 }
 
 test('管理画面を別オリジンのまま開閉し、本人確認から削除の最終確認に戻る', async t => {
@@ -1450,3 +1460,80 @@ for (const [width, height, locale, dark] of [[320, 568, 'ja-JP', true], [390, 84
     assert.deepEqual([errors, deleted, analytics], [[], [], []]);
   });
 }
+
+test('管理画面がサインインの終わりで閉じたら、理由をトップで1回だけ知らせる', async t => {
+  const { page, open, panel, errors, answerPanel, omitPanelSession, signOut, signIn } = await panelFixture(t);
+  await page.evaluate(() => { window.told = []; const show = showToast; showToast = (text, type) => { told.push(text); show(text, type); }; });
+  const told = async wanted => {
+    await page.locator('#manage-panel').waitFor({ state: 'detached' });
+    await page.waitForFunction(text => told.some(one => one.includes(text)), wanted);
+    assert.equal(await page.evaluate(() => told.splice(0).filter(one => /サインイン|アカウントの管理|アカウントに/.test(one)).length), 1, wanted);
+  };
+  const back = () => page.evaluate(async () => { await refreshAccount(); return account.user?.ref; });
+  const alice = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 5, achievements: { got: {}, parts: {} } };
+  const again = async () => { signIn(alice); assert.equal(await back(), 'alice'); await page.evaluate(() => told.splice(0)); };
+  await page.evaluate(() => told.splice(0));
+  // 子だけがサインインを確かめられない（Cookie が届かない）
+  omitPanelSession(true);
+  await open();
+  await told('Cookie の設定');
+  omitPanelSession(false);
+  // パスワードの変更と、安全のためのサインアウト
+  answerPanel({ user: null, enabled: true, ended: true });
+  await open();
+  await told('パスワードが変更されたため');
+  await again();
+  answerPanel({ user: null, enabled: true, why: 'safety' });
+  await open();
+  await told('安全のため');
+  await again();
+  // 名前の保存で切れていた
+  await open();
+  await panel.locator('[data-value=profile]').click();
+  await panel.locator('#account-name').fill('Unsent');
+  signOut();
+  await panel.locator('#account-options .primary').click();
+  await told('サインアウトしているため');
+  assert.deepEqual(errors, []);
+});
+
+test('管理画面は、ブラウザに続けて閉じられても片付き、もう一度開ける', async t => {
+  const { page, open, panel, errors } = await panelFixture(t);
+  await open();
+  await panel.locator('[data-value=profile]').click();
+  await panel.locator('#account-name').fill('Unsent');
+  // 焦点を親の枠に保ち、操作を挟まない閉じる要求を続けて送る（Android の「戻る」にあたる）
+  await page.evaluate(() => {
+    const dialog = document.querySelector('#manage-panel');
+    window.closes = [];
+    for (const name of ['cancel', 'close']) dialog.addEventListener(name, event => closes.push([name, event.cancelable]));
+    dialog.tabIndex = -1;
+    window.hold = setInterval(() => { if (dialog.isConnected) dialog.focus(); }, 20);
+  });
+  for (let i = 0; i < 3; i++) { await new Promise(done => setTimeout(done, 200)); await page.keyboard.press('Escape'); }
+  await page.locator('#manage-panel').waitFor({ state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => { clearInterval(hold); return closes; }), [['cancel', true], ['cancel', false], ['close', false]]);
+  await open();
+  await panel.locator('[data-value=profile]').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('管理画面からの本人確認は、認証の画面が遅いだけなら案内を出さず、長く待ったら進むボタンを出す', async t => {
+  const { page, open, panel, delayAuth } = await panelFixture(t);
+  const seen = [], since = () => Date.now() - pressed;
+  let pressed = 0;
+  page.on('console', message => { if (message.text().startsWith('continue:')) seen.push([since(), message.text()]); });
+  delayAuth(7500);
+  await open();
+  await panel.locator('[data-value=delete]').waitFor();
+  await panel.locator(':root').evaluate(() => { new MutationObserver((_, watch) => {
+    if (!document.querySelector('[data-value=panel-continue]')) return;
+    watch.disconnect(); console.log('continue:' + document.querySelector('#account-options .account-lead').textContent);
+  }).observe(document.body, { childList: true, subtree: true }); });
+  pressed = Date.now();
+  await panel.locator('[data-value=delete]').click({ noWaitAfter: true });
+  await page.waitForURL('https://auth.tk.st/**', { timeout: 15000 });
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0][0] >= 5500, String(seen[0][0]));
+  assert.equal(seen[0][1], 'continue:サインイン画面が開かないときは、「続ける」を押してください。');
+});

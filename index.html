@@ -20556,6 +20556,8 @@ async function accountRestoreDraft(known = false) {
         else showToast(tr('Progress is saved in this tab. Reconnect or reload to retry.', '進捗はこのタブに保存しました。再接続時か再読み込み時にアカウントへの保存を再試行します。'), 'warn');
       } finally { meditationSaving.delete(owner); }
     }
+    const accountEndedNote = () => tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。');
+    const accountSafetyNote = () => tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。');
     async function refreshAccount(transfer = null, after = '') {
       // タブに戻った時の読み込みが、直後に行ったサインアウトを巻き戻さないようにする。
       const before = account;
@@ -20573,8 +20575,9 @@ async function accountRestoreDraft(known = false) {
       account = current;
       if (openPanel && openPanel.owner !== current.user?.ref) openPanel.check();
       // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる（決めて戻ってきたとき（after）は、initAccount が次にすることと一緒に出す）
-      if (current.ended) after || showToast(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
-      else if (current.why === 'safety') showToast(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info'); // 前の Cookie が使われたか、Auth0 で止まっていた
+      if (openPanel && (current.ended || current.why === 'safety')) openPanel.told = true;
+      if (current.ended) after || showToast(accountEndedNote(), 'info');
+      else if (current.why === 'safety') showToast(accountSafetyNote(), 'info'); // 前の Cookie が使われたか、Auth0 で止まっていた
       if (before) accountAutoSync(); // 開いたときは、サインインから戻ったかを見て initAccount が始める
       paintAccountButton();
       restoreMeditation(transfer && transfer === safeGet(transferKey));
@@ -20874,15 +20877,26 @@ async function accountRestoreDraft(known = false) {
         try { sessionStorage.removeItem(panelKey); } catch (_) {}
         accountForgetKept(); takeTabs();
       };
-      const close = (refresh = true) => {
+      const close = (refresh = true, why = '') => {
         if (gone) return;
         gone = true;
+        const told = openPanel?.told;
         forget();
         clearTimeout(timer);
         window.removeEventListener('message', receive);
         dialog.close(); dialog.remove(); openPanel = null;
         accountButton.focus({ preventScroll: true });
-        if (refresh) refreshAccount().then(() => renderAccount(), () => {});
+        if (refresh) refreshAccount().then(() => {
+          renderAccount();
+          // 理由は1つだけ知らせる。サーバーが理由を返すのは最初の1回だけなので、管理画面が先に受け取った分はここで出す
+          if (!why || told || account.ended || account.why === 'safety') return;
+          const user = account.user?.ref;
+          if (why === 'ended') showToast(accountEndedNote(), 'info');
+          else if (why === 'safety') showToast(accountSafetyNote(), 'info');
+          else if (user && user !== owner) showToast(tr('The account changed, so Manage account was closed.', '別のアカウントに切り替わったため、アカウントの管理を閉じました。'), 'info');
+          else if (!user) showToast(tr('You’re signed out, so Manage account was closed. Sign in again to continue.', 'サインアウトしているため、アカウントの管理を閉じました。続けるにはもう一度サインインしてください。'), 'info');
+          else showToast(tr('Manage account could not confirm your sign-in. Check your browser’s cookie settings and try again.', '管理画面でサインインを確認できませんでした。ブラウザの Cookie の設定を確かめて、もう一度お試しください。'), 'error');
+        }, () => {});
       };
       const receive = event => {
         if (gone || event.source !== frame.contentWindow || event.origin !== panelOrigin) return;
@@ -20899,7 +20913,7 @@ async function accountRestoreDraft(known = false) {
           frame.focus();
           return;
         }
-        if (type === 'tk-panel:close') return close();
+        if (type === 'tk-panel:close') return close(true, ['ended', 'safety', 'session'].includes(event.data.why) ? event.data.why : '');
         if (!ready) return;
         if (type === 'tk-panel:deleted') {
           if (account?.user && account.user.ref !== owner) return;
@@ -20944,6 +20958,8 @@ async function accountRestoreDraft(known = false) {
         event.preventDefault();
         if (ready) send('dismiss'); else close(false);
       });
+      // 操作を挟まずに「戻る」や Esc が続くと、ブラウザは cancel を止めさせずに閉じる。ここでも片付けないと、次に開けなくなる
+      dialog.addEventListener('close', () => close());
       accountDialog.close();
       frame.src = panelOrigin + '/';
       document.body.append(dialog);
