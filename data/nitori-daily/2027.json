@@ -1,0 +1,138 @@
+[
+  {
+    "date": "20270101",
+    "title": "2027年1月1日号：昨日のニトリニュース＆SNS話題まとめ",
+    "summary": "年末の寝具・ウェア系ヒット商品が注目を集め、睡眠や休息を軸にした生活提案が支持されていることが示された 座椅子と枕を兼ねる多機能家具の値下げにより、省スペース住宅での用途拡張と価格訴求が組み合わさっている",
+    "count": 5,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "年末の寝具・ウェア系ヒット商品が注目を集め、睡眠や休息を軸にした生活提案が支持されていることが示された",
+      "座椅子と枕を兼ねる多機能家具の値下げにより、省スペース住宅での用途拡張と価格訴求が組み合わさっている",
+      "会員証の規約変更とSNS上の人気投稿の振り返りから、デジタル会員基盤の周知とユーザー反応の可視化が今後の課題として浮かんだ"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "経営・価格戦略・PB",
+        "title": "ニトリのコンパクト座椅子が3192円に値下げ、背もたれを畳めば枕にも",
+        "original_title": "",
+        "source": "LIMO | くらしとお金の経済メディア",
+        "source_id": "JP-01",
+        "summary": "ニトリのコンパクト座椅子が3192円に値下げされた。背もたれを2つ折りにすると枕として使えるため、「ごろ寝に最適」との声が寄せられている。座椅子と枕を一台で兼ねる設計が、省スペースを重視する住まいでの使いやすさとして注目されている。",
+        "why_it_matters": "値下げを前面に出しつつ、座る・寝るの二役を持たせることで、1アイテムあたりの用途を広げる価格戦略が読み取れる。年末の値下げ情報は購入検討層の背中を押しやすく、SNSで広がった口コミと組み合わせることで販売の後押しになる。今後は、同じ発想の多機能家具を値ごろ感とともに提案できるかが焦点になる。",
+        "tags": [
+          "ニトリ",
+          "価格戦略",
+          "座椅子",
+          "値下げ"
+        ],
+        "search_terms": [
+          "コンパクト座椅子 値下げ",
+          "multifunctional floor chair Nitori",
+          "low price furniture Japan",
+          "座椅子 枕 兼用"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9qWXZMOTVfekIycVNHelV2NzlCd1ZtNExEYjg3THRMb1dpTi1KUmhEX3cxYmJaYm9mQU1TNmdlUjgxOXRSSi1kWEQ2aWo?oc=5",
+        "source_pub_ts": 1798724700
+      },
+      {
+        "region": "JP",
+        "category": "デジタル・EC・アプリ",
+        "title": "ニトリの会員証はそのままで大丈夫？12月8日からの規約変更を確認",
+        "original_title": "",
+        "source": "DXマガジン",
+        "source_id": "JP-08",
+        "summary": "ニトリの会員証について、12月8日から規約が変更されたことが報じられた。既存の会員証をそのまま使い続けてよいのかを、利用者が確認すべきポイントとしてまとめた記事である。利用者が今後の対応として確認しておくべき点が解説されている。",
+        "why_it_matters": "会員証や規約の変更は、ニトリアプリを含む会員基盤の運用に関わる重要な接点である。規約変更の周知が十分でないと、利用者の混乱や問い合わせ増につながりかねない。デジタル会員の一本化を進める企業にとって、案内の分かりやすさと事前告知が顧客体験を左右するため、今後の情報発信の丁寧さが問われる。",
+        "tags": [
+          "ニトリ",
+          "会員制度",
+          "規約変更",
+          "アプリ"
+        ],
+        "search_terms": [
+          "会員証 規約変更",
+          "Nitori membership terms change",
+          "member card update Japan",
+          "会員制度 DX"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE9KRnpPZ3loX2o2OXpYYmpJeHBzMHlhZDdSQmZJWklscTA0cEc4NDM4MURXVzJXZmVEVGhXdEc4ZmNBSFNmVnE2UWJn?oc=5",
+        "source_pub_ts": 1798680603
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "2026年に売れた寝具系TOP7、1000円台の疲労改善ウェアが話題",
+        "original_title": "",
+        "source": "TRILL",
+        "source_id": "JP-16",
+        "summary": "2026年にニトリで最も売れた寝具系商品をまとめたランキングが公開された。記事では、1000円台で人気が広がった「疲労改善ウェア」が取り上げられ、寝具系カテゴリーの売れ筋TOP7が紹介されている。年末の振り返りとして、睡眠や休息に関連する商品への消費者の関心の高さを示す内容となっている。",
+        "why_it_matters": "低価格帯の機能性ウェアが寝具と並んで支持されていることは、睡眠の質を軸にした生活提案がニトリの強みであることを示す。SPAとして企画から販売まで一貫して手がけるため、トレンドを素早く商品化しやすい。今後は睡眠・休息関連の商品を、寝具・ウェア・小物を組み合わせた提案として育てる余地がある。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "寝具",
+          "ヒット商品"
+        ],
+        "search_terms": [
+          "寝具 ヒット商品 ランキング",
+          "疲労改善ウェア Nitori",
+          "bedding best sellers 2026",
+          "sleepwear hit products Japan"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE5DbEpBeVlTRHVJbHEwZ245UTAzWkNxX21LOWs3RkZwUVNJWXFJcWUyaHZueW8yTUlIc3lPaUdkRElhRC1QNTVtYmJlOTJXVmM?oc=5",
+        "source_pub_ts": 1798662000
+      },
+      {
+        "region": "JP",
+        "category": "商品開発・ヒット商品",
+        "title": "ミッフィーの脚付きダストボックスが好評、ゴミ箱に見えない蓋付きデザイン",
+        "original_title": "",
+        "source": "All About ニュース",
+        "source_id": "JP-06",
+        "summary": "ニトリのミッフィーの脚付きダストボックスが「もう1つ買おうかな」と好評を集めている。ゴミ箱に見えにくい蓋付きのデザインのため、小物入れとしても使える点が特徴として紹介された。キャラクターグッズを生活空間になじませる工夫が、購入意欲を後押ししている。",
+        "why_it_matters": "ゴミ箱と小物入れを兼ねる「隠す収納」のデザインは、キャラクター商品を日常の家具に落とし込む好例である。キャラクターの訴求だけでなく、使い方の意外性で「もう1つ」と思わせる点が、複数購入やリピートにつながる。インテリアの一部として見せるか隠すかという視点で、商品企画の幅を広げるヒントになる。",
+        "tags": [
+          "ニトリ",
+          "商品開発",
+          "キャラクター",
+          "収納"
+        ],
+        "search_terms": [
+          "ミッフィー ダストボックス",
+          "Miffy trash bin Nitori",
+          "hidden storage design Japan",
+          "キャラクター 収納 雑貨"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9HRko5d0pLSVVJMG5wOHVlSlF1RC04ZElSVzA4YklQLWt1Vl9TeXdfWDdSdzFrbF9uMWF3NnNfQmtBbzNyb1NENENUcF9oZTZhc2toaVVMTi1ZREdjbWNpek56UQ?oc=5",
+        "source_pub_ts": 1798704000
+      },
+      {
+        "region": "JP",
+        "category": "SNS話題・リアル反響",
+        "title": "ニトリ公式SNSの2026年バズ投稿ランキング、上位3件を発表",
+        "original_title": "",
+        "source": "X",
+        "source_id": "JP-15",
+        "summary": "ニトリの公式SNSで2026年に話題を集めた投稿のランキングが発表された。InstagramやTikTok、Xを含めた公式アカウントの投稿が対象で、1〜3位が紹介されている。年末の振り返り企画として、ユーザーの反応が大きかった投稿を整理した内容である。投稿を通じて商品の魅力を伝える姿勢が示されている。",
+        "why_it_matters": "公式SNSの人気投稿を振り返ることで、どの商品や使い方が生活者の共感を集めたかが可視化される。企業が発信した内容と、ユーザーが実際に反応した内容のズレを確認できる点が重要である。今後は、ランキング上位の商品をストーリーのある生活提案として展開し、店舗やアプリとつなぐことで購入行動へ結び付けやすくなる。",
+        "tags": [
+          "ニトリ",
+          "SNS",
+          "公式アカウント",
+          "バズ投稿"
+        ],
+        "search_terms": [
+          "バズ投稿 ランキング 2026",
+          "Nitori viral posts recap",
+          "social media buzz ranking Japan",
+          "公式SNS 人気投稿"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE1fSEhwQUpJTXl5aFBBZGYtc2tKZFg2ZXdNWEFJOER1bkRyQnQ5NUJrVlluem1rZE5LZzU1Y054djlBaU9kYzMwb3luMHhnSEVhTElIbUFiUk5Od283NkttVUplNWYzQQ?oc=5",
+        "source_pub_ts": 1798718400
+      }
+    ],
+    "sns_buzz": []
+  }
+]

@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Thu, 31 Dec 2026 08:00:00 +0900</pubDate>
-    <lastBuildDate>Thu, 31 Dec 2026 07:48:30 +0900</lastBuildDate>
+    <pubDate>Fri, 01 Jan 2027 08:00:00 +0900</pubDate>
+    <lastBuildDate>Fri, 01 Jan 2027 07:32:13 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2027年1月1日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20270101/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20270101/</guid>
+      <pubDate>Fri, 01 Jan 2027 08:00:00 +0900</pubDate>
+      <description>年末の寝具・ウェア系ヒット商品が注目を集め、睡眠や休息を軸にした生活提案が支持されていることが示された 座椅子と枕を兼ねる多機能家具の値下げにより、省スペース住宅での用途拡張と価格訴求が組み合わさっている</description>
+    </item>
     <item>
       <title>2026年12月31日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20261231/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261218/</guid>
       <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
       <description>臼式ミル搭載の全自動コーヒーメーカーや1台10役のマルチクックプロセッサーなど、自社企画の調理家電が相次いで発表され、キッチン分野の商品開発が加速している。 札幌の人気店「けやき」監修ラーメンを全国のニトリで順次発売し、食品の品ぞろえで日常的な来店動機を広げている。</description>
-    </item>
-    <item>
-      <title>2026年12月17日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261217/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261217/</guid>
-      <pubDate>Thu, 17 Dec 2026 08:00:00 +0900</pubDate>
-      <description>ニトリの座椅子・ソファベッドは「ソファ級のくつろぎ」や「昼はソファ、夜はベッド」といった多機能性で、狭小住宅に住む単身者の空間課題に応える提案が目立った。 デコホームの正月雑貨や掛け布団カバーなど、季節行事や冬の暮らしに低価格で寄り添う商品が話題になり、日常の買い足し需要を取り込む動きが見られた。</description>
     </item>
   </channel>
 </rss>
