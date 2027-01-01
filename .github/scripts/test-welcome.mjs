@@ -2103,7 +2103,7 @@ test('管理画面からの方法の追加は、再サインインの予告を�
     if (count) {
       assert.equal(await page.locator('.account-section-note').evaluate(p => p.previousElementSibling.textContent + p.nextElementSibling.className), 'サインインの方法account-card');
       assert.match(await page.innerText('[data-value=link-github]'), /^GitHub\s+未接続$/);
-      if (key) assert.match(await page.innerText('[data-value=passkey]'), /^パスキー\s+未登録・作るとパスワードはオフになります。$/);
+      if (key) assert.match(await page.innerText('[data-value=passkey]'), /^新しいパスキーを作成\s+未登録・作るとパスワードはオフになります。$/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
   }
