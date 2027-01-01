@@ -2139,3 +2139,124 @@ test('サインイン3か所で順序・規約・前回使用・パスワード�
     }
   }
 });
+
+// MAGI の通信を合成する。push でイベントを送り、finish で回答を終える。
+async function startMagi(t) {
+  const page = await start(t, 1440, 900);
+  await page.context().route('https://workers.tk.st/magi2/models*', r => r.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { features: { privacy_contract: 1, personalization: true, temporary_chat: true, temporary_personalization: true } },
+  }));
+  await page.addInitScript(() => {
+    sessionStorage.setItem('magi_transport', 'sse');
+    const original = window.fetch;
+    window.fetch = function (url, options) {
+      if (!String(url).endsWith('/magi2/chat')) return original.apply(this, arguments);
+      window.magiRequests = (window.magiRequests || 0) + 1;
+      let out;
+      const body = new ReadableStream({ start(c) { out = c; } });
+      options.signal?.addEventListener('abort', () => { try { out.error(new DOMException('aborted', 'AbortError')); } catch {} });
+      const push = (event, data) => out.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      push('classification', { version: 1, intent: 'consult', mode: 'fact', fresh: 'no', votable: 'no', site_pages: 'no',
+        magi_candidate: false, reply_language: { version: 1, code: 'en', source: 'ui' } });
+      window.magiFinish = () => { push('integrated', { delta: 'Answer' }); push('done', {}); out.close(); };
+      return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }));
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => booted);
+  return page;
+}
+async function askMagi(page, text) {
+  await page.fill('#agent-input', text);
+  await page.press('#agent-input', 'Enter');
+  await page.waitForFunction(() => window.magiFinish && agentCtrl?.sent);
+}
+async function finishMagi(page) {
+  await page.evaluate(() => magiFinish());
+  await page.waitForFunction(() => !agentBusy);
+}
+
+test('MAGI の回答が終わっても、ほかの場所で打っている文字を奪わない', async t => {
+  const page = await startMagi(t);
+  await askMagi(page, 'First');
+  await page.click('#cmd-input');
+  await page.keyboard.type('abo');
+  await finishMagi(page);
+  await page.keyboard.type('ut');
+  assert.equal(await page.inputValue('#cmd-input'), 'about');
+  assert.equal(await page.inputValue('#agent-input'), '');
+  await page.fill('#cmd-input', '');
+
+  await askMagi(page, 'Second');
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('abo');
+  await finishMagi(page);
+  await page.keyboard.type('ut');
+  assert.equal(await page.inputValue('#cmd-palette-input'), '>about');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => magiRequests), 2);
+
+  // MAGI で待っていたときは、今までどおり続けて打てる
+  await askMagi(page, 'Third');
+  await page.evaluate(() => document.activeElement.blur());
+  await finishMagi(page);
+  assert.ok(await page.locator('#agent-input').evaluate(el => document.activeElement === el));
+});
+
+test('ターミナルの再読み込みで MAGI の書きかけと回答待ちの質問を残す', async t => {
+  const page = await startMagi(t);
+  const reload = async () => {
+    await page.click('#btn-reload');
+    await page.waitForFunction(() => reloading);
+    await page.waitForFunction(() => !reloading);
+  };
+  await page.fill('#agent-input', 'Draft');
+  await reload();
+  assert.equal(await page.inputValue('#agent-input'), 'Draft');
+
+  await askMagi(page, 'Question');
+  await page.fill('#agent-input', 'Draft');
+  await reload();
+  assert.equal(await page.inputValue('#agent-input'), 'Question\n\nDraft');
+  assert.deepEqual(await page.evaluate(() => [agentBusy, agentHistory.length, loadSavedSessions().length]), [false, 0, 0]);
+
+  // 回答が済んだ会話の質問は、保存した会話にあるので戻さない
+  await askMagi(page, 'Done');
+  await finishMagi(page);
+  await reload();
+  assert.equal(await page.inputValue('#agent-input'), '');
+  assert.equal(await page.evaluate(() => loadSavedSessions().length), 1);
+});
+
+test('パレットで表示を切り替えたあと、開く前の場所で続けて打てる', async t => {
+  const page = await start(t, 1440, 900);
+  const run = async (from, label) => {
+    await page.focus(from);
+    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.type(label);
+    await page.keyboard.press('Enter');
+    return page.evaluate(() => '#' + document.activeElement.id);
+  };
+  for (const from of ['#cmd-input', '#agent-input']) {
+    for (const label of ['Toggle Light/Dark', 'Toggle Primary Side Bar', 'Toggle Primary Side Bar']) assert.equal(await run(from, label), from);
+  }
+  // 元の場所ごと隠れる操作では、開き直すボタンに移る
+  assert.equal(await run('#agent-input', 'Toggle MAGI'), '#btn-toggle-agent');
+  assert.equal(await run('#cmd-input', 'Toggle Panel'), '#btn-toggle-panel');
+  // 行き先のある操作はそのまま
+  assert.equal(await run('#output-area', 'Toggle MAGI'), '#agent-input');
+});
+
+test('会話の共有でコピーに失敗したら知らせる', async t => {
+  const page = await startMagi(t);
+  await askMagi(page, 'Question');
+  await finishMagi(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { value: () => false });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } });
+  });
+  await page.click('#btn-more-agent');
+  await page.click('#btn-share-agent');
+  await page.waitForFunction(() => document.querySelector('.agent-toast')?.textContent === 'Could not copy.');
+});

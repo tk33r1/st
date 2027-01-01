@@ -10959,7 +10959,12 @@ function cleanAgentAlternativesItem(item) {
       setActiveActBtn('explorer');
       showPanel('terminal');
       applyLayout();
-      resetAgent();
+      // ターミナルの再読み込みで、MAGI の書きかけを消さない。回答を待っている質問も入力欄へ戻す（一時チャットは残さず終える）
+      if (agentCtrl?.sent && !agentCtrl.retrying && !agentTemporary()) {
+        const back = agentRethinkMerge(agentCtrl.sent.text, agentCtrl.sent.atts, agentInput.value, attachments);
+        if (!back.error) { agentInput.value = back.text; attachments = back.atts; }
+      }
+      resetAgent(false, true);
       DOM.terminalLog.innerHTML = ''; DOM.output.innerHTML = '';
       DOM.input.value = ''; updateCaret(); DOM.inputLine.classList.add('hidden'); DOM.inputLine.classList.remove('flex', 'fade-in');
       clearCmdParam();
@@ -17640,6 +17645,7 @@ function sendAgentRetry(retry) { agentSend(retry); }
       // 受信の終端まで300秒待つ。15秒の空白は注記・再生へ切り替えるだけで打ち切らない。
       const ctrl = new AbortController();
       ctrl.sent = { text, atts }; // 考え直すときに、入力欄の文とまとめる元（agentRethink）
+      ctrl.retrying = !!retry && !retry.rethink; // ［もう一度］の質問は会話に残っている
       ctrl.pendingUser = userItem; // 回答前に会話を離れるとき、未回答のユーザー発言を保存しないよう巻き戻す
       const conversationId = ensureAgentConversation();
       const gen = agentGen; agentCtrl = ctrl;
@@ -17802,7 +17808,15 @@ function sendAgentRetry(retry) { agentSend(retry); }
           agentBusy = false;
           // 短い返しで閉じる会話は、下の closeAgentConversation が閉じる。ここで開けてフォーカスすると
           // スマホでキーボードが一瞬開く
-          if (!(closedReply && completed && !errored)) { setAgentInputEnabled(true); if (!document.hidden) agentInput.focus({ preventScroll: true }); }
+          if (!(closedReply && completed && !errored)) {
+            setAgentInputEnabled(true);
+            // 待つ間にターミナル・検索・パレットなど、ほかの場所を使い始めていたら、フォーカスを奪わない
+            // （奪うと、打っている途中の文字が MAGI に入り、Enter で送られる）
+            const at = document.activeElement;
+            const free = !at || at === document.body || document.getElementById('agent-inputline').contains(at)
+              || (agentLog.contains(at) && !at.matches('input, textarea, select'));
+            if (free && !document.hidden) agentInput.focus({ preventScroll: true });
+          }
         }
       }
       if (dropped()) return; // 予約したリアクションは finally で消してある
@@ -19054,6 +19068,7 @@ document.getElementById('btn-about-agent').addEventListener('click', showAboutPa
         }, 2000);
       } catch (err) {
         console.error('Clipboard copy failed', err);
+        agentToast(tr('Could not copy.', 'コピーできませんでした'));
       }
     }
 
@@ -21484,7 +21499,7 @@ async function accountRestoreDraft(known = false) {
       const active = paletteList.querySelector('.cp-item.active');
       if (active) active.scrollIntoView({ block: 'nearest' });
     }
-    let paletteLauncher = null;
+    let paletteLauncher = null, paletteReturn = null;
     // タイトルバーの入力欄が見えている PC では、クリックでもショートカットでも、その入力欄にぴったり重ねて開く。
     // 箱の上端・左右・入力欄の高さを入力欄と同じにする（1 は箱の上の枠線）。入力欄が 360px より狭い
     // 画面だけは、候補の説明が読めるよう 360px まで左右へ広げる。
@@ -21509,6 +21524,7 @@ async function accountRestoreDraft(known = false) {
     function openPalette(initial, launcher = null) {
       if (overlayActive()) return;
       paletteLauncher = launcher;
+      if (!paletteOpen()) paletteReturn = document.activeElement;
       closeSuggest();
       placePalette();
       paletteEl.classList.remove('hidden');
@@ -21526,7 +21542,14 @@ async function accountRestoreDraft(known = false) {
       paletteLauncher = null;
     }
     function movePalette(dir) { if (!paletteFiltered.length) return; paletteSel = wrapIndex(paletteSel, dir, paletteFiltered.length); renderPalette(); }
-    function runPaletteSel() { const it = paletteFiltered[paletteSel]; if (!it) return; closePalette(); it.run(); }
+    function runPaletteSel() {
+      const it = paletteFiltered[paletteSel];
+      if (!it) return;
+      closePalette();
+      // 先に開く前の場所へ戻す。テーマの切替のように自分でフォーカスを移さない操作のあとも、続けて打てる
+      paletteReturn?.focus({ preventScroll: true });
+      it.run();
+    }
     paletteInput.addEventListener('input', () => { paletteSel = 0; renderPalette(); });
     paletteInput.addEventListener('keydown', (e) => {
       if (isImeKey(e)) return;
