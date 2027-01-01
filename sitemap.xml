@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url>
 <loc>https://tk.st/</loc>
-<lastmod>2027-01-01T19:02:35Z</lastmod>
+<lastmod>2027-01-01T19:46:40Z</lastmod>
 </url>
 <url>
 <loc>https://tk.st/design/</loc>
@@ -122,7 +122,7 @@
 </url>
 <url>
 <loc>https://tk.st/job/retailtechdaily/</loc>
-<lastmod>2026-12-31T22:28:14Z</lastmod>
+<lastmod>2027-01-01T22:31:56Z</lastmod>
 </url>
 <url>
 <loc>https://tk.st/magi-app/www/</loc>
@@ -1046,6 +1046,10 @@
 </url>
 <url>
 <loc>https://tk.st/job/retailtechdaily/20270101/</loc>
-<lastmod>2026-12-31T22:28:06Z</lastmod>
+<lastmod>2027-01-01T22:31:56Z</lastmod>
+</url>
+<url>
+<loc>https://tk.st/job/retailtechdaily/20270102/</loc>
+<lastmod>2027-01-01T22:31:56Z</lastmod>
 </url>
 </urlset>
