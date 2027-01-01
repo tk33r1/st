@@ -1,5 +1,109 @@
 [
   {
+    "date": "20270102",
+    "title": "2027年1月2日号：昨日のリテールテック＆流通DXまとめ",
+    "summary": "ローソンが「アバター接客」を千店規模へ広げる方針が報じられ、人手不足対策としての遠隔接客や省人化が実装段階に入りつつあります。 無人で24時間営業するカフェの開業など、無人店舗の形態が多様化しています。",
+    "count": 4,
+    "generated_by": "Anthropic (claude-haiku-5-5)",
+    "engine_type": "anthropic",
+    "executive_summary": [
+      "ローソンが「アバター接客」を千店規模へ広げる方針が報じられ、人手不足対策としての遠隔接客や省人化が実装段階に入りつつあります。",
+      "無人で24時間営業するカフェの開業など、無人店舗の形態が多様化しています。",
+      "日清食品・三菱食品・セブン-イレブンによるデータ連携の議論が表面化し、サプライチェーン全体でのデータ共有が次の焦点になっています。"
+    ],
+    "articles": [
+      {
+        "region": "JP",
+        "category": "リテールメディア・広告",
+        "title": "スーパーもコンビニもドラッグストアも「広告会社」に化ける　2027年に伸びるリテールメディア関連の厳選20銘柄",
+        "original_title": "",
+        "source": "note",
+        "source_id": "JP-01",
+        "summary": "小売店が自社の顧客データや店頭・売場を活用して広告枠を販売する「リテールメディア」が、2027年に最も伸びる広告市場の一つとして取り上げられています。記事はスーパー、コンビニ、ドラッグストアなどの小売業が「広告会社」に近い役割を担う構図を示し、関連する厳選20銘柄を紹介しています。個別銘柄の詳細は元記事でご確認ください。",
+        "why_it_matters": "リテールメディアは、店舗の来店・購買データを広告価値に変える収益源として注目が高まっています。投資視点の記事ですが、実務面では小売企業が媒体社やメーカーとどのように広告枠やデータ連携の体制を組むかが成否を分けます。自社の顧客ID基盤、店頭サイネージ、アプリを広告接点としてどう設計するか、既存の販促費の振り替え余地も含めて検討する材料になるでしょう。",
+        "tags": [
+          "リテールメディア",
+          "広告市場",
+          "小売DX"
+        ],
+        "search_terms": [
+          "リテールメディア 銘柄",
+          "retail media stocks",
+          "小売 広告 市場 2027"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE54d2dNallyWjZkZ1hxandRMWxmN0toa2JYbjlYVktDWElYZWhIYU53cnlFd3hnSEtxVlFhTm40VE9FWjNYR3AtUUZIczFNMWVDMmw5ZWk3TW14dlk?oc=5",
+        "source_pub_ts": 1798776000
+      },
+      {
+        "region": "JP",
+        "category": "店舗DX・次世代決済",
+        "title": "P・SPO、JR今治駅近くに無人で使える24時間営業のカフェを開業",
+        "original_title": "",
+        "source": "とれまがニュース",
+        "source_id": "JP-02",
+        "summary": "P・SPOが、JR今治駅近くに無人で利用できる24時間営業のカフェを開業したと報じられています。有人の店舗運営に頼らず、いつでも利用できる飲食スペースを提供する点が特徴です。人手の確保が難しい地方都市や駅周辺において、無人店舗の活用がどのように広がるかを示す事例といえます。",
+        "why_it_matters": "無人で24時間運営する飲食店は、省人化と営業時間の拡大を同時に実現する手法として注目されます。一方で、商品管理、衛生面、トラブル対応などの運用設計が成否を分けます。リテールテックの視点では、入退店、決済、在庫監視をIoTやキャッシュレスで自動化できるかが鍵です。地方の駅前立地でどの程度の需要が見込めるかは、今後の実績で検証されるでしょう。",
+        "tags": [
+          "無人店舗",
+          "24時間営業",
+          "省人化"
+        ],
+        "search_terms": [
+          "無人カフェ 24時間",
+          "unmanned cafe Japan",
+          "unmanned store automation"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBESndhaG8ySTRRYXpQRjhCRmRlWFRON2VsSkkzQXNNY1B6cGJsOWZrOWdUbGtyakNNY2tOTjVEdTVFS285WFpxUkM1VmVkR25JQ3RxR0praWhPZ053MGRCUjNma2R4aWZr?oc=5",
+        "source_pub_ts": 1798768870
+      },
+      {
+        "region": "JP",
+        "category": "流通DX一般",
+        "title": "ローソン「アバター接客」千店へ　人手不足対策に新モデル",
+        "original_title": "",
+        "source": "山陽新聞",
+        "source_id": "JP-03",
+        "summary": "ローソンが、遠隔操作のアバターを使った接客を千店規模へ広げる方針を、山陽新聞が独自に報じました。人手不足が続くコンビニ業界で、店舗スタッフの負担を補いながら接客品質を保つことが狙いとされています。記事では新たなモデルの内容が紹介されており、店舗に常駐しない接客をどう実現するかが焦点となります。",
+        "why_it_matters": "コンビニの人手不足は深刻化しており、レジや接客の省人化は店舗運営の最重要課題です。アバター接客は、本部側で一括運用し複数店舗をまたいで人員を配置できる点が強みで、遠隔接客の実装モデルとして注目されます。一方、顧客の受容性、接客品質、システム障害時の対応など検証すべき論点も残ります。導入効果を定量的に示せるかが、他チェーンへの波及の分かれ目になるでしょう。",
+        "tags": [
+          "アバター接客",
+          "コンビニ",
+          "人手不足"
+        ],
+        "search_terms": [
+          "アバター接客 コンビニ",
+          "remote avatar service convenience store",
+          "コンビニ 人手不足 省人化"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE0waG80TlIyOUFhVE1vOTBWRC0zbmpHYWxuSG1FTFpwRTR0bUoyRmliNk8yc0RSX2hQSk5tWkJEel9jbXM4OEhwcHlEcjNKNVhpdC1WWnY5VjhSQQ?oc=5",
+        "source_pub_ts": 1798758900
+      },
+      {
+        "region": "JP",
+        "category": "サプライチェーン・店舗自動化",
+        "title": "日清食品・三菱食品・セブン、データ連携を議論",
+        "original_title": "",
+        "source": "LOGISTICS TODAY",
+        "source_id": "JP-05",
+        "summary": "日清食品、三菱食品、セブン-イレブン・ジャパンの3社が、データ連携のあり方について議論していると報じられています。メーカー、卸、小売が販売や在庫などのデータを共有することで、物流の効率化や欠品・過剰在庫の抑制につながるかが注目点です。具体的な取り組み内容や合意の範囲は、元記事でご確認ください。",
+        "why_it_matters": "メーカー・卸・小売の三層でデータを連携する取り組みは、サプライチェーン全体の需要予測精度を高める基盤になります。特に食品分野は賞味期限や季節変動が大きく、販売実績と発注情報を早期に共有できれば廃棄ロスや物流の波動を抑えられます。重要なのは、どのデータを、どの粒度で、誰と共有するかという取り決めです。業界標準の整備がどこまで進むかを注視したい動きです。",
+        "tags": [
+          "データ連携",
+          "サプライチェーン",
+          "食品流通"
+        ],
+        "search_terms": [
+          "メーカー 卸 小売 データ連携",
+          "supply chain data sharing retail",
+          "食品 サプライチェーン 需要予測"
+        ],
+        "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE5hOVpscC1hc3NSa2pnTVdqdWFHMWxhTEQwOFN1YjM1bWI3VEdjT1FoTDlZeWFrTDlsMEVzM1U4emVHSE8zZDVmUkl3?oc=5",
+        "source_pub_ts": 1798748825
+      }
+    ],
+    "sns_buzz": []
+  },
+  {
     "date": "20270101",
     "title": "2027年1月1日号：昨日のリテールテック＆流通DXまとめ",
     "summary": "無人店舗は大型店だけでなく、生花店のような専門小売の小規模店舗にも広がりつつあり、少人数運営の新たな業態として注目されます。 補修部品の需要予測では故障データの活用が論点になっており、AI需要予測の応用範囲が販売実績以外の領域にも広がっています。",

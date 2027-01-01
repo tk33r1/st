@@ -5,12 +5,19 @@
     <link>https://tk.st/job/retailtechdaily/</link>
     <description>国内外のリテールテック・流通DXの最新情報を、毎朝8時にお届け。スマートカートやリテールメディアなどの先端事例を、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 01 Jan 2027 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 01 Jan 2027 07:28:03 +0900</lastBuildDate>
+    <pubDate>Sat, 02 Jan 2027 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 02 Jan 2027 07:31:44 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Retail Tech Daily generator</generator>
     <atom:link href="https://tk.st/job/retailtechdaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2027年1月2日号：昨日のリテールテック＆流通DXまとめ</title>
+      <link>https://tk.st/job/retailtechdaily/20270102/</link>
+      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20270102/</guid>
+      <pubDate>Sat, 02 Jan 2027 08:00:00 +0900</pubDate>
+      <description>ローソンが「アバター接客」を千店規模へ広げる方針が報じられ、人手不足対策としての遠隔接客や省人化が実装段階に入りつつあります。 無人で24時間営業するカフェの開業など、無人店舗の形態が多様化しています。</description>
+    </item>
     <item>
       <title>2027年1月1日号：昨日のリテールテック＆流通DXまとめ</title>
       <link>https://tk.st/job/retailtechdaily/20270101/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261219/</guid>
       <pubDate>Sat, 19 Dec 2026 08:00:00 +0900</pubDate>
       <description>無人化・省人化の動きが店舗の現場と地域に広がっている。セントレアでのスタッフ専用無人店舗3拠点、岡山の買い物困難地域での無人販売、エディオンの人型ロボット実証が同時に進んでいる。 セルフレジ周辺の不満と工夫に生活者の関心が集まっている。3COINSの保冷セルフレジ用バッグが好評を集め、買い物客の使い勝手への反応がSNSで広がっている。</description>
-    </item>
-    <item>
-      <title>2026年12月18日号：昨日のリテールテック＆流通DXまとめ</title>
-      <link>https://tk.st/job/retailtechdaily/20261218/</link>
-      <guid isPermaLink="true">https://tk.st/job/retailtechdaily/20261218/</guid>
-      <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
-      <description>ビジコムのPOSレジ『BCPOS』が三井住友カードの決済端末『stera terminal unit』と連動を開始し、POSと決済端末の一体化が進んでいる。 セルフレジを見守る店員の業務量が『暇そう』という見え方とのギャップとしてSNSで話題になり、省人化の進め方には生活者への伝え方も設計課題になっている。</description>
     </item>
   </channel>
 </rss>
