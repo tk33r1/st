@@ -1,59 +1,31 @@
 {
-  "captured_at": "2026-12-31T21:52:43.657906+09:00",
-  "captured_date": "20261231",
+  "captured_at": "2027-01-01T22:24:38.926948+09:00",
+  "captured_date": "20270101",
   "window_days": 7,
   "min_views": 10000,
   "items": [
     {
-      "title": "【TikTokで2.4万回再生】ニトリの超BIGバーガー🍔 . ■商品詳細 ✍🏻商品名 ・シートクッション 5Pセット ハンバーガー(01) └商品コード：21133000...",
-      "description": "TikTokで再生数23,900回を集めた動画（いいね1,579 / コメント25）：\n「ニトリの超BIGバーガー🍔 . ■商品詳細 ✍🏻商品名 ・シートクッション 5Pセット ハンバーガー(01) └商品コード：2113300020017 ・シートクッション 6Pセット サンドイッチ(01) └商品コード：2113300020024 📍購入場所：ニトリ 💰値段：各3,990円 . . #ニトリ #購入品紹介 #商品紹介 #インテリア」",
-      "source": "TikTok (@みんち🦦【#Z世代の味方】)",
-      "link": "https://www.tiktok.com/@minchi_pooh/video/7723197507437694228",
-      "pub_date": "2026-12-25 20:10",
-      "pub_ts": 1798197059.0,
+      "title": "【TikTokで1.1万回再生】デコホームでスヌーピー見つけたよ😍🐾#スヌーピー",
+      "description": "TikTokで再生数11,400回を集めた動画（いいね210 / コメント2）：\n「デコホームでスヌーピー見つけたよ😍🐾#スヌーピー」",
+      "source": "TikTok (@すこちゃん)",
+      "link": "https://www.tiktok.com/@su_ko_chan/video/7725055236435365172",
+      "pub_date": "2026-12-30 20:19",
+      "pub_ts": 1798629590.0,
       "is_sns_raw": true,
       "platform": "tiktok",
-      "author": "@みんち🦦【#Z世代の味方】",
-      "author_handle": "@minchi_pooh",
+      "author": "@すこちゃん",
+      "author_handle": "@su_ko_chan",
       "hashtags": [
-        "ニトリ",
-        "購入品紹介",
-        "商品紹介",
-        "インテリア"
+        "スヌーピー"
       ],
-      "likes": 1579,
-      "retweets": 40,
-      "views": 23900,
-      "comments": 25,
-      "raw_text": "ニトリの超BIGバーガー🍔 . ■商品詳細 ✍🏻商品名 ・シートクッション 5Pセット ハンバーガー(01) └商品コード：2113300020017 ・シートクッション 6Pセット サンドイッチ(01) └商品コード：2113300020024 📍購入場所：ニトリ 💰値段：各3,990円 . . #ニトリ #購入品紹介 #商品紹介 #インテリア",
-      "consumer_filter": {
-        "signature": "bbe4a336e21b1d81e9557145e110f94b463d95d0405ffdb9cab118d9e7869bf3",
-        "probability": 0.96
-      }
-    },
-    {
-      "title": "【TikTokで1.3万回再生】コスパ最強で本当に役立つニトリの神商品#購入品 #おすすめ #ニトリ",
-      "description": "TikTokで再生数13,100回を集めた動画（いいね181 / コメント2）：\n「コスパ最強で本当に役立つニトリの神商品#購入品 #おすすめ #ニトリ」",
-      "source": "TikTok (@sotobi555)",
-      "link": "https://www.tiktok.com/@sotobi555/video/7723072393844886785",
-      "pub_date": "2026-12-25 12:05",
-      "pub_ts": 1798167929.0,
-      "is_sns_raw": true,
-      "platform": "tiktok",
-      "author": "@sotobi555",
-      "author_handle": "@sotobi555",
-      "hashtags": [
-        "購入品",
-        "おすすめ"
-      ],
-      "likes": 181,
-      "retweets": 4,
-      "views": 13100,
+      "likes": 210,
+      "retweets": 14,
+      "views": 11400,
       "comments": 2,
-      "raw_text": "コスパ最強で本当に役立つニトリの神商品#購入品 #おすすめ #ニトリ",
+      "raw_text": "デコホームでスヌーピー見つけたよ😍🐾#スヌーピー",
       "consumer_filter": {
-        "signature": "e38cd46daece9a0b114be4d91e4f661de9e130532db6ddb2861e2ceb33ec6fe0",
-        "probability": 0.93
+        "signature": "6d978a8650598794fdcfa6bf88475115f2614ae52b44df8997868ec9482e5303",
+        "probability": 0.95
       }
     }
   ]
