@@ -5,12 +5,19 @@
     <link>https://tk.st/job/nitoridaily/</link>
     <description>ニトリの最新動向とSNS（X・TikTok）の反響を、毎朝8時にお届け。ヒット商品から生活者UX、店舗・SPA物流DXの最前線まで、AIの解説付きで配信します。</description>
     <language>ja</language>
-    <pubDate>Fri, 01 Jan 2027 08:00:00 +0900</pubDate>
-    <lastBuildDate>Fri, 01 Jan 2027 07:32:13 +0900</lastBuildDate>
+    <pubDate>Sat, 02 Jan 2027 08:00:00 +0900</pubDate>
+    <lastBuildDate>Sat, 02 Jan 2027 07:37:53 +0900</lastBuildDate>
     <ttl>720</ttl>
     <generator>Nitori Daily generator</generator>
     <atom:link href="https://tk.st/job/nitoridaily/rss.xml" rel="self" type="application/rss+xml"/>
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <item>
+      <title>2027年1月2日号：昨日のニトリニュース＆SNS話題まとめ</title>
+      <link>https://tk.st/job/nitoridaily/20270102/</link>
+      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20270102/</guid>
+      <pubDate>Sat, 02 Jan 2027 08:00:00 +0900</pubDate>
+      <description>北海道コンサドーレ札幌のオフィシャルトップパートナーに就任し、17年ぶりにユニホームへ企業ロゴを掲出。地域スポーツを通じたブランド接点を広げる。 まくら売上1位の「TPEまくら」を含む約250アイテムを1月限定で10%引きとし、年明けの買い替え需要を取り込む価格戦略を展開する。</description>
+    </item>
     <item>
       <title>2027年1月1日号：昨日のニトリニュース＆SNS話題まとめ</title>
       <link>https://tk.st/job/nitoridaily/20270101/</link>
@@ -108,13 +115,6 @@
       <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261219/</guid>
       <pubDate>Sat, 19 Dec 2026 08:00:00 +0900</pubDate>
       <description>年末に向けて、加湿器・ソファクッション・オーディオなど生活動線に寄り添う新商品や価格訴求が相次ぎ、冬の需要を取り込む商品展開が進んでいます。 中国の店舗網が80店舗目に到達し、海外店舗の拡大が継続していることが確認できます。SPAモデルによる標準化が海外展開を支えています。</description>
-    </item>
-    <item>
-      <title>2026年12月18日号：昨日のニトリニュース＆SNS話題まとめ</title>
-      <link>https://tk.st/job/nitoridaily/20261218/</link>
-      <guid isPermaLink="true">https://tk.st/job/nitoridaily/20261218/</guid>
-      <pubDate>Fri, 18 Dec 2026 08:00:00 +0900</pubDate>
-      <description>臼式ミル搭載の全自動コーヒーメーカーや1台10役のマルチクックプロセッサーなど、自社企画の調理家電が相次いで発表され、キッチン分野の商品開発が加速している。 札幌の人気店「けやき」監修ラーメンを全国のニトリで順次発売し、食品の品ぞろえで日常的な来店動機を広げている。</description>
     </item>
   </channel>
 </rss>
