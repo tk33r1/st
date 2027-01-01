@@ -13,6 +13,7 @@ const NOTES = {
   stopped: ['No passkey was added yet.', 'パスキーは、まだ追加されていません。'], // 取りやめたか、時間が切れた。ボタンの上に出す
   exists: ['You already have a passkey there. Choose another place.', 'その保存先には、もうパスキーがあります。別の保存先を選んでください。'],
   not_added: ['The passkey could not be registered. Try again.', '登録できませんでした。もう一度お試しください。'],
+  late: ['It took over a minute, so the passkey could not be registered. Try again.', '1分を超えたため、登録できませんでした。もう一度お試しください。'],
   busy: ['Something went wrong. Try again.', 'うまくいきませんでした。もう一度お試しください。'],
   offline: ['Could not connect. Try again.', '通信できませんでした。もう一度お試しください。'],
 };
@@ -33,12 +34,12 @@ const RUN = String.raw`function (words, ends, home, exit) {
   let busy = false, kept = null, other = false, leaving = false;
   const wait = on => { busy = on; button.setAttribute('aria-disabled', String(on)); };
   const say = name => { button.hidden = ['opening', 'saving'].includes(name); lead.hidden = !name; lead.textContent = name ? words[name] : ''; };
-  const tell = name => { note.textContent = ''; note.hidden = !name; if (name) note.textContent = words[name]; };
+  const tell = (name, reason) => { note.textContent = ''; note.hidden = !name; if (name) note.textContent = words[name] + (reason ? ' (' + reason + ')' : ''); };
   const end = name => { card.hidden = false; for (const element of [note, button, quit]) element.hidden = true; lead.hidden = false; lead.setAttribute('role', 'alert'); lead.textContent = ends[name] || ends.unavailable; over.hidden = false; over.focus(); };
   const call = async (path, body) => {
     const response = await fetch(api + path, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
     const data = await response.json();
-    if (!response.ok) throw Object.assign(new Error(data.error), { told: String(data.error) });
+    if (!response.ok) throw Object.assign(new Error(data.error), { told: String(data.error), reason: data.reason });
     return data;
   };
   const failed = error => {
@@ -46,14 +47,14 @@ const RUN = String.raw`function (words, ends, home, exit) {
     if (['confirm_required', 'signed_out'].includes(code)) return end('expired');
     if (code && !(code in words)) return end(code);
     say(''); card.hidden = false;
-    tell(code || 'offline');
+    tell(code || 'offline', error.reason);
   };
   // first は、開いてすぐの1回。途中の記録がもう無ければ（戻るで開き直したなど）、知らせずに「アカウントの管理」へ戻す
   async function create(first) {
     if (busy) return;
     wait(true); tell(''); say('');
     card.hidden = !!first;
-    const slow = first && setTimeout(() => { say('opening'); card.hidden = false; }, 3000);
+    const opening = first, slow = first && setTimeout(() => { say('opening'); card.hidden = false; }, 3000);
     try {
       let given = kept && Date.now() - kept.at < 30000 ? kept : null;
       const again = !!given;
@@ -64,9 +65,10 @@ const RUN = String.raw`function (words, ends, home, exit) {
         given = { options, at: Date.now() };
       }
       const { options } = given, asked = Date.now();
+      first = false; // ここから先の失敗は、黙って戻さずに知らせる
       let made;
       clearTimeout(slow);
-      if (first) { say(''); card.hidden = true; }
+      if (opening) { say(''); card.hidden = true; }
       try {
         made = await navigator.credentials.create({ publicKey: {
           ...options, timeout: 55000 - (asked - given.at), // Auth0 の値は60秒で切れる。切れたあとに、使えないパスキーを保存させない
@@ -84,7 +86,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
         const refused = Date.now() - asked < 1000;
         if (refused && again) { tell('busy'); return; }
         if (refused) kept = given;
-        if (!refused || !first) say('stopped'); // 開いてすぐ断られたときは、本人は取りやめていない
+        if (!refused || !opening) say('stopped'); // 開いてすぐ断られたときは、本人は取りやめていない
         return; // 取りやめたか、時間が切れた。ボタンで、もう一度出せる
       }
       if (!made) return;
@@ -96,6 +98,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
       } catch (error) {
         // 登録できなかったものは、端末の一覧から消してもらう（対応する保存先だけ）
         if (error.told && !['not_sure', 'internal'].includes(error.told)) await PublicKeyCredential.signalUnknownCredential?.({ rpId: options.rp.id, credentialId: made.id }).catch(() => {});
+        if (error.told === 'not_added' && Date.now() - given.at > 60000) error.told = 'late'; // Auth0 の値は60秒で切れる。時間切れを守らない端末がある
         if (error.told && error.told !== 'internal') { say(''); throw error; }
         return end('not_sure'); // 返事だけが届かなかった
       }

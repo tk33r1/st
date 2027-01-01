@@ -2114,7 +2114,10 @@ async function registerPasskey(request, env, log, ctx) {
   try { id = await finishPasskey(env, await unseal(env, user.id, data.token, 'token'), data.session, credential); }
   catch (error) {
     log('passkey_add_failed', String(error?.message).slice(0, 80), error?.reason || '');
-    if (error?.status >= 400 && error.status < 500) throw new HttpError(400, 'not_added');
+    if (error?.status >= 400 && error.status < 500) { // 断った理由の番号（A0E-400-0003 など。無ければ HTTP の番号）を、画面に出す。本人が書いてくれれば、ログを見なくても調べられる
+      note(request, { result: 'not_added' });
+      return json({ error: 'not_added', reason: /A0E-[\w-]{1,20}/.exec(error.reason)?.[0] || String(error.status) }, 400);
+    }
   }
   // 返事だけが届かなかったときは、できていることがある。一覧で確かめる。ID の形が一覧と違っても、作ったものを見つける
   const found = await passkeysOf(env, data.sub).catch(error => { log('passkey_unknown', String(error?.message).slice(0, 80)); return null; });

@@ -2240,7 +2240,7 @@ test('パスキーを追加: 未確認のパスキーが残っていれば、先
   assert.match((await (await me.send('GET', '/user/code?p=account')).text()), /./); assert.match((await me.send('GET', '/user/code?p=account')).headers.get('Content-Security-Policy'), /form-action 'self' https:\/\/passkey\.auth\.example\.test;/);
   const answer = await codeAnswer(me, { code: /\n(\d{6})\n/.exec(ctx.auth0.mails.at(-1).text)[1] }); assert.equal(answer.headers.get('Location'), PLACE + '/?l=ja'); assert.equal((await place(me)).status, 200);
   // 断られたら、もう一度選べる
-  ctx.auth0.addStatus = 400; assert.deepEqual(await place(me, '/verify', MADE), { status: 400, error: 'not_added' }); assert.equal((await place(me)).error, 'passkey_unavailable'); delete ctx.auth0.addStatus;
+  ctx.auth0.addStatus = 400; assert.deepEqual(await place(me, '/verify', MADE), { status: 400, error: 'not_added', reason: 'A0E-400' }); assert.equal((await place(me)).error, 'passkey_unavailable'); delete ctx.auth0.addStatus;
   // 返事だけが届かなくても、できていれば足したことにする
   assert.equal((await place(me)).status, 200); ctx.auth0.addLost = path => !!path; assert.deepEqual(await place(me, '/verify', MADE), { status: 200, made: true }); assert.ok(okKeys(ctx).includes('passkey|usb') && !okKeys(ctx).includes('passkey|odd')); assert.equal(await done(), '/account/#account=passkey-added');
   // パスワードで確かめた人にも、未確認のパスキーが残っていれば聞く。入った時刻が古ければ、SIGN_IN_TIME を止めていても断る

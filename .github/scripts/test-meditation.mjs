@@ -683,11 +683,22 @@ test('パスキーを作るページは、開いたらすぐ端末の画面を�
   const stopped = page.getByText('パスキーは、まだ追加されていません。'); await stopped.waitFor(); assert.equal(await page.getByText('キャンセル').isVisible(), true); // 押さなくても出し、取りやめた
   await button.click();
   await saving.waitFor(); assert.equal(await stopped.isVisible(), false); assert.equal(await button.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), false);
-  answer(400, { error: 'not_added' });
-  await page.getByText('登録できませんでした。').waitFor(); assert.equal(await saving.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), true);
+  answer(400, { error: 'not_added', reason: 'A0E-400-0003' });
+  await page.getByText('登録できませんでした。もう一度お試しください。 (A0E-400-0003)').waitFor(); assert.equal(await saving.isVisible(), false); assert.equal(await page.getByText('キャンセル').isVisible(), true);
   await button.click(); await saving.waitFor(); assert.equal(await page.getByText('登録できませんでした。').isVisible(), false);
   answer(200, { made: true });
   await page.waitForURL('https://tk.st/user/api/passkey/new/done?panel=1');
+  // 開いてすぐの1回でも、端末で作ったあとの失敗は、黙って戻さずに知らせる
+  const other = await page.context().newPage(), key = await page.context().newCDPSession(other); await key.send('WebAuthn.enable');
+  await key.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'usb', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await other.route('**/*', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/') { const made = passkeyPage({}, { ja: true, home: 'https://tk.st' }); return route.fulfill({ headers: Object.fromEntries(made.headers), body: await made.text() }); }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (path.endsWith('/verify')) return route.fulfill({ status: 403, headers: cors, json: { error: 'confirm_required' } });
+    return route.fulfill({ headers: cors, json: { options: { challenge: b64('0123456789abcdef'), rp: { id: 'auth.tk.st', name: 'tk.st' }, user: { id: b64('b'), name: 'b', displayName: 'b' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], excludeCredentials: [] } } });
+  });
+  await other.goto(PLACE + '/'); await other.getByText('時間が切れました。もう一度始めてください。').waitFor(); await other.close();
 });
 
 test('ZENモードは同じタブで復元し、別の利用者への切り替えで解除する', async t => {
