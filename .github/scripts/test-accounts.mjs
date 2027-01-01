@@ -308,6 +308,24 @@ test('メール認証の再接続: 確認後にだけ本人のアドレスで調
   assert.deepEqual(ctx.removed, []);
 });
 
+test('管理画面の接続結果は既存パスキー・新規作成・方法不明・外部サービスを区別する', async () => {
+  for (const [keys, expected] of [
+    [[OLDKEY()], 'linked-passkey'], [[NEWKEY()], 'passkey-added'],
+    [[OLDKEY(), NEWKEY()], 'linked'], [[{ id: 'passkey|a', type: 'passkey' }], 'linked'], [[], 'linked']
+  ]) {
+    const ctx = setup(RESCUE), me = browser(ctx);
+    await me.signIn(google);
+    const start = await me.start({ intent: 'link', method: 'passkey', page: 'account' });
+    ctx.auth0.methods = [200, keys];
+    assert.equal((await me.finish(start, KEYED)).split('#account=')[1].replace(/-shut$/, ''), expected);
+  }
+  for (const [method, identity] of [['google', google], ['github', github], ['line', { sub: 'line|U1' }]]) {
+    const ctx = setup({ ...MANAGEMENT, AUTH0_LINE_CONNECTION: 'line', AUTH0_GITHUB_CONNECTION: 'github' }), me = browser(ctx);
+    await me.signIn(passkey);
+    assert.equal(await me.finish(await me.start({ intent: 'link', method, page: 'account' }), identity), ORIGIN + '/account/#account=linked-' + method);
+  }
+});
+
 test('メール認証の再接続: 未登録なら新規作成。未確認のアドレスは検索せず、照会失敗でも登録や削除を決めつけない', async () => {
   const ctx = setup(MANAGEMENT), me = browser(ctx), addr = 'first@example.com';
   ctx.auth0.emails = { [google.sub]: addr, 'auth0|else': addr };

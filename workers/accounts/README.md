@@ -72,7 +72,7 @@ tk.st のアカウント。サインイン（Auth0）、セッション、MAGI �
 | --- | --- |
 | ボタン | `index.html` の `ACCOUNT_PUBLIC` を `false` にする |
 | 新しいサインイン | `wrangler.toml` の `LOGIN_ENABLED` を `"false"` にして出し直す。サインイン済みの人の同期・サインアウト・データとアカウントの削除は続く |
-| 2つ目のパスキーを作るページ | `PASSKEY_ADD` を `"false"` にして出し直す。Auth0 が断り続けるとき（ログの `passkey_add_failed`・`passkey_add_refused`）。止めている間は、2つ目からのパスキーは、別の端末のパスキーで入ったときにだけ足せる。足してあるパスキーは、そのまま使える |
+| 2つ目のパスキーを作るページ | `PASSKEY_ADD` を `"false"` にして出し直す。Auth0 が断り続けるとき（ログの `passkey_add_failed`・`passkey_add_refused`）。止めている間は、2つ目からのパスキーの追加を案内しない。足してあるパスキーは、そのまま使える |
 | パスキー追加時の表示設定引き継ぎ | `PASSKEY_DISPLAY` を `"false"` にして出し直す（段階2A の切戻し先: コミット `3d1271ad9985ec79d555bdee2b0176e936f59725` / Version ID `724a2d6e-6f90-4e28-87c3-1c4faa287aec`）。新旧どちらの取引形式も読んだまま、新規の取引への表示設定の保存だけを止める（切戻し時も新形式の取引が完了・失効するまでこの版を使う） |
 | 管理モーダル（`account.tk.st`） | 先にトップページの入口を旧 `/account/` に戻し、進行中の本人確認が失効してから `wrangler.toml` の `PANEL_ORIGIN` を空にして出し直す（`PANEL_ORIGIN` 1つで CORS と `account.tk.st/return` の両方を制御しているため、本人確認が残っている間に空にすると戻り先が 404 になる）。その後に `account.tk.st` の Custom Domain を外す |
 | Cookie の入れ替え | `COOKIE_TURN` を `"false"` にして出し直す。本人が次々にサインアウトになるとき（ログの `old-cookie-out` が続く）。止めても、サインインは続く |
@@ -110,6 +110,8 @@ Auth0 で Management API の権限を足したときや、鍵を替えたとき�
 2. Auth0: 独自ドメイン `auth.tk.st` を付ける（2026-12-23 に確認済み）。Cloudflare の DNS の CNAME はプロキシを切ったまま（DNS のみ）、消さずに残す（証明書の更新に要る）
 3. Auth0: Google の接続に、自分の Google Cloud の OAuth クライアントを設定する。リダイレクト URI は `https://auth.tk.st/login/callback`（Auth0 の共用キーは試験用で、独自ドメインとは併用できない）。GitHub の接続には、GitHub の Settings > Developer settings > OAuth Apps で作ったアプリを設定する。Authorization callback URL は同じ `https://auth.tk.st/login/callback`、Permissions は何も選ばない（公開プロフィールだけを受け取る）。LINE の接続には、LINE Developers で作った LINE ログインのチャネルを設定する。コールバック URL は同じで、チャネルを「公開」にするまで作った本人しか入れない
 4. Auth0: データベース接続のパスキーを有効にする（パスワードも使える）。Attributes の Email で「Verify email on sign up」をオン、方法を OTP にする（コードを入れるまで利用者ができない。切ると、他人のアドレスで先に作れてしまうので切らない）。ほかの接続はこのアプリで切る
+   - データベース接続の Passkey 設定で **Local Enrollment** だけをオフにする。スマホの QR で本人確認したあと、今の端末への保存は提案しない。パスキー自体と Progressive Enrollment（パスワードで入ったあとの案内）は変更しない。追加はアカウント管理の「パスキーを追加」から行う。
+   - 確認時は、別の端末のパスキーでサインイン・再接続し、作成の提案を挟まず元の画面に戻り、鍵の数が変わらないことを確かめる。明示的に追加するときだけ、本人確認後に保存先を選ぶ。
    - 画面の文言は、Branding > Universal Login > Edit text and translations で、日本語も英語も「サインイン」（Sign in）にそろえる。`login-id` の `forgotPasswordText`（「アカウントにサインインできませんか？」/ Can't sign in to your account?）は、`/account/` とメールの文が名前で引用しているので、変えたら `account/account.js` と `src/mail.js` も直す。既定に戻すと「ログイン」になる
    - 説明の文は、テナント名（`${companyName}`）を使わず「tk.st」と書き、新しく作る操作は「新規作成」と呼ぶ（2026-12-29 の本人の決定）。変えるのは次のとおり。`pageTitle` は、うしろの「| ${clientName}」を残す。
 

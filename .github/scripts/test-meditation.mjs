@@ -411,6 +411,35 @@ test('管理画面で追加を直接始め、10分経過・コード必須・従
   assert.deepEqual(api.cspViolations, []);
 });
 
+test('管理画面で既存パスキーの接続と新規作成を区別し、作成できないときはQRでの追加を案内しない', async t => {
+  const { page, manage } = await accountPage(t);
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.evaluate(() => localStorage.setItem('tk.language', 'ja'));
+  await page.goto(manage);
+  const key = page.locator('[data-value=passkey]');
+  await page.locator('.account-section-note').waitFor();
+  assert.match(await key.innerText(), /既存のパスキーを接続/);
+  await key.click();
+  await page.locator('[data-value=add-start]').waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes('a@example.com'));
+  assert.match(await page.innerText('main'), /パスキーを使用して続行する.*初めて.*新規登録/s);
+  const state = { adds: true, passkey: true, passkeys: [{ id: 'k1', store: 'Windows Hello' }] };
+  await page.route('**/user/api/passkey', r => r.fulfill({ json: state }));
+  await page.route('**/user/api/session', r => r.fulfill({ json: { user: { ref: 'alice', methods: ['google', 'passkey'] }, methods: ['google', 'passkey'], enabled: true } }));
+  for (const [result, message] of [['linked-passkey', '既存のパスキーを接続しました。'], ['passkey-added-shut', '新しいパスキーを作成しました。'], ['linked-google', 'Googleを接続しました。'], ['linked', 'サインイン方法を接続しました。']]) {
+    await page.evaluate(() => sessionStorage.setItem('tk.account.flow', String(Date.now())));
+    await page.goto(manage + '?' + result + '#account=' + result);
+    await page.getByText(message, { exact: false }).waitFor();
+    await key.waitFor();
+    assert.match(await key.innerText(), /新しいパスキーの保存先/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }
+  state.adds = false;
+  await page.goto(manage + '?disabled');
+  await page.getByText('Windows Hello').waitFor();
+  assert.equal(await key.count(), 0);
+});
+
 // 本体で行った設定変更が管理画面にも伝わる。
 const changePreference = (page, key, value) => page.evaluate(([key, value]) => {
   localStorage.setItem(key, value);

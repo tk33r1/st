@@ -370,9 +370,6 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 }
 
 #account-options .account-remove { width: auto; margin: var(--space-8) auto 0; justify-content: center; color: var(--account-danger); font-size: var(--fs-sm) }
-.account-steps-title { margin: var(--space-12) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text-color) }
-.account-steps { margin: var(--space-8) 0 var(--space-20); padding-left: 1.6em; color: var(--secondary-color); font-size: var(--fs-sm); line-height: var(--leading-body) }
-.account-steps li + li { margin-top: var(--space-6) }
 
 .account-qr { display: block; width: 200px; height: 200px; margin: 0 auto var(--space-16); border-radius: var(--radius-md) }
 #account-options .account-key { margin: 0 0 var(--space-10); color: var(--text-color); font: 600 var(--fs-md)/var(--leading-body) var(--font-mono); text-align: center; overflow-wrap: anywhere; user-select: all }

@@ -894,7 +894,7 @@
     summary.textContent = linking ? tr('Used this email before?', '以前にこのアドレスで登録した場合') : tr('Trouble signing in?', 'サインインできない場合');
     details.append(summary);
     for (const message of linking ? [
-      tr('On the sign-up page, choose Sign in. Use your existing passkey, including on another device, or your password. After linking, return here to add a new passkey.', '新規登録画面が出たら「サインイン」を選び、以前のパスキーかパスワードで入ります。パスキーを保存した別の端末も使えます。接続後、この画面から新しいパスキーを追加できます。'),
+      tr('On the sign-up page, choose Sign in. If your passkey is on your phone, choose another device and scan the QR code. You can also sign in with your password and create a passkey here later.', '新規登録画面が出たら「サインイン」を選びます。スマホに保存したパスキーを使うには、別の端末を選び、スマホでQRコードを読み取ります。パスワードで接続してから、ここでパスキーを作ることもできます。'),
       tr('Lost your passkey? Choose “Can’t sign in to your account?” to set a password if needed. You may also need a recovery code. If the method belongs to another account, the two accounts stay separate.', 'パスキーを失くしてパスワードもない場合は「アカウントにサインインできませんか？」からパスワードを設定します。リカバリーコードが必要な場合もあります。別のアカウントの登録は統合されません。')
     ] : [
       tr('Use the same provider as before. Another method may create a separate account.', '前回と同じ方法をお試しください。別の方法では新しいアカウントが作られる場合があります。'),
@@ -978,7 +978,12 @@
       if (accountAdding === 'open' && method !== 'passkey') return accountStart('link', method, undefined, value);
       showAccountView('add-' + method);
     };
-    const addTitle = () => adding && adding !== 'passkey' ? tr(`Add ${rowName(adding)}`, `${rowName(adding)} を追加`) : adding && addKind() === 'password' ? tr('Add a password', 'パスワードを追加') : tr('Add a passkey', 'パスキーを追加');
+    const createTitle = tr('Create a new passkey', '新しいパスキーを作成');
+    const addTitle = () => {
+      if (!adding) return createTitle;
+      if (adding !== 'passkey') return tr(`Connect ${rowName(adding)}`, `${rowName(adding)} を接続`);
+      return addKind() === 'password' ? tr('Add a password', 'パスワードを追加') : tr('Connect or create a passkey', 'パスキーの接続・新規作成');
+    };
     // 本人確認は、パスキーがあればパスキー、無ければメールアドレスとパスワード。分からないときは、どちらでも通じる言い方にする
     const passkeyGuide = () => accountAdds === undefined ? signAgain : accountAdds ? (accountPasskey === false ? (coding ? tr('Then sign in again with your email and password.', '次に、メールアドレスとパスワードで再サインインします。') : tr('Sign in again with your email and password.', 'メールアドレスとパスワードで再サインインします。'))
         + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
@@ -991,9 +996,14 @@
       if (!adding) return passkeyGuide();
       if (adding !== 'passkey') return tr(`On the next page, choose the ${rowName(adding)} account to add.`, `次の画面で、追加する ${rowName(adding)} のアカウントでサインインしてください。`);
       const email = accountEmail.ref === owner && accountEmail.value;
+      if (addKind() === 'passkey') {
+        const target = email ? tr(`Choose the passkey for ${email}. `, `${email} 用のパスキーを選んでください。`) : '';
+        return tr('Already have a passkey? Choose “Continue with a passkey” to connect it. ', '以前作ったパスキーは「パスキーを使用して続行する」で接続できます。')
+          + target + tr('If this is your first time registering this email, choose Sign up.', 'このメールアドレスでの登録が初めてなら「新規登録」に進みます。');
+      }
       return (email ? tr(`Use ${email}. `, `${email} を使ってください。`) : '')
         + tr('If you’ve registered this email before, sign in. Otherwise, choose Sign up.', '登録したことがある場合は「サインイン」、初めての場合は「新規登録」に進みます。')
-        + (addKind() === 'password' ? tr(' To set a password during sign-up, continue without a passkey.', '新規登録でパスワードを設定するときは、パスキーなしで進みます。') : '');
+        + tr(' To set a password during sign-up, continue without a passkey.', '新規登録でパスワードを設定するときは、パスキーなしで進みます。');
     };
     const accountName = () => [user.name || tr('Signed in', 'サインイン中'), ...user.methods.map(methodName)].join(' · ');
     const big = (...args) => { const button = row(...args); button.className = 'account-button'; return button; };
@@ -1069,7 +1079,7 @@
           divider.append(Object.assign(document.createElement('span'), { textContent: tr('or', 'または') }));
           accountOptions.append(divider);
         }
-        const btn = hint(big('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Password or passkey', 'パスワードまたはパスキー'));
+        const btn = hint(big('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', undefined, 'email'), undefined, 'key'), tr('Existing passkey or password', '登録済みのパスキーまたはパスワード'));
         addBadge(btn, 'passkey');
         if (!fromMagi) big('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', undefined, 'email-signup'));
       }
@@ -1130,15 +1140,6 @@
         ...ready ? ['add-start', tr('Continue', '進む'), () => accountStart('link', adding, undefined, 'add-start')]
           : ['add-confirm', tr('Continue', '本人確認に進む'), () => accountStart('add', adding, undefined, 'add-confirm')], false);
       if (ready && adding === 'passkey') accountHelp(accountOptions, true);
-    } else if (accountView === 'passkey' && accountPasskeys.length && accountAdds === false) {
-      title(tr('Add a passkey', 'パスキーを追加'));
-      text(tr('On the device you want to add:', '追加したい端末で、次の順に進みます。'), 'account-steps-title');
-      const steps = document.createElement('ol'); steps.className = 'account-steps';
-      for (const step of [tr('Open tk.st, choose Sign in, then “Continue with email”.', 'tk.st の「サインイン」で「メールアドレスで続ける」を押します。'),
-        tr('Continue with a passkey, choose another device, and scan the QR code with the device that has your passkey.', '「パスキーを使用して続行する」で別の端末を選び、QR コードを、パスキーがある端末で読み取ります。'),
-        tr('Create a passkey when asked.', '出てきた画面で、パスキーを作ります。')]) steps.append(Object.assign(document.createElement('li'), { textContent: step }));
-      accountOptions.append(steps);
-      big('cancel', tr('Back', '戻る'), () => showAccountView('manage'));
     } else if (accountView === 'all-out') {
       confirmView(tr('Sign out everywhere?', 'すべての端末からサインアウトしますか？'),
         tr('This includes this browser and all MAGI apps. ' + (accountTotp?.on ? 'Every browser will need an authenticator code next time. ' : '') + 'Data on other devices and sign-ins with providers like Google stay there.',
@@ -1151,7 +1152,7 @@
         () => showDevices(),
         'device-out-confirm', tr('Sign out', 'サインアウト'), () => accountSignOutDevices(one && accountDevice.id));
     } else if (accountView === 'passkey' && !coding) {
-      confirmView(tr('Add a passkey', 'パスキーを追加'),
+      confirmView(createTitle,
         passkeyGuide(),
         () => showAccountView('manage'),
         'passkey-start', tr('Continue', accountAdds === false ? '進む' : '本人確認に進む'), () => accountStart('passkey', undefined, undefined, 'passkey-start'), false);
@@ -1614,15 +1615,15 @@
           own ? 'method-' + method : 'link-' + method, () => own ? showAccountView('method-' + method) : openAdd(method, 'link-' + method, email && 'password')), own && baseAal());
         if (!email || !offered.includes(method) || accountPasskeys.length) continue;
         const key = tr('Passkey', 'パスキー'), missing = tr('Not added', '未登録');
-        if (!own) methods(key, missing, 'key', 'passkey', () => openAdd('passkey', 'passkey', 'passkey'));
+        if (!own) methods(key, tr('Connect an existing passkey or create one', '既存のパスキーを接続、または新規作成'), 'key', 'passkey', () => openAdd('passkey', 'passkey', 'passkey'));
         else if (accountPasskey === 'asking') methods(key, tr('Checking…', '確認しています…'), 'key');
         else if (accountPasskey === true) {
           const canRemove = accountPasskeyRemovable && account.enabled, added = tr('Added', '登録済み');
           methods(key, canRemove ? withSignIn(added) : added, 'key', canRemove && 'passkey-remove', () => removeKey({ all: true }));
         } else if (accountPasskey === false && accountAdds && accountAdding !== 'code') {
           const detail = accountGate === 'none' ? tr('Not added · Creating one turns off your password. ', '未登録・作るとパスワードはオフになります。') + (told ? '' : signAgain) : told ? missing : withSignIn(missing);
-          methods(key, detail, 'key', 'passkey', () => accountStart('passkey', undefined, undefined, 'passkey'));
-        } else methods(key, accountPasskey === null ? '' : missing, 'key', 'passkey', () => showAccountView('passkey'));
+          methods(createTitle, detail, 'key', 'passkey', () => accountStart('passkey', undefined, undefined, 'passkey'));
+        } else methods(accountPasskey === false ? createTitle : key, accountPasskey === null ? '' : missing, 'key', 'passkey', () => showAccountView('passkey'));
       }
       if (accountPasskeys.length) {
         const keys = section(tr('Passkeys', 'パスキー'));
@@ -1633,7 +1634,7 @@
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
         // パスキーがあれば、説明の画面をはさまずに、本人確認へ進む
-        keys(tr('Add a passkey', 'パスキーを追加'), accountAdds ? signAgain : '', '', 'passkey', () => accountAdds ? accountStart('passkey', undefined, undefined, 'passkey') : showAccountView('passkey'));
+        if (accountAdds) keys(tr('Add a passkey', 'パスキーを追加'), tr('Verify your identity, then choose where to save a new passkey.', '本人確認のあと、新しいパスキーの保存先を選びます。'), '', 'passkey', () => accountStart('passkey', undefined, undefined, 'passkey'));
         // リカバリーコードはアカウントに1つなので、パスキーがいくつあっても1行だけ。無い人には、次にパスキーで入ったときに渡るので出さない。認証アプリのある人は、認証アプリの欄で作り直す
         if (accountCodesLeft && !accountTotp?.on) keys(tr('Make a new recovery code', 'リカバリーコードを作り直す'), withSignIn(tr('If you lost it', 'コードを失くしたとき')), '', account.enabled && 'codes', () => accountStart('codes', undefined, undefined, 'codes'));
       }
@@ -1722,9 +1723,14 @@
       const good = account.user && own({
         'signed-in': tr('Signed in.', 'サインインしました。'),
         created: tr('Your account is ready.', 'アカウントを作成しました。'),
-        linked: tr('Added.', '追加しました。'),
+        linked: tr('Sign-in method connected.', 'サインイン方法を接続しました。'),
+        'linked-google': tr('Google connected.', 'Googleを接続しました。'),
+        'linked-github': tr('GitHub connected.', 'GitHubを接続しました。'),
+        'linked-line': tr('LINE connected.', 'LINEを接続しました。'),
+        'linked-passkey': tr('Existing passkey connected.', '既存のパスキーを接続しました。'),
+        'linked-email': tr('Email sign-in connected.', 'メールアドレスでのサインインを設定しました。'),
         ...removedNotes(),
-        'passkey-added': tr('Passkey added.', 'パスキーを追加しました。'),
+        'passkey-added': tr('New passkey created.', '新しいパスキーを作成しました。'),
         'passkey-done': shut ? tr('Done.', '完了しました。') : tr('Done. If you weren’t asked to create a passkey, try again in about 30 days.', '完了しました。パスキーを作る画面が出なかったときは、30日ほどあとにお試しください。')
       }, result);
       const confirmViewName = !!account.user && /^confirm-(unlink-[a-z]+|add-[a-z]+|passkey-remove|email|password-open|totp-add|codes)$/.test(result) && (result !== 'confirm-passkey-remove' || !!savedPasskey());

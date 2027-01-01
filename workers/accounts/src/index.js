@@ -803,6 +803,17 @@ async function openSession(request, env, userId, by, key = null) {
 
 // パスワードの有無を聞くトークンのせいで断られたときの名前。本人の操作では出ない。許可が無いとき（access_denied のことがある）は、画面を出さずにすぐ断られる（2026-12-25 に本物で確認）
 const API_REFUSALS = ['unauthorized_client', 'invalid_request', 'invalid_scope', 'invalid_target', 'consent_required', 'interaction_required'], REFUSED_AT_ONCE = 30_000;
+// 管理画面に返す完了文だけを選ぶ。接続の可否や、どのパスキーを信用するかの判定には使わない。
+function linkNotice({ method, via }, list, started) {
+  if (['google', 'github', 'line'].includes(method)) return 'linked-' + method;
+  if (method !== 'passkey') return 'linked';
+  if (!list?.length) return via === 'password' ? 'linked-email' : 'linked';
+  // 今回作られた鍵と、以前からある鍵を区別できるときだけ具体的に伝える。
+  if (list.length === 1 && list[0].created >= started && list[0].created <= Date.now() + 5000) return 'passkey-added';
+  if (via === 'passkey' && list.every(key => key.created && key.created < started)) return 'linked-passkey';
+  return 'linked';
+}
+
 async function callback(request, env, log, ctx) {
   const params = new URL(request.url).searchParams;
   const done = [cookie(BROWSER, '', 0)];
@@ -866,7 +877,8 @@ async function callback(request, env, log, ctx) {
     const all = result === 'linked' && identity.method === 'passkey' ? await trustKeys(env, transaction.user_id, { sub: identity.sub, started, via: identity.via, sure: !known }, log) : null;
     // 足した人が本人とは限らないので、前からある方法のアドレスに知らせる
     if (result === 'linked') await (known ? tellNew(transaction.user_id, all) : later(ctx, notify(env, transaction.user_id, (await subsOf(env, transaction.user_id)).filter(sub => sub !== identity.sub), 'method-added', log, { method: identity.method })));
-    const response = back(result === 'linked' ? await told(transaction.user_id, result, (await currentUser(request, env))?.hash) : result, done);
+    const notice = result === 'linked' && [PAGES.account, PAGES.panel].includes(pageOf(state)) ? linkNotice(identity, all, started) : result;
+    const response = back(result === 'linked' ? await told(transaction.user_id, notice, (await currentUser(request, env))?.hash) : result, done);
     return result === 'linked' && !known && identity.method === 'passkey' ? withCode(request, env, transaction.user_id, response, { started, lang }, log) : response;
   }
 
