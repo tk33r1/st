@@ -341,7 +341,7 @@
       try { await sent; } catch (error) { if (error.status !== 401) return { ...current, user: null }; }
       current = { ...current, user: null };
     }
-    if (localStorage.getItem(key) === gone) localStorage.removeItem(key);
+    if (safeGet(key) === gone) safeSet(key, null);
     return current;
   }
   async function refreshAccount({ afterDelete = false } = {}) {
@@ -499,7 +499,7 @@
     try { passwordless() ? sessionStorage.setItem(accountBareKey, account.user.ref) : sessionStorage.removeItem(accountBareKey); } catch (_) {}
     try {
       if (!account?.user) await refreshAccount(); // 終わっていないサインアウトを、先に終わらせる
-      if (localStorage.getItem('tk.account.gone') !== null) throw new Error('sign_out_pending');
+      if (!embedded && safeGet('tk.account.gone') !== null) throw new Error('sign_out_pending');
       if (embedded && !await prepare()) {
         accountBusy = false; accountBusyValue = ''; renderAccount(true, buttonValue);
         return;

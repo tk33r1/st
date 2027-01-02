@@ -1764,3 +1764,52 @@ test('管理画面からの移動が黙って止められ、待つ間に別の�
   await hide('visible');
   await panel.locator('[data-value=panel-continue]').waitFor({ timeout: 3000 });
 });
+
+test('管理画面の別タブサインアウトがオフラインでもモーダルを閉じ、利用者不一致のlogout/prepareで固まらない', async t => {
+  const { page, home, open, panel, signOut, errors } = await panelFixture(t);
+  await open();
+  await panel.locator('[data-value=profile]').waitFor();
+  // オフラインのまま別タブでサインアウトが起きた場合でも、親が即座に check を送りモーダルが閉じる
+  await page.route(home + '/user/api/session', route => route.abort());
+  await page.evaluate(() => {
+    const tabs = new BroadcastChannel('magi-tabs');
+    tabs.postMessage({ signedOut: 'alice' });
+    tabs.close();
+  });
+  await page.locator('#manage-panel').waitFor({ state: 'detached' });
+  await page.unroute(home + '/user/api/session');
+
+  // 親側が先に未サインインへ変わった直後に子から logout / prepare が届いても、黙殺で固まらず閉じる
+  await page.evaluate(() => refreshAccount());
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  await open();
+  await panel.locator('[data-value=logout]').waitFor();
+  await page.evaluate(() => { account = { ...account, user: null }; });
+  await panel.locator('[data-value=logout]').click();
+  await page.locator('#manage-panel').waitFor({ state: 'detached' });
+
+  await page.evaluate(() => refreshAccount());
+  await page.waitForFunction(() => account?.user?.ref === 'alice');
+  await open();
+  await panel.locator('[data-value=delete]').waitFor();
+  signOut();
+  await page.evaluate(() => { account = { ...account, user: null }; });
+  await panel.locator('[data-value=delete]').click();
+  await page.locator('#manage-panel').waitFor({ state: 'detached', timeout: 5000 });
+  assert.deepEqual(errors, []);
+});
+
+test('管理画面でlocalStorageが制限されていても本人確認を開始できる', async t => {
+  const { page, open, panel, errors } = await panelFixture(t);
+  await open();
+  await panel.locator('[data-value=delete]').waitFor();
+  await panel.locator(':root').evaluate(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() { throw new DOMException('Blocked', 'SecurityError'); },
+    });
+  });
+  await panel.locator('[data-value=delete]').click();
+  await page.getByText('Verify').waitFor();
+  assert.deepEqual(errors, []);
+});

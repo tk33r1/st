@@ -10769,7 +10769,7 @@ function cleanAgentAlternativesItem(item) {
       // Don't take focus from a field the visitor started typing in during the ~1s boot (the MAGI
       // input, the search box…): moving it collapses the MAGI composer and drops their keystrokes.
       const typingIn = document.activeElement;
-      if (!settingsDialog.open && !accountDialog.open && !(typingIn && typingIn !== DOM.input && typingIn.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) DOM.input.focus({ preventScroll: true });
+      if (!document.querySelector('dialog[open]') && !(typingIn && typingIn !== DOM.input && typingIn.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) DOM.input.focus({ preventScroll: true });
       updateCaret();
       booted = true;
 
@@ -20557,7 +20557,7 @@ async function accountRestoreDraft(known = false) {
         accountDialog.close();
       }
       account = current;
-      if (openPanel && openPanel.owner !== current.user?.ref) openPanel.check();
+      if (openPanel && openPanel.owner !== current.user?.ref) openPanel.check(current.user?.ref || '');
       // パスワードを変えたので、サーバーがサインインを終わらせた。理由を知らせる（決めて戻ってきたとき（after）は、initAccount が次にすることと一緒に出す）
       if (openPanel && (current.ended || current.why === 'safety')) openPanel.told = true;
       if (current.ended) after || showToast(accountEndedNote(), 'info');
@@ -20848,8 +20848,13 @@ async function accountRestoreDraft(known = false) {
       cancel.className = 'ds-btn';
       wait.append(label, cancel);
       dialog.append(wait, frame);
-      let ready = false, gone = false, prepared = false;
+      let ready = false, gone = false, prepared = false, notified = owner;
       const send = (type, props = {}) => frame.contentWindow?.postMessage({ type: 'tk-panel:' + type, ...props }, panelOrigin);
+      const check = (ref = null) => {
+        if (ref !== null && notified === ref) return;
+        notified = ref;
+        send('check');
+      };
       const timer = setTimeout(() => {
         if (ready) return;
         label.textContent = tr('Could not open your account. Close and try again.', '管理画面を開けませんでした。閉じてもう一度お試しください。');
@@ -20917,10 +20922,14 @@ async function accountRestoreDraft(known = false) {
           refreshAccount().catch(() => {});
           return;
         }
-        if (owner !== account?.user?.ref) return;
-        if (type === 'tk-panel:prepare' && !prepared) {
+        if (owner !== account?.user?.ref) {
+          if (type === 'tk-panel:logout') close(true, 'session');
+          else if (type === 'tk-panel:prepare') { send('stay'); check(); }
+          return;
+        }
+        if (type === 'tk-panel:prepare') {
           syncCurrentToSaved();
-          if (!accountKeepDraft() && !accountDropDraft()) return send('stay');
+          if (!accountKeepDraft() && !accountDropDraft()) { forget(); return send('stay'); }
           keepTabs();
           prepared = true;
           try {
@@ -20935,7 +20944,7 @@ async function accountRestoreDraft(known = false) {
           accountLogout(event.data.all === true);
         }
       };
-      openPanel = { close, owner, check: () => send('check') };
+      openPanel = { close, owner, check };
       window.addEventListener('message', receive);
       cancel.onclick = () => close(false);
       dialog.addEventListener('cancel', event => {
@@ -21052,6 +21061,7 @@ async function accountRestoreDraft(known = false) {
     // 描き直しでフォーカスを動かすのは、開いた直後と、一覧の中にあったときだけ（自動の同期が「閉じる」などから奪わない）
     function renderAccount(opened = false, focusKey = '') {
       paintAccountButton();
+      if (openPanel && openPanel.owner !== account?.user?.ref) openPanel.check(account?.user?.ref || '');
       if (!accountDialog.open) return;
       const user = account?.user, owner = user?.ref;
       const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement.dataset.value : null);

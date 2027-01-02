@@ -4253,3 +4253,29 @@ test('管理モーダルからのパスキー追加でコード確認を挟む�
   const csp = codeRes.headers.get('Content-Security-Policy') || '';
   assert.match(csp, /form-action 'self' https:\/\/passkey\.auth\.tk\.st https:\/\/account\.tk\.st;/);
 });
+
+test('パスワード再設定メールの送信失敗後に枠の取消しが失敗しても502 mail_failedを返す', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), { DB } = ctx.env;
+  ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  await me.signIn(PWD);
+  await me.session();
+  ctx.auth0.resetStatus = 500;
+  const batch = DB.batch.bind(DB);
+  DB.batch = async list => {
+    if (list.some(s => String(s?.sql || '').includes('SET count = count - 1'))) throw new Error('forget_failed');
+    return batch(list);
+  };
+  const res = await me.send('POST', '/user/api/password/mail', { body: {} });
+  assert.equal(res.status, 502);
+  assert.deepEqual(await res.json(), { error: 'mail_failed' });
+});
+
+test('PANEL_ORIGIN無効時は/user/code?p=panelの戻り先とform-actionを/account/へフォールバックする', async () => {
+  const ctx = setup({ ...MANAGEMENT, PANEL_ORIGIN: '' }), me = browser(ctx);
+  const res = await me.send('GET', '/user/code?p=panel', { site: 'none' });
+  assert.equal(res.status, 410);
+  const html = await res.text();
+  assert.match(html, /href="\/account\/"/);
+  assert.doesNotMatch(html, /account\.tk\.st/);
+  assert.doesNotMatch(res.headers.get('Content-Security-Policy') || '', /account\.tk\.st/);
+});

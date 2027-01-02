@@ -87,9 +87,9 @@ const json = (data, status = 200, cookies = []) => {
 // 戻るページは state の後ろに付けた印で決める（state は始めたときの hash と照合するので、書き換えると通らない）。印のない・知らないものはトップページ
 const APP_PATH = '/user/app', CODE_PATH = '/user/code', PAGES = { magi: '/magi-app/www/', account: '/account/', panel: PANEL + '/return' };
 const markOf = state => String(state || '').split('.');
-const pageOf = state => { const [, page] = markOf(state); return page === 'app' ? APP_PATH : Object.hasOwn(PAGES, page) ? PAGES[page] : '/'; };
+const pageOf = (state, env) => { const [, page] = markOf(state); return page === 'app' ? APP_PATH : page === 'panel' && env && !panelActive(env) ? PAGES.account : Object.hasOwn(PAGES, page) ? PAGES[page] : '/'; };
 const backToPage = (env, state, result, cookies = [], code = '') => {
-  const dest = pageOf(state);
+  const dest = pageOf(state, env);
   const headers = new Headers({ ...HEADERS, Location: `${dest === PAGES.panel ? dest : env.PUBLIC_ORIGIN + dest}#account=${result}${code && '&code=' + code}` });
   cookies.forEach(value => headers.append('Set-Cookie', value));
   return new Response(null, { status: 303, headers });
@@ -1171,7 +1171,7 @@ const inJapanese = (request, lang) => lang ? lang === 'ja' : /^ja\b/i.test(reque
 async function codeView(request, env) {
   const query = new URL(request.url).searchParams;
   const waiting = await env.DB.prepare(`SELECT intent, expires_at, json_extract(verifier, '$.page') AS page, json_extract(verifier, '$.mail') AS mail, json_extract(verifier, '$.tries') AS tries, json_extract(verifier, '$.totp') AS totp, json_extract(verifier, '$.rescue') AS rescue, json_extract(verifier, '$.ten') AS ten, json_extract(verifier, '$.lang') AS lang, json_extract(verifier, '$.verify') AS verify FROM login_transactions WHERE ${WAITING}`).bind(...await waitingKeys(request)).first();
-  const page = knownPage(waiting?.page) || pageIn(request), lang = knownLang(waiting?.lang) || langIn(request);
+  const rawPage = knownPage(waiting?.page) || pageIn(request), page = rawPage === 'panel' && !panelActive(env) ? 'account' : rawPage, lang = knownLang(waiting?.lang) || langIn(request);
   const params = new URLSearchParams();
   if (page) params.set('p', page);
   if (lang) params.set('l', lang);
@@ -1181,7 +1181,7 @@ async function codeView(request, env) {
     // 待っている行が無ければ、何のコードだったか分からない。「アカウントの管理」から始めた人には、どちらでも通る言い方にする
     verify: waiting ? waiting.verify : ['account', 'panel'].includes(page) && 'unknown',
     // やめたら、アプリには取り消したことを伝え、サイトではサインインの画面（本人確認なら「アカウントの管理」）に戻して、ほかの方法を選べるようにする
-    back: pageOf('.' + page) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : waiting?.verify ? '#account=manage' : '#account=sign-in'), status: waiting ? 200 : 410 });
+    back: pageOf('.' + page, env) + (page === 'app' ? '#account=' + (waiting ? 'denied' : 'expired') : page ? '' : waiting?.verify ? '#account=manage' : '#account=sign-in'), status: waiting ? 200 : 410 });
 }
 // パスキーがあるのに、パスワードで入ってきた人の「パスキーで続ける」。Auth0 のサインインの画面を開き直す（パスキーの画面だけを直接開く方法は、Auth0 に無い）。
 // メールアドレス（login_hint）は渡さない。渡すと Auth0 は、パスキーのボタンがある画面を飛ばして、パスワードの画面を出す
@@ -1932,7 +1932,7 @@ async function mailPassword(request, env, log) {
   try { await mailReset(env, email); }
   catch (error) {
     if (/^reset_\d+$/.test(error?.message)) {
-      await quota.forget();
+      await quota.forget().catch(() => {});
       throw failed(error);
     }
     failed(error); unsure = true; // 返事だけが届かず、メールは届いていることがある
