@@ -274,12 +274,13 @@
     } catch (_) {}
   }
 
-  function stopSync() {
+  // 消した本人の同期だけを止める。同じブラウザに別の人のデータが残っていても、その人の同期は変えない
+  function stopSync(owner) {
     try {
       const raw = localStorage.getItem('magi_sync_v1');
       if (!raw) return;
       const state = JSON.parse(raw);
-      if (!state || state.v !== 1) return;
+      if (!state || state.v !== 1 || state.owner !== owner) return;
       state.on = false;
       delete state.left;
       localStorage.setItem('magi_sync_v1', JSON.stringify(state));
@@ -733,7 +734,7 @@
       clearAccountAchievements(owner);
       if (account?.user && account.user.ref !== owner) return;
       clearZen();
-      stopSync();
+      stopSync(owner);
       safeSet(accountLastMethodKey, null);
       if (embedded) {
         closePanel('deleted', { pending: !!pending });
@@ -1609,7 +1610,7 @@
         }
         if (accountGate === 'shut' && accountPasskeys.length === 1 && user.methods.length === 1) keys(tr('This is your only way to sign in', '入る方法がこれだけです'), tr('Add another in case you lose it.', 'なくしたときのために、もう1つ追加してください。')).classList.add('account-warn');
         // パスキーがあれば、説明の画面をはさまずに、本人確認へ進む
-        if (accountAdds) keys(tr('Add a passkey', 'パスキーを追加'), tr('Verify your identity, then choose where to save a new passkey.', '本人確認のあと、新しいパスキーの保存先を選びます。'), '', 'passkey', () => accountStart('passkey', undefined, undefined, 'passkey'));
+        if (accountAdds) keys(tr('Add a passkey', 'パスキーを追加'), tr('Sign in again to confirm it’s you, then choose where to save a new passkey.', '本人確認のため再サインインし、新しいパスキーの保存先を選びます。'), '', 'passkey', () => accountStart('passkey', undefined, undefined, 'passkey'));
         // リカバリーコードはアカウントに1つなので、パスキーがいくつあっても1行だけ。無い人には、次にパスキーで入ったときに渡るので出さない。認証アプリのある人は、認証アプリの欄で作り直す
         if (accountCodesLeft && !accountTotp?.on) keys(tr('Make a new recovery code', 'リカバリーコードを作り直す'), withSignIn(tr('If you lost it', 'コードを失くしたとき')), '', account.enabled && 'codes', () => accountStart('codes', undefined, undefined, 'codes'));
       }

@@ -1272,7 +1272,7 @@ function renderAccount() {
         add('span', '', tr('or', 'または'), divider);
       }
       const btn = button('email', tr('Continue with email', 'メールアドレスで続ける'), () => accountStart('login', 'passkey', 'email'), view, 'key');
-      add('small', '', tr('Password or passkey', 'パスワードまたはパスキー'), btn.querySelector('span'));
+      add('small', '', tr('Existing passkey or password', '登録済みのパスキーまたはパスワード'), btn.querySelector('span'));
       addBadge(btn, 'passkey');
       button('email-signup', tr('Create an account with email', 'メールアドレスで新規作成'), () => accountStart('signup', 'passkey', 'email-signup'), view);
     }

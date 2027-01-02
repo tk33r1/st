@@ -4073,6 +4073,10 @@ test('段階3: サインイン3か所の結果案内（日英）とアプリ復�
   for (const key of ['denied', 'limited', 'blocked', "'password-off'", "'method-removed'", 'deleting', "'delete-finished'"]) {
     for (const src of [manage, app]) assert.equal(note(src, key), note(home, key));
   }
+  // 「メールアドレスで続ける」の下の説明も、トップを正本に3か所でそろえる
+  const email = src => src.slice(src.indexOf("tr('Continue with email'")).match(/tr\('Continue with email', 'メールアドレスで続ける'\)[\s\S]*?(tr\('[^']+', '[^']+'\))/)[1];
+  assert.equal(email(home), "tr('Existing passkey or password', '登録済みのパスキーまたはパスワード')");
+  for (const src of [manage, app]) assert.equal(email(src), email(home));
   // 端末の合い鍵が違うときもアプリは expired。busy はブラウザの開始時の 429 と同じ案内。
   assert.equal(note(manage, 'expired'), note(home, 'expired'));
   assert.match(note(app, 'expired'), /started elsewhere.*別の画面/);
@@ -4092,6 +4096,28 @@ test('段階3: サインイン3か所の結果案内（日英）とアプリ復�
   assert.equal(calls.length, 0);
   open('https://tk.st/user/app#account=denied');
   assert.equal(calls[0][0], 'denied');
+});
+
+test('/account/ でアカウントを消しても、同じブラウザに残る別の人の同期は止めない', () => {
+  const src = read('account/account.js');
+  const stop = src.slice(src.indexOf('function stopSync('), src.indexOf('async function accountRequest('));
+  const run = (owner, raw) => {
+    const storage = new Map(raw === undefined ? [] : [['magi_sync_v1', raw]]);
+    const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+    new Function('localStorage', stop + ';return stopSync;')(localStorage)(owner);
+    return storage.get('magi_sync_v1');
+  };
+  const state = JSON.stringify({ v: 1, owner: 'A', epoch: 1, on: true, left: 1, items: { 'chat:c1': { rev: 3 } } });
+  assert.equal(run('B', state), state);
+  assert.deepEqual(JSON.parse(run('A', state)), { v: 1, owner: 'A', epoch: 1, on: false, items: { 'chat:c1': { rev: 3 } } });
+  assert.equal(run('A', undefined), undefined);
+  assert.equal(run('A', '{'), '{');
+  assert.ok(src.includes('stopSync(owner);'));
+});
+
+test('Auth0 へ進む行は、押す前に再サインインすることを伝える', () => {
+  const src = read('account/account.js');
+  assert.match(src, /tr\('Add a passkey', 'パスキーを追加'\), tr\('Sign in again to confirm it’s you, then [^']+', '本人確認のため再サインインし、[^']+'\), '', 'passkey', \(\) => accountStart\('passkey'/);
 });
 
 test('段階3: パスキー作成とコード入力のキャンセル後も管理の開始元を保つ', () => {
