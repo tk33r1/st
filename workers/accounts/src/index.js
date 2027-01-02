@@ -73,8 +73,8 @@ const SETTLED = 7 * DAY; // 足した方法を、前からある方法を外す�
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAILY = { login: 60, create: 10 };
 const MAIL_DAILY_ALL = 60;
-const EMAIL_DAILY = { person: 5, line: 5, young: 5, all: 10 };
-const RESET_DAILY = { person: 5, line: 5, young: 5, all: 10 };
+const SHARED_MAIL_KEYS = "('code-all', 'email-all', 'password-all', 'tip-all')";
+const ACCOUNT_MAIL_DAILY = { person: 5, line: 5, young: 5, all: 10 };
 const TIP_DAILY = { person: 5, line: 10, address: 5, all: 10 };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 
@@ -106,40 +106,44 @@ const ipKey = async (env, request, kind) =>
   `${kind}:${await hmac(env.IP_SALT, ipGroup(request.headers.get('CF-Connecting-IP')))}`;
 // コード・メール変更・再設定・投げ銭の全体枠を1文で予約する。個別上限と共通上限（mail-all: 60通/日）の両方に空きがあるときだけ加算する
 async function takeSharedMail(env, key, limit, day) {
+  const total = `COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ${SHARED_MAIL_KEYS}), 0)`;
   const row = await env.DB.prepare(
     `INSERT INTO counters (key, day, count)
      SELECT ?1, ?2, 1
-     WHERE 1 <= ?3
-       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all', 'tip-all')), 0) + 1 <= ?4
+     WHERE 1 <= ?3 AND ${total} + 1 <= ?4
      ON CONFLICT (key, day) DO UPDATE SET count = count + 1
-     WHERE counters.count + 1 <= ?3
-       AND COALESCE((SELECT SUM(count) FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all', 'tip-all')), 0) + 1 <= ?4
+     WHERE counters.count + 1 <= ?3 AND ${total} + 1 <= ?4
      RETURNING count`
   ).bind(key, day, limit, MAIL_DAILY_ALL).first();
   if (row) return { ok: true };
   const state = await env.DB.prepare(
     `SELECT COALESCE(SUM(CASE WHEN key = ?1 THEN count ELSE 0 END), 0) AS own,
             COALESCE(SUM(count), 0) AS total
-     FROM counters WHERE day = ?2 AND key IN ('code-all', 'email-all', 'password-all', 'tip-all')`
+     FROM counters WHERE day = ?2 AND key IN ${SHARED_MAIL_KEYS}`
   ).bind(key, day).first();
   return { ok: false, name: state && state.own < limit && state.total >= MAIL_DAILY_ALL ? 'mail-all' : key };
 }
 // 複数の日次上限を同じ UTC 日で順に数え、途中で超えたら手前までを戻す。送れなかった分も forget() で1回だけ戻せる
 async function takeQuota(env, used, day, { shared = false } = {}) {
   const count = counter(env, day);
-  const revert = names => names.length && env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
+  const revert = async names => {
+    if (!names.length) return;
+    await env.DB.batch(names.map(([name]) => env.DB.prepare('UPDATE counters SET count = count - 1 WHERE key = ?1 AND day = ?2 AND count > 0').bind(name, day)));
+  };
   for (const [at, [name, limit]] of used.entries()) {
+    let result;
     try {
-      if (shared && at === used.length - 1) {
-        const res = await takeSharedMail(env, name, limit, day);
-        if (!res.ok) { await revert(used.slice(0, at)); return { ok: false, at, name: res.name }; }
-      } else if (!await count(name, limit)) {
-        await revert(used.slice(0, at));
-        return { ok: false, at, name };
-      }
+      result = shared && at === used.length - 1
+        ? await takeSharedMail(env, name, limit, day)
+        : { ok: await count(name, limit), name };
     } catch (error) {
       await revert(used.slice(0, at)).catch(() => {});
       throw error;
+    }
+    // 取消しの応答だけ失うことがあるので、予約の catch で再度取り消さない。
+    if (!result.ok) {
+      await revert(used.slice(0, at));
+      return { ok: false, at, name: result.name };
     }
   }
   let undone = false;
@@ -1888,6 +1892,28 @@ async function setPassword(request, env) {
   return json({ gate: 'shut' });
 }
 
+// メール変更とパスワード再設定。Auth0 に聞く前に試行を数え、送信できると分かったら同じ UTC 日の枠を予約する。
+async function checkMailAttempts(request, env, userId, kind, log) {
+  const day = utcDay(), count = counter(env, day);
+  if (!await count(kind + '-try:' + userId, 20) || !await count(await ipKey(env, request, kind + '-try-line'), 40)) {
+    throw new HttpError(429, 'too_many_mails');
+  }
+  return async () => {
+    const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(userId).first();
+    const limits = ACCOUNT_MAIL_DAILY;
+    const used = [
+      [(kind === 'password' ? 'password-mail:' : 'email:') + userId, limits.person],
+      [await ipKey(env, request, kind + '-line'), limits.line],
+    ];
+    if (Date.now() - created < 7 * DAY) used.push([kind + '-young', limits.young]);
+    used.push([kind + '-all', limits.all]);
+    const quota = await takeQuota(env, used, day, { shared: true });
+    if (quota.ok) return quota;
+    if (quota.at) log('code_limit', quota.name.split(':')[0]);
+    throw new HttpError(429, 'too_many_mails');
+  };
+}
+
 // パスワードを変えるのも、忘れたときも、本人のアドレスに届くリンクから決める。サインインの画面からだれでも頼めるのと同じメールなので、本人確認は求めない
 async function mailPassword(request, env, log) {
   const user = await requireSyncUser(request, env, { write: true });
@@ -1895,16 +1921,11 @@ async function mailPassword(request, env, log) {
   const [own] = await methodsOf(env, user.id);
   if (own?.method !== 'passkey') throw new HttpError(409, 'no_password');
   if (guarded(env) && await gateOf(env, user.id) === 'shut') throw new HttpError(409, 'password_off'); // 決めても入れない
-  // 送れたのは1日5通まで（回線・新規アカウント・全体・共通枠の上限も置く）。はっきり断られた分は数えないので、試す回数にも別の上限を置く
-  const day = utcDay(), count = counter(env, day);
-  if (!await count('password-try:' + user.id, 20) || !await count(await ipKey(env, request, 'password-try-line'), 40)) throw new HttpError(429, 'too_many_mails');
+  const reserve = await checkMailAttempts(request, env, user.id, 'password', log);
   const failed = error => { log('mail_failed', String(error?.message).slice(0, 80)); return new HttpError(502, 'mail_failed'); };
   const email = await management(env).then(call => emailOf(call, [own.sub])).catch(error => { throw failed(error); });
   if (!email) throw failed();
-  const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(user.id).first();
-  const used = [['password-mail:' + user.id, RESET_DAILY.person], [await ipKey(env, request, 'password-line'), RESET_DAILY.line], ...Date.now() - created < 7 * DAY ? [['password-young', RESET_DAILY.young]] : [], ['password-all', RESET_DAILY.all]];
-  const quota = await takeQuota(env, used, day, { shared: true });
-  if (!quota.ok) { if (quota.at) log('code_limit', quota.name.split(':')[0]); throw new HttpError(429, 'too_many_mails'); }
+  const quota = await reserve();
   try { await markReset(env, user.id, true); } // 送ったあとに書けないと、変わっても気付けない
   catch (error) { await quota.forget().catch(() => {}); throw error; }
   let unsure = false;
@@ -2161,16 +2182,11 @@ async function mailing(request, env) {
 }
 async function mailCode(request, env, log) {
   const { user, email, browser, keys, before, sub } = await mailing(request, env);
-  // 送れたのは1日5通まで（回線・新規アカウント・全体・共通枠の上限も置く）。はっきり断られた分は数えないので、試す回数にも別の上限を置き、Auth0 を呼ぶ前に見る
-  const day = utcDay(), count = counter(env, day);
-  if (!await count('email-try:' + user.id, 20) || !await count(await ipKey(env, request, 'email-try-line'), 40)) throw new HttpError(429, 'too_many_mails');
+  const reserve = await checkMailAttempts(request, env, user.id, 'email', log);
   if ((await emailOf(await management(env), [sub])).toLowerCase() === email) throw new HttpError(400, 'same_email');
   const saved = JSON.parse(before.verifier), until = saved.until || Date.now() + EMAIL_UNTIL;
   if (until - Date.now() < 60_000) throw new HttpError(403, 'confirm_required');
-  const { created_at: created } = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?1').bind(user.id).first();
-  const used = [['email:' + user.id, EMAIL_DAILY.person], [await ipKey(env, request, 'email-line'), EMAIL_DAILY.line], ...Date.now() - created < 7 * DAY ? [['email-young', EMAIL_DAILY.young]] : [], ['email-all', EMAIL_DAILY.all]];
-  const quota = await takeQuota(env, used, day, { shared: true });
-  if (!quota.ok) { if (quota.at) log('code_limit', quota.name.split(':')[0]); throw new HttpError(429, 'too_many_mails'); }
+  const quota = await reserve();
   const code = sixDigits(), expires = Math.min(until, Date.now() + MAIL_CODE);
   // 送る前に置く。前のコードは、ここで使えなくなる
   const hash = await mailHash(env, user, email, code);

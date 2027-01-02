@@ -3762,6 +3762,40 @@ test('段階2: パスキー追加の表示設定引き継ぎ（切戻し版・�
   }
 });
 
+test('メール枠の最初の予約が失敗しても元のDBエラーを記録する', async t => {
+  const ctx = setup(GUARD), me = browser(ctx);
+  ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  await me.signIn(PWD);
+  await me.session();
+  ctx.env.DB.db.exec(`CREATE TRIGGER fail_reservation BEFORE INSERT ON counters
+    WHEN NEW.key LIKE 'password-mail:%' BEGIN SELECT RAISE(ABORT, 'reservation_failed'); END`);
+  const errors = t.mock.method(console, 'error', () => {});
+  assert.equal((await me.send('POST', '/user/api/password/mail', { body: {} })).status, 500);
+  assert.equal(errors.mock.calls.at(-1).arguments[2], 'reservation_failed');
+  assert.equal(ctx.auth0.resets.length, 0);
+});
+
+test('メール枠の取消し後に応答を失っても再度取り消さず、先に送った分を残す', async () => {
+  const ctx = setup(GUARD), me = browser(ctx), { DB } = ctx.env;
+  ctx.auth0.emails['auth0|1'] = 'me@example.com';
+  await me.signIn(PWD);
+  await me.session();
+  const mail = () => me.send('POST', '/user/api/password/mail', { body: {} });
+  assert.equal((await mail()).status, 200);
+  DB.db.exec("UPDATE counters SET count = 10 WHERE key = 'password-all'");
+  const batch = DB.batch.bind(DB);
+  let attempts = 0;
+  DB.batch = async list => {
+    const result = await batch(list);
+    if (++attempts === 1) throw new Error('rollback_response_lost');
+    return result;
+  };
+  assert.equal((await mail()).status, 500);
+  assert.equal(attempts, 1);
+  assert.equal(DB.db.prepare("SELECT count FROM counters WHERE key LIKE 'password-mail:%'").get().count, 1);
+  assert.equal(ctx.auth0.resets.length, 1);
+});
+
 test('段階2: メール共通枠（60通）の並行予約・個別枠・導入前超過・UTC日付またぎ・通知2枠の独立性', async () => {
   const day = new Date().toISOString().slice(0, 10);
   const setupThree = async (startCounts = {}) => {

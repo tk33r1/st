@@ -904,11 +904,11 @@ test('/account/ で厳格 CSP のままプロフィール写真を切り抜い�
   await page.waitForURL(manage + '?checked');
   assert.deepEqual(api.login, { intent: 'add', method: 'passkey', page: 'account', lang: 'en' });
   await page.waitForFunction(() => document.querySelector('#account-options').textContent.includes('a@example.com'));
-  assert.match(await page.innerText('#account-options'), /Use a@example\.com.*sign in.*Sign up/);
+  assert.match(await page.innerText('#account-options'), /Continue with a passkey.*connect it.*Choose the passkey for a@example\.com.*Sign up/);
   const help = page.locator('#account-options .account-help');
   assert.equal(await help.locator('p').first().isVisible(), false);
   await help.locator('summary').click();
-  assert.match(await help.innerText(), /existing passkey[\s\S]*recovery code/);
+  assert.match(await help.innerText(), /choose Sign in.*passkey[\s\S]*recovery code/);
   assert.equal(await help.locator('a').getAttribute('href'), '/contact/');
   await page.click('#account-options [data-value=add-start]');
   await page.waitForFunction(() => !window.__tkAccount.state.accountBusy);

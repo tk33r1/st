@@ -28,16 +28,14 @@
   // クロスオリジンのフレームではブラウザの confirm が使えない。確認も子の中に閉じる。
   async function leavePanel() {
     if (accountHold || accountBusy || document.querySelector('dialog[open]')) return false;
-    const codes = accountCodes && accountView === 'totp-saved';
-    if (!codes && !accountUnsaved()) return true;
+    const prompt = leavePrompt();
+    if (!prompt) return true;
     const dialog = document.createElement('dialog'), message = document.createElement('p');
     message.id = 'discard-message';
-    message.textContent = codes
-      ? tr('Did you save your recovery codes? They can’t be shown again.', 'リカバリーコードを保存しましたか？閉じると、もう一度は出せません。')
-      : tr('Discard what you entered and leave?', '入力した内容を破棄しますか？');
+    message.textContent = prompt.message;
     dialog.setAttribute('aria-labelledby', message.id);
     dialog.append(message);
-    for (const [value, label] of [['stay', tr('Cancel', 'キャンセル')], ['leave', codes ? tr('Saved', '保存しました') : tr('Discard', '破棄する')]]) {
+    for (const [value, label] of [['stay', tr('Cancel', 'キャンセル')], ['leave', prompt.label]]) {
       const button = document.createElement('button');
       button.className = 'ds-btn'; button.textContent = label;
       button.onclick = () => dialog.close(value);
@@ -81,7 +79,6 @@
   let currentLang = document.documentElement.lang === 'ja' ? 'ja' : 'en';
   const tr = (en, ja) => currentLang === 'ja' && ja != null ? ja : en;
   const isImeKey = e => e.isComposing || e.keyCode === 229;
-  const confirmDiscard = () => confirm(tr('Discard what you entered and leave?', '入力した内容を破棄しますか？'));
 
   const panel = document.getElementById('site-account');
   const titleEl = document.getElementById('account-title');
@@ -788,9 +785,19 @@
     || !!accountApp?.secret && !accountBusy && accountView === 'confirm-totp-add'
     || !!accountKeyDraft && !accountBusy && accountView === 'passkey-edit' && accountKeyDraft.name.trim() !== accountKeyDraft.first
     || !!accountDraft && !accountBusy && ['profile', 'photo'].includes(accountView) && (!!accountDraft.crop || accountDraft.name.trim() !== accountDraft.first || accountDraft.icon !== accountDraft.firstIcon || !!accountDraft.loading);
-  const accountLeave = () => accountHold ? false : accountCodes && accountView === 'totp-saved'
-    ? confirm(tr('Did you save your recovery codes? They can’t be shown again.', 'リカバリーコードを保存しましたか？閉じると、もう一度は出せません。'))
-    : !accountUnsaved() || confirmDiscard();
+  function leavePrompt() {
+    if (accountCodes && accountView === 'totp-saved') return {
+      message: tr('Did you save your recovery codes? They can’t be shown again.', 'リカバリーコードを保存しましたか？閉じると、もう一度は出せません。'),
+      label: tr('Saved', '保存しました'),
+    };
+    if (!accountUnsaved()) return null;
+    return { message: tr('Discard what you entered and leave?', '入力した内容を破棄しますか？'), label: tr('Discard', '破棄する') };
+  }
+  const accountLeave = () => {
+    if (accountHold) return false;
+    const prompt = leavePrompt();
+    return !prompt || confirm(prompt.message);
+  };
 
   let leavingConfirmed = false;
   homeLink.addEventListener('click', event => {
@@ -820,7 +827,7 @@
 
   window.addEventListener('beforeunload', event => {
     if (leavingConfirmed) return;
-    if (accountHold || (accountCodes && accountView === 'totp-saved') || accountUnsaved()) {
+    if (accountHold || leavePrompt()) {
       event.preventDefault();
       event.returnValue = '';
     }
@@ -968,11 +975,13 @@
     const passkeyGuide = () => {
       if (accountAdds === undefined) return signAgain;
       if (accountAdds && accountPasskey !== false) return coding ? tr('Then sign in again with your passkey.', '次に、いまのパスキーで再サインインします。') : signAgain;
-      return (!accountAdds ? tr('On the next page, sign in with your email and password, not with “Continue with a passkey”.', '次の画面で、メールアドレスとパスワードを入れてください。「パスキーを使用して続行する」は押しません。')
-        : coding ? tr('Then sign in again with your email and password.', '次に、メールアドレスとパスワードで再サインインします。')
-        : tr('Sign in again with your email and password.', 'メールアドレスとパスワードで再サインインします。'))
-        + (accountPassword ? '' : tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。'))
-        + (accountGate === 'none' ? tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。') : '');
+      let guide;
+      if (!accountAdds) guide = tr('On the next page, sign in with your email and password, not with “Continue with a passkey”.', '次の画面で、メールアドレスとパスワードを入れてください。「パスキーを使用して続行する」は押しません。');
+      else if (coding) guide = tr('Then sign in again with your email and password.', '次に、メールアドレスとパスワードで再サインインします。');
+      else guide = tr('Sign in again with your email and password.', 'メールアドレスとパスワードで再サインインします。');
+      if (!accountPassword) guide += tr(' No password yet? Set one from “Can’t sign in to your account?”.', 'パスワードが無いときは、「アカウントにサインインできませんか？」から決めます。');
+      if (accountGate === 'none') guide += tr(' Once you create it, your password turns off.', '作ると、パスワードはオフになります。');
+      return guide;
     };
     const addGuide = () => {
       if (!adding) return passkeyGuide();
