@@ -102,6 +102,20 @@ def own_credentials():
     return dict(zip(('consumer_key', 'consumer_secret', 'access_token', 'access_token_secret'), values))
 
 
+def fail(what, status, body):
+    """API の失敗で止める。402（残高切れなど）は本人が X の Developer Console で直すまで続くので、
+    Actions の実行ページの先頭（注釈）にも理由と直し方を出す。"""
+    if status == 402:
+        depleted = isinstance(body, dict) and 'credits-depleted' in str(body.get('type'))
+        todo = '残高を足す' if depleted else '残高と支出の上限を確かめる'
+        # 手動実行の mode の既定は check（認証の確認だけ）なので、失敗した mode を選ぶように書く（MODE は magi-x-posts.yml が渡す）
+        mode = os.environ.get('MODE')
+        retry = f'mode に {mode} を選んで' if mode else ''
+        print(f'::error::X API が{"残高切れ" if depleted else "支払いの問題"}で止まった。X の Developer Console に @{EXPECTED_HANDLE} でサインインして{todo}。'
+              f'そのあと、{retry}この workflow を手動で動かし直す', flush=True)
+    sys.exit(f'{what}: HTTP {status} — {summarize_error(body)}')
+
+
 def summarize_error(body):
     if isinstance(body, dict):
         parts = [str(body.get(k)) for k in ('title', 'detail', 'type') if body.get(k)]
@@ -118,7 +132,7 @@ def check():
     user = body.get('data') if status == 200 and isinstance(body, dict) else None
     if not user:
         # 403（client-forbidden）は、アプリが Pay Per Use のプロジェクトに入っていないとき
-        sys.exit(f'認証できなかった: HTTP {status} — {summarize_error(body)}')
+        fail('認証できなかった', status, body)
     if user.get('username', '').lower() != EXPECTED_HANDLE.lower():
         sys.exit(f"@{user.get('username')} として認証された（@{EXPECTED_HANDLE} のトークンではない）")
     print(f"@{EXPECTED_HANDLE} として認証できた（id {user.get('id')}）")
@@ -266,7 +280,7 @@ def read_timeline(user_id, handle, creds, **params):
     for page in range(1, MAX_PAGES + 1):
         status, body = api_get(f'/users/{user_id}/tweets', query, creds)
         if status != 200:
-            sys.exit(f'投稿を読めなかった（{page} ページ目）: HTTP {status} — {summarize_error(body)}')
+            fail(f'投稿を読めなかった（{page} ページ目）', status, body)
         remember(body)
         records += [to_record(t, handle) for t in body.get('data', [])]
         token = body.get('meta', {}).get('next_token')
@@ -284,7 +298,7 @@ def fetch(recheck=False, days=RECHECK_DAYS):
     creds = own_credentials()
     status, me = api_get('/users/me', {}, creds)
     if status != 200:
-        sys.exit(f'本人の情報を取れなかった: HTTP {status} — {summarize_error(me)}')
+        fail('本人の情報を取れなかった', status, me)
     user_id, handle = me['data']['id'], me['data']['username']
 
     try:
@@ -364,7 +378,7 @@ def paged_get(path, query, creds, limit, label):
     while len(items) < limit:
         status, body = api_get(path, q, creds)
         if status != 200:
-            sys.exit(f'{label}を読めなかった: HTTP {status} — {summarize_error(body)}')
+            fail(f'{label}を読めなかった', status, body)
         items += body.get('data', [])
         token = body.get('meta', {}).get('next_token')
         if not token or not body.get('data'):
@@ -390,7 +404,7 @@ def interests():
     mc = load_magi_context()
     status, me = api_get('/users/me', {}, creds)
     if status != 200:
-        sys.exit(f'本人の情報を取れなかった: HTTP {status} — {summarize_error(me)}')
+        fail('本人の情報を取れなかった', status, me)
     user_id = me['data']['id']
 
     likes = paged_get(f'/users/{user_id}/liked_tweets', {'max_results': '100', 'tweet.fields': 'created_at,note_tweet,lang'},
