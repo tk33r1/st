@@ -3,12 +3,15 @@
 // トップページの DS_TOKENS・THEME_COLORS にそろえ、ブラウザで選んだ明暗とアクセント色に従う。アクセス解析も外部の資産も読まない。
 import { randomToken } from './util.js';
 
+// アクセント色。[明るい面, 暗い面]
+const ACCENTS = {
+  blue: ['#1d4ed8', '#60a5fa'], pink: ['#be185d', '#f472b6'], orange: ['#c2410c', '#fb923c'],
+  purple: ['#7e22ce', '#c084fc'], white: ['#374151', '#ffffff'], red: ['#b91c1c', '#f87171'],
+  yellow: ['#a16207', '#fbbf24'], cyan: ['#0e7490', '#22d3ee'], zen: ['#72521d', '#e7d5a9'],
+};
 export const SAVE_PATH = '/user/recovery';
 export const FIXED_THEMES = { light: 'light', dark: 'dark' };
-export const FIXED_ACCENTS = {
-  green: 'green', blue: 'blue', pink: 'pink', orange: 'orange', purple: 'purple',
-  white: 'white', red: 'red', yellow: 'yellow', cyan: 'cyan', zen: 'zen',
-};
+export const FIXED_ACCENTS = Object.fromEntries(['green', ...Object.keys(ACCENTS)].map(name => [name, name]));
 const themeColor = (dark, zen) => zen ? (dark ? '#121b30' : '#f3efe5') : (dark ? '#181d21' : '#f5f7f8');
 
 // 知らせ。[英語, 日本語, 色]
@@ -39,12 +42,6 @@ const VERIFY_NOTES = {
   blocked: ['Recovery codes were turned off after too many wrong entries. Confirm another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で確かめてください。', 'bad'],
 };
 
-// アクセント色。[明るい面, 暗い面]
-const ACCENTS = {
-  blue: ['#1d4ed8', '#60a5fa'], pink: ['#be185d', '#f472b6'], orange: ['#c2410c', '#fb923c'],
-  purple: ['#7e22ce', '#c084fc'], white: ['#374151', '#ffffff'], red: ['#b91c1c', '#f87171'],
-  yellow: ['#a16207', '#fbbf24'], cyan: ['#0e7490', '#22d3ee'], zen: ['#72521d', '#e7d5a9'],
-};
 const accentRule = (theme, name, color, tint, hover) => `[data-theme="${theme}"][data-accent="${name}"] { --primary-color: ${color}; --primary-bg: ${color}${tint}; --primary-bg-hover: ${color}${hover} }`;
 // トップページの DS_TOKENS・THEME_COLORS と同じトークン値（test-accounts.mjs が一致を検査する）
 export const THEME_STYLE = `

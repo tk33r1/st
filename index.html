@@ -4330,11 +4330,11 @@
       color: var(--error-color);
     }
     .ds-btn.danger:hover, #agent-settings-panel [data-memory="delete"]:hover, #agent-settings-panel [data-memory="clear"]:hover { background: color-mix(in srgb, var(--error-color) 12%, transparent) }
-    .ds-btn.danger.solid, #site-account.centered #account-options .account-button.danger { border-color: var(--error-color); background: var(--error-color); color: var(--on-error) }
-    .ds-btn:is(.primary, .danger.solid):hover, #site-account.centered #account-options .account-button:is(.primary, .danger):hover, #agent-bug-form > button[type="submit"]:hover,
+    .ds-btn.danger.solid { border-color: var(--error-color); background: var(--error-color); color: var(--on-error) }
+    .ds-btn:is(.primary, .danger.solid):hover, #site-account.centered #account-options .account-button.primary:hover, #agent-bug-form > button[type="submit"]:hover,
     #agent-settings-panel .personal-actions button[type="submit"]:hover, #agent-settings-panel [data-memory="save"]:hover, .agent-privacy-dialog button[type="submit"]:not([data-privacy-close]):hover { filter: brightness(1.1) }
     .ds-btn.primary:hover, #site-account.centered #account-options .account-button.primary:hover, #agent-settings-panel .personal-actions button[type="submit"]:hover, #agent-settings-panel [data-memory="save"]:hover, .agent-privacy-dialog button[type="submit"]:not([data-privacy-close]):hover { background: var(--primary-color) }
-    .ds-btn.danger.solid:hover, #site-account.centered #account-options .account-button.danger:hover { background: var(--error-color) }
+    .ds-btn.danger.solid:hover { background: var(--error-color) }
     .ds-btn[aria-pressed="true"] { border-color: var(--primary-color); background: var(--primary-bg); color: var(--primary-color) }
     .ds-btn:disabled, .ds-icon-btn:disabled { opacity: var(--opacity-disabled); cursor: default }
 
@@ -4545,7 +4545,7 @@
 
     /* タッチの画面では 44px */
     @media (pointer: coarse) {
-      .ds-btn, #account-options .account-item button:not(.account-toggle), #account-options .account-field.fixed button, #account-options .account-tools button,
+      .ds-btn,
       #agent-bug-form #agent-bug-attach, #agent-bug-form > button[type="submit"], #agent-settings-panel .personal-actions button, #agent-settings-panel [data-memory],
       .agent-privacy-dialog button:not([data-privacy-close]), .agent-closed button, .ds-menu-item, .dock-menu-item, #agent-attach-menu button, .prompt-menu button, .ds-chip, .chat-editor button, #sidebar-tree .tree-item, #tree-folder { min-height: var(--control-touch) }
       .ds-icon-btn, .ds-icon-btn.sm { width: var(--control-touch); height: var(--control-touch) }

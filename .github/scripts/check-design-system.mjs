@@ -75,7 +75,7 @@ export function problem({ prop, value, at }) {
 }
 
 export function findings(source, name = 'index.html', tokens = null) {
-  const standalone = name.endsWith('.css');
+  const standalone = !name.endsWith('.html');
   const { css, line } = standalone ? { css: source, line: 1 } : sheet(source);
   let code = css;
   if (!standalone) {
@@ -212,13 +212,7 @@ export function workerFindings(html, css, { codePageSrc = '', appPageSrc = '', n
     }
   }
   // トークン以外のルール本体にも生の値や違反が無いことを検査する
-  const lines = css.split('\n');
-  for (const d of declarations(css)) {
-    if (d.prop.startsWith('--')) continue;
-    const at = css.slice(0, d.offset).split('\n').length - 1;
-    const hint = lines[at].includes('ds-ok:') ? '' : problem(d);
-    if (hint) out.push(`${name}:${at + 1}  ${d.selector.slice(0, 70)} { ${d.prop}: ${d.value.slice(0, 70)} }  → ${hint}`);
-  }
+  out.push(...findings(css, name));
   // meta[name="theme-color"] の 4色がトップの --surface-color と一致することを検査する
   const wantQuad = [expected['暗・zen']['--surface-color'], expected['明・zen']['--surface-color'], expected['暗・green']['--surface-color'], expected['明・green']['--surface-color']];
   if (codePageSrc) {

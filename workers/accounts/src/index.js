@@ -89,7 +89,8 @@ const APP_PATH = '/user/app', CODE_PATH = '/user/code', PAGES = { magi: '/magi-a
 const markOf = state => String(state || '').split('.');
 const pageOf = state => { const [, page] = markOf(state); return page === 'app' ? APP_PATH : Object.hasOwn(PAGES, page) ? PAGES[page] : '/'; };
 const backToPage = (env, state, result, cookies = [], code = '') => {
-  const headers = new Headers({ ...HEADERS, Location: `${pageOf(state) === PAGES.panel ? PAGES.panel : env.PUBLIC_ORIGIN + pageOf(state)}#account=${result}${code && '&code=' + code}` });
+  const dest = pageOf(state);
+  const headers = new Headers({ ...HEADERS, Location: `${dest === PAGES.panel ? dest : env.PUBLIC_ORIGIN + dest}#account=${result}${code && '&code=' + code}` });
   cookies.forEach(value => headers.append('Set-Cookie', value));
   return new Response(null, { status: 303, headers });
 };
@@ -696,7 +697,7 @@ async function login(request, env, log, ctx) {
   const adding = passkey && adds(env), page = body.page === undefined ? adding ? 'account' : '' : String(body.page);
   if ((page === 'panel') !== panelRequest(request, env) || page && !Object.hasOwn(PAGES, page)) throw new HttpError(400, 'invalid_page');
   const lang = body.lang === undefined ? '' : String(body.lang);
-  if (lang && !['ja', 'en'].includes(lang)) throw new HttpError(400, 'invalid_lang');
+  if (lang && !knownLang(lang)) throw new HttpError(400, 'invalid_lang');
   const held = adding ? await keysHeld(env, user.id) : 0;
   const proof = (link || passkey) && !(held && body.code === undefined) ? await mayAdd(request, env, user, body, log) : null;
   // 確認後にだけ、サーバーで取得した本人のアドレスを調べる。調べられないときはサインインから選べるようにする。
@@ -756,7 +757,7 @@ async function appStart(request, env) {
   if (mode && mode !== 'navigate' || dest && dest !== 'document') throw new HttpError(403, 'forbidden_origin');
   if (!appOpen(env) || !configured(env) || !['login', 'signup'].includes(intent) || !connection || !TOKEN.test(challenge || '')) return fail('failed');
   note(request, { intent });
-  const lang = ['ja', 'en'].includes(query.get('lang')) ? query.get('lang') : '';
+  const lang = knownLang(query.get('lang'));
   if (!await counter(env)(await ipKey(env, request, 'app-login'), DAILY.login)) return fail('busy');
   const { url, browser } = await begin(env, { signup: intent === 'signup', connection, mark: '.app.' + challenge, lang }, { intent: 'login' });
   return new Response(null, { status: 303, headers: { ...HEADERS, Location: url, 'Set-Cookie': browser } });
@@ -1200,19 +1201,18 @@ async function codeAnswer(request, env, log, ctx) {
   const row = await env.DB.prepare(`SELECT state_hash, user_id, intent, verifier FROM login_transactions WHERE ${WAITING}`).bind(...keys).first();
   if (!row) return toCode(env, 'expired', pageIn(request), null, false, queryLang);
   note(request, { user: row.user_id });
-  const key = row.state_hash, { page, totp, rescue, verify, lang: savedLang } = JSON.parse(row.verifier), lang = knownLang(savedLang) || queryLang, browser = readCookie(request, BROWSER), saved = !!(totp || rescue), recovery = !!rescue || !!totp && form.has('recovery'); // saved は、メールではなく、手元のコードで確かめる人
+  const key = row.state_hash, savedEntry = JSON.parse(row.verifier), { page, totp, rescue, verify, lang: savedLang } = savedEntry, lang = knownLang(savedLang) || queryLang, browser = readCookie(request, BROWSER), saved = !!(totp || rescue), recovery = !!rescue || !!totp && form.has('recovery'); // saved は、メールではなく、手元のコードで確かめる人
   // コードを待つ間に公開を止めた場合も、再送やコードの消費より先に止める。削除の本人確認は続けられる。
   if (!allowed(env, row.intent) || page === 'app' && !appOpen(env)) return toCode(env, 'failed', page, null, form.has('recovery'), lang);
   // 本人確認は、始めた人がこのブラウザでサインインしている間だけ
   const actor = verify ? await currentUser(request, env) : null;
   if (verify && actor?.id !== row.user_id) { await env.DB.prepare('DELETE FROM login_transactions WHERE state_hash = ?1 AND used = 5').bind(key).run(); return toCode(env, 'expired', page, null, false, lang); }
-  if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, key, JSON.parse(row.verifier), browser, lang); }
+  if (rescue && form.has('passkey')) { note(request, { intent: 'passkey' }); return toPasskey(request, env, key, savedEntry, browser, lang); }
   if (form.has('send')) return saved ? toCode(env, 'app', page, null, recovery, lang) : toCode(env, await mailSignIn(request, env, key, log), page, browser, false, lang);
   // アプリで入ると、パスキーを外すのはブラウザで入り直してからになり、もう1つコードが要る。渡す時間が無いか、認証アプリの10個の最後なら、使わせない
   if (rescue && page === 'app') {
-    const { ten, until } = JSON.parse(row.verifier);
-    if (!ten && until - Date.now() < 3 * 60_000) return toCode(env, 'late', page, null, false, lang);
-    if (ten && await recoveryLeft(env, row.user_id) === 1) return toCode(env, 'lastcode', page, null, recovery, lang);
+    if (!savedEntry.ten && savedEntry.until - Date.now() < 3 * 60_000) return toCode(env, 'late', page, null, false, lang);
+    if (savedEntry.ten && await recoveryLeft(env, row.user_id) === 1) return toCode(env, 'lastcode', page, null, recovery, lang);
   }
   // 数えてから比べる（同時に送っても、1つのコードに試せるのは5回まで）
   const tried = await env.DB.prepare(
@@ -2328,7 +2328,8 @@ async function handle(request, env, pathname, ctx) {
     const accepted = preflight(request, env);
     if (accepted) return accepted;
   }
-  if (request.headers.get('Origin') === PANEL && !panelRequest(request, env)) return json({ error: 'forbidden_origin' }, 403);
+  const isPanel = panelRequest(request, env);
+  if (request.headers.get('Origin') === PANEL && !isPanel) return json({ error: 'forbidden_origin' }, 403);
   if (request.method === 'OPTIONS' && crossing(request, env, pathname)) return new Response(null, { status: 204, headers: { ...HEADERS, ...CROSS(env), 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
   const requestId = base64url(crypto.getRandomValues(new Uint8Array(9)));
   // 記録するのは段階の名前だけ。Cookie・URL・本文・名前は書かない
@@ -2353,7 +2354,7 @@ async function handle(request, env, pathname, ctx) {
       : route === callback ? backToPage(env, new URL(request.url).searchParams.get('state'), 'failed')
       : json({ error: code }, 500);
   }
-  if (panelRequest(request, env)) allowPanel(response.headers);
+  if (isPanel) allowPanel(response.headers);
   if (crossing(request, env, pathname)) for (const [name, value] of Object.entries(CROSS(env))) response.headers.set(name, value);
   await care(request, env, action, response, log, ctx);
   if (!QUIET.includes(action)) await record(request, env, requestId, action, response, code);

@@ -950,17 +950,19 @@
     const linked = user?.methods.find(method => accountView === 'method-' + method);
     if (accountView.startsWith('method-') && !linked) accountView = 'manage';
     if (accountView === 'tip' && (!user || !accountTip)) accountView = user ? 'manage' : 'signin';
-    if (!force && ['profile', 'photo', 'confirm-email', 'tip', 'passkey-edit', 'confirm-totp-add', 'totp-change', 'totp-codes', 'totp-remove', 'totp-saved'].concat(accountAdding === 'code' ? ['passkey', 'add-' + addingMethod()] : []).includes(accountView) && user && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
-    const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
     const removing = user?.methods.find(method => accountView === 'confirm-unlink-' + method), confirmed = accountView.startsWith('confirm-');
-    const adding = user && hasOwn(ACCOUNT_METHODS, addingMethod()) ? addingMethod() : '', coding = !!user && !confirmed && accountAdding === 'code' && (!!adding || accountView === 'passkey' && (accountAdds !== false || !accountPasskeys.length));
+    const addMethod = user ? addingMethod() : '', adding = hasOwn(ACCOUNT_METHODS, addMethod) ? addMethod : '';
+    const coding = !!user && !confirmed && accountAdding === 'code' && (!!adding || accountView === 'passkey' && (accountAdds !== false || !accountPasskeys.length));
     const confirming = user && !coding && (accountDeleting || removing || adding || ['panel-continue', 'password-reset', 'passkey', 'confirm-passkey-remove', 'confirm-password-open', 'confirm-codes', 'device-out', 'devices-out', 'all-out'].includes(accountView));
-    const managing = !!user && !confirming && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
-    const adjusting = !!user && !confirming && accountView === 'photo' && !!accountDraft?.crop;
-    const mailing = !!user && !confirming && accountView === 'confirm-email', tipping = !!user && !confirming && accountView === 'tip';
-    const naming = !!user && !confirming && accountView === 'passkey-edit' && !!savedPasskey()?.id;
-    const pairing = !!user && !confirming && accountView === 'confirm-totp-add', proving = coding || !!user && !confirming && ['totp-change', 'totp-codes', 'totp-remove'].includes(accountView), saving = !!user && !confirming && accountView === 'totp-saved' && !!accountCodes;
-    const editing = adjusting || mailing || tipping || naming || pairing || proving || saving || !!user && !confirming && accountView === 'profile';
+    const plain = !!user && !confirming;
+    const managing = plain && (!!linked || ['manage', 'password-settings', 'totp', 'devices'].includes(accountView));
+    const adjusting = plain && accountView === 'photo' && !!accountDraft?.crop;
+    const mailing = plain && accountView === 'confirm-email', tipping = plain && accountView === 'tip';
+    const naming = plain && accountView === 'passkey-edit' && !!savedPasskey()?.id;
+    const pairing = plain && accountView === 'confirm-totp-add', proving = coding || plain && ['totp-change', 'totp-codes', 'totp-remove'].includes(accountView), saving = plain && accountView === 'totp-saved' && !!accountCodes;
+    const editing = adjusting || mailing || tipping || naming || pairing || proving || saving || plain && accountView === 'profile';
+    if (!force && editing && !opened && !accountBusy && accountOptions.querySelector('#account-name:enabled, .account-crop, .account-input:enabled, .account-codes')) return;
+    const refocus = opened || accountOptions.contains(document.activeElement), focus = focusKey || (refocus ? document.activeElement?.dataset?.value : null);
 
     panel.classList.toggle('managing', managing);
     backButton.hidden = !managing || accountView === 'manage';
@@ -1774,7 +1776,6 @@
         expired: tr('Sign-in took too long. Try again.', 'サインインの時間が切れました。もう一度お試しください。'),
         limited: tr('No more accounts can be created from this network today.', 'このネットワークからは、今日はもうアカウントを作れません。'),
         blocked: tr('This account cannot be used.', 'このアカウントは使えません。'),
-        'confirm-delete': '',
         mismatch: tr('You signed in with a different account, so nothing was changed.', '別のアカウントでサインインしたので、何も変えていません。'),
         ...keptNotes(),
         'too-new-email': tooNewNote(),
