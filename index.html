@@ -3355,7 +3355,6 @@
     #account-options a { color: var(--primary-color); text-decoration: underline }
     #account-options .account-name { padding-bottom: 0; color: var(--text-color); font-size: var(--fs-sm); font-weight: 600 }
     #account-options .account-name + p { padding-top: 0 }
-    #account-options h3 { margin: var(--space-6) var(--space-10) var(--space-2); font: 600 var(--fs-xs)/var(--leading-ui) var(--font-sans); color: var(--primary-color) }
     #account-options button:disabled { opacity: var(--opacity-disabled); cursor: default }
     #account-options .account-user { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) 0 var(--space-4) var(--space-10) }
     #account-options .account-user > div { min-width: 0 }
@@ -21027,7 +21026,6 @@ async function accountRestoreDraft(known = false) {
         showAccountView('switch-account');
         return;
       }
-      if (account?.user?.ref !== owner) return;
       accountOtherOwner = false;
       accountSync.turnOn(account.user.ref, account.user.epoch); setAccountNote(''); accountSyncNote = accountTold = '';
       accountTouch(0);
@@ -21202,7 +21200,6 @@ async function accountRestoreDraft(known = false) {
       }
       if (refocus) (focus && accountOptions.querySelector(`[data-value="${focus}"]:not(:disabled)`) || accountOptions.querySelector('button:not(:disabled)') || accountOptions).focus();
     }
-    // view は、未サインインで開く画面（'' はメニュー、'signin' は中央のサインイン）。伝えることが残っていれば、メニューでなくサインインの画面を開く
     function accountExitShow() {
       if (!accountDialog.open) {
         openAccount('logout');
@@ -21230,6 +21227,7 @@ async function accountRestoreDraft(known = false) {
       accountDialog.close();
       showToast(message, warning ? 'warn' : 'info');
     }
+    // view は、未サインインで開く画面（'' はメニュー、'signin' は中央のサインイン）。伝えることが残っていれば、メニューでなくサインインの画面を開く
     function openAccount(view = '', opener = accountButton) {
       if (overlayActive() || accountDialog.open || magiExpanded()) return;
       closeSuggest();
@@ -21337,18 +21335,18 @@ async function accountRestoreDraft(known = false) {
           + (['google', 'github', 'line'].includes(again) ? tr(` To use another ${methodName(again)} account, switch accounts at ${methodName(again)} first.`, `別の ${methodName(again)} アカウントを使うには、先に ${methodName(again)} 側で切り替えてください。`) : '');
       const told = shut ? ' ' + shutNote() : rescued ? tr(' Within 1 hour, remove the passkey you lost and create a new one in Manage account.', ' 1時間以内に、「アカウントの管理」で失くしたパスキーを外して、新しいパスキーを作ってください。') : '';
       if (good) showToast(done + told, 'info');
+      const unset = hash?.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。') : '';
       if (entry && !account.user) {
-        const fresh = result === 'new-password' && !hash.failed;
+        const fresh = result === 'new-password' && !unset;
         // Auth0 は、決め終わると完了の画面を出さずにここへ戻すので、できたことも伝える
         const note = fresh ? (out || tr('Your password is set. ', 'パスワードを設定しました。')) + tr('Choose “Continue with email” and sign in with your new password.', '「メールアドレスで続ける」から、新しいパスワードでサインインしてください。')
-          : hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。') : '';
-        setAccountNote(note, hash.failed ? 'error' : 'info');
+          : unset;
+        setAccountNote(note, unset ? 'error' : 'info');
         if (accountDialog.open) { accountView = 'signin'; renderAccount(true); } else openAccount('signin');
-        if (note && !accountDialog.open) showToast(note, hash.failed ? 'warn' : 'info'); // MAGI を全画面にしているときなど
+        if (note && !accountDialog.open) showToast(note, unset ? 'warn' : 'info'); // MAGI を全画面にしているときなど
         if (fresh) accountOptions.querySelector('[data-value="email"]')?.focus();
       } else if (result === 'new-password') {
-        showToast(hash.failed ? tr('Your password was not set. Request a new email and try again.', 'パスワードを決められませんでした。メールを送り直して、もう一度お試しください。')
-          : tr('Your password is set. Use it the next time you sign in.', 'パスワードを設定しました。次のサインインからは、新しいパスワードを使ってください。'), hash.failed ? 'warn' : 'info');
+        showToast(unset || tr('Your password is set. Use it the next time you sign in.', 'パスワードを設定しました。次のサインインからは、新しいパスワードを使ってください。'), unset ? 'warn' : 'info');
       } else if (started && result && !good) {
         const msg = own({
           denied: tr('Sign-in was canceled or refused.', 'サインインが取り消されたか、断られました。'),

@@ -1000,11 +1000,9 @@ async function accountArrived(result, started = true) {
   const shut = /-shut$/.test(result), rescued = /-rescued$/.test(result); // このサインインで、パスワードの入口が閉じた印と、パスキーの代わりにリカバリーコードで入った印
   result = String(result).replace(/-(shut|rescued)$/, '');
   const signedIn = ['signed-in', 'created'].includes(result) && !!account?.user;
-  if (signedIn && started) {
+  if (started) {
     const pending = accountStored(accountPendingMethodKey);
-    if (pending && Object.hasOwn(ACCOUNT_METHODS, pending)) accountStore(accountLastMethodKey, pending);
-    accountStore(accountPendingMethodKey, null);
-  } else if (started) {
+    if (signedIn && pending && Object.hasOwn(ACCOUNT_METHODS, pending)) accountStore(accountLastMethodKey, pending);
     accountStore(accountPendingMethodKey, null);
   }
   const ref = account?.user?.ref;
@@ -1135,8 +1133,6 @@ async function accountResume() {
       renderAccount();
       return;
     }
-    
-    if (account.user?.ref !== owner) return renderAccount();
     accountOtherOwner = false;
     accountSync.turnOn(owner, account.user.epoch); accountSyncNote = accountTold = '';
     accountTouch(0);
