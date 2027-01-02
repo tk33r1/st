@@ -13,6 +13,7 @@
   }
   const signal = (type, fields = {}) => parent.postMessage({ type: 'tk-panel:' + type, ...fields }, host);
   let prepared = null, panelOwner = '', initialized = false, panelClosing = false, panelContinue = null, panelJumpTimer = 0;
+  let panelCheckPending = false, panelChecking = false;
   const closePanel = (type = 'close', fields = {}) => {
     panelClosing = true;
     clearTimeout(panelJumpTimer);
@@ -343,10 +344,14 @@
     if (localStorage.getItem(key) === gone) localStorage.removeItem(key);
     return current;
   }
-  async function refreshAccount() {
+  async function refreshAccount({ afterDelete = false } = {}) {
     const before = account;
     const current = await accountFinishGone(await accountRequest('GET', 'session'));
-    if (account !== before) return account;
+    if (account !== before) {
+      // 古い応答を捨てたときは、それで親からの再確認が済んだことにしない。
+      if (panelChecking) panelCheckPending = true;
+      return account;
+    }
     if (current.ended || current.why === 'safety' || (before?.user && before.user.ref !== current.user?.ref)) clearZen();
     else if (!embedded) checkZen(current.user);
     if (before && before.user?.ref !== current.user?.ref) {
@@ -356,7 +361,8 @@
       accountView = current.user ? 'manage' : 'signin';
     } else if (String(before?.user?.methods) !== String(current.user?.methods)) forgetAuth0();
     account = current;
-    if (embedded && current.user?.ref !== panelOwner && !(accountDeleting === 'sent' && !current.user)) {
+    // 削除の応答を失った直後だけ、未サインインの結果を呼び出し元に返し、親にも削除完了を伝える。
+    if (embedded && current.user?.ref !== panelOwner && !(afterDelete && !current.user)) {
       // 理由はサーバーが1回しか返さないので、トップに渡して知らせてもらう
       closePanel('close', { why: current.ended ? 'ended' : current.why === 'safety' ? 'safety' : 'session' });
       throw new Error('account_changed');
@@ -364,6 +370,45 @@
     if (current.ended) setNote(tr('The password was changed, so you were signed out. Sign in again.', 'パスワードが変更されたため、サインアウトしました。もう一度サインインしてください。'), 'info');
     else if (current.why === 'safety') setNote(tr('You were signed out for security. Sign in again.', '安全のため、サインアウトしました。もう一度サインインしてください。'), 'info');
     return account;
+  }
+
+  // 親で利用者が替わった。処理中の応答（特に削除とコードの受け取り）を待ち、再表示の前に本人を照合する。
+  async function checkPanelOwner() {
+    if (panelClosing || panelChecking || accountBusy || accountHold || !panelCheckPending) return;
+    panelChecking = true;
+    try {
+      do {
+        panelCheckPending = false;
+        await refreshAccount();
+      } while (panelCheckPending && !panelClosing);
+    } catch (_) {
+      if (panelClosing) return;
+      if (!accountCodes) return closePanel('close', { why: 'session' });
+      // 通信失敗だけで保存前のコードを失わない。本人を確認できるまでは隠したままにする。
+      panelCheckPending = true;
+      titleEl.textContent = tr('Could not confirm your sign-in', 'サインインを確認できませんでした');
+      const retry = document.createElement('button');
+      retry.className = 'account-button';
+      retry.textContent = tr('Try again', 'もう一度試す');
+      retry.onclick = requestPanelCheck;
+      accountOptions.replaceChildren(retry);
+      accountOptions.hidden = false;
+      retry.focus();
+      return;
+    } finally { panelChecking = false; }
+    if (!panelClosing) {
+      accountOptions.hidden = false;
+      renderAccount(true);
+    }
+  }
+
+  function requestPanelCheck() {
+    if (panelClosing) return;
+    accountOptions.hidden = true;
+    titleEl.textContent = tr('Checking…', '確認しています…');
+    panelCheckPending = true;
+    prepared?.(false);
+    checkPanelOwner();
   }
 
   async function askPasskey() {
@@ -465,6 +510,7 @@
         Object.assign(body, { theme, accent });
       }
       const { url } = await accountRequest('POST', 'login', body);
+      if (panelCheckPending || panelClosing) throw new Error('account_changed');
       try {
         sessionStorage.setItem(accountFlowKey, String(Date.now()));
         if (fromMagi) sessionStorage.setItem(accountManageKey, accountAppRef || '1');
@@ -749,7 +795,7 @@
       accountDeleting = 'sent';
       done((await accountRequest('POST', 'delete', {})).pending);
     } catch (error) {
-      if (!error.status && !(await refreshAccount()).user || sent && error.status === 401) return done(false);
+      if (!error.status && !(await refreshAccount({ afterDelete: true })).user || sent && error.status === 401) return done(false);
       if (error.code !== 'confirm_required') throw error;
       accountDeleting = false; accountView = 'manage';
       setNote(tr('The confirmation has expired, so nothing was deleted. Choose Delete account again.', '本人確認の期限が切れたので、何も削除していません。もう一度「アカウントを削除」を選んでください。'), 'error');
@@ -896,6 +942,7 @@
   }
   function renderAccount(opened = false, focusKey = '', force = false) {
     if (panelClosing) return;
+    if (panelCheckPending || panelChecking) { checkPanelOwner(); return; }
     const user = account?.user, owner = user?.ref;
     if (accountView !== 'panel-continue') panelContinue = null;
     if (accountView === 'panel-continue' && (!user || !panelContinue)) accountView = user ? 'manage' : 'signin';
@@ -1813,9 +1860,7 @@
         startPanel(data).catch(() => closePanel('close'));
       } else if (data?.type === 'tk-panel:dismiss') homeLink.click();
       else if (data?.type === 'tk-panel:go' || data?.type === 'tk-panel:stay') prepared?.(data.type === 'tk-panel:go');
-      else if (data?.type === 'tk-panel:check' && !accountBusy && !accountHold && !accountCodes) {
-        refreshAccount().then(() => renderAccount(), () => {});
-      }
+      else if (data?.type === 'tk-panel:check') requestPanelCheck();
     });
     signal('hello');
   } else initAccount();

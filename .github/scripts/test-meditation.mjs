@@ -1355,7 +1355,7 @@ async function panelFixture(t, options = {}) {
   page.setDefaultTimeout(10000);
   let user = { ref: 'alice', name: 'Alice', methods: ['google'], epoch: 1, meditation: 5, achievements: { got: {}, parts: {} } };
   let noPanelSession = false, panelSession = null, authDelay = 0;
-  let achFailOnce = true, logoutBlockOnce = true;
+  let achFailOnce = true, logoutBlockOnce = true, beforeReply;
   const errors = [], deleted = [], analytics = [], achPosts = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', async route => {
@@ -1398,10 +1398,12 @@ async function panelFixture(t, options = {}) {
         return route.fulfill({ status: 500, headers: Object.fromEntries(headers), json: { error: 'internal' } });
       }
       if (key === 'delete') { deleted.push(key); user = null; }
+      if (beforeReply && req.method() === 'POST' && await beforeReply(key) === 'abort') return route.abort();
       if (key === 'login') assert.deepEqual(req.postDataJSON(), { intent: 'delete', page: 'panel', lang: 'ja' });
       return route.fulfill({ headers: Object.fromEntries(headers), json: key === 'session' ? { user, enabled: true, csrf: 'test', deletable: true }
         : key === 'login' ? { url: 'https://auth.tk.st/authorize' }
         : key === 'passkey' ? { passkey: false, email: 'private@example.com', totp: { on: true, ready: true, left: 5 } }
+        : key === 'totp/codes' ? { codes: ['sample-recovery'] }
         : { items: [], results: [], cursor: 0, more: false } });
     }
     if (req.frame() !== page.mainFrame() && /ahrefs|googletagmanager|clarity/.test(u.hostname)) analytics.push(u.hostname);
@@ -1414,13 +1416,20 @@ async function panelFixture(t, options = {}) {
     await page.click('#account-options [data-value=manage]');
   };
   const panel = page.frameLocator('#manage-panel iframe');
-  return { page, home, open, panel, errors, deleted, analytics, achPosts,
+  const verify = async () => {
+    await open();
+    await panel.locator('[data-value=delete]').click();
+    await page.getByText('Verify').click();
+    await panel.locator('[data-value=delete-confirm]').waitFor();
+  };
+  return { page, home, open, panel, errors, deleted, analytics, achPosts, verify,
+    onPost(fn) { beforeReply = fn; },
     omitPanelSession(value) { noPanelSession = value; }, answerPanel(json) { panelSession = json; },
     signOut() { user = null; }, signIn(value) { user = value; }, delayAuth(ms) { authDelay = ms; } };
 }
 
 test('管理画面を別オリジンのまま開閉し、本人確認から削除の最終確認に戻る', async t => {
-  const { page, home, open, panel, errors, deleted, analytics, achPosts } = await panelFixture(t);
+  const { page, home, open, panel, errors, deleted, analytics, achPosts, verify } = await panelFixture(t);
   // テーマ（ダーク・青）と ZEN アクセントが子フレームに引き継がれ、実績の初回送信失敗も開き直しで再送される
   await page.evaluate(async () => {
     applyTheme(true);
@@ -1483,10 +1492,7 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   await panel.locator('#acc-home').click();
   await page.locator('#manage-panel').waitFor({ state: 'detached' });
   // 削除の本人確認 → キャンセル
-  await open();
-  await panel.locator('[data-value=delete]').click();
-  await page.getByText('Verify').click();
-  await panel.locator('[data-value=delete-confirm]').waitFor();
+  await verify();
   assert.equal(page.url(), home + '/');
   await panel.locator('[data-value=cancel]').click();
   await panel.locator('[data-value=profile]').waitFor();
@@ -1494,10 +1500,7 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   await page.waitForFunction(() => !document.querySelector('#manage-panel') && agentInput.value === 'draft');
   assert.deepEqual([errors, deleted, analytics], [[], [], []]);
   // 最終確定時に親側が先に未サインイン（user: null）になっていても、削除完了メッセージでモーダルを閉じて同期を止め、端末の保存済み会話を残す
-  await open();
-  await panel.locator('[data-value=delete]').click();
-  await page.getByText('Verify').click();
-  await panel.locator('[data-value=delete-confirm]').waitFor();
+  await verify();
   await page.evaluate(() => { account = { ...account, user: null }; });
   await panel.locator('[data-value=delete-confirm]').click();
   await page.waitForFunction(() => !document.querySelector('#manage-panel') && account && !account.user);
@@ -1505,6 +1508,110 @@ test('管理画面を別オリジンのまま開閉し、本人確認から削�
   assert.equal(await page.evaluate(() => agentStoredSessions().some(item => item.id === 'keep-1')), true);
   assert.deepEqual([errors, deleted, analytics], [[], ['delete'], []]);
 });
+
+for (const action of ['profile', 'delete', 'login']) {
+  test('管理画面の応答待ちに別タブで利用者が替わったら前の人の表示を閉じ、新しい人の同期を保つ ' + action, { timeout: 30000 }, async t => {
+    const { page, open, panel, verify, signIn, onPost, deleted, errors } = await panelFixture(t);
+    if (action === 'delete') await verify();
+    else {
+      await open();
+      if (action === 'profile') {
+        await panel.locator('[data-value=profile]').click();
+        await panel.locator('#account-name').fill('Alice edited');
+      }
+    }
+    // 親から子に確認要求が届いて、前の人の情報が隠れてから応答を返す。
+    const sent = Promise.withResolvers(), reply = Promise.withResolvers();
+    onPost(key => { if (key === action) { sent.resolve(); return reply.promise; } });
+    const button = { profile: 'save', delete: 'delete-confirm', login: 'delete' }[action];
+    await panel.locator(`[data-value=${button}]`).click();
+    await sent.promise;
+    signIn({ ref: 'bob', name: 'Bob', methods: ['github'], epoch: 1, meditation: 0, achievements: { got: {}, parts: {} } });
+    await page.evaluate(() => {
+      localStorage.setItem('tk.account.last_method', 'github');
+      sessionStorage.setItem('tk.meditation.v1.alice.zen', '1');
+      const tabs = new BroadcastChannel('magi-tabs');
+      tabs.postMessage({ account: 'bob' });
+      tabs.close();
+    });
+    try {
+      await page.waitForFunction(() => account.user?.ref === 'bob' && accountSyncing());
+      await panel.locator('#account-options[hidden]').waitFor({ state: 'attached' });
+      assert.equal(await panel.locator(':root').evaluate(() => window.__tkAccount.state.accountBusy), true);
+    } finally { reply.resolve(); }
+    await page.locator('#manage-panel').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [account.user?.ref, accountSync.state().owner, accountSyncing()]), ['bob', 'bob', true]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('tk.account.last_method')), 'github');
+    if (action === 'delete') assert.equal(await page.evaluate(() => sessionStorage.getItem('tk.meditation.v1.alice.zen')), null);
+    assert.deepEqual(deleted, action === 'delete' ? ['delete'] : []);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('管理画面の本人再確認に失敗したら未保存のコードを隠し、同じ人と確認してからもう一度表示する', async t => {
+  const { page, home, panel, open, errors } = await panelFixture(t);
+  await open();
+  await panel.locator('[data-value=totp]').click();
+  await panel.locator('[data-value=totp-codes]').click();
+  await panel.locator('[data-value=totp-proof]').fill('123456');
+  await panel.locator('[data-value=totp-next]').click();
+  const codes = panel.locator('.account-codes');
+  assert.match(await codes.innerText(), /sample-recovery/);
+  await page.route(home + '/user/api/session', route => route.abort(), { times: 1 });
+  await page.evaluate(() => openPanel.check());
+  const retry = panel.getByRole('button', { name: 'もう一度試す' });
+  await retry.waitFor();
+  assert.equal(await codes.isVisible(), false);
+  await retry.click();
+  assert.match(await codes.innerText(), /sample-recovery/);
+  await panel.locator('#acc-home').click();
+  await panel.locator('dialog button').first().click();
+  assert.equal(await codes.isVisible(), true);
+  assert.deepEqual(errors, []);
+});
+
+test('管理画面の削除応答だけが失われても親で本人の同期と端末の設定を片付ける', async t => {
+  const { page, panel, verify, onPost, deleted, errors } = await panelFixture(t);
+  await verify();
+  await page.evaluate(() => {
+    localStorage.setItem('tk.account.last_method', 'google');
+    sessionStorage.setItem('tk.meditation.v1.alice.zen', '1');
+    sessionStorage.setItem('tk.meditation.v1.bob.zen', '1');
+  });
+  onPost(key => key === 'delete' ? 'abort' : null);
+  await panel.locator('[data-value=delete-confirm]').click();
+  await page.waitForFunction(() => !document.querySelector('#manage-panel') && !account.user);
+  assert.deepEqual(await page.evaluate(() => [accountSync.state().on, localStorage.getItem('tk.account.last_method'),
+    sessionStorage.getItem('tk.meditation.v1.alice.zen'), sessionStorage.getItem('tk.meditation.v1.bob.zen')]), [false, null, null, '1']);
+  assert.deepEqual([deleted, errors], [['delete'], []]);
+});
+
+for (const same of [true, false]) {
+  test('管理画面の本人確認から戻った直後の通信失敗は再接続で本人だけ最終確認に戻る ' + (same ? '本人' : '別の人'), async t => {
+    const { page, home, open, panel, signIn, deleted, errors } = await panelFixture(t);
+    // セッション取得の失敗を処理し終えたことをゲストの進捗の復元で見分ける。
+    await page.evaluate(() => sessionStorage.setItem('tk.meditation.v1.guest', '2'));
+    await open();
+    await panel.locator('[data-value=delete]').click();
+    await page.route(home + '/user/api/session', route => route.abort(), { times: 1 });
+    await page.getByText('Verify').click();
+    await page.waitForURL(home + '/');
+    await page.waitForFunction(() => !account && meditationStage === 2);
+    if (!same) signIn({ ref: 'bob', name: 'Bob', methods: ['github'], epoch: 1 });
+    await page.evaluate(() => dispatchEvent(new Event('online')));
+    if (same) {
+      await panel.locator('[data-value=delete-confirm]').waitFor();
+      await panel.locator('[data-value=cancel]').click();
+      await panel.locator('#acc-home').click();
+      await page.locator('#manage-panel').waitFor({ state: 'detached' });
+      await open();
+    }
+    const profile = panel.locator('[data-value=profile]');
+    await profile.waitFor();
+    assert.match(await profile.innerText(), same ? /Alice/ : /Bob/);
+    assert.deepEqual([deleted, errors], [[], []]);
+  });
+}
 
 for (const [width, height, locale, dark] of [[320, 568, 'ja-JP', true], [390, 844, 'en-US', false]]) {
   test('管理画面のスマホ幅 ' + width + 'px で表示と離脱を確認し、子だけ未認証でも再試行できる', async t => {

@@ -20899,14 +20899,15 @@ async function accountRestoreDraft(known = false) {
         if (type === 'tk-panel:close') return close(true, ['ended', 'safety', 'session'].includes(event.data.why) ? event.data.why : '');
         if (!ready) return;
         if (type === 'tk-panel:deleted') {
-          if (account?.user && account.user.ref !== owner) return;
-          // 子の保存領域は独立している。同期を止めるのはこの端末の同じ所有者だけ。
+          // 元の管理画面は必ず閉じる。別のタブで切り替えた人の同期や作業内容には触れない。
           close(false);
-          clearTimeout(accountTimer); accountTimer = 0;
           try { if (accountSync.state().owner === owner) accountSync.turnOff(); } catch (_) {}
-          accountForget(owner); accountForgetKept();
-          try { localStorage.removeItem(accountLastMethodKey); } catch (_) {}
+          accountForget(owner);
           accountTabs?.postMessage({ signedOut: owner });
+          if (account?.user && account.user.ref !== owner) return;
+          clearTimeout(accountTimer); accountTimer = 0;
+          accountForgetKept();
+          try { localStorage.removeItem(accountLastMethodKey); } catch (_) {}
           agentInvalidateSuspended(null); agentHistory = []; resetAgent(true);
           account = { ...account, user: null };
           restoreMeditation(); paintAccountButton();
@@ -21290,15 +21291,18 @@ async function accountRestoreDraft(known = false) {
         restoreMeditation();
         if (result === 'sign-out') showToast(tr('Sign-out is pending. Reconnect and check Account.', 'サインアウトはまだ完了していません。再接続してご確認ください。'), 'warn');
         // 読めなければボタンを出さず、再接続時かタブに戻ったときに初期化からやり直す。
-        const retry = () => {
-          if (document.visibilityState !== 'visible') return;
-          window.removeEventListener('online', retry);
-          document.removeEventListener('visibilitychange', retry);
-          initAccount(hash, true);
-        };
-        window.addEventListener('online', retry);
-        document.addEventListener('visibilitychange', retry);
-        return;
+        // 管理画面の復帰判定も、本人を確かめられるまで同じ初期化の中で待たせる。
+        await new Promise(resolve => {
+          const retry = () => {
+            if (document.visibilityState !== 'visible') return;
+            window.removeEventListener('online', retry);
+            document.removeEventListener('visibilitychange', retry);
+            resolve();
+          };
+          window.addEventListener('online', retry);
+          document.addEventListener('visibilitychange', retry);
+        });
+        return initAccount(hash, true);
       }
       const leaving = result === 'sign-out' ? accountTakeLogout() : null;
       if (leaving && !account.user) accountResumeLogout(leaving);
