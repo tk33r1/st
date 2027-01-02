@@ -396,7 +396,6 @@ a { color: var(--primary-color); text-decoration: underline; text-underline-offs
 }
 #account-options .account-copy { display: grid; place-items: center; flex: none; width: var(--control-touch); height: var(--control-touch); padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--secondary-color) }
 #account-options .account-copy:hover { color: var(--text-color) }
-.account-copy svg { width: 18px; height: 18px; stroke-width: 1.8 }
 .account-tools { display: flex; gap: var(--space-8); margin: var(--space-10) 0 var(--space-16) }
 #account-options .account-tools button { flex: 1; min-height: 36px }
 #account-options .account-tools .setting-name { text-align: center }

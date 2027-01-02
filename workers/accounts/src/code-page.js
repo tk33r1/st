@@ -39,6 +39,13 @@ const VERIFY_NOTES = {
   blocked: ['Recovery codes were turned off after too many wrong entries. Confirm another way.', 'まちがいが続いたため、リカバリーコードを止めました。ほかの方法で確かめてください。', 'bad'],
 };
 
+// アクセント色。[明るい面, 暗い面]
+const ACCENTS = {
+  blue: ['#1d4ed8', '#60a5fa'], pink: ['#be185d', '#f472b6'], orange: ['#c2410c', '#fb923c'],
+  purple: ['#7e22ce', '#c084fc'], white: ['#374151', '#ffffff'], red: ['#b91c1c', '#f87171'],
+  yellow: ['#a16207', '#fbbf24'], cyan: ['#0e7490', '#22d3ee'], zen: ['#72521d', '#e7d5a9'],
+};
+const accentRule = (theme, name, color, tint, hover) => `[data-theme="${theme}"][data-accent="${name}"] { --primary-color: ${color}; --primary-bg: ${color}${tint}; --primary-bg-hover: ${color}${hover} }`;
 // トップページの DS_TOKENS・THEME_COLORS と同じトークン値（test-accounts.mjs が一致を検査する）
 export const THEME_STYLE = `
 :root {
@@ -120,24 +127,7 @@ html[data-zen][data-theme="light"] {
   --border-color: #ded8c9;
   --text-color: #18243c;
 }
-[data-theme="light"][data-accent="blue"] { --primary-color: #1d4ed8; --primary-bg: #1d4ed81a; --primary-bg-hover: #1d4ed833 }
-[data-theme="dark"][data-accent="blue"] { --primary-color: #60a5fa; --primary-bg: #60a5fa26; --primary-bg-hover: #60a5fa40 }
-[data-theme="light"][data-accent="pink"] { --primary-color: #be185d; --primary-bg: #be185d1a; --primary-bg-hover: #be185d33 }
-[data-theme="dark"][data-accent="pink"] { --primary-color: #f472b6; --primary-bg: #f472b626; --primary-bg-hover: #f472b640 }
-[data-theme="light"][data-accent="orange"] { --primary-color: #c2410c; --primary-bg: #c2410c1a; --primary-bg-hover: #c2410c33 }
-[data-theme="dark"][data-accent="orange"] { --primary-color: #fb923c; --primary-bg: #fb923c26; --primary-bg-hover: #fb923c40 }
-[data-theme="light"][data-accent="purple"] { --primary-color: #7e22ce; --primary-bg: #7e22ce1a; --primary-bg-hover: #7e22ce33 }
-[data-theme="dark"][data-accent="purple"] { --primary-color: #c084fc; --primary-bg: #c084fc26; --primary-bg-hover: #c084fc40 }
-[data-theme="light"][data-accent="white"] { --primary-color: #374151; --primary-bg: #3741511a; --primary-bg-hover: #37415133 }
-[data-theme="dark"][data-accent="white"] { --primary-color: #ffffff; --primary-bg: #ffffff26; --primary-bg-hover: #ffffff40 }
-[data-theme="light"][data-accent="red"] { --primary-color: #b91c1c; --primary-bg: #b91c1c1a; --primary-bg-hover: #b91c1c33 }
-[data-theme="dark"][data-accent="red"] { --primary-color: #f87171; --primary-bg: #f8717126; --primary-bg-hover: #f8717140 }
-[data-theme="light"][data-accent="yellow"] { --primary-color: #a16207; --primary-bg: #a162071a; --primary-bg-hover: #a1620733 }
-[data-theme="dark"][data-accent="yellow"] { --primary-color: #fbbf24; --primary-bg: #fbbf2426; --primary-bg-hover: #fbbf2440 }
-[data-theme="light"][data-accent="cyan"] { --primary-color: #0e7490; --primary-bg: #0e74901a; --primary-bg-hover: #0e749033 }
-[data-theme="dark"][data-accent="cyan"] { --primary-color: #22d3ee; --primary-bg: #22d3ee26; --primary-bg-hover: #22d3ee40 }
-[data-theme="light"][data-accent="zen"] { --primary-color: #72521d; --primary-bg: #72521d1a; --primary-bg-hover: #72521d33 }
-[data-theme="dark"][data-accent="zen"] { --primary-color: #e7d5a9; --primary-bg: #e7d5a926; --primary-bg-hover: #e7d5a940 }`;
+${Object.entries(ACCENTS).flatMap(([name, [light, dark]]) => [accentRule('light', name, light, '1a', '33'), accentRule('dark', name, dark, '26', '40')]).join('\n')}`;
 
 export const STYLE = `${THEME_STYLE}
 * { box-sizing: border-box }

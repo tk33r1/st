@@ -3,7 +3,7 @@
 // ページは値を何も持たない。作るための値と登録は、tk.st の API を、同じサイトなので届く Cookie で呼ぶ。配色と形は code-page.js と共通化し、許可済みの表示設定だけを受け取る。
 // 開いたら、すぐにブラウザの画面を出す。その間、このページのカードは隠す（端末の画面と2つ重なって見えないように）。保存先はブラウザの画面で1回だけ選ぶので、ページでは聞かない。ボタンは、取りやめたときと、自動では出せないブラウザのため。
 // 作れる場所は絞らない（authenticatorAttachment を付けない）。YubiKey は、ブラウザの「別の方法で保存」「その他のオプション」から選べる（設計書「2つ目のパスキーを作るページ」）
-import { FIXED_ACCENTS, FIXED_THEMES, shell } from './code-page.js';
+import { shell } from './code-page.js';
 import { randomToken } from './util.js';
 
 // 知らせ。[英語, 日本語]。end のものは、ここではやり直せない
@@ -114,9 +114,7 @@ const RUN = String.raw`function (words, ends, home, exit) {
 const pick = (table, ja) => Object.fromEntries(Object.entries(table).map(([name, words]) => [name, words[ja ? 1 : 0]]));
 export function passkeyPage(headers, { ja, home, panel = false, theme = '', accent = '' }) {
   const nonce = randomToken(16), tr = (en, text) => ja ? text : en, exit = home + '/user/api/passkey/new/done' + (panel ? '?panel=1' : '');
-  const safeTheme = Object.hasOwn(FIXED_THEMES, theme) ? FIXED_THEMES[theme] : '';
-  const safeAccent = Object.hasOwn(FIXED_ACCENTS, accent) ? FIXED_ACCENTS[accent] : 'green';
-  return shell(headers, { ja, nonce, title: tr('Add a passkey', 'パスキーを追加'), calls: home, fixed: { theme: safeTheme, accent: safeAccent }, script: `(${RUN})(${JSON.stringify(pick(NOTES, ja))}, ${JSON.stringify(pick(ENDS, ja))}, ${JSON.stringify(home)}, ${JSON.stringify(exit)});`, body: `
+  return shell(headers, { ja, nonce, title: tr('Add a passkey', 'パスキーを追加'), calls: home, fixed: { theme, accent }, script: `(${RUN})(${JSON.stringify(pick(NOTES, ja))}, ${JSON.stringify(pick(ENDS, ja))}, ${JSON.stringify(home)}, ${JSON.stringify(exit)});`, body: `
 <p class="lead" role="status" hidden></p>
 <p class="note bad" role="alert" hidden></p>
 <button type="button" aria-disabled="true">${tr('Create a passkey', 'パスキーを作成')}</button>

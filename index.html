@@ -20825,7 +20825,6 @@ async function accountRestoreDraft(known = false) {
         renderAccount();
       }
     }
-    // 管理画面の「tk.st に戻る」は新規の読み込みになる。サインインと同じく、書きかけと開いているタブを控えてから進む
     // 通常の開閉ではページも下書きも動かさない。認証へ出る直前だけ退避する。
     const panelOrigin = 'https://account.tk.st';
     const panelKey = 'tk.panel.away';
@@ -20864,6 +20863,7 @@ async function accountRestoreDraft(known = false) {
       };
       const close = (refresh = true, why = '') => {
         if (gone) return;
+        const reason = { ended: accountEndedNote, safety: accountSafetyNote }[why];
         gone = true;
         const told = openPanel?.told;
         forget();
@@ -20876,16 +20876,11 @@ async function accountRestoreDraft(known = false) {
           // 理由は1つだけ知らせる。サーバーが理由を返すのは最初の1回だけなので、管理画面が先に受け取った分はここで出す
           if (!why || told || account.ended || account.why === 'safety') return;
           const user = account.user?.ref;
-          if (why === 'ended') showToast(accountEndedNote(), 'info');
-          else if (why === 'safety') showToast(accountSafetyNote(), 'info');
+          if (reason) showToast(reason(), 'info');
           else if (user && user !== owner) showToast(tr('The account changed, so Manage account was closed.', '別のアカウントに切り替わったため、アカウントの管理を閉じました。'), 'info');
           else if (!user) showToast(tr('You’re signed out, so Manage account was closed. Sign in again to continue.', 'サインアウトしているため、アカウントの管理を閉じました。続けるにはもう一度サインインしてください。'), 'info');
           else showToast(tr('Manage account could not confirm your sign-in. Check your browser’s cookie settings and try again.', '管理画面でサインインを確認できませんでした。ブラウザの Cookie の設定を確かめて、もう一度お試しください。'), 'warn');
-        }, () => {
-          if (told) return;
-          if (why === 'ended') showToast(accountEndedNote(), 'info');
-          else if (why === 'safety') showToast(accountSafetyNote(), 'info');
-        });
+        }, () => { if (!told && reason) showToast(reason(), 'info'); });
       };
       const receive = event => {
         if (gone || event.source !== frame.contentWindow || event.origin !== panelOrigin) return;
@@ -20958,6 +20953,7 @@ async function accountRestoreDraft(known = false) {
       document.body.append(dialog);
       dialog.showModal();
     }
+    // tk.st 以外（手元の確認）では専用ページへ移る。戻ると新規の読み込みになるので、書きかけと開いているタブを控えてから進む
     function standaloneManage() {
       syncCurrentToSaved();
       if (!accountKeepDraft() && !confirm(tr('Could not keep your unsent message or attachments. Open Manage account without them?',
